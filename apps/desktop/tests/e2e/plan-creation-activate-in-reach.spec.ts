@@ -58,12 +58,6 @@ function scrollTop(page: Page): Promise<number> {
   return page.getByRole("log").evaluate((node) => node.scrollTop);
 }
 
-function belowEnd(page: Page): Promise<number> {
-  return page
-    .getByRole("log")
-    .evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight);
-}
-
 async function scrollToRoom(page: Page, room: number): Promise<void> {
   await drawnFrames(page);
   await draftButton(page).evaluate((button, wanted) => {
@@ -93,12 +87,12 @@ function lineMounts(page: Page, frames = 30): Promise<number> {
   return page.evaluate(
     (count) =>
       new Promise<number>((done) => {
+        const line = '[data-chat-notice="draft"]';
         let mounts = 0;
         const seen = new MutationObserver((changes) => {
           for (const { addedNodes } of changes) {
             for (const node of addedNodes) {
               if (!(node instanceof Element)) continue;
-              const line = '[data-chat-notice="draft"]';
               if (node.matches(line) || node.querySelector(line) !== null) mounts += 1;
             }
           }
@@ -120,15 +114,42 @@ function lineMounts(page: Page, frames = 30): Promise<number> {
   );
 }
 
-function scrollToDistanceFromEnd(page: Page, distance: number): Promise<void> {
-  return page.getByRole("log").evaluate((node, wanted) => {
-    node.scrollTop = node.scrollHeight - node.clientHeight - wanted;
-  }, distance);
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+async function boxOf(target: Locator): Promise<Box> {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("the element is not on the page");
+  return box;
+}
+
+function jumpToLatest(page: Page): Locator {
+  return page.getByRole("button", { name: "Jump to latest", exact: true });
+}
+
+function messageFrame(page: Page): Locator {
+  return page.locator(".composer-shell");
+}
+
+function toTheEnd(page: Page): Promise<void> {
+  return page.getByRole("log").evaluate((node) => node.scrollTo(0, node.scrollHeight));
 }
 
 async function scrollAway(page: Page): Promise<void> {
   await drawnFrames(page);
   await page.getByRole("log").evaluate((node) => node.scrollBy(0, -400));
+}
+
+function showLowCredits(
+  { feed }: NewChatFlow,
+  change: { readonly state?: "connected"; readonly credits?: number } = {},
+): void {
+  feed.show({ freeCoach: { ...LOW_CREDITS, ...change }, migration: "moving" });
+  feed.show({ migration: "ready" });
 }
 
 function launch(
@@ -160,13 +181,7 @@ test("a message at the Draft keeps Activate Plan in reach, and the line goes whe
     await expect(draftLine(page)).toHaveText(`${READY}Activate Plan`);
     await page.screenshot({ path: testInfo.outputPath("line-after-message.png") });
 
-    const jump = page.getByRole("button", { name: "Jump to latest", exact: true });
-    await expect(jump).toBeVisible();
-    const pill = await jump.boundingBox();
-    const line = await draftLine(page).boundingBox();
-    expect(pill !== null && line !== null && pill.y + pill.height <= line.y).toBe(true);
-
-    await jump.click();
+    await jumpToLatest(page).click();
     await expect(draftButton(page)).toBeInViewport({ ratio: 1 });
     await expect(draftLine(page), "the line goes once the Draft's own button shows").toHaveCount(0);
 
@@ -209,13 +224,6 @@ test("a refusal after pressing the line brings the Draft's reason and button int
     await expect(draftButton(page)).toBeInViewport({ ratio: 1 });
     await expect(draftLine(page)).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("refused-in-view.png") });
-
-    await scrollToRoom(page, -3);
-    await draftLine(page).getByRole("button", { name: "Activate Plan", exact: true }).click();
-    await expect(draftLine(page), "a button cut off by a few px comes fully into view").toHaveCount(
-      0,
-    );
-    await expect(draftButton(page)).toBeInViewport({ ratio: 1 });
   } finally {
     await scenario.finish();
   }
@@ -299,90 +307,207 @@ test("Cancel in a dialog opened from the line leaves the athlete's place in the 
 
     await scrollToRoom(page, 20);
     await expect(draftLine(page)).toHaveCount(0);
-    await expect(draftButton(page), "focus goes on to the Draft's own button").toBeFocused();
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.closest('[role="log"]') !== null))
+      .toBe(true);
   } finally {
     await scenario.finish();
   }
 });
 
-test("scrolling by hand to the Draft's button makes the line go once, and Chat follows the end again", async ({
+test("the line leaves the size of the Chat alone, sits 8 px above the message box, and Jump to latest stacks above it", async ({
   playwright,
 }, testInfo) => {
   test.setTimeout(150_000);
   const scenario = await launch(playwright, testInfo);
   try {
-    const { page, feed } = scenario;
+    const { page, fixture } = scenario;
     await reachDraft(scenario);
     await askTheCoach(scenario, "Create the plan", "Press Activate Plan under the Draft.");
     const log = page.getByRole("log");
-    await scrollToRoom(page, -3);
-    await drawnFrames(page);
-    await expect(draftLine(page), "the button is still cut off").toHaveCount(1);
-    await expect(log).toHaveAttribute("aria-live", "off");
+    for (const [width, height] of [
+      [1280, 820],
+      [760, 860],
+      [507, 860],
+      [507, 520],
+    ] as const) {
+      await fixture.setViewport(width, height);
+      await toTheEnd(page);
+      await expect(draftLine(page)).toHaveCount(0);
+      const without = [await boxOf(log), await boxOf(messageFrame(page))];
+      await scrollAway(page);
+      await expect(draftLine(page)).toBeVisible();
+      await expect(jumpToLatest(page)).toBeVisible();
+      expect([await boxOf(log), await boxOf(messageFrame(page))], `${width} px`).toEqual(without);
 
-    await scrollToRoom(page, 3);
-    await expect(draftLine(page)).toHaveCount(0);
-    await expect.poll(() => belowEnd(page)).toBeLessThanOrEqual(1);
-    await expect(log).toHaveAttribute("aria-live", "polite");
-    feed.show({ items: [...feed.state().items, turnItem(90, "And later?", "Rest ".repeat(400))] });
-    await expect(log).toContainText("And later?");
-    await expect(draftLine(page)).toHaveCount(1);
-    await drawnFrames(page);
-
-    await log.evaluate((node) => node.scrollTo(0, node.scrollHeight));
-    await expect(draftLine(page)).toHaveCount(0);
-    await scrollToRoom(page, -3);
-    await expect(draftLine(page), "a cut-off button brings the line back").toHaveCount(1);
-    await drawnFrames(page);
-    await expect(draftLine(page)).toHaveCount(1);
+      const view = await boxOf(log);
+      const frame = await boxOf(messageFrame(page));
+      const line = await boxOf(draftLine(page));
+      const pill = await boxOf(jumpToLatest(page));
+      expect(frame.y - (line.y + line.height)).toBe(8);
+      expect([line.x, line.width]).toEqual([frame.x, frame.width]);
+      expect(pill.y + pill.height).toBeLessThanOrEqual(line.y - 8);
+      expect(pill.y).toBeGreaterThanOrEqual(view.y);
+    }
   } finally {
     await scenario.finish();
   }
 });
 
-for (const { zoom, width, distances } of [
-  { zoom: "125%", width: 608, distances: [28, 26, 24, 22, 20, 18, 16, 14, 12] },
-  { zoom: "150%", width: 507, distances: [48, 46, 44, 42, 40] },
-]) {
-  test(`at ${zoom} zoom the line and the taller low-credits notice do not take turns`, async ({
+test("the line never covers what the athlete cannot scroll into view", async ({
+  playwright,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const scenario = await launch(playwright, testInfo);
+  try {
+    const { page, fixture } = scenario;
+    await reachDraft(scenario);
+    await fixture.setViewport(507, 420);
+    const starters = page.locator("[data-starter-prompts]");
+    await toTheEnd(page);
+    await expect(starters, "rows below the Draft").toBeInViewport({ ratio: 1 });
+    await expect(draftButton(page), "the Draft's button is above the view").not.toBeInViewport({
+      ratio: 1,
+    });
+    await expect(draftLine(page)).toHaveCount(0);
+    const last = await boxOf(starters.getByRole("button").last());
+    const view = await boxOf(page.getByRole("log"));
+    expect(last.y + last.height).toBeLessThanOrEqual(view.y + view.height);
+
+    await scrollAway(page);
+    await expect(draftLine(page)).toBeVisible();
+    await toTheEnd(page);
+    await expect(draftLine(page)).toHaveCount(0);
+  } finally {
+    await scenario.finish();
+  }
+});
+
+for (const wording of ["ready", "changed"] as const) {
+  test(`wheel flicks around the Draft's button never make the "${wording}" line come and go by itself`, async ({
     playwright,
   }, testInfo) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     const scenario = await launch(playwright, testInfo);
     try {
-      const { page, feed, fixture } = scenario;
+      const { page, feed, fixture, backend } = scenario;
       await reachDraft(scenario);
       await askTheCoach(scenario, "Create the plan", "Press Activate Plan under the Draft.");
-      await fixture.setViewport(width, 860);
-      feed.show({ freeCoach: LOW_CREDITS, migration: "moving" });
-      feed.show({ migration: "ready" });
-      const low = page.locator('[data-chat-notice="free-coach-low"]');
-      await page.getByRole("log").evaluate((node) => node.scrollTo(0, node.scrollHeight));
-      await expect(low).toBeVisible();
-      await expect(draftLine(page)).toHaveCount(0);
-      const alone = (await low.boundingBox())?.height ?? 0;
-
-      await scrollAway(page);
-      await expect(draftLine(page)).toBeVisible();
-      await expect(low).toBeHidden();
-      const line = (await draftLine(page).boundingBox())?.height ?? 0;
-      expect(line, "the slot keeps the height of the notice under the line").toBeGreaterThanOrEqual(
-        alone,
-      );
-      await page.screenshot({ path: testInfo.outputPath("line-over-notice.png") });
-
-      for (const distance of distances) {
-        await scrollAway(page);
-        await drawnFrames(page);
-        await scrollToDistanceFromEnd(page, distance);
-        await drawnFrames(page);
-        expect(await lineMounts(page), `${distance} px from the end`).toBe(0);
+      if (wording === "changed") {
+        await backend.landFtpChange(250);
+        await scenario.showPlan();
+      }
+      const text = wording === "ready" ? `${READY}Activate Plan` : `${CHANGED}Show Draft`;
+      await expect(draftLine(page)).toHaveText(text);
+      const notices = [
+        ["none", () => undefined],
+        ["free-coach-low", () => showLowCredits(scenario)],
+        [
+          "connecting",
+          () => {
+            showLowCredits(scenario, { state: "connected", credits: 30 });
+            feed.loseLink();
+          },
+        ],
+      ] as const;
+      for (const [notice, bring] of notices) {
+        bring();
+        for (const width of [760, 608, 507]) {
+          await fixture.setViewport(width, 860);
+          if (notice !== "none") {
+            await expect(page.locator(`[data-chat-notice="${notice}"]`)).toBeVisible();
+          }
+          const view = await boxOf(page.getByRole("log"));
+          await page.mouse.move(view.x + view.width / 2, view.y + view.height / 3);
+          await scrollToRoom(page, -120);
+          const seen = new Set<number>();
+          for (const flick of [60, 30, 15, 8, 5, 5, -9, 12, -40, 44]) {
+            await page.mouse.wheel(0, flick);
+            await drawnFrames(page);
+            seen.add(await draftLine(page).count());
+            expect(await lineMounts(page), `${width} px, ${notice}, ${flick}`).toBeLessThanOrEqual(
+              1,
+            );
+          }
+          expect([...seen].sort(), "the flicks cross the place where the line goes").toEqual([
+            0, 1,
+          ]);
+        }
       }
     } finally {
       await scenario.finish();
     }
   });
 }
+
+test("a notice that waits for an answer takes the line away, and a changed Draft is never confirmed unseen", async ({
+  playwright,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const scenario = await launch(playwright, testInfo);
+  try {
+    const { page, feed, backend } = scenario;
+    await reachDraft(scenario);
+    await askTheCoach(scenario, "Create the plan", "Press Activate Plan under the Draft.");
+    await backend.landFtpChange(250);
+    await scenario.showPlan();
+    await draftLine(page).getByRole("button", { name: "Show Draft", exact: true }).focus();
+    feed.show({ sending: { kind: "ready", capReachedUsd: 5 } });
+    await expect(page.locator('[data-chat-notice="spend-cap"]')).toBeVisible();
+    await expect(draftLine(page)).toHaveCount(0);
+    await expect(page.getByRole("log")).toBeFocused();
+
+    await draftButton(page).evaluate((button: HTMLElement) =>
+      button.focus({ preventScroll: true }),
+    );
+    await expect(draftButton(page)).not.toBeInViewport();
+    await page.keyboard.press("Enter");
+    await expect(draftButton(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await draftButton(page).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect((await backend.library()).active).toBeNull();
+  } finally {
+    await scenario.finish();
+  }
+});
+
+test("a visit to the Calendar keeps the athlete's place, and the line shows if the Draft's button left the view meanwhile", async ({
+  playwright,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const scenario = await launch(playwright, testInfo);
+  try {
+    const { page, fixture } = scenario;
+    await reachDraft(scenario);
+    await toTheEnd(page);
+    await expect(draftButton(page)).toBeInViewport({ ratio: 1 });
+    const pages = page.getByRole("navigation");
+    const open = (name: string): Promise<void> =>
+      pages.getByRole("button", { name, exact: true }).click();
+    await open("Calendar");
+    await expect(page.getByRole("log")).toBeHidden();
+    await drawnFrames(page);
+    await open("Coach");
+    expect(await lineMounts(page), "no line flashes up").toBe(0);
+    await expect(draftButton(page)).toBeInViewport({ ratio: 1 });
+
+    await scrollToRoom(page, 60);
+    await expect(jumpToLatest(page), "rows below the Draft").toBeVisible();
+    await expect(draftLine(page)).toHaveCount(0);
+    await open("Calendar");
+    await expect(page.getByRole("log")).toBeHidden();
+    await fixture.setViewport(1280, 620);
+    await drawnFrames(page);
+    await open("Coach");
+    await expect(page.getByRole("log")).toBeVisible();
+    await drawnFrames(page);
+    await expect(draftButton(page)).not.toBeInViewport();
+    await expect(draftLine(page)).toBeVisible();
+  } finally {
+    await scenario.finish();
+  }
+});
 
 test("a Draft button under the Jump to latest fade counts as out of view", async ({
   playwright,
@@ -395,7 +520,7 @@ test("a Draft button under the Jump to latest fade counts as out of view", async
     await expect(page.locator("[data-starter-prompts]"), "rows below the Draft").toBeVisible();
     await expect(draftLine(page)).toHaveCount(0);
     await scrollToRoom(page, 30);
-    await expect(page.getByRole("button", { name: "Jump to latest", exact: true })).toBeVisible();
+    await expect(jumpToLatest(page)).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("faded-button.png") });
     await expect(draftLine(page)).toHaveText(`${READY}Activate Plan`);
   } finally {

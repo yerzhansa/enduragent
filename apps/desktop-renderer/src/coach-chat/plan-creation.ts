@@ -41,6 +41,11 @@ export interface LimitsEditor {
 
 export type FocusTarget = "step" | "discard" | "activate" | "activate-opener";
 
+export interface ShownDraft {
+  readonly creationId: string;
+  readonly shown: string;
+}
+
 export interface PlanCreationScreen {
   readonly creationId: string | null;
   readonly editing: EditableStep | null;
@@ -53,6 +58,8 @@ export interface PlanCreationScreen {
     readonly kind: "discarded" | "activated";
     readonly afterSeq: number | null;
   } | null;
+  readonly buttonInView: boolean | null;
+  readonly remembered: string | null;
   readonly focus: { readonly target: FocusTarget; readonly revision: number } | null;
 }
 
@@ -65,6 +72,8 @@ const NOTHING_OPEN: PlanCreationScreen = {
   error: null,
   draftChanged: false,
   ended: null,
+  buttonInView: null,
+  remembered: null,
   focus: null,
 };
 
@@ -104,6 +113,7 @@ export interface PlanCreation {
   discard(): void;
   openActivate(): void;
   showDraft(): void;
+  reportButton(inView: boolean | null, draft: ShownDraft | null): void;
   activate(): void;
   dispose(): void;
 }
@@ -185,6 +195,13 @@ function rejectionCode(error: unknown): unknown {
     "code" in error.data
     ? error.data.code
     : null;
+}
+
+export function draftUnseen(
+  { remembered }: Pick<PlanCreationScreen, "remembered">,
+  card: Card | null,
+): boolean {
+  return remembered !== null && shownDraft(card) !== remembered;
 }
 
 export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
@@ -283,6 +300,7 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
       if (before.confirm === "activate" && !hasWorkouts(card)) show({ confirm: null });
       if (card.step !== lastStep) focus("step");
     }
+    if (now().remembered === null) show({ remembered: shownDraft(card) });
     followed = true;
     lastStep = card?.step ?? null;
     followEditor(card);
@@ -479,6 +497,9 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
       if (busy() || confirm !== null || editing !== null || !hasWorkouts(reads.creation())) return;
       record({ name: "plan_activate_pressed" });
       const pressed = shownDraft(reads.creation());
+      if (now().buttonInView === false && draftUnseen(now(), reads.creation())) {
+        return refuseChangedDraft();
+      }
       if (reads.active() !== undefined && unconfirmed === null) {
         confirming = pressed;
         show({ confirm: "activate", error: null });
@@ -504,6 +525,11 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
       })();
     },
     showDraft: () => focus("activate"),
+    reportButton(inView, draft) {
+      if (draft !== null && draft.creationId !== now().creationId) return;
+      const seen = inView === true && draft !== null ? { remembered: draft.shown } : {};
+      show({ buttonInView: inView, ...seen });
+    },
     activate() {
       if (now().confirm !== "activate" || now().saving) return;
       void (async () => {

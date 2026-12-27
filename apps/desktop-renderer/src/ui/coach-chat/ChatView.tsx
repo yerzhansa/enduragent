@@ -41,16 +41,16 @@ export function ChatView(): ReactElement {
       <main aria-label={say("coachChat.title")} className="flex min-h-0 flex-1 flex-col">
         <PlanCreationProvider>
           <Conversation handle={conversation} />
-          <div className="shrink-0 px-6 max-md:px-4">
-            <div className="mx-auto flex max-w-180 flex-col pb-3.5">
-              <NoticePlace />
-              <Composer onNewest={showNewest} />
-              <p className="mt-2 mb-0 text-center text-xs text-ink-2 max-md:hidden">
-                {say(hasPlan ? "coachChat.confirmation" : "coachChat.disclaimer")}
-              </p>
-            </div>
-          </div>
         </PlanCreationProvider>
+        <div className="isolate shrink-0 px-6 max-md:px-4">
+          <div className="mx-auto flex max-w-180 flex-col pb-3.5">
+            <NoticePlace />
+            <Composer onNewest={showNewest} />
+            <p className="mt-2 mb-0 text-center text-xs text-ink-2 max-md:hidden">
+              {say(hasPlan ? "coachChat.confirmation" : "coachChat.disclaimer")}
+            </p>
+          </div>
+        </div>
       </main>
     </section>
   );

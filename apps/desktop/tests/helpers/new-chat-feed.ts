@@ -104,6 +104,7 @@ export interface NewChatFeed {
   showDraft(text: string, attachments: readonly ChatAttachmentComposerItem[]): void;
   answer(answer: Answer | null): void;
   failToOpen(fails: boolean): void;
+  loseLink(): void;
   startAgain(): void;
 }
 
@@ -142,6 +143,7 @@ export function createNewChatFeed(start: Partial<ChatState> = {}): NewChatFeed {
   let turns = 0;
   let answer: Answer | null = null;
   let fails = false;
+  let lost = false;
   const watches = new Set<(event: ChatWatchEvent) => boolean>();
   const actions: ChatAction[] = [];
 
@@ -191,6 +193,7 @@ export function createNewChatFeed(start: Partial<ChatState> = {}): NewChatFeed {
   return {
     chat: {
       watch(listener) {
+        if (lost) throw new Error("the chat link is lost");
         let finish: (result: ChatWatchResult) => void;
         const ended = new Promise<ChatWatchResult>((resolve) => {
           finish = resolve;
@@ -256,6 +259,10 @@ export function createNewChatFeed(start: Partial<ChatState> = {}): NewChatFeed {
     },
     failToOpen(next) {
       fails = next;
+    },
+    loseLink() {
+      lost = true;
+      send({ kind: "tick", epoch: randomUUID(), seq });
     },
     startAgain() {
       epoch = randomUUID();

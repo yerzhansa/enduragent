@@ -2,8 +2,8 @@ import type { BuyCreditsPlacement } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, buttonVariants, cn, InfoTooltip } from "@enduragent/ui";
 import { CircleAlert, ExternalLink, LoaderCircle } from "lucide-react";
-import { useContext, useEffect, useRef, type ReactElement, type RefObject } from "react";
-import { chatNotice, givesWayToDraft, type ChatNotice } from "../../coach-chat/notice";
+import { useEffect, useRef, type ReactElement, type RefObject } from "react";
+import { chatNotice, type ChatNotice } from "../../coach-chat/notice";
 import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free-coach/view";
 import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
@@ -18,8 +18,6 @@ import {
   noticeView,
   type NoticeButton,
 } from "./notice-view";
-import { DraftNotice } from "./plan-creation/DraftNotice";
-import { PlanCreationContext } from "./plan-creation/parts";
 import { useCoachSignIn } from "./useCoachSignIn";
 import { moveFocus } from "../focus-landing";
 import type { SetupLane } from "../../onboarding/lanes";
@@ -66,7 +64,7 @@ function noCreditsAfterSignIn(notice: ChatNotice, view: FreeCoachWindowView): bo
 }
 
 const ACTION_BUTTON =
-  "[data-notice-actions] button:not(:disabled), :is([data-chat-notice='buy-credits'], [data-chat-notice='draft']) button:not(:disabled)";
+  "[data-notice-actions] button:not(:disabled), [data-chat-notice='buy-credits'] button:not(:disabled)";
 
 function useFocusFirstButtonOnChange<Place extends HTMLElement>(
   shown: boolean,
@@ -76,8 +74,7 @@ function useFocusFirstButtonOnChange<Place extends HTMLElement>(
   useEffect(() => {
     if (last.current === shown) return;
     last.current = shown;
-    const buttons = place.current?.querySelectorAll<HTMLElement>(ACTION_BUTTON) ?? [];
-    moveFocus([...buttons].find((button) => button.closest("[inert]") === null) ?? null);
+    moveFocus(place.current?.querySelector<HTMLElement>(ACTION_BUTTON) ?? null);
   }, [shown]);
   return place;
 }
@@ -371,20 +368,13 @@ export function NoticePlace(): ReactElement | null {
     notice === null ? null : buyCreditsPlacement(notice, noCreditsAfterSignIn(notice, freeCoach));
   const message = placement !== null && buyCredits === placement;
   const place = useFocusFirstButtonOnChange<HTMLDivElement>(message);
-  const planCreation = useContext(PlanCreationContext) !== null;
-  if (notice === null && !planCreation) return null;
-  const shown =
-    notice === null ? null : message && placement !== null ? (
-      <BuyCreditsMessage placement={placement} />
-    ) : (
-      <Notice key={notice.kind} notice={notice} />
-    );
+  if (notice === null) return null;
   return (
     <div ref={place} className="contents">
-      {planCreation ? (
-        <DraftNotice mayShow={!message && givesWayToDraft(notice)} otherwise={shown} />
+      {message && placement !== null ? (
+        <BuyCreditsMessage placement={placement} />
       ) : (
-        shown
+        <Notice key={notice.kind} notice={notice} />
       )}
     </div>
   );

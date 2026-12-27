@@ -1,12 +1,14 @@
 import type { ChatPlan, ChatState, PlanCreationCardModel } from "@enduragent/coach-contract";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { givesWayToDraft, type ChatNotice } from "../src/coach-chat/notice";
+import { leavesRoomForDraftLine, type ChatNotice } from "../src/coach-chat/notice";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
 import { FREE_COACH_FLOWS_START, type FreeCoachActions } from "../src/state/free-coach-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { NoticePlace } from "../src/ui/coach-chat/NoticePlace";
+import { DraftNotice } from "../src/ui/coach-chat/plan-creation/DraftNotice";
 import { FlowCard, PlanCreationProvider } from "../src/ui/coach-chat/plan-creation/FlowCard";
 import { LogViewContext } from "../src/ui/coach-chat/plan-creation/parts";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
@@ -40,7 +42,9 @@ beforeEach(() => {
   chat = startChatOnScreen();
   watched = null;
   bringIntoView.mockClear();
-  useEnduragentStore.setState({ freeCoachActions });
+  Object.assign(place, { left: 1_000, height: LOG_HEIGHT });
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(STRIP_HEIGHT);
+  useEnduragentStore.setState({ freeCoachActions, activeView: "chat" });
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -79,13 +83,32 @@ afterEach(() => {
 const show = (card: Card, values: Partial<ChatState> = {}) =>
   act(() => chat.show(chatState({ plan: plan(card), ...values })));
 
+const LOG_HEIGHT = 600;
+const STRIP_HEIGHT = 58;
+const log = createRef<HTMLDivElement>();
+const place = { left: 1_000, height: LOG_HEIGHT };
+
+function layOut(node: HTMLDivElement | null): void {
+  log.current = node;
+  if (node === null) return;
+  Object.defineProperties(node, {
+    clientHeight: { get: () => place.height, configurable: true },
+    scrollHeight: { get: () => place.height + place.left, configurable: true },
+    scrollTop: { get: () => 0, configurable: true },
+  });
+  node.getBoundingClientRect = () => new DOMRect(0, 0, 720, place.height);
+}
+
 async function open(card: Card, values: Partial<ChatState> = {}, jumpShown = false) {
   renderLocalized(
     <PlanCreationProvider>
-      <div role="log">
+      <div role="log" tabIndex={0} ref={layOut}>
         <LogViewContext value={{ jumpShown, bringIntoView }}>
           <FlowCard />
         </LogViewContext>
+      </div>
+      <div data-testid="line">
+        <DraftNotice log={log} />
       </div>
       <div data-testid="slot">
         <NoticePlace />
@@ -96,8 +119,25 @@ async function open(card: Card, values: Partial<ChatState> = {}, jumpShown = fal
   return userEvent.setup();
 }
 
-const scrollTo = (ratio: number) => act(() => watched?.tell(ratio));
+const scrollTo = (ratio: number) =>
+  act(() => {
+    const button = draftButton();
+    if (button !== null) {
+      const top = ratio === 1 ? 100 : LOG_HEIGHT - 36 * ratio;
+      button.getBoundingClientRect = () => new DOMRect(0, top, 100, 36);
+    }
+    watched?.tell(ratio);
+  });
+const leaveToEnd = (left: number, height = LOG_HEIGHT) =>
+  act(() => {
+    Object.assign(place, { left, height });
+    log.current?.dispatchEvent(new Event("scroll"));
+  });
 const slot = () => within(screen.getByTestId("slot"));
+const lineArea = () => within(screen.getByTestId("line"));
+const draftButton = () =>
+  document.querySelector<HTMLButtonElement>('[data-opens-confirm="activate"]');
+const lineButton = () => lineArea().getByRole("button", { name: "Activate Plan" });
 
 const freeCoachActions: FreeCoachActions = {
   signIn: vi.fn(),
@@ -111,23 +151,23 @@ const freeCoachActions: FreeCoachActions = {
   chooseAnotherAi: vi.fn(),
 };
 
-describe("the Draft line in the notice slot", () => {
+describe("the Draft line above the message box", () => {
   it("stays away while the Draft's own Activate Plan button is fully in view", async () => {
     await open(planCreationCard("draft"));
     expect(watched?.node.textContent).toBe("Activate Plan");
     await scrollTo(1);
-    expect(slot().queryByRole("status")).toBeNull();
+    expect(lineArea().queryByRole("status")).toBeNull();
   });
 
   it("offers Activate Plan when the Draft's own button is cut off, and opens the same confirmation", async () => {
     const user = await open(planCreationCard("draft"));
     await scrollTo(0.6);
-    expect(slot().getByRole("status").textContent).toBe("Your Draft is ready.Activate Plan");
-    await user.click(slot().getByRole("button", { name: "Activate Plan" }));
+    expect(lineArea().getByRole("status").textContent).toBe("Your Draft is ready.Activate Plan");
+    await user.click(lineButton());
     expect(await screen.findByRole("dialog", { name: "Activate Plan?" })).not.toBeNull();
     expect(chat.coach.calls.some(({ method }) => method === "plan_creation.activate")).toBe(false);
     await scrollTo(1);
-    expect(slot().queryByRole("status")).toBeNull();
+    expect(lineArea().queryByRole("status")).toBeNull();
   });
 
   it("stays away for a Draft with no workouts", async () => {
@@ -141,21 +181,21 @@ describe("the Draft line in the notice slot", () => {
     };
     await open(empty);
     await scrollTo(0);
-    expect(slot().queryByRole("status")).toBeNull();
+    expect(lineArea().queryByRole("status")).toBeNull();
   });
 
   it("stays away while the athlete changes an answer", async () => {
     const user = await open(planCreationCard("draft"));
     await scrollTo(0);
-    expect(slot().getByRole("status")).not.toBeNull();
+    expect(lineArea().getByRole("status")).not.toBeNull();
     await user.click(screen.getAllByRole("button", { name: "Change" })[0] as HTMLElement);
-    expect(slot().queryByRole("status")).toBeNull();
+    expect(lineArea().queryByRole("status")).toBeNull();
   });
 });
 
 const READY = "Your Draft is ready.Activate Plan";
 const CHANGED = "Your Draft changed. Check it before you activate.Show Draft";
-const line = () => slot().queryByRole("status")?.textContent ?? null;
+const line = () => lineArea().queryByRole("status")?.textContent ?? null;
 
 function withDraft(card: Card, change: Partial<NonNullable<Card["draft"]>>): Card {
   if (card.draft === null) throw new Error("the card has no Draft");
@@ -241,7 +281,7 @@ describe("a Draft that changed since the athlete last saw its button", () => {
     chat.coach.answer = () => ({ status: "draft-changed" });
     const user = await open(card);
     await scrollTo(0);
-    await user.click(slot().getByRole("button", { name: "Activate Plan" }));
+    await user.click(lineButton());
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Activate Plan" }),
     );
@@ -348,10 +388,6 @@ describe("how much of the log counts as in view", () => {
   });
 });
 
-const draftButton = () =>
-  document.querySelector<HTMLButtonElement>('[data-opens-confirm="activate"]');
-const lineButton = () => slot().getByRole("button", { name: "Activate Plan" });
-
 describe("focus around the confirmation", () => {
   it("returns to the line's button after Cancel in a dialog opened from the line", async () => {
     const user = await open(planCreationCard("draft"));
@@ -438,16 +474,6 @@ describe("focus when the line comes or goes", () => {
     expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true }]);
   });
 
-  it("closes the open info of the notice it covers and takes its focus", async () => {
-    const user = await open(planCreationCard("draft"), { freeCoach: LOW_CREDITS });
-    await scrollTo(1);
-    await user.click(slot().getByRole("button", { name: "About free credits" }));
-    await screen.findByRole("dialog");
-    await scrollTo(0);
-    await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(lineButton()));
-  });
-
   it("stays where it is when the line leaves without focus in it", async () => {
     await open(planCreationCard("draft"));
     await scrollTo(0);
@@ -455,15 +481,19 @@ describe("focus when the line comes or goes", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("goes to the line when the line covers the notice that has focus", async () => {
-    await open(planCreationCard("draft"), { freeCoach: LOW_CREDITS });
-    await scrollTo(1);
-    const buy = slot().getByRole("button", { name: "Buy credits" });
-    await act(() => buy.focus());
+  it("goes to the chat log when a notice that waits for an answer takes the line away", async () => {
+    const card = planCreationCard("draft");
+    const user = await open(card);
     await scrollTo(0);
-    expect(document.activeElement).toBe(lineButton());
+    await act(() => lineButton().focus());
+    await show(card, { sending: SPEND_CAP });
+    expect(line()).toBeNull();
+    expect(document.querySelector('[data-chat-notice="spend-cap"]')).not.toBeNull();
+    expect(document.activeElement).toBe(log.current);
   });
 });
+
+const SPEND_CAP = { kind: "ready", capReachedUsd: 5 } as const;
 
 const LOW_CREDITS = {
   ...FREE_COACH_SIGNED_OUT,
@@ -474,7 +504,7 @@ const LOW_CREDITS = {
   credits: 3,
 } as const;
 
-describe("which notices the Draft line replaces", () => {
+describe("which notices leave room for the Draft line", () => {
   const notices: readonly ChatNotice[] = [
     { kind: "free-coach-out", credits: 0 },
     { kind: "free-coach-other-device" },
@@ -486,31 +516,24 @@ describe("which notices the Draft line replaces", () => {
     { kind: "connecting" },
   ];
 
-  it("replaces only the free-model, low-credits and connecting notices", () => {
-    expect(givesWayToDraft(null)).toBe(true);
-    expect(notices.filter(givesWayToDraft).map(({ kind }) => kind)).toEqual([
-      "free-model",
-      "free-coach-low",
-      "connecting",
-    ]);
+  it("shows only with the free-model, low-credits and connecting notices", () => {
+    expect(leavesRoomForDraftLine(null, null)).toBe(true);
+    expect(
+      notices.filter((notice) => leavesRoomForDraftLine(notice, null)).map(({ kind }) => kind),
+    ).toEqual(["free-model", "free-coach-low", "connecting"]);
   });
 
-  it("keeps the notice it covers mounted, unreadable and out of reach", async () => {
+  it("leaves the notice in the slot as it was", async () => {
     await open(planCreationCard("draft"), { freeCoach: LOW_CREDITS });
     await scrollTo(1);
-    const notice = document.querySelector('[data-chat-notice="free-coach-low"]');
-    expect(notice?.closest("[inert]")).toBeNull();
+    const before = screen.getByTestId("slot").innerHTML;
+    expect(before).toContain("free credits left");
     await scrollTo(0);
-    expect(notice?.isConnected).toBe(true);
-    expect(notice?.closest("[inert]")).toHaveAttribute("aria-hidden", "true");
-    expect(notice?.closest("[inert]")).toHaveClass("invisible");
-    expect(slot().queryByRole("button", { name: "Buy credits" })).toBeNull();
-    await scrollTo(1);
-    expect(document.querySelector('[data-chat-notice="free-coach-low"]')).toBe(notice);
-    expect(slot().getByRole("button", { name: "Buy credits" })).toBeVisible();
+    expect(line()).toBe(READY);
+    expect(screen.getByTestId("slot").innerHTML).toBe(before);
   });
 
-  it("leaves an open Buy credits message in place, and shows once it closes", async () => {
+  it("stays away while the Buy credits message is open", async () => {
     await open(planCreationCard("draft"), { freeCoach: LOW_CREDITS });
     const buying = (buyCredits: "low_credits_notice" | null) =>
       act(() =>
@@ -518,9 +541,85 @@ describe("which notices the Draft line replaces", () => {
       );
     await buying("low_credits_notice");
     await scrollTo(0);
-    expect(line()).toMatch(/^Credit packs aren’t ready yet/u);
+    expect(line()).toBeNull();
+    expect(slot().getByRole("status").textContent).toMatch(/^Credit packs aren’t ready yet/u);
     await buying(null);
     expect(line()).toBe(READY);
-    expect(document.activeElement).toBe(lineButton());
+    expect(document.activeElement).toBe(slot().getByRole("button", { name: "Buy credits" }));
+  });
+});
+
+describe("content the line would cover", () => {
+  it("leaves at the end of the log, and comes back above it", async () => {
+    await open(planCreationCard("draft"));
+    await scrollTo(0);
+    expect(line()).toBe(READY);
+    await leaveToEnd(STRIP_HEIGHT);
+    expect(line()).toBeNull();
+    await leaveToEnd(0);
+    expect(line()).toBeNull();
+    await leaveToEnd(STRIP_HEIGHT + 1);
+    expect(line()).toBe(READY);
+  });
+
+  it("stays away in a log too short for the line and Jump to latest", async () => {
+    await open(planCreationCard("draft"));
+    await scrollTo(0);
+    await leaveToEnd(1_000, 120);
+    expect(line()).toBeNull();
+    await leaveToEnd(1_000, LOG_HEIGHT);
+    expect(line()).toBe(READY);
+  });
+});
+
+describe("a changed Draft whose button is off screen", () => {
+  it("comes into view instead of opening the confirmation from its own button", async () => {
+    const card = planCreationCard("draft");
+    const user = await open(card);
+    await scrollTo(1);
+    await scrollTo(0);
+    await show(rebuilt(card));
+    await act(() => draftButton()?.focus());
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(bringIntoView).toHaveBeenCalledWith(draftButton()));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await scrollTo(1);
+    await user.click(draftButton() as HTMLElement);
+    expect(await screen.findByRole("dialog", { name: "Activate Plan?" })).not.toBeNull();
+  });
+});
+
+describe("while another page is open", () => {
+  const showPage = (activeView: "chat" | "calendar") =>
+    act(() => useEnduragentStore.setState({ activeView }));
+
+  it("keeps what it knew about the Draft's button", async () => {
+    const card = planCreationCard("draft");
+    await open(card);
+    await scrollTo(1);
+    await leaveToEnd(0, 0);
+    await scrollTo(0);
+    expect(line()).toBeNull();
+    await show(rebuilt(card));
+    await leaveToEnd(1_000);
+    await scrollTo(0);
+    expect(line()).toBe(CHANGED);
+  });
+
+  it("brings a refusal into view once the Chat is open again, without taking focus", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    chat.coach.answer = () => new Promise((_, reject) => (fail = reject));
+    const user = await open(planCreationCard("draft"), { unread: ["plan"] });
+    await scrollTo(0);
+    await user.click(lineButton());
+    await showPage("calendar");
+    await act(async () => fail(new Error("the Plan library is busy")));
+    await screen.findByRole("alert");
+    expect(bringIntoView).not.toHaveBeenCalled();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    await showPage("chat");
+    await waitFor(() => expect(bringIntoView).toHaveBeenCalledWith(draftButton()));
+    expect(focus).not.toHaveBeenCalled();
   });
 });

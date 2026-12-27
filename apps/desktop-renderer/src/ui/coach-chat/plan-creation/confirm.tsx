@@ -14,7 +14,7 @@ import { useEnduragentStore } from "../../../state/store";
 import { holdFocus, moveFocus } from "../../focus-landing";
 import { handOffFocus } from "../line-focus";
 import {
-  ActivateReachContext,
+  ActivateOpenerContext,
   ENDED_LINE,
   openerOnPage,
   usePlanCreation,
@@ -38,7 +38,7 @@ function Confirm(props: {
   const cancel = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const ended = useScreen((screen) => screen.ended !== null);
-  const pressed = useContext(ActivateReachContext)?.opener;
+  const pressed = useContext(ActivateOpenerContext);
   useLayoutEffect(() => {
     const node = content.current;
     if (open || node === null || !node.contains(document.activeElement)) return;

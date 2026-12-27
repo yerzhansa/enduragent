@@ -1,6 +1,7 @@
 import {
   FREE_COACH_PROVIDER,
   type AiFailedHold,
+  type BuyCreditsPlacement,
   type ChatQueueHold,
   type ChatState,
   type FreeCoachView,
@@ -135,12 +136,11 @@ export function chatNotice(
   return link === "lost" ? { kind: "connecting" } : null;
 }
 
-const GIVES_WAY_TO_DRAFT: ReadonlySet<ChatNotice["kind"]> = new Set([
-  "free-model",
-  "free-coach-low",
-  "connecting",
-]);
-
-export function givesWayToDraft(notice: ChatNotice | null): boolean {
-  return notice === null || GIVES_WAY_TO_DRAFT.has(notice.kind);
+export function leavesRoomForDraftLine(
+  notice: ChatNotice | null,
+  buyCredits: BuyCreditsPlacement | null,
+): boolean {
+  if (notice === null) return true;
+  if (notice.kind === "free-coach-low") return buyCredits !== "low_credits_notice";
+  return notice.kind === "free-model" || notice.kind === "connecting";
 }

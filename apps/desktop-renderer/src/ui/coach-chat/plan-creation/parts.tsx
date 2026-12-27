@@ -17,25 +17,14 @@ import type {
   PlanCreationScreen,
 } from "../../../coach-chat/plan-creation";
 import { followFocus } from "../../focus-landing";
+import { useEnduragentStore } from "../../../state/store";
 import { PILL_HEIGHT } from "../scroll";
 
 export const ENDED_LINE = "plan-creation:ended";
 
 export const PlanCreationContext = createContext<PlanCreation | null>(null);
 
-export interface RememberedDraft {
-  readonly creationId: string;
-  readonly shown: string;
-}
-
-export interface ActivateReach {
-  readonly inView: boolean | null;
-  readonly remembered: RememberedDraft | null;
-  readonly report: (inView: boolean | null, draft: RememberedDraft | null) => void;
-  readonly opener: RefObject<HTMLElement | null>;
-}
-
-export const ActivateReachContext = createContext<ActivateReach | null>(null);
+export const ActivateOpenerContext = createContext<RefObject<HTMLElement | null> | null>(null);
 
 export interface LogView {
   readonly jumpShown: boolean;
@@ -51,60 +40,73 @@ export function useReportInView(
   creationId: string,
   shown: string | null,
 ): void {
-  const report = useContext(ActivateReachContext)?.report;
+  const { reportButton } = usePlanCreation();
   const covered = useContext(LogViewContext)?.jumpShown === true ? PILL_HEIGHT : 0;
+  const chatShown = useEnduragentStore((state) => state.activeView === "chat");
   useEffect(() => {
     const node = element.current;
+    const log = node?.closest('[role="log"]') ?? null;
     if (
-      report === undefined ||
       node === null ||
+      log === null ||
       shown === null ||
+      !chatShown ||
       typeof IntersectionObserver === "undefined"
     ) {
       return;
     }
     const observer = new IntersectionObserver(
-      (entries) =>
-        report((entries.at(-1)?.intersectionRatio ?? 0) >= FULLY_SHOWN, {
-          creationId,
-          shown,
-        }),
+      (entries) => {
+        if (log.clientHeight === 0) return;
+        const inView = (entries.at(-1)?.intersectionRatio ?? 0) >= FULLY_SHOWN;
+        reportButton(inView, { creationId, shown });
+      },
       {
-        root: node.closest('[role="log"]'),
+        root: log,
         rootMargin: `0px 0px -${covered}px 0px`,
         threshold: [0, FULLY_SHOWN, 1],
       },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [element, report, creationId, shown, covered]);
+  }, [element, reportButton, creationId, shown, covered, chatShown]);
   const mounted = shown !== null;
-  useEffect(() => (mounted ? () => report?.(null, null) : undefined), [report, mounted]);
+  useEffect(() => (mounted ? () => reportButton(null, null) : undefined), [reportButton, mounted]);
 }
 
 export function useBringActivate(button: RefObject<HTMLElement | null>): void {
   const bringIntoView = useContext(LogViewContext)?.bringIntoView;
+  const chatShown = useEnduragentStore((state) => state.activeView === "chat");
   const focus = useScreen((screen) => screen.focus);
   const handled = useRef(focus);
+  const waited = useRef(false);
   useEffect(() => {
     if (focus === handled.current) return;
+    if (focus?.target === "activate" && !chatShown) {
+      waited.current = true;
+      return;
+    }
+    const late = waited.current;
+    waited.current = false;
     handled.current = focus;
     if (focus?.target !== "activate") return;
     queueMicrotask(() => {
       if (button.current === null) return;
       bringIntoView?.(button.current);
-      followFocus(button.current, null, { preventScroll: bringIntoView !== undefined });
+      if (!late) {
+        followFocus(button.current, null, { preventScroll: bringIntoView !== undefined });
+      }
     });
-  }, [button, focus, bringIntoView]);
+  }, [button, focus, chatShown, bringIntoView]);
 }
 
-export function openerOnPage(opener: RefObject<HTMLElement | null> | undefined) {
+export function openerOnPage(opener: RefObject<HTMLElement | null> | null) {
   const button = opener?.current ?? null;
   return button?.isConnected === true && !button.matches(":disabled") ? button : null;
 }
 
 export function useFocusBackOnOpener(fallback: RefObject<HTMLElement | null>): void {
-  const opener = useContext(ActivateReachContext)?.opener;
+  const opener = useContext(ActivateOpenerContext);
   const focus = useScreen((screen) => screen.focus);
   useEffect(() => {
     if (focus?.target !== "activate-opener") return;

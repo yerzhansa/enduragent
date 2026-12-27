@@ -13,7 +13,7 @@ import { DraftWeeks } from "./DraftWeeks";
 import { builtFromIntervals, draftTitle, draftTotals } from "./draft-text";
 import { limitText } from "./limit-text";
 import {
-  ActivateReachContext,
+  ActivateOpenerContext,
   AnswerRow,
   PlanCreationError,
   SectionLabel,
@@ -98,7 +98,7 @@ function DraftFooter(props: {
   const { say } = props.text;
   const flow = usePlanCreation();
   const activate = useRef<HTMLButtonElement>(null);
-  const opener = useContext(ActivateReachContext)?.opener;
+  const opener = useContext(ActivateOpenerContext);
   useBringActivate(activate);
   useFocusBackOnOpener(activate);
   useReportInView(activate, props.model.creationId, shownDraft(props.model));
@@ -123,7 +123,7 @@ function DraftFooter(props: {
           data-usage="plan-creation.activate"
           disabled={props.disabled || !hasWorkouts(props.model)}
           onClick={(event) => {
-            if (opener !== undefined) opener.current = event.currentTarget;
+            if (opener !== null) opener.current = event.currentTarget;
             flow.openActivate();
           }}
         >
