@@ -483,7 +483,7 @@ describe("focus when the line comes or goes", () => {
 
   it("goes to the chat log when a notice that waits for an answer takes the line away", async () => {
     const card = planCreationCard("draft");
-    const user = await open(card);
+    await open(card);
     await scrollTo(0);
     await act(() => lineButton().focus());
     await show(card, { sending: SPEND_CAP });

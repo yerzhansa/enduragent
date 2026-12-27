@@ -11,7 +11,6 @@ import {
   startCreationFromCalendar,
   type NewChatFlow,
 } from "../helpers/new-chat-plan-creation.js";
-import { turnItem } from "../helpers/new-chat-feed.js";
 
 const READY = "Your Draft is ready.";
 const LOW_CREDITS = {

@@ -118,6 +118,15 @@ describe("bringing the Draft's button into view", () => {
     scroll.stop();
   });
 
+  it("clears the fade in a log too short to centre the button", () => {
+    const { size, view, scroll, scrollTo, button } = withButton(900);
+    size.height = 100;
+    scrollTo(0);
+    scroll.bringIntoView(button);
+    expect(view.scrollTop).toBe(884);
+    scroll.stop();
+  });
+
   it("does not move when the button is already clear of the fade", () => {
     const { view, scroll, scrollTo, button } = withButton(700);
     scrollTo(300);
