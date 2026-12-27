@@ -82,6 +82,7 @@ export function RideFtpLine(props: { readonly ride: PlanCalendarRide }): ReactEl
         type="button"
         variant="outline"
         size="sm"
+        data-usage="review.ftp.open"
         onClick={() => actions?.open()}
       >
         {say("activity.review.ftp.open")}

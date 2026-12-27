@@ -6,6 +6,7 @@ import { rideNext, type RideNextCase } from "../../activity-review/ride-next";
 import type { ActivityReviewRead } from "../../activity-review/rides";
 import type { ActivityReviewActions } from "../../state/activity-review-slice";
 import { useEnduragentStore } from "../../state/store";
+import type { UsageControlId } from "../../usage-events/control-ids";
 import { useReviewText } from "./review-text";
 
 function NextCard(props: {
@@ -13,6 +14,7 @@ function NextCard(props: {
   readonly line: string;
   readonly button: string;
   readonly primary: boolean;
+  readonly usage: UsageControlId;
   readonly onOpen: () => void;
 }): ReactElement {
   const { say } = usePhrasebook();
@@ -28,7 +30,12 @@ function NextCard(props: {
         </span>
         <p className="m-0 text-sm first-letter:uppercase">{props.line}</p>
       </div>
-      <Button type="button" variant={props.primary ? "default" : "outline"} onClick={props.onOpen}>
+      <Button
+        type="button"
+        variant={props.primary ? "default" : "outline"}
+        data-usage={props.usage}
+        onClick={props.onOpen}
+      >
         {props.button}
       </Button>
     </section>
@@ -50,6 +57,7 @@ function WorkoutNext(props: {
   return (
     <NextCard
       kind="workout"
+      usage="review.next.open-workout"
       line={
         workout.durationS === null || workout.race !== undefined
           ? say("activity.review.next.workoutNoLength", { day, name: workout.name })
@@ -89,6 +97,7 @@ export function RideNext(props: {
       return (
         <NextCard
           kind="ftp-test"
+          usage="review.next.review-ftp"
           line={say("activity.review.next.ftpTest")}
           button={say("activity.review.next.reviewFtp")}
           primary
@@ -99,6 +108,7 @@ export function RideNext(props: {
       return (
         <NextCard
           kind="no-plan"
+          usage="review.next.ask-for-plan"
           line={say("activity.review.next.noPlan")}
           button={say("activity.review.next.askPlan")}
           primary={false}
@@ -109,6 +119,7 @@ export function RideNext(props: {
       return (
         <NextCard
           kind="race"
+          usage="review.next.ask-for-goal"
           line={
             next.day === "today"
               ? say("activity.review.next.raceToday")

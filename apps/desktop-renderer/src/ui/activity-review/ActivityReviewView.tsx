@@ -22,7 +22,13 @@ function RefreshFailed(props: { readonly onRetry: () => void }): ReactElement {
     >
       <TriangleAlert className="size-4 text-warn" aria-hidden="true" />
       <span>{say("activity.review.refreshFailed")}</span>
-      <Button type="button" variant="outline" size="sm" onClick={props.onRetry}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-usage="review.refresh.retry"
+        onClick={props.onRetry}
+      >
         {say("activity.review.retry")}
       </Button>
     </div>
@@ -58,6 +64,7 @@ export function ActivityReviewView(): ReactElement {
               <Button
                 type="button"
                 variant="outline"
+                data-usage="review.ride.show-in-calendar"
                 onClick={() => actions?.showInCalendar(ride.dateKey)}
               >
                 {say("activity.review.showInCalendar")}
@@ -67,6 +74,7 @@ export function ActivityReviewView(): ReactElement {
               <Button
                 type="button"
                 variant="outline"
+                data-usage="review.ride.ask-coach"
                 onClick={() => actions?.askCoach(say("activity.review.askDraft", facts))}
               >
                 {say("activity.review.ask")}
@@ -81,7 +89,12 @@ export function ActivityReviewView(): ReactElement {
       {state.kind === "unavailable" ? (
         <section className="flex flex-col items-start gap-3 px-5 py-6" role="alert">
           <p className="m-0 text-sm text-ink-2">{say("activity.review.unavailable")}</p>
-          <Button type="button" variant="outline" onClick={() => actions?.refresh()}>
+          <Button
+            type="button"
+            variant="outline"
+            data-usage="review.load.retry"
+            onClick={() => actions?.refresh()}
+          >
             {say("activity.review.retry")}
           </Button>
         </section>

@@ -95,7 +95,7 @@ function NoPlanCard(props: { readonly read: PlanCalendarRead }): ReactElement {
       <div className="flex max-w-xl flex-col gap-1">
         <NoPlanText ended={props.read.endedPlan} />
       </div>
-      <Button type="button" onClick={start}>
+      <Button type="button" data-usage="calendar.no-plan.start" onClick={start}>
         {say("plan.calendar.noPlan.start")}
       </Button>
     </section>
@@ -111,7 +111,13 @@ function RefreshFailed(props: { readonly onRetry: () => void }): ReactElement {
     >
       <TriangleAlert className="size-4 text-warn" aria-hidden="true" />
       <span>{say("plan.calendar.refreshFailed")}</span>
-      <Button type="button" variant="outline" size="sm" onClick={props.onRetry}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-usage="calendar.refresh.retry"
+        onClick={props.onRetry}
+      >
         {say("plan.calendar.retry")}
       </Button>
     </div>
@@ -239,7 +245,13 @@ function CustomFailed(props: { readonly onRetry: () => void }): ReactElement {
       data-custom-failed=""
     >
       <span>{say("plan.calendar.custom.loadFailed")}</span>
-      <Button type="button" variant="outline" size="sm" onClick={props.onRetry}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-usage="calendar.custom-list.retry"
+        onClick={props.onRetry}
+      >
         {say("plan.calendar.retry")}
       </Button>
     </div>
@@ -562,6 +574,7 @@ export function CalendarView(): ReactElement {
         type="button"
         variant="outline"
         size="icon"
+        data-usage="calendar.week.previous"
         aria-label={say("plan.calendar.previous")}
         disabled={paused}
         onClick={() => {
@@ -574,6 +587,7 @@ export function CalendarView(): ReactElement {
       <Button
         type="button"
         variant="outline"
+        data-usage="calendar.week.today"
         disabled={paused}
         onClick={() => {
           paging.athleteNavigates();
@@ -586,6 +600,7 @@ export function CalendarView(): ReactElement {
         type="button"
         variant="outline"
         size="icon"
+        data-usage="calendar.week.next"
         aria-label={say("plan.calendar.next")}
         disabled={paused}
         onClick={() => {
@@ -606,6 +621,7 @@ export function CalendarView(): ReactElement {
             type="button"
             variant="outline"
             disabled={locked}
+            data-usage="calendar.plan.open-details"
             data-plan-details-open=""
             onClick={() => {
               if (clearSheets("details")) detailsActions?.open(detailsPlanId);
@@ -642,7 +658,12 @@ export function CalendarView(): ReactElement {
         {state.kind === "unavailable" ? (
           <section className="flex flex-col items-start gap-3 py-6" role="alert">
             <p className="m-0 text-sm text-ink-2">{say("plan.calendar.unavailable")}</p>
-            <Button type="button" variant="outline" onClick={() => actions?.refresh()}>
+            <Button
+              type="button"
+              variant="outline"
+              data-usage="calendar.load.retry"
+              onClick={() => actions?.refresh()}
+            >
               {say("plan.calendar.retry")}
             </Button>
           </section>

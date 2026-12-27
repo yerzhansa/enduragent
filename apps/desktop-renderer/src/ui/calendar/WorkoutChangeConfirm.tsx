@@ -69,6 +69,7 @@ export function WorkoutChangeConfirm(props: {
           variant="outline"
           disabled={props.busy}
           onClick={props.onNotNow}
+          data-usage="calendar.today.decline-change"
           data-parity="confirm-not-now"
         >
           {say("plan.calendar.lifeHappened.confirm.notNow")}
@@ -77,6 +78,7 @@ export function WorkoutChangeConfirm(props: {
           type="button"
           disabled={props.busy}
           onClick={props.onApprove}
+          data-usage="calendar.today.confirm-change"
           data-parity="confirm-approve"
         >
           {say("plan.calendar.lifeHappened.confirm.approve")}

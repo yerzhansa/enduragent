@@ -149,6 +149,7 @@ export function RaceChart(props: {
             <span>{say("activity.review.race.chart.captionIntervals")}</span>
             <a
               className="text-brand underline-offset-2 hover:underline"
+              data-usage="review.ride.open-intervals"
               href={`https://intervals.icu/activities/${encodeURIComponent(intervalsId)}`}
               target="_blank"
               rel="noopener noreferrer"

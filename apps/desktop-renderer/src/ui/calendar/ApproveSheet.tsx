@@ -227,6 +227,7 @@ export function ApproveSheet(props: {
             className="mt-0.5 size-4 accent-brand"
             checked={props.login.enabled}
             disabled={props.login.kind === "saving"}
+            data-usage="calendar.approve.start-at-login"
             onChange={(event) => props.onLogin(event.currentTarget.checked)}
           />
           <span className="flex flex-col gap-0.5">
@@ -299,22 +300,42 @@ export function ApproveSheet(props: {
               {phase.cause === "not-allowed" ? (
                 <IntervalsSignInAgainButton className="flex-1" />
               ) : (
-                <Button type="button" className="flex-1" onClick={props.onRetry}>
+                <Button
+                  type="button"
+                  className="flex-1"
+                  data-usage="calendar.approve.retry"
+                  onClick={props.onRetry}
+                >
                   {say("plan.calendar.approve.retry")}
                 </Button>
               )}
               {props.startFtp?.kind === "icu-has" ? null : (
-                <Button type="button" variant="outline" onClick={props.onSendByFeel}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-usage="calendar.approve.send-by-feel"
+                  onClick={props.onSendByFeel}
+                >
                   {say("plan.calendar.approve.ftp.byFeel")}
                 </Button>
               )}
             </>
           ) : phase.kind === "ftp-failed" ? (
-            <Button type="button" className="flex-1" onClick={props.onConnect}>
+            <Button
+              type="button"
+              className="flex-1"
+              data-usage="calendar.approve.connect"
+              onClick={props.onConnect}
+            >
               {say("plan.calendar.approve.connect")}
             </Button>
           ) : phase.kind === "send-failed" || phase.kind === "remove-failed" ? (
-            <Button type="button" className="flex-1" onClick={props.onRetry}>
+            <Button
+              type="button"
+              className="flex-1"
+              data-usage="calendar.approve.retry"
+              onClick={props.onRetry}
+            >
               {say("plan.calendar.approve.retry")}
             </Button>
           ) : props.connected ? (
@@ -322,6 +343,7 @@ export function ApproveSheet(props: {
               type="button"
               className="flex-1"
               disabled={phase.kind !== "open"}
+              data-usage="calendar.approve.approve"
               onClick={props.onApprove}
             >
               {removing !== null
@@ -334,7 +356,12 @@ export function ApproveSheet(props: {
                   : say("plan.calendar.approve.approveCount", { count: pending.count })}
             </Button>
           ) : (
-            <Button type="button" className="flex-1" onClick={props.onConnect}>
+            <Button
+              type="button"
+              className="flex-1"
+              data-usage="calendar.approve.connect"
+              onClick={props.onConnect}
+            >
               {say("plan.calendar.approve.connect")}
             </Button>
           )}
@@ -342,6 +369,7 @@ export function ApproveSheet(props: {
             type="button"
             variant="outline"
             disabled={phase.kind === "approving" || phase.kind === "setting-ftp"}
+            data-usage="calendar.approve.not-now"
             onClick={props.onNotNow}
           >
             {say("plan.calendar.approve.notNow")}

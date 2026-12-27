@@ -28,7 +28,13 @@ export function SyncFailed(): ReactElement | null {
         {say("activity.review.syncFailed.body", { time: text.clock(sync.failedAtMs) })}
       </span>
       {signInExpired ? (
-        <Button type="button" variant="link" size="sm" onClick={() => setActiveView("settings")}>
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          data-usage="review.sync.open-settings"
+          onClick={() => setActiveView("settings")}
+        >
           {say("activity.review.syncFailed.settings")}
         </Button>
       ) : null}
@@ -37,6 +43,7 @@ export function SyncFailed(): ReactElement | null {
         type="button"
         variant="outline"
         size="sm"
+        data-usage="review.sync.retry"
         disabled={sync.disabled || actions === null}
         onClick={(event) => {
           const keyboard = event.detail === 0;
