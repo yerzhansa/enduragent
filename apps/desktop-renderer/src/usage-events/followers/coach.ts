@@ -91,8 +91,9 @@ function errorsShown(state: EnduragentState) {
     status: [onboarding.loadUnavailable, setupShown],
     openRouter: [onboarding.openRouter.signIn.phase === "failed", aiShown],
     chatGpt: [
-      (chatGptRefusal !== null && chatGptRefusal !== "cancelled") ||
-        (chatGptCredentialState === "stored" && chatGptRuntimeState === "failed"),
+      onboarding.draft?.provider.provider === "openai-codex" &&
+        ((chatGptRefusal !== null && chatGptRefusal !== "cancelled") ||
+          (chatGptCredentialState === "stored" && chatGptRuntimeState === "failed")),
       aiShown,
     ],
     intervals: [

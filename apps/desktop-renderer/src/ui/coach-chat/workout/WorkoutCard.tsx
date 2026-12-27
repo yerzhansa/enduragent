@@ -99,7 +99,7 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
     cardAnswered("workout", "sign-in");
     requestSignIn();
   };
-  useCardShown("workout", workoutCardId(view.setId), true);
+  useCardShown("workout", workoutCardId(view.setId), state.kind !== "expired");
   const updatedFrom = useUpdatedFrom(view);
   const sameDay = useSameDayChoice(view);
   const one = workouts.length === 1 ? workouts[0] : undefined;

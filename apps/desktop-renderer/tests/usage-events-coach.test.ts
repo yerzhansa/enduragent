@@ -1,7 +1,8 @@
 import type { ChatAttachmentComposerItem, ChatState } from "@enduragent/coach-contract";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_CHAT, type ChatSurface } from "../src/coach-chat/state";
 import type { FreeCoachSignInAnswer } from "../src/free-coach/bridge";
+import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
 import { FREE_COACH_FLOWS_START } from "../src/state/free-coach-slice";
 import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
@@ -91,8 +92,75 @@ describe("coach events that follow what is on screen", () => {
     expect(usage.named("error_shown")).toEqual([shown, shown]);
   });
 
+  const choose = (provider: string) =>
+    setState((state) => ({
+      onboarding: { ...state.onboarding, draft: { provider: { provider } } } as never,
+    }));
+
+  it("counts a failed ChatGPT sign-in only while ChatGPT is the AI on screen", () => {
+    setState({ activeView: "settings" });
+    choose("anthropic");
+    wizard({ chatGptCredentialState: "stored", chatGptRuntimeState: "failed" });
+    expect(usage.events).toEqual([]);
+    choose("openai-codex");
+    expect(usage.events).toEqual([
+      { name: "error_shown", properties: { where: "setup.sign-in-failed" } },
+    ]);
+  });
+
+  it.each([
+    ["setup.sign-in-failed", { fixedError: "intervals-sign-in-timed-out" }],
+    ["setup.save-failed", { fixedError: "model-runtime-unavailable" }],
+  ] as const)("counts %s once for one error in Settings", (where, error) => {
+    setState({ activeView: "settings" });
+    wizard(error);
+    wizard(error);
+    expect(usage.events).toEqual([{ name: "error_shown", properties: { where } }]);
+  });
+
+  it("counts a setup status that could not be read", () => {
+    setState({ activeView: "settings" });
+    setState((state) => ({ onboarding: { ...state.onboarding, loadUnavailable: true } }));
+    expect(usage.named("error_shown")).toEqual([
+      { name: "error_shown", properties: { where: "setup.status-failed" } },
+    ]);
+  });
+
+  it("counts a Google sign-in problem the athlete sees, and not a cancel", () => {
+    const end = (status: string, lastFailure?: object) => {
+      setState({ freeCoachFlows: { ...FREE_COACH_FLOWS_START, running: "sign-in" } });
+      chat({ freeCoach: { ...FREE_COACH_SIGNED_OUT, lastFailure: lastFailure ?? null } as never });
+      setState({ freeCoachFlows: { ...FREE_COACH_FLOWS_START, signIn: { status } as never } });
+    };
+    end("canceled");
+    expect(usage.named("error_shown")).toEqual([]);
+    end("failed", { kind: "sign-in", reason: "failed" });
+    expect(usage.named("error_shown")).toEqual([
+      { name: "error_shown", properties: { where: "free-coach.failed" } },
+    ]);
+  });
+
+  it("names the free coach model when the app switches to it", () => {
+    const active = (provider: string) =>
+      setState((state) => ({
+        onboarding: {
+          ...state.onboarding,
+          hasSuccessfulLoad: true,
+          loading: false,
+          configuration: { active: { provider, model: "private-model", kind: "custom" } },
+        } as never,
+      }));
+    active("anthropic");
+    active("enduragent-free");
+    active("enduragent-free");
+    expect(usage.named("model_changed")).toEqual([
+      { name: "model_changed", properties: { provider: "enduragent-free", model: "custom" } },
+    ]);
+  });
+
   it("counts a failed sign-in in Settings, and nothing for one the athlete canceled", () => {
     setState({ activeView: "settings" });
+    choose("openai-codex");
     wizard({ chatGptRefusal: "cancelled" });
     expect(usage.events).toEqual([]);
     wizard({ chatGptRefusal: "exchange-failed" });
@@ -241,17 +309,34 @@ describe("coach events from coach calls", () => {
     ]);
   });
 
-  it("counts an undone change when the undo is applied, not when it is offered", async () => {
-    const call = await start();
-    const change = {
-      changeId: "private-undo",
-      intent: { kind: "inverse", changeId: "private-change" },
-      diff: [],
+  it.each([
+    [{ kind: "state", state: "chat" }],
+    [{ kind: "change", change: { kind: "plan" } }],
+    [{ kind: "change", change: { kind: "erased", state: "chat" } }],
+  ])("knows the kind of a change the coach proposed in Chat: %j", async (shape) => {
+    const coach = fakeCoach();
+    const provider = tapUsageEvents(coach.clients, usage.recorder);
+    const client = await provider.getClient();
+    const seen: unknown[] = [];
+    void client.call("chat.watch", { chatId: "desktop" }, { onEvent: (event) => seen.push(event) });
+    const plan = {
+      pending: [
+        {
+          changeId: "private-change",
+          intent: { kind: "easy-ride" },
+          diff: [row(workout({ minutes: 40 }))],
+        },
+      ],
     };
-    await call("plan.list", {}, { changes: [change] });
-    await call("plan_change.apply", {}, { status: "cancelled", changeId: "private-undo" });
-    expect(usage.named("plan_change_undone")).toEqual([]);
-    await call("plan_change.apply", {}, { status: "applied", changeId: "private-undo" });
-    expect(usage.named("plan_change_undone")).toEqual([{ name: "plan_change_undone" }]);
+    const event = JSON.parse(
+      JSON.stringify(shape).replaceAll('"chat"', JSON.stringify({ plan })),
+    ) as { change?: { kind: string; plan?: unknown } };
+    if (event.change?.kind === "plan") event.change.plan = plan;
+    coach.watches.at(-1)?.send(event as never);
+    expect(seen).toEqual([event]);
+    coach.answer = () => ({ status: "applied", changeId: "private-change" });
+    await client.call("plan_change.apply", {} as never);
+    await vi.waitFor(() => expect(usage.events).toHaveLength(1));
+    expect(usage.events[0]?.properties).toMatchObject({ kind: "one-workout" });
   });
 });

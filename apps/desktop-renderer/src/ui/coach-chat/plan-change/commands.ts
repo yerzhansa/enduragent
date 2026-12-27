@@ -76,7 +76,14 @@ export function usePlanChangeCommands(plan: ChatPlan) {
     return done.outcome;
   };
 
-  const decide = (change: PlanChangeModel, decision: Decision) =>
+  const decide = async (change: PlanChangeModel, decision: Decision): Promise<Outcome> => {
+    const outcome = await send(change, decision);
+    if (outcome === "done" && decision !== "cancel" && change.intent.kind === "inverse")
+      recordUsage({ name: "plan_change_undone" });
+    return outcome;
+  };
+
+  const send = (change: PlanChangeModel, decision: Decision) =>
     run(`${change.changeId}:${decision}`, (commandId) => {
       if (actions === null || active === null) return Promise.resolve(null);
       const plan = { commandId, planId: active.planId, expectedVersion: active.version };

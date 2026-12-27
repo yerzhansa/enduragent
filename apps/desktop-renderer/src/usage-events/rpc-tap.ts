@@ -148,6 +148,19 @@ export function tapUsageEvents(
     }
   };
 
+  const rememberWatchedKinds = (event: unknown): void => {
+    const sent = fields(event);
+    const change = fields(sent?.change);
+    const plan = fields(sent?.state)?.plan ?? fields(change?.state)?.plan ?? change?.plan;
+    const pending = fields(plan)?.pending;
+    if (!Array.isArray(pending)) return;
+    for (const entry of pending) {
+      const model = fields(entry);
+      if (typeof model?.changeId === "string" && Array.isArray(model.diff))
+        kinds.set(model.changeId, changeKind(model.diff, fields(model.intent)));
+    }
+  };
+
   const intentKind = (changeId: unknown): unknown =>
     typeof changeId === "string" ? intents.get(changeId)?.kind : undefined;
 
@@ -266,6 +279,16 @@ export function tapUsageEvents(
     });
   };
 
+  const watched = <Options extends { readonly onEvent?: (event: never) => void }>(
+    options: Options,
+  ): Options => ({
+    ...options,
+    onEvent: (event: never) => {
+      rememberWatchedKinds(event);
+      options.onEvent?.(event);
+    },
+  });
+
   const watch = (client: DesktopCoachClient): DesktopCoachClient => {
     const existing = wrappers.get(client);
     if (existing !== undefined) return existing;
@@ -275,7 +298,7 @@ export function tapUsageEvents(
         const response =
           options === undefined
             ? client.call(method, request)
-            : client.call(method, request, options);
+            : client.call(method, request, method === "chat.watch" ? watched(options) : options);
         observe(method, request, response);
         return response;
       },
