@@ -102,7 +102,28 @@ describe("settings privacy section", () => {
     expect(section).toHaveTextContent("Anonymous counts that show us what to improve.");
     const sent = within(section).getByRole("heading", { name: "What we send" }).parentElement;
     const never = within(section).getByRole("heading", { name: "Never sent" }).parentElement;
-    expect(within(sent as HTMLElement).getAllByRole("listitem")).toHaveLength(11);
+    expect(
+      within(sent as HTMLElement)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "When the app opens or updates, and which pages you open",
+      "Which buttons, links and switches you press, never their text or what you type",
+      expect.stringContaining("Setup card"),
+      "What comes of it, such as a finished sign-in, sync or export, or a changed setting",
+      expect.stringContaining("The step of making a new Plan"),
+      expect.stringContaining("You accepted your usual week"),
+      expect.stringContaining("Life happened"),
+      expect.stringContaining("Telegram bot"),
+      expect.stringContaining("message"),
+      expect.stringContaining("reply"),
+      expect.stringContaining("free"),
+      "Which error or notice the app shows, never its text",
+      "When you open or send feedback, with an ID that links your note to this usage data",
+      "Once a day: your settings, such as language and units, and whether you have a Plan or rides",
+      "With each one: random install and session IDs, the app and OS versions, your chip type and country",
+      expect.stringContaining("check-in"),
+    ]);
     expect(sent).toHaveTextContent(
       "When you use Life happened on today's workout (only 45 min, can't ride, or tired or sick), undo it, or start or end Keep it easy early; never the workout or its duration",
     );
