@@ -12,6 +12,8 @@ import {
 import { Check, LoaderCircle } from "lucide-react";
 import { useId, useRef, useState, type ReactElement } from "react";
 import { sendFeedback, type FeedbackOutcome } from "../../feedback/controller";
+import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 
 export function FeedbackDialog(props: { readonly trigger: ReactElement }): ReactElement {
   const { say } = usePhrasebook();
@@ -27,6 +29,9 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
     const outcome = await sendFeedback(note);
     if (outcome === "sent") setNote("");
     setStatus(outcome);
+    if (outcome === "failed") {
+      recordUsage({ name: "error_shown", properties: { where: "feedback.send-failed" } });
+    }
   };
 
   return (
@@ -34,7 +39,13 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
       open={open}
       onOpenChange={(next) => {
         if (sending) return;
-        if (next) setStatus("writing");
+        if (next) {
+          setStatus("writing");
+          recordUsage({
+            name: "feedback_opened",
+            properties: { page: useEnduragentStore.getState().activeView },
+          });
+        }
         setOpen(next);
       }}
     >
@@ -53,7 +64,9 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
               {say("feedback.sent")}
             </p>
             <div className="flex justify-end pt-1.5">
-              <DialogClose render={<Button autoFocus />}>{say("feedback.close")}</DialogClose>
+              <DialogClose render={<Button data-usage="feedback.form.close" autoFocus />}>
+                {say("feedback.close")}
+              </DialogClose>
             </div>
           </>
         ) : (
@@ -87,11 +100,19 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
             ) : null}
             <div className="flex justify-end gap-2 pt-1.5">
               <DialogClose
-                render={<Button variant="outline" className="bg-surface" disabled={sending} />}
+                render={
+                  <Button
+                    data-usage="feedback.form.cancel"
+                    variant="outline"
+                    className="bg-surface"
+                    disabled={sending}
+                  />
+                }
               >
                 {say("common.cancel")}
               </DialogClose>
               <Button
+                data-usage="feedback.form.send"
                 className="aria-disabled:opacity-100"
                 disabled={sending || note.trim() === ""}
                 focusableWhenDisabled={sending}

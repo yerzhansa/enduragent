@@ -26,7 +26,11 @@ export function LanguageControl(): ReactElement {
         port?.set(value === "automatic" ? null : LanguageTagSchema.parse(value));
       }}
     >
-      <SelectTrigger className={styles.control} aria-label={say("settings.language.title")}>
+      <SelectTrigger
+        data-usage="settings.language.choose"
+        className={styles.control}
+        aria-label={say("settings.language.title")}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent align="end">

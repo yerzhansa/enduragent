@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { APP_VERSION } from "../../app-version";
 import type { DesktopUpdateState } from "../../update/controller";
+import { recordRestartPress } from "../../update/restart-press";
 import {
   formatUpdateDownloadAnnouncement,
   formatUpdateDownloadDetail,
@@ -159,6 +160,7 @@ export function ApplicationSection(): ReactElement {
       </div>
       {update.state.status === "disabled" || copy.action === null ? null : (
         <Button
+          data-usage="settings.application.update"
           type="button"
           variant="outline"
           size="sm"
@@ -166,6 +168,7 @@ export function ApplicationSection(): ReactElement {
           aria-label={copy.label}
           disabled={updateBusy}
           onClick={() => {
+            if (ports !== null) recordRestartPress(update.state, "settings");
             ports?.update.activate();
           }}
         >

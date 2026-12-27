@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { KeepFocusPlainButton } from "./keep-focus";
+import type { UsageControlId } from "../../usage-events/control-ids";
 
 function withClassName(base: string, className: string | undefined): string {
   return className === undefined ? base : `${base} ${className}`;
@@ -53,6 +54,7 @@ export type CardAction = {
   readonly disabled?: boolean;
   readonly expanded?: boolean;
   readonly describedBy?: string;
+  readonly usage?: UsageControlId;
 };
 
 const actionEmphasis = {
@@ -64,6 +66,7 @@ const actionEmphasis = {
 function FocusKeepingButton({ action }: { readonly action: CardAction }): ReactElement {
   return (
     <KeepFocusPlainButton
+      data-usage={action.usage ?? "kit.action-row.action"}
       disabled={action.disabled === true}
       aria-expanded={action.expanded}
       aria-describedby={action.describedBy}

@@ -91,6 +91,7 @@ export const USAGE_EVENT_ERROR_PLACES = [
   "settings.spend-failed",
   "settings.credentials-failed",
   "settings.telegram-attention",
+  "settings.preferences-failed",
   "setup.status-failed",
   "setup.sign-in-failed",
   "plan-creation.failed",
@@ -450,7 +451,9 @@ export const UsageEventPropertySchemas = {
       message: "value must be one this setting can take",
     }),
   usage_sharing_turned_on: NoProperties,
-  credential_removed: z.strictObject({ credential: z.enum(["ai-key", "intervals", "all"]) }),
+  credential_removed: z.strictObject({
+    credential: z.enum(["ai-key", "chatgpt", "intervals", "all"]),
+  }),
   history_deleted: z.strictObject({ scope: z.enum(["90-days", "1-year", "everything"]) }),
   telegram_switched: z.strictObject({ state: OnOff }),
   telegram_pairing_started: NoProperties,

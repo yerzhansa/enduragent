@@ -165,6 +165,7 @@ const ERROR_PLACES = new Set([
   "settings.spend-failed",
   "settings.credentials-failed",
   "settings.telegram-attention",
+  "settings.preferences-failed",
   "setup.status-failed",
   "setup.sign-in-failed",
   "plan-creation.failed",
@@ -639,7 +640,7 @@ const EVENTS = new Map([
     "credential_removed",
     {
       surfaces: DESKTOP_ONLY,
-      properties: { credential: oneOf(new Set(["ai-key", "intervals", "all"])) },
+      properties: { credential: oneOf(new Set(["ai-key", "chatgpt", "intervals", "all"])) },
     },
   ],
   [
