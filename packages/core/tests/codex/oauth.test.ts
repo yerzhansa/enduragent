@@ -645,6 +645,42 @@ describe("loginCodex", () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
+  it("accepts the localhost callback when the browser resolves it to the IPv6 loopback address", async () => {
+    const nativeFetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+      return new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    });
+    let callback: Promise<Response> | undefined;
+
+    const error = await loginCodex({
+      authorizationTimeoutMs: 1_000,
+      tokenExchangeTimeoutMs: 10,
+      onAuth: ({ url }) => {
+        const state = new URL(url).searchParams.get("state");
+        callback = nativeFetch(
+          `http://[::1]:1455/auth/callback?code=obviously-fake-ipv6-code&state=${state}`,
+        );
+        callback.catch(() => undefined);
+      },
+      onPrompt: async () => "",
+    }).catch((failure: unknown) => failure);
+
+    expect(error).toMatchObject({ reason: "token-exchange-timed-out" });
+    await expect(callback).resolves.toBeInstanceOf(Response);
+
+    for (const host of ["127.0.0.1", "::1"]) {
+      const server = createServer();
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(1455, host, resolve);
+      });
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
   it("keeps exchange errors and diagnostics free of the authorization code and endpoint detail", async () => {
     const nativeFetch = globalThis.fetch;
     const authorizationCode = "obviously-fake-private-authorization-code";
