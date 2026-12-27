@@ -185,7 +185,12 @@ function MessageStatus({
           {say(`coachChat.message.${waitsFor ?? "sent"}`)}
         </p>
         {waitsFor === null ? null : (
-          <Button variant="ghost" size="xs" onClick={() => actions?.remove(submissionId)}>
+          <Button
+            variant="ghost"
+            size="xs"
+            data-usage="chat.message.remove-waiting"
+            onClick={() => actions?.remove(submissionId)}
+          >
             {say("coachChat.message.remove")}
           </Button>
         )}

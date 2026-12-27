@@ -20,6 +20,31 @@ import {
 } from "./notice-view";
 import { useCoachSignIn } from "./useCoachSignIn";
 import { moveFocus } from "../focus-landing";
+import type { SetupLane } from "../../onboarding/lanes";
+import type { UsageControlId } from "../../usage-events/control-ids";
+import { recordUsage } from "../../usage-events/record";
+
+const NOTICE_USAGE: Readonly<Record<NoticeButton, UsageControlId>> = {
+  chatGpt: "chat.notice.sign-in-chatgpt",
+  openRouter: "chat.notice.sign-in-openrouter",
+  signInAgain: "chat.notice.sign-in-again",
+  pickModel: "chat.notice.pick-model",
+  openSettings: "chat.notice.open-settings",
+  editKey: "chat.notice.edit-key",
+  openPrivacy: "chat.notice.openrouter-privacy",
+  addCredits: "chat.notice.openrouter-credits",
+  addApiCredit: "chat.notice.provider-billing",
+  retry: "chat.notice.retry",
+  discard: "chat.notice.discard",
+  buyCredits: "chat.notice.buy-credits",
+  chooseAnotherAi: "chat.notice.choose-another-ai",
+  fixKey: "chat.notice.fix-key",
+  changeAi: "chat.notice.change-ai",
+  changeAiLast: "chat.notice.change-ai",
+  checkAgain: "chat.notice.check-again",
+  freeCoachSignInAgain: "chat.notice.free-coach-sign-in-again",
+  freeCoachTryAgain: "chat.notice.free-coach-try-again",
+};
 
 const LINK_CLASS =
   "cursor-pointer border-0 bg-transparent p-0 text-left text-xs font-medium text-ink-2 underline underline-offset-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none";
@@ -102,9 +127,16 @@ function useNoticeButtons(notice: ChatNotice, activeProvider: string | null, noC
   const heldDiscard = held?.submissionId ?? null;
   const placement = buyCreditsPlacement(notice, noCredits);
   const signsIn = activeProvider === "openai-codex";
+  const switchTo = (provider: "chatgpt" | "openrouter", lane: SetupLane): (() => void) | null =>
+    signIn &&
+    (() => {
+      if (activeProvider !== lane)
+        recordUsage({ name: "ai_lane_chosen", properties: { lane, from: "notice" } });
+      signIn(provider);
+    });
   const presses: Record<NoticeButton, (() => void) | null> = {
-    chatGpt: signIn && (() => signIn("chatgpt")),
-    openRouter: signIn && (() => signIn("openrouter")),
+    chatGpt: switchTo("chatgpt", "openai-codex"),
+    openRouter: switchTo("openrouter", "openrouter"),
     signInAgain: signsIn ? signIn && (() => signIn("chatgpt")) : openSettings,
     pickModel: openSettings,
     openSettings,
@@ -171,12 +203,19 @@ function GoogleWaitInNotice(props: { readonly view: FreeCoachWindowView }): Reac
         type="button"
         variant="ghost"
         size="xs"
+        data-usage="free-coach.sign-in.cancel"
         disabled={off}
         onClick={() => actions?.cancel()}
       >
         {say("coachChat.setup.cancelSignIn")}
       </Button>
-      <button type="button" className={LINK_CLASS} disabled={off} onClick={() => actions?.reopen()}>
+      <button
+        type="button"
+        className={LINK_CLASS}
+        data-usage="free-coach.sign-in.reopen"
+        disabled={off}
+        onClick={() => actions?.reopen()}
+      >
         {say("coachChat.setup.signInAgainPage")}
       </button>
     </>
@@ -220,7 +259,20 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
       const href = API_CREDIT_PAGES[notice.problem.provider];
       const className = cn(buttonVariants({ variant, size: "xs" }));
       return (
-        <a key={id} className={className} href={href} target="_blank" rel="noreferrer">
+        <a
+          key={id}
+          className={className}
+          data-usage={NOTICE_USAGE[id]}
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() =>
+            recordUsage({
+              name: "external_link_opened",
+              properties: { target: "provider-billing" },
+            })
+          }
+        >
           {content}
         </a>
       );
@@ -231,6 +283,7 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
         key={id}
         variant={variant}
         size="xs"
+        data-usage={NOTICE_USAGE[id]}
         disabled={press === null}
         onClick={() => press?.()}
       >

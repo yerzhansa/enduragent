@@ -11,13 +11,8 @@ import { dateKeyOf } from "../../../coach-chat/rows";
 import { useEnduragentStore } from "../../../state/store";
 import { useCalendarText } from "../../calendar/calendar-text";
 import { CardLine, CardShell, CardText } from "./CardShell";
-import {
-  askTheCoach,
-  useCardText,
-  useDayPassed,
-  type CardText as Text,
-  type CardView,
-} from "./text";
+import { askFromCard, cardAnswered, useCardShown } from "./usage";
+import { useCardText, useDayPassed, type CardText as Text, type CardView } from "./text";
 
 interface Workout {
   readonly name: string;
@@ -123,6 +118,7 @@ export function MissedWorkout(props: {
   const text = useCardText();
   const { card, view } = props;
   const dayPassed = useDayPassed(view.localDay);
+  useCardShown(card.cardType, view.cardId, !dayPassed);
   if (dayPassed) {
     return (
       <CardLine card={card.cardType} tone="neutral">
@@ -134,7 +130,8 @@ export function MissedWorkout(props: {
   }
   const workout = text.list(card.workouts.map(({ name }) => name));
   const { next } = card;
-  const ask = (key: Parameters<Text["say"]>[0]) => () => askTheCoach(text.say(key, { workout }));
+  const ask = (answer: "move-it" | "drop-it" | "swap-it", key: Parameters<Text["say"]>[0]) => () =>
+    askFromCard(card.cardType, answer, text.say(key, { workout }));
   return (
     <CardShell
       card={card.cardType}
@@ -167,17 +164,17 @@ export function MissedWorkout(props: {
           id: "move-it",
           label: text.say("coachChat.card.missedWorkout.moveIt"),
           emphasis: "primary",
-          onClick: ask("coachChat.card.missedWorkout.moveDraft"),
+          onClick: ask("move-it", "coachChat.card.missedWorkout.moveDraft"),
         },
         {
           id: "drop-it",
           label: text.say("coachChat.card.missedWorkout.dropIt"),
-          onClick: ask("coachChat.card.missedWorkout.dropDraft"),
+          onClick: ask("drop-it", "coachChat.card.missedWorkout.dropDraft"),
         },
         {
           id: "swap-it",
           label: text.say("coachChat.card.missedWorkout.swapIt"),
-          onClick: ask("coachChat.card.missedWorkout.swapDraft"),
+          onClick: ask("swap-it", "coachChat.card.missedWorkout.swapDraft"),
         },
       ]}
     >
@@ -201,6 +198,7 @@ export function WeekReview(props: {
   const calendar = useEnduragentStore((store) => store.calendarActions);
   const { card, view } = props;
   const { facts, nextWeek } = card;
+  useCardShown(card.cardType, view.cardId, true);
   return (
     <CardShell
       card={card.cardType}
@@ -251,6 +249,7 @@ export function WeekReview(props: {
           label: text.say("coachChat.card.weekReview.openCalendar"),
           disabled: calendar === null,
           onClick: () => {
+            cardAnswered(card.cardType, "open-calendar");
             useEnduragentStore.getState().setActiveView("calendar");
             calendar?.showWeekOf(dateKeyOf(nextWeek.startDay));
           },
@@ -258,7 +257,12 @@ export function WeekReview(props: {
         {
           id: "ask-about-next-week",
           label: text.say("coachChat.card.weekReview.askAboutNextWeek"),
-          onClick: () => askTheCoach(text.say("coachChat.card.weekReview.askDraft")),
+          onClick: () =>
+            askFromCard(
+              card.cardType,
+              "ask-about-next-week",
+              text.say("coachChat.card.weekReview.askDraft"),
+            ),
         },
       ]}
     >

@@ -68,7 +68,12 @@ function AnotherEvent(props: {
         />
       </label>
       <div>
-        <Button type="submit" size="xs" disabled={props.disabled || !ready}>
+        <Button
+          type="submit"
+          size="xs"
+          data-usage="plan-creation.goal.use-event"
+          disabled={props.disabled || !ready}
+        >
           {say("coachChat.planCreation.goal.useEvent")}
         </Button>
       </div>
@@ -226,6 +231,7 @@ export function GoalStep(props: {
               aria-pressed={chosen}
               disabled={props.disabled}
               data-parity="goal.focus-tile"
+              data-usage="plan-creation.goal.choose-focus"
               onClick={() => props.onSet({ kind: "focus", focus, weeks })}
               className={`flex flex-col items-start gap-0.5 rounded-ctl border px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default ${
                 chosen ? "border-brand bg-brand-soft" : "border-line bg-surface"

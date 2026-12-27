@@ -207,7 +207,7 @@ export function sampleEvents(): UsageEvent[] {
     { name: "model_changed", properties: { provider: "openrouter", model: "custom" } },
     ...everyChoice("attachment_added"),
     ...everyChoice("attachment_failed"),
-    { name: "starter_prompt_used", properties: { starter: "plan-my-week" } },
+    ...everyChoice("starter_prompt_used"),
     ...everyChoice("question_answered"),
     ...everyChoice("chat_notice_shown"),
     ...everyChoice("reply_retry_decided"),

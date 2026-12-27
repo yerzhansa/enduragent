@@ -128,8 +128,8 @@ const COACH_CARD_ANSWERS = new Set([
   "ask-about-next-week",
   "sync-again",
   "sign-in",
-  "ask-coach",
 ]);
+const STARTER_PROMPTS = new Set(["review-latest-ride", "build-plan", "form-this-week", "ride-today", "find-ftp"]);
 const CHAT_NOTICES = new Set([
   "free-coach-out",
   "free-coach-other-device",
@@ -147,6 +147,7 @@ const ERROR_PLACES = new Set([
   "chat.open-failed",
   "chat.history-failed",
   "chat.messages-not-moved",
+  "chat.send-failed",
   "calendar.unavailable",
   "calendar.refresh-failed",
   "calendar.custom-workouts-failed",
@@ -174,6 +175,7 @@ const ERROR_PLACES = new Set([
   "settings.preferences-failed",
   "setup.status-failed",
   "setup.sign-in-failed",
+  "setup.save-failed",
   "plan-creation.failed",
   "plan-change.failed",
   "free-coach.failed",
@@ -412,7 +414,7 @@ const EVENTS = new Map([
       surfaces: DESKTOP_ONLY,
       properties: {
         service: oneOf(SIGN_IN_SERVICES),
-        result: oneOf(new Set(["connected", "canceled", "failed"])),
+        result: oneOf(new Set(["connected", "canceled", "failed", "no-credits", "paused"])),
       },
     },
   ],
@@ -447,7 +449,7 @@ const EVENTS = new Map([
       properties: { reason: oneOf(new Set(["limit", "rejected", "storage", "password"])) },
     },
   ],
-  ["starter_prompt_used", { surfaces: DESKTOP_ONLY, properties: { starter: slug } }],
+  ["starter_prompt_used", { surfaces: DESKTOP_ONLY, properties: { starter: oneOf(STARTER_PROMPTS) } }],
   [
     "question_answered",
     {

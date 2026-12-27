@@ -14,13 +14,8 @@ import type { FactItem } from "../../kit-next/card-rows";
 import { CardLine, CardShell, CardText, HandOffCard, OwedCardLine } from "./CardShell";
 import { WorkoutEntry } from "../workout/WorkoutEntry";
 import { MissedWorkout, WeekReview } from "./PlanCards";
-import {
-  askTheCoach,
-  useCardText,
-  useDayPassed,
-  type CardText as Text,
-  type CardView,
-} from "./text";
+import { askFromCard, cardAnswered, useCardShown } from "./usage";
+import { useCardText, useDayPassed, type CardText as Text, type CardView } from "./text";
 
 function useResolution(cardId: string) {
   return useEnduragentStore((store) => {
@@ -39,10 +34,12 @@ function useCardAnswer(key: string) {
   return {
     busy: mark === "busy" || actions === null,
     failed: mark !== undefined && mark !== "busy",
-    answer: (localDay: string) =>
-      void actions?.ask(`${ANSWER_KEY}:${key}`, (client) =>
+    answer: async (localDay: string): Promise<void> => {
+      const result = await actions?.ask(`${ANSWER_KEY}:${key}`, (client) =>
         client.call("answerCoachCard", { answer: "ride-as-planned", localDay }),
-      ),
+      );
+      if (result?.status === "answered") cardAnswered("morning-check", "ride-as-planned");
+    },
   };
 }
 
@@ -62,6 +59,7 @@ function RideDebrief(props: { readonly view: CardView; readonly card: RideDebrie
   const review = useEnduragentStore((store) => store.activityReviewActions);
   const { card, view } = props;
   const { facts } = card;
+  useCardShown(card.cardType, view.cardId, true);
   return (
     <CardShell
       card={card.cardType}
@@ -96,7 +94,10 @@ function RideDebrief(props: { readonly view: CardView; readonly card: RideDebrie
           id: "open-activity-review",
           label: text.say("coachChat.card.rideDebrief.open"),
           disabled: review === null,
-          onClick: () => review?.openRide(card.activityId),
+          onClick: () => {
+            cardAnswered(card.cardType, "open-activity-review");
+            review?.openRide(card.activityId);
+          },
         },
       ]}
     >
@@ -163,6 +164,8 @@ function MorningCheck(props: { readonly view: CardView; readonly card: MorningCh
   const { busy, failed, answer } = useCardAnswer(view.cardId);
   const { workout } = card;
   const lineKey = view.cardId;
+  const planned = view.resolution?.answer === "ride-as-planned";
+  useCardShown(card.cardType, view.cardId, !planned && !dayPassed);
   if (view.resolution?.answer === "ride-as-planned") {
     const done = view.resolution.workout;
     return (
@@ -206,12 +209,12 @@ function MorningCheck(props: { readonly view: CardView; readonly card: MorningCh
           label: text.say("coachChat.card.morningCheck.rideAsPlanned"),
           emphasis: "primary",
           disabled: busy,
-          onClick: () => answer(card.localDay),
+          onClick: () => void answer(card.localDay),
         },
         {
           id: "make-it-easier",
           label: text.say("coachChat.card.morningCheck.makeItEasier"),
-          onClick: () => askTheCoach(easierDraft(card, text)),
+          onClick: () => askFromCard(card.cardType, "make-it-easier", easierDraft(card, text)),
         },
       ]}
       error={failed ? text.say("coachChat.card.answerFailed") : null}
@@ -226,6 +229,7 @@ function SyncProblem(props: { readonly view: CardView; readonly card: SyncProble
   const { card, view } = props;
   const signIn = useEnduragentStore((store) => syncProblemNeedsSignIn(store, card));
   const syncBusy = useEnduragentStore((store) => store.sync.busy);
+  useCardShown(card.cardType, view.cardId, view.resolution?.answer !== "synced-again");
   if (view.resolution?.answer === "synced-again") {
     return (
       <CardLine card={card.cardType}>
@@ -272,14 +276,20 @@ function SyncProblem(props: { readonly view: CardView; readonly card: SyncProble
               id: "sign-in-again",
               label: text.say("coachChat.card.syncProblem.signInAgain"),
               emphasis: "primary",
-              onClick: () => useEnduragentStore.getState().requestIntervalsSignIn(),
+              onClick: () => {
+                cardAnswered(card.cardType, "sign-in");
+                useEnduragentStore.getState().requestIntervalsSignIn();
+              },
             }
           : {
               id: "sync-now",
               label: text.say("coachChat.card.syncProblem.syncNow"),
               emphasis: "primary",
               disabled: syncBusy,
-              onClick: () => useEnduragentStore.getState().syncActions?.request("pointer"),
+              onClick: () => {
+                cardAnswered(card.cardType, "sync-again");
+                useEnduragentStore.getState().syncActions?.request("pointer");
+              },
             },
       ]}
     >

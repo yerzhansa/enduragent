@@ -128,6 +128,7 @@ export function FreeCoachRow(props: {
               type="button"
               variant="outline"
               size="sm"
+              data-usage="free-coach.sign-in.start"
               disabled={locked || googleEntry(view) === "disabled"}
               onClick={() => actions?.signIn()}
             >
@@ -138,6 +139,7 @@ export function FreeCoachRow(props: {
               type="button"
               variant="outline"
               size="sm"
+              data-usage="free-coach.buy-credits.open"
               disabled={locked}
               onClick={() => actions?.buyCredits("settings")}
             >
@@ -149,6 +151,7 @@ export function FreeCoachRow(props: {
             type="button"
             variant="ghost"
             size="sm"
+            data-usage="free-coach.sign-out"
             disabled={locked}
             onClick={() => actions?.signOut()}
           >
@@ -158,6 +161,7 @@ export function FreeCoachRow(props: {
             ref={deleteEntry}
             type="button"
             variant="destructive"
+            data-usage="free-coach.delete-account.open"
             size="sm"
             disabled={locked}
             onClick={() => {

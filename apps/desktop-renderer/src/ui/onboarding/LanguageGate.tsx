@@ -66,7 +66,11 @@ function LanguageChoice(props: {
                 if (value !== null) props.onChange(value);
               }}
             >
-              <SelectTrigger aria-label={say("settings.language.title")} className="w-full min-w-0">
+              <SelectTrigger
+                data-usage="setup.language.choose"
+                aria-label={say("settings.language.title")}
+                className="w-full min-w-0"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -86,6 +90,7 @@ function LanguageChoice(props: {
           <div className="flex justify-end border-t border-line p-4">
             <Button
               type="button"
+              data-usage="setup.language.continue"
               disabled={disabled || !ready}
               onClick={() => {
                 port?.set(props.tag);
