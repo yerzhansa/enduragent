@@ -51,7 +51,7 @@ describe("summary and memory models saved by an older version", () => {
       compact_model: "claude-haiku-5-5",
     };
     expect(loadConfigFromYaml({ llm }).llm.compactModel).toBe("claude-haiku-5-5");
-    const next = pickAfterRestart(llm, "claude-opus-5-5");
+    const next = pickAfterRestart(llm, "claude-opus-5-6");
     expect(next.llm.compactModel).toBe("claude-haiku-5-5");
     expect(next.llm.flushModel).toBeUndefined();
   });
@@ -59,11 +59,11 @@ describe("summary and memory models saved by an older version", () => {
   it.each([
     [
       "openrouter",
-      "anthropic/claude-opus-5.5",
+      "anthropic/claude-opus-5.6",
       "openai/gpt-6.2-sol",
       "deepseek/deepseek-v4.1-flash-1017",
     ],
-    ["anthropic", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+    ["anthropic", "claude-opus-5-6", "claude-sonnet-5-5", "claude-haiku-5-5"],
   ])(
     "moves %s summaries that main moved onto the picked %s back to the summary default",
     (provider, saved, picked, summaryDefault) => {

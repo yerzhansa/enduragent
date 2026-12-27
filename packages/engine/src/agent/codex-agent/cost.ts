@@ -8,10 +8,11 @@ export interface CodexAgentModelCost {
   readonly cacheWrite: number;
 }
 
-export const CODEX_AGENT_FALLBACK_PRICE_ID = "gpt-5.6-sol";
+export const CODEX_AGENT_FALLBACK_PRICE_ID = "gpt-6.2-sol";
 
 export const CODEX_AGENT_PRICE_TABLE: Record<string, CodexAgentModelCost> = {
-  "gpt-5.6-sol": { input: 5, output: 30, cacheRead: 0.5, cacheWrite: 0 },
+  "gpt-6.2-sol": { input: 4, output: 15, cacheRead: 0.2, cacheWrite: 0 },
+  "gpt-6-luna": { input: 0.2, output: 0.75, cacheRead: 0.02, cacheWrite: 0 },
   "gpt-5.6-terra": { input: 2.5, output: 15, cacheRead: 0.25, cacheWrite: 0 },
   "gpt-5.6-luna": { input: 1, output: 6, cacheRead: 0.1, cacheWrite: 0 },
 };
@@ -21,7 +22,7 @@ export function resolveCodexAgentPriceId(modelId: string): string {
   if (CODEX_AGENT_PRICE_TABLE[modelId] !== undefined) return modelId;
   const family = modelId.toLowerCase();
   if (family.includes("terra")) return "gpt-5.6-terra";
-  if (family.includes("luna")) return "gpt-5.6-luna";
+  if (family.includes("luna")) return "gpt-6-luna";
   return CODEX_AGENT_FALLBACK_PRICE_ID;
 }
 

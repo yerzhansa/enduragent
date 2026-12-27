@@ -106,7 +106,7 @@ function openSetupOverMainIpc(keySlot: DesktopCredentialSlot = "openrouter") {
   const coachCatalogs: { provider: string; catalogRevision: number }[] = [];
   let active: Parameters<typeof runtimeConfig>[0] = {
     provider: "anthropic",
-    model: "claude-sonnet-5",
+    model: "claude-opus-5-6",
   };
   const activated = (selection: OnboardingLlmSelection, snapshot: ModelCatalogSnapshot) => {
     coachCatalogs.push({ provider: selection.provider, catalogRevision: snapshot.revision });
@@ -397,11 +397,11 @@ describe("Setup after two model list updates in one open window", () => {
     await setup.controller.open();
     expect(setup.surface().draft).toMatchObject({
       provider: { provider: "anthropic" },
-      modelChoice: "claude-sonnet-5",
+      modelChoice: "claude-opus-5-6",
     });
     await setup.settingsOpenedUnderNewCatalog(
       setup.base + 1,
-      new Map([["anthropic", "claude-sonnet-5"]]),
+      new Map([["anthropic", "claude-opus-5-6"]]),
     );
 
     setup.keyField.value = ANTHROPIC_KEY;

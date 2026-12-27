@@ -82,9 +82,9 @@ describe("config — default model and context-window resolution", () => {
   it.each([
     ["deepseek", "deepseek-flash", 1_000_000],
     ["qwen", "qwen4-max", 1_000_000],
-    ["minimax", "MiniMax-M3", 1_000_000],
+    ["minimax", "MiniMax-M4", 1_000_000],
     ["kimi", "kimi-k3.1-pro", 1_048_576],
-    ["zai", "glm-5.3", 1_000_000],
+    ["zai", "glm-5.4", 1_000_000],
     ["openrouter", "deepseek/deepseek-v4.1-flash-1017", 1_048_576],
   ])("%s provider defaults to %s with the right window", async (provider, model, window) => {
     process.env.LLM_PROVIDER = provider;

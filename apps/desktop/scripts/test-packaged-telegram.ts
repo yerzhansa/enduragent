@@ -1086,7 +1086,7 @@ async function main(): Promise<void> {
         `data_dir: ${JSON.stringify(athleteHome)}`,
         "llm:",
         "  provider: codex-agent",
-        "  model: gpt-5.6-sol",
+        "  model: gpt-6-luna",
         "  codex_agent:",
         "    enabled: true",
         "    binary_path: /usr/bin/false",

@@ -76,7 +76,7 @@ describe("chat attachment contract", () => {
       schemaVersion: 1,
       capabilities: {
         schemaVersion: 1,
-        active: { provider: "openai", model: "gpt-5.6-sol", transport: "ai-sdk" },
+        active: { provider: "openai", model: "gpt-6.2-sol", transport: "ai-sdk" },
         documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
         completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
         plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },

@@ -1073,8 +1073,7 @@
         "fastAndCheap": "hurtig og billig",
         "faster": "hurtigere",
         "manyModels": "én nøgle, mange modeller",
-        "mostCapable": "mest kapabel",
-        "recommended": "anbefalet"
+        "mostCapable": "mest kapabel"
       },
       "modelVia": "{{model}} (via {{provider}})",
       "otherModel": "Anden model…",
@@ -2251,8 +2250,7 @@
         "fastAndCheap": "hurtig og billig",
         "faster": "hurtigere",
         "manyModels": "én nøgle, mange modeller",
-        "mostCapable": "mest kapabel",
-        "recommended": "anbefalet"
+        "mostCapable": "mest kapabel"
       },
       "modelName": "Modelnavn",
       "modelNameIsRequired": "Modelnavn er påkrævet",

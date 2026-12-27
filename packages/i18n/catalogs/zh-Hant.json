@@ -1068,8 +1068,7 @@
         "fastAndCheap": "快速且低價",
         "faster": "更快",
         "manyModels": "一組金鑰，多種模型",
-        "mostCapable": "能力最強",
-        "recommended": "建議"
+        "mostCapable": "能力最強"
       },
       "modelVia": "{{model}}（透過 {{provider}}）",
       "otherModel": "其他模型…",
@@ -2033,8 +2032,7 @@
         "fastAndCheap": "快速且低價",
         "faster": "更快",
         "manyModels": "一個金鑰，多個模型",
-        "mostCapable": "能力最強",
-        "recommended": "推薦"
+        "mostCapable": "能力最強"
       },
       "modelName": "模型名稱",
       "modelNameIsRequired": "請輸入模型名稱",

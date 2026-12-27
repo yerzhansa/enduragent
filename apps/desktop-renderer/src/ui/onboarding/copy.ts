@@ -615,8 +615,6 @@ export function claudeCliIdentityMessage(value: string): Message | null {
 
 export function modelHintMessage(value: string): Message | null {
   switch (value) {
-    case "recommended":
-      return msg("setup.ai.modelHints.recommended");
     case "fast & cheap":
       return msg("setup.ai.modelHints.fastAndCheap");
     case "most capable":
