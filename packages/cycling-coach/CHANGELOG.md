@@ -1,5 +1,31 @@
 # cycling-coach
 
+## 2026.12.27
+
+### Patch Changes
+
+- c6002b1: The partial text of a cut-off reply is now cleared only when a new attempt starts streaming, not as soon as the failure is seen.
+
+  User-facing: A reply that fails for good, or that you stop while it is retrying, keeps the text it had already written.
+
+- 32a9522: The chat reply watchdog now treats provider keep-alives (Anthropic pings, OpenRouter processing comments) and an open thinking block as signs of life, so a model that thinks silently or a queued free model is no longer aborted after 30 seconds. A reply cut off mid-text by a timeout, network or server error restarts by itself when nothing was saved.
+
+  User-facing: Replies no longer fail as a network error while a thinking model or a busy free model is still working.
+  User-facing: A reply cut off by a connection problem now starts again by itself instead of asking you to resend.
+
+- c70b136: ChatGPT and OpenRouter sign-ins send the browser back to `localhost`, but the app listened on `127.0.0.1` only, so a browser that resolved `localhost` to the IPv6 loopback address never reached it. The app now listens on both loopback addresses for those two sign-ins.
+
+  User-facing: ChatGPT and OpenRouter sign-in now finishes when your browser reaches the app over IPv6.
+
+- 281bc51: Check that a newly connected AI answers. After a key, sign-in or model change the app sends one tiny test message (no athlete data) and shows the result on the AI row in Settings and in Chat: works, key rejected, no credit, model not available, not answering or can't be reached. A rejected key, missing credit or unavailable model is shown before the first message, and messages wait until it is fixed. Provider errors with status 400 or 404, and errors sent inside a successful response, are now read for what they say (key, credit, model or a refused request) instead of ending as an unexplained failure.
+
+  User-facing: Enduragent now checks that your AI answers as soon as you connect it, and tells you if the key, credit or model is the problem.
+  User-facing: When a reply fails, the notice now says why and offers the fix, such as choosing another AI, instead of only Retry.
+
+- ffa2bd4: Send Z.AI requests to the address Z.AI documents (`https://api.z.ai/api/paas/v4`) and move saved setups off the old one, which never answered.
+
+  User-facing: Z.AI (GLM) now answers. Earlier versions sent every message to an address Z.AI does not serve, so each reply failed.
+
 ## 2026.12.9
 
 ### Patch Changes
