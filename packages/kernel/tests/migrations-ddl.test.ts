@@ -62,6 +62,7 @@ const EXPECTED_FULL_TABLES = [
   "activity_review_synced",
   "ride_file_read",
   "ride_file_lap",
+  "ride_interval_read",
   "ride_stream_check",
   "planning_calendar_setting",
   "ftp_proposal_state",
@@ -275,6 +276,7 @@ describe("001_init migration", () => {
       { version: 47, name: "047_coach_timeline" },
       { version: 48, name: "048_coach_timeline_fts" },
       { version: 49, name: "049_activity_review_synced" },
+      { version: 50, name: "050_ride_lap_fields_and_intervals" },
     ]);
     expect(typeof MIGRATIONS[0].sql).toBe("string");
     expect(MIGRATIONS[0].sql).toContain("CREATE TABLE athlete");
@@ -366,7 +368,7 @@ describe("001_init migration", () => {
     expect(MIGRATIONS[2]!.sql).toBe(MIGRATION_003);
   });
 
-  it("applies all migrations with exactly one hundred and eight tables and no foreign-key violations", () => {
+  it("applies all migrations with exactly one hundred and nine tables and no foreign-key violations", () => {
     db = openFull();
     const names = (
       db
@@ -376,7 +378,7 @@ describe("001_init migration", () => {
       .map((row) => row.name)
       .sort();
     expect(names).toEqual([...EXPECTED_FULL_TABLES].sort());
-    expect(names).toHaveLength(108);
+    expect(names).toHaveLength(109);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 
@@ -960,6 +962,7 @@ describe("001_init migration", () => {
       { table: "repair_log", orderBy: "repair_key" },
       { table: "ride_file_lap", orderBy: "activity_id, lap_seq" },
       { table: "ride_file_read", orderBy: "activity_id" },
+      { table: "ride_interval_read", orderBy: "activity_id" },
       { table: "ride_stream_check", orderBy: "activity_id" },
       { table: "session", orderBy: "session_key" },
       { table: "source_artifact", orderBy: "artifact_key" },
@@ -976,7 +979,7 @@ describe("001_init migration", () => {
       { table: "workout", orderBy: "workout_key" },
       { table: "zone_set_history", orderBy: "id" },
     ]);
-    expect(DUMP_TABLES).toHaveLength(84);
+    expect(DUMP_TABLES).toHaveLength(85);
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("source_watermark");
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("sync_operation");
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("sync_failure");
@@ -1033,7 +1036,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
     }>;
     expect(tables.find((row) => row.name === "sync_failure")?.strict).toBe(1);
     expect(db.prepare("PRAGMA foreign_key_list(sync_failure)").all()).toEqual([]);
-    expect(DUMP_TABLES).toHaveLength(84);
+    expect(DUMP_TABLES).toHaveLength(85);
     expect(DERIVED_TABLES).toHaveLength(12);
     expect(PURE_AUTHORED_TABLES).not.toContain("sync_failure");
     expect(MIXED_AUTHORED_TABLES).not.toContain("sync_failure");
@@ -1092,7 +1095,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
       expect(tables.find((row) => row.name === name)?.strict).toBe(1);
     }
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
-    expect(DUMP_TABLES).toHaveLength(84);
+    expect(DUMP_TABLES).toHaveLength(85);
     expect(DUMP_TABLES.map(({ table }) => table)).not.toContain("analytics_curve_refresh_failure");
     expect(DERIVED_TABLES).not.toContain("analytics_curve_generation");
   });
@@ -1432,7 +1435,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
     expect(() => db!.prepare("DELETE FROM training_history_backfill_checkpoint").run()).toThrow(
       /append-only/,
     );
-    expect(DUMP_TABLES).toHaveLength(84);
+    expect(DUMP_TABLES).toHaveLength(85);
     expect(DERIVED_TABLES).toHaveLength(12);
   });
 });
