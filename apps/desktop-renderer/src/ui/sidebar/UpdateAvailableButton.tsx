@@ -2,6 +2,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
+import { recordRestartPress } from "../../update/restart-press";
 
 interface UpdateAvailableButtonProps {
   readonly locked: boolean;
@@ -25,6 +26,7 @@ export function UpdateAvailableButton({ locked }: UpdateAvailableButtonProps): R
     <>
       {visible ? (
         <Button
+          data-usage="sidebar.update.restart"
           type="button"
           variant="outline"
           size="default"
@@ -37,6 +39,7 @@ export function UpdateAvailableButton({ locked }: UpdateAvailableButtonProps): R
           aria-busy={restarting ? "true" : undefined}
           disabled={locked || restarting || update.pendingAction !== "none" || updatePort === null}
           onClick={() => {
+            recordRestartPress(update.state, "sidebar");
             updatePort?.activate();
           }}
         >

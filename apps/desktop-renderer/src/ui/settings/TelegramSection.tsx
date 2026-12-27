@@ -20,6 +20,7 @@ import { credentialChangesBlocked } from "../../settings/credential-controller";
 import { PLATFORM_COPY, platformCredentialRecoveryAction } from "../../platform-copy";
 import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 import { InlineConfirmation } from "@enduragent/ui";
 import { settingsStyles } from "./styles";
 import { followFocus, landFocus } from "../focus-landing";
@@ -339,6 +340,7 @@ export function TelegramSection(): ReactElement {
               </p>
             </div>
             <Button
+              data-usage="settings.telegram.acknowledge-gap"
               type="button"
               variant="outline"
               size="sm"
@@ -358,6 +360,7 @@ export function TelegramSection(): ReactElement {
             <div className={INLINE_ACTIONS_CLASS}>
               {needsCheck ? (
                 <Button
+                  data-usage="settings.telegram.check-again"
                   type="button"
                   variant="outline"
                   size="sm"
@@ -382,6 +385,7 @@ export function TelegramSection(): ReactElement {
               <div className={ROW_DETAIL_CLASS}>{say("settings.telegram.reloadDetail")}</div>
             </div>
             <Button
+              data-usage="settings.telegram.retry"
               type="button"
               variant="outline"
               size="sm"
@@ -409,6 +413,7 @@ export function TelegramSection(): ReactElement {
               {paired ? (
                 telegram.channel.desiredState === "enabled" ? (
                   <Button
+                    data-usage="settings.telegram.turn-off"
                     type="button"
                     variant="outline"
                     size="sm"
@@ -421,6 +426,7 @@ export function TelegramSection(): ReactElement {
                   </Button>
                 ) : (
                   <Button
+                    data-usage="settings.telegram.turn-on"
                     type="button"
                     variant="default"
                     size="sm"
@@ -434,6 +440,7 @@ export function TelegramSection(): ReactElement {
                 )
               ) : null}
               <Button
+                data-usage="settings.telegram.delete"
                 type="button"
                 ref={deleteTrigger}
                 variant="destructive"
@@ -463,6 +470,13 @@ export function TelegramSection(): ReactElement {
               <div className={ROW_DETAIL_CLASS}>
                 {say("settings.telegram.setup.ask")}{" "}
                 <a
+                  data-usage="settings.telegram.botfather"
+                  onClick={() =>
+                    recordUsage({
+                      name: "external_link_opened",
+                      properties: { target: "botfather" },
+                    })
+                  }
                   className="text-brand"
                   href="https://t.me/BotFather"
                   target="_blank"
@@ -475,6 +489,7 @@ export function TelegramSection(): ReactElement {
             </div>
             <div className={INLINE_ACTIONS_CLASS}>
               <Button
+                data-usage="settings.telegram.cancel-setup"
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -489,6 +504,7 @@ export function TelegramSection(): ReactElement {
               </Button>
               {state.status === "error" && state.kind === "load" ? (
                 <Button
+                  data-usage="settings.telegram.retry"
                   type="button"
                   variant="outline"
                   size="sm"
@@ -501,6 +517,7 @@ export function TelegramSection(): ReactElement {
                 </Button>
               ) : null}
               <Button
+                data-usage="settings.telegram.paste-token"
                 type="button"
                 variant="default"
                 size="sm"
@@ -524,6 +541,7 @@ export function TelegramSection(): ReactElement {
               </div>
             </div>
             <Button
+              data-usage="settings.telegram.connect"
               type="button"
               ref={firstTimeTrigger}
               variant="outline"
@@ -579,6 +597,7 @@ export function TelegramSection(): ReactElement {
               </p>
             </div>
             <Button
+              data-usage="settings.telegram.remove-webhook"
               type="button"
               variant="outline"
               size="sm"
@@ -615,6 +634,7 @@ export function TelegramSection(): ReactElement {
               })}
             </p>
             <Button
+              data-usage="settings.telegram.cancel-pairing"
               type="button"
               variant="outline"
               size="sm"
@@ -641,6 +661,7 @@ export function TelegramSection(): ReactElement {
               </div>
             </div>
             <Button
+              data-usage="settings.telegram.pair"
               type="button"
               variant="default"
               size="sm"
@@ -658,7 +679,10 @@ export function TelegramSection(): ReactElement {
 
         {paired ? (
           <details className="border-b border-line">
-            <summary className="cursor-pointer px-4 py-[13px] text-[13px] text-ink-2 hover:text-ink">
+            <summary
+              data-usage="settings.telegram.allowed-users"
+              className="cursor-pointer px-4 py-[13px] text-[13px] text-ink-2 hover:text-ink"
+            >
               {say("settings.telegram.sender.advanced")}
             </summary>
             {current?.senderLoadFailed === true ? (
@@ -690,6 +714,7 @@ export function TelegramSection(): ReactElement {
                     {sender.role === "additional" ? (
                       <>
                         <Button
+                          data-usage="settings.telegram.remove-user"
                           type="button"
                           variant="destructive"
                           size="sm"
@@ -760,6 +785,7 @@ export function TelegramSection(): ReactElement {
                   }}
                 />
                 <Button
+                  data-usage="settings.telegram.add-user"
                   type="submit"
                   variant="outline"
                   size="sm"

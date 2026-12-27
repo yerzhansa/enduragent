@@ -22,6 +22,7 @@ export function UnitsControl(): ReactElement {
     >
       {options.map((option) => (
         <Button
+          data-usage="settings.units.choose"
           key={option.value}
           type="button"
           variant="ghost"

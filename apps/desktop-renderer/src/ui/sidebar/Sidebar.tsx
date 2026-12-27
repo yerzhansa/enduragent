@@ -28,6 +28,7 @@ export function Sidebar(): ReactElement {
           const active = view.id === activeView;
           return (
             <Button
+              data-usage="sidebar.view.open"
               key={view.id}
               type="button"
               variant="ghost"
@@ -54,6 +55,7 @@ export function Sidebar(): ReactElement {
         <FeedbackDialog
           trigger={
             <Button
+              data-usage="feedback.form.open"
               variant="ghost"
               className="w-full justify-start gap-2 px-row text-ink-2 hover:text-ink aria-expanded:bg-transparent aria-expanded:text-ink-2"
             >

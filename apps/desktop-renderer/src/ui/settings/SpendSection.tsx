@@ -257,6 +257,7 @@ export function SpendSection(): ReactElement {
         {capSaveFailure ? (
           <div className={styles.actions}>
             <Button
+              data-usage="settings.spend.retry-cap"
               type="button"
               variant="outline"
               size="sm"
@@ -290,6 +291,7 @@ export function SpendSection(): ReactElement {
             >
               {modes.map((option) => (
                 <Button
+                  data-usage="settings.spend.mode"
                   key={option.value}
                   type="button"
                   variant="ghost"

@@ -1,4 +1,5 @@
 import { PLATFORM_COPY } from "../platform-copy";
+import { recordUsage } from "../usage-events/record";
 
 export type TelegramControlErrorCode =
   | "telegram-invalid-token"
@@ -325,6 +326,35 @@ export function hasActiveTelegramPairingCode(
     status.channel.state === "offline-retrying" ||
     status.channel.state === "suspended"
   );
+}
+
+export function telegramNeedsAttention(status: TelegramControlStatus): boolean {
+  const channel = status.channel.state;
+  if (
+    channel === "conflict" ||
+    channel === "transfer-required" ||
+    channel === "invalid-token" ||
+    channel === "failed" ||
+    channel === "offline-retrying"
+  ) {
+    return true;
+  }
+  const botKnown = status.bot.state !== "unconfigured";
+  if (status.credentialConfigured) return !botKnown;
+  return botKnown || (channel !== "disabled" && channel !== "waiting-for-credential");
+}
+
+function recordApplied(action: TelegramSettingsAction, result: TelegramMutationResult): void {
+  if (result.outcome !== "applied") return;
+  if (action === "enable" || action === "disable") {
+    recordUsage({
+      name: "telegram_switched",
+      properties: { state: action === "enable" ? "on" : "off" },
+    });
+  }
+  if (action === "begin-pairing" && result.current.pairing.state === "awaiting-code") {
+    recordUsage({ name: "telegram_pairing_started" });
+  }
 }
 
 function channelHealthCopy(status: TelegramControlStatus): string {
@@ -673,6 +703,7 @@ export function createTelegramSettingsController(input: {
     const pending = Promise.resolve()
       .then(invoke)
       .then((result) => {
+        recordApplied(action, result);
         return contentFor(result.current).then((content) => ({ content, result }));
       })
       .then(
@@ -752,6 +783,12 @@ export function createTelegramSettingsController(input: {
       .then(invoke)
       .then(
         (result) => {
+          if (result.outcome === "applied") {
+            recordUsage({
+              name: "telegram_user_changed",
+              properties: { change: action === "add-sender" ? "added" : "removed" },
+            });
+          }
           if (!disposed && generation === operationGeneration) {
             if (result.outcome === "uncertain") {
               feedbackProvenance = null;
