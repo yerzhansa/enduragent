@@ -397,6 +397,13 @@ export function createTrainingSyncCoordinator(input: {
         });
         return;
       }
+      const signInSaved = input.intervalsSignInSaved?.() === true;
+      if (
+        result?.backfill === "pending-verification" ||
+        (result?.backfill === "skipped-no-credential" && !signInSaved)
+      ) {
+        reportedOperation = selectedOperation;
+      }
       if (result === undefined) {
         publishProtocol(selectedEpoch, selectedOperation);
       } else if (result.backfill === "pending-verification") {
@@ -406,10 +413,7 @@ export function createTrainingSyncCoordinator(input: {
           kind: "operation",
           retryable: true,
         });
-      } else if (
-        result.backfill === "skipped-no-credential" &&
-        input.intervalsSignInSaved?.() === true
-      ) {
+      } else if (result.backfill === "skipped-no-credential" && signInSaved) {
         publish({
           status: "failed",
           operation: selectedOperation,
@@ -417,7 +421,6 @@ export function createTrainingSyncCoordinator(input: {
           retryable: true,
         });
       } else if (result.published && result.referenceSucceeded) {
-        if (result.backfill === "skipped-no-credential") reportedOperation = selectedOperation;
         publish({
           status: "succeeded",
           operation: selectedOperation,
@@ -425,7 +428,6 @@ export function createTrainingSyncCoordinator(input: {
           droppedActivities: result.droppedActivities,
         });
       } else if (!result.published && result.referenceSucceeded) {
-        if (result.backfill === "skipped-no-credential") reportedOperation = selectedOperation;
         publish({
           status: "succeeded",
           operation: selectedOperation,

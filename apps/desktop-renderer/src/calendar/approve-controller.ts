@@ -285,7 +285,8 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
       return;
     }
     const approvedFtp = result.startFtp ?? startFtp;
-    report("approved", workoutCount, approvedFtp?.kind === "sets" ? "set" : skipped);
+    const ftpSet = ftp !== "skip" && approvedFtp?.kind === "sets";
+    report("approved", workoutCount, ftpSet ? "set" : skipped);
     poll(result.weeks, scope, 0, removing === 0 ? undefined : removing, approvedFtp);
     deps.libraryChanged();
     deps.refresh();

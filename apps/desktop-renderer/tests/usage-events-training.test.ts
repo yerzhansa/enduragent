@@ -246,7 +246,7 @@ describe("weeks review", () => {
   it("records FTP as skipped when the athlete sends the weeks by feel", async () => {
     const results: PlanCalendarRpcResult[] = [
       { status: "ftp-not-set", cause: "unavailable" } as unknown as PlanCalendarRpcResult,
-      { status: "approved", weeks: [1] },
+      { status: "approved", weeks: [1], startFtp: { kind: "sets", watts: 240 } },
     ];
     const approve = approver(async () => results.shift() ?? refused);
     approve.observe({ ...waiting(), startFtp: { kind: "sets", watts: 240 } }, "idle");
@@ -725,10 +725,17 @@ describe("training follower", () => {
       ]);
     });
 
-    it("sends nothing when there is no Intervals.icu sign-in to sync with", async () => {
-      const { coordinator } = syncing({ ...published, backfill: "skipped-no-credential" });
+    it.each([
+      { ...published, backfill: "skipped-no-credential" },
+      { ...published, referenceSucceeded: false, backfill: "skipped-no-credential" },
+      { ...failed, backfill: "skipped-no-credential" },
+      { ...failed, backfill: "pending-verification" },
+    ] as const)("sends nothing when no usable sign-in let a sync start", async (result) => {
+      const { coordinator } = syncing(result);
       await coordinator.request();
       expect(sent("sync_finished")).toEqual([]);
+      await coordinator.request();
+      expect(sent("sync_finished")).toHaveLength(1);
     });
   });
 });

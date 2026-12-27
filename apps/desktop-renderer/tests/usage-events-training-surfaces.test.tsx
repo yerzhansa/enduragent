@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openFtpFrom } from "../src/activity-review/ask-and-open";
 import { startCalendar } from "../src/calendar/wiring";
 import { MOVE_DIALOG_CLOSED } from "../src/calendar/move-controller";
 import { moveStartedBy } from "../src/calendar/move-origin";
@@ -104,7 +105,9 @@ describe("training usage events on screen", () => {
       }),
     );
     press(`[data-workout-id="${workoutId(1)}"]`);
+    act(() => useEnduragentStore.getState().calendarWorkoutActions?.open("plan", workoutId(1)));
     press(`[data-workout-id="${workoutId(2)}"]`);
+    act(() => useEnduragentStore.getState().calendarChangeActions?.open("plan", workoutId(2)));
     press("[data-activity-id]");
     expect(openRide).toHaveBeenCalledOnce();
     expect(outcomes()).toEqual([
@@ -196,6 +199,8 @@ describe("training usage events on screen", () => {
     const openFtp = vi.fn();
     act(() => useEnduragentStore.setState({ ftpActions: { open: openFtp } as never }));
     press('[data-usage="review.ftp.open"]');
+    act(() => useEnduragentStore.setState({ ftpPanel: { kind: "loading", open: true } }));
+    openFtpFrom("ride", { open: vi.fn() } as never);
     press('[data-usage="review.ride.open-intervals"]');
     expect(openFtp).toHaveBeenCalledOnce();
     expect(outcomes()).toEqual([

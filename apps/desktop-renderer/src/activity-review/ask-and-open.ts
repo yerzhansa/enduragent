@@ -1,4 +1,5 @@
 import type { ActivityReviewActions, FtpActions } from "../state/activity-review-slice";
+import { useEnduragentStore } from "../state/store";
 import { recordUsage } from "../usage-events/record";
 
 export function openFtpFrom(
@@ -6,7 +7,9 @@ export function openFtpFrom(
   actions: FtpActions | null,
 ): void {
   if (actions === null) return;
-  recordUsage({ name: "ftp_sheet_opened", properties: { from } });
+  if (!useEnduragentStore.getState().ftpPanel.open) {
+    recordUsage({ name: "ftp_sheet_opened", properties: { from } });
+  }
   actions.open();
 }
 
