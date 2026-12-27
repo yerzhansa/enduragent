@@ -53,6 +53,7 @@ export function WaitingForFile(props: {
           type="button"
           variant="outline"
           disabled={sync.busy || sync.disabled || props.actions === null}
+          data-usage="review.sync.check-now"
           onClick={() => props.actions?.checkNow()}
         >
           {say("activity.review.waiting.checkNow")}

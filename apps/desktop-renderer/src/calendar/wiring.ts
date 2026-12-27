@@ -1,9 +1,10 @@
 import type { DesktopCoachClientProvider } from "../coach-client";
 import { rendererPlatformProjection } from "../platform-copy";
 import type { useEnduragentStore } from "../state/store";
+import { recordUsage } from "../usage-events/record";
 import { opensCalendarAfterActivate } from "./approval";
 import { createApproveController, SENDING_POLL_MS } from "./approve-controller";
-import { createChangeController } from "./change-controller";
+import { createChangeController, type ChangeSheetState } from "./change-controller";
 import { createCleanupController } from "./cleanup-controller";
 import { createDetailsController, detailsEnding } from "./details-controller";
 import { startLifeHappened } from "./life-happened-wiring";
@@ -22,6 +23,18 @@ import { createWorkoutOpener } from "./workout-opener";
 
 function chatSending(state: ReturnType<typeof useEnduragentStore.getState>): boolean {
   return state.coachChat.state?.workout?.state.kind === "sending";
+}
+
+function changeShows(state: ChangeSheetState, planWorkoutId: string): boolean {
+  switch (state.kind) {
+    case "closed":
+      return false;
+    case "loading":
+    case "unavailable":
+      return state.planWorkoutId === planWorkoutId;
+    default:
+      return state.detail.planWorkoutId === planWorkoutId;
+  }
 }
 
 function sheetOpened(
@@ -126,6 +139,9 @@ export function startCalendar(
   store.getState().bindCalendarChangeActions({
     open: (planId, planWorkoutId) => {
       opener.cancel();
+      if (!changeShows(store.getState().calendarChange, planWorkoutId)) {
+        recordUsage({ name: "workout_opened", properties: { kind: "changed" } });
+      }
       void change.open(planId, planWorkoutId);
     },
     keep: () => void change.keep(),
@@ -169,6 +185,7 @@ export function startCalendar(
     replace: () => {
       if (detailsEnding(store.getState().calendarDetails)) return;
       details.close();
+      recordUsage({ name: "plan_replace_started" });
       store.getState().setActiveView("chat");
       store.getState().coachChatActions?.startPlanCreation();
     },
@@ -247,6 +264,10 @@ export function startCalendar(
       opener.cancel();
       custom.close();
       note.sheetOpen(workoutId);
+      const shown = store.getState().calendarWorkout;
+      if (shown.kind !== "open" || shown.workoutId !== workoutId) {
+        recordUsage({ name: "workout_opened", properties: { kind: "planned" } });
+      }
       workout.open(planId, workoutId);
     },
     close: () => {

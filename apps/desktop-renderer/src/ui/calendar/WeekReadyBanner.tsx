@@ -29,7 +29,7 @@ export function WeekReadyBanner(props: {
           date: text.weekdayDayMonth(entry.week.startDateKey),
         })}
       </span>
-      <Button type="button" onClick={props.onReview}>
+      <Button type="button" data-usage="calendar.weeks.review" onClick={props.onReview}>
         {say("plan.calendar.banner.review")}
       </Button>
     </div>
@@ -63,7 +63,7 @@ export function FirstWeeksBanner(props: {
             ? say("plan.calendar.banner.firstTwoFtp", { count, watts })
             : say("plan.calendar.banner.firstOneFtp", { count, watts })}
       </span>
-      <Button type="button" onClick={props.onReview}>
+      <Button type="button" data-usage="calendar.weeks.review" onClick={props.onReview}>
         {say("plan.calendar.banner.review")}
       </Button>
     </div>
@@ -89,7 +89,7 @@ export function ReplaceWaitingBanner(props: {
           old: props.replacing.planName,
         })}
       </span>
-      <Button type="button" onClick={props.onReview}>
+      <Button type="button" data-usage="calendar.weeks.review" onClick={props.onReview}>
         {say("plan.calendar.banner.review")}
       </Button>
     </div>
