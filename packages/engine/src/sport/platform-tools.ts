@@ -137,14 +137,7 @@ export function createPureCoreIntervalsTools(
               "Fetch one recorded activity by legacy or canonical ID. Store-backed results " +
               "return a bounded source-neutral summary plus laps; other readers may include " +
               "additional source fields. Use only fields actually returned. " +
-              "For a ride synced from intervals.icu, `laps` (laps the recording device " +
-              "marked) and `intervals` (intervals that intervals.icu detected) are each a " +
-              "table of `source`, `columns` and `rows`, one row per lap or interval, with " +
-              "`startOffsetS` counted from the ride start and that source's own numbers " +
-              "such as avgPowerW and avgHeartRateBpm, or `unavailable` with the reason. " +
-              "A `calculated` column names the values of that row the app averaged from " +
-              "the ride's samples because the source recorded none. " +
-              "Otherwise `laps` is a plain list with times and distance. " +
+              "`laps` and `intervals` may each be a table of `source`, `columns` and `rows`. " +
               "Use this for Tier B+ workout reviews; for " +
               "summary-only Tier A, use `intervals_fetch_activities`.",
             inputSchema: zodSchema(

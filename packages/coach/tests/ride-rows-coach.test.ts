@@ -147,6 +147,9 @@ describe("the coach's laps and intervals", () => {
         [1, 0, 60, 200, 140, null],
         [2, 60, 60, 210, 150, "avgPowerW,avgHeartRateBpm"],
       ],
+      calculatedNote:
+        "The source recorded no value for the columns a row's `calculated` cell names. " +
+        "The app averaged them from the ride's samples.",
     });
   });
 

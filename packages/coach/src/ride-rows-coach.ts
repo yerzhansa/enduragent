@@ -89,6 +89,10 @@ const INTERVAL_SOURCES: Readonly<Record<RideIntervalsSource, string>> = {
   "intervals-icu-file": "intervals.icu intervals, from the synced ride file",
 };
 
+const CALCULATED_NOTE =
+  "The source recorded no value for the columns a row's `calculated` cell names. " +
+  "The app averaged them from the ride's samples.";
+
 const UNAVAILABLE = {
   "not-recorded": "none recorded for this ride",
   "no-file": "this ride has no original file",
@@ -99,6 +103,7 @@ export interface CoachRideTable {
   readonly source: string;
   readonly columns: readonly string[];
   readonly rows: readonly (readonly Cell[])[];
+  readonly calculatedNote?: string;
   readonly rowsLeftOut?: number;
 }
 
@@ -159,6 +164,7 @@ function tableOf<Source extends string>(
       ...columns.map((column) => cellOf(row, column, part.vocabulary)),
       ...marks(index),
     ]),
+    ...(calculated === undefined ? {} : { calculatedNote: CALCULATED_NOTE }),
     ...(part.rows.length > shown.length ? { rowsLeftOut: part.rows.length - shown.length } : {}),
   };
 }
