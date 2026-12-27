@@ -1,4 +1,3 @@
-import { usageEventModel } from "@enduragent/coach-contract";
 import {
   createRideImportController,
   type RideImportController,
@@ -27,8 +26,7 @@ import {
 import type { SetupCommit } from "./lanes";
 import { createLlmChoice } from "./llm-choice";
 import { setupOperationRunning, type SetupOperation } from "./setup-operation";
-import { signInFinished } from "./sign-in-usage";
-import { recordUsage } from "../usage-events/record";
+import { chatGptLogin, signInWithIntervals } from "./sign-in-usage";
 import {
   chatGptOperationActive,
   chatGptSignedIn,
@@ -289,16 +287,7 @@ export function createOnboardingController(
   };
 
   const recordActiveSelection = (selection: OnboardingLlmSelection): void => {
-    const before = choice.configuration()?.active ?? null;
     if (!choice.recordActive(selection)) return;
-    const { provider, model } = selection;
-    if (before?.provider !== provider || before.model !== model) {
-      const inCatalog = choice.configuration()?.active?.kind === "listed";
-      recordUsage({
-        name: "model_changed",
-        properties: { provider, model: usageEventModel(model, inCatalog) },
-      });
-    }
     options.onActiveSelectionChanged?.();
     void followCatalog(visit);
   };
@@ -551,10 +540,9 @@ export function createOnboardingController(
     publish();
     let result: IntervalsCredentialMutationResult;
     try {
-      result = await options.bridge.signInWithIntervals();
+      result = await signInWithIntervals(options.bridge);
     } catch {
       intervalsSignIn = { ...intervalsSignIn, phase: "idle" };
-      signInFinished("intervals", "failed");
       if (disposed) return;
       const current = visit === submitVisit && presenting;
       state = withBusy(state, false);
@@ -567,14 +555,6 @@ export function createOnboardingController(
       athleteName:
         result.outcome === "applied" ? (result.athleteName ?? null) : intervalsSignIn.athleteName,
     };
-    signInFinished(
-      "intervals",
-      result.outcome === "refused" && result.reason === "sign-in-cancelled"
-        ? "canceled"
-        : intervalsMutationError(result) === null
-          ? "connected"
-          : "failed",
-    );
     if (disposed) return;
     credentialStatuses = [
       ...credentialStatuses.filter((entry) => entry.slot !== "intervals-icu"),
@@ -907,7 +887,7 @@ export function createOnboardingController(
         publish();
       }, CHATGPT_PROGRESS_DETAIL_DELAY_MS);
       publish();
-      void options.bridge.chatGptLogin({ operationId, selection: parsedSelection.selection }).then(
+      void chatGptLogin(options.bridge, { operationId, selection: parsedSelection.selection }).then(
         (result) => {
           if (
             disposed ||
@@ -921,14 +901,6 @@ export function createOnboardingController(
           clearProgressDetailTimer();
           authGeneration += 1;
           state = withChatGptLoginResult(state, result);
-          signInFinished(
-            "chatgpt",
-            result.status === "stored"
-              ? "connected"
-              : result.status === "refused" && result.reason === "cancelled"
-                ? "canceled"
-                : "failed",
-          );
           if (result.status === "stored") {
             actionStatus = "signed-in";
           } else {
@@ -937,9 +909,8 @@ export function createOnboardingController(
           focusTitle();
           publish();
           if (result.status === "stale-draft") void followCatalog(loginVisit);
-          if (result.status === "stored") {
+          if (result.status === "stored")
             scheduleChatGptActivation(parsedSelection.selection, loginVisit);
-          }
         },
         () => {
           if (
@@ -957,7 +928,6 @@ export function createOnboardingController(
             operationId,
             reason: "exchange-failed",
           });
-          signInFinished("chatgpt", "failed");
           actionStatus = null;
           focusTitle();
           publish();

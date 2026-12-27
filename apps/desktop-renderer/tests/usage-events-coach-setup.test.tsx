@@ -134,6 +134,27 @@ describe("Intervals.icu sign-in results", () => {
   });
 });
 
+describe("ChatGPT sign-in results", () => {
+  it.each([
+    [async () => ({ status: "configured", runtimeReady: true }) as const, "connected"],
+    [async () => ({ status: "refused", reason: "cancelled" }) as const, "canceled"],
+    [async () => ({ status: "refused", reason: "exchange-failed" }) as const, "failed"],
+    [() => Promise.reject(new Error("synthetic")), "failed"],
+  ] as const)("reports how sign-in %# ended, once", async (login, expected) => {
+    const bridge = testBridge(login);
+    bridge.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
+    const wizard = mountWizard({ bridge });
+    await wizard.open();
+    act(() => {
+      wizard.controller.selectProvider("openai-codex");
+      wizard.controller.startChatGptLogin();
+    });
+    await waitFor(() => expect(usage.named("sign_in_finished")).not.toEqual([]));
+    expect(usage.named("sign_in_finished")).toEqual(finished("chatgpt", expected));
+    wizard.controller.dispose();
+  });
+});
+
 describe("the AI the athlete picks", () => {
   it("names the lane and the model once, and hides a model that is not in the catalog", async () => {
     const user = userEvent.setup();
