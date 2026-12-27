@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       phase:
-        description: Prepare once, resume exact staged archives, or verify approved publication
+        description: Prepare and publish once, resume a partial publication, or re-verify it
         type: choice
         options: [prepare, resume, finalize]
         default: prepare
@@ -366,7 +366,7 @@ jobs:
       actions: read
       contents: write
     outputs:
-      stage: ${{ steps.intent.outputs.stage }}
+      publish: ${{ steps.intent.outputs.publish }}
       receipt_name: ${{ steps.intent.outputs.receipt_name }}
     env:
       RESERVATION_RULESET_ID: ${{ vars.RESERVATION_RULESET_ID }}
@@ -385,13 +385,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Reserve a single stage attempt
+      - name: Reserve a single publish attempt
         id: intent
         run: node tools/npm-release.ts begin "$RUNNER_TEMP/npm-release"
 
-  primary-stage:
+  primary-publish:
     needs: [primary-intent, publisher-tools]
-    if: needs.primary-intent.outputs.stage == 'true'
+    if: needs.primary-intent.outputs.publish == 'true'
     runs-on: ubuntu-latest
     environment: npm-production
     permissions:
@@ -431,12 +431,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/receipt"
       - name: Restore the exact prepared archives
         run: node tools/npm-release.ts restore "$RUNNER_TEMP/npm-release"
-      - name: Stage exact archive for human approval
+      - name: Publish exact archive to npm
         env:
           PUBLISHER_NPM: ${{ runner.temp }}/publisher/package/bin/npm-cli.js
           RECEIPT_PATH: ${{ runner.temp }}/receipt/receipt.json
-        run: node tools/npm-release.ts stage "$RUNNER_TEMP/npm-release"
-      - name: Retain accepted or uncertain stage outcome
+        run: node tools/npm-release.ts publish "$RUNNER_TEMP/npm-release"
+      - name: Retain accepted or uncertain publish outcome
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -446,15 +446,15 @@ jobs:
           retention-days: 90
 
   alias-intent:
-    needs: [primary-intent, primary-stage]
-    if: ${{ always() && github.ref == 'refs/heads/main' && inputs.phase != 'finalize' && needs.primary-intent.result == 'success' && (needs.primary-stage.result == 'success' || needs.primary-stage.result == 'skipped') }}
+    needs: [primary-intent, primary-publish]
+    if: ${{ always() && github.ref == 'refs/heads/main' && inputs.phase != 'finalize' && needs.primary-intent.result == 'success' && (needs.primary-publish.result == 'success' || needs.primary-publish.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment: npm-stage
     permissions:
       actions: read
       contents: write
     outputs:
-      stage: ${{ steps.intent.outputs.stage }}
+      publish: ${{ steps.intent.outputs.publish }}
       receipt_name: ${{ steps.intent.outputs.receipt_name }}
     env:
       RESERVATION_RULESET_ID: ${{ vars.RESERVATION_RULESET_ID }}
@@ -473,13 +473,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Reserve a single stage attempt
+      - name: Reserve a single publish attempt
         id: intent
         run: node tools/npm-release.ts begin "$RUNNER_TEMP/npm-release"
 
-  alias-stage:
+  alias-publish:
     needs: [alias-intent, publisher-tools]
-    if: needs.alias-intent.outputs.stage == 'true'
+    if: needs.alias-intent.outputs.publish == 'true'
     runs-on: ubuntu-latest
     environment: npm-production
     permissions:
@@ -519,12 +519,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/receipt"
       - name: Restore the exact prepared archives
         run: node tools/npm-release.ts restore "$RUNNER_TEMP/npm-release"
-      - name: Stage exact archive for human approval
+      - name: Publish exact archive to npm
         env:
           PUBLISHER_NPM: ${{ runner.temp }}/publisher/package/bin/npm-cli.js
           RECEIPT_PATH: ${{ runner.temp }}/receipt/receipt.json
-        run: node tools/npm-release.ts stage "$RUNNER_TEMP/npm-release"
-      - name: Retain accepted or uncertain stage outcome
+        run: node tools/npm-release.ts publish "$RUNNER_TEMP/npm-release"
+      - name: Retain accepted or uncertain publish outcome
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -534,8 +534,8 @@ jobs:
           retention-days: 90
 
   verify-npm-publication:
-    if: inputs.phase == 'finalize'
-    needs: parse-tag
+    needs: [parse-tag, alias-intent, alias-publish]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.parse-tag.result == 'success' && (inputs.phase == 'finalize' || (needs.alias-intent.result == 'success' && (needs.alias-publish.result == 'success' || needs.alias-publish.result == 'skipped'))) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -558,10 +558,17 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - run: pnpm install --frozen-lockfile
       - name: Verify both public packages and signed workflow provenance
-        run: node tools/npm-release.ts verify-public "$RUNNER_TEMP/npm-release"
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if node tools/npm-release.ts verify-public "$RUNNER_TEMP/npm-release"; then exit 0; fi
+            if [ "$attempt" != 3 ]; then sleep 30; fi
+          done
+          exit 1
 
   publish-package-only-release:
     needs: [parse-tag, verify-npm-publication]
+    if: ${{ always() && needs.parse-tag.result == 'success' && needs.verify-npm-publication.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

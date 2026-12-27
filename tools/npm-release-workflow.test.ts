@@ -333,13 +333,13 @@ describe("protected-main npm workflow boundaries", () => {
         }
       }
     }
-    for (const name of ["primary-stage", "alias-stage"]) {
+    for (const name of ["primary-publish", "alias-publish"]) {
       const source = job(release, name);
-      const stage = source.steps.find((step) => step.run?.includes("npm-release.ts stage"));
+      const publish = source.steps.find((step) => step.run?.includes("npm-release.ts publish"));
       const receipt = source.steps.find((step) =>
         step.uses?.startsWith("actions/upload-artifact@"),
       );
-      expect(stage?.env, name).toMatchObject({
+      expect(publish?.env, name).toMatchObject({
         PUBLISHER_NPM: "${{ runner.temp }}/publisher/package/bin/npm-cli.js",
         RECEIPT_PATH: receipt?.with.path,
       });
@@ -361,7 +361,7 @@ describe("protected-main npm workflow boundaries", () => {
     for (const name of Object.keys(release.jobs)) expect(reachesGate(name), name).toBe(true);
   });
 
-  it("keeps dependency installation outside tag and stage coordinators", () => {
+  it("keeps dependency installation outside tag and publish coordinators", () => {
     for (const name of ["package-coordinator", "desktop-coordinator"]) {
       expect(script(job(coordinator, name))).not.toMatch(/(?:pnpm|npm)\s+(?:install|ci|exec)/);
       expect(job(coordinator, name).steps.some((step) => step.uses?.startsWith("pnpm/"))).toBe(
@@ -373,8 +373,8 @@ describe("protected-main npm workflow boundaries", () => {
       "reserve",
       "primary-intent",
       "alias-intent",
-      "primary-stage",
-      "alias-stage",
+      "primary-publish",
+      "alias-publish",
     ]) {
       expect(script(job(release, name)), name).not.toMatch(
         /(?:pnpm|npm)\s+(?:install|ci|exec|run)/,
@@ -399,15 +399,15 @@ describe("protected-main npm workflow boundaries", () => {
     }
   });
 
-  it("grants publishing identity only to the two stage jobs", () => {
+  it("grants publishing identity only to the two publish jobs", () => {
     expect(release.permissions).toEqual({ contents: "read" });
     expect(
       Object.entries(release.jobs)
         .filter(([, value]) => value.permissions["id-token"] === "write")
         .map(([name]) => name)
         .sort(),
-    ).toEqual(["alias-stage", "primary-stage"]);
-    for (const name of ["primary-stage", "alias-stage"]) {
+    ).toEqual(["alias-publish", "primary-publish"]);
+    for (const name of ["primary-publish", "alias-publish"]) {
       expect(job(release, name).environment).toBe("npm-production");
       expect(job(release, name).permissions).toEqual({
         actions: "read",
@@ -427,13 +427,13 @@ describe("protected-main npm workflow boundaries", () => {
     }
   });
 
-  it("pins the administrator-verified reservation policy in every reserve, intent, and stage job", () => {
+  it("pins the administrator-verified reservation policy in every reserve, intent, and publish job", () => {
     for (const name of [
       "reserve",
       "primary-intent",
       "alias-intent",
-      "primary-stage",
-      "alias-stage",
+      "primary-publish",
+      "alias-publish",
     ]) {
       const source = job(release, name);
       expect(source.env, name).toMatchObject({
@@ -487,27 +487,27 @@ describe("protected-main npm workflow boundaries", () => {
     expect(dependencies(job(release, "primary-intent"))).toContain("reserve");
   });
 
-  it("restores exact archives before staging and retains outcomes even on failure", () => {
-    for (const name of ["primary-stage", "alias-stage"]) {
+  it("restores exact archives before publishing and retains outcomes even on failure", () => {
+    for (const name of ["primary-publish", "alias-publish"]) {
       const source = job(release, name);
-      const intent = name === "primary-stage" ? "primary-intent" : "alias-intent";
-      expect(source.if).toBe(`needs.${intent}.outputs.stage == 'true'`);
+      const intent = name === "primary-publish" ? "primary-intent" : "alias-intent";
+      expect(source.if).toBe(`needs.${intent}.outputs.publish == 'true'`);
       expect(dependencies(source)).toContain(intent);
       const restoreIndex = source.steps.findIndex((step) =>
         step.run?.includes("npm-release.ts restore"),
       );
-      const stageIndex = source.steps.findIndex((step) =>
-        step.run?.includes("npm-release.ts stage"),
+      const publishIndex = source.steps.findIndex((step) =>
+        step.run?.includes("npm-release.ts publish"),
       );
       const receipt = source.steps.find((step) =>
         step.uses?.startsWith("actions/upload-artifact@"),
       );
       expect(restoreIndex, name).toBeGreaterThan(0);
-      expect(stageIndex, name).toBeGreaterThan(restoreIndex);
+      expect(publishIndex, name).toBeGreaterThan(restoreIndex);
       expect(receipt?.if).toBe("always()");
       expect(receipt?.with["if-no-files-found"]).toBe("error");
       expect(script(source).indexOf("sha512sum --check")).toBeLessThan(
-        script(source).indexOf("npm-release.ts stage"),
+        script(source).indexOf("npm-release.ts publish"),
       );
       expect(script(source).match(/[a-f0-9]{128}/g)).toEqual(
         script(job(release, "publisher-tools")).match(/[a-f0-9]{128}/g),
@@ -519,14 +519,33 @@ describe("protected-main npm workflow boundaries", () => {
         expect(step.with["digest-mismatch"]).toBe("error");
       }
     }
-    expect(dependencies(job(release, "alias-intent"))).toContain("primary-stage");
+    expect(dependencies(job(release, "alias-intent"))).toContain("primary-publish");
     expect(job(release, "alias-intent").if).toContain(
-      "needs.primary-stage.result == 'success' || needs.primary-stage.result == 'skipped'",
+      "needs.primary-publish.result == 'success' || needs.primary-publish.result == 'skipped'",
     );
-    expect(dependencies(job(release, "publish-package-only-release"))).toContain(
-      "verify-npm-publication",
+  });
+
+  it("publishes directly to latest with no staging or approval step", () => {
+    for (const [name, source] of Object.entries(release.jobs)) {
+      expect(script(source), name).not.toMatch(/npm-release\.ts stage|npm(?:-cli\.js)? stage/);
+      expect(JSON.stringify(source.steps), name).not.toMatch(/human approval/i);
+    }
+    expect(Object.keys(release.jobs).filter((name) => name.endsWith("-stage"))).toEqual([]);
+  });
+
+  it("verifies and writes release notes in the same run once both packages are public", () => {
+    const verify = job(release, "verify-npm-publication");
+    expect(dependencies(verify)).toEqual(["parse-tag", "alias-intent", "alias-publish"]);
+    expect(verify.if).toBe(
+      "${{ always() && github.ref == 'refs/heads/main' && needs.parse-tag.result == 'success' && (inputs.phase == 'finalize' || (needs.alias-intent.result == 'success' && (needs.alias-publish.result == 'success' || needs.alias-publish.result == 'skipped'))) }}",
     );
-    expect(job(release, "verify-npm-publication").if).toBe("inputs.phase == 'finalize'");
+    expect(verify.permissions).toEqual({ contents: "read", actions: "read" });
+    expect(script(verify)).toContain("npm-release.ts verify-public");
+    const notes = job(release, "publish-package-only-release");
+    expect(dependencies(notes)).toEqual(["parse-tag", "verify-npm-publication"]);
+    expect(notes.if).toBe(
+      "${{ always() && needs.parse-tag.result == 'success' && needs.verify-npm-publication.result == 'success' }}",
+    );
   });
 
   it("preserves desktop dispatch from its validated release tag", () => {
@@ -583,8 +602,8 @@ describe("release catalog pin jobs", () => {
 
   it("does not prepare a catalog pin on resume or finalize", () => {
     expect(script(job(release, "parse-tag"))).not.toContain("models:release-pin");
-    expect(script(job(release, "primary-stage"))).not.toContain("models:release-pin");
-    expect(script(job(release, "alias-stage"))).not.toContain("models:release-pin");
+    expect(script(job(release, "primary-publish"))).not.toContain("models:release-pin");
+    expect(script(job(release, "alias-publish"))).not.toContain("models:release-pin");
     expect(script(job(release, "verify-npm-publication"))).not.toContain("models:release-pin");
   });
 });

@@ -59,6 +59,9 @@ const output = (name: string, value: string) => {
 };
 const run = (command: string, args: string[]) =>
   execFileSync(command, args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }).trim();
+const registry = "--registry=https://registry.npmjs.org/";
+const integrity = (archive: Archive) =>
+  `sha512-${Buffer.from(archive.sha512, "hex").toString("base64")}`;
 
 export function invocation(value: unknown): Invocation {
   const item = record(value);
@@ -453,7 +456,7 @@ async function readAttempt(value: Reservation & { sha: string }, name: PackageNa
 }
 
 function receiptName(value: Manifest, attempt: Attempt) {
-  return `npm-stage-receipt-${value.preparation.runId}-${value.preparation.attempt}-${attempt.name}-${attempt.publisher.runId}-${attempt.publisher.attempt}`;
+  return `npm-publish-receipt-${value.preparation.runId}-${value.preparation.attempt}-${attempt.name}-${attempt.publisher.runId}-${attempt.publisher.attempt}`;
 }
 
 export async function acceptedReceipt(value: Reservation & { sha: string }, attempt: Attempt) {
@@ -463,7 +466,7 @@ export async function acceptedReceipt(value: Reservation & { sha: string }, atte
       {},
   );
   if (!Array.isArray(response.artifacts) || response.artifacts.length !== 1)
-    throw new Error("Missing stage receipt; reconcile with npm using maintainer authentication");
+    throw new Error("Missing publish receipt; reconcile against the public registry");
   const artifact = record(response.artifacts[0]);
   if (
     artifact.name !== name ||
@@ -471,7 +474,7 @@ export async function acceptedReceipt(value: Reservation & { sha: string }, atte
     String(record(artifact.workflow_run).id) !== attempt.publisher.runId ||
     record(artifact.workflow_run).head_sha !== attempt.publisher.workflowCommit
   )
-    throw new Error("Stage receipt artifact identity mismatch");
+    throw new Error("Publish receipt artifact identity mismatch");
   const bytes = execFileSync(
     "gh",
     ["api", `repos/${repository}/actions/artifacts/${identifier(artifact.id)}/zip`],
@@ -480,11 +483,11 @@ export async function acceptedReceipt(value: Reservation & { sha: string }, atte
     },
   );
   if (artifact.digest !== `sha256:${hash(bytes)}`)
-    throw new Error("Stage receipt artifact changed");
+    throw new Error("Publish receipt artifact changed");
   const path = join(environment("RUNNER_TEMP"), `${name}.zip`);
   writeFileSync(path, bytes);
   if (run("unzip", ["-Z1", path]) !== "receipt.json")
-    throw new Error("Unexpected stage receipt content");
+    throw new Error("Unexpected publish receipt content");
   const receipt = record(parse(run("unzip", ["-p", path, "receipt.json"])));
   if (
     receipt.status !== "accepted" ||
@@ -493,8 +496,7 @@ export async function acceptedReceipt(value: Reservation & { sha: string }, atte
     json(invocation(receipt.publisher)) !== json(attempt.publisher) ||
     receipt.manifestSha256 !== hash(json(value.manifest))
   )
-    throw new Error("Unknown or mismatched stage outcome; do not restage automatically");
-  return text(receipt.stageId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu);
+    throw new Error("Unknown or mismatched publish outcome; do not republish automatically");
 }
 
 async function verifyPublic(
@@ -506,17 +508,15 @@ async function verifyPublic(
     const attempt = await readAttempt(value, archive.name);
     if (!attempt) throw new Error("No publisher attempt exists for the package");
     const spec = `${archive.name}@${value.manifest.version}`;
-    const metadata = record(
-      parse(run("npm", ["view", spec, "--json", "--registry=https://registry.npmjs.org/"])),
-    );
+    const metadata = record(parse(run("npm", ["view", spec, "--json", registry])));
     const dist = record(metadata.dist);
-    const integrity = `sha512-${Buffer.from(archive.sha512, "hex").toString("base64")}`;
+    const expected = integrity(archive);
     const tarballUrl = `https://registry.npmjs.org/${archive.name}/-/${archive.filename}`;
     const attestationUrl = `https://registry.npmjs.org/-/npm/v1/attestations/${spec}`;
     if (
       metadata.name !== archive.name ||
       metadata.version !== value.manifest.version ||
-      dist.integrity !== integrity ||
+      dist.integrity !== expected ||
       dist.tarball !== tarballUrl ||
       record(dist.attestations).url !== attestationUrl
     )
@@ -546,7 +546,7 @@ async function verifyPublic(
       "--version",
       value.manifest.version,
       "--integrity",
-      integrity,
+      expected,
       "--repository",
       `https://github.com/${repository}`,
       "--workflow",
@@ -571,19 +571,18 @@ async function verifyPublic(
   }
 }
 
-export function stageResponse(value: unknown, archive: Archive, version: string): string {
+export function publishResponse(value: unknown, archive: Archive, version: string) {
   const document = record(value);
   if (Object.keys(document).length !== 1 || !Object.hasOwn(document, archive.name))
-    throw new Error("npm stage response must contain exactly the expected package");
+    throw new Error("npm publish response must contain exactly the expected package");
   const result = record(document[archive.name]);
   if (
     result.name !== archive.name ||
     result.version !== version ||
     result.size !== archive.size ||
-    result.integrity !== `sha512-${Buffer.from(archive.sha512, "hex").toString("base64")}`
+    result.integrity !== integrity(archive)
   )
-    throw new Error("npm stage response archive mismatch");
-  return text(result.stageId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu);
+    throw new Error("npm publish response archive mismatch");
 }
 
 function assertLatestIsNotNewer(latest: string, version: string) {
@@ -714,7 +713,7 @@ export async function runNpmRelease(command: string, directory: string) {
     await createTag(name, value.sourceCommit, reserved);
     return;
   }
-  if (command === "stage") {
+  if (command === "publish") {
     await validatePolicies();
     if (!caller) throw new Error("Missing publisher identity");
     const name = packageName(environment("RELEASE_PACKAGE"));
@@ -730,7 +729,7 @@ export async function runNpmRelease(command: string, directory: string) {
     await validateSource(value.manifest);
     const attempt = await readAttempt(value, name);
     if (!attempt || json(attempt.publisher) !== json(caller))
-      throw new Error("Stage attempt is not owned by this invocation");
+      throw new Error("Publish attempt is not owned by this invocation");
     await validateInvocation(
       caller,
       "release.yml",
@@ -745,6 +744,12 @@ export async function runNpmRelease(command: string, directory: string) {
     verifyArchives(value.manifest, directory);
     const archive = value.manifest.archives.find((entry) => entry.name === name);
     if (!archive) throw new Error("Missing archive");
+    const publisher = (args: string[]) =>
+      run(environment("PUBLISHER_NODE"), [environment("PUBLISHER_NPM"), ...args, registry]);
+    assertLatestIsNotNewer(
+      publisher(["view", `${name}@latest`, "version"]),
+      value.manifest.version,
+    );
     const receipt = {
       status: "unknown",
       reservation: value.sha,
@@ -754,9 +759,7 @@ export async function runNpmRelease(command: string, directory: string) {
     };
     const receiptPath = environment("RECEIPT_PATH");
     writeFileSync(receiptPath, json(receipt), { flag: "wx" });
-    const response = run(environment("PUBLISHER_NODE"), [
-      environment("PUBLISHER_NPM"),
-      "stage",
+    const response = publisher([
       "publish",
       join(directory, archive.filename),
       "--access",
@@ -765,14 +768,12 @@ export async function runNpmRelease(command: string, directory: string) {
       "--json",
       "--provenance",
       "--tag",
-      `candidate-${value.manifest.preparation.runId}-${value.manifest.preparation.attempt}`,
+      "latest",
       "--fetch-retries=0",
       "--fetch-timeout=30000",
-      "--registry=https://registry.npmjs.org/",
     ]);
-    const stageId = stageResponse(parse(response), archive, value.manifest.version);
-    writeFileSync(receiptPath, json({ ...receipt, status: "accepted", stageId }));
-    output("stage_id", stageId);
+    publishResponse(parse(response), archive, value.manifest.version);
+    writeFileSync(receiptPath, json({ ...receipt, status: "accepted" }));
     return;
   }
   const value = await restore(environment("RELEASE_TAG"), directory);
@@ -793,13 +794,13 @@ export async function runNpmRelease(command: string, directory: string) {
     const name = packageName(environment("RELEASE_PACKAGE"));
     if (name === "enduragent") {
       const primary = await readAttempt(value, "cycling-coach");
-      if (!primary) throw new Error("Primary package has not been staged");
+      if (!primary) throw new Error("Primary package has not been published");
       await acceptedReceipt(value, primary);
     }
     const existing = await readAttempt(value, name);
     if (existing) {
-      output("stage_id", await acceptedReceipt(value, existing));
-      output("stage", "false");
+      await acceptedReceipt(value, existing);
+      output("publish", "false");
       return;
     }
     const attempt = { reservation: value.sha, name, publisher: caller };
@@ -808,57 +809,25 @@ export async function runNpmRelease(command: string, directory: string) {
       caller.workflowCommit,
       attempt,
     );
-    output("stage", "true");
+    output("publish", "true");
     output("artifact_id", value.artifactId);
     output("preparation_run_id", value.manifest.preparation.runId);
     output("receipt_name", receiptName(value.manifest, attempt));
     return;
   }
   if (command === "reconcile") {
-    const verified: { name: PackageName; stageId: string }[] = [];
+    const verified: PackageName[] = [];
     for (const archive of value.manifest.archives) {
-      const attempt = await readAttempt(value, archive.name);
-      if (!attempt) continue;
-      const list: unknown = parse(
-        run("npm", [
-          "stage",
-          "list",
-          archive.name,
-          "--json",
-          "--registry=https://registry.npmjs.org/",
-        ]),
-      );
-      if (!Array.isArray(list)) throw new Error("Invalid staged package list");
-      const candidates = list
-        .map(record)
-        .filter(
-          (item) =>
-            item.packageName === archive.name &&
-            item.version === value.manifest.version &&
-            item.tag ===
-              `candidate-${value.manifest.preparation.runId}-${value.manifest.preparation.attempt}`,
-        );
-      if (candidates.length !== 1)
-        throw new Error("Stage result remains ambiguous; do not restage");
-      const stageId = text(
-        candidates[0]?.id,
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu,
-      );
-      execFileSync(
-        "npm",
-        ["stage", "download", stageId, "--registry=https://registry.npmjs.org/"],
-        { cwd: directory },
-      );
-      const bytes = readFileSync(
-        join(directory, `${archive.name}-${value.manifest.version}-${stageId}.tgz`),
-      );
-      if (bytes.length !== archive.size || hash(bytes, "sha512") !== archive.sha512)
-        throw new Error("Staged package archive mismatch");
-      verified.push({ name: archive.name, stageId });
+      if (!(await readAttempt(value, archive.name))) continue;
+      const spec = `${archive.name}@${value.manifest.version}`;
+      const dist = record(record(parse(run("npm", ["view", spec, "--json", registry]))).dist);
+      if (dist.integrity !== integrity(archive))
+        throw new Error("Public package archive mismatch");
+      verified.push(archive.name);
     }
     if (verified.length === 0) throw new Error("No attempted packages to reconcile");
     process.stdout.write(
-      json({ status: "attempted-staged-archives-verified", packages: verified }),
+      json({ status: "attempted-public-archives-verified", packages: verified }),
     );
     return;
   }
@@ -869,23 +838,15 @@ export async function runNpmRelease(command: string, directory: string) {
   if (command === "verify-public" || command === "promote-latest") {
     await verifyPublic(value, directory);
     const readLatest = (name: PackageName) =>
-      run("npm", ["view", `${name}@latest`, "version", "--registry=https://registry.npmjs.org/"]);
+      run("npm", ["view", `${name}@latest`, "version", registry]);
     if (command === "verify-public") {
       if (packages.some((name) => readLatest(name) !== value.manifest.version))
         throw new Error("Both public archives verified; operator must promote latest");
     } else {
       promoteLatest(value.manifest.version, readLatest, (name, version) => {
-        execFileSync(
-          "npm",
-          [
-            "dist-tag",
-            "add",
-            `${name}@${version}`,
-            "latest",
-            "--registry=https://registry.npmjs.org/",
-          ],
-          { stdio: "inherit" },
-        );
+        execFileSync("npm", ["dist-tag", "add", `${name}@${version}`, "latest", registry], {
+          stdio: "inherit",
+        });
       });
     }
     return;

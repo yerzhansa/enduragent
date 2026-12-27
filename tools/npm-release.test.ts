@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -16,9 +17,9 @@ import {
   acceptedReceipt,
   manifest,
   promoteLatest,
+  publishResponse,
   restore,
   runNpmRelease,
-  stageResponse,
   validateArtifact,
   validateInvocation,
   validatePolicies,
@@ -41,7 +42,6 @@ const catalog = {
   revision: 1,
   digest: "0".repeat(64),
 };
-const stageId = "12345678-1234-1234-1234-123456789abc";
 const policyRevision = "1998-08-07T00:00:00Z";
 const tagPolicy = (extra: Record<string, unknown> = {}) => ({
   id: 1,
@@ -114,7 +114,7 @@ function zip(name: string, folder: string, files: string[]) {
 
 function installReceipt(status = "accepted") {
   const attempt = installAttempt();
-  const name = `npm-stage-receipt-${preparation.runId}-${preparation.attempt}-cycling-coach-${publisher.runId}-${publisher.attempt}`;
+  const name = `npm-publish-receipt-${preparation.runId}-${preparation.attempt}-cycling-coach-${publisher.runId}-${publisher.attempt}`;
   const folder = join(directory, "receipt");
   mkdirSync(folder, { recursive: true });
   writeFileSync(
@@ -125,7 +125,6 @@ function installReceipt(status = "accepted") {
       name: "cycling-coach",
       publisher,
       manifestSha256: sha(json(release)),
-      stageId,
     }),
   );
   const path = zip(`receipt-${status}.zip`, folder, ["receipt.json"]);
@@ -614,7 +613,7 @@ describe("latest promotion", () => {
   });
 });
 
-describe("staged publication and retry evidence", () => {
+describe("direct publication and retry evidence", () => {
   function response() {
     const archive = release.archives[0];
     return {
@@ -623,21 +622,38 @@ describe("staged publication and retry evidence", () => {
         version,
         size: archive.size,
         integrity: `sha512-${Buffer.from(archive.sha512, "hex").toString("base64")}`,
-        stageId,
       },
     };
   }
 
+  function installPublisher(result: "accepted" | "interrupted", latest = "1998.8.6") {
+    installAttempt();
+    const script = join(directory, "publisher.mjs");
+    const calls = join(directory, "publisher-calls");
+    const outcome =
+      result === "accepted"
+        ? `process.stdout.write(${JSON.stringify(json(response()))});`
+        : "process.exitCode = 1;";
+    writeFileSync(
+      script,
+      `import {appendFileSync} from 'node:fs';\nconst args = process.argv.slice(2);\nif (args[0] === 'view') {\n  process.stdout.write(${JSON.stringify(`${latest}\n`)});\n} else {\n  appendFileSync(${JSON.stringify(calls)}, JSON.stringify(args) + '\\n');\n  ${outcome}\n}\n`,
+    );
+    vi.stubEnv("PUBLISHER_NODE", process.execPath);
+    vi.stubEnv("PUBLISHER_NPM", script);
+    vi.stubEnv("RECEIPT_PATH", join(directory, "publish-receipt.json"));
+    return calls;
+  }
+
   it("parses the package-keyed JSON emitted by npm 11.19.1", () => {
-    expect(stageResponse(response(), release.archives[0], version)).toBe(stageId);
-    expect(() => stageResponse(response()["cycling-coach"], release.archives[0], version)).toThrow(
-      "exactly the expected package",
-    );
-    expect(() => stageResponse({ ...response(), error: {} }, release.archives[0], version)).toThrow(
-      "exactly the expected package",
-    );
+    expect(publishResponse(response(), release.archives[0], version)).toBeUndefined();
     expect(() =>
-      stageResponse(
+      publishResponse(response()["cycling-coach"], release.archives[0], version),
+    ).toThrow("exactly the expected package");
+    expect(() =>
+      publishResponse({ ...response(), error: {} }, release.archives[0], version),
+    ).toThrow("exactly the expected package");
+    expect(() =>
+      publishResponse(
         { "cycling-coach": { ...response()["cycling-coach"], size: 1 } },
         release.archives[0],
         version,
@@ -645,18 +661,18 @@ describe("staged publication and retry evidence", () => {
     ).toThrow("archive mismatch");
   });
 
-  it("restores a verified accepted receipt and refuses to restage", async () => {
+  it("restores a verified accepted receipt and refuses to republish", async () => {
     installReceipt();
     await runNpmRelease("begin", join(directory, "resume"));
-    expect(readFileSync(join(directory, "output"), "utf8")).toContain("stage=false\n");
+    expect(readFileSync(join(directory, "output"), "utf8")).toContain("publish=false\n");
     expect(requests.every((request) => request.method === "GET")).toBe(true);
   });
 
-  it.each(["missing", "unknown"])("does not restage an existing %s outcome", async (status) => {
+  it.each(["missing", "unknown"])("does not republish an existing %s outcome", async (status) => {
     if (status === "missing") installAttempt();
     else installReceipt(status);
     await expect(runNpmRelease("begin", join(directory, `resume-${status}`))).rejects.toThrow(
-      status === "missing" ? "Missing stage receipt" : "Unknown or mismatched stage outcome",
+      status === "missing" ? "Missing publish receipt" : "Unknown or mismatched publish outcome",
     );
     expect(requests.every((request) => request.method === "GET")).toBe(true);
   });
@@ -671,26 +687,45 @@ describe("staged publication and retry evidence", () => {
     ).rejects.toThrow("identity mismatch");
   });
 
-  it.each(["accepted", "interrupted"])(
+  it("publishes the exact archive straight to latest with provenance", async () => {
+    const calls = installPublisher("accepted");
+    await runNpmRelease("publish", directory);
+    expect(readFileSync(calls, "utf8").trim().split("\n").map((line) => JSON.parse(line))).toEqual([
+      [
+        "publish",
+        join(directory, release.archives[0].filename),
+        "--access",
+        "public",
+        "--ignore-scripts",
+        "--json",
+        "--provenance",
+        "--tag",
+        "latest",
+        "--fetch-retries=0",
+        "--fetch-timeout=30000",
+        "--registry=https://registry.npmjs.org/",
+      ],
+    ]);
+  });
+
+  it("refuses to publish below the current npm latest before any request", async () => {
+    const calls = installPublisher("accepted", "1998.8.8");
+    await expect(runNpmRelease("publish", directory)).rejects.toThrow("newer npm latest");
+    expect(existsSync(calls)).toBe(false);
+    expect(existsSync(join(directory, "publish-receipt.json"))).toBe(false);
+  });
+
+  it.each(["accepted", "interrupted"] as const)(
     "records %s publication without a second request",
     async (result) => {
-      installAttempt();
-      const script = join(directory, "publisher.mjs");
-      const calls = join(directory, "publisher-calls");
-      writeFileSync(
-        script,
-        `import {appendFileSync} from 'node:fs';\nappendFileSync(${JSON.stringify(calls)}, 'called\\n');\n${result === "accepted" ? `process.stdout.write(${JSON.stringify(json(response()))});` : "process.exitCode = 1;"}\n`,
-      );
-      vi.stubEnv("PUBLISHER_NODE", process.execPath);
-      vi.stubEnv("PUBLISHER_NPM", script);
-      vi.stubEnv("RECEIPT_PATH", join(directory, "stage-receipt.json"));
-      if (result === "accepted") await runNpmRelease("stage", directory);
-      else await expect(runNpmRelease("stage", directory)).rejects.toThrow();
-      expect(JSON.parse(readFileSync(join(directory, "stage-receipt.json"), "utf8")).status).toBe(
+      const calls = installPublisher(result);
+      if (result === "accepted") await runNpmRelease("publish", directory);
+      else await expect(runNpmRelease("publish", directory)).rejects.toThrow();
+      expect(JSON.parse(readFileSync(join(directory, "publish-receipt.json"), "utf8")).status).toBe(
         result === "accepted" ? "accepted" : "unknown",
       );
-      await expect(runNpmRelease("stage", directory)).rejects.toThrow("EEXIST");
-      expect(readFileSync(calls, "utf8")).toBe("called\n");
+      await expect(runNpmRelease("publish", directory)).rejects.toThrow("EEXIST");
+      expect(readFileSync(calls, "utf8").trim().split("\n")).toHaveLength(1);
     },
   );
 });

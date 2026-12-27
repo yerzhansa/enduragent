@@ -396,7 +396,7 @@
     "tools/check-metric-parity.ts": 835,
     "tools/check-package-deps.ts": 878,
     "tools/desktop-release-transaction.ts": 2595,
-    "tools/npm-release.ts": 901
+    "tools/npm-release.ts": 862
   },
   "lint-suppression": {
     "tools/build-capability-fixture.ts": 2,
