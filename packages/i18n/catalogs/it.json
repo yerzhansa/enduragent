@@ -413,18 +413,23 @@
       },
       "sent": {
         "checkIn": "Una volta al giorno, anche con questo interruttore disattivato: un segnale con la versione dell’app, il tuo OS e un ID casuale",
-        "fields": "Con ciascuno di questi: un ID di installazione casuale, la versione dell’app, il tuo OS e il tuo paese",
+        "fields": "Con ciascuno di questi: ID casuali di installazione e di sessione, le versioni dell’app e dell’OS, il tuo tipo di chip e il tuo paese",
         "freeModel": "Quando viene offerto un modello gratuito e quando viene usato",
         "ip": "Il tuo paese viene ricavato dal tuo indirizzo IP. Il nostro server lo legge, poi elimina l’IP.",
         "messages": "Quanti messaggi invii, mai cosa dicono",
-        "pages": "Quando si apre l’app e quali pagine apri",
+        "pages": "Quando l’app si apre o si aggiorna e quali pagine apri",
         "planSteps": "Fino a quale passo arrivi nella creazione di un nuovo piano: obiettivo, settimana, limiti o bozza",
         "planWeek": "Quando accetti la tua settimana tipo e da dove viene: storico, preferenza, predefinita o atleta",
         "replies": "Per ogni risposta del coach: il fornitore e il modello, la lunghezza in token, quanto tempo ha richiesto e se è stata completata",
         "steps": "Quando viene mostrata la scheda di configurazione, quando avvii un accesso o colleghi un fornitore di IA o intervals.icu, crei un piano, approvi o rifiuti modifiche agli allenamenti, o apri Revisione attività",
         "telegram": "Quando colleghi, abbini o rimuovi un bot Telegram, quando inizia una chat con il bot, e quali comandi del bot usi, mai ciò che scrivi dopo",
         "title": "Cosa inviamo",
-        "lifeHappened": "Quando usi «Un imprevisto» sull’allenamento di oggi (solo 45 min, oggi non posso pedalare, o stanchezza o malattia), lo annulli, o avvii o termini prima «Pedalare tranquillo»; mai l’allenamento né la sua durata"
+        "lifeHappened": "Quando usi «Un imprevisto» sull’allenamento di oggi (solo 45 min, oggi non posso pedalare, o stanchezza o malattia), lo annulli, o avvii o termini prima «Pedalare tranquillo»; mai l’allenamento né la sua durata",
+        "buttons": "Quali pulsanti, link e interruttori premi, mai il loro testo né ciò che scrivi",
+        "outcomes": "Che cosa ne risulta, come un accesso, una sincronizzazione o un’esportazione completati, o un’impostazione modificata",
+        "errors": "Quale errore o avviso mostra l’app, mai il suo testo",
+        "feedback": "Quando apri o invii un feedback, con un ID che collega la tua nota a questi dati di utilizzo",
+        "state": "Una volta al giorno: le tue impostazioni, come lingua e unità, e se hai un piano o delle uscite"
       },
       "title": "Privacy",
       "usage": {
@@ -3468,7 +3473,9 @@
     "sending": "Invio…",
     "sent": "Grazie: abbiamo ricevuto la tua nota.",
     "title": "Invia feedback",
-    "tooLong": "Tieni la nota entro {{limit}} caratteri. Non è stato inviato nulla."
+    "tooLong": "Tieni la nota entro {{limit}} caratteri. Non è stato inviato nulla.",
+    "usageInfoLabel": "Come la tua nota è collegata ai dati di utilizzo",
+    "usageInfo": "Finché Condividi dati di utilizzo è attivo, la tua nota è collegata ai dati di utilizzo anonimi di questa sessione."
   },
   "freeCoach": {
     "accountTitle": "Account {{product}}",

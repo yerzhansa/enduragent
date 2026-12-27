@@ -719,18 +719,23 @@
       },
       "sent": {
         "checkIn": "Uma vez por dia, mesmo com este interruptor desligado: um sinal com a versão da aplicação, o teu OS e um ID aleatório",
-        "fields": "Com cada um deles: um ID de instalação aleatório, a versão da aplicação, o teu OS e o teu país",
+        "fields": "Com cada um deles: IDs aleatórios de instalação e de sessão, as versões da aplicação e do OS, o teu tipo de chip e o teu país",
         "freeModel": "Quando é oferecido um modelo gratuito e quando é usado",
         "ip": "O teu país vem do teu endereço IP. O nosso servidor lê-o e depois apaga o IP.",
         "messages": "Quantas mensagens envias, nunca o que dizem",
-        "pages": "Quando a aplicação abre e que páginas abres",
+        "pages": "Quando a aplicação abre ou é atualizada e que páginas abres",
         "planSteps": "Até que passo chegas ao criar um novo plano: objetivo, semana, limites ou rascunho",
         "planWeek": "Quando aceitas a tua semana habitual e de onde vem: histórico, preferência, predefinição ou atleta",
         "replies": "Para cada resposta do treinador: o fornecedor e o modelo, o tamanho em tokens, quanto tempo demorou e se terminou",
         "steps": "Quando o cartão de configuração é mostrado, quando inicias uma sessão ou ligas um fornecedor de IA ou o intervals.icu, crias um plano, aprovas ou rejeitas alterações aos treinos, ou abres a Revisão de atividades",
         "telegram": "Quando ligas, emparelhas ou removes um bot do Telegram, quando começa uma conversa com ele, e que comandos do bot usas, nunca o que escreves a seguir",
         "title": "O que enviamos",
-        "lifeHappened": "Quando usas «Um imprevisto» no treino de hoje (só 45 min, hoje não posso pedalar, ou cansaço ou doença), o anulas, ou inicias ou terminas mais cedo «Pedalar com calma»; nunca o treino nem a sua duração"
+        "lifeHappened": "Quando usas «Um imprevisto» no treino de hoje (só 45 min, hoje não posso pedalar, ou cansaço ou doença), o anulas, ou inicias ou terminas mais cedo «Pedalar com calma»; nunca o treino nem a sua duração",
+        "buttons": "Que botões, ligações e interruptores acionas, nunca o texto deles nem o que escreves",
+        "outcomes": "O que resulta disso, como um início de sessão, uma sincronização ou uma exportação concluídos, ou uma definição alterada",
+        "errors": "Que erro ou aviso a aplicação mostra, nunca o texto dele",
+        "feedback": "Quando abres ou envias comentários, com um ID que liga a tua nota a estes dados de utilização",
+        "state": "Uma vez por dia: as tuas definições, como idioma e unidades, e se tens um plano ou voltas"
       },
       "title": "Privacidade",
       "usage": {
@@ -3468,7 +3473,9 @@
     "sending": "A enviar…",
     "sent": "Obrigado — recebemos a tua nota.",
     "title": "Enviar comentários",
-    "tooLong": "Mantém a nota em {{limit}} caracteres ou menos. Nada foi enviado."
+    "tooLong": "Mantém a nota em {{limit}} caracteres ou menos. Nada foi enviado.",
+    "usageInfoLabel": "Como a tua nota é ligada aos dados de utilização",
+    "usageInfo": "Enquanto Partilhar dados de utilização estiver ativado, a tua nota é ligada aos dados de utilização anónimos desta sessão."
   },
   "freeCoach": {
     "accountTitle": "Conta do {{product}}",
