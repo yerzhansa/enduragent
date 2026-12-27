@@ -35,11 +35,18 @@ export const LogViewContext = createContext<LogView | null>(null);
 
 const FULLY_SHOWN = 0.99;
 
+function fullyShown(node: Element, log: Element, covered: number): boolean {
+  const { top, bottom, height } = node.getBoundingClientRect();
+  const view = log.getBoundingClientRect();
+  const shown = Math.min(bottom, view.bottom - covered) - Math.max(top, view.top);
+  return height > 0 && shown / height >= FULLY_SHOWN;
+}
+
 export function useReportInView(
   element: RefObject<HTMLElement | null>,
   creationId: string,
   shown: string | null,
-): void {
+): () => void {
   const { reportButton } = usePlanCreation();
   const covered = useContext(LogViewContext)?.jumpShown === true ? PILL_HEIGHT : 0;
   const chatShown = useEnduragentStore((state) => state.activeView === "chat");
@@ -72,6 +79,14 @@ export function useReportInView(
   }, [element, reportButton, creationId, shown, covered, chatShown]);
   const mounted = shown !== null;
   useEffect(() => (mounted ? () => reportButton(null, null) : undefined), [reportButton, mounted]);
+  return () => {
+    const node = element.current;
+    const log = node?.closest('[role="log"]') ?? null;
+    if (node === null || log === null || shown === null || log.clientHeight === 0) return;
+    const left = log.scrollHeight - log.scrollTop - log.clientHeight;
+    const faded = left > PILL_HEIGHT ? covered : 0;
+    reportButton(fullyShown(node, log, faded), { creationId, shown });
+  };
 }
 
 export function useBringActivate(button: RefObject<HTMLElement | null>): void {

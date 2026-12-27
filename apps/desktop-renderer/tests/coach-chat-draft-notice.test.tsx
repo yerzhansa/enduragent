@@ -590,6 +590,36 @@ describe("a changed Draft whose button is off screen", () => {
   });
 });
 
+describe("a press on the Draft's button before its place is reported", () => {
+  const moveUnreported = (top: number) => {
+    const button = draftButton() as HTMLButtonElement;
+    button.getBoundingClientRect = () => new DOMRect(0, top, 100, 36);
+    return button;
+  };
+
+  it("opens the confirmation for a changed Draft that has just come into view", async () => {
+    const card = planCreationCard("draft");
+    const user = await open(card);
+    await scrollTo(1);
+    await scrollTo(0);
+    await show(rebuilt(card));
+    await user.click(moveUnreported(100));
+    expect(await screen.findByRole("dialog", { name: "Activate Plan?" })).not.toBeNull();
+    expect(bringIntoView).not.toHaveBeenCalled();
+  });
+
+  it("brings the Draft into view when the button is still under the Jump to latest fade", async () => {
+    const card = planCreationCard("draft");
+    const user = await open(card, {}, true);
+    await scrollTo(1);
+    await scrollTo(0);
+    await show(rebuilt(card));
+    await user.click(moveUnreported(LOG_HEIGHT - 60));
+    await waitFor(() => expect(bringIntoView).toHaveBeenCalledWith(draftButton()));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("while another page is open", () => {
   const showPage = (activeView: "chat" | "calendar") =>
     act(() => useEnduragentStore.setState({ activeView }));

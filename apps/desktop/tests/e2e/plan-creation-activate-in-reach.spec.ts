@@ -251,6 +251,18 @@ test("a Draft that a sync changes off screen offers Show Draft, and Activate Pla
 
     await scrollAway(page);
     await expect(draftLine(page)).toHaveText(`${READY}Activate Plan`);
+
+    await backend.landFtpChange(260);
+    await scenario.showPlan();
+    await expect(draftLine(page)).toHaveText(`${CHANGED}Show Draft`);
+    await draftButton(page).evaluate((button: HTMLElement) => {
+      button.scrollIntoView({ block: "center" });
+      button.click();
+    });
+    await expect(
+      page.getByRole("dialog", { name: "Activate Plan?", exact: true }),
+      "a press in the same frame as the scroll",
+    ).toBeVisible();
     expect((await backend.library()).active).toBeNull();
   } finally {
     await scenario.finish();

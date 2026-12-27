@@ -101,7 +101,7 @@ function DraftFooter(props: {
   const opener = useContext(ActivateOpenerContext);
   useBringActivate(activate);
   useFocusBackOnOpener(activate);
-  useReportInView(activate, props.model.creationId, shownDraft(props.model));
+  const reportInView = useReportInView(activate, props.model.creationId, shownDraft(props.model));
   return (
     <StepFooter
       parity="draft.footer"
@@ -124,6 +124,7 @@ function DraftFooter(props: {
           disabled={props.disabled || !hasWorkouts(props.model)}
           onClick={(event) => {
             if (opener !== null) opener.current = event.currentTarget;
+            reportInView();
             flow.openActivate();
           }}
         >
