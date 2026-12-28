@@ -50,3 +50,11 @@ export function weekList(numbers: readonly number[]): string {
   if (unique.length === 1) return `week ${unique[0]}`;
   return `weeks ${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
 }
+
+export interface Range {
+  readonly least: number;
+  readonly most: number;
+}
+
+export const nearestIn = ({ least, most }: Range, value: number): number =>
+  Math.min(most, Math.max(least, value));

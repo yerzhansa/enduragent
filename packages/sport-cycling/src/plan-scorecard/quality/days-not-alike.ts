@@ -1,30 +1,54 @@
 import { DAYS_IN_A_WEEK } from "../civil-date.js";
 import { loadOf } from "../intensity.js";
 import { judged, notApplicable, weekPlace } from "../outcome.js";
-import type { PlanSession, PlanWeek } from "../plan.js";
+import type { PlanSession } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
-import { reaches, shownOutside, sum } from "./amounts.js";
+import { nearestIn, reaches, shownOutside, sum, type Range } from "./amounts.js";
 import { trainingIn } from "./key-sessions.js";
 import { rideLoadOf } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE } from "./plan-facts.js";
 import { DAY_OF_EACH_RIDE } from "./race-weeks.js";
 
-type LoadOf = (session: PlanSession) => number;
-
-const PARTS_OF_THE_RANGE = [0, 0.25, 0.5, 0.75, 1];
-
-function percentBetweenDays(sessions: readonly PlanSession[], loadOfRide: LoadOf): number {
+function perDay(
+  sessions: readonly PlanSession[],
+  loadOfRide: (session: PlanSession) => number,
+): number[] {
   const loadPerDay = new Map<string, number>();
   for (const session of sessions) {
     const day = session.date ?? `a day of its own for ${session.id}`;
     loadPerDay.set(day, (loadPerDay.get(day) ?? 0) + loadOfRide(session));
   }
-  const days = Math.max(DAYS_IN_A_WEEK, loadPerDay.size);
-  const loads = [...loadPerDay.values()];
+  return [...loadPerDay.values()];
+}
+
+function percentBetweenDays(loads: readonly number[]): number {
+  const days = Math.max(DAYS_IN_A_WEEK, loads.length);
   const mean = sum(loads) / days;
   if (mean === 0) return 0;
   const spread = sum(loads.map((load) => (load - mean) ** 2)) + (days - loads.length) * mean ** 2;
   return (Math.sqrt(spread / days) * 100) / mean;
+}
+
+function smallestSpread(days: readonly Range[]): number {
+  const spreadAt = (level: number) => percentBetweenDays(days.map((day) => nearestIn(day, level)));
+  const ends = days.flatMap(({ least, most }) => [least, most]);
+  const bestAbove = ends.map((end) => {
+    const fixed = days
+      .filter(({ least, most }) => least > end || most <= end)
+      .map((day) => nearestIn(day, end));
+    const total = sum(fixed);
+    return total === 0 ? end : sum(fixed.map((load) => load ** 2)) / total;
+  });
+  return Math.min(...[...ends, ...bestAbove].map(spreadAt));
+}
+
+function largestSpread(days: readonly Range[]): number {
+  const corners = days.reduce<readonly (readonly number[])[]>(
+    (chosen, { least, most }) =>
+      [...new Set([least, most])].flatMap((load) => chosen.map((loads) => [...loads, load])),
+    [[]],
+  );
+  return Math.max(...corners.map(percentBetweenDays));
 }
 
 export const daysNotAlike: PlanCheck = {
@@ -39,23 +63,21 @@ export const daysNotAlike: PlanCheck = {
     const { value: mostMonotony, source } = thresholds.quality.monotonyUpTo;
     const leastSpread = 100 / mostMonotony;
     const weeks = loading.map(({ week }) => {
-      const spreadWith = (loadOfRide: LoadOf) =>
-        percentBetweenDays(trainingIn(week, athlete), loadOfRide);
-      const spread = spreadWith((session) => loadOf(session, thresholds).load);
-      const isAlike = !reaches(spread, leastSpread);
-      const possible = PARTS_OF_THE_RANGE.map((part) =>
-        spreadWith((session) => {
-          const { least, most } = rideLoadOf(session, athlete, thresholds);
-          return least + part * (most - least);
-        }),
+      const rides = trainingIn(week, athlete);
+      const loadsAt = (end: "least" | "most") =>
+        perDay(rides, (session) => rideLoadOf(session, athlete, thresholds)[end]);
+      const highest = loadsAt("most");
+      const days = loadsAt("least").map((least, day) => ({ least, most: highest[day] }));
+      const mayBeAlike = !reaches(smallestSpread(days), leastSpread);
+      const isDated = week.sessions.every(({ date }) => date !== null);
+      const isAlike = mayBeAlike && isDated && !reaches(largestSpread(days), leastSpread);
+      const spread = percentBetweenDays(
+        perDay(rides, (session) => loadOf(session, thresholds).load),
       );
-      const isSure = possible.every((each) => !reaches(each, leastSpread) === isAlike);
-      return { week, spread, isAlike, isSure };
+      return { week, spread, mayBeAlike, isDated, isAlike };
     });
-    const alike = weeks.filter(({ isAlike, isSure }) => isAlike && isSure);
-    const isDated = (week: PlanWeek) => week.sessions.every(({ date }) => date !== null);
-    const violations = alike
-      .filter(({ week }) => isDated(week))
+    const violations = weeks
+      .filter(({ isAlike }) => isAlike)
       .map(({ week, spread }): Violation => ({
         place: weekPlace(week),
         problem:
@@ -64,8 +86,8 @@ export const daysNotAlike: PlanCheck = {
         unit: "percent",
         source,
       }));
-    const needsDays = alike.some(({ week }) => !isDated(week));
-    const needsSteps = weeks.some(({ isSure }) => !isSure);
+    const needsDays = weeks.some(({ mayBeAlike, isDated }) => mayBeAlike && !isDated);
+    const needsSteps = weeks.some(({ mayBeAlike, isAlike }) => mayBeAlike && !isAlike);
     const missing = needsDays ? DAY_OF_EACH_RIDE : needsSteps ? STEPS_OF_EACH_RIDE : null;
     return judged(violations, loading.length, missing);
   },

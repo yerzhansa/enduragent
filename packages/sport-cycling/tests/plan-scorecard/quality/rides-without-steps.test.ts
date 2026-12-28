@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { effortOf } from "../../../src/plan-scorecard/intensity.js";
-import type { PlanSession } from "../../../src/plan-scorecard/plan.js";
+import type { PlanSession, Weekday } from "../../../src/plan-scorecard/plan.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { copiedOnto, inSessions, isKeySession, isTest, planned } from "../faults/fault.js";
@@ -16,6 +16,7 @@ import {
   keyRide,
   SATURDAY,
   sets,
+  THURSDAY,
   TUESDAY,
   type WrittenPlan,
   type WrittenRide,
@@ -66,6 +67,20 @@ describe("a week that copies the week before it but for one ride without steps",
     const plan = (first: WrittenRide) => riders([[first], [easy(33)]]);
     expect(resultOf("weeks-not-copied", plan(easy(30)))).toBe("fail 2");
     expect(resultOf("weeks-not-copied", plan({ ...easy(30), steps: null }))).toBe(NO_STEPS);
+  });
+});
+
+describe("a ride of unknown effort", () => {
+  const unknown = { ...easyRide(THURSDAY, 60), steps: null };
+  const second = (longRide: number) =>
+    riders([
+      [intervals(3, 12, 91), unknown, long(100)],
+      [intervals(5, 4, 110), unknown, long(longRide)],
+    ]);
+
+  it("does not make a copy of a week with far more easy riding", () => {
+    expect(resultOf("weeks-not-copied", second(200))).toBe("pass");
+    expect(resultOf("weeks-not-copied", second(100))).toBe(NO_STEPS);
   });
 });
 
@@ -140,6 +155,39 @@ describe("a day whose load is not known", () => {
     expect(resultOf("days-not-alike", riders([[...known, at84Percent]]))).toBe("fail 1");
     const unclear = { ...at84Percent, steps: null };
     expect(resultOf("days-not-alike", riders([[...known, unclear]]))).toBe(NO_LOAD);
+  });
+
+  const DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+  const alike = (rides: readonly WrittenRide[]) => resultOf("days-not-alike", riders([rides]));
+  const without = (rides: readonly WrittenRide[]) =>
+    rides.map((ride) => ({ ...ride, steps: null }));
+
+  it("may be low on one day and high on another", () => {
+    const rideOn = (weekday: Weekday, minutes: number, percent: number): WrittenRide => ({
+      ...easyRide(weekday, minutes),
+      steps: [effort(minutes, at(percent))],
+    });
+    const lowAndHigh = DAYS.slice(1).map((day) => rideOn(day, 60, day % 2 === 0 ? 65 : 105));
+    expect(alike(lowAndHigh)).toBe("pass");
+    expect(alike(without(lowAndHigh))).toBe(NO_LOAD);
+    const shortAndHard = DAYS.slice(1).map((day) =>
+      day % 2 === 0 ? rideOn(day, 100, 65) : rideOn(day, 40, 105),
+    );
+    expect(alike(shortAndHard)).toBe("fail 1");
+    expect(alike(without(shortAndHard))).toBe(NO_LOAD);
+  });
+
+  it("may come close to the other days without being equal to one of them", () => {
+    const known = [easyRide(1, 270), easyRide(2, 140), easyRide(3, 140)];
+    const unknown = without([easyRide(4, 180), easyRide(5, 160), easyRide(6, 180)]);
+    expect(alike([...known, ...unknown])).toBe(NO_LOAD);
+  });
+
+  it("does not matter when the result is the same at every power", () => {
+    const twoRides = without([easyRide(2, 60), easyRide(6, 90)]);
+    expect(alike(twoRides)).toBe("pass");
+    const everyDay = DAYS.map((day) => easyRide(day, 60));
+    expect(alike([...everyDay.slice(1), ...without(everyDay.slice(0, 1))])).toBe("fail 1");
   });
 });
 

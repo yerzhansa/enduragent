@@ -5,7 +5,7 @@ import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanSession, PlanWeek } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
-import { exceeds, stepBetween, sum, weekList } from "./amounts.js";
+import { exceeds, nearestIn, stepBetween, sum, weekList, type Range } from "./amounts.js";
 import { isDoneBefore, isSameDose, plannedSessionsIn, type KeySession } from "./key-sessions.js";
 import type { Answer } from "./load-range.js";
 import { isUnclear, planFactsOf, STEPS_OF_HARD_RIDES, type WeekFacts } from "./plan-facts.js";
@@ -24,7 +24,7 @@ interface WeekContent {
   readonly minutes: number;
   readonly easyMinutes: number;
   readonly longestEasyRide: number;
-  readonly mayHideEasyRides: boolean;
+  readonly unknownRides: readonly number[];
 }
 
 type IsSameSession = (earlier: KeySession, later: KeySession, thresholds: Thresholds) => boolean;
@@ -45,9 +45,21 @@ function contentOf(facts: WeekFacts, athlete: AthleteCard, thresholds: Threshold
     minutes: sum(rides.map(({ minutes }) => minutes)),
     easyMinutes: sum(easy),
     longestEasyRide: Math.max(0, ...easy),
-    mayHideEasyRides: rides.some((session) => effortOf(session, thresholds) === "unknown"),
+    unknownRides: rides
+      .filter((session) => effortOf(session, thresholds) === "unknown")
+      .map(({ minutes }) => minutes),
   };
 }
+
+const easyMinutesIn = ({ easyMinutes, unknownRides }: WeekContent): Range => ({
+  least: easyMinutes,
+  most: easyMinutes + sum(unknownRides),
+});
+
+const longestEasyRideIn = ({ longestEasyRide, unknownRides }: WeekContent): Range => ({
+  least: longestEasyRide,
+  most: Math.max(longestEasyRide, ...unknownRides),
+});
 
 function pairUp<Item>(
   before: readonly Item[],
@@ -85,7 +97,13 @@ function isCopy(
       return isSameSession(earlier.keySession, later.keySession, thresholds);
     return earlier.keySession === later.keySession && same(earlier.minutes, later.minutes);
   };
-  if (before.mayHideEasyRides || after.mayHideEasyRides) return "unclear";
+  if (before.unknownRides.length > 0 || after.unknownRides.length > 0) {
+    const mayBeSame = (rangeOf: (week: WeekContent) => Range) => {
+      const closest = nearestIn(rangeOf(before), rangeOf(after).least);
+      return sameEasy(closest, nearestIn(rangeOf(after), closest));
+    };
+    return mayBeSame(easyMinutesIn) && mayBeSame(longestEasyRideIn) ? "unclear" : "no";
+  }
   const isSame =
     sameEasy(before.easyMinutes, after.easyMinutes) &&
     sameEasy(before.longestEasyRide, after.longestEasyRide) &&
