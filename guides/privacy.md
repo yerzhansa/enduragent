@@ -20,8 +20,9 @@ straight from Desktop to OpenRouter and never pass through an Enduragent server.
 
 The Desktop app does not connect to Telegram. Versions 0.17.0 and earlier could run a Telegram bot.
 The first start after the update deletes its saved token and the list of Telegram users you allowed.
-Old Telegram chats stay on this computer, and the bot stays in your Telegram account until you delete
-it with BotFather.
+If a file cannot be deleted, the app tries again at the next start. Old Telegram chats stay on this
+computer until you delete them, and the bot stays in your Telegram account until you delete it with
+BotFather.
 
 ### Installation heartbeat
 
@@ -45,8 +46,8 @@ Each event carries a random install ID, a random session ID, the app version, th
 (`desktop`), your OS (`macos` or `windows`), its major version, your chip type (`arm64` or `x64`)
 and only the fields listed here. A new session ID starts after 30 minutes without an event. It ties
 the events of one sitting together and names no person. Versions 0.17.0 and earlier also send events
-from the Telegram bot they can run; the full policy at <https://enduragent.icu/privacy.html> lists
-them.
+about Telegram, from the app and from the bot they can run; the full policy at
+<https://enduragent.icu/privacy.html> lists them.
 
 | Where | Events |
 | --- | --- |
@@ -95,14 +96,14 @@ seconds and carries on, with a warning when it runs in a terminal.
 Feedback is opt-in. Nothing is sent unless you write a note and send it. In the Desktop app, choose
 **Feedback** in the sidebar, write your note and press **Send**. The app sends the note to
 `feedback.enduragent.icu`. The coach model does not receive it. While **Share usage data** is on,
-the Desktop form also sends the usage events `feedback_opened` and `feedback_sent`. `feedback_sent` carries the note's random submission UUID and never the note, so
-we can find the anonymous usage events of that session, such as an error shown before the note.
-With **Share usage data** off, a note is linked to nothing. The stored fields are the trimmed note, the channel
-(`desktop`), a random submission UUID the app generated, and the time the mailbox
-received it. Training data, transcripts, credentials, intervals.icu athlete ids, ride files, the
-installation heartbeat UUID, IP address, and user-agent are not stored. Notes are not used to train
-a model and are not written to the heartbeat dataset. The operator deletes a note after reading, and
-in any case within twelve months.
+the Desktop form also sends the usage events `feedback_opened` and `feedback_sent`. `feedback_sent`
+carries the note's random submission UUID and never the note, so we can find the anonymous usage
+events of that session, such as an error shown before the note. With **Share usage data** off, a
+note is linked to nothing. The stored fields are the trimmed note, the channel (`desktop`), a random
+submission UUID the app generated, and the time the mailbox received it. Training data, transcripts,
+credentials, intervals.icu athlete ids, ride files, the installation heartbeat UUID, IP address, and
+user-agent are not stored. Notes are not used to train a model and are not written to the heartbeat
+dataset. The operator deletes a note after reading, and in any case within twelve months.
 
 The heartbeat endpoint stores those four fields, a count, and the time the request was received for
 up to three months so the project can estimate active installations. Like any HTTPS service, its
