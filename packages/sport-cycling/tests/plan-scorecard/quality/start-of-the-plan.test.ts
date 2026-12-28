@@ -119,9 +119,9 @@ describe("a second week after days off in the first week", () => {
       const athlete = { ...usual, rules: twoWeeksCut };
       expect(ramp([hardest, oneRide(115), third], athlete)).toBe(RECENT_RIDING);
       expect(ramp([hardest, oneRide(95), third], athlete)).toBe("pass");
-      const sameLoad = [steady(100, 60), steady(64, 75)];
-      expect(ramp([...sameLoad, third], athlete)).toBe(RECENT_RIDING);
-      expect(ramp([...sameLoad.toReversed(), third], athlete)).toBe(RECENT_RIDING);
+      const [longer, shorter] = [steady(100, 60), steady(64, 75)];
+      expect(ramp([longer, shorter, third], athlete)).toBe(RECENT_RIDING);
+      expect(ramp([shorter, longer, third], athlete)).toBe(RECENT_RIDING);
     });
   });
 
