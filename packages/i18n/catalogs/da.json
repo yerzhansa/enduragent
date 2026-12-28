@@ -511,34 +511,9 @@
     "preferences": "Præferencer",
     "privacy": {
       "bot": "Kontakten gælder også den Telegram-bot, som denne app kører.",
-      "more": "Hele listen på privatlivssiden",
-      "never": {
-        "keys": "API-nøgler, login-tokens eller adgangskoder",
-        "messages": "Det, du eller træneren skriver",
-        "name": "Dit navn eller din e-mail. Der findes ingen {{product}}-konto.",
-        "plan": "Din træningsplan",
-        "title": "Sendes aldrig",
-        "training": "Dine ture, effekt, puls eller andre træningsdata"
-      },
+      "more": "Hvad vi sender",
       "sent": {
-        "checkIn": "Én gang om dagen, også når denne kontakt er slået fra: et signal med appversionen, dit OS og et tilfældigt ID",
-        "fields": "Med hver af dem: tilfældige installations- og sessions-ID’er, appens og OS’ets version, din chiptype og dit land",
-        "freeModel": "Når en gratis model tilbydes, og når den bruges",
-        "ip": "Dit land udledes af din IP-adresse. Vores server læser den og sletter derefter IP-adressen.",
-        "messages": "Hvor mange beskeder du sender, aldrig hvad der står i dem",
-        "pages": "Når appen åbner eller opdateres, og hvilke sider du åbner",
-        "planSteps": "Hvilket trin du nåede, da du lavede en ny træningsplan: mål, uge, grænser eller kladde",
-        "planWeek": "At du accepterede din normale uge, og hvor den kom fra: historik, præference, skabelon eller selv indstillet",
-        "replies": "For hvert svar fra træneren: udbyder og model, længden i tokens, hvor lang tid det tog, og om det blev færdigt",
-        "steps": "Når opsætningskortet vises, når du starter et login eller forbinder en AI-udbyder eller intervals.icu, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
-        "telegram": "Når du forbinder, parrer eller fjerner en Telegram-bot, når en chat med den starter, og hvilke botkommandoer du bruger, aldrig hvad du skriver efter dem",
-        "title": "Hvad vi sender",
-        "lifeHappened": "Når du bruger »Noget kom i vejen« på dagens træning (kun 45 min, kan ikke cykle, eller træt eller syg), fortryder det eller starter eller afslutter »Tag det roligt« tidligt; aldrig selve træningen eller dens varighed",
-        "buttons": "Hvilke knapper, links og kontakter du trykker på, aldrig deres tekst eller hvad du skriver",
-        "outcomes": "Hvad der kommer ud af det, f.eks. et gennemført login, en synkronisering eller eksport eller en ændret indstilling",
-        "errors": "Hvilken fejl eller besked appen viser, aldrig dens tekst",
-        "feedback": "Når du åbner eller sender feedback, med et ID, der knytter din note til disse brugsdata",
-        "state": "En gang om dagen: dine indstillinger, f.eks. sprog og enheder, og om du har en træningsplan eller ture"
+        "ip": "Dit land udledes af din IP-adresse. Vores server læser den og sletter derefter IP-adressen."
       },
       "title": "Privatliv",
       "usage": {
@@ -549,7 +524,11 @@
         "on": "Anonyme optællinger, der viser os, hvad vi skal forbedre.",
         "title": "Del brugsdata"
       },
-      "where": "Dataene går via vores server til PostHog i USA."
+      "where": "Dataene går via vores server til PostHog i USA.",
+      "never": {
+        "content": "Brugsdata indeholder aldrig det, du eller træneren skriver, din træningsplan, dine ture, effekt, puls eller andre træningsdata.",
+        "identity": "De indeholder aldrig API-nøgler, login-tokens, adgangskoder, dit navn eller din e-mail."
+      }
     },
     "units": {
       "detail": "Distance og kropsvægt følger denne indstilling. Forholdet mellem effekt og vægt i cykling vises fortsat i W/kg.",
@@ -3577,7 +3556,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Luk",
-    "detail": "Går til dem, der laver {{product}}, ikke til din træner.",
     "failed": "Noten kunne ikke sendes. Den bliver i feltet — prøv igen.",
     "label": "Din note",
     "placeholder": "Hvad gik galt, eller hvad ville hjælpe?",
@@ -3585,9 +3563,7 @@
     "sending": "Sender…",
     "sent": "Tak — vi har modtaget din note.",
     "title": "Send feedback",
-    "tooLong": "Hold din note på {{limit}} tegn eller færre. Der blev ikke sendt noget.",
-    "usageInfoLabel": "Sådan knyttes din note til brugsdata",
-    "usageInfo": "Mens Del brugsdata er slået til, knyttes din note til denne sessions anonyme brugsdata."
+    "tooLong": "Hold din note på {{limit}} tegn eller færre. Der blev ikke sendt noget."
   },
   "freeCoach": {
     "accountTitle": "{{product}}-konto",
@@ -3643,8 +3619,6 @@
     "pausedSubtitle": "Gratis kreditter er sat på pause denne måned",
     "privacyAccount": "Du har brugt Free Coach på {{computer}} før.",
     "privacyDeleted": "Din {{product}}-konto blev slettet.",
-    "privacyNeverName": "Dit navn, din e-mail eller din Google-konto",
-    "privacySent": "Når gratis kreditter er ved at slippe op, er brugt op eller sat på pause, når du trykker på Køb kreditter, og når du sletter din {{product}}-konto",
     "receiptNotEnough": "Træner-AI: {{provider}}, ikke nok gratis kreditter til et svar",
     "receiptOtherDevice": "Træner-AI: {{provider}} logget ind på en anden enhed",
     "signInAgain": "Log ind igen",
