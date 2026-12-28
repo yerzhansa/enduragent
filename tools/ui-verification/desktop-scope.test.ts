@@ -479,6 +479,9 @@ describe("Mac desktop CI scope", () => {
     "apps/desktop/package.json",
     "apps/desktop/playwright.e2e.config.ts",
     "apps/desktop/tests/e2e/free-coach-key-not-saved.spec.ts",
+    "apps/desktop-renderer/src/activity-review/planned-done.ts",
+    "apps/desktop-renderer/src/ui/activity-review/PlannedDone.tsx",
+    "apps/desktop-renderer/src/ui/activity-review/planned-done-text.ts",
     "pnpm-workspace.yaml",
     "packages/core/src/secrets/index.ts",
     "packages/core/tests/secrets/backends/keychain.test.ts",
@@ -491,6 +494,7 @@ describe("Mac desktop CI scope", () => {
 
   it.each([
     "apps/desktop-renderer/src/view.ts",
+    "apps/desktop-renderer/src/ui/activity-review/RideChart.tsx",
     "apps/desktop/src/preload/index.ts",
     "apps/desktop/tests/e2e/calendar-page.spec.ts",
     "apps/desktop/tests/helpers/desktop-fixture.ts",
