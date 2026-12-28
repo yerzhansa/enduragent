@@ -8,6 +8,7 @@ import {
 import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 
 const TOKEN = "w".repeat(43);
+const FORCED_CRASH_REASON = process.platform === "linux" ? "crashed" : "killed";
 const ELECTRON = `const { createRequire } = process.getBuiltinModule("module");
   const { app, BrowserWindow } = createRequire(process.cwd() + "/package.json")("electron");`;
 
@@ -151,7 +152,7 @@ test("reopening the window after its page crashed shows the app again", async ({
     );
     window.webContents.forcefullyCrashRenderer();
     return await gone;`);
-  expect(reason).toBe("killed");
+  expect(reason).toBe(FORCED_CRASH_REASON);
   await expect.poll(() => fixture.evaluateMain<string[]>(WINDOW_PAGES)).toEqual(["crashed page"]);
   await new Promise((resolve) => setTimeout(resolve, 2_000));
 
