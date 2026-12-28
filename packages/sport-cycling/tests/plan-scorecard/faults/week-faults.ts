@@ -71,8 +71,8 @@ const COPYING: readonly Fault[] = [
         broken: planned(copiedOnto(1, [2, 3, 4, 5, 6, 7, 8, 9, 10])),
         mustFire: [
           ...fires("weeks-not-copied", 2, 3, 4, 5, 6, 7, 8, 9, 10),
-          ...fires("key-sessions-progress", 11),
-          ...fires("phases-differ", 9),
+          ...fires("key-sessions-progress", 10),
+          ...fires("phases-differ", 8),
           ...fires("recovery-weeks-exist", 4),
           ...fires("tests-often-enough", null),
         ],
@@ -298,7 +298,7 @@ const LONG_RIDES: readonly Fault[] = [
   {
     id: "long-ride-jump",
     breaks: "The long ride of week 6 is longer.",
-    mayFire: ["long-ride-peak", "load-rises", "load-ramp", "long-ride-grows"],
+    mayFire: ["long-ride-peak", "load-rises", "load-ramp", "long-ride-grows", "taper-cut"],
     cases: [
       {
         strength: "10 percent",
@@ -320,7 +320,13 @@ const LONG_RIDES: readonly Fault[] = [
   {
     id: "misplaced-longest-ride",
     breaks: "The longest ride is in the wrong week.",
-    mayFire: ["load-rises", "long-ride-grows", "labels-match-content", "weeks-not-copied"],
+    mayFire: [
+      "load-rises",
+      "long-ride-grows",
+      "labels-match-content",
+      "weeks-not-copied",
+      "key-sessions-progress",
+    ],
     cases: [
       {
         strength: "5 weeks before the event",

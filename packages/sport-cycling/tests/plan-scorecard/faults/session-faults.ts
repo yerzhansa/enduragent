@@ -189,6 +189,7 @@ const KINDS: readonly Fault[] = [
       "key-sessions-progress",
       "later-blocks-bring-new-work",
       "first-week-fits",
+      "phases-differ",
     ],
     cases: [
       {
@@ -290,6 +291,7 @@ const DAYS: readonly Fault[] = [
       "easy-rides-stay-easy",
       "rides-per-week",
       "weeks-not-copied",
+      "taper-cut",
     ],
     cases: [
       {

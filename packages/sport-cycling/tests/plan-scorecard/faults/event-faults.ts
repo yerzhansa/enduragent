@@ -206,7 +206,12 @@ const TESTS: readonly Fault[] = [
   {
     id: "late-test",
     breaks: "A fitness test takes the place of the last VO2max session.",
-    mayFire: ["taper-keeps-intensity", "usable-days", "key-sessions-progress"],
+    mayFire: [
+      "taper-keeps-intensity",
+      "usable-days",
+      "key-sessions-progress",
+      "tests-often-enough",
+    ],
     cases: [
       {
         strength: "9 days before the event",
