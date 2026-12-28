@@ -5,6 +5,7 @@ import {
   type PlanCalendarRidePlanDetail,
 } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
+import { InfoTooltip } from "@enduragent/ui";
 import type { ReactElement } from "react";
 import {
   lapsReadSaid,
@@ -30,6 +31,8 @@ function PlannedDoneTable(props: {
   const text = usePlannedDoneText();
   const rows = plannedDoneRows(props.detail);
   const title = say("activity.review.planned.title");
+  const missingPower = rows.some((row) => row.missingPower);
+  const missingPowerLabel = say("activity.review.planned.missingPowerInfoLabel");
   const heading = "px-2.5 py-1.75 text-left align-top text-xs font-semibold text-ink-2";
   const cell = "px-2.5 py-1.75 text-left align-top";
   const hyphenated = `${cell} hyphens-auto`;
@@ -75,7 +78,20 @@ function PlannedDoneTable(props: {
                     ))}
                   </th>
                   <td className={hyphenated}>{text.planned(row.planned)}</td>
-                  <td className={hyphenated}>{text.done(row.done)}</td>
+                  <td className={hyphenated}>
+                    {text.done(row.done)}
+                    {row.missingPower ? (
+                      <>
+                        <span className="text-ink-2" aria-hidden="true" data-missing-power="">
+                          *
+                        </span>
+                        <span className="sr-only">
+                          {" "}
+                          {say("activity.review.planned.missingPower")}
+                        </span>
+                      </>
+                    ) : null}
+                  </td>
                   <td
                     className={
                       off ? `${cell} font-semibold break-keep text-ink` : `${cell} text-ink-2`
@@ -98,6 +114,17 @@ function PlannedDoneTable(props: {
           </tbody>
         </table>
       </div>
+      {missingPower ? (
+        <div
+          className="flex items-center gap-1 border-t border-line px-2.5 py-1 text-xs text-ink-2"
+          data-planned-done-missing-power=""
+        >
+          <span>{say("activity.review.planned.missingPowerLine")}</span>
+          <InfoTooltip label={missingPowerLabel} title={missingPowerLabel}>
+            {say("activity.review.planned.missingPowerInfo")}
+          </InfoTooltip>
+        </div>
+      ) : null}
       {props.line === null ? null : (
         <p
           className="m-0 border-t border-line px-2.5 py-2 text-xs text-ink-2"

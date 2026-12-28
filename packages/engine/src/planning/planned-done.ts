@@ -348,12 +348,17 @@ function placedOf(window: LapWindow, samples: readonly RideSample[] | null): Pla
     window.lap.startS + window.lap.elapsedS,
   );
   const averagePowerW = rounded(numbers.averagePowerW, MAX_WATTS);
+  const readingsAveragePowerW = rounded(numbers.readingsAveragePowerW, MAX_WATTS);
   return {
     window,
     done: {
       kind: "done",
       seconds,
       averagePowerW,
+      powerReadingsMissing:
+        averagePowerW !== null &&
+        readingsAveragePowerW !== null &&
+        readingsAveragePowerW > averagePowerW,
       averageHeartRateBpm: rounded(numbers.averageHeartRateBpm, MAX_BPM),
       length: lengthDifference(window.plannedS, seconds),
       power: powerDifference(window.label.step, averagePowerW),

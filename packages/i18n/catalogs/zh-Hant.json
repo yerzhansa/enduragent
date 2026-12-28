@@ -128,7 +128,11 @@
           "repsTwo": "第 {{first}} 和第 {{second}} 組",
           "whole": "整次騎乘"
         },
-        "title": "計畫與實際對照"
+        "title": "計畫與實際對照",
+        "missingPower": "部分功率讀數缺失",
+        "missingPowerLine": "* 部分秒數沒有功率讀數。",
+        "missingPowerInfoLabel": "缺少的功率讀數",
+        "missingPowerInfo": "沒有功率讀數的秒數以 0 W 計算，因此這個平均值低於你的實際騎乘功率。"
       },
       "refreshFailed": "無法重新整理騎乘。這裡顯示的是之前讀取的內容。",
       "retry": "重試",
