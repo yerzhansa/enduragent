@@ -114,14 +114,15 @@ test.describe("desktop main stdio resilience and fixture process cleanup", () =>
       await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
 
       await mainCdp.call("Runtime.evaluate", {
+        awaitPromise: true,
         expression: `(() => {
           console.error("Error occurred in handler for 'desktop:test': Error: simulated rejection");
           console.log("stdout write after pipe closed");
           process.stderr.write("direct stderr write after pipe closed\\n");
           process.stdout.write("direct stdout write after pipe closed\\n");
+          return new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
         })()`,
       });
-      await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
 
       const captured = await mainCdp.call("Runtime.evaluate", {
         expression: `JSON.stringify(globalThis.__capturedUncaught)`,
