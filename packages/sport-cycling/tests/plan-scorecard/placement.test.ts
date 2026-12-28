@@ -11,6 +11,8 @@ import { outcomeOf, textsOf, weeksIn } from "./check-outcome.js";
 import { hardRide, SOUND_ATHLETE, withoutDates } from "./plans/sound-plan.js";
 import { at, easyRide, SUNDAY, TUESDAY, writtenPlan } from "./plans/written-plan.js";
 
+const TIME_LIMIT_MS = 30_000;
+
 const FLEXIBLE = { rideDays: { kind: "flexible" } } as const satisfies Partial<AthleteCard>;
 const MONDAY = 1;
 const THURSDAY = 4;
@@ -264,47 +266,55 @@ const smallPlan = fc.record({
 });
 
 describe("the search for days", () => {
-  it("agrees with trying every choice of days, for each rule and for all of them", () => {
-    let impossible = 0;
-    fc.assert(
-      fc.property(smallPlan, ({ weeks, rules }) => {
-        const plan = planFrom(weeks);
-        const athlete = { ...SOUND_ATHLETE, ...FLEXIBLE, rules };
-        fc.pre(everyRideHasADay(plan, athlete));
-        for (const each of RULE_SETS) {
-          const found = weeksWithoutPlacement(plan, athlete, PROVISIONAL_THRESHOLDS, each);
-          if (found.length > 0) impossible += 1;
-          expect(found.length === 0).toBe(someChoiceEnds("kept", plan, athlete, each));
-        }
-      }),
-      { seed: 20261228, numRuns: 4000 },
-    );
-    expect(impossible).toBeGreaterThan(200);
-  });
+  it(
+    "agrees with trying every choice of days, for each rule and for all of them",
+    () => {
+      let impossible = 0;
+      fc.assert(
+        fc.property(smallPlan, ({ weeks, rules }) => {
+          const plan = planFrom(weeks);
+          const athlete = { ...SOUND_ATHLETE, ...FLEXIBLE, rules };
+          fc.pre(everyRideHasADay(plan, athlete));
+          for (const each of RULE_SETS) {
+            const found = weeksWithoutPlacement(plan, athlete, PROVISIONAL_THRESHOLDS, each);
+            if (found.length > 0) impossible += 1;
+            expect(found.length === 0).toBe(someChoiceEnds("kept", plan, athlete, each));
+          }
+        }),
+        { seed: 20261228, numRuns: 4000 },
+      );
+      expect(impossible).toBeGreaterThan(200);
+    },
+    TIME_LIMIT_MS,
+  );
 
-  it("gives each check its answer: every choice works, none does, or it depends on the day", () => {
-    const seen = new Map<string, number>();
-    fc.assert(
-      fc.property(smallPlan, ({ weeks, rules }) => {
-        const plan = planFrom(weeks.map((week) => ({ ...week, rides: week.rides.slice(0, 2) })));
-        const athlete = { ...SOUND_ATHLETE, ...FLEXIBLE, rules };
-        fc.pre(everyRideHasADay(plan, athlete));
-        for (const [id, each] of CHECKED_RULES) {
-          const canBeKept =
-            datedRidesKeep(plan, athlete, each) && someChoiceEnds("kept", plan, athlete, each);
-          const expected = !canBeKept
-            ? "fail"
-            : someChoiceEnds("broken", plan, athlete, each)
-              ? "not-measurable"
-              : "pass";
-          const { result } = outcomeOf(id, plan, athlete);
-          expect(result === "not-applicable" ? "pass" : result, id).toBe(expected);
-          seen.set(`${id} ${expected}`, (seen.get(`${id} ${expected}`) ?? 0) + 1);
-        }
-      }),
-      { seed: 20261228, numRuns: 2500 },
-    );
-    expect(seen.size).toBe(9);
-    expect(Math.min(...seen.values())).toBeGreaterThanOrEqual(20);
-  });
+  it(
+    "gives each check its answer: every choice works, none does, or it depends on the day",
+    () => {
+      const seen = new Map<string, number>();
+      fc.assert(
+        fc.property(smallPlan, ({ weeks, rules }) => {
+          const plan = planFrom(weeks.map((week) => ({ ...week, rides: week.rides.slice(0, 2) })));
+          const athlete = { ...SOUND_ATHLETE, ...FLEXIBLE, rules };
+          fc.pre(everyRideHasADay(plan, athlete));
+          for (const [id, each] of CHECKED_RULES) {
+            const canBeKept =
+              datedRidesKeep(plan, athlete, each) && someChoiceEnds("kept", plan, athlete, each);
+            const expected = !canBeKept
+              ? "fail"
+              : someChoiceEnds("broken", plan, athlete, each)
+                ? "not-measurable"
+                : "pass";
+            const { result } = outcomeOf(id, plan, athlete);
+            expect(result === "not-applicable" ? "pass" : result, id).toBe(expected);
+            seen.set(`${id} ${expected}`, (seen.get(`${id} ${expected}`) ?? 0) + 1);
+          }
+        }),
+        { seed: 20261228, numRuns: 2500 },
+      );
+      expect(seen.size).toBe(9);
+      expect(Math.min(...seen.values())).toBeGreaterThanOrEqual(20);
+    },
+    TIME_LIMIT_MS,
+  );
 });

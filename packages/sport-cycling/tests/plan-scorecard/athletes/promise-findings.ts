@@ -119,7 +119,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "The planner caps a hard ride at 90 minutes and leaves the rest of the week's hours unused. The easier week has no hard ride, so its rides fill all of its hours and it can end up longer.",
-    atMostPlans: 20,
+    atMostPlans: 19,
     explains: causedBy("hard-ride-cap"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
@@ -195,7 +195,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "The athlete's limits leave the week before without any ride. The planner still calls the next week easier, although it cannot be lighter than an empty week.",
-    atMostPlans: 59,
+    atMostPlans: 60,
     explains: causedBy("empty-week-before"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },

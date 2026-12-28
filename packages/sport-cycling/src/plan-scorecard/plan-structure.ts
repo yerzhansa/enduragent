@@ -5,8 +5,8 @@ import {
   type HardSessionType,
   type WorkTargetType,
 } from "./hard-session-type.js";
-import type { PlanWeek, ScorecardPlan } from "./plan.js";
-import { minutesOf } from "./sessions.js";
+import type { PlanSession, PlanWeek, ScorecardPlan } from "./plan.js";
+import { isAthletesOwn, minutesOf } from "./sessions.js";
 import type { Thresholds } from "./thresholds/index.js";
 
 export type WeekKind = "loading" | "recovery" | "taper" | "empty";
@@ -29,10 +29,16 @@ export interface PlanStructure {
 
 type MeasuredWeek = Omit<WeekStructure, "block" | "phase">;
 
-function measuredWeeks(plan: ScorecardPlan, thresholds: Thresholds): MeasuredWeek[] {
+function measuredWeeks(
+  plan: ScorecardPlan,
+  athlete: AthleteCard,
+  thresholds: Thresholds,
+): MeasuredWeek[] {
+  const isTheEvent = (session: PlanSession) =>
+    session.role === "event" && isAthletesOwn(session, athlete);
   let loadingMinutes: number | null = null;
   return plan.weeks.map((week) => {
-    const trainingMinutes = minutesOf(week.sessions.filter(({ role }) => role !== "event"));
+    const trainingMinutes = minutesOf(week.sessions.filter((session) => !isTheEvent(session)));
     const hardTypes = week.sessions
       .map((session) => hardSessionTypeOf(session, thresholds))
       .filter((type) => type !== null);
@@ -72,7 +78,7 @@ export function planStructureOf(
   athlete: AthleteCard,
   thresholds: Thresholds,
 ): PlanStructure {
-  const measured = withTaper(measuredWeeks(plan, thresholds), eventDateIn(plan, athlete));
+  const measured = withTaper(measuredWeeks(plan, athlete, thresholds), eventDateIn(plan, athlete));
   const blocks: number[][] = [];
   const phases: number[][] = [];
   const phaseTypes = new Set<WorkTargetType>();

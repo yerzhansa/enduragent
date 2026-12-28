@@ -189,6 +189,15 @@ describe("the kind of a week", () => {
     const [, last] = structureOf({ plan, athlete: { ...SOUND_ATHLETE, goal } }).weeks;
     expect([last.kind, last.trainingMinutes]).toEqual(["taper", 50]);
   });
+
+  it("counts a ride the plan calls an event when the athlete has no event that day", () => {
+    const plan = writtenPlan("Event", [
+      { rides: [easyRide(TUESDAY, 100)] },
+      { rides: [easyRide(TUESDAY, 50), eventRide(SUNDAY, "Synthetic Gran Fondo", 50)] },
+    ]);
+    const [, last] = structureOf({ plan, athlete: SOUND_ATHLETE }).weeks;
+    expect([last.kind, last.trainingMinutes]).toEqual(["loading", 100]);
+  });
 });
 
 describe("a new phase", () => {
