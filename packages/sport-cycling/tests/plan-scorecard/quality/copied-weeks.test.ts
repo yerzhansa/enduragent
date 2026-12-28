@@ -99,14 +99,21 @@ describe("the number of weeks that copy the week before them", () => {
     const week = (minutes: number) => [intervals(3, 12, 90), easy(60), long(minutes)];
     const copies = (...minutes: readonly number[]) =>
       runCheck("weeks-not-copied", riders(minutes.map((each) => (each === 0 ? REST : week(each)))));
-    expect(copies(100, 100, 100)).toMatchObject({ measures: { copiesOfTheWeekBefore: 2 } });
+    expect(copies(100, 100, 100)).toMatchObject({
+      measures: { neighbours: 2, copiesOfTheWeekBefore: 2, comparedWithEarlierBlocks: 0 },
+    });
     expect(copies(100, 120, 100)).toMatchObject({
       result: "fail",
       measures: { copiesOfTheWeekBefore: 0 },
     });
     expect(copies(200, 0, 200)).toMatchObject({
       result: "fail",
-      measures: { copiesOfTheWeekBefore: 0 },
+      measures: {
+        neighbours: 0,
+        copiesOfTheWeekBefore: 0,
+        comparedWithEarlierBlocks: 1,
+        repeatsOfEarlierBlocks: 1,
+      },
     });
   });
 });

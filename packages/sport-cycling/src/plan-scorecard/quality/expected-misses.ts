@@ -324,4 +324,59 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     reason:
       "The athlete card does not say what the event asks for, so the check cannot measure it.",
   },
+  {
+    fault: "empty-first-taper-week",
+    strength: "57 minutes",
+    checkId: "taper-cut",
+    reason:
+      "For a century the check reads only the last 7 days. Only an ultra or a stage race has a range for the week before them.",
+  },
+  {
+    fault: "hard-easier-weeks",
+    strength: "weeks 4 and 8",
+    checkId: "recovery-week-depth",
+    reason: "An easier week is judged by its minutes. No rule says how much hard work it may keep.",
+  },
+  {
+    fault: "tired-long-ride",
+    strength: "every loading week",
+    checkId: "hardest-days-apart",
+    reason:
+      "The check reads hard sessions, and a long easy ride is none. No rule asks for fresh legs on the long ride.",
+  },
+  {
+    fault: "split-ride",
+    strength: "every loading week",
+    checkId: "days-not-alike",
+    reason:
+      "The check asks for days that differ, and a ride of 5 minutes makes them differ more. No rule asks for a shortest ride that is worth it.",
+  },
+  {
+    fault: "senseless-reasons",
+    strength: "the whole plan",
+    checkId: "key-sessions-say-why",
+    reason:
+      "The check reads whether each key session has a reason of its own, not whether the reason is true.",
+  },
+  {
+    fault: "long-ride-after-a-limit",
+    strength: "from 90 to 240 minutes",
+    checkId: "long-ride-jump",
+    reason:
+      "A limit cut every ride before, so the check adds back what the limit can have taken. The athlete card can name longer recent rides, but only the first week is compared with them.",
+  },
+  {
+    fault: "phases-without-order",
+    strength: "weeks 2, 5, 7 and 9",
+    checkId: "phases-differ",
+    reason:
+      "Each change of the kind of work starts a new phase, and two neighbouring phases that differ are enough.",
+  },
+  {
+    fault: "mixed-progress",
+    strength: "two kinds in turn, and neither grows",
+    checkId: "load-ramp",
+    reason:
+      "The load of week 2 rises by 28 percent in the same minutes. In the first 4 weeks the athlete's recent minutes count as one of the weeks before, and this card holds no recent load.",
+  },
 ];

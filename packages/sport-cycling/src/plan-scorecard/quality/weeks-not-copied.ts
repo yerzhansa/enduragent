@@ -152,12 +152,20 @@ export const weeksNotCopied: PlanCheck = {
       const copied = answers.flatMap(({ before, answer }) => (answer === "yes" ? [before] : []));
       const inTheBlock = copied.filter(({ block }) => block === after.block);
       const inEarlierBlocks = copied.filter(({ block }) => block !== after.block);
-      const weekBefore = weeks[index - 1];
-      const copiesWeekBefore = copied.includes(weekBefore) && weekBefore.block === after.block;
-      const isOpen = answers.some(({ answer }) => answer === "unclear");
+      const weekBefore = answers.find(({ before }) => before === weeks[index - 1])?.before;
       return answers.length === 0
         ? []
-        : [{ after, inTheBlock, inEarlierBlocks, copiesWeekBefore, isOpen }];
+        : [
+            {
+              after,
+              inTheBlock,
+              inEarlierBlocks,
+              hasNeighbour: weekBefore?.block === after.block,
+              copiesNeighbour: inTheBlock.some((week) => week === weekBefore),
+              hasEarlierBlock: answers.some(({ before }) => before.block !== after.block),
+              isOpen: answers.some(({ answer }) => answer === "unclear"),
+            },
+          ];
     });
     if (compared.length === 0)
       return notApplicable("The plan has no two loading weeks to compare.");
@@ -182,7 +190,11 @@ export const weeksNotCopied: PlanCheck = {
     });
     const missing = compared.some(({ isOpen }) => isOpen) ? STEPS_OF_HARD_RIDES : null;
     return withMeasures(judged(violations, compared.length, missing), {
-      copiesOfTheWeekBefore: compared.filter(({ copiesWeekBefore }) => copiesWeekBefore).length,
+      neighbours: compared.filter(({ hasNeighbour }) => hasNeighbour).length,
+      copiesOfTheWeekBefore: compared.filter(({ copiesNeighbour }) => copiesNeighbour).length,
+      comparedWithEarlierBlocks: compared.filter(({ hasEarlierBlock }) => hasEarlierBlock).length,
+      repeatsOfEarlierBlocks: compared.filter(({ inEarlierBlocks }) => inEarlierBlocks.length > 0)
+        .length,
     });
   },
 };
