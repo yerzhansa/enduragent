@@ -73,21 +73,31 @@ const causedBy =
   ({ place }: Violation, failed: FailedPlan) =>
     place.week !== null && causeOfAnEasierWeek(place.week, failed) === cause;
 
-function hasRoomWithoutDatedHardSessions({ place }: Violation, failed: FailedPlan): boolean {
-  const weeks = failed.plan.weeks.map((week) => ({
+function hasRoomWithout(
+  isLeftOut: (session: PlanSession, week: PlanWeek) => boolean,
+  { place }: Violation,
+  { plan, athlete }: FailedPlan,
+): boolean {
+  const weeks = plan.weeks.map((week) => ({
     ...week,
-    sessions: week.sessions.filter((session) => session.date === null || !isHard(session)),
+    sessions: week.sessions.filter((session) => !isHard(session) || !isLeftOut(session, week)),
   }));
-  const outcome = hardDaySpacing.run(
-    { ...failed.plan, weeks },
-    failed.athlete,
-    PROVISIONAL_THRESHOLDS,
-  );
+  const outcome = hardDaySpacing.run({ ...plan, weeks }, athlete, PROVISIONAL_THRESHOLDS);
   return (
     outcome.result !== "fail" ||
     outcome.violations.every((violation) => violation.place.week !== place.week)
   );
 }
+
+const hasRoomWithoutDatedHardRides = (violation: Violation, failed: FailedPlan) =>
+  hasRoomWithout(({ date }) => date !== null, violation, failed);
+
+const hasRoomWithoutTheWeekBefore = (violation: Violation, failed: FailedPlan) =>
+  hasRoomWithout(
+    ({ date }, { number }) => date === null && number + 1 === violation.place.week,
+    violation,
+    failed,
+  );
 
 function input(
   fields: Pick<CreationBuildInput, "goal" | "week"> & Partial<CreationBuildInput>,
@@ -290,7 +300,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       "In a flexible week the planner counts hard rides but never looks at which days are open. When the athlete's hard group ride and blocked days leave only the days next to that ride, the week's own hard ride has no day.",
     atMostPlans: 1,
     explains: (violation, failed) =>
-      violation.place.session === undefined && hasRoomWithoutDatedHardSessions(violation, failed),
+      violation.place.session === undefined && hasRoomWithoutDatedHardRides(violation, failed),
     example: input({
       goal: { kind: "focus", focus: "raise-ftp", weeks: 12 },
       week: {
@@ -308,6 +318,33 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
           { kind: "weekday-unavailable", day: 1 },
         ],
       },
+    }),
+  },
+  {
+    id: "flexible-hard-rides-forced-together-over-the-week-edge",
+    checkId: "hard-day-spacing",
+    reason:
+      "In a flexible week the planner counts hard rides but never looks at which days are open. When blocked days leave only the last day of one week and the first day of the next, the hard rides of the two weeks must be on days in a row.",
+    atMostPlans: 0,
+    explains: (violation, failed) =>
+      violation.place.session === undefined &&
+      !hasRoomWithoutDatedHardRides(violation, failed) &&
+      hasRoomWithoutTheWeekBefore(violation, failed),
+    example: input({
+      goal: { kind: "event", name: "Synthetic Gran Fondo", date: "1999-02-03" },
+      week: {
+        mode: "flexible",
+        weeklyHoursLimit: 8,
+        longestWorkoutHours: 3,
+        baseline: "regular",
+      },
+      limits: {
+        rules: [
+          { kind: "weekday-unavailable", day: 2 },
+          { kind: "time-off", start: "1999-01-18", end: "1999-01-30" },
+        ],
+      },
+      overrides: { start: "1999-01-04" },
     }),
   },
   {
