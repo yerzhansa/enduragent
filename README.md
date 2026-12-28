@@ -159,8 +159,8 @@ still end over the cap. It's a local estimate, not a billing control — set lim
 
 ## Your data stays on your device
 
-There is no Enduragent account and no server holding your training history. Nowhere for us to look
-at your rides or conversations, because we did not build the place to look.
+No server holds your training history. Nowhere for us to look at your rides or conversations,
+because we did not build the place to look.
 
 **Files you can open.** Your athlete data lives under `~/.enduragent`: a local SQLite store, an
 archive of the raw data it read, plain-Markdown memory files, and your transcripts. Desktop also

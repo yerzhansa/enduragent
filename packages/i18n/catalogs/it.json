@@ -500,34 +500,9 @@
     "preferences": "Preferenze",
     "privacy": {
       "bot": "L’interruttore vale anche per il bot Telegram gestito da questa app.",
-      "more": "Elenco completo nella pagina sulla privacy",
-      "never": {
-        "keys": "Chiavi API, token di accesso o password",
-        "messages": "Quello che scrivete tu o il coach",
-        "name": "Il tuo nome o la tua email. Non esiste un account {{product}}.",
-        "plan": "Il tuo piano",
-        "title": "Mai inviato",
-        "training": "Le tue uscite, la potenza, la frequenza cardiaca o altri dati di allenamento"
-      },
+      "more": "Cosa inviamo",
       "sent": {
-        "checkIn": "Una volta al giorno, anche con questo interruttore disattivato: un segnale con la versione dell’app, il tuo OS e un ID casuale",
-        "fields": "Con ciascuno di questi: ID casuali di installazione e di sessione, le versioni dell’app e dell’OS, il tuo tipo di chip e il tuo paese",
-        "freeModel": "Quando viene offerto un modello gratuito e quando viene usato",
-        "ip": "Il tuo paese viene ricavato dal tuo indirizzo IP. Il nostro server lo legge, poi elimina l’IP.",
-        "messages": "Quanti messaggi invii, mai cosa dicono",
-        "pages": "Quando l’app si apre o si aggiorna e quali pagine apri",
-        "planSteps": "Fino a quale passo arrivi nella creazione di un nuovo piano: obiettivo, settimana, limiti o bozza",
-        "planWeek": "Quando accetti la tua settimana tipo e da dove viene: storico, preferenza, predefinita o atleta",
-        "replies": "Per ogni risposta del coach: il fornitore e il modello, la lunghezza in token, quanto tempo ha richiesto e se è stata completata",
-        "steps": "Quando viene mostrata la scheda di configurazione, quando avvii un accesso o colleghi un fornitore di IA o intervals.icu, crei un piano, approvi o rifiuti modifiche agli allenamenti, o apri Revisione attività",
-        "telegram": "Quando colleghi, abbini o rimuovi un bot Telegram, quando inizia una chat con il bot, e quali comandi del bot usi, mai ciò che scrivi dopo",
-        "title": "Cosa inviamo",
-        "lifeHappened": "Quando usi «Un imprevisto» sull’allenamento di oggi (solo 45 min, oggi non posso pedalare, o stanchezza o malattia), lo annulli, o avvii o termini prima «Pedalare tranquillo»; mai l’allenamento né la sua durata",
-        "buttons": "Quali pulsanti, link e interruttori premi, mai il loro testo né ciò che scrivi",
-        "outcomes": "Che cosa ne risulta, come un accesso, una sincronizzazione o un’esportazione completati, o un’impostazione modificata",
-        "errors": "Quale errore o avviso mostra l’app, mai il suo testo",
-        "feedback": "Quando apri o invii un feedback, con un ID che collega la tua nota a questi dati di utilizzo",
-        "state": "Una volta al giorno: le tue impostazioni, come lingua e unità, e se hai un piano o delle uscite"
+        "ip": "Il tuo paese viene ricavato dal tuo indirizzo IP. Il nostro server lo legge, poi elimina l’IP."
       },
       "title": "Privacy",
       "usage": {
@@ -538,7 +513,11 @@
         "on": "Conteggi anonimi che ci mostrano cosa migliorare.",
         "title": "Condividi dati di utilizzo"
       },
-      "where": "I dati passano dal nostro server a PostHog, negli Stati Uniti."
+      "where": "I dati passano dal nostro server a PostHog, negli Stati Uniti.",
+      "never": {
+        "content": "I dati di utilizzo non includono mai quello che scrivete tu o il coach, il tuo piano, le tue uscite, la potenza, la frequenza cardiaca o altri dati di allenamento.",
+        "identity": "Non includono mai chiavi API, token di accesso, password, il tuo nome o la tua email."
+      }
     },
     "units": {
       "detail": "La distanza e la massa corporea seguono questa impostazione. Il rapporto potenza-peso nel ciclismo resta in W/kg.",
@@ -3576,9 +3555,7 @@
     "sending": "Invio…",
     "sent": "Grazie: abbiamo ricevuto la tua nota.",
     "title": "Invia feedback",
-    "tooLong": "Tieni la nota entro {{limit}} caratteri. Non è stato inviato nulla.",
-    "usageInfoLabel": "Come la tua nota è collegata ai dati di utilizzo",
-    "usageInfo": "Finché Condividi dati di utilizzo è attivo, la tua nota è collegata ai dati di utilizzo anonimi di questa sessione."
+    "tooLong": "Tieni la nota entro {{limit}} caratteri. Non è stato inviato nulla."
   },
   "freeCoach": {
     "accountTitle": "Account {{product}}",
@@ -3634,8 +3611,6 @@
     "pausedSubtitle": "I crediti gratuiti sono in pausa questo mese",
     "privacyAccount": "Hai già usato Free Coach su {{computer}}.",
     "privacyDeleted": "Il tuo account {{product}} è stato eliminato.",
-    "privacyNeverName": "Il tuo nome, la tua email o il tuo account Google",
-    "privacySent": "Quando i crediti gratuiti stanno per finire, finiscono o vanno in pausa, quando premi Acquista crediti e quando elimini il tuo account {{product}}",
     "receiptNotEnough": "IA del coach: {{provider}}, crediti gratuiti non sufficienti per una risposta",
     "receiptOtherDevice": "IA del coach: {{provider}} con accesso attivo su un altro dispositivo",
     "signInAgain": "Accedi di nuovo",

@@ -500,34 +500,9 @@
     "preferences": "Asetukset",
     "privacy": {
       "bot": "Kytkin koskee myös Telegram-bottia, jota tämä sovellus pyörittää.",
-      "more": "Koko luettelo tietosuojasivulla",
-      "never": {
-        "keys": "API-avaimet, kirjautumistunnisteet tai salasanat",
-        "messages": "Mitä sinä tai valmentaja kirjoitatte",
-        "name": "Nimesi tai sähköpostiosoitteesi. {{product}}-tiliä ei ole olemassa.",
-        "plan": "Suunnitelmasi",
-        "title": "Ei lähetetä koskaan",
-        "training": "Ajosi, tehosi, sykkeesi tai muut harjoitustietosi"
-      },
+      "more": "Mitä lähetämme",
       "sent": {
-        "checkIn": "Kerran päivässä, vaikka tämä kytkin olisi pois päältä: tilaviesti, jossa on sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID",
-        "fields": "Jokaisen mukana: satunnaiset asennus- ja istunto-ID:t, sovelluksen ja käyttöjärjestelmän versiot, sirutyyppisi ja maasi",
-        "freeModel": "Kun ilmaista mallia tarjotaan ja kun sitä käytetään",
-        "ip": "Maasi päätellään IP-osoitteestasi. Palvelimemme lukee sen ja poistaa sitten IP-osoitteen.",
-        "messages": "Kuinka monta viestiä lähetät, ei koskaan niiden sisältöä",
-        "pages": "Kun sovellus avataan tai päivittyy ja mitä sivuja avaat",
-        "planSteps": "Mihin vaiheeseen pääsit uuden suunnitelman teossa: tavoite, viikko, rajat tai luonnos",
-        "planWeek": "Kun hyväksyt tavallisen viikkosi, ja mistä se tuli: historia, asetus, valmis pohja tai urheilija",
-        "replies": "Jokaisesta valmentajan vastauksesta: palveluntarjoaja ja malli, pituus tokeneina, kuinka kauan se kesti ja valmistuiko se",
-        "steps": "Kun käyttöönottokortti näytetään, kun aloitat kirjautumisen tai yhdistät tekoälyn palveluntarjoajan tai palvelun intervals.icu, teet suunnitelman, hyväksyt tai hylkäät harjoitusmuutoksia tai avaat Suoritusten tarkastelun",
-        "telegram": "Kun yhdistät, muodostat pariliitoksen tai poistat Telegram-botin, kun keskustelu sen kanssa alkaa, ja mitä botin komentoja käytät, ei koskaan sitä, mitä kirjoitat niiden perään",
-        "title": "Mitä lähetämme",
-        "lifeHappened": "Kun käytät toimintoa ”Elämä yllätti” tämän päivän harjoituksessa (vain 45 min, en pääse ajamaan, tai väsynyt tai sairas), kumoat sen tai aloitat ”Kevyesti”-jakson tai lopetat sen etuajassa; ei koskaan harjoitusta tai sen kestoa",
-        "buttons": "Mitä painikkeita, linkkejä ja kytkimiä painat, ei koskaan niiden tekstiä tai sitä, mitä kirjoitat",
-        "outcomes": "Mitä siitä seuraa, esimerkiksi valmis kirjautuminen, synkronointi tai vienti tai muutettu asetus",
-        "errors": "Minkä virheen tai ilmoituksen sovellus näyttää, ei koskaan sen tekstiä",
-        "feedback": "Kun avaat tai lähetät palautetta, mukana ID, joka yhdistää viestisi näihin käyttötietoihin",
-        "state": "Kerran päivässä: asetuksesi, kuten kieli ja yksiköt, ja onko sinulla suunnitelma tai lenkkejä"
+        "ip": "Maasi päätellään IP-osoitteestasi. Palvelimemme lukee sen ja poistaa sitten IP-osoitteen."
       },
       "title": "Tietosuoja",
       "usage": {
@@ -538,7 +513,11 @@
         "on": "Nimettömiä lukumääriä, jotka näyttävät meille, mitä parantaa.",
         "title": "Jaa käyttötiedot"
       },
-      "where": "Tiedot kulkevat palvelimemme kautta PostHog-palveluun Yhdysvalloissa."
+      "where": "Tiedot kulkevat palvelimemme kautta PostHog-palveluun Yhdysvalloissa.",
+      "never": {
+        "content": "Käyttötiedot eivät koskaan sisällä sitä, mitä sinä tai valmentaja kirjoitatte, suunnitelmaasi, ajojasi, tehoasi, sykettäsi tai muita harjoitustietojasi.",
+        "identity": "Ne eivät koskaan sisällä API-avaimia, kirjautumistunnisteita, salasanoja, nimeäsi tai sähköpostiosoitettasi."
+      }
     },
     "units": {
       "detail": "Matka ja kehonpaino noudattavat tätä asetusta. Pyöräilyn teho-painosuhteen yksikkö on edelleen W/kg.",
@@ -3576,9 +3555,7 @@
     "sending": "Lähetetään…",
     "sent": "Kiitos — vastaanotimme viestisi.",
     "title": "Lähetä palautetta",
-    "tooLong": "Pidä viesti enintään {{limit}} merkin pituisena. Mitään ei lähetetty.",
-    "usageInfoLabel": "Miten viestisi yhdistetään käyttötietoihin",
-    "usageInfo": "Kun Jaa käyttötiedot on päällä, viestisi yhdistetään tämän istunnon anonyymeihin käyttötietoihin."
+    "tooLong": "Pidä viesti enintään {{limit}} merkin pituisena. Mitään ei lähetetty."
   },
   "freeCoach": {
     "accountTitle": "{{product}}-tili",
@@ -3634,8 +3611,6 @@
     "pausedSubtitle": "Ilmaiset krediitit on keskeytetty tässä kuussa",
     "privacyAccount": "Olet käyttänyt Free Coachia aiemmin tietokoneella {{computer}}.",
     "privacyDeleted": "{{product}}-tilisi poistettiin.",
-    "privacyNeverName": "Nimesi, sähköpostiosoitteesi tai Google-tilisi",
-    "privacySent": "Kun ilmaiset krediitit ovat vähissä, loppuvat tai keskeytetään, kun painat Osta krediittejä ja kun poistat {{product}}-tilisi",
     "receiptNotEnough": "Valmentajan tekoäly: {{provider}}, ilmaiset krediitit eivät riitä vastaukseen",
     "receiptOtherDevice": "Valmentajan tekoäly: {{provider}} kirjautuneena toisella laitteella",
     "signInAgain": "Kirjaudu uudelleen",

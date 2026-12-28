@@ -510,34 +510,13 @@
     "preferences": "Preferencje",
     "privacy": {
       "bot": "Przełącznik obejmuje też bota Telegram uruchamianego przez tę aplikację.",
-      "more": "Pełna lista na stronie o prywatności",
+      "more": "Co wysyłamy",
       "never": {
-        "keys": "Klucze API, tokeny logowania lub hasła",
-        "messages": "To, co piszesz ty lub trener",
-        "name": "Twoje imię lub adres e-mail. Nie ma konta {{product}}.",
-        "plan": "Twój plan",
-        "title": "Czego nigdy nie wysyłamy",
-        "training": "Twoje jazdy, moc, tętno lub inne dane treningowe"
+        "content": "Dane o użytkowaniu nigdy nie zawierają tego, co piszesz ty lub trener, twojego planu, twoich jazd, mocy, tętna ani innych danych treningowych.",
+        "identity": "Nigdy nie zawierają kluczy API, tokenów logowania, haseł, twojego imienia ani adresu e-mail."
       },
       "sent": {
-        "checkIn": "Raz dziennie, nawet gdy ten przełącznik jest wyłączony: sygnał z wersją aplikacji, twoim OS i losowym ID",
-        "fields": "Z każdym z nich: losowe ID instalacji i sesji, wersje aplikacji i OS, twój typ procesora i twój kraj",
-        "freeModel": "Kiedy proponowany jest darmowy model i kiedy jest używany",
-        "ip": "Twój kraj jest ustalany na podstawie adresu IP. Nasz serwer go odczytuje, a potem usuwa IP.",
-        "messages": "Ile wiadomości wysyłasz, nigdy ich treść",
-        "pages": "Kiedy aplikacja się otwiera lub aktualizuje i które strony otwierasz",
-        "planSteps": "Do którego etapu tworzenia nowego planu dochodzisz: cel, tydzień, limity lub wersja robocza",
-        "planWeek": "Kiedy akceptujesz swój typowy tydzień i skąd on pochodzi: historia, preferencja, gotowy wzorzec lub sportowiec",
-        "replies": "Dla każdej odpowiedzi trenera: dostawca i model, jej długość w tokenach, ile trwała i czy się zakończyła",
-        "steps": "Kiedy wyświetla się karta konfiguracji, kiedy zaczynasz logowanie lub łączysz dostawcę AI lub intervals.icu, tworzysz plan, zatwierdzasz lub odrzucasz zmiany treningów albo otwierasz Przegląd aktywności",
-        "telegram": "Gdy łączysz, parujesz lub usuwasz bota Telegram, gdy zaczyna się czat z botem, i których poleceń bota używasz, nigdy tego, co wpisujesz po nich",
-        "title": "Co wysyłamy",
-        "lifeHappened": "Kiedy używasz „Coś wypadło” przy dzisiejszym treningu (tylko 45 min, nie mogę jechać albo zmęczenie lub choroba), cofasz to albo włączasz lub wcześniej kończysz „Na spokojnie”; nigdy sam trening ani jego czas trwania",
-        "buttons": "Które przyciski, linki i przełączniki naciskasz, nigdy ich tekst ani to, co wpisujesz",
-        "outcomes": "Co z tego wynika, na przykład ukończone logowanie, synchronizacja lub eksport albo zmienione ustawienie",
-        "errors": "Jaki błąd lub komunikat pokazuje aplikacja, nigdy jego treść",
-        "feedback": "Kiedy otwierasz lub wysyłasz opinię, z ID, które łączy twoją notatkę z tymi danymi o użytkowaniu",
-        "state": "Raz dziennie: twoje ustawienia, takie jak język i jednostki, oraz to, czy masz plan lub przejazdy"
+        "ip": "Twój kraj jest ustalany na podstawie adresu IP. Nasz serwer go odczytuje, a potem usuwa IP."
       },
       "title": "Prywatność",
       "usage": {
@@ -3768,9 +3747,7 @@
     "sending": "Wysyłanie…",
     "sent": "Dzięki — otrzymaliśmy twoją notatkę.",
     "title": "Wyślij opinię",
-    "tooLong": "Zmniejsz notatkę do {{limit}} znaków lub mniej. Nic nie zostało wysłane.",
-    "usageInfoLabel": "Jak twoja notatka łączy się z danymi o użytkowaniu",
-    "usageInfo": "Gdy opcja Udostępniaj dane o użytkowaniu jest włączona, twoja notatka jest łączona z anonimowymi danymi o użytkowaniu z tej sesji."
+    "tooLong": "Zmniejsz notatkę do {{limit}} znaków lub mniej. Nic nie zostało wysłane."
   },
   "freeCoach": {
     "accountTitle": "Konto {{product}}",
@@ -3836,8 +3813,6 @@
     "pausedSubtitle": "Darmowe kredyty są wstrzymane w tym miesiącu",
     "privacyAccount": "Free Coach był już używany na {{computer}}.",
     "privacyDeleted": "Twoje konto {{product}} zostało usunięte.",
-    "privacyNeverName": "Twoje imię, adres e-mail lub konto Google",
-    "privacySent": "Kiedy darmowe kredyty się kończą, skończyły się lub zostały wstrzymane, kiedy klikniesz Kup kredyty i kiedy usuniesz konto {{product}}",
     "receiptNotEnough": "AI trenera: {{provider}}, za mało darmowych kredytów na odpowiedź",
     "receiptOtherDevice": "AI trenera: {{provider}} zalogowany na innym urządzeniu",
     "signInAgain": "Zaloguj się ponownie",

@@ -58,16 +58,11 @@ export interface AllowlistEntry {
 
 const USAGE_DISCLOSURE: AllowlistEntry = {
   category: "legal",
-  reason: "Settings Privacy lists exactly what usage data is sent, as the privacy policy does",
+  reason: "Settings Privacy says exactly what usage data holds, as the privacy policy does",
 };
 
 export const ALLOWLIST: Readonly<Record<string, AllowlistEntry>> = {
-  "freeCoach.privacySent": USAGE_DISCLOSURE,
-  "settings.privacy.sent.checkIn": USAGE_DISCLOSURE,
-  "settings.privacy.sent.lifeHappened": USAGE_DISCLOSURE,
-  "settings.privacy.sent.replies": USAGE_DISCLOSURE,
-  "settings.privacy.sent.steps": USAGE_DISCLOSURE,
-  "settings.privacy.sent.telegram": USAGE_DISCLOSURE,
+  "settings.privacy.never.content": USAGE_DISCLOSURE,
   "settings.privacy.usage.managed": USAGE_DISCLOSURE,
   "settings.privacy.usage.managedNoCheckIn": USAGE_DISCLOSURE,
 };
