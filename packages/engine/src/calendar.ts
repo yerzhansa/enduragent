@@ -6,6 +6,7 @@ export * from "./planning/coach-text.js";
 export * from "./planning/ftp-proposal.js";
 export * from "./planning/ftp-history.js";
 export * from "./planning/planned-done.js";
+export { lapNumbers, type LapNumbers } from "./planning/lap-numbers.js";
 export * from "./planning/race-power.js";
 export { isEventPlanWorkout } from "./planning/workout-match.js";
 export * from "./planning/ftp-ride-evidence.js";
