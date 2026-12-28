@@ -360,6 +360,66 @@ describe("the ride page's laps and intervals", () => {
     ]);
   });
 
+  it("reads leg balance and grade from the synced file as intervals.icu writes them there", async () => {
+    const test = reader({
+      rideStartS: START_S,
+      laps: {
+        kind: "rows",
+        source: "original-file",
+        vocabulary: "fit",
+        readAtMs: 1,
+        rows: [
+          {
+            start_time: START_S,
+            total_elapsed_time: 600,
+            left_right_balance: 60,
+            left_right_balance_right: false,
+            avg_grade: 5,
+          },
+        ],
+      },
+      intervals: {
+        kind: "rows",
+        source: "intervals-icu-file",
+        vocabulary: "fit",
+        readAtMs: null,
+        rows: [
+          {
+            start_time: START_S,
+            total_elapsed_time: 600,
+            left_right_balance: 60,
+            left_right_balance_right: false,
+            avg_grade: 0.05,
+            total_work: 149_752,
+          },
+          {
+            start_time: START_S + 600,
+            total_elapsed_time: 600,
+            left_right_balance: 55,
+            left_right_balance_right: true,
+            avg_grade: -0.02,
+          },
+        ],
+      },
+    });
+
+    const read = await readRidePageRows(test, RIDE);
+
+    const shown = (part: typeof read.laps | typeof read.intervals) =>
+      part.kind === "rows"
+        ? part.rows.map((row) => [
+            row.numbers.leftBalancePct,
+            row.numbers.avgGradePct,
+            row.numbers.workKj,
+          ])
+        : null;
+    expect(shown(read.laps)).toEqual([[60, 5, undefined]]);
+    expect(shown(read.intervals)).toEqual([
+      [40, 5, 149.752],
+      [45, -2, undefined],
+    ]);
+  });
+
   it.each([
     ["the ride is not known", undefined],
     ["the read fails", new Error("store closed")],
