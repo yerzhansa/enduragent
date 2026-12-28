@@ -23,6 +23,10 @@ import {
 } from "./legacy-telegram-files.js";
 
 const MAXIMUM_SENDERS_LIST_BYTES = 1_048_576n;
+const COMMAND_MENUS_FOLDER_NAME = "telegram-command-menus";
+const BOT_MENUS_FOLDER_NAME = /^[0-9a-f]{64}$/;
+const MENU_FILE_NAME = /^(?:default|[a-z]{2}|chat-\d+)\.sha256$/;
+const USAGE_SESSION_FILE_NAME = /^usage-session-telegram-desktop\.json(?:\.tmp\.[0-9a-f]{8})?$/;
 
 export interface LegacyTelegramCleanupInput {
   readonly telegramRoot: string;
@@ -186,12 +190,59 @@ function regularFiles(candidates: () => readonly string[]): FoundFiles {
   return { paths: found, complete };
 }
 
+function pathsIn(folder: string, isOurs: (name: string) => boolean): string[] {
+  return namesIn(folder)
+    .filter(isOurs)
+    .map((name) => join(folder, name));
+}
+
+function isFolder(path: string): boolean {
+  return inspect(path)?.isDirectory() === true;
+}
+
+function botMenuFolders(home: string): string[] {
+  const menus = join(home, COMMAND_MENUS_FOLDER_NAME);
+  if (!isFolder(menus)) return [];
+  return pathsIn(menus, (name) => BOT_MENUS_FOLDER_NAME.test(name)).filter(isFolder);
+}
+
+function menuFolders(home: string): string[] {
+  const menus = join(home, COMMAND_MENUS_FOLDER_NAME);
+  return isFolder(menus) ? [...botMenuFolders(home), menus] : [];
+}
+
+function menuAndSessionFiles(home: string): FoundFiles {
+  let folders: readonly string[] = [];
+  const foldersListed = attempt(() => {
+    folders = botMenuFolders(home);
+  });
+  const found = [
+    regularFiles(() => pathsIn(home, (name) => USAGE_SESSION_FILE_NAME.test(name))),
+    ...folders.map((folder) =>
+      regularFiles(() => pathsIn(folder, (name) => MENU_FILE_NAME.test(name))),
+    ),
+  ];
+  return {
+    paths: found.flatMap(({ paths }) => paths),
+    complete: foldersListed && found.every(({ complete }) => complete),
+  };
+}
+
+function removeEmptyMenuFolders(home: string, removeFolder: (path: string) => void): void {
+  for (const folder of menuFolders(home)) removeFolder(folder);
+}
+
+function syncMenuFolders(home: string, disk: Disk): Promise<boolean> {
+  return disk.syncAll(menuFolders(home));
+}
+
 function ourHomeFiles(home: string): FoundFiles {
-  return regularFiles(() =>
-    namesIn(home)
-      .filter(isLegacyTelegramHomeFile)
-      .map((name) => join(home, name)),
-  );
+  const named = regularFiles(() => pathsIn(home, isLegacyTelegramHomeFile));
+  const menus = menuAndSessionFiles(home);
+  return {
+    paths: [...named.paths, ...menus.paths],
+    complete: named.complete && menus.complete,
+  };
 }
 
 async function removeOwnedHomeFiles(
@@ -205,10 +256,14 @@ async function removeOwnedHomeFiles(
   for (const path of ourHomeFiles(home).paths) {
     if (remove(path) === "list-changed") return;
   }
+  removeEmptyMenuFolders(home, (folder) =>
+    unlinkWhileListUnchanged(folder, list, identity, rmdirSync),
+  );
   const left = ourHomeFiles(home);
   if (!left.complete || left.paths.length > 0) return;
   const marker = join(home, LEGACY_ACCESS_RESET_FILE_NAME);
   if (inspect(marker)?.isFile() === true && remove(marker) !== "gone") return;
+  if (!(await syncMenuFolders(home, disk))) return;
   if (!(await disk.syncAll([home]))) return;
   remove(list);
 }
