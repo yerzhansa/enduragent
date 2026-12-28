@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { connectCdp } from "./support/desktop-cdp.js";
 import { createLoginCheckPackagePlan } from "./support/packaged-login-check/package-plan.js";
 import {
   applicationExitIsClean,
@@ -31,9 +30,8 @@ interface RunningApplication {
 }
 
 interface PageTarget {
+  readonly id: string;
   readonly type: string;
-  readonly url: string;
-  readonly webSocketDebuggerUrl: string;
 }
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -114,13 +112,19 @@ async function stopPackagedProcesses(): Promise<void> {
   assert(remaining.length === 0, `could not stop test package processes ${remaining.join(", ")}`);
 }
 
+async function askBrowser(app: RunningApplication, path: string): Promise<Response> {
+  const port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//u.exec(app.output())?.[1];
+  assert(port !== undefined, "the app did not report its debugging port");
+  const response = await fetch(`http://127.0.0.1:${port}/json/${path}`, {
+    signal: AbortSignal.timeout(5_000),
+  });
+  assert(response.ok, `the browser refused ${path}: ${response.status}`);
+  return response;
+}
+
 function windowsOf(app: RunningApplication): () => Promise<readonly PageTarget[]> {
   return async () => {
-    const port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//u.exec(app.output())?.[1];
-    assert(port !== undefined, "the app did not report its debugging port");
-    const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
-      signal: AbortSignal.timeout(5_000),
-    });
+    const response = await askBrowser(app, "list");
     const targets = (await response.json()) as readonly PageTarget[];
     return targets.filter((target) => target.type === "page");
   };
@@ -195,12 +199,8 @@ async function main(): Promise<void> {
     const closeWindow = async (): Promise<void> => {
       const [page] = await windows();
       assert(page !== undefined, "there is no window to close");
-      const connection = await connectCdp(page.webSocketDebuggerUrl, () => undefined);
-      await connection.call("Runtime.evaluate", {
-        expression: "setTimeout(() => window.close(), 0)",
-      });
+      await askBrowser(primary, `close/${page.id}`);
       await waitUntil("the window to close", primary, async () => (await windows()).length === 0);
-      connection.socket.close();
     };
 
     await waitUntil("the app to start", primary, () =>
