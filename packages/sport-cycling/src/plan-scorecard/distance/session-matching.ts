@@ -117,11 +117,19 @@ function closestMatching(
 
 function byKind(week: PlanWeek | undefined, thresholds: Thresholds) {
   const groups = new Map<SessionKind, PlanSession[]>();
-  const load = (session: PlanSession) => loadOf(session, thresholds).load;
-  const ordered = [...(week?.sessions ?? [])].sort(
-    (left, right) => load(right) - load(left) || (left.date ?? "").localeCompare(right.date ?? ""),
-  );
-  for (const session of ordered) {
+  const ordered = (week?.sessions ?? [])
+    .map((session) => ({
+      session,
+      load: loadOf(session, thresholds).load,
+      content: JSON.stringify(stepsOrEstimate(session, thresholds)),
+    }))
+    .sort(
+      (left, right) =>
+        right.load - left.load ||
+        left.content.localeCompare(right.content) ||
+        (left.session.date ?? "").localeCompare(right.session.date ?? ""),
+    );
+  for (const { session } of ordered) {
     const kind = sessionKindOf(session, thresholds);
     groups.set(kind, [...(groups.get(kind) ?? []), session]);
   }

@@ -11,6 +11,14 @@ export const RELATION_THRESHOLDS = thresholdGroup({
     ),
     status: "provisional",
   },
+  longRideUpTo: {
+    value: 50,
+    unit: "percent",
+    source: draft(
+      "one ride of more than half of the weekly hours leaves too little for the other rides, and half is our own guess, so a longer limit asks for nothing more",
+    ),
+    status: "provisional",
+  },
   leastTrainingChange: {
     value: 0.05,
     unit: "ratio",

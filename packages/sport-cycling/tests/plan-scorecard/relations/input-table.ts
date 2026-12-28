@@ -26,11 +26,17 @@ import {
   timeOffGivesLessRiding,
   trainingChanges,
 } from "../../../src/plan-scorecard/relations/must-change.js";
-import { samePlan, samePlanMoved } from "../../../src/plan-scorecard/relations/must-not-change.js";
 import {
+  samePlan,
+  samePlanMoved,
+  sameRidesOnShiftedDays,
+} from "../../../src/plan-scorecard/relations/must-not-change.js";
+import {
+  firstWeekLoadNeverFalls,
   hardSessionsNeverFall,
   longerPlanKeepsItsLoad,
   longestRideNeverFalls,
+  moreHoursKeepTheLongRide,
   planNeverGetsShorter,
   regularRiderKeepsTheLoad,
   ridingTimeNeverFalls,
@@ -51,7 +57,7 @@ import {
   focusFrom,
   ftpTo,
   hoursTo,
-  limitOnADayWithoutRides,
+  onADayWithoutRides,
   limitThatNeverBinds,
   longestRideTo,
   onARideDay,
@@ -62,6 +68,7 @@ import {
   otherFingerprint,
   overridden,
   reversedRideDays,
+  rideDaysADayLater,
   reversedRules,
   ruleAdded,
   ruleChanged,
@@ -161,12 +168,14 @@ export const INPUT_TABLE: readonly InputRow[] = [
         hoursTo((hours) => hours + 0.5),
         ridingTimeNeverFalls,
         trainingLoadNeverFalls,
+        moreHoursKeepTheLongRide,
       ),
       edit(
         "twice the hours",
         hoursTo((hours) => hours * 2),
         ridingTimeNeverFalls,
         trainingLoadNeverFalls,
+        moreHoursKeepTheLongRide,
         moreHoursGiveMoreRiding,
       ),
     ],
@@ -198,8 +207,10 @@ export const INPUT_TABLE: readonly InputRow[] = [
         oneMoreRideDay,
         ridingTimeNeverFalls,
         hardSessionsNeverFall,
+        firstWeekLoadNeverFalls,
         moreRideDaysGiveMoreRiding,
       ),
+      edit("every ride day a day later", rideDaysADayLater, sameRidesOnShiftedDays),
     ],
   },
   {
@@ -224,7 +235,21 @@ export const INPUT_TABLE: readonly InputRow[] = [
     edits: [
       edit("the same limits in another order", reversedRules, samePlan),
       edit("a limit that never binds", limitThatNeverBinds, samePlan),
-      edit("a limit on a day without rides", limitOnADayWithoutRides, samePlan),
+      edit(
+        "a limit on a day without rides",
+        onADayWithoutRides((day) => ({ kind: "weekday-duration", day, minutes: 20 })),
+        samePlan,
+      ),
+      edit(
+        "no hard rides on a day without rides",
+        onADayWithoutRides((day) => ({ kind: "hard-weekday", day })),
+        samePlan,
+      ),
+      edit(
+        "a blocked day without rides",
+        onADayWithoutRides((day) => ({ kind: "weekday-unavailable", day })),
+        samePlan,
+      ),
       edit("one limit on time less", oneTimeLimitDropped, ridingTimeNeverFalls),
     ],
   },
@@ -643,4 +668,47 @@ export const INPUTS_THE_BUILDER_LACKS: readonly {
   { input: "type of the event", rule: eventTypeChangesTraining },
   { input: "recent training load", rule: recentLoadChangesTraining },
   { input: "level", rule: levelChangesTraining },
+];
+
+const A_CLAIM =
+  "A plan only claims its phases, and no rule trusts a claim. The structure part of the distance shows how the kinds of weeks change, and nothing judges it yet.";
+
+export const RELATIONS_LEFT_OUT: readonly {
+  readonly relation: string;
+  readonly because: string;
+}[] = [
+  {
+    relation: "More weekly hours or a later event keep the load of week 1.",
+    because:
+      "The builder does not ask how much the athlete rode before, so the weekly hours are the only measure of a first week, and week 1 may follow them. A later event can put week 1 in another part of the plan.",
+  },
+  {
+    relation: "More weekly hours or fewer ride days keep the length of each phase.",
+    because: A_CLAIM,
+  },
+  { relation: "A later event never makes the build phase shorter.", because: A_CLAIM },
+  {
+    relation: "More weekly hours or a later event keep the percent targets.",
+    because:
+      "More time can hold another kind of ride, so other targets can be right, and no promise says otherwise.",
+  },
+  {
+    relation: "An event two weeks away gives no build phase.",
+    because: "This asks about one plan, so it needs no pair of plans.",
+  },
+  {
+    relation: "More recent training raises the load, and a lower level lowers it.",
+    because:
+      "The builder does not ask for either yet. The rows for missing inputs ask only for another plan; the direction comes with the input.",
+  },
+  {
+    relation: "Each focus changes a feature of its own by a least amount.",
+    because:
+      "Only climbing has such a feature here, the longer hard effort. The other focuses are measured by the distance between the whole plans.",
+  },
+  {
+    relation: "The median and the worst change of all small steps are reported.",
+    because:
+      "The list of large jumps holds each value above the limit, so the worst one is in it. A median would be a number that nothing judges.",
+  },
 ];

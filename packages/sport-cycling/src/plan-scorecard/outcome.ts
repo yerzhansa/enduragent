@@ -9,6 +9,7 @@ import type {
 } from "./result.js";
 
 const TESTS = "packages/sport-cycling/tests";
+const RATIO_DIGITS = [3, 6];
 
 export function appPromise(testFile: string): EvidenceSource {
   return { kind: "app-promise", statedIn: `${TESTS}/${testFile}` };
@@ -48,7 +49,7 @@ export function judged(
   return missing === null ? { result: "pass", measures } : notMeasurable(missing);
 }
 
-function plural(value: number, unit: MeasureUnit): string {
+export function amountText(value: number, unit: MeasureUnit): string {
   if (unit === "percent") return `${value}%`;
   if (unit === "load") return `load ${value}`;
   if (unit === "ratio") return `${value}`;
@@ -56,11 +57,11 @@ function plural(value: number, unit: MeasureUnit): string {
 }
 
 function rangeText({ atLeast, atMost, below }: ExpectedRange, unit: MeasureUnit): string {
-  if (atLeast !== undefined && atLeast === atMost) return `exactly ${plural(atLeast, unit)}`;
+  if (atLeast !== undefined && atLeast === atMost) return `exactly ${amountText(atLeast, unit)}`;
   return [
-    ...(atLeast === undefined ? [] : [`at least ${plural(atLeast, unit)}`]),
-    ...(atMost === undefined ? [] : [`at most ${plural(atMost, unit)}`]),
-    ...(below === undefined ? [] : [`less than ${plural(below, unit)}`]),
+    ...(atLeast === undefined ? [] : [`at least ${amountText(atLeast, unit)}`]),
+    ...(atMost === undefined ? [] : [`at most ${amountText(atMost, unit)}`]),
+    ...(below === undefined ? [] : [`less than ${amountText(below, unit)}`]),
   ].join(" and ");
 }
 
@@ -83,12 +84,23 @@ function placeText({ week, session }: PlanPlace): string {
   return `Week ${week}, ${session.name} ${session.date === null ? "on any day" : `on ${session.date}`}`;
 }
 
+function shortRatio(value: number, { atLeast, atMost, below }: ExpectedRange): number {
+  const hidesTheMiss = (short: number) =>
+    short !== value && [atLeast, atMost, below].includes(short);
+  return (
+    RATIO_DIGITS.map((digits) => Number(value.toFixed(digits))).find(
+      (short) => !hidesTheMiss(short),
+    ) ?? value
+  );
+}
+
 export function measuredText({
   measured,
   expected,
   unit,
 }: Pick<Violation, "measured" | "expected" | "unit">): string {
-  return `measured ${plural(measured, unit)}, expected ${rangeText(expected, unit)}`;
+  const shown = unit === "ratio" ? shortRatio(measured, expected) : measured;
+  return `measured ${amountText(shown, unit)}, expected ${rangeText(expected, unit)}`;
 }
 
 export function violationText(violation: Violation): string {

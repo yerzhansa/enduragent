@@ -1,9 +1,11 @@
-import { notApplicable, WHOLE_PLAN, weekPlace } from "../outcome.js";
+import { notApplicable, notMeasurable, WHOLE_PLAN, weekPlace } from "../outcome.js";
 import type { PlanPlace } from "../result.js";
 import {
   featureByWeek,
+  FIRST_WEEK_LOAD,
   HARD_SESSIONS,
   LONGEST_RIDE,
+  missingFor,
   PLAN_WEEKS,
   RIDING_TIME,
   TRAINING_LOAD,
@@ -20,9 +22,10 @@ import {
   type WhyNot,
 } from "./pair-rule.js";
 import { judgedRelation } from "./relation-result.js";
+import { startsOnAnotherDay } from "./room-in-the-plan.js";
 
-const STILL_ALLOWED =
-  "Blocks: the looser answer still allows the whole plan of the tighter one, so nothing forces the planner to give less.";
+const MORE_ROOM =
+  "Blocks: the athlete gave the plan more room and took none away, so less is the wrong way round. The new room can also bring a group ride, the event or a fitness test that has to fit, and then a little less can be right: such a pair is kept as a known failure with a name.";
 
 function weekThatLostMost(before: readonly number[], after: readonly number[]): number | null {
   if (before.length !== after.length) return null;
@@ -42,6 +45,8 @@ function neverLess(
       const reason = whyNot(plans, thresholds);
       if (reason !== null) return notApplicable(reason);
       const { before, after } = plans;
+      const missing = missingFor(feature, [before.plan, after.plan], thresholds);
+      if (missing !== null) return notMeasurable(missing);
       const byWeek = [before, after].map(({ plan }) =>
         featureByWeek(feature, plan, after.card, thresholds),
       );
@@ -63,33 +68,49 @@ function neverLess(
   };
 }
 
-export const ridingTimeNeverFalls = neverLess(RIDING_TIME, {
-  id: "riding-time-never-falls",
-  blocks: true,
-  because: STILL_ALLOWED,
-  statement: "A looser limit never gives less riding time.",
-});
+export const ridingTimeNeverFalls = neverLess(
+  RIDING_TIME,
+  {
+    id: "riding-time-never-falls",
+    blocks: true,
+    because: MORE_ROOM,
+    statement: "A looser limit never gives less riding time.",
+  },
+  startsOnAnotherDay,
+);
 
-export const trainingLoadNeverFalls = neverLess(TRAINING_LOAD, {
-  id: "training-load-never-falls",
-  blocks: true,
-  because: STILL_ALLOWED,
-  statement: "More weekly hours never give less training load.",
-});
+export const trainingLoadNeverFalls = neverLess(
+  TRAINING_LOAD,
+  {
+    id: "training-load-never-falls",
+    blocks: true,
+    because: MORE_ROOM,
+    statement: "More weekly hours never give less training load.",
+  },
+  startsOnAnotherDay,
+);
 
-export const longestRideNeverFalls = neverLess(LONGEST_RIDE, {
-  id: "longest-ride-never-falls",
-  blocks: true,
-  because: STILL_ALLOWED,
-  statement: "A longer longest ride never makes the plan's longest ride shorter.",
-});
+export const longestRideNeverFalls = neverLess(
+  LONGEST_RIDE,
+  {
+    id: "longest-ride-never-falls",
+    blocks: true,
+    because: MORE_ROOM,
+    statement: "A longer longest ride never makes the plan's longest ride shorter.",
+  },
+  startsOnAnotherDay,
+);
 
-export const hardSessionsNeverFall = neverLess(HARD_SESSIONS, {
-  id: "hard-sessions-never-fall",
-  blocks: true,
-  because: STILL_ALLOWED,
-  statement: "More ride days, or more hard sessions allowed, never give fewer hard sessions.",
-});
+export const hardSessionsNeverFall = neverLess(
+  HARD_SESSIONS,
+  {
+    id: "hard-sessions-never-fall",
+    blocks: true,
+    because: MORE_ROOM,
+    statement: "More ride days, or more hard sessions allowed, never give fewer hard sessions.",
+  },
+  startsOnAnotherDay,
+);
 
 export const planNeverGetsShorter = neverLess(
   PLAN_WEEKS,
@@ -120,3 +141,27 @@ export const regularRiderKeepsTheLoad = neverLess(TRAINING_LOAD, {
   because: "Measured: the app never promised how much more a regular rider trains.",
   statement: "An athlete who rides regularly gets at least the training load of one who does not.",
 });
+
+export const moreHoursKeepTheLongRide = neverLess(
+  LONGEST_RIDE,
+  {
+    id: "more-hours-keep-the-long-ride",
+    blocks: false,
+    because: "Measured: the app never promised how the long ride grows with the weekly hours.",
+    statement: "More weekly hours never make the plan's longest ride shorter.",
+  },
+  startsOnAnotherDay,
+);
+
+export const firstWeekLoadNeverFalls = neverLess(
+  FIRST_WEEK_LOAD,
+  {
+    id: "first-week-load-never-falls",
+    blocks: false,
+    because:
+      "Measured: the app never promised how hard week 1 is for each number of ride days, and a first week with one more ride can be split in another way.",
+    statement:
+      "One more ride day never gives less training load in week 1, so fewer ride days never give more.",
+  },
+  startsOnAnotherDay,
+);

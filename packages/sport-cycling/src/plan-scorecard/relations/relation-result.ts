@@ -1,4 +1,4 @@
-import { violationText } from "../outcome.js";
+import { notMeasurable, violationText } from "../outcome.js";
 import type { CheckResult, Measures, Violation } from "../result.js";
 
 export interface InputChange {
@@ -25,11 +25,11 @@ export type PairResult = RelationResult<PairViolation>;
 export function judgedRelation<Found>(
   violations: readonly Found[],
   measures: Measures,
+  missing: string | null = null,
 ): RelationResult<Found> {
   const [first, ...rest] = violations;
-  return first === undefined
-    ? { result: "pass", measures }
-    : { result: "fail", measures, violations: [first, ...rest] };
+  if (first !== undefined) return { result: "fail", measures, violations: [first, ...rest] };
+  return missing === null ? { result: "pass", measures } : notMeasurable(missing);
 }
 
 export function pairViolationText(violation: PairViolation): string {

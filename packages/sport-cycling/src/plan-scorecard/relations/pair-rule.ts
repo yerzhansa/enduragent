@@ -1,9 +1,10 @@
 import type { AthleteCard } from "../athlete.js";
 import { DAYS_IN_A_WEEK, daysFrom } from "../civil-date.js";
 import type { AthletePlan } from "../distance/structure-apart.js";
-import { notApplicable, WHOLE_PLAN } from "../outcome.js";
+import { notApplicable, notMeasurable, WHOLE_PLAN } from "../outcome.js";
 import type { ScorecardPlan } from "../plan.js";
 import type { EvidenceSource, Violation } from "../result.js";
+import { sessionsOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import {
   judgedRelation,
@@ -76,14 +77,16 @@ export function comparing(
   return (pair, thresholds) => {
     const { before, after, change } = pair;
     if (before.plan !== null && after.plan !== null)
-      return compare(
-        {
-          before: { card: before.card, plan: before.plan },
-          after: { card: after.card, plan: after.plan },
-        },
-        pair,
-        thresholds,
-      );
+      return [before.plan, after.plan].every((plan) => sessionsOf(plan).length === 0)
+        ? notMeasurable("a ride in one of the two plans")
+        : compare(
+            {
+              before: { card: before.card, plan: before.plan },
+              after: { card: after.card, plan: after.plan },
+            },
+            pair,
+            thresholds,
+          );
     const lost: Side = before.plan === null ? "before" : "after";
     const other = lost === "before" ? after.plan : before.plan;
     if (other === null) return notApplicable("Neither answer has a plan.");

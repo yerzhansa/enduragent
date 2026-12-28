@@ -1,5 +1,6 @@
+import type { AthleteCard } from "../athlete.js";
 import { daysFrom } from "../civil-date.js";
-import { sessionPlace, WHOLE_PLAN, weekPlace } from "../outcome.js";
+import { notApplicable, notMeasurable, sessionPlace, WHOLE_PLAN, weekPlace } from "../outcome.js";
 import type { PlanSession, PlanStep, PlanWeek, ScorecardPlan } from "../plan.js";
 import type { Violation } from "../result.js";
 import { changedAnswer, comparing, foundIn, type PairRule } from "./pair-rule.js";
@@ -121,19 +122,24 @@ function differencesBetween(
   return before.weeks.flatMap((week, index) => weekDifference(week, after.weeks[index], movedBy));
 }
 
+interface MovedBy {
+  readonly days: number;
+  readonly missing: string | null;
+}
+
 function mustNotChange(
   words: Pick<PairRule, "id" | "because" | "statement">,
-  movedBy: (daysApart: number) => number,
+  movedBy: (before: AthleteCard, after: AthleteCard) => MovedBy,
 ): PairRule {
   return {
     ...words,
     kind: "must-not-change",
     blocks: true,
     run: comparing(["before", "after"], ({ before, after }, pair) => {
-      const [was, is] = [before.card.today, after.card.today];
-      const daysApart = was === undefined || is === undefined ? 0 : daysFrom(was, is);
-      const found = differencesBetween(before.plan, after.plan, movedBy(daysApart)).map(
-        (difference) => foundIn(pair, { ...difference, source: changedAnswer(pair.change) }),
+      const { days, missing } = movedBy(before.card, after.card);
+      if (missing !== null) return notMeasurable(missing);
+      const found = differencesBetween(before.plan, after.plan, days).map((difference) =>
+        foundIn(pair, { ...difference, source: changedAnswer(pair.change) }),
       );
       return judgedRelation(found, { compared: before.plan.weeks.length });
     }),
@@ -146,7 +152,7 @@ export const samePlan = mustNotChange(
     because: "Blocks: the answer says nothing about training, so the plan has no reason to differ.",
     statement: "Every ride keeps its day, its length and its steps.",
   },
-  () => 0,
+  () => ({ days: 0, missing: null }),
 );
 
 export const samePlanMoved = mustNotChange(
@@ -156,5 +162,54 @@ export const samePlanMoved = mustNotChange(
     statement:
       "When today, the start, the event and every dated limit move by whole weeks, every ride moves with them.",
   },
-  (daysApart) => daysApart,
+  ({ today: was }, { today: is }) =>
+    was === undefined || is === undefined
+      ? { days: 0, missing: "today's date" }
+      : { days: daysFrom(was, is), missing: null },
 );
+
+function contentsOf({ sessions }: PlanWeek): string[] {
+  return sessions.map(({ role, statedEffort, minutes, steps }) =>
+    [role, statedEffort, minutes, ...(steps?.map(stepText) ?? ["no steps"])].join(", "),
+  );
+}
+
+function ridesWithoutATwin(before: PlanWeek | undefined, after: PlanWeek): number {
+  const left = before === undefined ? [] : contentsOf(before);
+  const rides = contentsOf(after);
+  const lone = rides.filter((ride) => {
+    const index = left.indexOf(ride);
+    if (index !== -1) left.splice(index, 1);
+    return index === -1;
+  });
+  return Math.max(lone.length, left.length);
+}
+
+export const sameRidesOnShiftedDays: PairRule = {
+  id: "same-rides-on-shifted-days",
+  kind: "must-not-change",
+  blocks: false,
+  because:
+    "Measured: the gaps between the ride days stay the same, so the same rides fit, and the app never promised that it would plan them.",
+  statement: "When every ride day moves one day, each week keeps the same rides.",
+  run: comparing(["before", "after"], ({ before, after }, pair) => {
+    if ([before, after].some(({ card }) => card.rules.length > 0 || card.goal.kind === "event"))
+      return notApplicable("Limits and an event stay on their own days.");
+    const found = after.plan.weeks.flatMap((week, index) => {
+      const lone = ridesWithoutATwin(before.plan.weeks[index], week);
+      return lone === 0
+        ? []
+        : [
+            foundIn(pair, {
+              place: weekPlace(week),
+              problem: "the week has other rides, although only their days should move",
+              measured: lone,
+              expected: { atMost: 0 },
+              unit: "sessions",
+              source: changedAnswer(pair.change),
+            }),
+          ];
+    });
+    return judgedRelation(found, { compared: after.plan.weeks.length });
+  }),
+};

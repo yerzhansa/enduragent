@@ -3,7 +3,7 @@ import { DAYS_IN_A_WEEK } from "../civil-date.js";
 import { blockedBy, hardBlockedBy, minutesLimitOn } from "../day-limits.js";
 import { planDistance, SMOOTH_PARTS } from "../distance/plan-distance.js";
 import { effortOf } from "../intensity.js";
-import { notApplicable, notMeasurable, sessionPlace, WHOLE_PLAN } from "../outcome.js";
+import { amountText, notApplicable, notMeasurable, sessionPlace, WHOLE_PLAN } from "../outcome.js";
 import type { PlanSession, ScorecardPlan } from "../plan.js";
 import type { EvidenceSource, MeasureUnit } from "../result.js";
 import { datedSessionsOf, sessionsOf } from "../sessions.js";
@@ -19,6 +19,8 @@ import {
   HARD_SESSIONS,
   LONGEST_EFFORT,
   LONGEST_RIDE,
+  missingEffortIn,
+  missingFor,
   PLAN_WEEKS,
   RIDES_WITHOUT_A_DAY,
   RIDING_TIME,
@@ -37,14 +39,32 @@ import {
   type WhyNot,
 } from "./pair-rule.js";
 import { judgedRelation, type PairResult } from "./relation-result.js";
+import {
+  eventDayIsClosed,
+  noDayCloses,
+  noDayForAGroupRide,
+  noDayForAHardGroupRide,
+  noDayForALongerGroupRide,
+  noDayForATest,
+  noDayMayBeHard,
+  noWeekHoldsMoreHardDays,
+  startIsPromised,
+} from "./room-in-the-plan.js";
 
 const MEASURED =
   "Measured: how strongly a plan must react is a judgement, so a weak reaction does not block.";
 
 type Words = Pick<PairRule, "id" | "statement">;
 
+const isCounted = (unit: MeasureUnit) => unit !== "minutes" && unit !== "load";
+
+const measuredIn = (unit: MeasureUnit) =>
+  isCounted(unit)
+    ? `${MEASURED} A change of ${amountText(1, unit)} in the whole plan is enough to pass, so a planner that hardly reacts passes too.`
+    : MEASURED;
+
 function leastStep(unit: MeasureUnit, was: number, { relations }: Thresholds) {
-  if (unit !== "minutes" && unit !== "load") return 1;
+  if (isCounted(unit)) return 1;
   return Math.max(1, Math.ceil((was * relations.leastReaction.value) / 100));
 }
 
@@ -58,11 +78,13 @@ function mustMove(
     ...words,
     kind: "must-change",
     blocks: false,
-    because: MEASURED,
+    because: measuredIn(feature.unit),
     run: comparing([], (plans, pair, thresholds) => {
       const reason = whyNot(plans, thresholds);
       if (reason !== null) return notApplicable(reason);
       const { before, after } = plans;
+      const missing = missingFor(feature, [before.plan, after.plan], thresholds);
+      if (missing !== null) return notMeasurable(missing);
       const [was, is] = [before, after].map(({ plan }) =>
         wholePlan(feature, featureByWeek(feature, plan, after.card, thresholds)),
       );
@@ -85,15 +107,24 @@ function mustMove(
   };
 }
 
-function mostMinutesTheDaysHold({ rideDays, longestRideMinutes }: AthleteCard): number {
-  const days = rideDays.kind === "chosen" ? rideDays.weekdays.length : DAYS_IN_A_WEEK;
-  return days * longestRideMinutes;
-}
+const rideDaysAWeek = ({ rideDays }: AthleteCard) =>
+  rideDays.kind === "chosen" ? rideDays.weekdays.length : DAYS_IN_A_WEEK;
 
-const otherLimitsBind: WhyNot = ({ before, after }) => {
+const mostMinutesTheDaysHold = (card: AthleteCard, { promises }: Thresholds) =>
+  Math.min(rideDaysAWeek(card), promises.mostRidesPerWeek.value) * card.longestRideMinutes;
+
+const otherLimitsBind: WhyNot = ({ before, after }, thresholds) => {
   if (after.card.rules.length > 0) return "Other limits can hold the week back.";
-  return mostMinutesTheDaysHold(after.card) <= before.card.weeklyMinutesLimit
-    ? "The ride days and the longest ride already hold the week back."
+  return mostMinutesTheDaysHold(after.card, thresholds) <= before.card.weeklyMinutesLimit
+    ? "The ride days, the most rides a week and the longest ride already hold the week back."
+    : null;
+};
+
+const longRideIsCapped: WhyNot = ({ before, after }, { relations }) => {
+  if (after.card.rules.length > 0) return "Other limits can hold the ride back.";
+  const { longestRideMinutes, weeklyMinutesLimit } = before.card;
+  return 100 * longestRideMinutes >= relations.longRideUpTo.value * weeklyMinutesLimit
+    ? "The long ride already takes as much of the weekly hours as one ride should."
     : null;
 };
 
@@ -112,9 +143,10 @@ export const longerLongestRideIsUsed = mustMove(
   "rises",
   {
     id: "longer-longest-ride-is-used",
-    statement: "A longer longest ride gives a longer long ride.",
+    statement:
+      "A longer longest ride gives a longer long ride when the weekly hours leave room for it.",
   },
-  ({ after }) => (after.card.rules.length > 0 ? "Other limits can hold the ride back." : null),
+  longRideIsCapped,
 );
 
 export const moreRideDaysGiveMoreRiding = mustMove(
@@ -124,23 +156,35 @@ export const moreRideDaysGiveMoreRiding = mustMove(
     id: "more-ride-days-give-more-riding",
     statement: "One more ride day gives more riding time when the days hold the week back.",
   },
-  ({ before, after }) => {
+  ({ before, after }, thresholds) => {
     if (after.card.rules.length > 0) return "Other limits can hold the week back.";
-    return mostMinutesTheDaysHold(before.card) >= before.card.weeklyMinutesLimit
+    if (rideDaysAWeek(before.card) >= thresholds.promises.mostRidesPerWeek.value)
+      return "The athlete already has a day for each ride that a week may hold.";
+    return mostMinutesTheDaysHold(before.card, thresholds) >= before.card.weeklyMinutesLimit
       ? "The ride days already hold all weekly hours."
       : null;
   },
 );
 
-export const moreHardSessionsAreUsed = mustMove(HARD_SESSIONS, "rises", {
-  id: "more-hard-sessions-are-used",
-  statement: "A higher limit on hard sessions gives more hard sessions.",
-});
+export const moreHardSessionsAreUsed = mustMove(
+  HARD_SESSIONS,
+  "rises",
+  {
+    id: "more-hard-sessions-are-used",
+    statement: "A higher limit on hard sessions gives more hard sessions.",
+  },
+  noWeekHoldsMoreHardDays,
+);
 
-export const eventIsInThePlan = mustMove(EVENTS, "rises", {
-  id: "event-is-in-the-plan",
-  statement: "A plan for an event holds the event; a plan for a focus does not.",
-});
+export const eventIsInThePlan = mustMove(
+  EVENTS,
+  "rises",
+  {
+    id: "event-is-in-the-plan",
+    statement: "A plan for an event holds the event; a plan for a focus does not.",
+  },
+  eventDayIsClosed,
+);
 
 export const longerPlanHasMoreWeeks = mustMove(
   PLAN_WEEKS,
@@ -152,45 +196,80 @@ export const longerPlanHasMoreWeeks = mustMove(
   pastTheLongestEventPlan,
 );
 
-export const planStartsLater = mustMove(FIRST_DAY, "rises", {
-  id: "plan-starts-later",
-  statement: "A later start, or a later today, gives a plan that starts later.",
-});
+export const planStartsLater = mustMove(
+  FIRST_DAY,
+  "rises",
+  {
+    id: "plan-starts-later",
+    statement: "A later start, or a later today, gives a plan that starts later.",
+  },
+  startIsPromised,
+);
 
-export const climbingHasLongerEfforts = mustMove(LONGEST_EFFORT, "rises", {
-  id: "climbing-has-longer-efforts",
-  statement: "A focus on climbing gives longer hard efforts than a general plan.",
-});
+export const climbingHasLongerEfforts = mustMove(
+  LONGEST_EFFORT,
+  "rises",
+  {
+    id: "climbing-has-longer-efforts",
+    statement: "A focus on climbing gives longer hard efforts than a general plan.",
+  },
+  noDayMayBeHard,
+);
 
 export const flexibleRidesHaveNoDay = mustMove(RIDES_WITHOUT_A_DAY, "rises", {
   id: "flexible-rides-have-no-day",
   statement: "A flexible week leaves the day of the rides open.",
 });
 
-export const fitnessTestIsPlanned = mustMove(FITNESS_TESTS, "rises", {
-  id: "fitness-test-is-planned",
-  statement: "An athlete who asks for a fitness test first gets one.",
-});
+export const fitnessTestIsPlanned = mustMove(
+  FITNESS_TESTS,
+  "rises",
+  {
+    id: "fitness-test-is-planned",
+    statement: "An athlete who asks for a fitness test first gets one.",
+  },
+  noDayForATest,
+);
 
-export const longerGroupRideIsKept = mustMove(GROUP_RIDE_TIME, "rises", {
-  id: "longer-group-ride-is-kept",
-  statement: "A longer group ride takes more time in the plan.",
-});
+export const longerGroupRideIsKept = mustMove(
+  GROUP_RIDE_TIME,
+  "rises",
+  {
+    id: "longer-group-ride-is-kept",
+    statement: "A longer group ride takes more time in the plan.",
+  },
+  noDayForALongerGroupRide,
+);
 
-export const hardGroupRideIsHard = mustMove(HARD_GROUP_RIDES, "rises", {
-  id: "hard-group-ride-is-hard",
-  statement: "A group ride that the athlete calls hard is hard in the plan.",
-});
+export const hardGroupRideIsHard = mustMove(
+  HARD_GROUP_RIDES,
+  "rises",
+  {
+    id: "hard-group-ride-is-hard",
+    statement: "A group ride that the athlete calls hard is hard in the plan.",
+  },
+  noDayForAHardGroupRide,
+);
 
-export const groupRideFollowsItsDay = mustMove(GROUP_RIDES_ON_THEIR_DAY, "rises", {
-  id: "group-ride-follows-its-day",
-  statement: "A group ride that moves to another weekday moves in the plan too.",
-});
+export const groupRideFollowsItsDay = mustMove(
+  GROUP_RIDES_ON_THEIR_DAY,
+  "rises",
+  {
+    id: "group-ride-follows-its-day",
+    statement: "A group ride that moves to another weekday moves in the plan too.",
+  },
+  noDayForAGroupRide,
+);
 
-export const timeOffGivesLessRiding = mustMove(RIDING_TIME, "falls", {
-  id: "time-off-gives-less-riding",
-  statement: "Two weeks without training give less riding time.",
-});
+export const timeOffGivesLessRiding = mustMove(
+  RIDING_TIME,
+  "falls",
+  {
+    id: "time-off-gives-less-riding",
+    statement: "Two weeks without training give less riding time.",
+  },
+  noDayCloses,
+);
 
 function largestTrainingChange({ before, after }: ComparedPlans, thresholds: Thresholds): number {
   const distance = planDistance(before, after, thresholds);
@@ -271,13 +350,20 @@ export const levelChangesTraining = needsAnswer(
   () => undefined,
 );
 
+const DAY_OF_EACH_RIDE = "the day of each ride";
+const nothingMissing = () => null;
+
 interface ClosedDays {
   readonly closes: (card: AthleteCard, date: string) => EvidenceSource | null;
   readonly breaks: (session: PlanSession, card: AthleteCard, thresholds: Thresholds) => boolean;
+  readonly missingIn?: (plan: ScorecardPlan, thresholds: Thresholds) => string | null;
   readonly problem: string;
 }
 
-function closedDaysReact(words: Words, { closes, breaks, problem }: ClosedDays): PairRule {
+function closedDaysReact(
+  words: Words,
+  { closes, breaks, missingIn = nothingMissing, problem }: ClosedDays,
+): PairRule {
   return {
     ...words,
     kind: "must-change",
@@ -291,10 +377,13 @@ function closedDaysReact(words: Words, { closes, breaks, problem }: ClosedDays):
             session.role !== "event" &&
             breaks(session, after.card, thresholds),
         );
-      if (inTheWay(before.plan).length === 0)
+      const missing = missingIn(before.plan, thresholds) ?? missingIn(after.plan, thresholds);
+      if (inTheWay(before.plan).length === 0) {
+        if (missing !== null) return notMeasurable(missing);
         return sessionsOf(before.plan).some(({ session }) => session.date === null)
-          ? notMeasurable("the day of each ride")
+          ? notMeasurable(DAY_OF_EACH_RIDE)
           : notApplicable("No ride was in the way of the new limit.");
+      }
       const left = inTheWay(after.plan);
       const violations = left.map(({ week, session, date }) =>
         foundIn(pair, {
@@ -306,7 +395,12 @@ function closedDaysReact(words: Words, { closes, breaks, problem }: ClosedDays):
           source: closes(after.card, date) ?? changedAnswer(pair.change),
         }),
       );
-      return judgedRelation(violations, { compared: datedSessionsOf(after.plan).length });
+      const compared = datedSessionsOf(after.plan).length;
+      return judgedRelation(
+        violations,
+        { compared },
+        missing ?? (compared === 0 ? DAY_OF_EACH_RIDE : null),
+      );
     }),
   };
 }
@@ -331,6 +425,7 @@ export const hardRidesLeaveEasyDays = closedDaysReact(
   {
     closes: hardBlockedBy,
     breaks: (session, _card, thresholds) => effortOf(session, thresholds) === "hard",
+    missingIn: missingEffortIn,
     problem: "the hard ride stays on a day that must have none",
   },
 );

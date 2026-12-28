@@ -11,7 +11,7 @@ import { easyRide, TUESDAY, writtenPlan } from "../plans/written-plan.js";
 import { BUILD_INPUT_FILE, builderInputsIn, type BuilderInputs } from "./builder-inputs.js";
 import type { EditedPair } from "./input-edits.js";
 import { INPUT_SWEEPS, NOT_SWEPT } from "./input-sweeps.js";
-import { INPUT_TABLE, INPUTS_THE_BUILDER_LACKS } from "./input-table.js";
+import { INPUT_TABLE, INPUTS_THE_BUILDER_LACKS, RELATIONS_LEFT_OUT } from "./input-table.js";
 import { editsIn, pairOf, todaysPlanner } from "./pair-run.js";
 
 const listed = INPUT_TABLE.map(({ input }) => input);
@@ -68,6 +68,12 @@ describe("the table of the builder's inputs", () => {
     );
   });
 
+  it("gives a reason for each relation that it leaves out", () => {
+    const relations = RELATIONS_LEFT_OUT.map(({ relation }) => relation);
+    expect(new Set(relations).size).toBe(relations.length);
+    for (const { because } of RELATIONS_LEFT_OUT) expect(because).toMatch(/^[A-Z].+\.$/u);
+  });
+
   it("uses every rule for a builder input, for a missing input or in the sweeps", () => {
     const used = new Set([
       ...editsIn(INPUT_TABLE).flatMap(({ edit }) => edit.rules.map(({ id }) => id)),
@@ -81,12 +87,18 @@ describe("the table of the builder's inputs", () => {
 const MERGE_SEED = 20261228;
 const MERGE_ATHLETES = 60;
 const TIME_LIMIT_MS = 10_000;
-const ONE_SHORT_RIDE = writtenPlan("One short ride", [{ rides: [easyRide(TUESDAY, 5)] }]);
+const [SHORT_WEEK] = writtenPlan("One short ride", [{ rides: [easyRide(TUESDAY, 5)] }]).weeks;
 
 type WrongPlanner = (pair: PlanPair) => ScorecardPlan | null;
 
 const ignoresTheInput: WrongPlanner = ({ before }) => before.plan;
-const changesTooMuch: WrongPlanner = () => ONE_SHORT_RIDE;
+const changesTooMuch: WrongPlanner = ({ after: { plan } }) =>
+  plan === null
+    ? null
+    : {
+        ...plan,
+        weeks: plan.weeks.slice(0, 1).map((week) => ({ ...week, sessions: SHORT_WEEK.sessions })),
+      };
 
 const WRONG_PLANNER: Readonly<Record<PairRule["kind"], WrongPlanner>> = {
   "must-change": ignoresTheInput,

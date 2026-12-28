@@ -5,13 +5,14 @@ import { longestEffortOf } from "../distance/session-matching.js";
 import { effortOf, loadOf } from "../intensity.js";
 import type { PlanSession, PlanWeek, ScorecardPlan } from "../plan.js";
 import type { MeasureUnit } from "../result.js";
-import { minutesInWeek } from "../sessions.js";
+import { minutesInWeek, sessionsOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 
 export interface PlanFeature {
   readonly name: string;
   readonly unit: MeasureUnit;
   readonly over: "sum" | "most";
+  readonly readsEffort?: true;
   readonly inWeek: (week: PlanWeek, card: AthleteCard, thresholds: Thresholds) => number;
 }
 
@@ -36,6 +37,13 @@ export const TRAINING_LOAD: PlanFeature = {
   inWeek: (week, _card, thresholds) => loadInWeek(week, thresholds),
 };
 
+export const FIRST_WEEK_LOAD: PlanFeature = {
+  name: "training load of week 1",
+  unit: "load",
+  over: "sum",
+  inWeek: (week, _card, thresholds) => (week.number === 1 ? loadInWeek(week, thresholds) : 0),
+};
+
 export const LONGEST_RIDE: PlanFeature = {
   name: "longest ride",
   unit: "minutes",
@@ -48,6 +56,7 @@ export const HARD_SESSIONS: PlanFeature = {
   name: "number of hard sessions",
   unit: "sessions",
   over: "sum",
+  readsEffort: true,
   inWeek: (week, _card, thresholds) =>
     count(week, (session) => effortOf(session, thresholds) === "hard"),
 };
@@ -56,6 +65,7 @@ export const LONGEST_EFFORT: PlanFeature = {
   name: "longest hard effort",
   unit: "minutes",
   over: "most",
+  readsEffort: true,
   inWeek: (week, _card, thresholds) =>
     most(
       week.sessions
@@ -113,6 +123,7 @@ export const HARD_GROUP_RIDES: PlanFeature = {
   name: "number of hard group rides",
   unit: "sessions",
   over: "sum",
+  readsEffort: true,
   inWeek: (week, _card, thresholds) =>
     count(
       week,
@@ -131,6 +142,24 @@ export const GROUP_RIDES_ON_THEIR_DAY: PlanFeature = {
         role === "group-ride" && date !== null && groupRidesOn(card, weekdayOf(date)).length > 0,
     ),
 };
+
+export function missingEffortIn(plan: ScorecardPlan, thresholds: Thresholds): string | null {
+  const isUnknown = sessionsOf(plan).some(
+    ({ session }) => effortOf(session, thresholds) === "unknown",
+  );
+  return isUnknown ? "the effort of a ride that has no steps" : null;
+}
+
+export function missingFor(
+  { readsEffort }: PlanFeature,
+  plans: readonly ScorecardPlan[],
+  thresholds: Thresholds,
+): string | null {
+  if (readsEffort !== true) return null;
+  return (
+    plans.map((plan) => missingEffortIn(plan, thresholds)).find((each) => each !== null) ?? null
+  );
+}
 
 function toHundredths(value: number): number {
   return Math.round(value * 100) / 100;

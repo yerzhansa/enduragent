@@ -47,7 +47,6 @@ export {
 export {
   DISTANCE_PARTS,
   planDistance,
-  SMOOTH_PARTS,
   TRAINING_PARTS,
   type DistancePart,
   type PartDistance,
@@ -72,7 +71,6 @@ export {
   type PopulationRule,
   type PopulationViolation,
 } from "./population/population-rule.js";
-export { varietyRatio } from "./population/variety.js";
 export { sourceText, violationText, WHOLE_PLAN } from "./outcome.js";
 export { PLAN_CHECKS, scorePlan, type ScoredCheck } from "./scorecard.js";
 export {

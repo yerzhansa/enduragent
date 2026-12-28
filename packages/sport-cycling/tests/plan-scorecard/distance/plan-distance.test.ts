@@ -6,7 +6,7 @@ import {
   type PlanDistance,
   type TrainingPart,
 } from "../../../src/plan-scorecard/distance/plan-distance.js";
-import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
+import type { PlanStep, ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { sampleAthletes } from "../athletes/random-athletes.js";
 import {
@@ -265,5 +265,58 @@ describe("the content part", () => {
       writtenPlan("Event", [{ rides: [eventRide(SATURDAY, "Event", minutes)] }]);
     expect(apart(event(60), event(60))).toMatchObject(SAME_TRAINING);
     expect(apart(event(60), event(120))["session-content"]).toBeCloseTo(1 / 2, 10);
+  });
+});
+
+const ridesOf = (...rides: readonly (readonly PlanStep[])[]) =>
+  writtenPlan("Written rides", [
+    {
+      rides: rides.map((steps, index) => ({
+        ...easyRide(RIDE_DAYS[index], 0),
+        minutes: steps.reduce((sum, { minutes }) => sum + minutes, 0),
+        steps,
+      })),
+    },
+  ]);
+const RIDE_DAYS = [TUESDAY, THURSDAY] as const;
+
+describe("each term of a part counts on its own", () => {
+  it("the load, when the minutes and the zones are the same", () => {
+    const [light, firm] = [58, 74].map((percent) => ridesOf([effort(60, at(percent))]));
+    expect(apart(light, firm)["session-content"]).toBeCloseTo(1 - (58 / 74) ** 2, 10);
+  });
+
+  it("the zones, when the load is the same", () => {
+    const [short, long] = [ridesOf([effort(60, at(60))]), ridesOf([effort(86.4, at(50))])];
+    expect(apart(short, long)["load-shape"]).toBeCloseTo(0, 10);
+    expect(apart(short, long)["session-content"]).toBe(1);
+  });
+
+  it("the kinds of ride, when the time in each zone is the same", () => {
+    const easy = effort(55, at(65));
+    const oneHard = ridesOf([effort(50, at(65)), effort(10, at(90))], [effort(5, at(65)), easy]);
+    const noneHard = ridesOf([easy, effort(5, at(90))], [easy, effort(5, at(90))]);
+    expect(apart(oneHard, noneHard)["intensity-mix"]).toBe(0.5);
+  });
+
+  it("the time in each zone, when the kinds of ride are the same", () => {
+    const [spin, ride] = [50, 65].map((percent) => ridesOf([effort(60, at(percent))]));
+    expect(apart(spin, ride)["intensity-mix"]).toBe(1);
+  });
+});
+
+describe("the order of the rides inside a week", () => {
+  const oneLong = [effort(38, at(91)), effort(10, at(50))];
+  const twoShort = [effort(19, at(91)), effort(10, at(50)), effort(19, at(91))];
+  const [there, back] = [ridesOf(oneLong, twoShort), ridesOf(twoShort, oneLong)];
+
+  it("changes no training part when two rides have the same load", () => {
+    expect(apart(there, back)).toMatchObject(SAME_TRAINING);
+    expect(apart(withoutDates(there), withoutDates(back))).toMatchObject(SAME_TRAINING);
+  });
+
+  it("still shows in the calendar part, and another ride still shows in the content", () => {
+    expect(calendarOf(apart(there, back))).toBe(1);
+    expect(apart(there, ridesOf(oneLong, oneLong))["session-content"]).toBeGreaterThan(0);
   });
 });

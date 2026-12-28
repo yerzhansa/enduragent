@@ -22,11 +22,13 @@ import {
   timeOffGivesLessRiding,
   trainingChanges,
 } from "./must-change.js";
-import { samePlan, samePlanMoved } from "./must-not-change.js";
+import { samePlan, samePlanMoved, sameRidesOnShiftedDays } from "./must-not-change.js";
 import {
+  firstWeekLoadNeverFalls,
   hardSessionsNeverFall,
   longerPlanKeepsItsLoad,
   longestRideNeverFalls,
+  moreHoursKeepTheLongRide,
   planNeverGetsShorter,
   regularRiderKeepsTheLoad,
   ridingTimeNeverFalls,
@@ -38,6 +40,7 @@ import { smallStepSmallChange } from "./stability.js";
 export const PAIR_RULES: readonly PairRule[] = [
   samePlan,
   samePlanMoved,
+  sameRidesOnShiftedDays,
   ridingTimeNeverFalls,
   trainingLoadNeverFalls,
   longestRideNeverFalls,
@@ -45,6 +48,8 @@ export const PAIR_RULES: readonly PairRule[] = [
   planNeverGetsShorter,
   longerPlanKeepsItsLoad,
   regularRiderKeepsTheLoad,
+  moreHoursKeepTheLongRide,
+  firstWeekLoadNeverFalls,
   shortDayLimitCapsEveryRide,
   noHardDaysGiveNoHardRides,
   moreHoursGiveMoreRiding,

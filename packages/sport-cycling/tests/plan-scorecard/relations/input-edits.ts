@@ -1,6 +1,11 @@
 import type { CreationBuildInput, CreationFocus } from "../../../src/creation-build-input.js";
 import type { CreationLimitRule } from "../../../src/creation-limits.js";
-import { dateAfter, weekdayName, weekdayOf } from "../../../src/plan-scorecard/civil-date.js";
+import {
+  dateAfter,
+  DAYS_IN_A_WEEK,
+  weekdayName,
+  weekdayOf,
+} from "../../../src/plan-scorecard/civil-date.js";
 import type { Weekday } from "../../../src/plan-scorecard/plan.js";
 
 export type Input = CreationBuildInput;
@@ -103,6 +108,22 @@ export const oneMoreRideDay = weekdaysTo((days) => {
   const added = ALL_WEEKDAYS.find((day) => !days.includes(day));
   return added === undefined ? null : [...days, added];
 });
+
+export const rideDaysADayLater: Edit = (input) => {
+  const { goal, week } = input;
+  if (goal.kind === "event" || week.mode !== "fixed") return null;
+  const start = startOf(input);
+  const lastOfTheWeek = weekdayOf(dateAfter(start, DAYS_IN_A_WEEK - 1));
+  if (week.usableWeekdays.includes(lastOfTheWeek)) return null;
+  const before: Input = { ...withOverrides(input, { start }), limits: { rules: [] } };
+  const days = week.usableWeekdays.map(nextWeekday);
+  return {
+    before,
+    after: withWeek(before, { usableWeekdays: days }),
+    from: week.usableWeekdays.map(dayName).join(", "),
+    to: days.map(dayName).join(", "),
+  };
+};
 
 export function baselineFrom(from: Input["week"]["baseline"], to: Input["week"]["baseline"]): Edit {
   return (input) => ({
@@ -272,18 +293,20 @@ export const limitThatNeverBinds = ruleAdded((input) => ({
   minutes: input.week.longestWorkoutHours * 60,
 }));
 
-export const limitOnADayWithoutRides: Edit = (input) => {
-  const { week, limits, goal } = input;
-  if (week.mode !== "fixed") return null;
-  const taken: readonly number[] = [
-    ...week.usableWeekdays,
-    ...limits.rules.flatMap((rule) => (rule.kind === "fixed-ride" ? [rule.day] : [])),
-    ...(goal.kind === "event" ? [weekdayOf(goal.date)] : []),
-  ];
-  const day = ALL_WEEKDAYS.find((each) => !taken.includes(each));
-  if (day === undefined) return null;
-  return ruleAdded(() => ({ kind: "weekday-duration", day, minutes: 20 }))(input);
-};
+export const onADayWithoutRides =
+  (ruleFor: (day: Weekday) => CreationLimitRule): Edit =>
+  (input) => {
+    const { week, limits, goal } = input;
+    if (week.mode !== "fixed") return null;
+    const taken: readonly number[] = [
+      ...week.usableWeekdays,
+      ...limits.rules.flatMap((rule) => (rule.kind === "fixed-ride" ? [rule.day] : [])),
+      ...(goal.kind === "event" ? [weekdayOf(goal.date)] : []),
+    ];
+    const day = ALL_WEEKDAYS.find((each) => !taken.includes(each));
+    if (day === undefined) return null;
+    return ruleAdded(() => ruleFor(day))(input);
+  };
 
 export const onARideDay =
   (rule: (day: Weekday, otherDay: Weekday) => CreationLimitRule) => (input: Input) =>

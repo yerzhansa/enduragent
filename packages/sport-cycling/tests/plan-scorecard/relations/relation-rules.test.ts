@@ -8,65 +8,61 @@ import {
 import { PAIR_RULES } from "../../../src/plan-scorecard/relations/index.js";
 import {
   blockedDaysBecomeFree,
+  climbingHasLongerEfforts,
+  hardGroupRideIsHard,
+  hardRidesLeaveEasyDays,
+  longerPlanHasMoreWeeks,
   longRidesLeaveShortDays,
+  moreHardSessionsAreUsed,
   moreHoursGiveMoreRiding,
   moreRideDaysGiveMoreRiding,
+  planStartsLater,
   timeOffGivesLessRiding,
   trainingChanges,
 } from "../../../src/plan-scorecard/relations/must-change.js";
-import { samePlan, samePlanMoved } from "../../../src/plan-scorecard/relations/must-not-change.js";
 import {
+  samePlan,
+  samePlanMoved,
+  sameRidesOnShiftedDays,
+} from "../../../src/plan-scorecard/relations/must-not-change.js";
+import {
+  firstWeekLoadNeverFalls,
   hardSessionsNeverFall,
   longerPlanKeepsItsLoad,
+  longestRideNeverFalls,
+  moreHoursKeepTheLongRide,
   planNeverGetsShorter,
   ridingTimeNeverFalls,
+  trainingLoadNeverFalls,
 } from "../../../src/plan-scorecard/relations/never-less.js";
-import type { PairRule } from "../../../src/plan-scorecard/relations/pair-rule.js";
-import {
-  pairViolationText,
-  type PairResult,
-} from "../../../src/plan-scorecard/relations/relation-result.js";
-import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import {
   rideAdded,
   rideChanged,
-  SOUND_ATHLETE,
   SOUND_PLAN,
   startedLater,
   weekChanged,
   withoutDates,
   withoutRides,
 } from "../plans/sound-plan.js";
-import { at, SATURDAY, SUNDAY, THURSDAY, TUESDAY } from "../plans/written-plan.js";
-
-interface Answers {
-  readonly before?: Partial<AthleteCard>;
-  readonly after?: Partial<AthleteCard>;
-}
-
-function judge(
-  rule: PairRule,
-  before: ScorecardPlan | null,
-  after: ScorecardPlan | null,
-  answers: Answers = {},
-): PairResult {
-  return rule.run(
-    {
-      athlete: "Athlete 1",
-      change: { input: "weekly hours", from: "6 hours", to: "7 hours" },
-      before: { card: { ...SOUND_ATHLETE, ...answers.before }, plan: before },
-      after: { card: { ...SOUND_ATHLETE, ...answers.after }, plan: after },
-    },
-    PROVISIONAL_THRESHOLDS,
-  );
-}
-
-const textsOf = (outcome: PairResult): string[] =>
-  outcome.result === "fail" ? outcome.violations.map(pairViolationText) : [outcome.result];
+import {
+  at,
+  easyRide,
+  SATURDAY,
+  SUNDAY,
+  THURSDAY,
+  TUESDAY,
+  writtenPlan,
+} from "../plans/written-plan.js";
+import { judge, textsOf, type Answers } from "./judge-pair.js";
 
 const SHORTER = weekChanged(SOUND_PLAN, 2, ({ sessions }) => ({ sessions: sessions.slice(1) }));
 const THREE_WEEKS: ScorecardPlan = { ...SOUND_PLAN, weeks: SOUND_PLAN.weeks.slice(0, 3) };
 const NO_WEEKS: ScorecardPlan = { ...SOUND_PLAN, weeks: [] };
+const GROUP_RIDE_PLAN = rideChanged(SOUND_PLAN, 1, SUNDAY, {
+  role: "group-ride",
+  steps: null,
+  statedEffort: "easy",
+});
 const everyDay = { from: null, to: null } as const;
 
 describe("every pair rule", () => {
@@ -137,10 +133,35 @@ describe("the rules that never allow less", () => {
       expect(judge(rule, SOUND_PLAN, NO_WEEKS, eventOn("1999-06-20")).result).toBe("fail");
     }
   });
+
+  it.each([
+    ridingTimeNeverFalls,
+    trainingLoadNeverFalls,
+    longestRideNeverFalls,
+    hardSessionsNeverFall,
+    moreHoursKeepTheLongRide,
+    firstWeekLoadNeverFalls,
+  ])("compare only plans that start on the same day: $id", (rule) => {
+    const oneRide = writtenPlan("One ride", [{ rides: [easyRide(TUESDAY, 5)] }]);
+    expect(judge(rule, SOUND_PLAN, oneRide).result).toBe("fail");
+    expect(judge(rule, SOUND_PLAN, startedLater(oneRide, 7)).result).toBe("not-applicable");
+  });
+
+  it("still hold a plan to its length when it starts on another day", () => {
+    const shorter = startedLater(THREE_WEEKS, 7);
+    expect(judge(planNeverGetsShorter, SOUND_PLAN, shorter).result).toBe("fail");
+  });
+
+  it("look at week 1 alone for the load of week 1", () => {
+    const later = rideChanged(SOUND_PLAN, 2, SUNDAY, { steps: [{ minutes: 120, target: at(50) }] });
+    const first = rideChanged(SOUND_PLAN, 1, SUNDAY, { steps: [{ minutes: 120, target: at(50) }] });
+    expect(judge(firstWeekLoadNeverFalls, SOUND_PLAN, later).result).toBe("pass");
+    expect(judge(firstWeekLoadNeverFalls, SOUND_PLAN, first).result).toBe("fail");
+  });
 });
 
 describe("the rules that allow no change", () => {
-  it.each<[string, ScorecardPlan, string]>([
+  it.each<[string, ScorecardPlan, string, ScorecardPlan?]>([
     ["a missing week", THREE_WEEKS, "the plan has another length"],
     ["another start", startedLater(SOUND_PLAN, 7), "the plan starts on another day than expected"],
     ["a missing ride", SHORTER, "the week has another number of rides"],
@@ -173,18 +194,23 @@ describe("the rules that allow no change", () => {
       "the ride has other steps or targets",
     ],
     [
+      "another effort of a ride without steps",
+      rideChanged(GROUP_RIDE_PLAN, 1, SUNDAY, { statedEffort: "hard" }),
+      "the ride is of another kind",
+      GROUP_RIDE_PLAN,
+    ],
+    [
       "another role",
       rideChanged(SOUND_PLAN, 1, SUNDAY, { role: "group-ride" }),
       "the ride is of another kind",
     ],
-  ])("find %s", (_name, after, problem) => {
-    expect(textsOf(judge(samePlan, SOUND_PLAN, after))[0]).toContain(problem);
+  ])("find %s", (_name, after, problem, before = SOUND_PLAN) => {
+    expect(textsOf(judge(samePlan, before, after))[0]).toContain(problem);
   });
 
   it("do not look at names", () => {
     const renamed = rideChanged(SOUND_PLAN, 1, SUNDAY, { name: "Sunday spin", id: "other" });
     expect(judge(samePlan, SOUND_PLAN, { ...renamed, title: "Other" }).result).toBe("pass");
-    expect(judge(samePlan, NO_WEEKS, NO_WEEKS).result).toBe("pass");
   });
 
   it("expect the rides to move exactly as far as today did", () => {
@@ -196,6 +222,114 @@ describe("the rules that allow no change", () => {
     expect(textsOf(judge(samePlanMoved, SOUND_PLAN, lateRide, dates))).toEqual([
       expect.stringContaining("the ride is on another day; measured -1 days"),
     ]);
+  });
+});
+
+describe("the rule for shifted ride days", () => {
+  const oneDayLater = (plan: ScorecardPlan) =>
+    ({
+      ...plan,
+      weeks: plan.weeks.map((week, index) => ({
+        ...week,
+        sessions: startedLater(plan, 1).weeks[index].sessions,
+      })),
+    }) satisfies ScorecardPlan;
+
+  it("passes when only the days of the rides move, in any order", () => {
+    const moved = oneDayLater(SOUND_PLAN);
+    const turned = weekChanged(moved, 1, ({ sessions }) => ({ sessions: [...sessions].reverse() }));
+    expect(judge(sameRidesOnShiftedDays, SOUND_PLAN, turned).result).toBe("pass");
+  });
+
+  it("names each week with another ride, one ride less or one ride more", () => {
+    const longer = rideChanged(SOUND_PLAN, 1, SUNDAY, { minutes: 125 });
+    for (const [before, after] of [
+      [SOUND_PLAN, longer],
+      [SOUND_PLAN, SHORTER],
+      [SHORTER, SOUND_PLAN],
+    ])
+      expect(textsOf(judge(sameRidesOnShiftedDays, before, after))).toEqual([
+        expect.stringContaining(
+          "the week has other rides, although only their days should move; measured 1 session",
+        ),
+      ]);
+  });
+
+  it("does not judge athletes whose limits or event stay on their days", () => {
+    const limited: Answers = { after: { rules: [{ kind: "weekday-blocked", weekday: 1 }] } };
+    const event: Answers = { before: { goal: { kind: "event", date: "1999-01-31" } } };
+    for (const answers of [limited, event])
+      expect(judge(sameRidesOnShiftedDays, SOUND_PLAN, SHORTER, answers).result).toBe(
+        "not-applicable",
+      );
+  });
+});
+
+describe("a missing input or an empty comparison never passes", () => {
+  const EFFORT = "the effort of a ride that has no steps";
+  const noStep = rideChanged(SOUND_PLAN, 1, SUNDAY, { steps: null });
+  const noKnownHard = [1, 2, 3].reduce(
+    (plan, week) => rideChanged(plan, week, TUESDAY, { steps: null }),
+    SOUND_PLAN,
+  );
+  const noHard: Answers = { after: { rules: [{ kind: "dates-without-hard", ...everyDay }] } };
+  const noHardUntil: Answers = {
+    after: { rules: [{ kind: "dates-without-hard", from: null, to: "1999-01-20" }] },
+  };
+  const hardGroupRide: Answers = {
+    after: { rules: [{ kind: "group-ride", weekday: TUESDAY, minutes: 60, effort: "hard" }] },
+  };
+  const twoHard: Answers = { after: { maxHardSessionsPerWeek: 2 } };
+
+  it.each(PAIR_RULES)("when neither plan has a ride: $id", (rule) => {
+    for (const plan of [NO_WEEKS, withoutRides(SOUND_PLAN)])
+      expect(judge(rule, plan, plan)).toEqual({
+        result: "not-measurable",
+        missing: "a ride in one of the two plans",
+      });
+  });
+
+  it.each([
+    [hardSessionsNeverFall, {}],
+    [moreHardSessionsAreUsed, twoHard],
+    [climbingHasLongerEfforts, {}],
+    [hardGroupRideIsHard, hardGroupRide],
+  ] as const)("when the effort of a ride is not known: $0.id", (rule, answers) => {
+    for (const [before, after] of [
+      [noStep, SOUND_PLAN],
+      [SOUND_PLAN, noStep],
+    ])
+      expect(judge(rule, before, after, answers)).toEqual({
+        result: "not-measurable",
+        missing: EFFORT,
+      });
+  });
+
+  it.each([
+    [noHardDaysGiveNoHardRides, noHard],
+    [hardRidesLeaveEasyDays, noHardUntil],
+  ] as const)("but a known hard ride still fails: $0.id", (rule, answers) => {
+    const missing = { result: "not-measurable", missing: EFFORT };
+    expect(judge(rule, SOUND_PLAN, noKnownHard, answers)).toEqual(missing);
+    expect(judge(rule, noKnownHard, SOUND_PLAN, answers)).toEqual(missing);
+    expect(judge(rule, SOUND_PLAN, noStep, answers).result).toBe("fail");
+  });
+
+  it("when a plan on moved dates has no today, which only that rule needs", () => {
+    expect(judge(samePlanMoved, SOUND_PLAN, SOUND_PLAN)).toEqual({
+      result: "not-measurable",
+      missing: "today's date",
+    });
+    expect(judge(samePlan, SOUND_PLAN, SOUND_PLAN).result).toBe("pass");
+  });
+
+  it("when no ride of the new plan has a day", () => {
+    const blocked: Answers = { after: { rules: [{ kind: "weekday-blocked", weekday: THURSDAY }] } };
+    for (const after of [withoutDates(SOUND_PLAN), withoutRides(SOUND_PLAN)])
+      expect(judge(blockedDaysBecomeFree, SOUND_PLAN, after, blocked)).toEqual({
+        result: "not-measurable",
+        missing: "the day of each ride",
+      });
   });
 });
 
@@ -219,15 +353,32 @@ describe("the rules for extreme answers", () => {
       judge(shortDayLimitCapsEveryRide, SOUND_PLAN, SOUND_PLAN),
       judge(shortDayLimitCapsEveryRide, withoutRides(SOUND_PLAN), SOUND_PLAN, shortDays),
       judge(shortDayLimitCapsEveryRide, SOUND_PLAN, withoutRides(SOUND_PLAN), shortDays),
-      judge(noHardDaysGiveNoHardRides, SOUND_PLAN, SOUND_PLAN, {
-        after: { rules: [{ kind: "dates-without-hard", from: null, to: "1999-01-10" }] },
-      }),
+      ...[
+        { from: null, to: "1999-01-10" },
+        { from: "1999-01-10", to: null },
+      ].flatMap((dates) => [
+        judge(noHardDaysGiveNoHardRides, SOUND_PLAN, SOUND_PLAN, {
+          after: { rules: [{ kind: "dates-without-hard", ...dates }] },
+        }),
+        judge(shortDayLimitCapsEveryRide, SOUND_PLAN, SOUND_PLAN, {
+          after: { rules: [{ kind: "dates-minutes", minutes: 60, ...dates }] },
+        }),
+      ]),
     ];
     expect(results.map(({ result }) => result)).toEqual(results.map(() => "not-applicable"));
   });
 });
 
 describe("the rules that ask for a reaction", () => {
+  it.each([
+    [moreHardSessionsAreUsed, "A change of 1 session in the whole plan is enough to pass"],
+    [planStartsLater, "A change of 1 day in the whole plan is enough to pass"],
+    [longerPlanHasMoreWeeks, "A change of 1 week in the whole plan is enough to pass"],
+  ] as const)("say how small a reaction may be: $0.id", ({ because }, limit) => {
+    expect(because).toContain(limit);
+    expect(moreHoursGiveMoreRiding.because).not.toContain("enough to pass");
+  });
+
   const roomy: Answers = { before: { weeklyMinutesLimit: 300 } };
 
   it("want at least five percent", () => {
@@ -254,7 +405,11 @@ describe("the rules that ask for a reaction", () => {
 
   it("do not ask for less riding than none", () => {
     const empty = withoutRides(SOUND_PLAN);
-    expect(judge(timeOffGivesLessRiding, empty, empty).result).toBe("not-applicable");
+    const closed: Answers = {
+      after: { rules: [{ kind: "dates-blocked", from: "1999-01-04", to: "1999-01-05" }] },
+    };
+    expect(judge(timeOffGivesLessRiding, empty, SOUND_PLAN, closed).result).toBe("not-applicable");
+    expect(judge(timeOffGivesLessRiding, SOUND_PLAN, SOUND_PLAN, closed).result).toBe("fail");
   });
 
   it("name the ride that stays on a closed day", () => {

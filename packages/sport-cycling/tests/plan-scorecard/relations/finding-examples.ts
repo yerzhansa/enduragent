@@ -24,22 +24,6 @@ const athleteOn = (
 });
 
 export const FINDING_EXAMPLES: Readonly<Record<string, FindingExample>> = {
-  "plan-starts-in-another-week": {
-    input: "week[fixed].usableWeekdays",
-    edit: "one more day",
-    athlete: athleteOn(
-      "2003-07-03",
-      { kind: "focus", focus: "climbing", weeks: 4 },
-      {
-        mode: "fixed",
-        weeklyHoursLimit: 3,
-        longestWorkoutHours: 1,
-        usableWeekdays: [7, 4],
-        baseline: "occasional",
-      },
-      { limits: { rules: [{ kind: "no-training", start: "2003-07-10", end: "2003-07-20" }] } },
-    ),
-  },
   "ride-becomes-a-long-ride": {
     input: "week.weeklyHoursLimit",
     edit: "twice the hours",
