@@ -116,8 +116,14 @@ function input(
   };
 }
 
-export const WHAT_STILL_HIDES =
-  "A random run cannot tell a new fault from a known finding when a known cause also fits the week. It can miss such a fault until about 3 in 100 plans get worse in a run of 2,000 athletes, or 2 in 100 in a run of 8,000. A plan that already has the finding does not count again. The merge list catches the fault only when one of its own athletes meets it, so a fault in fewer than about 1 in 1,000 plans can pass both.";
+export const WHAT_STILL_HIDES = [
+  "A random run cannot tell a new fault from a known finding when a known cause also fits the week, or a wrong refusal of a plan from a right one. It sees such a fault only above a limit. On average it misses the fault until this many plans newly fail or go missing:",
+  "  2,000 athletes: 3.0 in 100 for one finding, 5.2 over the two largest, 10.5 at most, over all 14; 0.7 for lost plans",
+  "  8,000 athletes: 1.5 in 100 for one finding, 2.6 over the two largest, 4.9 at most, over all 14; 0.3 for lost plans",
+  "Chance moves this. In 1 run of 100, one finding hides up to 4.7 in 100 at 2,000 athletes and 2.3 at 8,000, and lost plans up to 1.3 and 0.5.",
+  "In a run of any size, the 12 in 100 plans that already have a finding can get worse by the same finding without being counted. A promise that becomes undecided never turns such a run red; the merge tests limit that for seven checks.",
+  "The merge list has no limit, but one of its own athletes must meet the fault. It misses a fault in 1 of 1,000 athletes about 1 time in 7, and in 1 of 430 about 1 time in 100.",
+].join("\n");
 
 export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
   {
@@ -461,6 +467,47 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       },
       limits: { rules: [{ kind: "fixed-ride", day: 3, minutes: 90, effort: "hard" }] },
       overrides: { ftp: { kind: "test-first" }, maxHardSessionsPerWeek: 1 },
+    }),
+  },
+];
+
+export const NO_PLAN_FINDINGS: readonly Pick<PromiseFinding, "id" | "reason" | "example">[] = [
+  {
+    id: "no-plan-although-a-group-ride-has-a-day",
+    reason:
+      "The planner looks for the first day to ride only among the chosen ride days. When all of them are blocked it says that nothing fits, although it puts group rides and the event on other days too. With the same days limited to 1 minute the athlete does get a plan, group rides included.",
+    example: input({
+      goal: { kind: "focus", focus: "general", weeks: 8 },
+      week: {
+        mode: "fixed",
+        weeklyHoursLimit: 6,
+        longestWorkoutHours: 2,
+        usableWeekdays: [2],
+        baseline: "regular",
+      },
+      limits: {
+        rules: [
+          { kind: "weekday-unavailable", day: 2 },
+          { kind: "fixed-ride", day: 6, minutes: 90, effort: "easy" },
+        ],
+      },
+    }),
+  },
+  {
+    id: "no-plan-because-of-a-day-off-after-the-event",
+    reason:
+      "The same search does not stop at the event. A day off after the event moves the start past the event, and the planner asks for a later event date. Without that day off the athlete gets a plan with the event in it.",
+    example: input({
+      goal: { kind: "event", name: "Synthetic Gran Fondo", date: "1999-01-09" },
+      week: {
+        mode: "fixed",
+        weeklyHoursLimit: 6,
+        longestWorkoutHours: 2,
+        usableWeekdays: [2],
+        baseline: "regular",
+      },
+      limits: { rules: [{ kind: "time-off", start: "1999-01-12", end: "1999-01-12" }] },
+      overrides: { start: "1999-01-06" },
     }),
   },
 ];

@@ -10,7 +10,7 @@ import { parse as parseYaml } from "yaml";
 export interface ApplicationCaptureEnvironment {
   readonly platform: string;
   readonly architecture: string;
-  readonly darwinRelease: string;
+  readonly osRelease: string;
 }
 
 export const applicationScenarios = [
@@ -230,7 +230,7 @@ export async function collectApplicationBuildIdentity(): Promise<ApplicationBuil
   const uiPackage = await packageJson(resolve(uiRoot, "package.json"));
   return {
     schemaVersion: 1,
-    environment: { platform: platform(), architecture: arch(), darwinRelease: release() },
+    environment: { platform: platform(), architecture: arch(), osRelease: release() },
     applicationSource: fileSet(applicationSource),
     verificationSource: fileSet(verificationSource),
     applicationBuild: {

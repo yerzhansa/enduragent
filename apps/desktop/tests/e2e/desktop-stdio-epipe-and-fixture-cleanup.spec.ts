@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
-import { connectCdp, reservePort } from "../../scripts/support/desktop-cdp.js";
+import { connectCdp, reservePort, waitForPage } from "../../scripts/support/desktop-cdp.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { processAlive } from "../helpers/desktop-fixture.js";
 import { guardedEnvironment } from "../helpers/network-guard.js";
@@ -95,6 +95,7 @@ test.describe("desktop main stdio resilience and fixture process cleanup", () =>
     let mainCdp: Awaited<ReturnType<typeof connectCdp>> | undefined;
     try {
       const wsUrl = await waitForMainDebuggerUrl(inspectPort, 25_000);
+      await waitForPage(cdpPort, { timeoutMs: 25_000 });
       mainCdp = await connectCdp(wsUrl, () => {});
       await mainCdp.call("Runtime.enable");
       await mainCdp.call("Runtime.evaluate", {
@@ -114,22 +115,30 @@ test.describe("desktop main stdio resilience and fixture process cleanup", () =>
       await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
 
       await mainCdp.call("Runtime.evaluate", {
-        expression: `(() => {
+        awaitPromise: true,
+        expression: `(async () => {
+          const settle = () => new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
           console.error("Error occurred in handler for 'desktop:test': Error: simulated rejection");
+          await settle();
           console.log("stdout write after pipe closed");
+          await settle();
           process.stderr.write("direct stderr write after pipe closed\\n");
+          await settle();
           process.stdout.write("direct stdout write after pipe closed\\n");
+          await settle();
         })()`,
       });
-      await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
 
       const captured = await mainCdp.call("Runtime.evaluate", {
         expression: `JSON.stringify(globalThis.__capturedUncaught)`,
         returnByValue: true,
       });
-      const uncaught = JSON.parse(
-        String((captured.result as { readonly value?: unknown } | undefined)?.value ?? "[]"),
-      ) as readonly { readonly code: string | null; readonly message: string }[];
+      const report = (captured.result as { readonly value?: unknown } | undefined)?.value;
+      expect(typeof report, "the main process should report what it caught").toBe("string");
+      const uncaught = JSON.parse(String(report)) as readonly {
+        readonly code: string | null;
+        readonly message: string;
+      }[];
 
       expect(
         uncaught,

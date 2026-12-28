@@ -8,7 +8,9 @@ import {
   detectTestScope,
   isEpicSubPullRequest,
   isPullRequestMergeRef,
+  requiresMac,
   requiresNative,
+  scopeOutput,
 } from "./desktop-scope";
 
 const temporaryRepositories: string[] = [];
@@ -432,7 +434,7 @@ describe("native desktop CI scope", () => {
     ).toBe(true);
   });
 
-  it("writes the native and tests outputs with Node's built-in TypeScript support", () => {
+  it("writes the native, mac and tests outputs with Node's built-in TypeScript support", () => {
     const root = fixture();
     const output = join(root, "github-output");
     const script = resolve(import.meta.dirname, "desktop-scope.ts");
@@ -440,7 +442,7 @@ describe("native desktop CI scope", () => {
       encoding: "utf8",
       env: { PATH: process.env.PATH, BASE_SHA: "", GITHUB_OUTPUT: output },
     });
-    expect(stdout).toBe("native=true\ntests=true\n");
+    expect(stdout).toBe("native=true\nmac=true\ntests=true\n");
     expect(readFileSync(output, "utf8")).toBe(stdout);
 
     const epicOutput = join(root, "github-output-epic");
@@ -454,7 +456,130 @@ describe("native desktop CI scope", () => {
         GITHUB_OUTPUT: epicOutput,
       },
     });
-    expect(epicStdout).toBe("native=false\ntests=true\n");
+    expect(epicStdout).toBe("native=false\nmac=false\ntests=true\n");
     expect(readFileSync(epicOutput, "utf8")).toBe(epicStdout);
+  });
+});
+
+describe("Mac desktop CI scope", () => {
+  it.each([
+    "apps/desktop/src/main/index.ts",
+    "apps/desktop/src/self-test/runner.ts",
+    "apps/desktop/src/utility/daemon.ts",
+    "apps/desktop/native/keychain-binding/keychain-binding.mm",
+    "apps/desktop/resources/app-icon.png",
+    "apps/desktop/smoke/security-smoke-environment.mjs",
+    "apps/desktop/build/entitlements.mac.plist",
+    "apps/desktop/scripts/verify-package-layout.mjs",
+    "apps/desktop/scripts/support/packaged-telegram/process-safety.ts",
+    "apps/desktop/scripts/windows-development-package-plan.mjs",
+    "apps/desktop/scripts/a-new-script.mjs",
+    "apps/desktop/electron-builder.yml",
+    "apps/desktop/electron.vite.config.ts",
+    "apps/desktop/electron.telegram-acceptance.vite.config.ts",
+    "apps/desktop/package.json",
+    "apps/desktop/playwright.e2e.config.ts",
+    "apps/desktop/tests/e2e/free-coach-key-not-saved.spec.ts",
+    "apps/desktop-renderer/src/activity-review/planned-done.ts",
+    "apps/desktop-renderer/src/ui/activity-review/PlannedDone.tsx",
+    "apps/desktop-renderer/src/ui/activity-review/planned-done-text.ts",
+    "pnpm-workspace.yaml",
+    "packages/core/src/secrets/index.ts",
+    "packages/core/tests/secrets/backends/keychain.test.ts",
+    ".github/workflows/ci.yml",
+    "tools/ui-verification/desktop-scope.ts",
+  ])("needs a Mac for %s", (path) => {
+    expect(requiresMac(path)).toBe(true);
+    expect(requiresNative(path)).toBe(true);
+  });
+
+  it.each([
+    "apps/desktop-renderer/src/view.ts",
+    "apps/desktop-renderer/src/ui/activity-review/RideChart.tsx",
+    "apps/desktop/src/preload/index.ts",
+    "apps/desktop/tests/e2e/calendar-page.spec.ts",
+    "apps/desktop/tests/helpers/desktop-fixture.ts",
+    "apps/desktop/build/appx/StoreLogo.png",
+    "apps/desktop/scripts/synthetic-athlete/cli.ts",
+    "apps/desktop/scripts/generate-windows-icons.mjs",
+    "apps/desktop/scripts/make-test-signing-cert.ps1",
+    "apps/desktop/scripts/verify-windows-packaged-self-test.mjs",
+    "apps/desktop/scripts/windows-store-package-plan.mjs",
+    "packages/core/src/agent.ts",
+    "packages/core/package.json",
+    "package.json",
+    "pnpm-lock.yaml",
+    ".github/workflows/desktop-release.yml",
+    "README.md",
+  ])("needs no Mac for %s", (path) => expect(requiresMac(path)).toBe(false));
+
+  it("treats every tracked Mac path as a native path", () => {
+    const repository = resolve(import.meta.dirname, "../..");
+    const macPaths = execFileSync("git", ["ls-files", "-z"], {
+      cwd: repository,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    })
+      .split("\0")
+      .filter(requiresMac);
+    expect(macPaths.length).toBeGreaterThan(0);
+    expect(macPaths.filter((path) => !requiresNative(path))).toEqual([]);
+  });
+
+  const mainPullRequest = { GITHUB_EVENT_NAME: "pull_request", BASE_REF: "main" };
+  const epicPullRequest = { GITHUB_EVENT_NAME: "pull_request", BASE_REF: "epic/chat" };
+  const dispatch = { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/fix/a" };
+  const mainDispatch = { ...dispatch, GITHUB_REF: "refs/heads/main" };
+  const releaseDispatch = { ...dispatch, GITHUB_REF: "refs/heads/changeset-release/main" };
+  const macPath = "apps/desktop/src/main/index.ts";
+  const rendererPath = "apps/desktop-renderer/src/view.ts";
+  it.each([
+    [
+      "the release pull request",
+      { ...mainPullRequest, HEAD_REF: "changeset-release/main" },
+      rendererPath,
+      true,
+    ],
+    [
+      "the release branch in an epic pull request",
+      { ...epicPullRequest, HEAD_REF: "changeset-release/main" },
+      rendererPath,
+      true,
+    ],
+    ["a dispatch on the release branch", releaseDispatch, rendererPath, true],
+    ["a dispatch on main that changes a Mac path", mainDispatch, macPath, false],
+    ["the merge train's dispatch on main, without a base commit", mainDispatch, undefined, false],
+    ["a push that changes a Mac path", { GITHUB_EVENT_NAME: "push" }, macPath, false],
+    ["a push with an unreadable diff", { GITHUB_EVENT_NAME: "push" }, undefined, false],
+    ["an epic pull request that changes a Mac path", epicPullRequest, macPath, false],
+    [
+      "a pull request that changes a Mac path",
+      { ...mainPullRequest, HEAD_REF: "fix/a" },
+      macPath,
+      true,
+    ],
+    [
+      "a pull request that changes no Mac path",
+      { ...mainPullRequest, HEAD_REF: "fix/a" },
+      rendererPath,
+      false,
+    ],
+    [
+      "a pull request with an unreadable diff",
+      { ...mainPullRequest, HEAD_REF: "fix/a" },
+      undefined,
+      true,
+    ],
+    ["a dispatch that changes a Mac path", dispatch, macPath, true],
+    ["a dispatch that changes no Mac path", dispatch, rendererPath, false],
+    ["a dispatch with an unreadable diff", dispatch, undefined, true],
+  ])("decides the Mac job for %s", (_event, env, path, expected) => {
+    const root = fixture();
+    const base = commit(root);
+    if (path !== undefined) write(root, path);
+    write(root, "docs/note.md");
+    commit(root);
+    const output = scopeOutput(root, { ...env, BASE_SHA: path === undefined ? "" : base });
+    expect(output).toContain(`\nmac=${expected}\n`);
   });
 });
