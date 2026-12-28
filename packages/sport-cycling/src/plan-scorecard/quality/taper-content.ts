@@ -62,10 +62,11 @@ export const taperKeepsIntensity: PlanCheck = {
     if (plannedSessionsIn(days, athlete).some((session) => isUnclear(session, thresholds)))
       return notMeasurable(STEPS_OF_HARD_RIDES);
     if (kept.length > 0) return judged(tooEasy, 1);
-    const hasOwnHardRide = raceWeek.sessions.some(
-      (session) => effortOf(session, thresholds) === "hard" && isAthletesOwn(session, athlete),
-    );
-    if (hasOwnHardRide) return judged([], 1);
+    const ownEfforts = raceWeek.sessions
+      .filter((session) => isAthletesOwn(session, athlete))
+      .map((session) => effortOf(session, thresholds));
+    if (ownEfforts.includes("hard")) return judged([], 1);
+    if (ownEfforts.includes("unknown")) return notMeasurable(STEPS_OF_HARD_RIDES);
     if (raceWeek.placesForHardRides === 0) return notApplicable(NO_PLACE_FOR_HARD_RIDES);
     return judged(
       [

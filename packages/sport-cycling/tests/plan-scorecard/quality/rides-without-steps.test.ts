@@ -13,15 +13,27 @@ import {
   at,
   easyRide,
   effort,
+  eventRide,
   keyRide,
   SATURDAY,
   sets,
+  SUNDAY,
   THURSDAY,
   TUESDAY,
   type WrittenPlan,
   type WrittenRide,
 } from "../plans/written-plan.js";
-import { easy, intervals, long, NO_LOAD, NO_STEPS, resultOf, riders } from "./run-check.js";
+import {
+  easy,
+  groupRide,
+  groupRideRule,
+  intervals,
+  long,
+  NO_LOAD,
+  NO_STEPS,
+  resultOf,
+  riders,
+} from "./run-check.js";
 
 const isHard = (session: PlanSession) =>
   isKeySession(session) || isTest(session) || /^\d+ x /u.test(session.name);
@@ -135,6 +147,21 @@ describe("the athlete's own hard ride without steps", () => {
     ] as const;
     const plan = riders([[{ ...groupRide }], [long(130)]], { rules });
     expect(resultOf("load-ramp", plan)).toBe(NO_LOAD);
+  });
+});
+
+describe("the athlete's own ride of unknown effort in race week", () => {
+  it("may be the hard ride that race week needs", () => {
+    const usual = [intervals(3, 12, 91), long(150)];
+    const own = { ...groupRide(THURSDAY, 60), steps: null, statedEffort: null };
+    const written = (raceWeek: readonly WrittenRide[]) =>
+      riders([usual, usual, [...raceWeek, eventRide(SUNDAY, "Synthetic Race", 60)]], {
+        goal: { kind: "event", date: "1999-01-24" },
+        eventType: "criterium",
+        rules: [groupRideRule(THURSDAY, 60)],
+      });
+    expect(resultOf("taper-keeps-intensity", written([easy(60), own]))).toBe(NO_STEPS);
+    expect(resultOf("taper-keeps-intensity", written([easy(60)]))).toBe("fail 3");
   });
 });
 

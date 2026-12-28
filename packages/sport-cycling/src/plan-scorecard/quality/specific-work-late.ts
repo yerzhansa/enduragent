@@ -1,4 +1,5 @@
 import type { AthleteCard, AthleteGoal, EventType } from "../athlete.js";
+import { holdsDate } from "../civil-date.js";
 import type { WorkTargetType } from "../hard-session-type.js";
 import { judged, notApplicable, notMeasurable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
@@ -55,8 +56,9 @@ export const specificWorkLate: PlanCheck = {
     if ("missing" in wanted) return notMeasurable(wanted.missing);
     if (plan.weeks.length < phasesFrom.value)
       return notApplicable(`The plan is shorter than ${phasesFrom.value} weeks.`);
-    const weeks = planFactsOf(plan, athlete, thresholds).weeks.filter(
-      ({ kind }) => kind !== "taper",
+    const { weeks: allWeeks, eventDate } = planFactsOf(plan, athlete, thresholds);
+    const weeks = allWeeks.filter(
+      ({ kind, week }) => kind !== "taper" && !holdsDate(week, eventDate),
     );
     const early = weeks.slice(0, Math.floor(plan.weeks.length / partsOfAPlan.value));
     const late = weeks.slice(-lateWeeks.value);

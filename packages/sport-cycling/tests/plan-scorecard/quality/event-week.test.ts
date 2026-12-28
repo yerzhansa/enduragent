@@ -67,6 +67,21 @@ describe("the week of the event", () => {
   });
 });
 
+describe("the 4 weeks before an event on the first day of a week", () => {
+  it("do not include the week that holds only the event", () => {
+    const [early, late] = [intervals(3, 12, 91), intervals(3, 12, 98)];
+    const plan = [early, early, early, early, late, late, early, early].map((ride) => [
+      ride,
+      long(120),
+    ]);
+    const written = riders([...plan, [event(MONDAY)]], {
+      goal: { kind: "event", date: "1999-03-01" },
+      eventType: "time-trial",
+    });
+    expect(resultOf("specific-work-late", written)).toBe("pass");
+  });
+});
+
 describe("the first week of a plan with the event in it", () => {
   const firstWeek = (minutes: number, eventDate: string) =>
     resultOf(
