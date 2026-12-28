@@ -146,7 +146,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     reason:
       "The 60-minute fitness test takes the place of a longer ride, so that week can be shorter than the easier week after it.",
     atMostPlans: 1,
-    explains: causedBy("fitness-test"),
+    explains: causedBy("fitness-test-before"),
     example: input({
       goal: { kind: "focus", focus: "climbing", weeks: 18 },
       week: {
@@ -159,6 +159,25 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       limits: { rules: [{ kind: "no-hard-training", end: "2000-03-10" }] },
       overrides: { start: "1999-11-18", ftp: { kind: "test-first" } },
       today: "1999-11-06",
+    }),
+  },
+  {
+    id: "easier-week-holds-the-fitness-test",
+    checkId: "easier-weeks-lighter",
+    reason:
+      "The fitness test always lasts 60 minutes. For a rider with about one hour a week it can land in the easier week, which then is as long as a normal week.",
+    atMostPlans: 0,
+    explains: causedBy("fitness-test-inside"),
+    example: input({
+      goal: { kind: "focus", focus: "general", weeks: 8 },
+      week: {
+        mode: "flexible",
+        weeklyHoursLimit: 1,
+        longestWorkoutHours: 1,
+        baseline: "regular",
+      },
+      limits: { rules: [{ kind: "no-hard-training", end: "1999-01-24" }] },
+      overrides: { start: "1999-01-04", ftp: { kind: "test-first" } },
     }),
   },
   {

@@ -10,7 +10,8 @@ import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/i
 export type EasierWeekCause =
   | "hard-ride-cap"
   | "long-ride-cap"
-  | "fitness-test"
+  | "fitness-test-before"
+  | "fitness-test-inside"
   | "empty-week-before"
   | "athlete-limits";
 
@@ -60,6 +61,7 @@ function weeksAt(plan: ScorecardPlan | null, number: number): TwoWeeks | null {
 }
 
 const isPlanned = ({ role }: PlanSession) => role === "training" || role === "fitness-test";
+const holdsTheTest = (week: PlanWeek) => week.sessions.some(({ role }) => role === "fitness-test");
 const plannedIn = (week: PlanWeek) => week.sessions.filter(isPlanned);
 const isHard = (session: PlanSession) => effortOf(session, PROVISIONAL_THRESHOLDS) === "hard";
 const isLighter = ({ before, easier }: TwoWeeks) => minutesInWeek(easier) < minutesInWeek(before);
@@ -84,6 +86,15 @@ function longRideCapExplains({ before, easier }: TwoWeeks, athlete: AthleteCard)
   );
 }
 
+function isOneRideWithoutTheLongRideCap(easier: PlanWeek, plainEasier: PlanWeek): boolean {
+  const rides = plannedIn(easier);
+  return (
+    rides.length === 1 &&
+    plannedIn(plainEasier).length === 1 &&
+    minutesOf(rides) < 2 * PLANNER_SHORTEST_LONG_RIDE_MINUTES
+  );
+}
+
 function isNoLongerThanWithoutLimits(easier: PlanWeek, plainEasier: PlanWeek): boolean {
   const planned = plannedIn(easier);
   const rounding = planned.length * PLANNER_ROUNDS_DOWN_TO_MINUTES;
@@ -97,12 +108,19 @@ export function causeOfAnEasierWeek(number: number, failed: FailedPlan): EasierW
   );
   if (weeks === null || plainWeeks === null || testless === null) return null;
 
-  const sameSize = isNoLongerThanWithoutLimits(weeks.easier, plainWeeks.easier);
-  if (!sameSize) return longRideCapExplains(weeks, failed.athlete) ? "long-ride-cap" : null;
+  const { before, easier } = weeks;
+  const afterNoRides = before.sessions.length === 0;
+  if (isLighter(testless)) {
+    if (holdsTheTest(easier)) return "fitness-test-inside";
+    if (holdsTheTest(before)) return "fitness-test-before";
+  }
+  const sizeIsExplained =
+    isNoLongerThanWithoutLimits(easier, plainWeeks.easier) ||
+    (plannedIn(before).length === 0 && isOneRideWithoutTheLongRideCap(easier, plainWeeks.easier));
+  if (!sizeIsExplained) return longRideCapExplains(weeks, failed.athlete) ? "long-ride-cap" : null;
   if (!isLighter(plainWeeks)) {
     if (longRideCapExplains(plainWeeks, failed.athlete)) return "long-ride-cap";
     return hardRideCapExplains(plainWeeks) ? "hard-ride-cap" : null;
   }
-  if (weeks.before.sessions.length === 0) return "empty-week-before";
-  return isLighter(testless) ? "fitness-test" : "athlete-limits";
+  return afterNoRides ? "empty-week-before" : "athlete-limits";
 }
