@@ -6,7 +6,12 @@ import {
   daysFrom,
   weekdayOf,
 } from "../../../src/plan-scorecard/civil-date.js";
-import { blockedBy, groupRidesOn, minutesLimitOn } from "../../../src/plan-scorecard/day-limits.js";
+import {
+  blockedBy,
+  groupRidesOn,
+  hardBlockedBy,
+  minutesLimitOn,
+} from "../../../src/plan-scorecard/day-limits.js";
 import { effortOf } from "../../../src/plan-scorecard/intensity.js";
 import type { PlanSession, PlanWeek } from "../../../src/plan-scorecard/plan.js";
 import type { PlannedAthlete } from "../../../src/plan-scorecard/relations/pair-rule.js";
@@ -38,6 +43,7 @@ const ROUNDING_STEP = 5;
 const LONGEST_HARD_RIDE = 90;
 const LONGEST_RIDE_BEFORE_THE_EVENT = 45;
 const DAYS_BEFORE_THE_EVENT = 6;
+const EASY_DAYS_BEFORE_THE_EVENT = 1;
 const MOST_RIDES_FROM_MONDAY_TO_SUNDAY = 5;
 const NO_LIMIT = Number.POSITIVE_INFINITY;
 
@@ -49,18 +55,16 @@ const planned = ({ sessions }: PlanWeek) => sessions.filter(({ role }) => role =
 const tests = ({ sessions }: PlanWeek) => sessions.filter(({ role }) => role === "fitness-test");
 const longest = (sessions: readonly PlanSession[]) =>
   Math.max(0, ...sessions.map(({ minutes }) => minutes));
-const daysRidden = (week: PlanWeek) =>
-  week.sessions
-    .map(({ date }) => date)
-    .sort()
-    .join(" ");
 const lostMinutes = ({ before, after }: ComparedWeeks) =>
   minutesInWeek(before) - minutesInWeek(after);
 
 const groupRides = ({ sessions }: PlanWeek) => sessions.filter(({ role }) => role === "group-ride");
 
-const isNearTheEvent = (date: string, { goal }: AthleteCard) =>
-  goal.kind === "event" && daysFrom(date, goal.date) <= DAYS_BEFORE_THE_EVENT;
+const isWithinDaysOfTheEvent = (date: string, { goal }: AthleteCard, days: number) =>
+  goal.kind === "event" && daysFrom(date, goal.date) <= days;
+
+const isNearTheEvent = (date: string, card: AthleteCard) =>
+  isWithinDaysOfTheEvent(date, card, DAYS_BEFORE_THE_EVENT);
 
 function minutesThatFitOn(date: string, card: AthleteCard): number {
   const limit = minutesLimitOn(card, date)?.minutes ?? NO_LIMIT;
@@ -82,6 +86,30 @@ function lowestLimitOfAFreeDay(week: PlanWeek, card: AthleteCard): number {
     (date) => blockedBy(card, date) === null && !taken.includes(date),
   );
   return Math.min(...free.map((date) => minutesLimitOn(card, date)?.minutes ?? NO_LIMIT));
+}
+
+const datesOfRides = (week: PlanWeek | undefined, matches: (session: PlanSession) => boolean) =>
+  (week?.sessions ?? []).filter(matches).flatMap(({ date }) => date ?? []);
+
+const isNextTo = (date: string, others: readonly string[]) =>
+  others.some((other) => Math.abs(daysFrom(other, date)) <= 1);
+
+function placesForAHardRide({ after, earlierWeek }: ComparedWeeks, card: AthleteCard) {
+  const hardBefore = datesOfRides(earlierWeek, isHardForThePlanner).slice(-1);
+  const hardNow = datesOfRides(after, isHardForThePlanner);
+  const long = [...datesOfRides(earlierWeek, isLongRide), ...datesOfRides(after, isLongRide)];
+  const isOther = (session: PlanSession) =>
+    session.role === "training" && !isHardForThePlanner(session) && !isLongRide(session);
+  const isTaken = (date: string) =>
+    isNextTo(date, [...hardBefore, ...hardNow]) ||
+    (hardNow.length > 0 && isNextTo(date, long)) ||
+    isWithinDaysOfTheEvent(date, card, EASY_DAYS_BEFORE_THE_EVENT) ||
+    hardBlockedBy(card, date) !== null;
+  const others = datesOfRides(after, isOther);
+  return {
+    areAllTaken: others.every(isTaken),
+    isTheWeekBeforeInTheWay: others.some((date) => isNextTo(date, hardBefore)),
+  };
 }
 
 export const RELATION_FINDINGS: readonly RelationFinding[] = [
@@ -228,18 +256,32 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
       lostMinutes(weeks) < ROUNDING_STEP * planned(weeks.after).length,
   },
   {
-    id: "hard-days-picked-one-at-a-time",
+    id: "hard-ride-next-to-the-week-before",
     about: "one-week",
     ruleIds: ["hard-sessions-never-fall"],
     reason:
-      "The planner picks the ride days first and then the hard days, one after another, and never looks ahead. After the change the days leave no room for the second hard ride, or sit next to the hard ride of the week before. That ride counts even when it is too short to be hard.",
-    explains: ({ before, after, earlierWeek }) => {
-      const lastHard = earlierWeek?.sessions.filter(isHardForThePlanner).at(-1)?.date ?? null;
-      const first = planned(after).at(0)?.date ?? null;
-      const isNextToAHardRide =
-        lastHard !== null && first !== null && daysFrom(lastHard, first) <= 1;
-      return daysRidden(before) !== daysRidden(after) || isNextToAHardRide;
+      "The planner fixes the hard days week by week and never looks ahead. The change moves the last hard ride of the week before next to this week's rides, so a hard ride here is lost. That ride counts even when it is too short to be hard.",
+    explains: (weeks, { pair }) => {
+      const places = placesForAHardRide(weeks, pair.after.card);
+      return places.areAllTaken && places.isTheWeekBeforeInTheWay;
     },
+  },
+  {
+    id: "hard-ride-on-a-day-too-short-for-it",
+    about: "one-week",
+    ruleIds: ["hard-sessions-never-fall"],
+    reason:
+      "The planner does not look at the minutes of a day when it picks the hard day. The new ride day allows only a few minutes, gets the hard ride, and the ride is too short to have a hard part.",
+    explains: ({ after }) =>
+      after.sessions.some((session) => isHardForThePlanner(session) && !isHard(session)),
+  },
+  {
+    id: "no-ride-left-that-may-be-hard",
+    about: "one-week",
+    ruleIds: ["hard-sessions-never-fall"],
+    reason:
+      "The planner spreads the rides over the days first, and only then looks for days that may be hard. A new ride day moves the rides. Then each one stands next to the long ride or a hard ride, on the day before the event, or on a day that the athlete keeps free of hard riding.",
+    explains: (weeks, { pair }) => placesForAHardRide(weeks, pair.after.card).areAllTaken,
   },
   {
     id: "group-rides-share-the-hours-in-order",

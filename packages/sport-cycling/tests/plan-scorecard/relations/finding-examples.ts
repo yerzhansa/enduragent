@@ -147,18 +147,55 @@ export const FINDING_EXAMPLES: Readonly<Record<string, FindingExample>> = {
       { limits: { rules: [{ kind: "fixed-ride", day: 4, minutes: 1060, effort: "easy" }] } },
     ),
   },
-  "hard-days-picked-one-at-a-time": {
+  "hard-ride-next-to-the-week-before": {
     input: "week[fixed].usableWeekdays",
     edit: "one more day",
     athlete: athleteOn(
-      "1996-01-06",
-      { kind: "event", name: "Synthetic Gran Fondo", date: "1996-02-28" },
+      "1996-01-02",
+      { kind: "event", name: "Synthetic Gran Fondo", date: "1996-02-25" },
       {
         mode: "fixed",
-        weeklyHoursLimit: 4.5,
-        longestWorkoutHours: 2,
-        usableWeekdays: [2, 1, 5, 6, 3, 4],
-        baseline: "occasional",
+        weeklyHoursLimit: 3.5,
+        longestWorkoutHours: 3,
+        usableWeekdays: [7, 5, 2, 4, 1, 6],
+        baseline: "starting-again",
+      },
+      { overrides: { start: "1996-01-11" }, firstDay: 6 },
+    ),
+  },
+  "no-ride-left-that-may-be-hard": {
+    input: "week[fixed].usableWeekdays",
+    edit: "one more day",
+    athlete: athleteOn(
+      "2000-06-12",
+      { kind: "event", name: "Synthetic Gran Fondo", date: "2000-08-05" },
+      {
+        mode: "fixed",
+        weeklyHoursLimit: 13,
+        longestWorkoutHours: 7,
+        usableWeekdays: [7, 6, 2, 4, 3, 1],
+        baseline: "starting-again",
+      },
+      { firstDay: 6 },
+    ),
+  },
+  "hard-ride-on-a-day-too-short-for-it": {
+    input: "week[fixed].usableWeekdays",
+    edit: "one more day",
+    athlete: athleteOn(
+      "1999-10-06",
+      { kind: "focus", focus: "endurance", weeks: 9 },
+      {
+        mode: "fixed",
+        weeklyHoursLimit: 8,
+        longestWorkoutHours: 4.5,
+        usableWeekdays: [3, 5],
+        baseline: "starting-again",
+      },
+      {
+        limits: { rules: [{ kind: "weekday-duration", day: 1, minutes: 23 }] },
+        overrides: { ftp: { kind: "test-first" }, maxHardSessionsPerWeek: 1 },
+        firstDay: 6,
       },
     ),
   },

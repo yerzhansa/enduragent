@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import {
   planDistance,
@@ -50,10 +50,13 @@ const SAME_TRAINING = {
 };
 const NO_WEEKS: ScorecardPlan = { title: "Nothing", weeks: [] };
 
-const RANDOM_PLANS = sampleAthletes(20261228, 60).flatMap((input) => todaysPlanner(input) ?? []);
-const RANDOM_PAIRS = RANDOM_PLANS.slice(1).map(
-  (plan, index) => [RANDOM_PLANS[index], plan] as const,
-);
+const TIME_LIMIT_MS = 10_000;
+
+let randomPlans: readonly ScorecardPlan[] = [];
+
+beforeAll(() => {
+  randomPlans = sampleAthletes(20261228, 60).flatMap((input) => todaysPlanner(input) ?? []);
+}, TIME_LIMIT_MS);
 
 const renamed = (plan: ScorecardPlan): ScorecardPlan => ({
   title: "Another title",
@@ -72,7 +75,7 @@ const renamed = (plan: ScorecardPlan): ScorecardPlan => ({
 
 describe("the distance between two plans", () => {
   it("is zero for a plan with other names and labels", () => {
-    for (const plan of [SOUND_PLAN, ...RANDOM_PLANS]) {
+    for (const plan of [SOUND_PLAN, ...randomPlans]) {
       const distance = apart(plan, renamed(plan));
       expect(distance).toMatchObject(SAME_TRAINING);
       expect([0, "the day of each ride", "rides of the same kind"]).toContain(calendarOf(distance));
@@ -87,7 +90,8 @@ describe("the distance between two plans", () => {
   });
 
   it("is the same in both directions, and always from 0 to 1", () => {
-    for (const [left, right] of RANDOM_PAIRS) {
+    for (const [index, right] of randomPlans.slice(1).entries()) {
+      const left = randomPlans[index];
       const [there, back] = [apart(left, right), apart(right, left)];
       for (const part of TRAINING_PARTS) {
         expect(there[part]).toBeCloseTo(back[part], 10);

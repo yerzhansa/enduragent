@@ -1,13 +1,13 @@
 import type { CreationLimitRule } from "../../../src/creation-limits.js";
-import { dateAfter } from "../../../src/plan-scorecard/civil-date.js";
-import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
+import { dateAfter, weekdayName } from "../../../src/plan-scorecard/civil-date.js";
+import type { ScorecardPlan, Weekday } from "../../../src/plan-scorecard/plan.js";
 import type { PlanPair } from "../../../src/plan-scorecard/relations/pair-rule.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
 import { dateInPlan, rideDayOf, withRules, withWeek, type Input } from "./input-edits.js";
 import { pairOf, type Planner } from "./pair-run.js";
 
 export interface Sweep {
-  readonly unit: string;
+  readonly words: (value: number) => string;
   readonly hasAmounts: boolean;
   readonly values: readonly number[];
   readonly inputAt: (athlete: Input, value: number) => Input | null;
@@ -23,7 +23,8 @@ export interface SweptStep {
   readonly pair: PlanPair;
 }
 
-const DATED_LIMIT_MINUTES = 30;
+export const SHORT_DAY_MINUTES = 30;
+export const GROUP_RIDE_MINUTES = 90;
 const LONGEST_PLAN_DAYS = 24 * 7;
 const HARD_SESSIONS_A_WEEK = [1, 2, 3] as const;
 
@@ -31,14 +32,14 @@ const between = (first: number, last: number, step = 1): readonly number[] =>
   Array.from({ length: Math.floor((last - first) / step) + 1 }, (_, index) => first + index * step);
 
 const amounts = (unit: string, values: readonly number[], inputAt: Sweep["inputAt"]): Sweep => ({
-  unit,
+  words: (value) => `${value} ${unit}`,
   hasAmounts: true,
   values,
   inputAt,
 });
 
 const days = (last: number, inputAt: Sweep["inputAt"]): Sweep => ({
-  unit: "days",
+  words: (value) => `${value} days`,
   hasAmounts: false,
   values: between(0, last),
   inputAt,
@@ -50,10 +51,23 @@ const withRule =
     withRules(athlete, ruleAt(athlete, value));
 
 const MINUTES = between(5, 240, 5);
+const WEEKDAYS: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 7];
+const NO_DAY = 0;
+
+const weekdayRule = (ruleOn: (day: Weekday) => CreationLimitRule): Sweep => ({
+  words: (value) =>
+    WEEKDAYS.filter((day) => day === value)
+      .map(weekdayName)
+      .at(0) ?? "no such limit",
+  hasAmounts: false,
+  values: [...WEEKDAYS.flatMap((day) => [NO_DAY, day]), ...WEEKDAYS],
+  inputAt: (athlete, value) =>
+    withRules(athlete, ...WEEKDAYS.filter((day) => day === value).map(ruleOn)),
+});
 
 export const INPUT_SWEEPS: Readonly<Record<string, Sweep>> = {
   "goal[event].date": {
-    unit: "days from today",
+    words: (value) => `${value} days from today`,
     hasAmounts: false,
     values: between(7, LONGEST_PLAN_DAYS + 7),
     inputAt: (athlete, value) =>
@@ -80,6 +94,22 @@ export const INPUT_SWEEPS: Readonly<Record<string, Sweep>> = {
       ? withWeek(athlete, { usableWeekdays: [2, 7, 4, 6, 3, 5, 1].slice(0, count) })
       : null,
   ),
+  "limits.rules[weekday-duration].day": weekdayRule((day) => ({
+    kind: "weekday-duration",
+    day,
+    minutes: SHORT_DAY_MINUTES,
+  })),
+  "limits.rules[weekday-unavailable].day": weekdayRule((day) => ({
+    kind: "weekday-unavailable",
+    day,
+  })),
+  "limits.rules[hard-weekday].day": weekdayRule((day) => ({ kind: "hard-weekday", day })),
+  "limits.rules[fixed-ride].day": weekdayRule((day) => ({
+    kind: "fixed-ride",
+    day,
+    minutes: GROUP_RIDE_MINUTES,
+    effort: "easy",
+  })),
   "limits.rules[weekday-duration].minutes": amounts(
     "minutes",
     MINUTES,
@@ -120,7 +150,7 @@ export const INPUT_SWEEPS: Readonly<Record<string, Sweep>> = {
     withRule((athlete, day) => ({
       kind: "date-duration",
       date: dateInPlan(athlete, day),
-      minutes: DATED_LIMIT_MINUTES,
+      minutes: SHORT_DAY_MINUTES,
     })),
   ),
   "limits.rules[date-duration].minutes": amounts(
@@ -144,7 +174,7 @@ export const INPUT_SWEEPS: Readonly<Record<string, Sweep>> = {
     14,
     withRule((athlete, day) => ({
       kind: "max-duration",
-      minutes: DATED_LIMIT_MINUTES,
+      minutes: SHORT_DAY_MINUTES,
       start: dateInPlan(athlete, day),
     })),
   ),
@@ -152,7 +182,7 @@ export const INPUT_SWEEPS: Readonly<Record<string, Sweep>> = {
     14,
     withRule((athlete, day) => ({
       kind: "max-duration",
-      minutes: DATED_LIMIT_MINUTES,
+      minutes: SHORT_DAY_MINUTES,
       end: dateInPlan(athlete, day),
     })),
   ),
@@ -176,11 +206,22 @@ export const INPUT_SWEEPS: Readonly<Record<string, Sweep>> = {
     ...athlete,
     overrides: { ...athlete.overrides, start: dateAfter(athlete.today, day) },
   })),
+  firstDay: {
+    words: (value) =>
+      WEEKDAYS.filter((day) => day === value)
+        .map(weekdayName)
+        .join(),
+    hasAmounts: false,
+    values: [...WEEKDAYS, 1],
+    inputAt: (athlete, value) => ({
+      ...athlete,
+      firstDay: WEEKDAYS.find((day) => day === value) ?? athlete.firstDay,
+    }),
+  },
   today: days(14, (athlete, day) => ({ ...athlete, today: dateAfter(athlete.today, day) })),
 };
 
 const NO_ORDER = "The answers have no order, so no step between them is small.";
-const NO_NEIGHBOUR = "Another weekday is another answer: Friday is not a small step from Thursday.";
 const CHANGES_NOTHING = "The same-plan rule already covers every step.";
 
 export const NOT_SWEPT: Readonly<Record<string, string>> = {
@@ -191,15 +232,10 @@ export const NOT_SWEPT: Readonly<Record<string, string>> = {
   "week.baseline": NO_ORDER,
   "limits.rules": "Each kind of limit has a sweep of its own.",
   "limits.rules[].kind": NO_ORDER,
-  "limits.rules[weekday-duration].day": NO_NEIGHBOUR,
-  "limits.rules[weekday-unavailable].day": NO_NEIGHBOUR,
-  "limits.rules[hard-weekday].day": NO_NEIGHBOUR,
-  "limits.rules[fixed-ride].day": NO_NEIGHBOUR,
   "limits.rules[fixed-ride].effort": NO_ORDER,
   "overrides.ftp.kind": NO_ORDER,
   "overrides.ftp[eftp|typed].watts": CHANGES_NOTHING,
   ftp: CHANGES_NOTHING,
-  firstDay: NO_NEIGHBOUR,
   fingerprintSource: CHANGES_NOTHING,
 };
 
@@ -229,6 +265,20 @@ export const SWEPT_ATHLETES: Readonly<Record<string, Input>> = {
     usableWeekdays: [2, 4, 6, 7],
     baseline: "regular",
   }),
+  "event rider with one fixed day": eventInPlainWeek({
+    mode: "fixed",
+    weeklyHoursLimit: 3,
+    longestWorkoutHours: 3,
+    usableWeekdays: [3],
+    baseline: "regular",
+  }),
+  "event rider with two fixed days": eventInPlainWeek({
+    mode: "fixed",
+    weeklyHoursLimit: 5,
+    longestWorkoutHours: 3,
+    usableWeekdays: [2, 7],
+    baseline: "regular",
+  }),
   "event rider with flexible days": eventInPlainWeek({
     mode: "flexible",
     weeklyHoursLimit: 9,
@@ -250,7 +300,7 @@ export function stepsOf(
     });
     return swept.slice(1).flatMap(({ value: to, at: after }, index) => {
       const { value: from, at: before } = swept[index];
-      const words = { from: `${from} ${sweep.unit}`, to: `${to} ${sweep.unit}` };
+      const words = { from: sweep.words(from), to: sweep.words(to) };
       const pair = pairOf(planner, { before, after, ...words }, input, name);
       if (pair.before.plan === null || pair.after.plan === null) return [];
       return [

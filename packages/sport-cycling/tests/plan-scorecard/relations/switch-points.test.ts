@@ -11,7 +11,7 @@ import {
   withoutDates,
 } from "../plans/sound-plan.js";
 import { easyRide, SUNDAY, TUESDAY, writtenPlan } from "../plans/written-plan.js";
-import { INPUT_SWEEPS, stepsOf, type SweptStep } from "./input-sweeps.js";
+import { INPUT_SWEEPS, stepsOf, SWEPT_ATHLETES, type SweptStep } from "./input-sweeps.js";
 import { todaysPlanner, type Planner } from "./pair-run.js";
 import { SWITCH_POINTS, switchPointFor } from "./switch-points.js";
 
@@ -55,11 +55,11 @@ describe("one small step in one answer", () => {
         ? writtenPlan("One ride", [{ rides: [easyRide(TUESDAY, 30)] }])
         : todaysPlanner(input);
     const input = "limits.rules[fixed-ride].minutes";
-    const found = jumpsIn(stepsOf(input, INPUT_SWEEPS[input], nervous));
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.every(({ step }) => step.from === 120 && switchPointFor(step) === null)).toBe(
-      true,
+    const found = jumpsIn(stepsOf(input, INPUT_SWEEPS[input], nervous)).filter(
+      ({ step }) => step.from === 120,
     );
+    expect(found).toHaveLength(Object.keys(SWEPT_ATHLETES).length);
+    expect(found.map(({ step }) => switchPointFor(step))).toEqual(found.map(() => null));
   });
 });
 

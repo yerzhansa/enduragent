@@ -12,7 +12,7 @@ const PERCENT_OF_FTP =
   "The plan states every target as a share of FTP, so the watts change the rides and not the plan.";
 
 const FOCUS_IS_SKIPPED =
-  "For an athlete who rides now and then or starts again, the planner uses the same weeks for general and raise-FTP, and almost the same for endurance.";
+  "For an athlete who rides now and then or starts again, the planner uses the same weeks for general and raise-FTP, and almost the same for endurance. Riding regularly helps only in part: for two of three regular riders the change stays under 5 percent.";
 
 const focusPair = (edit: string): IgnoredInput => ({
   input: "goal[focus].focus",
