@@ -9,7 +9,8 @@ import { changePercent } from "./amounts.js";
 import { placesForHardRides } from "./hard-ride-places.js";
 import { trainingIn } from "./key-sessions.js";
 import { planFactsOf, type PlanFacts, type WeekFacts } from "./plan-facts.js";
-import { isCutAgainst, roomPerDayIn } from "./room.js";
+import { roomPerDayIn, type Days } from "./room.js";
+import { isCutAgainst, percentThatFits } from "./what-fits.js";
 
 export type TaperKind = "short" | "day" | "long";
 
@@ -30,6 +31,8 @@ export interface SevenDays {
   readonly sessions: readonly PlanSession[];
   readonly percentBelowPeak: number;
   readonly isCutAgainstPeak: boolean;
+  readonly percentThatFits: number;
+  readonly percentBeforeTheEvent: number;
   readonly placesForHardRides: number;
 }
 
@@ -70,6 +73,7 @@ function readRaceWeeks(
   const peak = loadingBefore.reduce((most, each) =>
     each.trainingMinutes > most.trainingMinutes ? each : most,
   );
+  const { freeDaysBeforeEvent } = thresholds.quality;
   const fromTheEventBack: SevenDays[] = [];
   for (let weeksBefore = 0; weeksBefore < plan.weeks.length; weeksBefore += 1) {
     const end = dateAfter(eventDate, -weeksBefore * DAYS_IN_A_WEEK);
@@ -79,11 +83,15 @@ function readRaceWeeks(
     const sessions = sessionsBetween(plan, start, end);
     if (sessions === null) return "days-missing";
     const training = trainingIn({ ...week, sessions }, athlete);
+    const fitsInto = (days: Days) => percentThatFits(roomPerDayIn(days, athlete, thresholds), peak);
+    const lastDayToRide = dateAfter(eventDate, -1 - freeDaysBeforeEvent.value);
     fromTheEventBack.push({
       week,
       sessions,
       percentBelowPeak: -changePercent(peak.trainingMinutes, minutesOf(training)),
       isCutAgainstPeak: isCutAgainst(roomPerDayIn({ start, end }, athlete, thresholds), peak),
+      percentThatFits: fitsInto({ start, end }),
+      percentBeforeTheEvent: fitsInto({ start, end: end < eventDate ? end : lastDayToRide }),
       placesForHardRides: placesForHardRides({ start, end }, athlete, eventDate, thresholds),
     });
   }

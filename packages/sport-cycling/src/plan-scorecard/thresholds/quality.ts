@@ -140,6 +140,7 @@ const DAY_EVENT_TAPER = draft("a century, a gran fondo or a road race takes 7 to
 const LONG_EVENT_TAPER = draft(
   "an ultra or a stage race takes 14 to 21 easier days, first about 25 and then about 50 percent less",
 );
+const REST_BEFORE_EVENT = draft("a plan may keep the day before the event free");
 const LONG_RIDE_GROWTH = draft(
   "the long ride grows by 10 to 15 percent, or 15 to 30 minutes, from one loading week to the next",
 );
@@ -217,6 +218,7 @@ export const QUALITY_THRESHOLDS = thresholdGroup({
   longEventFirstCutFrom: percent(15, LONG_EVENT_TAPER),
   longEventFirstCutUpTo: percent(35, LONG_EVENT_TAPER),
   longEventTaperUpTo: days(21, LONG_EVENT_TAPER),
+  freeDaysBeforeEvent: days(1, REST_BEFORE_EVENT),
   taperRidesWithin: sessions(1, TAPER_FREQUENCY),
   longRideStartUpTo: percent(110, LONGEST_RUN_AND_INJURY),
   longRideGrowthFrom: percent(10, LONG_RIDE_GROWTH),

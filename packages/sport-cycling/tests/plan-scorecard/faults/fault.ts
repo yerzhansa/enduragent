@@ -92,8 +92,11 @@ export function longer(session: PlanSession, factor: number): PlanSession {
 export const lasting = (session: PlanSession, minutes: number): PlanSession =>
   longer(session, minutes / session.minutes);
 
-export const longerWeeks = (numbers: readonly number[], factor: number): ScorecardPlan =>
-  inSessions(numbers, (session) => longer(session, factor));
+export const longerWeeks = (
+  numbers: readonly number[],
+  factor: number,
+  plan: ScorecardPlan = PROVING_PLAN.plan,
+): ScorecardPlan => inSessions(numbers, (session) => longer(session, factor), plan);
 
 export function withPower(session: PlanSession, change: (percent: number) => number): PlanSession {
   const changed = (target: StepTarget): StepTarget =>

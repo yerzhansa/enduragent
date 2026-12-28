@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { AthleteRule } from "../../../src/plan-scorecard/athlete.js";
-import { inWeeks, longerWeeks, planned } from "../faults/fault.js";
+import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
+import { inWeeks, lasting, longerWeeks, planned } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
-import { easy, intervals, long, resultOf, riders } from "./run-check.js";
-
-const upTo = (minutes: number, from: string | null, to: string | null): AthleteRule => ({
-  kind: "dates-minutes",
-  from,
-  to,
-  minutes,
-});
+import { SATURDAY, SUNDAY, THURSDAY, TUESDAY } from "../plans/written-plan.js";
+import { daysOff, easy, intervals, long, resultOf, riders, upTo } from "./run-check.js";
 
 const NEVER_BINDS: readonly (readonly [string, AthleteRule])[] = [
   ["no ride over 5 hours", upTo(300, null, null)],
@@ -17,6 +12,36 @@ const NEVER_BINDS: readonly (readonly [string, AthleteRule])[] = [
   ["no ride over 5 hours until a day after the plan", upTo(300, null, "1999-12-31")],
   ["no ride over 5 hours from a day before the plan", upTo(300, "1998-01-01", null)],
 ];
+
+const ONE_RIDE_AND_THE_EVENT = inWeeks([12], (week) => ({
+  ...week,
+  sessions: [week.sessions[0], ...week.sessions.slice(-1)],
+}));
+
+describe("a limit that takes a few minutes", () => {
+  const FIVE_MINUTES = [
+    ["recovery-week-depth", 4, longerWeeks([4], 0.4), upTo(175, "1999-01-25", "1999-01-31")],
+    ["first-week-fits", 1, longerWeeks([1], 0.5), upTo(145, "1999-01-04", "1999-01-10")],
+    ["taper-cut", 12, longerWeeks([12], 0.3), upTo(95, "1999-03-22", "1999-03-27")],
+    ["taper-cut", 12, ONE_RIDE_AND_THE_EVENT, upTo(95, "1999-03-22", "1999-03-27")],
+  ] as const;
+
+  it.each(FIVE_MINUTES)("does not excuse a cut of half a week: %s", (id, week, plan, rule) => {
+    expect(resultOf(id, planned(plan))).toBe(`fail ${week}`);
+    expect(resultOf(id, planned(plan, { rules: [rule] }))).toBe(`fail ${week}`);
+  });
+
+  it.each(FIVE_MINUTES)("lets the plan lose those minutes: %s", (id, week, _plan, rule) => {
+    const most = rule.kind === "dates-minutes" ? rule.minutes : 0;
+    const shorter = inWeeks([week], (each) => ({
+      ...each,
+      sessions: each.sessions.map((session) =>
+        session.role !== "event" && session.minutes > most ? lasting(session, most) : session,
+      ),
+    }));
+    expect(resultOf(id, planned(shorter, { rules: [rule] }))).toBe("pass");
+  });
+});
 
 const TOO_FEW_RIDES = inWeeks([12], (week) => ({ ...week, sessions: week.sessions.slice(-1) }));
 
@@ -48,6 +73,12 @@ describe("a first week that the athlete's days off cut", () => {
       "pass",
     );
     expect(resultOf("first-week-fits", PROVING_PLAN)).toBe("pass");
+  });
+
+  it("is too light when it leaves the days that are left empty", () => {
+    const oneRide = inWeeks([1], (week) => ({ ...week, sessions: week.sessions.slice(0, 1) }));
+    const oneDayOff = planned(oneRide, { rules: [daysOff("1999-01-10")] });
+    expect(resultOf("first-week-fits", oneDayOff)).toBe("fail 1");
   });
 });
 
@@ -87,6 +118,17 @@ describe("a week that days off or a limit really cut", () => {
     const rules = [TWO_DAYS_OFF];
     expect(resultOf("load-rises", planned(WITHOUT_TUESDAY))).toBe("fail 6");
     expect(resultOf("load-rises", planned(WITHOUT_TUESDAY, { rules }))).toBe("pass");
+  });
+
+  it("may lose the longest ride of an easier week", () => {
+    const rules = [daysOff("1999-01-31")];
+    const fourDays = { kind: "chosen", weekdays: [TUESDAY, THURSDAY, SATURDAY, SUNDAY] } as const;
+    const withoutSunday = withoutRidesOn(4, /-day-7$/u);
+    const depth = (plan: ScorecardPlan, athlete: Partial<AthleteCard>) =>
+      resultOf("recovery-week-depth", planned(plan, { rideDays: fourDays, ...athlete }));
+    expect(depth(withoutSunday, {})).toBe("fail 4");
+    expect(depth(withoutSunday, { rules })).toBe("pass");
+    expect(depth(longerWeeks([4], 0.5, withoutSunday), { rules })).toBe("fail 4");
   });
 
   it("may cut an easier week deeper", () => {

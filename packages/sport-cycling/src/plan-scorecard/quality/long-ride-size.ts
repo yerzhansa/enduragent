@@ -4,7 +4,7 @@ import { exceeds, shownOutside } from "./amounts.js";
 import { isBackFromTimeOff } from "./first-week-fits.js";
 import { longRideIn } from "./long-ride.js";
 import { planFactsOf } from "./plan-facts.js";
-import { isCutAgainst } from "./room.js";
+import { isCutAgainst } from "./what-fits.js";
 
 export const longRideStart: PlanCheck = {
   id: "long-ride-start",

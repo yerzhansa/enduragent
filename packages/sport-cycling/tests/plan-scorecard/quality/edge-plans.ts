@@ -403,6 +403,13 @@ const TAPER: readonly Edge[] = [
     outside: planned(weekLasting(9, 433 * 0.699, weekLasting(10, 290)), { eventType: "ultra" }),
   },
   {
+    threshold: "freeDaysBeforeEvent",
+    checkId: "taper-cut",
+    week: 12,
+    inside: onlyTheEventAfterDaysOffUntil("1999-03-26"),
+    outside: onlyTheEventAfterDaysOffUntil("1999-03-25"),
+  },
+  {
     threshold: "taperRidesWithin",
     checkId: "taper-keeps-rides",
     week: 12,
@@ -413,6 +420,13 @@ const TAPER: readonly Edge[] = [
 
 function withoutRides(count: number): ScorecardPlan {
   return inWeeks([12], (week) => ({ ...week, sessions: week.sessions.slice(count) }));
+}
+
+function onlyTheEventAfterDaysOffUntil(lastDay: string): WrittenPlan {
+  return planned(withoutRides(3), {
+    rideDays: { kind: "flexible" },
+    rules: [{ kind: "dates-blocked", from: "1999-03-22", to: lastDay }],
+  });
 }
 
 const SATURDAY_BEFORE = "1999-03-27";

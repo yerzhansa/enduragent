@@ -4,7 +4,7 @@ import { changePercent, exceeds, reaches, shownOutside, sum } from "./amounts.js
 import { isBackFromTimeOff } from "./first-week-fits.js";
 import { growsAbove, staysBelow, type Answer } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type WeekFacts } from "./plan-facts.js";
-import { isCutAgainst } from "./room.js";
+import { isCutAgainst } from "./what-fits.js";
 
 const LOAD_AFTER_NO_RIDES = "the load the athlete can carry after weeks without rides";
 

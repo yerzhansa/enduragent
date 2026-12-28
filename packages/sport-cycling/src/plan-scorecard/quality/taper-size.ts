@@ -22,14 +22,15 @@ interface CutRange {
 
 function cutViolation(days: SevenDays, { from, upTo }: CutRange, when: string): Violation[] {
   const cut = days.percentBelowPeak;
+  const fewest = ((100 - upTo.value) * days.percentThatFits) / 100;
+  const atMost = 100 - Math.min(fewest, days.percentBeforeTheEvent);
   const isTooSmall = !reaches(cut, from.value);
-  const isTooLarge = exceeds(cut, upTo.value) && !days.isCutAgainstPeak;
-  if (!isTooSmall && !isTooLarge) return [];
+  if (!isTooSmall && !exceeds(cut, atMost)) return [];
   return [
     {
       place: weekPlace(days.week),
       problem: `the 7 days ${when} cut too ${isTooSmall ? "few" : "many"} of the heaviest week's minutes`,
-      ...shownOutside(cut, { atLeast: from.value, atMost: upTo.value }),
+      ...shownOutside(cut, { atLeast: from.value, atMost }),
       unit: from.unit,
       source: from.source,
     },
@@ -109,7 +110,7 @@ export const taperCut: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "The 7 days up to the event have 40 to 60 percent fewer minutes than the heaviest week, 30 to 50 percent for a criterium or a time trial. An ultra or a stage race also has a first step of 15 to 35 percent. The cut may be larger when days off or limits cut the week.",
+    "The 7 days up to the event have 40 to 60 percent fewer minutes than the heaviest week, 30 to 50 percent for a criterium or a time trial. An ultra or a stage race also has a first step of 15 to 35 percent. When days off or limits leave less room, the week may be lighter: it keeps 40 percent of what still fits, 50 for a criterium or a time trial and 65 in the first step, and no ride has to be on the day before the event.",
   run: (plan, athlete, thresholds) => forTheEventsKind(plan, athlete, thresholds, wrongCuts),
 };
 

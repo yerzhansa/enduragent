@@ -1,11 +1,13 @@
 import type { AthleteCard } from "../athlete.js";
+import { holdsDate } from "../civil-date.js";
 import { judged, notApplicable, notMeasurable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, shownOutside } from "./amounts.js";
 import { growsAbove, knownLoad, staysBelow, type Answer, type RideLoad } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type PlanFacts, type WeekFacts } from "./plan-facts.js";
-import { isCutAgainst, roomInAWeek } from "./room.js";
+import { roomInAWeek } from "./room.js";
+import { percentThatFits } from "./what-fits.js";
 
 const RECENT_MINUTES = "the athlete's weekly minutes in the last 4 to 6 weeks";
 
@@ -25,21 +27,24 @@ export function isBackFromTimeOff({ weeksOff, recentWeeklyMinutes }: AthleteCard
   return (weeksOff ?? 0) > 0 || recentWeeklyMinutes === 0;
 }
 
-function mayStartLower(facts: PlanFacts, athlete: AthleteCard, thresholds: Thresholds): boolean {
-  const [first] = facts.weeks;
-  const next = facts.loading.find(({ week }) => week.number > first.week.number);
+function leastPercentOfRecent(
+  { weeks, loading, eventDate }: PlanFacts,
+  athlete: AthleteCard,
+  { quality }: Thresholds,
+): number | null {
+  const [first] = weeks;
   const room = roomInAWeek(first.roomPerDay, athlete);
-  return (
-    (next !== undefined && isCutAgainst(first.roomPerDay, next)) ||
-    (room > 0 &&
-      reaches(first.trainingMinutes * 100, room * thresholds.quality.atHoursLimitFrom.value))
-  );
+  const isFull = reaches(first.trainingMinutes * 100, room * quality.atHoursLimitFrom.value);
+  if (room === 0 || isFull || holdsDate(first.week, eventDate)) return null;
+  const next = loading.find(({ week }) => week.number > first.week.number);
+  const fits = next === undefined ? 100 : percentThatFits(first.roomPerDay, next);
+  return (quality.firstWeekFrom.value * fits) / 100;
 }
 
 function findingsAbout(
   { name, recent, totalOf, partsOf }: Amount,
   { weeks }: PlanFacts,
-  isLowerExcused: boolean,
+  atLeast: number | null,
   { quality }: Thresholds,
 ): Finding[] {
   const { firstWeekFrom, firstWeekUpTo } = quality;
@@ -52,17 +57,18 @@ function findingsAbout(
       place: weekPlace(week.week),
       problem: `the ${name} of the first week${week === first ? "" : " with rides"} are too ${size} a share of the athlete's recent weekly ${name}`,
       ...shownOutside((totalOf(week) * 100) / recent, {
-        atLeast: firstWeekFrom.value,
+        ...(atLeast === null ? {} : { atLeast }),
         atMost: firstWeekUpTo.value,
       }),
       unit: firstWeekFrom.unit,
       source: firstWeekFrom.source,
     },
   });
-  const tooSmall = staysBelow(before, partsOf(first), firstWeekFrom.value - 100);
   const tooBig = growsAbove(before, partsOf(firstRidden), firstWeekUpTo.value - 100);
   return [
-    ...(isLowerExcused ? [] : [findingAt(first, "small", tooSmall)]),
+    ...(atLeast === null
+      ? []
+      : [findingAt(first, "small", staysBelow(before, partsOf(first), atLeast - 100))]),
     findingAt(firstRidden, "big", tooBig),
   ];
 }
@@ -72,7 +78,7 @@ export const firstWeekFits: PlanCheck = {
   tier: "quality",
   safety: true,
   statement:
-    "The first week has 85 to 110 percent of the minutes, and of the load when it is known, that the athlete rode in recent weeks. It may have less when days off or limits cut it, or when it already fills the athlete's time.",
+    "The first week has 85 to 110 percent of the minutes, and of the load when it is known, that the athlete rode in recent weeks. When days off or limits leave less room than the next loading week needs, the 85 percent count only for the part that still fits. There is no lower limit when the week fills the athlete's time or holds the event.",
   run: (plan, athlete, thresholds) => {
     const { recentWeeklyMinutes, recentWeeklyLoad } = athlete;
     const facts = planFactsOf(plan, athlete, thresholds);
@@ -102,9 +108,9 @@ export const firstWeekFits: PlanCheck = {
               partsOf: (week) => week.rideLoads,
             },
           ];
-    const isLowerExcused = mayStartLower(facts, athlete, thresholds);
+    const atLeast = leastPercentOfRecent(facts, athlete, thresholds);
     const findings = [...minutes, ...load].flatMap((amount) =>
-      findingsAbout(amount, facts, isLowerExcused, thresholds),
+      findingsAbout(amount, facts, atLeast, thresholds),
     );
     const isUnclear = findings.some(({ answer }) => answer === "unclear");
     return judged(

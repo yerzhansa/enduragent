@@ -1,4 +1,5 @@
 import type { AthleteCard } from "../athlete.js";
+import { holdsDate } from "../civil-date.js";
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Threshold, Thresholds } from "../thresholds/index.js";
@@ -9,7 +10,7 @@ import {
   STEPS_OF_HARD_RIDES,
   type WeekFacts,
 } from "./plan-facts.js";
-import { isCutAgainst } from "./room.js";
+import { percentThatFits } from "./what-fits.js";
 
 interface Run {
   readonly since: WeekFacts;
@@ -84,27 +85,26 @@ export const recoveryWeekDepth: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "An easier week is at most 55 percent lighter than the loading week before it, unless days off or limits cut it.",
+    "An easier week is at most 55 percent lighter than the loading week before it. When days off or limits leave less room, it is compared with the part of that loading week that still fits. The week of the event is no easier week.",
   run: (plan, athlete, thresholds) => {
     const { value, unit, source } = thresholds.quality.recoveryBelowLoadingUpTo;
-    const { weeks, loading } = planFactsOf(plan, athlete, thresholds);
-    const easier = weeks.filter(({ week, kind, roomPerDay }) => {
+    const { weeks, loading, eventDate } = planFactsOf(plan, athlete, thresholds);
+    const easier = weeks.flatMap(({ week, kind, roomPerDay, percentBelowLoading }) => {
       const before = loading.filter((each) => each.week.number < week.number).at(-1);
-      return (
-        (kind === "recovery" || kind === "empty") &&
-        before !== undefined &&
-        !isCutAgainst(roomPerDay, before)
-      );
+      const isEasier = kind === "recovery" || kind === "empty";
+      if (!isEasier || before === undefined || holdsDate(week, eventDate)) return [];
+      const fits = percentThatFits(roomPerDay, before);
+      const atMost = 100 - ((100 - value) * fits) / 100;
+      return fits > 0 ? [{ week, lighter: percentBelowLoading ?? 100, atMost }] : [];
     });
     if (easier.length === 0) return notApplicable("The plan has no easier week of its own.");
-    const violations = easier.flatMap(({ week, percentBelowLoading }): Violation[] => {
-      const lighter = percentBelowLoading ?? 100;
-      if (!exceeds(lighter, value)) return [];
+    const violations = easier.flatMap(({ week, lighter, atMost }): Violation[] => {
+      if (!exceeds(lighter, atMost)) return [];
       return [
         {
           place: weekPlace(week),
           problem: "the easier week cuts too many of the minutes of the loading week before it",
-          ...shownOutside(lighter, { atMost: value }),
+          ...shownOutside(lighter, { atMost }),
           unit,
           source,
         },

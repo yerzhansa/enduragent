@@ -3,7 +3,7 @@ import { datesOf, weekdayOf } from "../civil-date.js";
 import { blockedBy, groupRidesOn, minutesLimitOn } from "../day-limits.js";
 import type { PlanWeek } from "../plan.js";
 import type { Thresholds } from "../thresholds/index.js";
-import { exceeds, sum } from "./amounts.js";
+import { sum } from "./amounts.js";
 
 export type Days = Pick<PlanWeek, "start" | "end">;
 
@@ -20,12 +20,7 @@ export interface Room {
   readonly mostPlannedMinutes: number;
 }
 
-export interface RoomAndRides {
-  readonly roomPerDay: readonly number[];
-  readonly rideMinutes: readonly number[];
-}
-
-export const longestFirst = (left: number, right: number): number => right - left;
+const longestFirst = (left: number, right: number): number => right - left;
 
 function timeOn(date: string, athlete: AthleteCard): number {
   if (blockedBy(athlete, date) !== null) return 0;
@@ -82,9 +77,3 @@ export const roomInAWeek = (
   roomPerDay: readonly number[],
   { weeklyMinutesLimit }: AthleteCard,
 ): number => Math.min(weeklyMinutesLimit, sum(roomPerDay));
-
-export function isCutAgainst(roomPerDay: readonly number[], reference: RoomAndRides): boolean {
-  const minutesThatFit = (room: readonly number[]) =>
-    sum(reference.rideMinutes.map((minutes, index) => Math.min(minutes, room[index] ?? 0)));
-  return exceeds(minutesThatFit(reference.roomPerDay), minutesThatFit(roomPerDay));
-}
