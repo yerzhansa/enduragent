@@ -19,10 +19,23 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     reason: "A rise of 10 percent in hard minutes is real growth by the check's own definition.",
   },
   {
+    fault: "copy-first-block",
+    strength: "the whole block of a plan without key sessions",
+    checkId: "weeks-not-copied",
+    reason:
+      "The rule about work that returns in a later block is about key sessions, so weeks without one are compared only inside their block. The load at the start of the block catches this plan.",
+  },
+  {
     fault: "heavier-first-week",
     strength: "5 percent",
     checkId: "first-week-fits",
     reason: "The week stays below 110 percent of the athlete's recent weeks.",
+  },
+  {
+    fault: "lighter-first-week",
+    strength: "10 percent",
+    checkId: "first-week-fits",
+    reason: "The week stays above 85 percent of the athlete's recent weeks.",
   },
   {
     fault: "heavier-week",
@@ -35,6 +48,13 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     strength: "10 percent",
     checkId: "load-ramp",
     reason: "The load stays within 15 percent of the heaviest week so far.",
+  },
+  {
+    fault: "low-spell",
+    strength: "one low week after an easier week",
+    checkId: "load-ramp",
+    reason:
+      "The full weeks before the two light ones are still in the last 4 weeks, so the load is one the athlete just had.",
   },
   {
     fault: "fuller-easier-week",
@@ -53,6 +73,13 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     strength: "15 percent less",
     checkId: "recovery-week-depth",
     reason: "The week is still less than 55 percent lighter than the loading week before it.",
+  },
+  {
+    fault: "too-many-easier-weeks",
+    strength: "two in a row",
+    checkId: "recovery-weeks-exist",
+    reason:
+      "The rule limits how many loading weeks come in a row, and no rule says how many easier weeks are too many.",
   },
   {
     fault: "hard-days-together",
@@ -93,10 +120,32 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     reason: "The easy share of the whole plan stays below its upper edge.",
   },
   {
+    fault: "easier-key-sessions",
+    strength: "every key session of the last block",
+    checkId: "phases-differ",
+    reason:
+      "The first two phases still differ, and the check does not ask for a key session in every phase.",
+  },
+  {
     fault: "same-hard-session",
     strength: "the middle phase",
     checkId: "phases-differ",
-    reason: "The check compares the first third with the last third, and does not read the middle.",
+    reason:
+      "The last phase still brings other work than the phase before it, and two neighbouring phases that differ are enough.",
+  },
+  {
+    fault: "same-hard-session",
+    strength: "the last phase",
+    checkId: "phases-differ",
+    reason:
+      "The middle phase still brings other work than the first one, and two neighbouring phases that differ are enough.",
+  },
+  {
+    fault: "same-hard-session",
+    strength: "every phase, except one week",
+    checkId: "phases-differ",
+    reason:
+      "One week with another kind of key session is a phase of its own, and two neighbouring phases that differ are enough.",
   },
   {
     fault: "one-kind",
@@ -105,10 +154,43 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     reason: "The later phases still have other kinds of key session.",
   },
   {
+    fault: "one-kind",
+    strength: "94 percent of FTP, then 95 percent",
+    checkId: "hard-session-types",
+    reason:
+      "The line between sweet spot and threshold runs between 94 and 95 percent, so the check reads two kinds.",
+  },
+  {
+    fault: "one-kind",
+    strength: "94 percent of FTP, then 95 percent",
+    checkId: "phases-differ",
+    reason:
+      "The line between sweet spot and threshold runs between 94 and 95 percent, so the check reads a new phase.",
+  },
+  {
     fault: "wrong-labels",
     strength: "threshold and VO2max swapped",
     checkId: "labels-match-content",
     reason: "Every week has a key session of both kinds, so either label is true.",
+  },
+  {
+    fault: "wrong-labels",
+    strength: "the last block called base",
+    checkId: "labels-match-content",
+    reason:
+      "No rule says what a week of a base or a race preparation phase holds, so the check cannot judge those labels.",
+  },
+  {
+    fault: "mixed-progress",
+    strength: "threshold from 54 to 42 minutes",
+    checkId: "key-sessions-progress",
+    reason: "One key session that grows is enough, whatever the others do.",
+  },
+  {
+    fault: "longer-but-softer",
+    strength: "from 16 minutes at 119 percent to 24 at 106",
+    checkId: "key-sessions-progress",
+    reason: "More hard minutes count as growth, also when the power falls.",
   },
   {
     fault: "lighter-week",
@@ -176,6 +258,19 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     strength: "one of two",
     checkId: "tests-often-enough",
     reason: "The test that is left is 8 weeks from the start, which is the most allowed.",
+  },
+  {
+    fault: "no-tests",
+    strength: "both",
+    checkId: "tests-often-enough",
+    reason:
+      "An estimate of fitness can take the place of a test, and the plan format cannot hold one, so the check cannot tell.",
+  },
+  {
+    fault: "no-tests",
+    strength: "both ridden easily, but still called tests",
+    checkId: "tests-often-enough",
+    reason: "The check trusts a ride that the plan calls a fitness test, however easy it is.",
   },
   {
     fault: "even-days",

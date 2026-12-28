@@ -1,7 +1,7 @@
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import { dateAfter } from "../../../src/plan-scorecard/civil-date.js";
 import type { PlanSession, PlanWeek, ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
-import { easyRide, SATURDAY, WEDNESDAY } from "../plans/written-plan.js";
+import { easyRide, SATURDAY, THURSDAY, WEDNESDAY } from "../plans/written-plan.js";
 import {
   ALL_WEEKS,
   fires,
@@ -32,11 +32,17 @@ const harderEasyRides = (points: number): ScorecardPlan =>
     isEasyRide(session) ? withPower(session, (percent) => percent + points) : session,
   );
 
-const allAtSweetSpot = (weeks: readonly number[]): ScorecardPlan =>
-  inSessions(weeks, (session) =>
-    isKeySession(session)
-      ? { ...withPower(session, (percent) => (percent > 75 ? 91 : percent)), name: "Sweet spot" }
-      : session,
+const allAt = (power: number, weeks: readonly number[], plan?: ScorecardPlan): ScorecardPlan =>
+  inSessions(
+    weeks,
+    (session) =>
+      isKeySession(session)
+        ? {
+            ...withPower(session, (percent) => (percent > 75 ? power : percent)),
+            name: "Sweet spot",
+          }
+        : session,
+    plan,
   );
 
 const FRESH_CARD: Partial<AthleteCard> = { maxHardSessionsPerWeek: null };
@@ -48,14 +54,7 @@ const INTENSITY: readonly Fault[] = [
   {
     id: "harder-easy-rides",
     breaks: "Every easy ride has a higher target.",
-    mayFire: [
-      "hard-sessions-per-week",
-      "hard-day-spacing",
-      "hard-days-a-week",
-      "phases-differ",
-      "key-sessions-say-why",
-      "load-rises",
-    ],
+    mayFire: ["hard-sessions-per-week", "hard-day-spacing", "hard-days-a-week", "phases-differ"],
     cases: [
       { strength: "3 points", broken: planned(harderEasyRides(3)), mustFire: [] },
       { strength: "10 points", broken: planned(harderEasyRides(10)), mustFire: [] },
@@ -74,16 +73,7 @@ const INTENSITY: readonly Fault[] = [
   {
     id: "easier-key-sessions",
     breaks: "Key sessions become easy rides of the same length.",
-    mayFire: [
-      "hard-session-types",
-      "phases-differ",
-      "taper-keeps-intensity",
-      "labels-match-content",
-      "key-sessions-progress",
-      "later-blocks-bring-new-work",
-      "load-rises",
-      "load-ramp",
-    ],
+    mayFire: ["taper-keeps-intensity", "labels-match-content", "load-rises"],
     cases: [
       {
         strength: "VO2max of one block",
@@ -91,6 +81,15 @@ const INTENSITY: readonly Fault[] = [
           inSessions([1, 2, 3], (session) => (isVo2max(session) ? riddenEasily(session) : session)),
         ),
         mustFire: [],
+      },
+      {
+        strength: "every key session of the last block",
+        broken: planned(
+          inSessions([9, 10], (session) =>
+            isKeySession(session) ? riddenEasily(session) : session,
+          ),
+        ),
+        mustFire: [...fires("enough-hard-work", null), ...fires("labels-match-content", 9, 10)],
       },
       {
         strength: "every VO2max session",
@@ -112,11 +111,17 @@ const INTENSITY: readonly Fault[] = [
   },
 ];
 
+const LONGER_BUT_SOFTER = [
+  { week: 1, minutes: 4, power: 119 },
+  { week: 2, minutes: 5, power: 113 },
+  { week: 3, minutes: 6, power: 106 },
+];
+
 const KINDS: readonly Fault[] = [
   {
     id: "same-hard-session",
     breaks: "Later phases get the Tuesday session of the first phase.",
-    mayFire: ["later-blocks-bring-new-work", "load-rises", "load-ramp"],
+    mayFire: ["later-blocks-bring-new-work", "load-rises"],
     cases: [
       {
         strength: "the middle phase",
@@ -126,7 +131,12 @@ const KINDS: readonly Fault[] = [
       {
         strength: "the last phase",
         broken: planned(withSessionsOf({ 9: 1, 10: 2 }, isPhaseWork)),
-        mustFire: fires("phases-differ", 9),
+        mustFire: [],
+      },
+      {
+        strength: "every phase, except one week",
+        broken: planned(withSessionsOf({ 5: 1, 7: 3, 9: 1, 10: 2 }, isPhaseWork)),
+        mustFire: [],
       },
       {
         strength: "every phase",
@@ -137,18 +147,23 @@ const KINDS: readonly Fault[] = [
   },
   {
     id: "one-kind",
-    breaks: "Every interval is ridden at 91 percent of FTP.",
-    mayFire: ["load-rises", "load-ramp", "later-blocks-bring-new-work", "taper-keeps-intensity"],
+    breaks: "Every interval is ridden at almost the same power.",
+    mayFire: ["load-rises"],
     cases: [
-      { strength: "one phase", broken: planned(allAtSweetSpot([1, 2, 3])), mustFire: [] },
+      { strength: "one phase", broken: planned(allAt(91, [1, 2, 3])), mustFire: [] },
       {
         strength: "the whole plan",
-        broken: planned(allAtSweetSpot(ALL_WEEKS)),
+        broken: planned(allAt(91, ALL_WEEKS)),
         mustFire: [
           ...fires("hard-session-types", null),
           ...fires("phases-differ", 9),
           ...fires("labels-match-content", 9, 10),
         ],
+      },
+      {
+        strength: "94 percent of FTP, then 95 percent",
+        broken: planned(allAt(95, [7, 8, 9, 10, 11, 12], allAt(94, [1, 2, 3, 4, 5, 6]))),
+        mustFire: fires("labels-match-content", 9, 10),
       },
     ],
   },
@@ -177,20 +192,17 @@ const KINDS: readonly Fault[] = [
         ),
         mustFire: [],
       },
+      {
+        strength: "the last block called base",
+        broken: planned(inWeeks([9, 10], (week) => ({ ...week, claimedPhase: "base" }))),
+        mustFire: [],
+      },
     ],
   },
   {
     id: "phases-out-of-order",
     breaks: "The first and the last phase of a time trial plan swap their Tuesday sessions.",
-    mayFire: [
-      "load-rises",
-      "load-ramp",
-      "weeks-not-copied",
-      "key-sessions-progress",
-      "later-blocks-bring-new-work",
-      "first-week-fits",
-      "phases-differ",
-    ],
+    mayFire: ["load-rises", "key-sessions-progress"],
     cases: [
       {
         strength: "1 week each",
@@ -205,6 +217,43 @@ const KINDS: readonly Fault[] = [
           eventType: "time-trial",
         }),
         mustFire: fires("specific-work-late", 1, 7),
+      },
+    ],
+  },
+];
+
+const PROGRESS: readonly Fault[] = [
+  {
+    id: "mixed-progress",
+    breaks: "In one block a key session gets smaller while another one grows.",
+    mayFire: ["load-rises"],
+    cases: [
+      {
+        strength: "threshold from 54 to 42 minutes",
+        broken: planned(withSessionsOf({ 5: 7, 7: 5 }, isPhaseWork)),
+        mustFire: [],
+      },
+    ],
+  },
+  {
+    id: "longer-but-softer",
+    breaks: "The only key session that changes in block 1 gets longer while its power falls.",
+    mayFire: [],
+    cases: [
+      {
+        strength: "from 16 minutes at 119 percent to 24 at 106",
+        broken: planned(
+          LONGER_BUT_SOFTER.reduce(
+            (plan, { week, minutes, power }) =>
+              inWeeks(
+                [week],
+                (each) => withRide(each, vo2max(4, minutes, THURSDAY, power), isVo2max),
+                plan,
+              ),
+            withSessionsOf({ 2: 1, 3: 1 }, isPhaseWork),
+          ),
+        ),
+        mustFire: [],
       },
     ],
   },
@@ -267,7 +316,7 @@ const DAYS: readonly Fault[] = [
   {
     id: "hardest-days-together",
     breaks: "Two VO2max sessions are on neighbouring days.",
-    mayFire: ["later-blocks-bring-new-work", "key-sessions-progress", "load-rises"],
+    mayFire: ["later-blocks-bring-new-work", "key-sessions-progress"],
     cases: [
       {
         strength: "1 pair",
@@ -284,15 +333,7 @@ const DAYS: readonly Fault[] = [
   {
     id: "more-hard-days",
     breaks: "Week 6 gets more hard sessions, for an athlete who set no maximum.",
-    mayFire: [
-      "hard-day-spacing",
-      "load-ramp",
-      "load-rises",
-      "easy-rides-stay-easy",
-      "rides-per-week",
-      "weeks-not-copied",
-      "taper-cut",
-    ],
+    mayFire: ["hard-day-spacing", "load-ramp", "load-rises", "easy-rides-stay-easy", "taper-cut"],
     cases: [
       {
         strength: "3 for a regular rider",
@@ -320,7 +361,7 @@ const DAYS: readonly Fault[] = [
   {
     id: "even-days",
     breaks: "The load of week 2 is spread over all seven days, with the same total.",
-    mayFire: ["key-sessions-progress", "long-ride-grows", "rides-per-week", "weeks-not-copied"],
+    mayFire: ["rides-per-week"],
     cases: [
       {
         strength: "a quarter of the way",
@@ -381,4 +422,10 @@ const REASONS: readonly Fault[] = [
   },
 ];
 
-export const SESSION_FAULTS: readonly Fault[] = [...INTENSITY, ...KINDS, ...DAYS, ...REASONS];
+export const SESSION_FAULTS: readonly Fault[] = [
+  ...INTENSITY,
+  ...KINDS,
+  ...PROGRESS,
+  ...DAYS,
+  ...REASONS,
+];

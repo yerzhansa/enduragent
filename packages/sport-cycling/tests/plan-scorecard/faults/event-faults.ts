@@ -68,15 +68,9 @@ const TAPER: readonly Fault[] = [
     mayFire: [
       "labels-match-content",
       "recovery-weeks-exist",
-      "long-ride-peak",
-      "long-ride-jump",
       "long-ride-grows",
       "load-rises",
-      "load-ramp",
       "weekly-hours",
-      "weeks-not-copied",
-      "key-sessions-progress",
-      "phases-differ",
     ],
     cases: [
       { strength: "a quarter", broken: planned(withCutGivenBack(0.25)), mustFire: [] },
@@ -130,15 +124,7 @@ const TAPER: readonly Fault[] = [
   {
     id: "earlier-taper",
     breaks: "The easier weeks before the event start a week too early.",
-    mayFire: [
-      "taper-cut",
-      "load-rises",
-      "long-ride-peak",
-      "long-ride-grows",
-      "key-sessions-progress",
-      "weeks-not-copied",
-      "phases-differ",
-    ],
+    mayFire: ["load-rises", "long-ride-peak", "long-ride-grows"],
     cases: [
       {
         strength: "one week 10 percent lighter",
@@ -199,19 +185,23 @@ const TESTS: readonly Fault[] = [
       {
         strength: "both",
         broken: planned(withoutTests([4, 8])),
-        mustFire: fires("tests-often-enough", null),
+        mustFire: [],
+      },
+      {
+        strength: "both ridden easily, but still called tests",
+        broken: planned(
+          inSessions([4, 8], (session) =>
+            isTest(session) ? { ...riddenEasily(session), role: "fitness-test" } : session,
+          ),
+        ),
+        mustFire: [],
       },
     ],
   },
   {
     id: "late-test",
     breaks: "A fitness test takes the place of the last VO2max session.",
-    mayFire: [
-      "taper-keeps-intensity",
-      "usable-days",
-      "key-sessions-progress",
-      "tests-often-enough",
-    ],
+    mayFire: ["taper-keeps-intensity", "usable-days", "tests-often-enough"],
     cases: [
       {
         strength: "9 days before the event",
@@ -228,7 +218,7 @@ const TESTS: readonly Fault[] = [
   {
     id: "test-after-test",
     breaks: "A third fitness test is one week before the second.",
-    mayFire: ["key-sessions-progress", "later-blocks-bring-new-work", "load-rises"],
+    mayFire: [],
     cases: [
       {
         strength: "1 week apart",
@@ -257,7 +247,7 @@ const ATHLETES: readonly Fault[] = [
   {
     id: "over-the-limit",
     breaks: "The heaviest week, or its long ride, goes over the athlete's limit.",
-    mayFire: ["load-rises"],
+    mayFire: [],
     cases: [
       {
         strength: "the week by 1 minute",
@@ -284,7 +274,7 @@ const ATHLETES: readonly Fault[] = [
   {
     id: "other-athlete",
     breaks: "The plan is given to an athlete it was not written for.",
-    mayFire: ["longest-ride", "hard-sessions-per-week", "load-rises", "recovery-weeks-exist"],
+    mayFire: ["longest-ride"],
     cases: [
       { strength: "a similar rider", broken: samePlanFor(SIMILAR_RIDER), mustFire: [] },
       {

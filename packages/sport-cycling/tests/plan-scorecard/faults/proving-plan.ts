@@ -29,11 +29,11 @@ function overUnders(minutes: number) {
   return keyRide(TUESDAY, `Over-unders 3 x ${minutes} min`, sets(3, pairs, 5), AROUND);
 }
 
-export const vo2max = (count: number, minutes = 4, weekday: Weekday = THURSDAY) =>
+export const vo2max = (count: number, minutes = 4, weekday: Weekday = THURSDAY, power = 110) =>
   keyRide(
     weekday,
     `VO2max ${count} x ${minutes} min`,
-    sets(count, [effort(minutes, at(110))], 3),
+    sets(count, [effort(minutes, at(power))], 3),
     AROUND,
   );
 

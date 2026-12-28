@@ -1,5 +1,6 @@
 import type { PlanSession, ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import {
+  ALL_WEEKS,
   copiedOnto,
   fires,
   inSessions,
@@ -10,6 +11,7 @@ import {
   longer,
   longerWeeks,
   planned,
+  riddenEasily,
   weekOf,
   withRide,
   withSessionsOf,
@@ -50,6 +52,10 @@ const FIRST_LONG_RIDE: Readonly<Record<number, number>> = {
   10: 175,
 };
 
+const WITHOUT_KEY_SESSIONS = inSessions(ALL_WEEKS, (session) =>
+  isKeySession(session) ? riddenEasily(session) : session,
+);
+
 const COPYING: readonly Fault[] = [
   {
     id: "copy-week",
@@ -74,7 +80,6 @@ const COPYING: readonly Fault[] = [
           ...fires("key-sessions-progress", 10),
           ...fires("phases-differ", 8),
           ...fires("recovery-weeks-exist", 4),
-          ...fires("tests-often-enough", null),
         ],
       },
     ],
@@ -115,7 +120,7 @@ const COPYING: readonly Fault[] = [
   {
     id: "repeat-block",
     breaks: "A later block repeats the key sessions of the first block.",
-    mayFire: ["load-rises", "load-ramp", "key-sessions-progress"],
+    mayFire: ["load-rises"],
     cases: [
       {
         strength: "one block",
@@ -129,23 +134,56 @@ const COPYING: readonly Fault[] = [
       },
     ],
   },
+  {
+    id: "copy-first-block",
+    breaks: "Weeks of the first block come back in later blocks.",
+    mayFire: ["long-ride-peak"],
+    cases: [
+      {
+        strength: "one week into the second block",
+        broken: planned(copiedOnto(1, [5])),
+        mustFire: [...fires("weeks-not-copied", 5), ...fires("load-rises", 5)],
+      },
+      {
+        strength: "one week into each later block",
+        broken: planned(copiedOnto(1, [5, 9])),
+        mustFire: [...fires("weeks-not-copied", 5, 9), ...fires("load-rises", 5, 9)],
+      },
+      {
+        strength: "the whole block into each later block",
+        broken: planned(copiedOnto(3, [7], copiedOnto(2, [6, 10], copiedOnto(1, [5, 9])))),
+        mustFire: [
+          ...fires("weeks-not-copied", 5, 6, 7, 9, 10),
+          ...fires("later-blocks-bring-new-work", 5, 9),
+          ...fires("load-rises", 5, 9),
+          ...fires("phases-differ", 9),
+        ],
+      },
+      {
+        strength: "the whole block of a plan without key sessions",
+        base: planned(WITHOUT_KEY_SESSIONS),
+        broken: planned(
+          copiedOnto(3, [7], copiedOnto(2, [6], copiedOnto(1, [5], WITHOUT_KEY_SESSIONS))),
+        ),
+        mustFire: fires("load-rises", 5),
+      },
+    ],
+  },
 ];
+
+const LOW_WEEKS = [4, 5, 6, 7, 8, 9];
 
 const LOAD: readonly Fault[] = [
   {
     id: "heavier-first-week",
     breaks: "Every ride of week 1 is longer.",
     mayFire: [
-      "long-ride-start",
       "load-rises",
       "weeks-not-copied",
       "key-sessions-progress",
-      "later-blocks-bring-new-work",
       "long-ride-grows",
       "long-ride-peak",
       "taper-cut",
-      "labels-match-content",
-      "recovery-week-depth",
     ],
     cases: [
       { strength: "5 percent", broken: planned(longerWeeks([1], 1.05)), mustFire: [] },
@@ -163,6 +201,24 @@ const LOAD: readonly Fault[] = [
         strength: "60 percent",
         broken: planned(longerWeeks([1], 1.6)),
         mustFire: [...fires("first-week-fits", 1), ...fires("long-ride-start", 1)],
+      },
+    ],
+  },
+  {
+    id: "lighter-first-week",
+    breaks: "Week 1 has less riding.",
+    mayFire: ["load-ramp", "load-rises", "long-ride-jump", "holds-a-ride"],
+    cases: [
+      { strength: "10 percent", broken: planned(longerWeeks([1], 0.9)), mustFire: [] },
+      {
+        strength: "25 percent",
+        broken: planned(longerWeeks([1], 0.75)),
+        mustFire: fires("first-week-fits", 1),
+      },
+      {
+        strength: "no rides",
+        broken: planned(inWeeks([1], (week) => ({ ...week, sessions: [] }))),
+        mustFire: fires("first-week-fits", 1),
       },
     ],
   },
@@ -188,7 +244,7 @@ const LOAD: readonly Fault[] = [
   {
     id: "lighter-week",
     breaks: "Every ride of week 6 is shorter, in the middle of a block.",
-    mayFire: ["weeks-not-copied", "long-ride-grows"],
+    mayFire: ["weeks-not-copied"],
     cases: [
       { strength: "3 percent", broken: planned(longerWeeks([6], 0.97)), mustFire: [] },
       {
@@ -220,19 +276,37 @@ const LOAD: readonly Fault[] = [
       },
     ],
   },
+  {
+    id: "low-spell",
+    breaks: "The plan goes back to its full load in week 10 after a run of low weeks.",
+    mayFire: ["load-rises", "long-ride-grows"],
+    cases: [
+      {
+        strength: "one low week after an easier week",
+        broken: planned(longerWeeks([9], 0.5)),
+        mustFire: [],
+      },
+      {
+        strength: "six low weeks",
+        broken: planned(longerWeeks(LOW_WEEKS, 0.5)),
+        mustFire: fires("load-ramp", 10),
+      },
+      {
+        strength: "six low weeks that a limit asks for",
+        broken: planned(longerWeeks(LOW_WEEKS, 0.5), {
+          rules: [{ kind: "dates-minutes", from: "1999-01-25", to: "1999-03-07", minutes: 100 }],
+        }),
+        mustFire: fires("load-ramp", 10),
+      },
+    ],
+  },
 ];
 
 const EASIER_WEEKS: readonly Fault[] = [
   {
     id: "fuller-easier-week",
     breaks: "The rides of easier week 4 grow back towards week 3.",
-    mayFire: [
-      "easier-weeks-lighter",
-      "load-rises",
-      "long-ride-grows",
-      "later-blocks-bring-new-work",
-      "phases-differ",
-    ],
+    mayFire: ["easier-weeks-lighter", "load-rises", "long-ride-grows"],
     cases: [
       { strength: "10 percent of the dip", broken: planned(withDipFilled(10)), mustFire: [] },
       { strength: "25 percent of the dip", broken: planned(withDipFilled(25)), mustFire: [] },
@@ -251,7 +325,7 @@ const EASIER_WEEKS: readonly Fault[] = [
   {
     id: "deeper-easier-week",
     breaks: "The rides of easier week 4 get even shorter.",
-    mayFire: ["holds-a-ride", "rides-per-week"],
+    mayFire: [],
     cases: [
       { strength: "15 percent less", broken: planned(longerWeeks([4], 0.85)), mustFire: [] },
       {
@@ -266,13 +340,19 @@ const EASIER_WEEKS: readonly Fault[] = [
       },
     ],
   },
+  {
+    id: "too-many-easier-weeks",
+    breaks: "More weeks are easier than the plan needs.",
+    mayFire: [],
+    cases: [{ strength: "two in a row", broken: planned(longerWeeks([3, 7], 0.6)), mustFire: [] }],
+  },
 ];
 
 const LONG_RIDES: readonly Fault[] = [
   {
     id: "frozen-long-ride",
     breaks: "The long ride stops growing.",
-    mayFire: ["load-rises"],
+    mayFire: [],
     cases: [
       {
         strength: "half the growth",
@@ -298,7 +378,7 @@ const LONG_RIDES: readonly Fault[] = [
   {
     id: "long-ride-jump",
     breaks: "The long ride of week 6 is longer.",
-    mayFire: ["long-ride-peak", "load-rises", "load-ramp", "long-ride-grows", "taper-cut"],
+    mayFire: ["long-ride-peak", "load-rises", "taper-cut"],
     cases: [
       {
         strength: "10 percent",
@@ -320,13 +400,7 @@ const LONG_RIDES: readonly Fault[] = [
   {
     id: "misplaced-longest-ride",
     breaks: "The longest ride is in the wrong week.",
-    mayFire: [
-      "load-rises",
-      "long-ride-grows",
-      "labels-match-content",
-      "weeks-not-copied",
-      "key-sessions-progress",
-    ],
+    mayFire: ["load-rises", "long-ride-grows", "labels-match-content", "key-sessions-progress"],
     cases: [
       {
         strength: "5 weeks before the event",
