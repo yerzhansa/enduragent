@@ -2,10 +2,11 @@ import { daysFrom, DAYS_IN_A_WEEK } from "../civil-date.js";
 import { judged, notApplicable, notMeasurable, sessionPlace } from "../outcome.js";
 import type { AthleteCard } from "../athlete.js";
 import type { CheckResult, PlanCheck, Violation } from "../result.js";
-import { exceeds, reaches, shownPercent } from "./amounts.js";
-import { longRideIn, needsLongRides, roomForALongRide } from "./long-ride.js";
+import { exceeds, reaches, shownOutside } from "./amounts.js";
+import { longRideIn, needsLongRides } from "./long-ride.js";
 import { planFactsOf } from "./plan-facts.js";
 import { DAY_OF_EACH_RIDE } from "./race-weeks.js";
+import { roomForALongRide } from "./room.js";
 import { EVENT_TYPE } from "./taper-size.js";
 
 function notAboutLongRides(athlete: AthleteCard): CheckResult | null {
@@ -19,7 +20,7 @@ export const longRideGrows: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "For a long event, an endurance goal or a climbing goal, the long ride of each block grows by at least 10 percent or 15 minutes a loading week, until it fills the time the athlete has.",
+    "For a long event, an endurance goal or a climbing goal, the long ride of each block grows by 10 percent or 15 minutes a loading week, whichever is less, or up to the longest ride the athlete has time for.",
   run: (plan, athlete, thresholds) => {
     const other = notAboutLongRides(athlete);
     if (other !== null) return other;
@@ -31,27 +32,25 @@ export const longRideGrows: PlanCheck = {
       });
       const last = rides.at(-1);
       if (rides.length < 2 || last === undefined) return [];
-      const room = roomForALongRide(last.week, athlete);
-      const isFull = reaches(rides[0].ride.minutes * 100, room * atHoursLimitFrom.value);
-      return isFull ? [] : [{ first: rides[0].ride, last, steps: rides.length - 1 }];
+      const [first] = rides;
+      const full = (roomForALongRide(last.week, athlete) * atHoursLimitFrom.value) / 100;
+      const steps = rides.length - 1;
+      const { minutes } = first.ride;
+      const byPercent = minutes * (1 + longRideGrowthFrom.value / 100) ** steps;
+      const byMinutes = minutes + longRideStepFrom.value * steps;
+      const isFull = reaches(minutes, full);
+      return isFull ? [] : [{ first, last, atLeast: Math.min(byPercent, byMinutes, full) }];
     });
     if (spans.length === 0)
       return notApplicable("No block of two or more loading weeks has room for a longer ride.");
-    const violations = spans.flatMap(({ first, last, steps }): Violation[] => {
-      const { minutes } = last.ride;
-      const growth = ((minutes / first.minutes) ** (1 / steps) - 1) * 100;
-      if (
-        reaches(growth, longRideGrowthFrom.value) ||
-        reaches((minutes - first.minutes) / steps, longRideStepFrom.value)
-      )
-        return [];
+    const violations = spans.flatMap(({ first, last, atLeast }): Violation[] => {
+      if (reaches(last.ride.minutes, atLeast)) return [];
       return [
         {
           place: sessionPlace(last.week, last.ride),
-          problem: `the long ride grows too slowly from the start of the block, ${first.minutes} minutes`,
-          measured: shownPercent(growth),
-          expected: { atLeast: longRideGrowthFrom.value },
-          unit: longRideGrowthFrom.unit,
+          problem: `the long ride has grown too little since week ${first.week.number}, when it was ${first.ride.minutes} minutes`,
+          ...shownOutside(last.ride.minutes, { atLeast }),
+          unit: longRideStepFrom.unit,
           source: longRideGrowthFrom.source,
         },
       ];
@@ -88,7 +87,7 @@ export const longRidePeak: PlanCheck = {
       [
         {
           place: sessionPlace(longest.week, longest.ride),
-          problem: `the last of the longest rides is too ${measured < longRidePeakFrom.value ? "close to" : "far from"} the event`,
+          problem: `the last of the longest rides is too ${measured < longRidePeakFrom.value ? "close to" : "far from"} the event, counted in days before it`,
           measured,
           expected: { atLeast: longRidePeakFrom.value, atMost: longRidePeakUpTo.value },
           unit: longRidePeakFrom.unit,

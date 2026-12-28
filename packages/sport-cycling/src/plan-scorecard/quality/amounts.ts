@@ -1,3 +1,4 @@
+import type { ExpectedRange } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
 
 export type Step = "up" | "down" | "same";
@@ -12,8 +13,26 @@ export function changePercent(before: number, after: number): number {
   return before === 0 ? 100 : ((after - before) * 100) / before;
 }
 
-export function shownPercent(value: number): number {
-  return Math.round(value * 10) / 10;
+const MOST_DIGITS = 9;
+
+const isInside = (value: number, { atLeast, atMost, below }: ExpectedRange) =>
+  (atLeast === undefined || value >= atLeast) &&
+  (atMost === undefined || value <= atMost) &&
+  (below === undefined || value < below);
+
+export function shownOutside(
+  measured: number,
+  expected: ExpectedRange,
+): { readonly measured: number; readonly expected: ExpectedRange } {
+  for (let digits = 1; digits <= MOST_DIGITS; digits += 1) {
+    const rounded = (value: number) => Number(value.toFixed(digits));
+    const range = Object.fromEntries(
+      Object.entries(expected).map(([edge, value]) => [edge, rounded(value)]),
+    );
+    if (!isInside(rounded(measured), range))
+      return { measured: rounded(measured), expected: range };
+  }
+  return { measured, expected };
 }
 
 export function stepBetween(before: number, after: number, { quality }: Thresholds): Step {

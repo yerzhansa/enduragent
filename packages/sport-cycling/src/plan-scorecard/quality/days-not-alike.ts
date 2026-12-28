@@ -3,17 +3,19 @@ import { loadOf } from "../intensity.js";
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanSession, PlanWeek } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
-import type { Thresholds } from "../thresholds/index.js";
-import { reaches, shownPercent, sum } from "./amounts.js";
+import { reaches, shownOutside, sum } from "./amounts.js";
 import { trainingIn } from "./key-sessions.js";
-import { planFactsOf } from "./plan-facts.js";
+import { rideLoadOf } from "./load-range.js";
+import { planFactsOf, STEPS_OF_HARD_RIDES } from "./plan-facts.js";
 import { DAY_OF_EACH_RIDE } from "./race-weeks.js";
 
-function percentBetweenDays(sessions: readonly PlanSession[], thresholds: Thresholds): number {
+type LoadOf = (session: PlanSession) => number;
+
+function percentBetweenDays(sessions: readonly PlanSession[], loadOfRide: LoadOf): number {
   const loadPerDay = new Map<string, number>();
   for (const session of sessions) {
     const day = session.date ?? `a day of its own for ${session.id}`;
-    loadPerDay.set(day, (loadPerDay.get(day) ?? 0) + loadOf(session, thresholds).load);
+    loadPerDay.set(day, (loadPerDay.get(day) ?? 0) + loadOfRide(session));
   }
   const days = Math.max(DAYS_IN_A_WEEK, loadPerDay.size);
   const loads = [...loadPerDay.values()];
@@ -34,25 +36,32 @@ export const daysNotAlike: PlanCheck = {
     if (loading.length === 0) return notApplicable("The plan has no loading week.");
     const { value: mostMonotony, source } = thresholds.quality.monotonyUpTo;
     const leastSpread = 100 / mostMonotony;
-    const alike = loading
-      .map(({ week }) => ({
-        week,
-        spread: percentBetweenDays(trainingIn(week, athlete), thresholds),
-      }))
-      .filter(({ spread }) => !reaches(spread, leastSpread));
+    const weeks = loading.map(({ week }) => {
+      const spreadWith = (loadOfRide: LoadOf) =>
+        percentBetweenDays(trainingIn(week, athlete), loadOfRide);
+      const spread = spreadWith((session) => loadOf(session, thresholds).load);
+      const isAlike = !reaches(spread, leastSpread);
+      const ends = (["least", "most"] as const).map((end) =>
+        spreadWith((session) => rideLoadOf(session, athlete, thresholds)[end]),
+      );
+      const isSure = ends.every((each) => !reaches(each, leastSpread) === isAlike);
+      return { week, spread, isAlike, isSure };
+    });
+    const alike = weeks.filter(({ isAlike, isSure }) => isAlike && isSure);
     const isDated = (week: PlanWeek) => week.sessions.every(({ date }) => date !== null);
     const violations = alike
       .filter(({ week }) => isDated(week))
       .map(({ week, spread }): Violation => ({
         place: weekPlace(week),
         problem:
-          "the days are too much alike; the difference between them is too small a part of the mean day",
-        measured: shownPercent(spread),
-        expected: { atLeast: leastSpread },
+          "the days are too much alike; the standard deviation of their load is too small a share of the mean day",
+        ...shownOutside(spread, { atLeast: leastSpread }),
         unit: "percent",
         source,
       }));
-    const isUnclear = alike.some(({ week }) => !isDated(week));
-    return judged(violations, loading.length, isUnclear ? DAY_OF_EACH_RIDE : null);
+    const needsDays = alike.some(({ week }) => !isDated(week));
+    const needsSteps = weeks.some(({ isSure }) => !isSure);
+    const missing = needsDays ? DAY_OF_EACH_RIDE : needsSteps ? STEPS_OF_HARD_RIDES : null;
+    return judged(violations, loading.length, missing);
   },
 };

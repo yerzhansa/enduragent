@@ -1,44 +1,54 @@
 import type { AthleteCard } from "../athlete.js";
-import { datesOf } from "../civil-date.js";
-import { eventDateIn, isDatedLimitOn } from "../day-limits.js";
+import { eventDateIn } from "../day-limits.js";
 import { effortOf, loadOf } from "../intensity.js";
-import { notApplicable, notMeasurable } from "../outcome.js";
-import type { ScorecardPlan } from "../plan.js";
+import type { PlanSession, ScorecardPlan } from "../plan.js";
 import { planStructureOf, type WeekStructure } from "../plan-structure.js";
-import type { CheckResult } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, sum } from "./amounts.js";
 import { keySessionsIn, plannedSessionsIn, trainingIn, type KeySession } from "./key-sessions.js";
+import { rideLoadOf, type RideLoad } from "./load-range.js";
+import { placesForHardRides, roomInAWeek } from "./room.js";
 
 export interface WeekFacts extends WeekStructure {
   readonly load: number;
+  readonly rideLoads: readonly RideLoad[];
   readonly keySessions: readonly KeySession[];
   readonly hasHardRideWithoutSteps: boolean;
   readonly isAtHoursLimit: boolean;
-  readonly isCutByDatedLimit: boolean;
+  readonly placesForHardRides: number;
 }
 
 export interface PlanFacts {
   readonly weeks: readonly WeekFacts[];
   readonly loading: readonly WeekFacts[];
   readonly blocks: readonly (readonly WeekFacts[])[];
+  readonly phases: readonly (readonly WeekFacts[])[];
   readonly eventDate: string | null;
 }
 
+export const isUnclear = (session: PlanSession, thresholds: Thresholds): boolean =>
+  session.steps === null && effortOf(session, thresholds) !== "not-hard";
+
 function readFacts(plan: ScorecardPlan, athlete: AthleteCard, thresholds: Thresholds): PlanFacts {
   const structure = planStructureOf(plan, athlete, thresholds);
+  const eventDate = eventDateIn(plan, athlete);
   const weeks = structure.weeks.map((each): WeekFacts => {
     const { week, trainingMinutes } = each;
-    const hoursLimit = athlete.weeklyMinutesLimit * thresholds.quality.atHoursLimitFrom.value;
+    const training = trainingIn(week, athlete);
+    const fullFrom = thresholds.quality.atHoursLimitFrom.value;
     return {
       ...each,
-      load: sum(trainingIn(week, athlete).map((session) => loadOf(session, thresholds).load)),
+      load: sum(training.map((session) => loadOf(session, thresholds).load)),
+      rideLoads: training.map((session) => rideLoadOf(session, athlete, thresholds)),
       keySessions: keySessionsIn(week, athlete, thresholds),
-      hasHardRideWithoutSteps: plannedSessionsIn(week, athlete).some(
-        (session) => session.steps === null && effortOf(session, thresholds) !== "not-hard",
+      hasHardRideWithoutSteps: plannedSessionsIn(week, athlete).some((session) =>
+        isUnclear(session, thresholds),
       ),
-      isAtHoursLimit: reaches(trainingMinutes * 100, hoursLimit),
-      isCutByDatedLimit: datesOf(week).some((date) => isDatedLimitOn(athlete, date)),
+      isAtHoursLimit: reaches(
+        trainingMinutes * 100,
+        roomInAWeek(week, athlete, thresholds) * fullFrom,
+      ),
+      placesForHardRides: placesForHardRides(week, athlete, eventDate, thresholds),
     };
   });
   const loading = weeks.filter(({ kind }) => kind === "loading");
@@ -46,7 +56,8 @@ function readFacts(plan: ScorecardPlan, athlete: AthleteCard, thresholds: Thresh
     weeks,
     loading,
     blocks: structure.blocks.map((_, index) => loading.filter(({ block }) => block === index + 1)),
-    eventDate: eventDateIn(plan, athlete),
+    phases: structure.phases.map((_, index) => loading.filter(({ phase }) => phase === index + 1)),
+    eventDate,
   };
 }
 
@@ -75,6 +86,8 @@ export const STEPS_OF_HARD_RIDES = "the steps of a hard ride";
 export const holdsAnUnclearRide = (weeks: readonly WeekFacts[]): boolean =>
   weeks.some(({ hasHardRideWithoutSteps }) => hasHardRideWithoutSteps);
 
-export function withoutKeySessions(weeks: readonly WeekFacts[], reason: string): CheckResult {
-  return holdsAnUnclearRide(weeks) ? notMeasurable(STEPS_OF_HARD_RIDES) : notApplicable(reason);
-}
+export const leavesPlacesForHardRides = (weeks: readonly WeekFacts[], fewest = 1): boolean =>
+  sum(weeks.map((week) => week.placesForHardRides)) >= fewest;
+
+export const NO_PLACE_FOR_HARD_RIDES =
+  "The athlete's answers and own hard rides leave no place for a planned hard ride.";

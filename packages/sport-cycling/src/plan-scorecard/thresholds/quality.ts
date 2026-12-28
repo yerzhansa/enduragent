@@ -98,6 +98,15 @@ const STEP_DOWN = draft(
 const SAME_POWER = draft(
   "a target that moves by 2 points of FTP or less is inside the error of a power meter",
 );
+const SMALL_EASY_CHANGE = draft(
+  "a ride that is 1 to 3 minutes longer or shorter is the same ride with a small change",
+);
+const LATER_IN_THE_RIDE = draft(
+  "a warm-up takes 10 to 25 minutes, so work that starts 30 minutes later is work on tired legs",
+);
+const LAST_WEEKS = draft(
+  "a rest lasts up to 3 weeks, and after more low weeks the body is used to the lower load, so a week is compared with the last 4",
+);
 const PLAN_WITH_PHASES = draft(
   "8 weeks is the shortest plan that leaves room for a base and a build phase",
 );
@@ -180,11 +189,14 @@ export const QUALITY_THRESHOLDS = thresholdGroup({
   stepUpFrom: percent(5, STEP_UP),
   stepDownAbove: percent(10, STEP_DOWN),
   targetMovesAbove: percent(2, SAME_POWER),
+  smallEasyChangeUpTo: minutes(3, SMALL_EASY_CHANGE),
+  laterInTheRideFrom: minutes(30, LATER_IN_THE_RIDE),
   phasesFrom: weeks(8, PLAN_WITH_PHASES),
   partsOfAPlan: { value: 3, unit: "ratio", source: PARTS_OF_A_PLAN, status: "provisional" },
   fewestHardTypes: { value: 2, unit: "types", source: HARD_TYPES, status: "provisional" },
   phaseMixShiftFrom: percent(25, PHASE_MIX),
   loadRampUpTo: percent(15, LOAD_RAMP),
+  loadRampLooksBack: weeks(4, LAST_WEEKS),
   loadGrowthInBlockFrom: percent(0, LOAD_RAMP),
   blockGrowthFrom: percent(3, BLOCK_GROWTH),
   blockGrowthUpTo: percent(10, BLOCK_GROWTH),

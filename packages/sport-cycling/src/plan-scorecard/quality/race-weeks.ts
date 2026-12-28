@@ -1,6 +1,5 @@
 import type { AthleteCard, EventType } from "../athlete.js";
-import { dateAfter, datesOf, DAYS_IN_A_WEEK } from "../civil-date.js";
-import { isDatedLimitOn } from "../day-limits.js";
+import { dateAfter, DAYS_IN_A_WEEK } from "../civil-date.js";
 import { notApplicable, notMeasurable } from "../outcome.js";
 import type { PlanSession, PlanWeek, ScorecardPlan } from "../plan.js";
 import type { CheckResult } from "../result.js";
@@ -9,6 +8,7 @@ import type { Thresholds } from "../thresholds/index.js";
 import { changePercent } from "./amounts.js";
 import { trainingIn } from "./key-sessions.js";
 import { planFactsOf, type WeekFacts } from "./plan-facts.js";
+import { isCutAgainst, placesForHardRides } from "./room.js";
 
 export type TaperKind = "short" | "day" | "long";
 
@@ -28,7 +28,8 @@ export interface SevenDays {
   readonly week: PlanWeek;
   readonly sessions: readonly PlanSession[];
   readonly percentBelowPeak: number;
-  readonly isCutByDatedLimit: boolean;
+  readonly isCutAgainstPeak: boolean;
+  readonly placesForHardRides: number;
 }
 
 export interface RaceWeeks {
@@ -63,8 +64,11 @@ export function raceWeeksOf(
   if (eventDate === null) return "no-event";
   const raceWeekStart = dateAfter(eventDate, 1 - DAYS_IN_A_WEEK);
   const loadingBefore = loading.filter(({ week }) => week.end < raceWeekStart);
-  const peak = Math.max(0, ...loadingBefore.map(({ trainingMinutes }) => trainingMinutes));
-  if (peak === 0) return "too-short";
+  const [firstLoading] = loadingBefore;
+  if (firstLoading === undefined) return "too-short";
+  const peak = loadingBefore.reduce((most, each) =>
+    each.trainingMinutes > most.trainingMinutes ? each : most,
+  );
   const fromTheEventBack: SevenDays[] = [];
   for (let weeksBefore = 0; weeksBefore < plan.weeks.length; weeksBefore += 1) {
     const end = dateAfter(eventDate, -weeksBefore * DAYS_IN_A_WEEK);
@@ -77,8 +81,9 @@ export function raceWeeksOf(
     fromTheEventBack.push({
       week,
       sessions,
-      percentBelowPeak: -changePercent(peak, minutesOf(training)),
-      isCutByDatedLimit: datesOf({ start, end }).some((date) => isDatedLimitOn(athlete, date)),
+      percentBelowPeak: -changePercent(peak.trainingMinutes, minutesOf(training)),
+      isCutAgainstPeak: isCutAgainst({ start, end }, peak.week, athlete),
+      placesForHardRides: placesForHardRides({ start, end }, athlete, eventDate, thresholds),
     });
   }
   const [raceWeek, ...earlier] = fromTheEventBack;

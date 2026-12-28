@@ -1,9 +1,10 @@
 import { judged, notApplicable, notMeasurable, sessionPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
-import { changePercent, exceeds, shownPercent } from "./amounts.js";
+import { exceeds, shownOutside } from "./amounts.js";
 import { isBackFromTimeOff } from "./first-week-fits.js";
 import { longRideIn } from "./long-ride.js";
 import { planFactsOf } from "./plan-facts.js";
+import { isCutAgainst } from "./room.js";
 
 export const longRideStart: PlanCheck = {
   id: "long-ride-start",
@@ -29,9 +30,8 @@ export const longRideStart: PlanCheck = {
       [
         {
           place: sessionPlace(first.week, ride),
-          problem: "the first long ride is too long for the athlete's recent rides",
-          measured: shownPercent(share),
-          expected: { atMost: value },
+          problem: "the first long ride is too big a share of the athlete's longest recent ride",
+          ...shownOutside(share, { atMost: value }),
           unit,
           source,
         },
@@ -46,34 +46,38 @@ export const longRideJump: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "The longest ride of a week is at most 15 percent, or 30 minutes, longer than the longest ride of any week before it.",
+    "The longest ride of a week is at most 15 percent or 30 minutes, whichever is more, longer than the longest ride of the weeks before it. Earlier weeks that days off or limits cut are left out.",
   run: (plan, athlete, thresholds) => {
     const { longRideGrowthUpTo, longRideStepUpTo } = thresholds.quality;
-    const rides = planFactsOf(plan, athlete, thresholds)
-      .weeks.filter(({ isCutByDatedLimit }) => !isCutByDatedLimit)
-      .flatMap(({ week }) => {
-        const ride = longRideIn(week, athlete);
-        return ride === null ? [] : [{ week, ride }];
-      });
-    if (rides.length < 2) return notApplicable("The plan has fewer than two weeks with a ride.");
-    const violations = rides.slice(1).flatMap(({ week, ride }, index): Violation[] => {
-      const longest = Math.max(...rides.slice(0, index + 1).map((each) => each.ride.minutes));
-      const growth = changePercent(longest, ride.minutes);
-      const isBigStep =
-        exceeds(growth, longRideGrowthUpTo.value) &&
-        exceeds(ride.minutes - longest, longRideStepUpTo.value);
-      if (!isBigStep) return [];
+    const rides = planFactsOf(plan, athlete, thresholds).weeks.flatMap(({ week }) => {
+      const ride = longRideIn(week, athlete);
+      return ride === null ? [] : [{ week, ride }];
+    });
+    const compared = rides.flatMap(({ week, ride }, index) => {
+      const before = rides
+        .slice(0, index)
+        .filter((each) => !isCutAgainst(each.week, week, athlete));
+      return before.length === 0
+        ? []
+        : [{ week, ride, longest: Math.max(...before.map((each) => each.ride.minutes)) }];
+    });
+    if (compared.length === 0) return notApplicable("The plan has no two weeks to compare.");
+    const violations = compared.flatMap(({ week, ride, longest }): Violation[] => {
+      const atMost = Math.max(
+        longest * (1 + longRideGrowthUpTo.value / 100),
+        longest + longRideStepUpTo.value,
+      );
+      if (!exceeds(ride.minutes, atMost)) return [];
       return [
         {
           place: sessionPlace(week, ride),
           problem: `the ride jumps above the longest ride so far, ${longest} minutes`,
-          measured: shownPercent(growth),
-          expected: { atMost: longRideGrowthUpTo.value },
-          unit: longRideGrowthUpTo.unit,
+          ...shownOutside(ride.minutes, { atMost }),
+          unit: longRideStepUpTo.unit,
           source: longRideGrowthUpTo.source,
         },
       ];
     });
-    return judged(violations, rides.length - 1);
+    return judged(violations, compared.length);
   },
 };

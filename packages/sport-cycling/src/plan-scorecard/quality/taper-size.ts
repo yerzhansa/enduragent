@@ -4,7 +4,7 @@ import { judged, weekPlace } from "../outcome.js";
 import type { ScorecardPlan } from "../plan.js";
 import type { CheckResult, PlanCheck, Violation } from "../result.js";
 import type { Threshold, Thresholds } from "../thresholds/index.js";
-import { exceeds, reaches, shownPercent } from "./amounts.js";
+import { exceeds, reaches, shownOutside } from "./amounts.js";
 import {
   raceWeeksOf,
   resultWithout,
@@ -23,14 +23,13 @@ interface CutRange {
 function cutViolation(days: SevenDays, { from, upTo }: CutRange, when: string): Violation[] {
   const cut = days.percentBelowPeak;
   const isTooSmall = !reaches(cut, from.value);
-  const isTooLarge = exceeds(cut, upTo.value) && !days.isCutByDatedLimit;
+  const isTooLarge = exceeds(cut, upTo.value) && !days.isCutAgainstPeak;
   if (!isTooSmall && !isTooLarge) return [];
   return [
     {
       place: weekPlace(days.week),
-      problem: `the 7 days ${when} are cut too ${isTooSmall ? "little" : "much"} below the heaviest week`,
-      measured: shownPercent(cut),
-      expected: { atLeast: from.value, atMost: upTo.value },
+      problem: `the 7 days ${when} cut too ${isTooSmall ? "few" : "many"} of the heaviest week's minutes`,
+      ...shownOutside(cut, { atLeast: from.value, atMost: upTo.value }),
       unit: from.unit,
       source: from.source,
     },
@@ -110,7 +109,7 @@ export const taperCut: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "The 7 days up to the event have 40 to 60 percent fewer minutes than the heaviest week, 30 to 50 percent for a criterium or a time trial. An ultra or a stage race also has a first step of 15 to 35 percent.",
+    "The 7 days up to the event have 40 to 60 percent fewer minutes than the heaviest week, 30 to 50 percent for a criterium or a time trial. An ultra or a stage race also has a first step of 15 to 35 percent. The cut may be larger when days off or limits cut the week.",
   run: (plan, athlete, thresholds) => forTheEventsKind(plan, athlete, thresholds, wrongCuts),
 };
 

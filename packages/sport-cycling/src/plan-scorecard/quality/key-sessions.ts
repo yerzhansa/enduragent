@@ -4,7 +4,7 @@ import { minutesBetween, spanOf } from "../intensity.js";
 import type { PlanSession, PlanStep, PlanWeek } from "../plan.js";
 import { isAthletesOwn, type PlacedSession } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
-import { exceeds, stepBetween, sum } from "./amounts.js";
+import { exceeds, reaches, stepBetween, sum } from "./amounts.js";
 
 export interface Dose {
   readonly type: WorkTargetType;
@@ -12,6 +12,7 @@ export interface Dose {
   readonly intervalMinutes: number;
   readonly targetPercent: number;
   readonly restMinutes: number;
+  readonly startsAfterMinutes: number;
 }
 
 export interface KeySession extends PlacedSession, Dose {}
@@ -37,6 +38,7 @@ function doseOf(steps: readonly PlanStep[], type: WorkTargetType, thresholds: Th
     intervalMinutes: hardMinutes / intervals,
     targetPercent: sum(parts.map(({ hard }) => hard.minutes * hard.percent)) / hardMinutes,
     restMinutes: intervals > 1 ? rest / (intervals - 1) : 0,
+    startsAfterMinutes: sum(steps.slice(0, isHard.indexOf(true)).map(({ minutes }) => minutes)),
   };
 }
 
@@ -83,10 +85,22 @@ export function isSameDose(before: Dose, after: Dose, thresholds: Thresholds): b
   );
 }
 
+export function isDoneBefore(earlier: Dose, later: Dose, thresholds: Thresholds): boolean {
+  const { laterInTheRideFrom } = thresholds.quality;
+  return (
+    isSameDose(earlier, later, thresholds) &&
+    stepBetween(earlier.restMinutes, later.restMinutes, thresholds) !== "down" &&
+    !reaches(later.startsAfterMinutes - earlier.startsAfterMinutes, laterInTheRideFrom.value)
+  );
+}
+
 export function growsFrom(before: Dose, after: Dose, thresholds: Thresholds): boolean {
   const minutes = stepBetween(before.hardMinutes, after.hardMinutes, thresholds);
+  const isEasierKind =
+    before.type !== after.type &&
+    targetMoves(after.targetPercent, before.targetPercent, thresholds);
   return (
-    before.type === after.type &&
+    !isEasierKind &&
     minutes !== "down" &&
     (minutes === "up" ||
       stepBetween(before.intervalMinutes, after.intervalMinutes, thresholds) === "up" ||

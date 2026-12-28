@@ -2,7 +2,7 @@ import type { WorkTargetType } from "../hard-session-type.js";
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Threshold, Thresholds } from "../thresholds/index.js";
-import { reaches, shownPercent } from "./amounts.js";
+import { reaches, shownOutside } from "./amounts.js";
 import { planFactsOf, STEPS_OF_HARD_RIDES, type WeekFacts } from "./plan-facts.js";
 
 const WORK_IN_A_PHASE: ReadonlyMap<string, readonly WorkTargetType[]> = new Map([
@@ -11,37 +11,44 @@ const WORK_IN_A_PHASE: ReadonlyMap<string, readonly WorkTargetType[]> = new Map(
 ]);
 
 interface Label {
-  readonly facts: WeekFacts;
-  readonly isUnclear: boolean;
   readonly violation: Violation | null;
+  readonly missing: string | null;
 }
 
-function lightLabelOf({ week }: WeekFacts, { quality, structure }: Thresholds) {
+const TRUE_LABEL: Label = { violation: null, missing: null };
+
+function lightLabelOf({ week }: WeekFacts, { structure }: Thresholds) {
   if (week.claimedEasier === true || week.claimedPhase === "recovery")
     return { text: "easier", lighterFrom: structure.lightWeekBelowLoading };
   return week.claimedPhase === "taper"
-    ? { text: "taper", lighterFrom: quality.longEventFirstCutFrom }
+    ? { text: "taper", lighterFrom: structure.taperStepFrom }
     : null;
 }
 
-function lightWeekViolation(
-  facts: WeekFacts,
-  percentLighter: number,
+function lightWeek(
+  { week, percentBelowLoading }: WeekFacts,
   text: string,
   { value, unit, source }: Threshold,
-): Violation | null {
-  if (reaches(percentLighter, value)) return null;
+): Label {
+  if (percentBelowLoading === null)
+    return {
+      violation: null,
+      missing: `a loading week before week ${week.number}, which the plan calls ${text}`,
+    };
+  if (reaches(percentBelowLoading, value)) return TRUE_LABEL;
   return {
-    place: weekPlace(facts.week),
-    problem: `the plan calls the week ${text}, but it is not that much lighter than the loading week before it`,
-    measured: shownPercent(percentLighter),
-    expected: { atLeast: value },
-    unit,
-    source,
+    violation: {
+      place: weekPlace(week),
+      problem: `the plan calls the week ${text}, but it cuts too few of the minutes of the loading week before it`,
+      ...shownOutside(percentBelowLoading, { atLeast: value }),
+      unit,
+      source,
+    },
+    missing: null,
   };
 }
 
-function phaseWorkViolation(facts: WeekFacts, phase: string, thresholds: Thresholds): Violation {
+function phaseWithout(facts: WeekFacts, phase: string, thresholds: Thresholds): Violation {
   const found = [...new Set(facts.keySessions.map(({ type }) => type))];
   const holds = found.length === 0 ? "no key session" : `only ${found.join(" and ")} work`;
   return {
@@ -56,23 +63,16 @@ function phaseWorkViolation(facts: WeekFacts, phase: string, thresholds: Thresho
 
 function labelOf(facts: WeekFacts, thresholds: Thresholds): Label | null {
   const light = lightLabelOf(facts, thresholds);
-  if (light !== null) {
-    if (facts.percentBelowLoading === null) return null;
-    const { text, lighterFrom } = light;
-    const violation = lightWeekViolation(facts, facts.percentBelowLoading, text, lighterFrom);
-    return { facts, isUnclear: false, violation };
-  }
-  const phase = facts.week.claimedPhase ?? "";
+  if (light !== null) return lightWeek(facts, light.text, light.lighterFrom);
+  const phase = facts.week.claimedPhase;
+  if (phase === null || facts.kind !== "loading") return null;
   const work = WORK_IN_A_PHASE.get(phase);
-  if (work === undefined || facts.kind !== "loading") return null;
-  if (facts.keySessions.some(({ type }) => work.includes(type)))
-    return { facts, isUnclear: false, violation: null };
-  if (facts.hasHardRideWithoutSteps) return { facts, isUnclear: true, violation: null };
-  return {
-    facts,
-    isUnclear: false,
-    violation: phaseWorkViolation(facts, phase, thresholds),
-  };
+  if (work === undefined)
+    return { violation: null, missing: `what a week of the phase "${phase}" holds` };
+  if (facts.keySessions.some(({ type }) => work.includes(type))) return TRUE_LABEL;
+  return facts.hasHardRideWithoutSteps
+    ? { violation: null, missing: STEPS_OF_HARD_RIDES }
+    : { violation: phaseWithout(facts, phase, thresholds), missing: null };
 }
 
 export const labelsMatchContent: PlanCheck = {
@@ -80,17 +80,17 @@ export const labelsMatchContent: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "A week holds what its label says: an easier week is at least 30 percent lighter than the loading week before it, a taper week at least 15 percent, and a loading week of a threshold or VO2max phase has a key session of that kind.",
+    "A week holds what its label says: an easier week is at least 30 percent lighter than the loading week before it, a taper week at least 15 percent, and a loading week of a threshold or VO2max phase has a key session of that kind. Other labels have no rule yet.",
   run: (plan, athlete, thresholds) => {
     const labels = planFactsOf(plan, athlete, thresholds).weeks.flatMap(
       (facts) => labelOf(facts, thresholds) ?? [],
     );
-    if (labels.length === 0)
-      return notApplicable("The plan has no label that says what a week holds.");
+    if (labels.length === 0) return notApplicable("The plan gives its weeks no label.");
+    const missing = [...new Set(labels.flatMap((label) => label.missing ?? []))];
     return judged(
       labels.flatMap(({ violation }) => violation ?? []),
       labels.length,
-      labels.some(({ isUnclear }) => isUnclear) ? STEPS_OF_HARD_RIDES : null,
+      missing.length === 0 ? null : missing.join(", and "),
     );
   },
 };

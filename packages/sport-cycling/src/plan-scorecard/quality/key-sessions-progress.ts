@@ -1,82 +1,99 @@
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
-import { changePercent, shownPercent } from "./amounts.js";
-import { growsFrom, type KeySession } from "./key-sessions.js";
+import { growsFrom, isSameDose, type KeySession } from "./key-sessions.js";
 import {
   holdsAnUnclearRide,
+  leavesPlacesForHardRides,
   planFactsOf,
   STEPS_OF_HARD_RIDES,
   type WeekFacts,
-  withoutKeySessions,
 } from "./plan-facts.js";
 
-interface FirstAndLast {
-  readonly first: readonly KeySession[];
-  readonly last: readonly KeySession[];
+type Sessions = readonly KeySession[];
+
+const biggestFirst = (left: KeySession, right: KeySession) =>
+  right.hardMinutes - left.hardMinutes ||
+  right.targetPercent - left.targetPercent ||
+  right.intervalMinutes - left.intervalMinutes;
+
+function someSessionGrows(first: Sessions, last: Sessions, thresholds: Thresholds): boolean {
+  const unmatched = [...last].sort(biggestFirst);
+  const matchEach = (
+    sessions: Sessions,
+    isMatch: (earlier: KeySession, later: KeySession) => boolean,
+  ) => {
+    const pairs: { readonly earlier: KeySession; readonly later: KeySession }[] = [];
+    const left = sessions.filter((earlier) => {
+      const index = unmatched.findIndex((later) => isMatch(earlier, later));
+      if (index === -1) return true;
+      pairs.push({ earlier, later: unmatched[index] });
+      unmatched.splice(index, 1);
+      return false;
+    });
+    return { pairs, left };
+  };
+  const same = matchEach([...first].sort(biggestFirst), (earlier, later) =>
+    isSameDose(earlier, later, thresholds),
+  );
+  const ofOneKind = matchEach(same.left, (earlier, later) => earlier.type === later.type);
+  const others = matchEach(ofOneKind.left, () => true);
+  return [...ofOneKind.pairs, ...others.pairs].some(({ earlier, later }) =>
+    growsFrom(earlier, later, thresholds),
+  );
 }
 
-function firstAndLastByType(block: readonly WeekFacts[]): FirstAndLast[] {
+function blockGrows(block: readonly WeekFacts[], thresholds: Thresholds): boolean {
   const types = new Set(block.flatMap(({ keySessions }) => keySessions.map(({ type }) => type)));
-  return [...types].flatMap((type) => {
-    const weeks = block
-      .map(({ keySessions }) => keySessions.filter((session) => session.type === type))
-      .filter((sessions) => sessions.length > 0);
-    const last = weeks.at(-1);
-    return weeks.length < 2 || last === undefined ? [] : [{ first: weeks[0], last }];
-  });
+  const weeksOf = (isCounted: (session: KeySession) => boolean) =>
+    block
+      .map(({ keySessions }) => keySessions.filter(isCounted))
+      .filter(({ length }) => length > 0);
+  return [weeksOf(() => true), ...[...types].map((type) => weeksOf((each) => each.type === type))]
+    .filter(({ length }) => length > 1)
+    .some((weeks) => someSessionGrows(weeks[0], weeks.at(-1) ?? [], thresholds));
 }
 
-const grows = ({ first, last }: FirstAndLast, thresholds: Thresholds) =>
-  last.some((later) => first.every((earlier) => growsFrom(earlier, later, thresholds)));
-
-const mostHardMinutes = (sessions: readonly KeySession[]) =>
-  Math.max(...sessions.map(({ hardMinutes }) => hardMinutes));
+const holdsHardWork = ({ keySessions, hasHardRideWithoutSteps }: WeekFacts) =>
+  keySessions.length > 0 || hasHardRideWithoutSteps;
 
 export const keySessionsProgress: PlanCheck = {
   id: "key-sessions-progress",
   tier: "quality",
   safety: false,
   statement:
-    "In each block, at least one kind of key session grows from its first week to its last, in hard minutes, interval length or power.",
+    "In each block at least one key session grows from its first week to its last: at least 5 percent more hard minutes or longer intervals, or a target more than 2 points of FTP higher with no fewer minutes. Sessions are matched one to one, and a cut of up to 10 percent counts as the same minutes.",
   run: (plan, athlete, thresholds) => {
-    const longBlocks = planFactsOf(plan, athlete, thresholds).blocks.filter(
-      (block) => block.length > 1,
+    const blocks = planFactsOf(plan, athlete, thresholds).blocks.filter(
+      (block) => block.length > 1 && block.some(holdsHardWork),
     );
-    if (longBlocks.length === 0)
-      return notApplicable("The plan has no block of two or more loading weeks.");
-    const blocks = longBlocks.filter((block) =>
-      block.some(({ keySessions }) => keySessions.length > 0),
+    const judgedBlocks = blocks.map((block) => {
+      const hardWeeks = block.filter(holdsHardWork);
+      const grows = blockGrows(block, thresholds);
+      const restsOn = grows ? [hardWeeks[0], ...hardWeeks.slice(-1)] : block;
+      const last = block[block.length - 1];
+      return { first: block[0], last, block, grows, isUnclear: holdsAnUnclearRide(restsOn) };
+    });
+    const comparable = judgedBlocks.filter(
+      ({ block, grows, isUnclear }) =>
+        grows || isUnclear || block.filter((week) => leavesPlacesForHardRides([week])).length > 1,
     );
-    if (blocks.length === 0)
-      return withoutKeySessions(
-        longBlocks.flat(),
-        "No block of two or more loading weeks has a key session.",
-      );
-    const { value, unit, source } = thresholds.quality.stepUpFrom;
-    const flat = blocks.filter(
-      (block) => !firstAndLastByType(block).some((pair) => grows(pair, thresholds)),
-    );
-    const unclear = flat.filter(holdsAnUnclearRide);
-    const violations = flat
-      .filter((block) => !unclear.includes(block))
-      .flatMap((block): Violation[] => {
-        const last = block.at(-1);
-        if (last === undefined) return [];
-        const growth = firstAndLastByType(block).map((pair) =>
-          changePercent(mostHardMinutes(pair.first), mostHardMinutes(pair.last)),
-        );
-        return [
-          {
-            place: weekPlace(last.week),
-            problem: `no key session has grown since week ${block[0].week.number}, the first week of the block; the best change in hard minutes is too small`,
-            measured: shownPercent(growth.length === 0 ? 0 : Math.max(...growth)),
-            expected: { atLeast: value },
-            unit,
-            source,
-          },
-        ];
-      });
-    return judged(violations, blocks.length, unclear.length > 0 ? STEPS_OF_HARD_RIDES : null);
+    if (comparable.length === 0)
+      return notApplicable("No block has two loading weeks with key sessions to compare.");
+    const violations = comparable.flatMap(({ first, last, grows, isUnclear }): Violation[] => {
+      if (grows || isUnclear) return [];
+      return [
+        {
+          place: weekPlace(last.week),
+          problem: `no key session has grown since week ${first.week.number}, the first week of the block`,
+          measured: 0,
+          expected: { atLeast: 1 },
+          unit: "sessions",
+          source: thresholds.quality.stepUpFrom.source,
+        },
+      ];
+    });
+    const isOpen = comparable.some(({ isUnclear }) => isUnclear);
+    return judged(violations, comparable.length, isOpen ? STEPS_OF_HARD_RIDES : null);
   },
 };

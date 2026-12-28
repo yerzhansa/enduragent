@@ -1,8 +1,8 @@
-import { judged, notMeasurable, sessionPlace, weekPlace } from "../outcome.js";
+import { judged, notApplicable, notMeasurable, sessionPlace, weekPlace } from "../outcome.js";
 import type { PlanSession } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { sessionsOf } from "../sessions.js";
-import { planFactsOf, withoutKeySessions } from "./plan-facts.js";
+import { holdsAnUnclearRide, planFactsOf, STEPS_OF_HARD_RIDES } from "./plan-facts.js";
 
 const reasonOf = ({ claimedPurpose }: PlanSession) => (claimedPurpose ?? "").trim();
 
@@ -15,7 +15,9 @@ export const keySessionsSayWhy: PlanCheck = {
   run: (plan, athlete, thresholds) => {
     const { weeks } = planFactsOf(plan, athlete, thresholds);
     const keySessions = weeks.flatMap((facts) => facts.keySessions);
-    if (keySessions.length === 0) return withoutKeySessions(weeks, "The plan has no key session.");
+    const missing = holdsAnUnclearRide(weeks) ? STEPS_OF_HARD_RIDES : null;
+    if (keySessions.length === 0 && missing === null)
+      return notApplicable("The plan has no key session.");
     if (sessionsOf(plan).every(({ session }) => session.claimedPurpose === null))
       return notMeasurable("the reason for each session, which this plan does not state");
     const { value, unit, source } = thresholds.quality.sameReasonUpTo;
@@ -48,6 +50,6 @@ export const keySessionsSayWhy: PlanCheck = {
         ];
       });
     });
-    return judged([...silent, ...repeated], keySessions.length);
+    return judged([...silent, ...repeated], keySessions.length, missing);
   },
 };

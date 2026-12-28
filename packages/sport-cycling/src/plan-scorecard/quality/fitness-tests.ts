@@ -2,11 +2,12 @@ import type { AthleteCard } from "../athlete.js";
 import { daysFrom, DAYS_IN_A_WEEK } from "../civil-date.js";
 import { eventDateIn } from "../day-limits.js";
 import { hardSessionTypeOf } from "../hard-session-type.js";
-import { judged, notApplicable, sessionPlace, weekPlace, WHOLE_PLAN } from "../outcome.js";
+import { judged, notApplicable, sessionPlace, weekPlace } from "../outcome.js";
 import type { ScorecardPlan } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { isAthletesOwn, sessionsOf, type PlacedSession } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
+import { leavesPlacesForHardRides, NO_PLACE_FOR_HARD_RIDES, planFactsOf } from "./plan-facts.js";
 import { DAY_OF_EACH_RIDE } from "./race-weeks.js";
 
 function testsIn(
@@ -21,41 +22,43 @@ function testsIn(
   );
 }
 
+const ESTIMATES = "estimates of the athlete's fitness, which can take the place of a test";
+
 export const testsOftenEnough: PlanCheck = {
   id: "tests-often-enough",
   tier: "quality",
   safety: false,
   statement:
-    "A plan longer than 8 weeks tests the athlete's fitness every 4 to 8 weeks, counted from its start and to its end.",
+    "A plan longer than 8 weeks tests or estimates the athlete's fitness every 4 to 8 weeks, counted from its start and to its end, when the athlete's answers leave a place for a hard ride. The plan format holds no estimates, so the check can prove only that tests come too soon after each other. Tests in one week count as one.",
   run: (plan, athlete, thresholds) => {
     const { weeksBetweenTestsFrom, weeksBetweenTestsUpTo } = thresholds.quality;
-    const tests = testsIn(plan, athlete, thresholds);
+    const tested = plan.weeks.filter((week) =>
+      testsIn(plan, athlete, thresholds).some((test) => test.week === week),
+    );
     const length = plan.weeks.length;
-    if (length <= weeksBetweenTestsUpTo.value && tests.length < 2)
+    if (length <= weeksBetweenTestsUpTo.value && tested.length < 2)
       return notApplicable(`The plan is not longer than ${weeksBetweenTestsUpTo.value} weeks.`);
-    const points = [0, ...tests.map(({ week }) => plan.weeks.indexOf(week) + 1), length];
-    const gaps = points.slice(1).map((week, index) => ({
-      week,
-      gap: week - points[index],
-      isBetweenTests: index > 0 && index < tests.length,
-    }));
-    const violations = gaps.flatMap(({ week, gap, isBetweenTests }): Violation[] => {
-      const isTooLong = gap > weeksBetweenTestsUpTo.value;
-      if (!isTooLong && (!isBetweenTests || gap >= weeksBetweenTestsFrom.value)) return [];
+    if (!leavesPlacesForHardRides(planFactsOf(plan, athlete, thresholds).weeks))
+      return notApplicable(NO_PLACE_FOR_HARD_RIDES);
+    const points = [0, ...tested.map((week) => plan.weeks.indexOf(week) + 1), length];
+    const gaps = points.slice(1).map((week, index) => week - points[index]);
+    const { value, unit, source } = weeksBetweenTestsFrom;
+    const violations = tested.slice(1).flatMap((week, index): Violation[] => {
+      const measured = gaps[index + 1];
+      if (measured >= value) return [];
       return [
         {
-          place: tests.length === 0 ? WHOLE_PLAN : weekPlace(plan.weeks[week - 1]),
-          problem: isTooLong
-            ? "too many weeks go by without a fitness test"
-            : "the fitness test comes too soon after the one before it",
-          measured: gap,
-          expected: { atLeast: weeksBetweenTestsFrom.value, atMost: weeksBetweenTestsUpTo.value },
-          unit: weeksBetweenTestsUpTo.unit,
-          source: weeksBetweenTestsUpTo.source,
+          place: weekPlace(week),
+          problem: "the fitness test comes too soon after the one before it",
+          measured,
+          expected: { atLeast: value },
+          unit,
+          source,
         },
       ];
     });
-    return judged(violations, gaps.length);
+    const hasLongGap = gaps.some((gap) => gap > weeksBetweenTestsUpTo.value);
+    return judged(violations, gaps.length, hasLongGap ? ESTIMATES : null);
   },
 };
 
@@ -76,7 +79,7 @@ export const noTestBeforeEvent: PlanCheck = {
       return [
         {
           place: sessionPlace(week, session),
-          problem: "the fitness test is too close to the event",
+          problem: "the fitness test is too close to the event, counted in days before it",
           measured,
           expected: { atLeast: value },
           unit,

@@ -90,7 +90,7 @@ function measuredWeeks(
 function firstTaperWeek(
   weeks: readonly MeasuredWeek[],
   eventWeek: number,
-  { structure, quality }: Thresholds,
+  { structure }: Thresholds,
 ): number {
   const lastLoading = weeks
     .slice(0, eventWeek + 1)
@@ -101,10 +101,10 @@ function firstTaperWeek(
   for (let index = lastLoading; index > 0; index -= 1) {
     const [before, { trainingMinutes }] = [weeks[index - 1], weeks[index]];
     if (before.kind !== "loading" || trainingMinutes > before.trainingMinutes) break;
-    const isShort = eventWeek - index < structure.mostLightWeeksInARow.value;
+    const isShort = eventWeek - index < structure.taperWeeksUpTo.value;
     const isBelow = (by: Threshold) => isBelowBy(by, before.trainingMinutes, trainingMinutes);
     if (
-      (isShort && isBelow(quality.longEventFirstCutFrom)) ||
+      (isShort && isBelow(structure.taperStepFrom)) ||
       (everyWeekIsLighter && isBelow(structure.lightWeekBelowLoading))
     )
       start = index;

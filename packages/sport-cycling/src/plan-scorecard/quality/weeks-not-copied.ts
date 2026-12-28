@@ -1,33 +1,51 @@
 import type { AthleteCard } from "../athlete.js";
 import { hardSessionTypeOf } from "../hard-session-type.js";
+import { effortOf } from "../intensity.js";
 import { judged, notApplicable, weekPlace } from "../outcome.js";
-import type { PlanSession } from "../plan.js";
+import type { PlanSession, PlanWeek } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
-import { stepBetween, sum, weekList } from "./amounts.js";
-import { isSameDose, plannedSessionsIn, type KeySession } from "./key-sessions.js";
-import { planFactsOf, type WeekFacts } from "./plan-facts.js";
+import { exceeds, stepBetween, sum, weekList } from "./amounts.js";
+import { isDoneBefore, isSameDose, plannedSessionsIn, type KeySession } from "./key-sessions.js";
+import type { Answer } from "./load-range.js";
+import { isUnclear, planFactsOf, STEPS_OF_HARD_RIDES, type WeekFacts } from "./plan-facts.js";
 import { withMeasures } from "./with-measures.js";
 
-interface WeekContent {
-  readonly number: number;
-  readonly keySessions: readonly KeySession[];
-  readonly otherHardMinutes: readonly number[];
-  readonly easyMinutes: number;
-  readonly longestEasyRide: number;
+interface HardRide {
+  readonly minutes: number;
+  readonly isUnclear: boolean;
+  readonly keySession: KeySession | null;
 }
 
+interface WeekContent {
+  readonly week: PlanWeek;
+  readonly block: number | null;
+  readonly hardRides: readonly HardRide[];
+  readonly minutes: number;
+  readonly easyMinutes: number;
+  readonly longestEasyRide: number;
+  readonly mayHideEasyRides: boolean;
+}
+
+type IsSameSession = (earlier: KeySession, later: KeySession, thresholds: Thresholds) => boolean;
+
 function contentOf(facts: WeekFacts, athlete: AthleteCard, thresholds: Thresholds): WeekContent {
-  const isKey = new Set(facts.keySessions.map(({ session }) => session));
-  const others = plannedSessionsIn(facts.week, athlete).filter((session) => !isKey.has(session));
-  const isHard = (session: PlanSession) => hardSessionTypeOf(session, thresholds) !== null;
-  const easy = others.filter((session) => !isHard(session)).map(({ minutes }) => minutes);
+  const rides = plannedSessionsIn(facts.week, athlete);
+  const isHard = (session: PlanSession) =>
+    isUnclear(session, thresholds) || hardSessionTypeOf(session, thresholds) !== null;
+  const easy = rides.filter((session) => !isHard(session)).map(({ minutes }) => minutes);
   return {
-    number: facts.week.number,
-    keySessions: facts.keySessions,
-    otherHardMinutes: others.filter(isHard).map(({ minutes }) => minutes),
+    week: facts.week,
+    block: facts.block,
+    hardRides: rides.filter(isHard).map((session) => ({
+      minutes: session.minutes,
+      isUnclear: isUnclear(session, thresholds),
+      keySession: facts.keySessions.find((each) => each.session === session) ?? null,
+    })),
+    minutes: sum(rides.map(({ minutes }) => minutes)),
     easyMinutes: sum(easy),
     longestEasyRide: Math.max(0, ...easy),
+    mayHideEasyRides: rides.some((session) => effortOf(session, thresholds) === "unknown"),
   };
 }
 
@@ -50,50 +68,70 @@ function pairUp<Item>(
   );
 }
 
-function isCopy(before: WeekContent, after: WeekContent, thresholds: Thresholds): boolean {
+function isCopy(
+  before: WeekContent,
+  after: WeekContent,
+  isSameSession: IsSameSession,
+  thresholds: Thresholds,
+): Answer {
   const same = (earlier: number, later: number) =>
     stepBetween(earlier, later, thresholds) === "same";
-  return (
-    same(before.easyMinutes, after.easyMinutes) &&
-    same(before.longestEasyRide, after.longestEasyRide) &&
-    pairUp(before.otherHardMinutes, after.otherHardMinutes, same) &&
-    pairUp(before.keySessions, after.keySessions, (earlier, later) =>
-      isSameDose(earlier, later, thresholds),
-    )
-  );
+  const sameEasy = (earlier: number, later: number) =>
+    same(earlier, later) ||
+    !exceeds(Math.abs(later - earlier), thresholds.quality.smallEasyChangeUpTo.value);
+  const sameHard = (earlier: HardRide, later: HardRide) => {
+    if (earlier.isUnclear || later.isUnclear) return same(earlier.minutes, later.minutes);
+    if (earlier.keySession !== null && later.keySession !== null)
+      return isSameSession(earlier.keySession, later.keySession, thresholds);
+    return earlier.keySession === later.keySession && same(earlier.minutes, later.minutes);
+  };
+  if (before.mayHideEasyRides || after.mayHideEasyRides)
+    return same(before.minutes, after.minutes) ? "unclear" : "no";
+  const isSame =
+    sameEasy(before.easyMinutes, after.easyMinutes) &&
+    sameEasy(before.longestEasyRide, after.longestEasyRide) &&
+    pairUp(before.hardRides, after.hardRides, sameHard);
+  if (!isSame) return "no";
+  return [...before.hardRides, ...after.hardRides].some((ride) => ride.isUnclear)
+    ? "unclear"
+    : "yes";
 }
+
+const hasHardWork = ({ hardRides }: WeekContent) =>
+  hardRides.some((ride) => ride.isUnclear || ride.keySession !== null);
 
 export const weeksNotCopied: PlanCheck = {
   id: "weeks-not-copied",
   tier: "quality",
   safety: false,
   statement:
-    "No loading week copies an earlier loading week of its block. A copy has the same key sessions, the same easy minutes and the same longest easy ride, on any day, where growth below 5 percent or a cut of up to 10 percent counts as the same.",
+    "No loading week copies an earlier loading week. A copy has the same key sessions, the same easy minutes and the same longest easy ride, on any day. Growth below 5 percent, a cut of up to 10 percent, and up to 3 easy minutes count as the same. In a later block a session is new when its power moves, its rests are shorter or it comes later in the ride, and weeks without a key session are compared only inside their block.",
   run: (plan, athlete, thresholds) => {
-    const blocks = planFactsOf(plan, athlete, thresholds).blocks.map((block) =>
-      block
-        .map((facts) => contentOf(facts, athlete, thresholds))
-        .filter(({ keySessions, otherHardMinutes, easyMinutes }) =>
-          [keySessions.length, otherHardMinutes.length, easyMinutes].some((amount) => amount > 0),
-        ),
-    );
-    const compared = blocks.flatMap((block) =>
-      block.slice(1).map((week, index) => ({
-        week,
-        before: block[index],
-        copied: block.slice(0, index + 1).filter((earlier) => isCopy(earlier, week, thresholds)),
-      })),
-    );
+    const weeks = planFactsOf(plan, athlete, thresholds)
+      .loading.map((facts) => contentOf(facts, athlete, thresholds))
+      .filter(({ minutes }) => minutes > 0);
+    const compared = weeks.flatMap((after, index) => {
+      const answers = weeks.slice(0, index).flatMap((before) => {
+        const isInTheBlock = before.block === after.block;
+        if (!isInTheBlock && !(hasHardWork(before) && hasHardWork(after))) return [];
+        const isSameSession = isInTheBlock ? isSameDose : isDoneBefore;
+        return [{ before, answer: isCopy(before, after, isSameSession, thresholds) }];
+      });
+      const copied = answers.flatMap(({ before, answer }) => (answer === "yes" ? [before] : []));
+      const weekBefore = weeks[index - 1];
+      const copiesWeekBefore = copied.includes(weekBefore) && weekBefore.block === after.block;
+      const isOpen = answers.some(({ answer }) => answer === "unclear");
+      return answers.length === 0 ? [] : [{ after, copied, copiesWeekBefore, isOpen }];
+    });
     if (compared.length === 0)
-      return notApplicable("No block of the plan has two loading weeks to compare.");
+      return notApplicable("The plan has no two loading weeks to compare.");
     const { value, unit, source } = thresholds.quality.copiesUpTo;
-    const violations = compared.flatMap(({ week, copied }): Violation[] => {
-      const place = plan.weeks.find(({ number }) => number === week.number);
-      if (copied.length <= value || place === undefined) return [];
+    const violations = compared.flatMap(({ after, copied }): Violation[] => {
+      if (copied.length <= value) return [];
       return [
         {
-          place: weekPlace(place),
-          problem: `the week copies ${weekList(copied.map(({ number }) => number))} of its block`,
+          place: weekPlace(after.week),
+          problem: `the week copies ${weekList(copied.map(({ week }) => week.number))}`,
           measured: copied.length,
           expected: { atMost: value },
           unit,
@@ -101,9 +139,9 @@ export const weeksNotCopied: PlanCheck = {
         },
       ];
     });
-    return withMeasures(judged(violations, compared.length), {
-      copiesOfTheWeekBefore: compared.filter(({ before, copied }) => copied.includes(before))
-        .length,
+    const missing = compared.some(({ isOpen }) => isOpen) ? STEPS_OF_HARD_RIDES : null;
+    return withMeasures(judged(violations, compared.length, missing), {
+      copiesOfTheWeekBefore: compared.filter(({ copiesWeekBefore }) => copiesWeekBefore).length,
     });
   },
 };

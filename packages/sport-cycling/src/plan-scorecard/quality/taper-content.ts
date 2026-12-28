@@ -1,11 +1,16 @@
-import { hardSessionTypeOf } from "../hard-session-type.js";
-import { judged, weekPlace } from "../outcome.js";
+import { effortOf } from "../intensity.js";
+import { judged, notApplicable, notMeasurable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { isAthletesOwn } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
-import { exceeds, shownPercent, sum } from "./amounts.js";
-import { keySessionsIn, type KeySession } from "./key-sessions.js";
-import { withoutKeySessions } from "./plan-facts.js";
+import { exceeds, shownOutside, sum } from "./amounts.js";
+import { keySessionsIn, plannedSessionsIn, type KeySession } from "./key-sessions.js";
+import {
+  holdsAnUnclearRide,
+  isUnclear,
+  NO_PLACE_FOR_HARD_RIDES,
+  STEPS_OF_HARD_RIDES,
+} from "./plan-facts.js";
 import { raceWeeksOf, resultWithout, type SevenDays } from "./race-weeks.js";
 
 function meanTarget(sessions: readonly KeySession[]): number {
@@ -26,9 +31,9 @@ function powerViolation(
   return [
     {
       place: weekPlace(raceWeek.week),
-      problem: "the key sessions of the race week are below the power of the last block",
-      measured: shownPercent(hardest),
-      expected: { atLeast: shownPercent(usual - value) },
+      problem:
+        "the key sessions of the race week are below the power of the last block, in percent of FTP",
+      ...shownOutside(hardest, { atLeast: usual - value }),
       unit,
       source,
     },
@@ -39,27 +44,29 @@ export const taperKeepsIntensity: PlanCheck = {
   id: "taper-keeps-intensity",
   tier: "quality",
   safety: false,
-  statement: "The 7 days up to the event keep a hard session at the power of the last block.",
+  statement:
+    "The 7 days up to the event keep a hard session at the power of the last block, or a hard ride of the athlete's own, unless the athlete's answers leave no place for one.",
   run: (plan, athlete, thresholds) => {
     const weeks = raceWeeksOf(plan, athlete, thresholds);
     if (typeof weeks === "string") return resultWithout(weeks);
     const lastBlock = weeks.loadingBefore.at(-1)?.block;
     const lastWeeks = weeks.loadingBefore.filter(({ block }) => block === lastBlock);
     const before = lastWeeks.flatMap(({ keySessions }) => keySessions);
-    if (before.length === 0)
-      return withoutKeySessions(lastWeeks, "The last block has no key session to keep.");
+    if (holdsAnUnclearRide(lastWeeks)) return notMeasurable(STEPS_OF_HARD_RIDES);
+    if (before.length === 0) return notApplicable("The last block has no key session to keep.");
     const { raceWeek } = weeks;
-    const kept = keySessionsIn(
-      { ...raceWeek.week, sessions: raceWeek.sessions },
-      athlete,
-      thresholds,
+    const days = { ...raceWeek.week, sessions: raceWeek.sessions };
+    const kept = keySessionsIn(days, athlete, thresholds);
+    const tooEasy = kept.length === 0 ? [] : powerViolation(raceWeek, kept, before, thresholds);
+    if (kept.length > 0 && tooEasy.length === 0) return judged([], 1);
+    if (plannedSessionsIn(days, athlete).some((session) => isUnclear(session, thresholds)))
+      return notMeasurable(STEPS_OF_HARD_RIDES);
+    if (kept.length > 0) return judged(tooEasy, 1);
+    const hasOwnHardRide = raceWeek.sessions.some(
+      (session) => effortOf(session, thresholds) === "hard" && isAthletesOwn(session, athlete),
     );
-    if (kept.length > 0) return judged(powerViolation(raceWeek, kept, before, thresholds), 1);
-    const hasOtherHardRide = raceWeek.sessions.some((session) => {
-      const type = hardSessionTypeOf(session, thresholds);
-      return type === "not-stated" || (type !== null && isAthletesOwn(session, athlete));
-    });
-    if (hasOtherHardRide) return judged([], 1);
+    if (hasOwnHardRide) return judged([], 1);
+    if (raceWeek.placesForHardRides === 0) return notApplicable(NO_PLACE_FOR_HARD_RIDES);
     return judged(
       [
         {
@@ -86,7 +93,7 @@ export const taperKeepsRides: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "The 7 days up to the event, with the event, have as many rides as a usual loading week, give or take one.",
+    "The 7 days up to the event, with the event, have as many rides as a usual loading week, give or take one. They may have fewer when days off or limits cut the week.",
   run: (plan, athlete, thresholds) => {
     const weeks = raceWeeksOf(plan, athlete, thresholds);
     if (typeof weeks === "string") return resultWithout(weeks);
@@ -94,7 +101,7 @@ export const taperKeepsRides: PlanCheck = {
     const { value, unit, source } = thresholds.quality.taperRidesWithin;
     const usual = median(weeks.loadingBefore.map(({ week }) => week.sessions.length));
     const measured = raceWeek.sessions.length;
-    const isTooFew = measured < usual - value && !raceWeek.isCutByDatedLimit;
+    const isTooFew = measured < usual - value && !raceWeek.isCutAgainstPeak;
     if (!isTooFew && measured <= usual + value) return judged([], 1);
     return judged(
       [

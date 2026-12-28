@@ -1,6 +1,4 @@
 import type { AthleteCard, AthleteGoal, EventType } from "../athlete.js";
-import { datesOf, weekdayOf } from "../civil-date.js";
-import { blockedBy, minutesLimitOn } from "../day-limits.js";
 import type { PlanSession, PlanWeek } from "../plan.js";
 import { plannedSessionsIn } from "./key-sessions.js";
 
@@ -19,26 +17,15 @@ export function needsLongRides({ goal, eventType }: AthleteCard): boolean | "eve
   return eventType === undefined ? "event-type-missing" : LONG_EVENTS.has(eventType);
 }
 
+const isLaterOrWithoutADay = (session: PlanSession, other: PlanSession) =>
+  other.date !== null && (session.date === null || session.date > other.date);
+
 export function longRideIn(week: PlanWeek, athlete: AthleteCard): PlanSession | null {
   return plannedSessionsIn(week, athlete)
     .filter(({ role }) => role !== "fitness-test")
-    .reduce<PlanSession | null>(
-      (longest, session) =>
-        longest === null || session.minutes >= longest.minutes ? session : longest,
-      null,
-    );
-}
-
-export function roomForALongRide(week: PlanWeek, athlete: AthleteCard): number {
-  const { rideDays, longestRideMinutes } = athlete;
-  const minutes = datesOf(week)
-    .filter(
-      (date) =>
-        (rideDays.kind === "flexible" || rideDays.weekdays.includes(weekdayOf(date))) &&
-        blockedBy(athlete, date) === null,
-    )
-    .map((date) =>
-      Math.min(longestRideMinutes, minutesLimitOn(athlete, date)?.minutes ?? longestRideMinutes),
-    );
-  return Math.max(0, ...minutes);
+    .reduce<PlanSession | null>((longest, session) => {
+      if (longest === null || session.minutes > longest.minutes) return session;
+      const isEqual = session.minutes === longest.minutes;
+      return isEqual && isLaterOrWithoutADay(session, longest) ? session : longest;
+    }, null);
 }

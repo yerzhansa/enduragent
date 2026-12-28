@@ -2,17 +2,36 @@ import type { AthleteCard } from "../athlete.js";
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Threshold, Thresholds } from "../thresholds/index.js";
-import { exceeds, shownPercent } from "./amounts.js";
+import { changePercent, exceeds, reaches, shownOutside } from "./amounts.js";
 import { planFactsOf, type WeekFacts } from "./plan-facts.js";
+import { isCutAgainst } from "./room.js";
+
+interface Run {
+  readonly since: WeekFacts;
+  readonly weeks: readonly WeekFacts[];
+}
+
+function runsIn(block: readonly WeekFacts[], { structure }: Thresholds): Run[] {
+  const easierWeeks = block.flatMap(({ trainingMinutes }, index) => {
+    if (index === 0) return [];
+    const cut = -changePercent(block[index - 1].trainingMinutes, trainingMinutes);
+    return reaches(cut, structure.lightWeekBelowLoading.value) ? [index] : [];
+  });
+  const starts = [0, ...easierWeeks.map((index) => index + 1)];
+  return starts.flatMap((start, run) => {
+    const weeks = block.slice(start, easierWeeks[run]);
+    return weeks.length === 0 ? [] : [{ since: block[Math.max(0, start - 1)], weeks }];
+  });
+}
 
 function longestRunFor(
-  block: readonly WeekFacts[],
+  weeks: readonly WeekFacts[],
   { weeklyMinutesLimit }: AthleteCard,
   { quality }: Thresholds,
 ): Threshold {
-  if (weeklyMinutesLimit <= quality.flatHoursUpTo.value && block[0].isAtHoursLimit)
+  if (weeklyMinutesLimit <= quality.flatHoursUpTo.value && weeks[0].isAtHoursLimit)
     return quality.flatLoadingWeeksInARow;
-  return block.every(({ hardTypes }) => hardTypes.length === 0)
+  return weeks.every(({ hardTypes }) => hardTypes.length === 0)
     ? quality.easyLoadingWeeksInARow
     : quality.loadingWeeksInARow;
 }
@@ -22,28 +41,29 @@ export const recoveryWeeksExist: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "An easier week, a taper or a week off comes after at most 3 loading weeks in a row, 4 without key sessions, or 6 for an athlete who rides the same few hours every week.",
+    "An easier week, a taper or a week off comes after at most 3 loading weeks in a row, 4 without key sessions, or 6 for an athlete who rides the same few hours every week. A week at least 30 percent lighter than the week before it is an easier week, also when it starts a lower load.",
   run: (plan, athlete, thresholds) => {
     const { blocks } = planFactsOf(plan, athlete, thresholds);
     if (blocks.length === 0) return notApplicable("The plan has no loading week.");
     if (plan.weeks.length <= thresholds.quality.loadingWeeksInARow.value)
       return notApplicable("The plan is too short to need an easier week.");
-    const violations = blocks.flatMap((block): Violation[] => {
-      const { value, unit, source } = longestRunFor(block, athlete, thresholds);
-      const tooLate = block.find((_, index) => index >= value);
+    const runs = blocks.flatMap((block) => runsIn(block, thresholds));
+    const violations = runs.flatMap(({ since, weeks }): Violation[] => {
+      const { value, unit, source } = longestRunFor(weeks, athlete, thresholds);
+      const tooLate = weeks.at(value);
       if (tooLate === undefined) return [];
       return [
         {
           place: weekPlace(tooLate.week),
-          problem: `no easier week has come since week ${block[0].week.number}`,
-          measured: block.length,
+          problem: `too many loading weeks in a row, with no easier week since week ${since.week.number}`,
+          measured: weeks.length,
           expected: { atMost: value },
           unit,
           source,
         },
       ];
     });
-    return judged(violations, blocks.length);
+    return judged(violations, runs.length);
   },
 };
 
@@ -52,18 +72,18 @@ export const recoveryWeekDepth: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "An easier week is at most 55 percent lighter than the loading week before it, unless the athlete has days off in it.",
+    "An easier week is at most 55 percent lighter than the loading week before it, unless days off or limits cut it.",
   run: (plan, athlete, thresholds) => {
     const { value, unit, source } = thresholds.quality.recoveryBelowLoadingUpTo;
     const { weeks, loading } = planFactsOf(plan, athlete, thresholds);
-    const [firstLoading] = loading;
-    const easier = weeks.filter(
-      ({ week, kind, isCutByDatedLimit }) =>
+    const easier = weeks.filter(({ week, kind }) => {
+      const before = loading.filter((each) => each.week.number < week.number).at(-1);
+      return (
         (kind === "recovery" || kind === "empty") &&
-        !isCutByDatedLimit &&
-        firstLoading !== undefined &&
-        week.number > firstLoading.week.number,
-    );
+        before !== undefined &&
+        !isCutAgainst(week, before.week, athlete)
+      );
+    });
     if (easier.length === 0) return notApplicable("The plan has no easier week of its own.");
     const violations = easier.flatMap(({ week, percentBelowLoading }): Violation[] => {
       const lighter = percentBelowLoading ?? 100;
@@ -71,9 +91,8 @@ export const recoveryWeekDepth: PlanCheck = {
       return [
         {
           place: weekPlace(week),
-          problem: "the easier week drops too far below the loading week before it",
-          measured: shownPercent(lighter),
-          expected: { atMost: value },
+          problem: "the easier week cuts too many of the minutes of the loading week before it",
+          ...shownOutside(lighter, { atMost: value }),
           unit,
           source,
         },

@@ -2,7 +2,7 @@ import type { AthleteCard, AthleteGoal, EventType } from "../athlete.js";
 import type { WorkTargetType } from "../hard-session-type.js";
 import { judged, notApplicable, notMeasurable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
-import { exceeds, reaches, shownPercent } from "./amounts.js";
+import { exceeds, reaches, shownOutside } from "./amounts.js";
 import type { KeySession } from "./key-sessions.js";
 import {
   holdsAnUnclearRide,
@@ -77,8 +77,7 @@ export const specificWorkLate: PlanCheck = {
       violations.push({
         place: weekPlace(late[0].week),
         problem: `too few key sessions from here to the taper are ${kinds}, the work the goal needs`,
-        measured: shownPercent(lateShare),
-        expected: { atLeast: lateSpecificFrom.value },
+        ...shownOutside(lateShare, { atLeast: lateSpecificFrom.value }),
         unit: lateSpecificFrom.unit,
         source: lateSpecificFrom.source,
       });
@@ -86,8 +85,7 @@ export const specificWorkLate: PlanCheck = {
       violations.push({
         place: weekPlace(early[0].week),
         problem: `too many key sessions of the first third are ${kinds}, the work that belongs late`,
-        measured: shownPercent(earlyShare),
-        expected: { below: earlySpecificBelow.value },
+        ...shownOutside(earlyShare, { below: earlySpecificBelow.value }),
         unit: earlySpecificBelow.unit,
         source: earlySpecificBelow.source,
       });
