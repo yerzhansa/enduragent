@@ -364,7 +364,7 @@ const TESTS_AND_PURPOSE: readonly Message[] = [
   },
   {
     checkId: "key-sessions-say-why",
-    written: withReasons(["Raise power", "", "Hold power for longer"]),
+    written: withReasons(["Raise power", " ", "Hold power for longer"]),
     says: "Week 1, 3 x 12 min at 91% on 1999-01-07: the key session states no reason; measured 0 sessions, expected at least 1 session",
     source: SAME_REASON,
   },
@@ -384,6 +384,19 @@ const MESSAGES = [
   ...HARD_AND_EASY,
   ...TESTS_AND_PURPOSE,
 ];
+
+describe("a taper cut that is wrong for every type of event", () => {
+  it("is measured against the range of an event of a day", () => {
+    const written = beforeAnEvent("1999-01-24", undefined, [
+      [easyRide(TUESDAY, 200)],
+      [easyRide(TUESDAY, 200)],
+      [easyRide(TUESDAY, 160)],
+    ]);
+    expect(runCheck("taper-cut", written)).toMatchObject({
+      violations: [{ place: { week: 3 }, measured: 20, expected: { atLeast: 40, atMost: 60 } }],
+    });
+  });
+});
 
 describe("what each check says about a plan that fails it", () => {
   it.each(MESSAGES)("$checkId: $says", ({ checkId, written, says, source }) => {

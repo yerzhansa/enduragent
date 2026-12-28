@@ -83,6 +83,14 @@ describe("a late block with less riding and as much hard work", () => {
   });
 });
 
+describe("a later block whose only hard ride has no steps", () => {
+  it("asks for them, because the block before it had no hard work", () => {
+    const unknown = { ...intervals(3, 12, 91), minutes: 60, steps: null };
+    const plan = riders([[easy(120), long(200)], [easy(60)], [unknown, long(170)]]);
+    expect(resultOf("load-rises", plan)).toBe(NO_STEPS);
+  });
+});
+
 describe("a week that is much lighter than the week before it", () => {
   it("is itself the easier week, also when it starts a run of low weeks", () => {
     const outcome = runCheck(
@@ -90,5 +98,16 @@ describe("a week that is much lighter than the week before it", () => {
       easyWeeks([400, 400, 400, 120, 120, 120, 120, 80]),
     );
     expect(outcome.result).toBe("pass");
+  });
+});
+
+describe("4 loading weeks in a row", () => {
+  it("are allowed only when none of them has a key session", () => {
+    const hard = [intervals(3, 12, 91), long(120)];
+    const allEasy = [easy(75), long(120)];
+    const run = (...weeks: readonly (readonly WrittenRide[])[]) =>
+      resultOf("recovery-weeks-exist", riders([...weeks, [easy(60)]]));
+    expect(run(allEasy, allEasy, allEasy, allEasy)).toBe("pass");
+    expect(run(hard, allEasy, hard, hard)).toBe("fail 4");
   });
 });

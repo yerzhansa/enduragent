@@ -103,6 +103,14 @@ describe("a week that days off or a limit really cut", () => {
     expect(resultOf("taper-keeps-rides", planned(TOO_FEW_RIDES, { rules }))).toBe("pass");
   });
 
+  it("is not the start that the next block is measured against", () => {
+    const [low, rest, full] = [[easy(60), long(60)], [easy(40)], [easy(60), long(120)]];
+    const rises = (rules: readonly AthleteRule[]) =>
+      resultOf("load-rises", riders([low, rest, full], { rules }));
+    expect(rises([])).toBe("fail 3");
+    expect(rises([upTo(60, "1999-01-04", "1999-01-10")])).toBe("not-applicable");
+  });
+
   it("is not the measure of a longer ride after it", () => {
     const shortFirstWeeks = riders([[long(60)], [long(60)], [long(150)]]);
     const limit = upTo(60, "1999-01-04", "1999-01-17");

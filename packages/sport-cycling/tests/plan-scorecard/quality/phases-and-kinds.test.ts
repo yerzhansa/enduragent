@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import { easyRide, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
-import { easy, intervals, long, resultOf, riders } from "./run-check.js";
+import { easy, intervals, long, NO_STEPS, resultOf, riders } from "./run-check.js";
 
 type Kind = "threshold" | "vo2max";
 
@@ -36,6 +36,29 @@ describe("a plan that never changes its work", () => {
       expect(resultOf("phases-differ", threePhases(kinds))).toBe("fail 9");
     },
   );
+});
+
+describe("a plan with one kind of work", () => {
+  const weeks = (hard: readonly (WrittenRide | null)[]) =>
+    riders(hard.map((each) => [...(each === null ? [] : [each]), easy(60), long(120)]));
+  const [threshold, vo2max] = [sessionIn("threshold", 0), sessionIn("vo2max", 0)];
+
+  it("differs when the last third has no key session left", () => {
+    const none = [null, null, null];
+    expect(resultOf("phases-differ", weeks([...none, ...none, ...none]))).toBe("not-applicable");
+    expect(
+      resultOf("phases-differ", weeks([threshold, threshold, threshold, ...none, ...none])),
+    ).toBe("pass");
+  });
+
+  it("is not trusted to differ from a phase that holds a ride without steps", () => {
+    const four = <Item>(item: Item): Item[] => Array.from({ length: 4 }, () => item);
+    const unknown = { ...threshold, steps: null };
+    const change = weeks([...four(threshold), ...four(vo2max)]);
+    const open = weeks([threshold, unknown, threshold, threshold, ...four(vo2max)]);
+    expect(resultOf("phases-differ", change)).toBe("pass");
+    expect(resultOf("phases-differ", open)).toBe(NO_STEPS);
+  });
 });
 
 describe("an athlete whose own rides or answers leave no room for a planned hard ride", () => {

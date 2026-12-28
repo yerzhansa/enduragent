@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { inWeeks, planned } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
-import { resultOf } from "./run-check.js";
+import { easyRide, TUESDAY, writtenPlan } from "../plans/written-plan.js";
+import { resultOf, RIDER } from "./run-check.js";
 
 const called = (phase: string, weeks: readonly number[], plan = PROVING_PLAN.plan) =>
   inWeeks(weeks, (week) => ({ ...week, claimedPhase: phase }), plan);
@@ -25,5 +26,20 @@ describe("a label without a rule", () => {
     expect(resultOf("labels-match-content", planned(called("race-prep", [9, 10], wrong)))).toBe(
       "fail 6",
     );
+  });
+});
+
+describe("a phase that the plan calls recovery", () => {
+  it("has to be as light as a week that the plan calls easier", () => {
+    const weekTwoAt = (minutes: number) =>
+      resultOf("labels-match-content", {
+        plan: writtenPlan("Label", [
+          { rides: [easyRide(TUESDAY, 200)] },
+          { rides: [easyRide(TUESDAY, minutes)], phase: "recovery" },
+        ]),
+        athlete: RIDER,
+      });
+    expect(weekTwoAt(160)).toBe("fail 2");
+    expect(weekTwoAt(130)).toBe("pass");
   });
 });
