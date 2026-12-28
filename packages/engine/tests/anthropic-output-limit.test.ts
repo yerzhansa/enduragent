@@ -44,6 +44,8 @@ afterEach(() => {
 
 describe("the reply room a chat request asks Anthropic for", () => {
   it.each([
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
     "claude-sonnet-5-5",
     "claude-opus-5-5",
     "claude-haiku-5-5",
