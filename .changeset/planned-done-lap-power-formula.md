@@ -1,6 +1,5 @@
 ---
 "@enduragent/desktop": patch
-"cycling-coach": patch
 ---
 
 fix(engine): average a lap's power in Planned against done over every recorded second, as the Laps table does

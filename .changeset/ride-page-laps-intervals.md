@@ -1,6 +1,5 @@
 ---
 "@enduragent/desktop": patch
-"cycling-coach": patch
 ---
 
 feat(desktop): show a ride's laps and intervals on its page, with power and heart rate for each
