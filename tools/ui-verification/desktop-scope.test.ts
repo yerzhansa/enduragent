@@ -540,6 +540,12 @@ describe("Mac desktop CI scope", () => {
       rendererPath,
       true,
     ],
+    [
+      "the release branch in an epic pull request",
+      { ...epicPullRequest, HEAD_REF: "changeset-release/main" },
+      rendererPath,
+      true,
+    ],
     ["a dispatch on the release branch", releaseDispatch, rendererPath, true],
     ["a dispatch on main that changes a Mac path", mainDispatch, macPath, false],
     ["the merge train's dispatch on main, without a base commit", mainDispatch, undefined, false],

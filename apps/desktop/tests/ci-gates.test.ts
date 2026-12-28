@@ -13,7 +13,11 @@ interface Workflow {
   readonly jobs: Readonly<
     Record<
       string,
-      { readonly if?: string; readonly needs: readonly string[]; readonly steps: readonly Step[] }
+      {
+        readonly if?: string;
+        readonly needs: string | readonly string[];
+        readonly steps: readonly Step[];
+      }
     >
   >;
 }
@@ -43,10 +47,21 @@ function gate(name: string) {
   };
 }
 
-it.each(["test", "smoke", "secrets-macos", "desktop-packaged-self-test"])(
+const REQUIRED_CHECKS = ["test", "smoke", "secrets-macos", "desktop-packaged-self-test"];
+
+it.each(REQUIRED_CHECKS)(
   "always runs the required check %s, because GitHub counts a skipped one as passed",
   (name) => expect(workflow.jobs[name]?.if).toBe("${{ always() }}"),
 );
+
+it.each(REQUIRED_CHECKS)("shows %s every failure of the jobs it judges", (name) => {
+  const judged = [workflow.jobs[name]?.needs ?? []].flat();
+  expect(judged).not.toEqual([]);
+  for (const job of judged) {
+    expect(workflow.jobs[job], job).toBeDefined();
+    expect(JSON.stringify(workflow.jobs[job]), job).not.toContain('"continue-on-error"');
+  }
+});
 
 describe.skipIf(process.platform === "win32")("CI gate scripts", () => {
   it("lets secrets-macos pass only when the Mac job did what the mac scope asked", () => {
