@@ -2,7 +2,7 @@
 # It only measures: a line here blocks no release of the planner.
 # It covers ten athletes only. On 150 random athletes 348 of 6,116 jumps (5.7%) had no name, so other athletes have jumps that no name explains.
 # Too strong a reaction to an answer, or to a combination of answers, that none of the swept athletes gives can go unseen.
-# Three measured examples, not a limit: hard rides at 150% of FTP stay green when only athletes with these answers get them: an event and a fitness test first (about 6 of 100 random athletes), a minute limit on one date and dates without hard riding (about 3 of 100), or 14 hours a week or more and dates without hard riding (about 1 of 100).
+# Three measured examples, not a limit: hard rides at 150% of FTP stay green when only athletes with these answers get them: an event and a fitness test first (this changes the plans of about 6 of 100 random athletes), a minute limit on one date and dates without hard riding (about 3 of 100), or 14 hours a week or more and dates without hard riding (about 1 of 100).
 # In the two other lists, same-plan, same-plan-on-moved-dates and same-rides-on-shifted-days do see an unwanted reaction. The other pair rules there see only a reaction that is too weak or goes the wrong way.
 # Input | athlete | step, part of the plan | size of the jump | name
 goal[event].date | all athletes | steps with two plans | 1008 | count
