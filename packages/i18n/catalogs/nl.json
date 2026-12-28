@@ -443,7 +443,18 @@
           "wbalStart": "W′-balans aan het begin",
           "wbalEnd": "W′-balans aan het einde",
           "powerZoneTime": "Vermogenszone {{zone}}",
-          "heartRateZoneTime": "Hartslagzone {{zone}}"
+          "heartRateZoneTime": "Hartslagzone {{zone}}",
+          "avgStepLength": "Gem. paslengte",
+          "avgStride": "Gem. pas",
+          "decoupling": "Ontkoppeling",
+          "maxPowerToWeight": "Max. vermogen per kilo",
+          "powerVariability": "5 s vermogensvariatie",
+          "powerZoneFrom": "Vermogenszone van",
+          "powerZoneTo": "Vermogenszone tot",
+          "strainFromCp": "Strain uit CP",
+          "strainFromPMax": "Strain uit Pmax",
+          "strainFromWPrime": "Strain uit W′",
+          "strainScore": "Strain-score"
         },
         "unit": {
           "watts": "W",
@@ -500,34 +511,9 @@
     "preferences": "Voorkeuren",
     "privacy": {
       "bot": "De schakelaar geldt ook voor de Telegram-bot die deze app draait.",
-      "more": "Volledige lijst op de privacypagina",
-      "never": {
-        "keys": "API-sleutels, aanmeldtokens of wachtwoorden",
-        "messages": "Wat jij of de coach schrijft",
-        "name": "Je naam of e-mailadres. Er bestaat geen {{product}}-account.",
-        "plan": "Je trainingsschema",
-        "title": "Nooit verstuurd",
-        "training": "Je ritten, vermogen, hartslag of andere trainingsgegevens"
-      },
+      "more": "Wat we versturen",
       "sent": {
-        "checkIn": "Eén keer per dag, ook als deze schakelaar uit staat: een signaal met de appversie, je OS en een willekeurige ID",
-        "fields": "Bij elk hiervan: willekeurige installatie- en sessie-ID's, de app- en OS-versie, je chiptype en je land",
-        "freeModel": "Wanneer een gratis model wordt aangeboden en wanneer het wordt gebruikt",
-        "ip": "Je land wordt afgeleid van je IP-adres. Onze server leest het en verwijdert daarna het IP-adres.",
-        "messages": "Hoeveel berichten je verstuurt, nooit wat erin staat",
-        "pages": "Wanneer de app opent of wordt bijgewerkt en welke pagina's je opent",
-        "planSteps": "Welke stap je bereikte bij het maken van een nieuw trainingsschema: doel, week, limieten of concept",
-        "planWeek": "Dat je je gebruikelijke week hebt geaccepteerd, en waar die vandaan kwam: geschiedenis, voorkeur, voorinstelling of zelf ingesteld",
-        "replies": "Voor elk antwoord van de coach: de aanbieder en het model, de lengte in tokens, hoe lang het duurde en of het werd voltooid",
-        "steps": "Wanneer de installatiekaart wordt getoond, wanneer je een aanmelding start of een AI-aanbieder of intervals.icu koppelt, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
-        "telegram": "Wanneer je een Telegram-bot verbindt, koppelt of verwijdert, wanneer een chat met de bot begint, en welke botopdrachten je gebruikt, nooit wat je erachter typt",
-        "title": "Wat we versturen",
-        "lifeHappened": "Wanneer je 'Iets tussengekomen' gebruikt voor de training van vandaag (maar 45 min, kan niet fietsen, of moe of ziek), het ongedaan maakt, of 'Rustig aan' start of eerder beëindigt; nooit de training of de duur ervan",
-        "buttons": "Op welke knoppen, links en schakelaars je drukt, nooit hun tekst of wat je typt",
-        "outcomes": "Wat ervan komt, zoals een voltooide aanmelding, synchronisatie of export, of een gewijzigde instelling",
-        "errors": "Welke fout of melding de app toont, nooit de tekst ervan",
-        "feedback": "Wanneer je feedback opent of verstuurt, met een ID die je notitie aan deze gebruiksgegevens koppelt",
-        "state": "Eén keer per dag: je instellingen, zoals taal en eenheden, en of je een trainingsschema of ritten hebt"
+        "ip": "Je land wordt afgeleid van je IP-adres. Onze server leest het en verwijdert daarna het IP-adres."
       },
       "title": "Privacy",
       "usage": {
@@ -538,7 +524,11 @@
         "on": "Anonieme tellingen die ons laten zien wat we kunnen verbeteren.",
         "title": "Gebruiksgegevens delen"
       },
-      "where": "De gegevens gaan via onze server naar PostHog, in de VS."
+      "where": "De gegevens gaan via onze server naar PostHog, in de VS.",
+      "never": {
+        "content": "Gebruiksgegevens bevatten nooit wat jij of de coach schrijft, je trainingsschema, je ritten, vermogen, hartslag of andere trainingsgegevens.",
+        "identity": "Ze bevatten nooit API-sleutels, aanmeldtokens, wachtwoorden, je naam of je e-mailadres."
+      }
     },
     "units": {
       "detail": "Afstand en lichaamsgewicht volgen deze instelling. De verhouding tussen vermogen en gewicht bij het fietsen blijft in W/kg.",
@@ -3566,7 +3556,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Sluiten",
-    "detail": "Gaat naar de makers van {{product}}, niet naar je coach.",
     "failed": "Dat bericht kon niet worden verzonden. Het blijft in het vak — probeer het opnieuw.",
     "label": "Je notitie",
     "placeholder": "Wat ging er mis, of wat zou helpen?",
@@ -3574,9 +3563,7 @@
     "sending": "Versturen…",
     "sent": "Dank je — we hebben je bericht ontvangen.",
     "title": "Feedback sturen",
-    "tooLong": "Houd je bericht op {{limit}} tekens of minder. Er is niets verzonden.",
-    "usageInfoLabel": "Hoe je notitie aan gebruiksgegevens wordt gekoppeld",
-    "usageInfo": "Zolang Gebruiksgegevens delen aanstaat, wordt je notitie gekoppeld aan de anonieme gebruiksgegevens van deze sessie."
+    "tooLong": "Houd je bericht op {{limit}} tekens of minder. Er is niets verzonden."
   },
   "freeCoach": {
     "accountTitle": "{{product}}-account",
@@ -3632,8 +3619,6 @@
     "pausedSubtitle": "Gratis credits zijn deze maand gepauzeerd",
     "privacyAccount": "Je hebt Free Coach eerder gebruikt op {{computer}}.",
     "privacyDeleted": "Je {{product}}-account is verwijderd.",
-    "privacyNeverName": "Je naam, e-mailadres of Google-account",
-    "privacySent": "Wanneer gratis credits bijna op, op of gepauzeerd zijn, wanneer je op Credits kopen klikt en wanneer je je {{product}}-account verwijdert",
     "receiptNotEnough": "Coach-AI: {{provider}}, niet genoeg gratis credits voor een antwoord",
     "receiptOtherDevice": "Coach-AI: {{provider}} aangemeld op een ander apparaat",
     "signInAgain": "Opnieuw aanmelden",

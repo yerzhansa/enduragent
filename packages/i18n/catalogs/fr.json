@@ -443,7 +443,18 @@
           "wbalStart": "Solde de W′ au début",
           "wbalEnd": "Solde de W′ à la fin",
           "powerZoneTime": "Zone de puissance {{zone}}",
-          "heartRateZoneTime": "Zone de FC {{zone}}"
+          "heartRateZoneTime": "Zone de FC {{zone}}",
+          "avgStepLength": "Longueur de pas moy.",
+          "avgStride": "Foulée moy.",
+          "decoupling": "Découplage",
+          "maxPowerToWeight": "Puissance-poids max.",
+          "powerVariability": "Variabilité de puissance 5 s",
+          "powerZoneFrom": "Zone de puissance min.",
+          "powerZoneTo": "Zone de puissance max.",
+          "strainFromCp": "Strain de CP",
+          "strainFromPMax": "Strain de Pmax",
+          "strainFromWPrime": "Strain de W′",
+          "strainScore": "Score de strain"
         },
         "unit": {
           "watts": "W",
@@ -500,34 +511,9 @@
     "preferences": "Préférences",
     "privacy": {
       "bot": "Ce réglage s’applique aussi au bot Telegram que cette application fait tourner.",
-      "more": "Liste complète sur la page de confidentialité",
-      "never": {
-        "keys": "Clés API, jetons de connexion ou mots de passe",
-        "messages": "Ce que toi ou le coach écrivez",
-        "name": "Ton nom ou ton e-mail. Il n’existe pas de compte {{product}}.",
-        "plan": "Ton plan",
-        "title": "Jamais envoyé",
-        "training": "Tes sorties, ta puissance, ta fréquence cardiaque ou d’autres données d’entraînement"
-      },
+      "more": "Ce que nous envoyons",
       "sent": {
-        "checkIn": "Une fois par jour, même si ce réglage est désactivé : un signal avec la version de l’application, ton OS et un ID aléatoire",
-        "fields": "Avec chacun de ces éléments : des ID aléatoires d’installation et de session, les versions de l’application et de l’OS, ton type de puce et ton pays",
-        "freeModel": "Quand un modèle gratuit est proposé, et quand il est utilisé",
-        "ip": "Ton pays est déduit de ton adresse IP. Notre serveur la lit, puis supprime l’IP.",
-        "messages": "Combien de messages tu envoies, jamais leur contenu",
-        "pages": "Quand l’application s’ouvre ou se met à jour, et quelles pages tu ouvres",
-        "planSteps": "L’étape de création d’un nouveau plan que tu as atteinte : objectif, semaine, limites ou brouillon",
-        "planWeek": "Quand tu acceptes ta semaine habituelle, et d’où elle vient : historique, préférence, préréglage ou athlète",
-        "replies": "Pour chaque réponse du coach : le fournisseur et le modèle, sa longueur en jetons, le temps qu’elle a pris et si elle s’est terminée",
-        "steps": "Quand la carte de configuration s’affiche, quand tu lances une connexion ou connectes un fournisseur d’IA ou intervals.icu, crées un plan, approuves ou refuses des modifications d’entraînements, ou ouvres la Revue des activités",
-        "telegram": "Quand tu connectes, associes ou retires un bot Telegram, quand une discussion avec lui commence, et quelles commandes du bot tu utilises, jamais ce que tu tapes après",
-        "title": "Ce que nous envoyons",
-        "lifeHappened": "Quand tu utilises « Un imprévu » sur l’entraînement du jour (seulement 45 min, impossible de rouler, ou fatigue ou maladie), l’annules, ou lances ou arrêtes plus tôt « Rouler tranquille » ; jamais l’entraînement ni sa durée",
-        "buttons": "Quels boutons, liens et interrupteurs tu actionnes, jamais leur texte ni ce que tu tapes",
-        "outcomes": "Ce qui en résulte, comme une connexion, une synchronisation ou une exportation terminée, ou un réglage modifié",
-        "errors": "Quelle erreur ou quel avis l’application affiche, jamais son texte",
-        "feedback": "Quand tu ouvres ou envoies un avis, avec un ID qui relie ta note à ces données d’utilisation",
-        "state": "Une fois par jour : tes paramètres, comme la langue et les unités, et si tu as un plan ou des sorties"
+        "ip": "Ton pays est déduit de ton adresse IP. Notre serveur la lit, puis supprime l’IP."
       },
       "title": "Confidentialité",
       "usage": {
@@ -538,7 +524,11 @@
         "on": "Des comptages anonymes qui nous montrent ce qu’il faut améliorer.",
         "title": "Partager les données d’utilisation"
       },
-      "where": "Les données passent par notre serveur jusqu’à PostHog, aux États-Unis."
+      "where": "Les données passent par notre serveur jusqu’à PostHog, aux États-Unis.",
+      "never": {
+        "content": "Les données d’utilisation ne contiennent jamais ce que toi ou le coach écrivez, ton plan, tes sorties, ta puissance, ta fréquence cardiaque ni d’autres données d’entraînement.",
+        "identity": "Elles ne contiennent jamais de clés API, de jetons de connexion, de mots de passe, ton nom ni ton e-mail."
+      }
     },
     "units": {
       "detail": "La distance et la masse corporelle suivent ce réglage. Le rapport puissance-poids en cyclisme reste en W/kg.",
@@ -3566,7 +3556,6 @@
   "feedback": {
     "button": "Avis",
     "close": "Fermer",
-    "detail": "Va aux créateurs de {{product}}, pas à ton coach.",
     "failed": "Impossible d’envoyer cette note. Elle reste dans le champ — réessaie.",
     "label": "Ta note",
     "placeholder": "Qu’est-ce qui n’a pas marché, ou qu’est-ce qui t’aiderait ?",
@@ -3574,9 +3563,7 @@
     "sending": "Envoi…",
     "sent": "Merci — nous avons bien reçu ta note.",
     "title": "Envoyer un avis",
-    "tooLong": "Garde ta note à {{limit}} caractères ou moins. Rien n’a été envoyé.",
-    "usageInfoLabel": "Comment ta note est reliée aux données d’utilisation",
-    "usageInfo": "Tant que Partager les données d’utilisation est activé, ta note est reliée aux données d’utilisation anonymes de cette session."
+    "tooLong": "Garde ta note à {{limit}} caractères ou moins. Rien n’a été envoyé."
   },
   "freeCoach": {
     "accountTitle": "Compte {{product}}",
@@ -3632,8 +3619,6 @@
     "pausedSubtitle": "Les crédits gratuits sont en pause ce mois-ci",
     "privacyAccount": "Tu as déjà utilisé Free Coach sur {{computer}}.",
     "privacyDeleted": "Ton compte {{product}} a été supprimé.",
-    "privacyNeverName": "Ton nom, ton e-mail ou ton compte Google",
-    "privacySent": "Quand les crédits gratuits baissent, sont épuisés ou en pause, quand tu cliques sur Acheter des crédits, et quand tu supprimes ton compte {{product}}",
     "receiptNotEnough": "IA du coach : {{provider}}, pas assez de crédits gratuits pour une réponse",
     "receiptOtherDevice": "IA du coach : {{provider}} connecté sur un autre appareil",
     "signInAgain": "Se reconnecter",
