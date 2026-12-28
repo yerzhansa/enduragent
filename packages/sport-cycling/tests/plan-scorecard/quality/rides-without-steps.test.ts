@@ -20,7 +20,7 @@ import {
   type WrittenPlan,
   type WrittenRide,
 } from "../plans/written-plan.js";
-import { easy, intervals, long, NO_STEPS, resultOf, riders } from "./run-check.js";
+import { easy, intervals, long, NO_LOAD, NO_STEPS, resultOf, riders } from "./run-check.js";
 
 const isHard = (session: PlanSession) =>
   isKeySession(session) || isTest(session) || /^\d+ x /u.test(session.name);
@@ -105,6 +105,14 @@ describe("the athlete's own hard ride without steps", () => {
     expect(resultOf("load-ramp", weeks(200, 300))).toBe("fail 2");
     expect(resultOf("load-ramp", weeks(200, 205))).toBe("pass");
   });
+
+  it("has no known load when it is easy and other rides take its place for a week", () => {
+    const rules = [
+      { kind: "group-ride", weekday: SATURDAY, minutes: 120, effort: "easy" },
+    ] as const;
+    const plan = riders([[{ ...groupRide }], [long(130)]], { rules });
+    expect(resultOf("load-ramp", plan)).toBe(NO_LOAD);
+  });
 });
 
 describe("a run of 4 weeks that may all be easy", () => {
@@ -131,7 +139,7 @@ describe("a day whose load is not known", () => {
     const at84Percent = { ...easyRide(6, 60), steps: [effort(60, at(84))] };
     expect(resultOf("days-not-alike", riders([[...known, at84Percent]]))).toBe("fail 1");
     const unclear = { ...at84Percent, steps: null };
-    expect(resultOf("days-not-alike", riders([[...known, unclear]]))).toBe(NO_STEPS);
+    expect(resultOf("days-not-alike", riders([[...known, unclear]]))).toBe(NO_LOAD);
   });
 });
 

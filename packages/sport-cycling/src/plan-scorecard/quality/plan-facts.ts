@@ -92,6 +92,7 @@ export function planFactsOf(
 }
 
 export const STEPS_OF_HARD_RIDES = "the steps of a hard ride";
+export const STEPS_OF_EACH_RIDE = "the steps of each ride";
 
 export const holdsAnUnclearRide = (weeks: readonly WeekFacts[]): boolean =>
   weeks.some(({ minutesOfUnclearRides }) => minutesOfUnclearRides > 0);

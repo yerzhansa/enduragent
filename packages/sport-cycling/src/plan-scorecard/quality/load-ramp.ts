@@ -3,7 +3,7 @@ import type { PlanCheck, Violation } from "../result.js";
 import { changePercent, exceeds, reaches, shownOutside, sum } from "./amounts.js";
 import { isBackFromTimeOff } from "./first-week-fits.js";
 import { growsAbove, staysBelow, type Answer } from "./load-range.js";
-import { planFactsOf, STEPS_OF_HARD_RIDES, type WeekFacts } from "./plan-facts.js";
+import { planFactsOf, STEPS_OF_EACH_RIDE, type WeekFacts } from "./plan-facts.js";
 import { isCutAgainst } from "./room.js";
 
 const LOAD_AFTER_NO_RIDES = "the load the athlete can carry after weeks without rides";
@@ -42,7 +42,7 @@ export const loadRamp: PlanCheck = {
     });
     const comesAfterNoRides = compared.some(({ heaviest }) => heaviest.load === 0);
     const missing = compared.some(({ isUnclear }) => isUnclear)
-      ? STEPS_OF_HARD_RIDES
+      ? STEPS_OF_EACH_RIDE
       : comesAfterNoRides
         ? LOAD_AFTER_NO_RIDES
         : null;
@@ -130,7 +130,7 @@ export const loadRises: PlanCheck = {
     return judged(
       found.flatMap(({ answer, violation }): Violation[] => (answer === "yes" ? [violation] : [])),
       inside.length + across.length,
-      found.some(({ answer }) => answer === "unclear") ? STEPS_OF_HARD_RIDES : null,
+      found.some(({ answer }) => answer === "unclear") ? STEPS_OF_EACH_RIDE : null,
     );
   },
 };

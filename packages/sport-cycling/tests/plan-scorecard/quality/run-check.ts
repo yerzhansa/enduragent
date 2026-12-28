@@ -38,6 +38,7 @@ export function resultOf(id: string, written: WrittenPlan): string {
 }
 
 export const NO_STEPS = "missing: the steps of a hard ride";
+export const NO_LOAD = "missing: the steps of each ride";
 
 export const RIDER: AthleteCard = {
   weeklyMinutesLimit: 900,

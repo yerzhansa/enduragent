@@ -42,6 +42,7 @@ const changesIn = (written: WrittenPlan) =>
   );
 
 const NO_STEPS = "missing: the steps of a hard ride";
+const NO_LOAD = "missing: the steps of each ride";
 const NO_DAY = "missing: the day of each ride";
 const NO_EVENT_TYPE = "missing: the type of the event";
 
@@ -104,8 +105,8 @@ describe("what the quality checks say when they cannot measure", () => {
       "hard-session-types": NO_STEPS,
       "phases-differ": NO_STEPS,
       "labels-match-content": NO_STEPS,
-      "load-ramp": NO_STEPS,
-      "load-rises": NO_STEPS,
+      "load-ramp": NO_LOAD,
+      "load-rises": NO_LOAD,
       "taper-keeps-intensity": NO_STEPS,
       "easy-rides-stay-easy": NO_STEPS,
       "enough-hard-work": NO_STEPS,

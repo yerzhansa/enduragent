@@ -4,7 +4,7 @@ import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, shownOutside } from "./amounts.js";
 import { growsAbove, knownLoad, staysBelow, type Answer, type RideLoad } from "./load-range.js";
-import { planFactsOf, STEPS_OF_HARD_RIDES, type PlanFacts, type WeekFacts } from "./plan-facts.js";
+import { planFactsOf, STEPS_OF_EACH_RIDE, type PlanFacts, type WeekFacts } from "./plan-facts.js";
 import { isCutAgainst, roomInAWeek } from "./room.js";
 
 const RECENT_MINUTES = "the athlete's weekly minutes in the last 4 to 6 weeks";
@@ -110,7 +110,7 @@ export const firstWeekFits: PlanCheck = {
     return judged(
       findings.flatMap(({ answer, violation }) => (answer === "yes" ? [violation] : [])),
       minutes.length + load.length,
-      minutes.length === 0 ? RECENT_MINUTES : isUnclear ? STEPS_OF_HARD_RIDES : null,
+      minutes.length === 0 ? RECENT_MINUTES : isUnclear ? STEPS_OF_EACH_RIDE : null,
     );
   },
 };

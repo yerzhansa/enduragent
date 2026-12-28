@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AthleteRule } from "../../../src/plan-scorecard/athlete.js";
 import { inSessions, isEasyRide, longer, longerWeeks, planned } from "../faults/fault.js";
 import { easyRide, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
-import { easy, intervals, long, NO_STEPS, resultOf, riders, runCheck } from "./run-check.js";
+import { easy, intervals, long, NO_LOAD, resultOf, riders, runCheck } from "./run-check.js";
 
 const easyWeeks = (minutes: readonly number[], rules: readonly AthleteRule[] = []) =>
   riders(
@@ -76,10 +76,10 @@ describe("a late block with less riding and as much hard work", () => {
     const rest = [easy(40), long(80)];
     const more = [sweetSpot, second, long(200)];
     const less = [sweetSpot, long(200)];
-    expect(resultOf("load-rises", riders([more, rest, less]))).toBe(NO_STEPS);
+    expect(resultOf("load-rises", riders([more, rest, less]))).toBe(NO_LOAD);
     const onlySteps = [sweetSpot, long(260)];
     const noSteps = [withoutSteps(sweetSpot), long(180)];
-    expect(resultOf("load-rises", riders([onlySteps, rest, noSteps]))).toBe(NO_STEPS);
+    expect(resultOf("load-rises", riders([onlySteps, rest, noSteps]))).toBe(NO_LOAD);
   });
 });
 
@@ -87,7 +87,7 @@ describe("a later block whose only hard ride has no steps", () => {
   it("asks for them, because the block before it had no hard work", () => {
     const unknown = { ...intervals(3, 12, 91), minutes: 60, steps: null };
     const plan = riders([[easy(120), long(200)], [easy(60)], [unknown, long(170)]]);
-    expect(resultOf("load-rises", plan)).toBe(NO_STEPS);
+    expect(resultOf("load-rises", plan)).toBe(NO_LOAD);
   });
 });
 

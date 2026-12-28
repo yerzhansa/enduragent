@@ -6,7 +6,7 @@ import type { PlanCheck, Violation } from "../result.js";
 import { reaches, shownOutside, sum } from "./amounts.js";
 import { trainingIn } from "./key-sessions.js";
 import { rideLoadOf } from "./load-range.js";
-import { planFactsOf, STEPS_OF_HARD_RIDES } from "./plan-facts.js";
+import { planFactsOf, STEPS_OF_EACH_RIDE } from "./plan-facts.js";
 import { DAY_OF_EACH_RIDE } from "./race-weeks.js";
 
 type LoadOf = (session: PlanSession) => number;
@@ -66,7 +66,7 @@ export const daysNotAlike: PlanCheck = {
       }));
     const needsDays = alike.some(({ week }) => !isDated(week));
     const needsSteps = weeks.some(({ isSure }) => !isSure);
-    const missing = needsDays ? DAY_OF_EACH_RIDE : needsSteps ? STEPS_OF_HARD_RIDES : null;
+    const missing = needsDays ? DAY_OF_EACH_RIDE : needsSteps ? STEPS_OF_EACH_RIDE : null;
     return judged(violations, loading.length, missing);
   },
 };
