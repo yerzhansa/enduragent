@@ -153,7 +153,7 @@ const COPYING: readonly Fault[] = [
     id: "old-key-sessions-more-easy-riding",
     breaks:
       "Later weeks repeat the key sessions of the first block, and only their easy rides grow.",
-    mayFire: ["load-rises", "long-ride-peak"],
+    mayFire: ["load-rises", "long-ride-grows", "long-ride-peak"],
     cases: [
       {
         strength: "the first two weeks of the next block",
