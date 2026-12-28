@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { acquireInterprocessFileLock } from "../io/interprocess-file-lock-sync.js";
+import { classifyWindowsPrivatePathDurability } from "../io/windows-private-path-policy.js";
 import { recordSchema, type Record, type RecordInput } from "./record.js";
 
 export const DESKTOP_CHAT_ID = "desktop";
@@ -11,6 +12,11 @@ export function digest(value: string): string {
 }
 
 async function syncDirectory(path: string): Promise<void> {
+  if (
+    process.platform === "win32" &&
+    classifyWindowsPrivatePathDurability("directory-sync").kind === "unavailable"
+  )
+    return;
   const directory = await open(path, "r");
   try {
     await directory.sync();
