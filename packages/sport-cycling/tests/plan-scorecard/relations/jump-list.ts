@@ -9,17 +9,20 @@ import {
   type SweptPair,
   type SweptStep,
 } from "./input-sweeps.js";
-import type { ListFile } from "./list-file.js";
+import type { ListWithNames } from "./list-file.js";
 import { remembering, todaysPlanner, type Planner } from "./pair-run.js";
 import { switchPointFor } from "./switch-points.js";
 
-export const LARGE_JUMPS: ListFile = {
+export const LARGE_JUMPS: ListWithNames = {
   name: "large-jumps.txt",
   headings: [
     "Large jumps of today's plan when one answer moves by one small step. The list decides; the name at the end only labels.",
-    "It covers nine athletes only. On 150 random athletes 348 of 6,116 jumps (5.7%) had no name, so other athletes have jumps that no name explains.",
+    "It only measures: a line here blocks no release of the planner.",
+    "It covers ten athletes only. On 150 random athletes 348 of 6,116 jumps (5.7%) had no name, so other athletes have jumps that no name explains.",
+    "What goes unseen: too strong a reaction to an answer that none of the ten athletes gives. The pair rules see only a reaction that is too weak or goes the wrong way.",
     "Input | athlete | step, part of the plan | size of the jump | name",
   ],
+  inputColumn: 0,
   nameless: "NO SWITCH POINT",
   howToName: "Fix the planner, or add a switch point to switch-points.ts.",
 };

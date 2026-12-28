@@ -1,14 +1,14 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PairRuleKind } from "../../../src/plan-scorecard/relations/pair-rule.js";
 import type { PairResult } from "../../../src/plan-scorecard/relations/relation-result.js";
-import { differences } from "../athletes/merge-list.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
 import { SOUND_PLAN } from "../plans/sound-plan.js";
 import { IGNORED_INPUTS, isIgnoredFor } from "./ignored-inputs.js";
 import { INPUT_TABLE } from "./input-table.js";
-import { listedIn } from "./list-file.js";
+import { listedIn, readableChanges } from "./list-file.js";
 import {
   HOW_TO_READ_A_CHANGE,
+  HOW_TO_READ_A_MEASURED_CHANGE,
   MEASURED_PAIRS,
   measuredLines,
   mergePairs,
@@ -37,14 +37,21 @@ const athletesWhere = (result: PairResult["result"], among: readonly PairOutcome
 
 describe("today's planner when one answer changes", () => {
   it("breaks exactly the blocking pair rules on the list, by the same numbers", () => {
-    const changes = differences(pairLines(outcomes), listedIn(PAIR_FAILURES));
+    const changes = readableChanges({
+      file: PAIR_FAILURES,
+      today: pairLines(outcomes),
+      listed: listedIn(PAIR_FAILURES),
+    });
     expect(changes, HOW_TO_READ_A_CHANGE).toEqual([]);
   });
 
   it("gives the same results as listed for the pair rules that only measure", () => {
-    const changes = differences(measuredLines(outcomes), listedIn(MEASURED_PAIRS));
-    const help = `These rules measure and block no release of the planner. A changed line only has to be seen and explained. ${HOW_TO_READ_A_CHANGE}`;
-    expect(changes, help).toEqual([]);
+    const changes = readableChanges({
+      file: MEASURED_PAIRS,
+      today: measuredLines(outcomes),
+      listed: listedIn(MEASURED_PAIRS),
+    });
+    expect(changes, HOW_TO_READ_A_MEASURED_CHANGE).toEqual([]);
   });
 
   it("names a finding for each failure", () => {

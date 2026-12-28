@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   DISTANCE_PARTS,
+  planDistance,
   TRAINING_PARTS,
 } from "../../../src/plan-scorecard/distance/plan-distance.js";
 import type { AthletePlan } from "../../../src/plan-scorecard/distance/structure-apart.js";
@@ -24,7 +25,7 @@ import {
   SOUND_PLAN,
   withoutDates,
 } from "../plans/sound-plan.js";
-import { SUNDAY, TUESDAY, writtenPlan } from "../plans/written-plan.js";
+import { at, SUNDAY, TUESDAY, writtenPlan } from "../plans/written-plan.js";
 import { withWeek, type Input } from "../relations/input-edits.js";
 import { todaysPlanner, type Planner } from "../relations/pair-run.js";
 import { plannedPopulation, samplePopulation, type InputPopulation } from "./athlete-pairs.js";
@@ -61,11 +62,15 @@ const withWeekOf = (week: Partial<Input["week"]>): Planner => {
 };
 
 const samePlanForEveryone: Planner = () => SOUND_PLAN;
-const followsOnlyTheHours: Planner = (input) =>
-  todaysPlanner({
-    ...withWeek(input, { baseline: "regular" }),
-    goal: { kind: "focus", focus: "general", weeks: 12 },
-  });
+const followsOnlyTheHoursOf =
+  (baseline: Input["week"]["baseline"]): Planner =>
+  (input) =>
+    todaysPlanner({
+      ...withWeek(input, { baseline }),
+      goal: { kind: "focus", focus: "general", weeks: 12 },
+    });
+const followsOnlyTheHours = followsOnlyTheHoursOf("regular");
+const blindWithoutAnEvent = followsOnlyTheHoursOf("occasional");
 const onePlanScaledByHours: Planner = ({ week }) => {
   const scaled = (minutes: number) => (minutes * week.weeklyHoursLimit) / 5;
   return {
@@ -86,6 +91,22 @@ const ignoresTheGoal: Planner = (input) =>
   todaysPlanner({ ...input, goal: { kind: "focus", focus: "general", weeks: 12 } });
 const ignoresTheFocus: Planner = (input) =>
   input.goal.kind === "focus" ? ignoresTheGoal(input) : todaysPlanner(input);
+const seesGoalAndRidingOnlyForEvents: Planner = (input) =>
+  input.goal.kind === "event" ? todaysPlanner(input) : blindWithoutAnEvent(input);
+const SWAPPED_FOCUS = {
+  "raise-ftp": "endurance",
+  endurance: "raise-ftp",
+  climbing: "general",
+  general: "climbing",
+} as const;
+const swapsGoalAndRiding: Planner = (input) => {
+  const { goal } = input;
+  const baseline = input.week.baseline === "regular" ? "occasional" : "regular";
+  return todaysPlanner({
+    ...withWeek(input, { baseline }),
+    goal: goal.kind === "focus" ? { ...goal, focus: SWAPPED_FOCUS[goal.focus] } : goal,
+  });
+};
 const knowsTwoAmountsOfHours: Planner = (input) =>
   withWeekOf(
     input.week.weeklyHoursLimit < 8
@@ -178,6 +199,8 @@ describe("what a pass does not prove, as the rules say", () => {
     ["ignores the hours", ignoresTheHours, POPULATION_RULES],
     ["ignores the focus", ignoresTheFocus, POPULATION_RULES],
     ["knows two amounts of hours", knowsTwoAmountsOfHours, POPULATION_RULES],
+    ["follows goal and riding the wrong way round", swapsGoalAndRiding, POPULATION_RULES],
+    ["sees goal and riding only for events", seesGoalAndRidingOnlyForEvents, POPULATION_RULES],
   ] as const)("a planner that %s can pass", (_name, planner, rules) => {
     const population = populationBy(planner);
     for (const rule of rules) expect(judge(population, rule).result).toBe("pass");
@@ -193,6 +216,8 @@ describe("what a pass does not prove, as the rules say", () => {
       expect(because).toMatch(/^Measured: .+\.$/u);
       expect(because).toContain("can still pass");
       expect(because).toContain("a higher ratio is not always better");
+      expect(because).toContain("the wrong way round");
+      expect(because).toContain("only for athletes with an event");
     }
     expect(plansFollowTheAthlete.because).toContain("both goal and usual riding");
     expect(plansFollowGoalAndRiding.because).toContain("gives every focus the same plan");
@@ -267,6 +292,33 @@ describe("the variety rule", () => {
     expect(texts).toHaveLength(TRAINING_PARTS.length);
     expect(texts[0]).toContain(
       "the plans of different athletes are almost the same in load-shape; measured 0, expected at least 0.05",
+    );
+  });
+
+  it("fails when far pairs hardly differ, although near twins differ even less", () => {
+    const withLongRide = (percent: number) =>
+      rideChanged(SOUND_PLAN, 1, SUNDAY, { steps: [{ minutes: 120, target: at(percent) }] });
+    const outcome = judge(
+      populationOf(
+        [pairOf("Stranger", SOUND_PLAN, withLongRide(67))],
+        [pairOf("Twin", SOUND_PLAN, withLongRide(65.01))],
+      ),
+    );
+    const problems = outcome.result === "fail" ? outcome.violations : [];
+    expect(measuresOf(outcome)["load-shape: ratio"]).toBeGreaterThan(10);
+    expect(problems.map(({ part }) => part)).toContain("load-shape");
+    for (const { problem } of problems) expect(problem).toContain("almost the same in");
+  });
+
+  it("takes a difference that only rounding makes for no difference", () => {
+    const rounded = rideChanged(SOUND_PLAN, 1, SUNDAY, {
+      steps: [{ minutes: 120, target: at(65 + 1e-7) }],
+    });
+    const noise = pairOf("Twin", SOUND_PLAN, rounded);
+    const { "load-shape": apart } = planDistance(...noise.plans, PROVISIONAL_THRESHOLDS);
+    expect(apart).toBeGreaterThan(0);
+    expect(judge(populationOf([strangers], [noise]))).toEqual(
+      judge(populationOf([strangers], [twins])),
     );
   });
 

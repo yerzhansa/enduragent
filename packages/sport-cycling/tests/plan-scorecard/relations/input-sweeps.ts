@@ -261,6 +261,8 @@ function namedAthlete(name: string): Input {
   return found.input;
 }
 
+const SIX_HOURS = namedAthlete("intermediate with 6 hours a week");
+
 const eventInPlainWeek = (week: Input["week"]): Input => ({
   goal: { kind: "event", name: "Synthetic Gran Fondo", date: "1999-04-25" },
   week,
@@ -274,6 +276,10 @@ const eventInPlainWeek = (week: Input["week"]): Input => ({
 
 export const SWEPT_ATHLETES: Readonly<Record<string, Input>> = {
   ...Object.fromEntries(NAMED_ATHLETES.map(({ name }) => [name, namedAthlete(name)])),
+  "rider with fixed days who tests first": {
+    ...SIX_HOURS,
+    overrides: { ...SIX_HOURS.overrides, ftp: { kind: "test-first" } },
+  },
   "event rider with four fixed days": eventInPlainWeek({
     mode: "fixed",
     weeklyHoursLimit: 7,

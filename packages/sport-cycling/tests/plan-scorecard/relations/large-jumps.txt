@@ -1,30 +1,32 @@
 # Large jumps of today's plan when one answer moves by one small step. The list decides; the name at the end only labels.
-# It covers nine athletes only. On 150 random athletes 348 of 6,116 jumps (5.7%) had no name, so other athletes have jumps that no name explains.
+# It only measures: a line here blocks no release of the planner.
+# It covers ten athletes only. On 150 random athletes 348 of 6,116 jumps (5.7%) had no name, so other athletes have jumps that no name explains.
+# What goes unseen: too strong a reaction to an answer that none of the ten athletes gives. The pair rules see only a reaction that is too weak or goes the wrong way.
 # Input | athlete | step, part of the plan | size of the jump | name
 goal[event].date | all athletes | steps with two plans | 1008 | count
-goal[focus].weeks | all athletes | steps with two plans | 60 | count
-week.weeklyHoursLimit | all athletes | steps with two plans | 522 | count
-week.longestWorkoutHours | all athletes | steps with two plans | 88 | count
-week[fixed].usableWeekdays | all athletes | steps with two plans | 42 | count
-limits.rules[weekday-duration].day | all athletes | steps with two plans | 180 | count
-limits.rules[weekday-unavailable].day | all athletes | steps with two plans | 176 | count
-limits.rules[hard-weekday].day | all athletes | steps with two plans | 180 | count
-limits.rules[fixed-ride].day | all athletes | steps with two plans | 180 | count
-limits.rules[weekday-duration].minutes | all athletes | steps with two plans | 423 | count
-limits.rules[fixed-ride].minutes | all athletes | steps with two plans | 423 | count
-limits.rules[time-off].start | all athletes | steps with two plans | 126 | count
-limits.rules[time-off].end | all athletes | steps with two plans | 126 | count
-limits.rules[date-duration].date | all athletes | steps with two plans | 126 | count
-limits.rules[date-duration].minutes | all athletes | steps with two plans | 423 | count
-limits.rules[no-hard-training|no-training].start | all athletes | steps with two plans | 126 | count
-limits.rules[no-hard-training|no-training].end | all athletes | steps with two plans | 126 | count
-limits.rules[max-duration].start | all athletes | steps with two plans | 126 | count
-limits.rules[max-duration].end | all athletes | steps with two plans | 126 | count
-limits.rules[max-duration].minutes | all athletes | steps with two plans | 423 | count
-overrides.maxHardSessionsPerWeek | all athletes | steps with two plans | 18 | count
-overrides.start | all athletes | steps with two plans | 126 | count
-firstDay | all athletes | steps with two plans | 63 | count
-today | all athletes | steps with two plans | 126 | count
+goal[focus].weeks | all athletes | steps with two plans | 80 | count
+week.weeklyHoursLimit | all athletes | steps with two plans | 580 | count
+week.longestWorkoutHours | all athletes | steps with two plans | 98 | count
+week[fixed].usableWeekdays | all athletes | steps with two plans | 48 | count
+limits.rules[weekday-duration].day | all athletes | steps with two plans | 200 | count
+limits.rules[weekday-unavailable].day | all athletes | steps with two plans | 196 | count
+limits.rules[hard-weekday].day | all athletes | steps with two plans | 200 | count
+limits.rules[fixed-ride].day | all athletes | steps with two plans | 200 | count
+limits.rules[weekday-duration].minutes | all athletes | steps with two plans | 470 | count
+limits.rules[fixed-ride].minutes | all athletes | steps with two plans | 470 | count
+limits.rules[time-off].start | all athletes | steps with two plans | 140 | count
+limits.rules[time-off].end | all athletes | steps with two plans | 140 | count
+limits.rules[date-duration].date | all athletes | steps with two plans | 140 | count
+limits.rules[date-duration].minutes | all athletes | steps with two plans | 470 | count
+limits.rules[no-hard-training|no-training].start | all athletes | steps with two plans | 140 | count
+limits.rules[no-hard-training|no-training].end | all athletes | steps with two plans | 140 | count
+limits.rules[max-duration].start | all athletes | steps with two plans | 140 | count
+limits.rules[max-duration].end | all athletes | steps with two plans | 140 | count
+limits.rules[max-duration].minutes | all athletes | steps with two plans | 470 | count
+overrides.maxHardSessionsPerWeek | all athletes | steps with two plans | 20 | count
+overrides.start | all athletes | steps with two plans | 140 | count
+firstDay | all athletes | steps with two plans | 70 | count
+today | all athletes | steps with two plans | 140 | count
 limits.rules[weekday-unavailable].day | event rider with one fixed day | no such limit to Wednesday, whole plan | no plan after the step | the-only-ride-day-is-blocked
 limits.rules[weekday-unavailable].day | event rider with one fixed day | Wednesday to no such limit, whole plan | no plan before the step | the-only-ride-day-is-blocked
 limits.rules[weekday-unavailable].day | event rider with one fixed day | Tuesday to Wednesday, whole plan | no plan after the step | the-only-ride-day-is-blocked
@@ -169,6 +171,11 @@ week.weeklyHoursLimit | event rider with limits and a group ride | 2 hours to 2.
 week.weeklyHoursLimit | event rider with limits and a group ride | 2.5 hours to 3 hours, session-content | 0.319 | few-hours-hold-one-more-ride
 week.weeklyHoursLimit | event rider with limits and a group ride | 3 hours to 3.5 hours, session-content | 0.329 | few-hours-hold-one-more-ride
 week.weeklyHoursLimit | event rider with limits and a group ride | 3.5 hours to 4 hours, session-content | 0.284 | few-hours-hold-one-more-ride
+week.weeklyHoursLimit | rider with fixed days who tests first | 1 hours to 1.5 hours, session-content | 0.483 | the-step-is-a-large-part-of-the-answer
+week.weeklyHoursLimit | rider with fixed days who tests first | 1.5 hours to 2 hours, session-content | 0.508 | the-step-is-a-large-part-of-the-answer
+week.weeklyHoursLimit | rider with fixed days who tests first | 2 hours to 2.5 hours, session-content | 0.378 | few-hours-hold-one-more-ride
+week.weeklyHoursLimit | rider with fixed days who tests first | 2.5 hours to 3 hours, session-content | 0.266 | few-hours-hold-one-more-ride
+week.weeklyHoursLimit | rider with fixed days who tests first | 3 hours to 3.5 hours, session-content | 0.293 | few-hours-hold-one-more-ride
 week.weeklyHoursLimit | event rider with four fixed days | 1 hours to 1.5 hours, session-content | 0.577 | the-step-is-a-large-part-of-the-answer
 week.weeklyHoursLimit | event rider with four fixed days | 1.5 hours to 2 hours, session-content | 0.479 | the-step-is-a-large-part-of-the-answer
 week.weeklyHoursLimit | event rider with four fixed days | 2 hours to 2.5 hours, session-content | 0.411 | few-hours-hold-one-more-ride
@@ -197,6 +204,8 @@ week.longestWorkoutHours | rider returning after 4 weeks off | 1 hours to 1.5 ho
 week.longestWorkoutHours | rider returning after 4 weeks off | 1 hours to 1.5 hours, session-content | 0.369 | the-step-is-a-large-part-of-the-answer
 week.longestWorkoutHours | event rider with limits and a group ride | 1 hours to 1.5 hours, load-shape | 0.315 | the-step-is-a-large-part-of-the-answer
 week.longestWorkoutHours | event rider with limits and a group ride | 1 hours to 1.5 hours, session-content | 0.449 | the-step-is-a-large-part-of-the-answer
+week.longestWorkoutHours | rider with fixed days who tests first | 1 hours to 1.5 hours, load-shape | 0.356 | the-step-is-a-large-part-of-the-answer
+week.longestWorkoutHours | rider with fixed days who tests first | 1 hours to 1.5 hours, session-content | 0.378 | the-step-is-a-large-part-of-the-answer
 week.longestWorkoutHours | event rider with four fixed days | 1 hours to 1.5 hours, load-shape | 0.362 | the-step-is-a-large-part-of-the-answer
 week.longestWorkoutHours | event rider with four fixed days | 1 hours to 1.5 hours, session-content | 0.388 | the-step-is-a-large-part-of-the-answer
 week.longestWorkoutHours | event rider with one fixed day | 1 hours to 1.5 hours, session-content | 0.802 | the-step-is-a-large-part-of-the-answer
@@ -226,6 +235,12 @@ week[fixed].usableWeekdays | event rider with limits and a group ride | 1 ride d
 week[fixed].usableWeekdays | event rider with limits and a group ride | 1 ride days to 2 ride days, session-content | 0.318 | the-step-is-a-large-part-of-the-answer
 week[fixed].usableWeekdays | event rider with limits and a group ride | 2 ride days to 3 ride days, session-content | 0.293 | the-step-is-a-large-part-of-the-answer
 week[fixed].usableWeekdays | event rider with limits and a group ride | 4 ride days to 5 ride days, session-content | 0.319 | one-more-ride-day
+week[fixed].usableWeekdays | rider with fixed days who tests first | 1 ride days to 2 ride days, load-shape | 0.513 | the-step-is-a-large-part-of-the-answer
+week[fixed].usableWeekdays | rider with fixed days who tests first | 1 ride days to 2 ride days, session-content | 0.5 | the-step-is-a-large-part-of-the-answer
+week[fixed].usableWeekdays | rider with fixed days who tests first | 1 ride days to 2 ride days, intensity-mix | 0.333 | the-step-is-a-large-part-of-the-answer
+week[fixed].usableWeekdays | rider with fixed days who tests first | 2 ride days to 3 ride days, session-content | 0.358 | the-step-is-a-large-part-of-the-answer
+week[fixed].usableWeekdays | rider with fixed days who tests first | 3 ride days to 4 ride days, session-content | 0.434 | the-step-is-a-large-part-of-the-answer
+week[fixed].usableWeekdays | rider with fixed days who tests first | 4 ride days to 5 ride days, session-content | 0.395 | one-more-ride-day
 week[fixed].usableWeekdays | event rider with four fixed days | 1 ride days to 2 ride days, load-shape | 0.445 | the-step-is-a-large-part-of-the-answer
 week[fixed].usableWeekdays | event rider with four fixed days | 1 ride days to 2 ride days, session-content | 0.469 | the-step-is-a-large-part-of-the-answer
 week[fixed].usableWeekdays | event rider with four fixed days | 1 ride days to 2 ride days, intensity-mix | 0.347 | the-step-is-a-large-part-of-the-answer
@@ -378,6 +393,19 @@ limits.rules[weekday-unavailable].day | event rider with limits and a group ride
 limits.rules[weekday-unavailable].day | event rider with limits and a group ride | Thursday to Friday, session-content | 0.293 | weekday-takes-or-gives-a-ride
 limits.rules[weekday-unavailable].day | event rider with limits and a group ride | Friday to Saturday, session-content | 0.351 | weekday-takes-or-gives-a-ride
 limits.rules[weekday-unavailable].day | event rider with limits and a group ride | Saturday to Sunday, session-content | 0.341 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | no such limit to Tuesday, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | Tuesday to no such limit, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | no such limit to Thursday, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | Thursday to no such limit, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | no such limit to Saturday, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | Saturday to no such limit, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | no such limit to Sunday, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | Sunday to Monday, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | Monday to Tuesday, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | Tuesday to Wednesday, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | Wednesday to Thursday, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | Thursday to Friday, session-content | 0.434 | weekday-takes-or-gives-a-ride
+limits.rules[weekday-unavailable].day | rider with fixed days who tests first | Friday to Saturday, session-content | 0.434 | weekday-takes-or-gives-a-ride
 limits.rules[weekday-unavailable].day | event rider with four fixed days | no such limit to Tuesday, session-content | 0.418 | weekday-takes-or-gives-a-ride
 limits.rules[weekday-unavailable].day | event rider with four fixed days | Tuesday to no such limit, session-content | 0.418 | weekday-takes-or-gives-a-ride
 limits.rules[weekday-unavailable].day | event rider with four fixed days | no such limit to Thursday, session-content | 0.418 | weekday-takes-or-gives-a-ride
@@ -507,6 +535,25 @@ limits.rules[fixed-ride].day | event rider with limits and a group ride | Sunday
 limits.rules[fixed-ride].day | event rider with limits and a group ride | Wednesday to Thursday, session-content | 0.314 | weekday-takes-or-gives-a-ride
 limits.rules[fixed-ride].day | event rider with limits and a group ride | Thursday to Friday, session-content | 0.314 | weekday-takes-or-gives-a-ride
 limits.rules[fixed-ride].day | event rider with limits and a group ride | Friday to Saturday, session-content | 0.346 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | no such limit to Monday, session-content | 0.452 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Monday to no such limit, session-content | 0.452 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | no such limit to Tuesday, session-content | 0.359 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Tuesday to no such limit, session-content | 0.359 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | no such limit to Wednesday, session-content | 0.452 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Wednesday to no such limit, session-content | 0.452 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | no such limit to Thursday, session-content | 0.359 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Thursday to no such limit, session-content | 0.359 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | no such limit to Friday, session-content | 0.452 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Friday to no such limit, session-content | 0.452 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | no such limit to Saturday, session-content | 0.359 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Saturday to no such limit, session-content | 0.359 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | no such limit to Sunday, session-content | 0.359 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Sunday to Monday, session-content | 0.288 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Monday to Tuesday, session-content | 0.288 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Tuesday to Wednesday, session-content | 0.288 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Wednesday to Thursday, session-content | 0.288 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Thursday to Friday, session-content | 0.288 | weekday-takes-or-gives-a-ride
+limits.rules[fixed-ride].day | rider with fixed days who tests first | Friday to Saturday, session-content | 0.288 | weekday-takes-or-gives-a-ride
 limits.rules[fixed-ride].day | event rider with four fixed days | no such limit to Monday, session-content | 0.437 | weekday-takes-or-gives-a-ride
 limits.rules[fixed-ride].day | event rider with four fixed days | Monday to no such limit, session-content | 0.437 | weekday-takes-or-gives-a-ride
 limits.rules[fixed-ride].day | event rider with four fixed days | no such limit to Tuesday, session-content | 0.348 | weekday-takes-or-gives-a-ride
@@ -666,6 +713,13 @@ limits.rules[max-duration].minutes | event rider with limits and a group ride | 
 limits.rules[max-duration].minutes | event rider with limits and a group ride | 20 minutes to 25 minutes, session-content | 0.58 | hard-ride-gets-its-hard-part
 limits.rules[max-duration].minutes | event rider with limits and a group ride | 20 minutes to 25 minutes, intensity-mix | 0.31 | hard-ride-gets-its-hard-part
 limits.rules[max-duration].minutes | event rider with limits and a group ride | 55 minutes to 60 minutes, session-content | 0.285 | an-hour-holds-the-test-and-the-long-ride
+limits.rules[max-duration].minutes | rider with fixed days who tests first | 5 minutes to 10 minutes, load-shape | 0.5 | the-step-is-a-large-part-of-the-answer
+limits.rules[max-duration].minutes | rider with fixed days who tests first | 5 minutes to 10 minutes, session-content | 0.5 | the-step-is-a-large-part-of-the-answer
+limits.rules[max-duration].minutes | rider with fixed days who tests first | 10 minutes to 15 minutes, load-shape | 0.333 | the-step-is-a-large-part-of-the-answer
+limits.rules[max-duration].minutes | rider with fixed days who tests first | 10 minutes to 15 minutes, session-content | 0.333 | the-step-is-a-large-part-of-the-answer
+limits.rules[max-duration].minutes | rider with fixed days who tests first | 20 minutes to 25 minutes, load-shape | 0.289 | hard-ride-gets-its-hard-part
+limits.rules[max-duration].minutes | rider with fixed days who tests first | 20 minutes to 25 minutes, session-content | 0.582 | hard-ride-gets-its-hard-part
+limits.rules[max-duration].minutes | rider with fixed days who tests first | 20 minutes to 25 minutes, intensity-mix | 0.313 | hard-ride-gets-its-hard-part
 limits.rules[max-duration].minutes | event rider with four fixed days | 5 minutes to 10 minutes, load-shape | 0.5 | the-step-is-a-large-part-of-the-answer
 limits.rules[max-duration].minutes | event rider with four fixed days | 5 minutes to 10 minutes, session-content | 0.5 | the-step-is-a-large-part-of-the-answer
 limits.rules[max-duration].minutes | event rider with four fixed days | 10 minutes to 15 minutes, load-shape | 0.333 | the-step-is-a-large-part-of-the-answer

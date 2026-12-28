@@ -179,3 +179,10 @@ export function wholePlan({ over }: PlanFeature, byWeek: readonly number[]): num
     ? toHundredths(byWeek.reduce((sum, value) => sum + value, 0))
     : most(byWeek);
 }
+
+export const isCounted = (unit: MeasureUnit) => unit !== "minutes" && unit !== "load";
+
+export function leastStep(unit: MeasureUnit, was: number, { relations }: Thresholds): number {
+  if (isCounted(unit)) return 1;
+  return Math.max(1, Math.ceil((was * relations.leastReaction.value) / 100));
+}

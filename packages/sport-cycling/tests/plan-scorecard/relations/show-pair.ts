@@ -8,7 +8,8 @@ import type { EditedPair } from "./input-edits.js";
 import { INPUT_SWEEPS, stepsOf, SWEPT_ATHLETES } from "./input-sweeps.js";
 import { INPUT_TABLE } from "./input-table.js";
 import { stepText } from "./jump-list.js";
-import { editText, mergeAthletes } from "./pair-list.js";
+import { withoutChangeWord } from "./list-file.js";
+import { editText, groupText, mergeAthletes, RANDOM } from "./pair-list.js";
 import { editsIn, pairOf, todaysPlanner } from "./pair-run.js";
 
 interface FoundPair {
@@ -18,10 +19,10 @@ interface FoundPair {
 }
 
 export const HOW_TO_NAME_A_PAIR = [
-  "No pair has this name. Give a line of pair-failures.txt or large-jumps.txt, or its first columns:",
+  "No pair has this name. Give a line of one of the three lists, also with NEW, GONE or CHANGED before it, or its first columns:",
   `  "random 53 | week[fixed].usableWeekdays: one more day"`,
   `  "week.weeklyHoursLimit | event rider with flexible days | 6 hours to 6.5 hours"`,
-  "For a line of measured-pairs.txt, take an athlete from its last column and the input and edit from its first.",
+  "For a line of measured-pairs.txt you see its first athlete who fails, or one of its athletes when none fails. For another, take the number from its last column.",
 ];
 
 function sweptPair(input: string, athlete: string, step: string): FoundPair | null {
@@ -43,6 +44,17 @@ function editedPair(name: string, inputAndEdit: string): FoundPair | null {
   if (edited === null) return null;
   const pair = pairOf(todaysPlanner, edited, found.input, name);
   return { edited, pair, rules: found.edit.rules };
+}
+
+function measuredPair(inputAndEdit: string, group: string, failing: string): FoundPair | null {
+  const names = /^\d/u.test(failing)
+    ? [`${RANDOM}${failing.split(" ")[0]}`]
+    : [...mergeAthletes().keys()].filter((name) => name.startsWith(RANDOM));
+  for (const name of names) {
+    const found = editedPair(name, inputAndEdit);
+    if (found !== null && groupText(found.edited.after) === group) return found;
+  }
+  return null;
 }
 
 function numbersOf({ target }: PlanStep): string {
@@ -93,8 +105,13 @@ function resultLines(rule: PairRule, pair: PlanPair): string[] {
 }
 
 export function shownPair(line: string): string[] | null {
-  const [first = "", second = "", third = ""] = line.split(" | ").map((column) => column.trim());
-  const found = sweptPair(first, second, third) ?? editedPair(first, second);
+  const [first = "", second = "", third = "", , last = ""] = withoutChangeWord(line.split("\n")[0])
+    .split(" | ")
+    .map((column) => column.trim());
+  const found =
+    sweptPair(first, second, third) ??
+    editedPair(first, second) ??
+    measuredPair(first, third, last);
   if (found === null) return null;
   const { edited, pair, rules } = found;
   const weeks = Math.max(

@@ -1,19 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { LARGE_JUMPS } from "./jump-list.js";
-import { listedIn } from "./list-file.js";
-import { PAIR_FAILURES } from "./pair-list.js";
 import { shownPair } from "./show-pair.js";
 
 describe("the command that shows both plans of a pair", () => {
+  const PAIR = "random 3 | week.weeklyHoursLimit: twice the hours";
+  const FAILURE = `${PAIR} | riding-time-never-falls, week 4 | measured 1 minute | a-finding`;
+
   it("takes a line of the failure list and shows the inputs, the results and the weeks", () => {
-    const [line] = listedIn(PAIR_FAILURES);
-    const [athlete, edit, rule] = line.split(" | ");
-    const shown = shownPair(line) ?? [];
-    expect(shown[0]).toContain(athlete);
-    expect(shown[0]).toContain(edit.slice(0, edit.indexOf(": ")));
+    const shown = shownPair(FAILURE) ?? [];
+    expect(shown[0]).toMatch(/^random 3, week\.weeklyHoursLimit: .+ hours to .+ hours$/u);
     expect(shown[1]).toMatch(/^Input before: \{.+\}$/u);
     expect(shown[2]).toMatch(/^Input after: \{.+\}$/u);
-    expect(shown).toContain(`${rule.split(", ")[0]}: fail`);
+    expect(shown.filter((each) => /^[a-z-]+: (?:pass|fail|not-)/u.test(each))).toHaveLength(4);
     expect(shown).toContain("  before");
     expect(shown).toContain("  after");
     expect(shown.some((each) => /^ {4}\w+day \d{4}-\d{2}-\d{2}: .+ min \(.+\)$/u.test(each))).toBe(
@@ -22,11 +19,40 @@ describe("the command that shows both plans of a pair", () => {
   });
 
   it("takes a line of the jump list, also one where a side has no plan", () => {
-    const lines = listedIn(LARGE_JUMPS).filter((line) => !line.endsWith(" | count"));
-    const withoutPlan = lines.find((line) => line.includes("no plan after")) ?? "";
-    const jump = lines.find((line) => line.includes("load-shape")) ?? "";
-    expect(shownPair(withoutPlan)).toContain("    no plan");
-    expect(shownPair(jump)).toContain("small-step-small-change: fail");
+    const onlyDay = "limits.rules[weekday-unavailable].day | event rider with one fixed day";
+    const secondDay = "week[fixed].usableWeekdays | event rider with four fixed days";
+    const jump = shownPair(`${secondDay} | 1 ride days to 2 ride days, load-shape | 0.7 | a name`);
+    expect(shownPair(`${onlyDay} | no such limit to Wednesday, whole plan`)).toContain(
+      "    no plan",
+    );
+    expect(jump).toContain("small-step-small-change: fail");
+    expect(jump?.join("\n")).toContain("  event rider with four fixed days, ");
+  });
+
+  it.each(["NEW", "GONE", "CHANGED"])("takes a line as the red test prints it: %s", (word) => {
+    expect(shownPair(FAILURE)).not.toBeNull();
+    expect(shownPair(`${word} ${FAILURE}`)).toEqual(shownPair(FAILURE));
+    expect(shownPair(`${word} ${FAILURE}\n  listed as random 2 | another line`)).toEqual(
+      shownPair(FAILURE),
+    );
+  });
+
+  it("takes a whole line of the measured list and shows the first athlete who fails", () => {
+    const [name, edit] = ["random 7", "week.weeklyHoursLimit: twice the hours"];
+    const line = (failing: string) =>
+      `${edit} | more-hours-give-more-riding | flexible, occasional | 2 fail, 9 pass | ${failing}`;
+    expect(shownPair(line("7 12"))).toEqual(shownPair(`${name} | ${edit}`));
+    expect(shownPair(`CHANGED ${line("7 12")}`)).toEqual(shownPair(`${name} | ${edit}`));
+  });
+
+  it("takes an athlete of the group when nobody in a measured line fails", () => {
+    const edit = "week.weeklyHoursLimit: twice the hours";
+    const line = `${edit} | more-hours-give-more-riding | flexible, regular | 0 fail, 9 pass | none`;
+    const [first, , after] = shownPair(line) ?? [];
+    expect(first).toMatch(/^random \d+, /u);
+    expect(after).toContain('"mode":"flexible"');
+    expect(after).toContain('"baseline":"regular"');
+    expect(shownPair(line.replace("flexible, regular", "flexible, never"))).toBeNull();
   });
 
   it("finds nothing for another name", () => {

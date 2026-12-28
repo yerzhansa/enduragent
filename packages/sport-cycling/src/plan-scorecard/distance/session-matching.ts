@@ -59,11 +59,7 @@ function zonesApart(left: ZoneMinutes, right: ZoneMinutes): number {
   return larger === 0 ? 0 : sumOver((one, other) => Math.abs(one - other)) / larger;
 }
 
-export function sessionsApart(
-  left: PlanSession,
-  right: PlanSession,
-  thresholds: Thresholds,
-): number {
+function sessionsApart(left: PlanSession, right: PlanSession, thresholds: Thresholds): number {
   return Math.max(
     shareApart(loadOf(left, thresholds).load, loadOf(right, thresholds).load),
     zonesApart(zonesOf(left, thresholds), zonesOf(right, thresholds)),

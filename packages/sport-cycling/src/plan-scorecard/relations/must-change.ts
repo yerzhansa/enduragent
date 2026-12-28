@@ -1,5 +1,4 @@
 import type { AthleteCard } from "../athlete.js";
-import { DAYS_IN_A_WEEK } from "../civil-date.js";
 import { blockedBy, hardBlockedBy, minutesLimitOn } from "../day-limits.js";
 import { planDistance, SMOOTH_PARTS } from "../distance/plan-distance.js";
 import { effortOf } from "../intensity.js";
@@ -17,6 +16,8 @@ import {
   GROUP_RIDES_ON_THEIR_DAY,
   HARD_GROUP_RIDES,
   HARD_SESSIONS,
+  isCounted,
+  leastStep,
   LONGEST_EFFORT,
   LONGEST_RIDE,
   missingEffortIn,
@@ -41,13 +42,15 @@ import {
 import { judgedRelation, type PairResult } from "./relation-result.js";
 import {
   eventDayIsClosed,
-  noDayCloses,
+  noDayToRideCloses,
   noDayForAGroupRide,
   noDayForAHardGroupRide,
   noDayForALongerGroupRide,
   noDayForATest,
   noDayMayBeHard,
-  noWeekHoldsMoreHardDays,
+  noRoomForALongerRide,
+  noRoomForMoreHardSessions,
+  noRoomForMoreRiding,
   startIsPromised,
 } from "./room-in-the-plan.js";
 
@@ -56,29 +59,29 @@ const MEASURED =
 
 type Words = Pick<PairRule, "id" | "statement">;
 
-const isCounted = (unit: MeasureUnit) => unit !== "minutes" && unit !== "load";
+interface MovingWords extends Words {
+  readonly limits?: string;
+}
+
+const notAsked = (whose: string, share: string) =>
+  `Not asked of athletes whose ${whose}: ${share} random athletes.`;
 
 const measuredIn = (unit: MeasureUnit) =>
   isCounted(unit)
     ? `${MEASURED} A change of ${amountText(1, unit)} in the whole plan is enough to pass, so a planner that hardly reacts passes too.`
     : MEASURED;
 
-function leastStep(unit: MeasureUnit, was: number, { relations }: Thresholds) {
-  if (isCounted(unit)) return 1;
-  return Math.max(1, Math.ceil((was * relations.leastReaction.value) / 100));
-}
-
 function mustMove(
   feature: PlanFeature,
   direction: "rises" | "falls",
-  words: Words,
+  { limits, ...words }: MovingWords,
   whyNot: WhyNot = alwaysApplies,
 ): PairRule {
   return {
     ...words,
     kind: "must-change",
     blocks: false,
-    because: measuredIn(feature.unit),
+    because: [measuredIn(feature.unit), limits ?? []].flat().join(" "),
     run: comparing([], (plans, pair, thresholds) => {
       const reason = whyNot(plans, thresholds);
       if (reason !== null) return notApplicable(reason);
@@ -107,35 +110,18 @@ function mustMove(
   };
 }
 
-const rideDaysAWeek = ({ rideDays }: AthleteCard) =>
-  rideDays.kind === "chosen" ? rideDays.weekdays.length : DAYS_IN_A_WEEK;
-
-const mostMinutesTheDaysHold = (card: AthleteCard, { promises }: Thresholds) =>
-  Math.min(rideDaysAWeek(card), promises.mostRidesPerWeek.value) * card.longestRideMinutes;
-
-const otherLimitsBind: WhyNot = ({ before, after }, thresholds) => {
-  if (after.card.rules.length > 0) return "Other limits can hold the week back.";
-  return mostMinutesTheDaysHold(after.card, thresholds) <= before.card.weeklyMinutesLimit
-    ? "The ride days, the most rides a week and the longest ride already hold the week back."
-    : null;
-};
-
-const longRideIsCapped: WhyNot = ({ before, after }, { relations }) => {
-  if (after.card.rules.length > 0) return "Other limits can hold the ride back.";
-  const { longestRideMinutes, weeklyMinutesLimit } = before.card;
-  return 100 * longestRideMinutes >= relations.longRideUpTo.value * weeklyMinutesLimit
-    ? "The long ride already takes as much of the weekly hours as one ride should."
-    : null;
-};
-
 export const moreHoursGiveMoreRiding = mustMove(
   RIDING_TIME,
   "rises",
   {
     id: "more-hours-give-more-riding",
     statement: "Many more weekly hours give more riding time when the ride days can hold it.",
+    limits: notAsked(
+      "days, limits and hours can hold less than 5 percent more riding",
+      "about 30 of 100",
+    ),
   },
-  otherLimitsBind,
+  noRoomForMoreRiding,
 );
 
 export const longerLongestRideIsUsed = mustMove(
@@ -145,8 +131,12 @@ export const longerLongestRideIsUsed = mustMove(
     id: "longer-longest-ride-is-used",
     statement:
       "A longer longest ride gives a longer long ride when the weekly hours leave room for it.",
+    limits: notAsked(
+      "days, limits and hours can hold a ride that is less than 5 percent longer",
+      "about 10 of 100",
+    ),
   },
-  longRideIsCapped,
+  noRoomForALongerRide,
 );
 
 export const moreRideDaysGiveMoreRiding = mustMove(
@@ -155,15 +145,12 @@ export const moreRideDaysGiveMoreRiding = mustMove(
   {
     id: "more-ride-days-give-more-riding",
     statement: "One more ride day gives more riding time when the days hold the week back.",
+    limits: notAsked(
+      "days, limits and hours can hold less than 5 percent more riding",
+      "about 64 of 100",
+    ),
   },
-  ({ before, after }, thresholds) => {
-    if (after.card.rules.length > 0) return "Other limits can hold the week back.";
-    if (rideDaysAWeek(before.card) >= thresholds.promises.mostRidesPerWeek.value)
-      return "The athlete already has a day for each ride that a week may hold.";
-    return mostMinutesTheDaysHold(before.card, thresholds) >= before.card.weeklyMinutesLimit
-      ? "The ride days already hold all weekly hours."
-      : null;
-  },
+  noRoomForMoreRiding,
 );
 
 export const moreHardSessionsAreUsed = mustMove(
@@ -172,8 +159,12 @@ export const moreHardSessionsAreUsed = mustMove(
   {
     id: "more-hard-sessions-are-used",
     statement: "A higher limit on hard sessions gives more hard sessions.",
+    limits: notAsked(
+      "days can hold no more hard sessions than under the old limit",
+      "about 16 of 100 for a second hard session a week and 30 of 100 for a third, among",
+    ),
   },
-  noWeekHoldsMoreHardDays,
+  noRoomForMoreHardSessions,
 );
 
 export const eventIsInThePlan = mustMove(
@@ -212,6 +203,8 @@ export const climbingHasLongerEfforts = mustMove(
   {
     id: "climbing-has-longer-efforts",
     statement: "A focus on climbing gives longer hard efforts than a general plan.",
+    limits:
+      "Only the longest hard effort of the whole plan counts, so one hard minute in one ride is enough to pass when the general plan has none.",
   },
   noDayMayBeHard,
 );
@@ -268,7 +261,7 @@ export const timeOffGivesLessRiding = mustMove(
     id: "time-off-gives-less-riding",
     statement: "Two weeks without training give less riding time.",
   },
-  noDayCloses,
+  noDayToRideCloses,
 );
 
 function largestTrainingChange({ before, after }: ComparedPlans, thresholds: Thresholds): number {

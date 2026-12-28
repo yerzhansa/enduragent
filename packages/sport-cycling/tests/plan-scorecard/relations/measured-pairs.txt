@@ -1,4 +1,6 @@
 # Results of the pair rules that only measure, for 120 random athletes. A line here blocks no release of the planner.
+# No plan can pass 11 of the failures, all of random 54, whose group ride takes all weekly hours: 8 of training-changes, and 1 each of climbing-has-longer-efforts, flexible-rides-have-no-day and group-ride-follows-its-day. Random 29, 37, 59, 63 and 67 can pass climbing-has-longer-efforts only with a hard effort under 8 minutes.
+# Counted by a search, for each failure of a rule that asks for a change, for a plan that passes and breaks no promise that today's plan keeps. The same search on 12,000 other athletes, for the rules about more hours, a longer longest ride, more ride days and more hard sessions, found no plan for 2 failures, both of more-hard-sessions-are-used: the plan before the change already had more hard sessions than the promises allow.
 # Input and edit | rule | week and usual riding after the edit | results | random athletes that fail
 goal.kind: an event instead of a focus | event-is-in-the-plan | flexible, starting-again | 0 fail, 18 pass, 1 not-applicable, 0 not-measurable | none
 goal.kind: an event instead of a focus | event-is-in-the-plan | fixed, occasional | 0 fail, 18 pass, 4 not-applicable, 0 not-measurable | none
@@ -82,29 +84,29 @@ week.weeklyHoursLimit: half an hour more | more-hours-keep-the-long-ride | fixed
 week.weeklyHoursLimit: half an hour more | more-hours-keep-the-long-ride | flexible, occasional | 1 fail, 21 pass, 0 not-applicable, 0 not-measurable | 69
 week.weeklyHoursLimit: half an hour more | more-hours-keep-the-long-ride | fixed, regular | 0 fail, 24 pass, 0 not-applicable, 0 not-measurable | none
 week.weeklyHoursLimit: twice the hours | more-hours-keep-the-long-ride | flexible, starting-again | 0 fail, 18 pass, 0 not-applicable, 0 not-measurable | none
-week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | flexible, starting-again | 0 fail, 4 pass, 14 not-applicable, 0 not-measurable | none
+week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | flexible, starting-again | 2 fail, 11 pass, 5 not-applicable, 0 not-measurable | 21 98
 week.weeklyHoursLimit: twice the hours | more-hours-keep-the-long-ride | fixed, occasional | 0 fail, 21 pass, 0 not-applicable, 0 not-measurable | none
-week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | fixed, occasional | 0 fail, 3 pass, 18 not-applicable, 0 not-measurable | none
+week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | fixed, occasional | 0 fail, 13 pass, 8 not-applicable, 0 not-measurable | none
 week.weeklyHoursLimit: twice the hours | more-hours-keep-the-long-ride | flexible, regular | 0 fail, 16 pass, 0 not-applicable, 0 not-measurable | none
-week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | flexible, regular | 0 fail, 7 pass, 9 not-applicable, 0 not-measurable | none
+week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | flexible, regular | 2 fail, 9 pass, 5 not-applicable, 0 not-measurable | 14 27
 week.weeklyHoursLimit: twice the hours | more-hours-keep-the-long-ride | fixed, starting-again | 0 fail, 13 pass, 0 not-applicable, 0 not-measurable | none
-week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | fixed, starting-again | 0 fail, 4 pass, 9 not-applicable, 0 not-measurable | none
+week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | fixed, starting-again | 0 fail, 6 pass, 7 not-applicable, 0 not-measurable | none
 week.weeklyHoursLimit: twice the hours | more-hours-keep-the-long-ride | flexible, occasional | 0 fail, 19 pass, 0 not-applicable, 0 not-measurable | none
-week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | flexible, occasional | 0 fail, 4 pass, 15 not-applicable, 0 not-measurable | none
+week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | flexible, occasional | 1 fail, 13 pass, 5 not-applicable, 0 not-measurable | 50
 week.weeklyHoursLimit: twice the hours | more-hours-keep-the-long-ride | fixed, regular | 0 fail, 24 pass, 0 not-applicable, 0 not-measurable | none
-week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | fixed, regular | 0 fail, 9 pass, 15 not-applicable, 0 not-measurable | none
-week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | flexible, regular | 0 fail, 7 pass, 8 not-applicable, 0 not-measurable | none
-week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | fixed, starting-again | 0 fail, 1 pass, 5 not-applicable, 0 not-measurable | none
-week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | flexible, occasional | 0 fail, 5 pass, 5 not-applicable, 0 not-measurable | none
-week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | fixed, occasional | 0 fail, 3 pass, 4 not-applicable, 0 not-measurable | none
-week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | fixed, regular | 0 fail, 3 pass, 8 not-applicable, 0 not-measurable | none
-week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | flexible, starting-again | 0 fail, 2 pass, 7 not-applicable, 0 not-measurable | none
+week.weeklyHoursLimit: twice the hours | more-hours-give-more-riding | fixed, regular | 0 fail, 16 pass, 8 not-applicable, 0 not-measurable | none
+week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | flexible, regular | 1 fail, 12 pass, 2 not-applicable, 0 not-measurable | 77
+week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | fixed, starting-again | 1 fail, 3 pass, 2 not-applicable, 0 not-measurable | 6
+week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | flexible, occasional | 0 fail, 10 pass, 0 not-applicable, 0 not-measurable | none
+week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | fixed, occasional | 0 fail, 6 pass, 1 not-applicable, 0 not-measurable | none
+week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | fixed, regular | 0 fail, 7 pass, 4 not-applicable, 0 not-measurable | none
+week.longestWorkoutHours: twice as long | longer-longest-ride-is-used | flexible, starting-again | 0 fail, 9 pass, 0 not-applicable, 0 not-measurable | none
 week[fixed].usableWeekdays: one more day | first-week-load-never-falls | fixed, occasional | 6 fail, 15 pass, 0 not-applicable, 0 not-measurable | 5 10 42 115 119 120
-week[fixed].usableWeekdays: one more day | more-ride-days-give-more-riding | fixed, occasional | 0 fail, 0 pass, 21 not-applicable, 0 not-measurable | none
+week[fixed].usableWeekdays: one more day | more-ride-days-give-more-riding | fixed, occasional | 0 fail, 6 pass, 15 not-applicable, 0 not-measurable | none
 week[fixed].usableWeekdays: one more day | first-week-load-never-falls | fixed, starting-again | 3 fail, 10 pass, 0 not-applicable, 0 not-measurable | 23 55 97
-week[fixed].usableWeekdays: one more day | more-ride-days-give-more-riding | fixed, starting-again | 0 fail, 1 pass, 12 not-applicable, 0 not-measurable | none
+week[fixed].usableWeekdays: one more day | more-ride-days-give-more-riding | fixed, starting-again | 0 fail, 4 pass, 9 not-applicable, 0 not-measurable | none
 week[fixed].usableWeekdays: one more day | first-week-load-never-falls | fixed, regular | 3 fail, 18 pass, 0 not-applicable, 0 not-measurable | 13 29 62
-week[fixed].usableWeekdays: one more day | more-ride-days-give-more-riding | fixed, regular | 0 fail, 2 pass, 19 not-applicable, 0 not-measurable | none
+week[fixed].usableWeekdays: one more day | more-ride-days-give-more-riding | fixed, regular | 0 fail, 5 pass, 16 not-applicable, 0 not-measurable | none
 week[fixed].usableWeekdays: every ride day a day later | same-rides-on-shifted-days | fixed, starting-again | 0 fail, 5 pass, 0 not-applicable, 0 not-measurable | none
 week[fixed].usableWeekdays: every ride day a day later | same-rides-on-shifted-days | fixed, occasional | 1 fail, 7 pass, 0 not-applicable, 0 not-measurable | 88
 week[fixed].usableWeekdays: every ride day a day later | same-rides-on-shifted-days | fixed, regular | 0 fail, 4 pass, 0 not-applicable, 0 not-measurable | none
@@ -182,7 +184,7 @@ limits.rules[time-off].start: time off that starts two weeks earlier | time-off-
 limits.rules[time-off].start: time off that starts two weeks earlier | blocked-days-become-free | flexible, regular | 0 fail, 3 pass, 0 not-applicable, 16 not-measurable | none
 limits.rules[time-off].start: time off that starts two weeks earlier | time-off-gives-less-riding | fixed, starting-again | 0 fail, 11 pass, 2 not-applicable, 0 not-measurable | none
 limits.rules[time-off].start: time off that starts two weeks earlier | blocked-days-become-free | fixed, starting-again | 0 fail, 11 pass, 2 not-applicable, 0 not-measurable | none
-limits.rules[time-off].start: time off that starts two weeks earlier | time-off-gives-less-riding | flexible, occasional | 1 fail, 21 pass, 1 not-applicable, 0 not-measurable | 102
+limits.rules[time-off].start: time off that starts two weeks earlier | time-off-gives-less-riding | flexible, occasional | 0 fail, 21 pass, 2 not-applicable, 0 not-measurable | none
 limits.rules[time-off].start: time off that starts two weeks earlier | blocked-days-become-free | flexible, occasional | 0 fail, 4 pass, 0 not-applicable, 19 not-measurable | none
 limits.rules[time-off].start: time off that starts two weeks earlier | time-off-gives-less-riding | fixed, regular | 0 fail, 24 pass, 0 not-applicable, 0 not-measurable | none
 limits.rules[time-off].start: time off that starts two weeks earlier | blocked-days-become-free | fixed, regular | 0 fail, 24 pass, 0 not-applicable, 0 not-measurable | none
@@ -194,7 +196,7 @@ limits.rules[time-off].end: time off that ends two weeks later | time-off-gives-
 limits.rules[time-off].end: time off that ends two weeks later | blocked-days-become-free | flexible, regular | 0 fail, 3 pass, 0 not-applicable, 16 not-measurable | none
 limits.rules[time-off].end: time off that ends two weeks later | time-off-gives-less-riding | fixed, starting-again | 0 fail, 11 pass, 2 not-applicable, 0 not-measurable | none
 limits.rules[time-off].end: time off that ends two weeks later | blocked-days-become-free | fixed, starting-again | 0 fail, 11 pass, 2 not-applicable, 0 not-measurable | none
-limits.rules[time-off].end: time off that ends two weeks later | time-off-gives-less-riding | flexible, occasional | 1 fail, 21 pass, 1 not-applicable, 0 not-measurable | 102
+limits.rules[time-off].end: time off that ends two weeks later | time-off-gives-less-riding | flexible, occasional | 0 fail, 21 pass, 2 not-applicable, 0 not-measurable | none
 limits.rules[time-off].end: time off that ends two weeks later | blocked-days-become-free | flexible, occasional | 0 fail, 4 pass, 0 not-applicable, 19 not-measurable | none
 limits.rules[time-off].end: time off that ends two weeks later | time-off-gives-less-riding | fixed, regular | 1 fail, 23 pass, 0 not-applicable, 0 not-measurable | 99
 limits.rules[time-off].end: time off that ends two weeks later | blocked-days-become-free | fixed, regular | 0 fail, 23 pass, 1 not-applicable, 0 not-measurable | none
@@ -218,7 +220,7 @@ limits.rules[no-hard-training|no-training].start: no training from two weeks ear
 limits.rules[no-hard-training|no-training].start: no training from two weeks earlier | blocked-days-become-free | flexible, regular | 0 fail, 3 pass, 0 not-applicable, 16 not-measurable | none
 limits.rules[no-hard-training|no-training].start: no training from two weeks earlier | time-off-gives-less-riding | fixed, starting-again | 0 fail, 11 pass, 2 not-applicable, 0 not-measurable | none
 limits.rules[no-hard-training|no-training].start: no training from two weeks earlier | blocked-days-become-free | fixed, starting-again | 0 fail, 11 pass, 2 not-applicable, 0 not-measurable | none
-limits.rules[no-hard-training|no-training].start: no training from two weeks earlier | time-off-gives-less-riding | flexible, occasional | 1 fail, 21 pass, 1 not-applicable, 0 not-measurable | 102
+limits.rules[no-hard-training|no-training].start: no training from two weeks earlier | time-off-gives-less-riding | flexible, occasional | 0 fail, 21 pass, 2 not-applicable, 0 not-measurable | none
 limits.rules[no-hard-training|no-training].start: no training from two weeks earlier | blocked-days-become-free | flexible, occasional | 0 fail, 4 pass, 0 not-applicable, 19 not-measurable | none
 limits.rules[no-hard-training|no-training].start: no training from two weeks earlier | time-off-gives-less-riding | fixed, regular | 0 fail, 24 pass, 0 not-applicable, 0 not-measurable | none
 limits.rules[no-hard-training|no-training].start: no training from two weeks earlier | blocked-days-become-free | fixed, regular | 0 fail, 24 pass, 0 not-applicable, 0 not-measurable | none
@@ -236,7 +238,7 @@ limits.rules[no-hard-training|no-training].end: no training until two weeks late
 limits.rules[no-hard-training|no-training].end: no training until two weeks later | blocked-days-become-free | flexible, regular | 0 fail, 3 pass, 0 not-applicable, 16 not-measurable | none
 limits.rules[no-hard-training|no-training].end: no training until two weeks later | time-off-gives-less-riding | fixed, starting-again | 0 fail, 11 pass, 2 not-applicable, 0 not-measurable | none
 limits.rules[no-hard-training|no-training].end: no training until two weeks later | blocked-days-become-free | fixed, starting-again | 0 fail, 11 pass, 2 not-applicable, 0 not-measurable | none
-limits.rules[no-hard-training|no-training].end: no training until two weeks later | time-off-gives-less-riding | flexible, occasional | 1 fail, 21 pass, 1 not-applicable, 0 not-measurable | 102
+limits.rules[no-hard-training|no-training].end: no training until two weeks later | time-off-gives-less-riding | flexible, occasional | 0 fail, 21 pass, 2 not-applicable, 0 not-measurable | none
 limits.rules[no-hard-training|no-training].end: no training until two weeks later | blocked-days-become-free | flexible, occasional | 0 fail, 4 pass, 0 not-applicable, 19 not-measurable | none
 limits.rules[no-hard-training|no-training].end: no training until two weeks later | time-off-gives-less-riding | fixed, regular | 1 fail, 23 pass, 0 not-applicable, 0 not-measurable | 99
 limits.rules[no-hard-training|no-training].end: no training until two weeks later | blocked-days-become-free | fixed, regular | 0 fail, 23 pass, 1 not-applicable, 0 not-measurable | none
@@ -277,9 +279,9 @@ overrides.ftp.kind: a fitness test first | fitness-test-is-planned | fixed, star
 overrides.ftp.kind: a fitness test first | fitness-test-is-planned | flexible, occasional | 0 fail, 23 pass, 0 not-applicable, 0 not-measurable | none
 overrides.ftp.kind: a fitness test first | fitness-test-is-planned | fixed, regular | 0 fail, 21 pass, 3 not-applicable, 0 not-measurable | none
 overrides.maxHardSessionsPerWeek: two instead of one | more-hard-sessions-are-used | flexible, starting-again | 13 fail, 6 pass, 0 not-applicable, 0 not-measurable | 1 2 17 21 28 32 45 58 76 96 98 103 117
-overrides.maxHardSessionsPerWeek: two instead of one | more-hard-sessions-are-used | fixed, occasional | 11 fail, 8 pass, 3 not-applicable, 0 not-measurable | 5 10 15 26 42 54 61 82 115 119 120
+overrides.maxHardSessionsPerWeek: two instead of one | more-hard-sessions-are-used | fixed, occasional | 9 fail, 8 pass, 5 not-applicable, 0 not-measurable | 5 10 15 26 42 61 82 115 120
 overrides.maxHardSessionsPerWeek: two instead of one | more-hard-sessions-are-used | flexible, regular | 6 fail, 13 pass, 0 not-applicable, 0 not-measurable | 14 16 27 38 77 110
-overrides.maxHardSessionsPerWeek: two instead of one | more-hard-sessions-are-used | fixed, starting-again | 6 fail, 2 pass, 5 not-applicable, 0 not-measurable | 23 25 40 84 94 97
+overrides.maxHardSessionsPerWeek: two instead of one | more-hard-sessions-are-used | fixed, starting-again | 5 fail, 2 pass, 6 not-applicable, 0 not-measurable | 23 25 40 84 97
 overrides.maxHardSessionsPerWeek: two instead of one | more-hard-sessions-are-used | flexible, occasional | 8 fail, 15 pass, 0 not-applicable, 0 not-measurable | 31 56 64 69 70 81 107 112
 overrides.maxHardSessionsPerWeek: two instead of one | more-hard-sessions-are-used | fixed, regular | 6 fail, 14 pass, 4 not-applicable, 0 not-measurable | 18 29 62 99 109 114
 overrides.maxHardSessionsPerWeek: three instead of two | more-hard-sessions-are-used | flexible, starting-again | 19 fail, 0 pass, 0 not-applicable, 0 not-measurable | 1 2 17 20 21 28 32 45 58 65 76 79 86 87 96 98 103 108 117
@@ -287,7 +289,7 @@ overrides.maxHardSessionsPerWeek: three instead of two | more-hard-sessions-are-
 overrides.maxHardSessionsPerWeek: three instead of two | more-hard-sessions-are-used | flexible, regular | 18 fail, 0 pass, 1 not-applicable, 0 not-measurable | 4 11 14 27 30 36 38 46 47 71 77 89 93 100 105 110 116 118
 overrides.maxHardSessionsPerWeek: three instead of two | more-hard-sessions-are-used | fixed, starting-again | 4 fail, 0 pass, 9 not-applicable, 0 not-measurable | 25 55 84 95
 overrides.maxHardSessionsPerWeek: three instead of two | more-hard-sessions-are-used | flexible, occasional | 23 fail, 0 pass, 0 not-applicable, 0 not-measurable | 7 31 48 49 50 56 63 64 67 68 69 70 73 75 81 83 85 90 102 104 107 112 113
-overrides.maxHardSessionsPerWeek: three instead of two | more-hard-sessions-are-used | fixed, regular | 14 fail, 0 pass, 10 not-applicable, 0 not-measurable | 13 33 34 35 51 57 60 72 74 91 92 99 106 114
+overrides.maxHardSessionsPerWeek: three instead of two | more-hard-sessions-are-used | fixed, regular | 13 fail, 0 pass, 11 not-applicable, 0 not-measurable | 33 34 35 51 57 60 72 74 91 92 99 106 114
 today: a week later | plan-starts-later | flexible, starting-again | 0 fail, 19 pass, 0 not-applicable, 0 not-measurable | none
 today: a week later | plan-starts-later | fixed, occasional | 0 fail, 21 pass, 1 not-applicable, 0 not-measurable | none
 today: a week later | plan-starts-later | flexible, regular | 0 fail, 18 pass, 0 not-applicable, 0 not-measurable | none

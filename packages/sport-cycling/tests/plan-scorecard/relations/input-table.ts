@@ -671,7 +671,7 @@ export const INPUTS_THE_BUILDER_LACKS: readonly {
 ];
 
 const A_CLAIM =
-  "A plan only claims its phases, and no rule trusts a claim. The structure part of the distance shows how the kinds of weeks change, and nothing judges it yet.";
+  "A plan only claims its phases, and no rule trusts a claim. The two variety rules judge how far apart the kinds of weeks of different athletes are, but not whether one phase keeps its length.";
 
 export const RELATIONS_LEFT_OUT: readonly {
   readonly relation: string;
@@ -680,7 +680,7 @@ export const RELATIONS_LEFT_OUT: readonly {
   {
     relation: "More weekly hours or a later event keep the load of week 1.",
     because:
-      "The builder does not ask how much the athlete rode before, so the weekly hours are the only measure of a first week, and week 1 may follow them. A later event can put week 1 in another part of the plan.",
+      "The builder asks for the usual riding only in three steps, not for the hours of the last weeks, so week 1 may follow the weekly hours. A later event can put week 1 in another part of the plan.",
   },
   {
     relation: "More weekly hours or fewer ride days keep the length of each phase.",

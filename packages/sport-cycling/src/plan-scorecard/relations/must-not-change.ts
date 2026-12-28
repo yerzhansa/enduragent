@@ -174,9 +174,8 @@ function contentsOf({ sessions }: PlanWeek): string[] {
   );
 }
 
-function ridesWithoutATwin(before: PlanWeek | undefined, after: PlanWeek): number {
-  const left = before === undefined ? [] : contentsOf(before);
-  const rides = contentsOf(after);
+function ridesWithoutATwin(before: PlanWeek | undefined, after: PlanWeek | undefined): number {
+  const [left, rides] = [before, after].map((week) => (week === undefined ? [] : contentsOf(week)));
   const lone = rides.filter((ride) => {
     const index = left.indexOf(ride);
     if (index !== -1) left.splice(index, 1);
@@ -195,8 +194,10 @@ export const sameRidesOnShiftedDays: PairRule = {
   run: comparing(["before", "after"], ({ before, after }, pair) => {
     if ([before, after].some(({ card }) => card.rules.length > 0 || card.goal.kind === "event"))
       return notApplicable("Limits and an event stay on their own days.");
-    const found = after.plan.weeks.flatMap((week, index) => {
-      const lone = ridesWithoutATwin(before.plan.weeks[index], week);
+    const [was, is] = [before.plan.weeks, after.plan.weeks];
+    const longer = was.length > is.length ? was : is;
+    const found = longer.flatMap((week, index) => {
+      const lone = ridesWithoutATwin(was[index], is[index]);
       return lone === 0
         ? []
         : [
@@ -210,6 +211,6 @@ export const sameRidesOnShiftedDays: PairRule = {
             }),
           ];
     });
-    return judgedRelation(found, { compared: after.plan.weeks.length });
+    return judgedRelation(found, { compared: longer.length });
   }),
 };

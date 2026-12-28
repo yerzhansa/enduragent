@@ -11,6 +11,7 @@ import {
   climbingHasLongerEfforts,
   hardGroupRideIsHard,
   hardRidesLeaveEasyDays,
+  longerLongestRideIsUsed,
   longerPlanHasMoreWeeks,
   longRidesLeaveShortDays,
   moreHardSessionsAreUsed,
@@ -255,6 +256,24 @@ describe("the rule for shifted ride days", () => {
       ]);
   });
 
+  it("names each week that only one of the two plans has", () => {
+    const withoutTheLastWeek: ScorecardPlan = {
+      ...SOUND_PLAN,
+      weeks: SOUND_PLAN.weeks.slice(0, -1),
+    };
+    const lastWeek = [
+      expect.stringMatching(
+        / Week 4: the week has other rides, although only their days should move; measured 3 /u,
+      ),
+    ];
+    for (const [before, after] of [
+      [SOUND_PLAN, withoutTheLastWeek],
+      [withoutTheLastWeek, SOUND_PLAN],
+    ])
+      expect(textsOf(judge(sameRidesOnShiftedDays, before, after))).toEqual(lastWeek);
+    expect(textsOf(judge(sameRidesOnShiftedDays, SOUND_PLAN, NO_WEEKS))).toHaveLength(4);
+  });
+
   it("does not judge athletes whose limits or event stay on their days", () => {
     const limited: Answers = { after: { rules: [{ kind: "weekday-blocked", weekday: 1 }] } };
     const event: Answers = { before: { goal: { kind: "event", date: "1999-01-31" } } };
@@ -379,6 +398,36 @@ describe("the rules that ask for a reaction", () => {
     expect(moreHoursGiveMoreRiding.because).not.toContain("enough to pass");
   });
 
+  it.each([
+    { rule: moreHoursGiveMoreRiding, share: "about 30 of 100" },
+    { rule: longerLongestRideIsUsed, share: "about 10 of 100" },
+    { rule: moreRideDaysGiveMoreRiding, share: "about 64 of 100" },
+    { rule: moreHardSessionsAreUsed, share: "about 16 of 100" },
+  ])("say which athletes they do not ask: $rule.id", ({ rule, share }) => {
+    expect(rule.because).toMatch(
+      / Not asked of athletes whose .+: about \d+ of 100 .*random athletes\.$/u,
+    );
+    expect(rule.because).toContain(share);
+  });
+
+  it("say that one hard minute can be a longer effort", () => {
+    const noHardRides = [1, 2, 3].reduce(
+      (plan, week) =>
+        rideChanged(plan, week, TUESDAY, { steps: [{ minutes: 60, target: at(60) }] }),
+      SOUND_PLAN,
+    );
+    const oneHardMinute = rideChanged(noHardRides, 1, TUESDAY, {
+      steps: [
+        { minutes: 1, target: at(90) },
+        { minutes: 59, target: at(60) },
+      ],
+    });
+    expect(judge(climbingHasLongerEfforts, noHardRides, oneHardMinute).result).toBe("pass");
+    expect(climbingHasLongerEfforts.because).toContain(
+      "one hard minute in one ride is enough to pass when the general plan has none",
+    );
+  });
+
   const roomy: Answers = { before: { weeklyMinutesLimit: 300 } };
 
   it("want at least five percent", () => {
@@ -390,7 +439,7 @@ describe("the rules that ask for a reaction", () => {
   });
 
   it("do not ask for more when something else holds the week back", () => {
-    const rules: AthleteCard["rules"] = [{ kind: "weekday-blocked", weekday: 1 }];
+    const rules: AthleteCard["rules"] = [{ kind: "dates-minutes", ...everyDay, minutes: 60 }];
     const full: Answers = { before: { weeklyMinutesLimit: 720 } };
     expect(
       judge(moreHoursGiveMoreRiding, SOUND_PLAN, SOUND_PLAN, { ...roomy, after: { rules } }).result,
@@ -398,9 +447,7 @@ describe("the rules that ask for a reaction", () => {
     expect(judge(moreHoursGiveMoreRiding, SOUND_PLAN, SOUND_PLAN, full).result).toBe(
       "not-applicable",
     );
-    expect(judge(moreRideDaysGiveMoreRiding, SOUND_PLAN, SOUND_PLAN, roomy).result).toBe(
-      "not-applicable",
-    );
+    expect(judge(moreRideDaysGiveMoreRiding, SOUND_PLAN, SOUND_PLAN).result).toBe("not-applicable");
   });
 
   it("do not ask for less riding than none", () => {

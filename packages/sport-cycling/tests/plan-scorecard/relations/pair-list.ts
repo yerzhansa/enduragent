@@ -3,7 +3,7 @@ import { sampleAthletes } from "../athletes/random-athletes.js";
 import { FINDING_EXAMPLES } from "./finding-examples.js";
 import type { Input } from "./input-edits.js";
 import { INPUT_TABLE } from "./input-table.js";
-import type { ListFile } from "./list-file.js";
+import type { ListFile, ListWithNames } from "./list-file.js";
 import {
   editsIn,
   outcomesOf,
@@ -21,9 +21,15 @@ export const SHOW_PAIR_COMMAND = `${PACKAGE_SCRIPT}:show-pair`;
 
 export const HOW_TO_READ_A_CHANGE = `To see both plans, run ${SHOW_PAIR_COMMAND} "<the line>". If the change is meant, run ${PAIR_LIST_COMMAND} and explain it in the pull request.`;
 
-export const PAIR_FAILURES: ListFile = {
+export const HOW_TO_READ_A_MEASURED_CHANGE = `This list only measures and blocks no release of the planner. A changed line only has to be seen and explained. ${HOW_TO_READ_A_CHANGE}`;
+
+export const PAIR_FAILURES: ListWithNames = {
   name: "pair-failures.txt",
-  headings: [],
+  headings: [
+    "What today's planner breaks of the pair rules that block a release, for 120 random athletes and one example of each finding. A new line needs a better planner or a finding.",
+    "Athlete | input and edit | rule and place | what was measured | finding",
+  ],
+  inputColumn: 1,
   nameless: "NO FINDING",
   howToName:
     "Fix the planner, or add a cause to relation-findings.ts and an athlete who shows it to finding-examples.ts.",
@@ -33,16 +39,17 @@ export const MEASURED_PAIRS: ListFile = {
   name: "measured-pairs.txt",
   headings: [
     "Results of the pair rules that only measure, for 120 random athletes. A line here blocks no release of the planner.",
+    "No plan can pass 11 of the failures, all of random 54, whose group ride takes all weekly hours: 8 of training-changes, and 1 each of climbing-has-longer-efforts, flexible-rides-have-no-day and group-ride-follows-its-day. Random 29, 37, 59, 63 and 67 can pass climbing-has-longer-efforts only with a hard effort under 8 minutes.",
+    "Counted by a search, for each failure of a rule that asks for a change, for a plan that passes and breaks no promise that today's plan keeps. The same search on 12,000 other athletes, for the rules about more hours, a longer longest ride, more ride days and more hard sessions, found no plan for 2 failures, both of more-hard-sessions-are-used: the plan before the change already had more hard sessions than the promises allow.",
     "Input and edit | rule | week and usual riding after the edit | results | random athletes that fail",
   ],
-  nameless: "NO NAME",
-  howToName: "These lines need no name.",
+  inputColumn: 0,
 };
 
 const MERGE_SEED = 20261228;
 const MERGE_ATHLETES = 120;
 const RESULTS = ["fail", "pass", "not-applicable", "not-measurable"] as const;
-const RANDOM = "random ";
+export const RANDOM = "random ";
 
 const randomAthletes = () => sampleAthletes(MERGE_SEED, MERGE_ATHLETES);
 const randomName = (index: number) => `${RANDOM}${index + 1}`;
@@ -70,6 +77,8 @@ export function mergeAthletes(): ReadonlyMap<string, Input> {
     ),
   ]);
 }
+
+export const groupText = ({ week }: Input) => `${week.mode}, ${week.baseline}`;
 
 export const editText = ({ input, edit }: Pick<PairOutcome, "input" | "edit">) =>
   `${input}: ${edit}`;
@@ -101,8 +110,7 @@ export function measuredLines(outcomes: readonly PairOutcome[]): string[] {
   const groups = new Map<string, PairOutcome[]>();
   for (const each of outcomes) {
     if (each.rule.blocks || !each.pair.athlete.startsWith(RANDOM)) continue;
-    const { mode, baseline } = each.edited.after.week;
-    const group = [editText(each), each.rule.id, `${mode}, ${baseline}`].join(" | ");
+    const group = [editText(each), each.rule.id, groupText(each.edited.after)].join(" | ");
     groups.set(group, [...(groups.get(group) ?? []), each]);
   }
   return [...groups].map(([group, among]) => {

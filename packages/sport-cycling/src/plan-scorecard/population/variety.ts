@@ -34,7 +34,7 @@ const FAR_PAIRS: Readonly<Record<FarPairs, string>> = {
 const ROUNDING_NOISE = 1e-9;
 
 const HOW_TO_READ_A_PASS =
-  "A planner with only a few plans can pass too, and a higher ratio is not always better: a planner that ignores an answer can score higher than one that follows it.";
+  "So can a planner that follows goal and usual riding the wrong way round, or that sees them only for athletes with an event. A planner with only a few plans can pass too, and a higher ratio is not always better: a planner that ignores an answer can score higher than one that follows it.";
 
 function valueOf(distance: PlanDistance, part: DistancePart): number | null {
   if (part !== "calendar") return distance[part];

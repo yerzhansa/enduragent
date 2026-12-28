@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import { SMOOTH_PARTS } from "../../../src/plan-scorecard/distance/plan-distance.js";
+import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { smallStepSmallChange } from "../../../src/plan-scorecard/relations/stability.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { differences } from "../athletes/merge-list.js";
@@ -11,7 +12,7 @@ import {
   SOUND_PLAN,
   withoutDates,
 } from "../plans/sound-plan.js";
-import { easyRide, SUNDAY, TUESDAY, writtenPlan } from "../plans/written-plan.js";
+import { at, easyRide, SUNDAY, TUESDAY, writtenPlan } from "../plans/written-plan.js";
 import {
   hasTwoPlans,
   INPUT_SWEEPS,
@@ -27,8 +28,8 @@ import {
   ONLY_RIDE_DAY_IS_BLOCKED,
   sweptSteps,
 } from "./jump-list.js";
-import { listedIn } from "./list-file.js";
-import { HOW_TO_READ_A_CHANGE, PAIR_LIST_COMMAND } from "./pair-list.js";
+import { listedIn, readableChanges } from "./list-file.js";
+import { HOW_TO_READ_A_MEASURED_CHANGE, PAIR_LIST_COMMAND } from "./pair-list.js";
 import { todaysPlanner, type Planner } from "./pair-run.js";
 import { SWITCH_POINTS, switchPointFor } from "./switch-points.js";
 
@@ -42,6 +43,23 @@ beforeAll(() => {
   steps = sweptSteps();
   lines = jumpLines(steps);
 }, TIME_LIMIT_MS);
+
+const withHardParts = (plan: ScorecardPlan | null, percent: number): ScorecardPlan | null =>
+  plan && {
+    ...plan,
+    weeks: plan.weeks.map((week) => ({
+      ...week,
+      sessions: week.sessions.map((session) => ({
+        ...session,
+        steps:
+          session.steps?.map((step) =>
+            step.target.kind === "range" && step.target.high > 75
+              ? { ...step, target: at(percent) }
+              : step,
+          ) ?? null,
+      })),
+    })),
+  };
 
 const linesAfterTwoHours = (planner: Planner, after: ReturnType<Planner>) =>
   jumpLines(
@@ -59,7 +77,9 @@ describe("one small step in one answer", () => {
   });
 
   it("makes exactly the large jumps on the list, of the same size", () => {
-    expect(differences(lines, listedIn(LARGE_JUMPS)), HOW_TO_READ_A_CHANGE).toEqual([]);
+    const listed = listedIn(LARGE_JUMPS);
+    const changes = readableChanges({ file: LARGE_JUMPS, today: lines, listed });
+    expect(changes, HOW_TO_READ_A_MEASURED_CHANGE).toEqual([]);
   });
 
   it("has a name for each large jump on the list", () => {
@@ -79,6 +99,21 @@ describe("one small step in one answer", () => {
     const found = linesAfterTwoHours(todaysPlanner, ONE_RIDE);
     expect(found.length).toBeGreaterThanOrEqual(Object.keys(SWEPT_ATHLETES).length);
     expect(found.filter((line) => !line.endsWith(LARGE_JUMPS.nameless))).toEqual([]);
+  });
+
+  it("makes other jumps when hard rides are too hard for riders with fixed days who test first", () => {
+    const sweep = "week.longestWorkoutHours";
+    const linesOf = (planner: Planner) =>
+      jumpLines(stepsOf(sweep, INPUT_SWEEPS[sweep], planner)).slice(
+        Object.keys(INPUT_SWEEPS).length,
+      );
+    const tooHard: Planner = (input) => {
+      const plan = todaysPlanner(input);
+      return input.week.mode === "fixed" && input.overrides.ftp?.kind === "test-first"
+        ? withHardParts(plan, 150)
+        : plan;
+    };
+    expect(differences(linesOf(tooHard), linesOf(todaysPlanner))).not.toEqual([]);
   });
 
   it("makes a line without a name when the planner suddenly gives no plan", () => {

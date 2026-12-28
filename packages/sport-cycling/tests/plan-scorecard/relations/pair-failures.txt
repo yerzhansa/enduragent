@@ -1,3 +1,5 @@
+# What today's planner breaks of the pair rules that block a release, for 120 random athletes and one example of each finding. A new line needs a better planner or a finding.
+# Athlete | input and edit | rule and place | what was measured | finding
 random 53 | week[fixed].usableWeekdays: one more day | hard-sessions-never-fall, week 20 | measured 20 sessions, expected at least 21 sessions | hard-ride-next-to-the-week-before
 random 29 | limits.rules: one limit on time less | riding-time-never-falls, week 6 | measured 3916 minutes, expected at least 3922 minutes | rides-rounded-down
 random 54 | limits.rules[max-duration].minutes: five minutes more | riding-time-never-falls, week 10 | measured 1300 minutes, expected at least 1440 minutes | left-over-time-under-half-an-hour
