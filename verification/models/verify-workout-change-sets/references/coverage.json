@@ -23,9 +23,6 @@
     "packages/core/src/channels/telegram.ts :: bot.command(\"start\",": "c1ce86a870f3",
     "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", async (ctx, next) => {\n    if (!ctx.callbackQuery.data.startsWith(\"wc:\"))": "2510a8630c88",
     "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", async (ctx) => {": "07c19a0fd73e",
-    "packages/core/src/run-binary.ts :: export async function _promptProposalConfirm(": "b6399508ae16",
-    "packages/core/src/run-binary.ts :: const terminalWorkoutApproval =": "64589dc6aa52",
-    "packages/core/src/run-binary.ts :: rl.on(\n      \"line\",": "39faa7c09896",
     "packages/core/src/agent/confirmation-gate.ts :: export class ConfirmationGate {": "95adb8bb4b3f",
     "packages/engine/src/agent/coach-agent.ts :: async resetSession(chatId: string): Promise<{ memoryFlushed: boolean }> {": "b4e1e144323b"
   }

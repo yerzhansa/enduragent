@@ -6,7 +6,6 @@ export default {
     "apps/desktop/src/**/*.{ts,tsx}",
     "packages/core/src/**/*.{ts,tsx}",
     "packages/engine/src/**/*.{ts,tsx}",
-    "packages/cycling-coach/src/**/*.{ts,tsx}",
   ],
   lexers: {
     ts: [{ lexer: "JavascriptLexer", functions }],

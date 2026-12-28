@@ -1,6 +1,5 @@
 ---
 "@enduragent/desktop": minor
-"cycling-coach": patch
 ---
 
 feat(usage-events): send the version context, update steps, every button press, outcomes and a feedback link

@@ -1,6 +1,5 @@
 ---
 "@enduragent/desktop": patch
-"cycling-coach": patch
 ---
 
 feat(desktop): show the values intervals.icu works out for each interval on the ride page

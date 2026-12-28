@@ -2,11 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { warnOrphanSections, _resetOrphanWarnCacheForTesting } from "@enduragent/engine";
 import { Memory } from "../src/memory/store.js";
-import {
-  warnOrphanSections,
-  _resetOrphanWarnCacheForTesting,
-} from "../src/memory/orphan-sections.js";
 import type { MemorySectionSpec } from "../src/sport.js";
 
 const GOALS_ONLY: readonly MemorySectionSpec[] = [{ name: "goals", description: "Athlete goals" }];
@@ -103,8 +100,6 @@ describe("orphan-section scan", () => {
   });
 
   it("never splits a surrogate pair when truncating an emoji-bearing name", () => {
-    // "x" + 30 two-unit emoji = 61 UTF-16 units; a raw cut at 40 would land
-    // between the halves of the 20th emoji.
     const longName = `x${"\u{1F6B4}".repeat(30)}`;
     writeFileSync(memoryFile, `## ${longName}\nbody\n`);
     const memory = new Memory(dataDir);

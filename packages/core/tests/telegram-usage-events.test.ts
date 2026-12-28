@@ -4,7 +4,6 @@ import { join } from "node:path";
 import type { UsageEvent } from "@enduragent/coach-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createNpmCoachLanguage } from "../src/language-preference.js";
-import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
 import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
 
 const grammyFake = vi.hoisted(() => ({
@@ -71,7 +70,7 @@ async function buildBot(sharing: boolean) {
     clear: vi.fn(),
   };
   const { createTelegramBot } = await import("../src/channels/telegram.js");
-  const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
+  const { createTestTelegramHost } = await import("./helpers/telegram-test-host.js");
   saveAllowedSenders(dataDir, () => ({
     ...defaultPairingState(),
     dmPolicy: "allowlist",
@@ -79,10 +78,8 @@ async function buildBot(sharing: boolean) {
     primaryOperator: "777",
   }));
   const host = {
-    ...createNpmTelegramHost({
-      shutdown: async () => undefined,
+    ...createTestTelegramHost({
       language: createNpmCoachLanguage(dataDir),
-      binary: cyclingBinary,
       confirmations: confirmations as never,
       dataDir,
     }),

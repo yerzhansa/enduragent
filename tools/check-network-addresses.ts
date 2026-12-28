@@ -29,8 +29,6 @@ const OPENROUTER_OAUTH = "packages/core/src/auth/openrouter-oauth.ts";
 const INTERVALS_OAUTH = "packages/core/src/auth/intervals-oauth.ts";
 const CODEX_OAUTH = "packages/core/src/agent/codex/oauth.ts";
 const CREDITS = "packages/core/src/free-coach/build-settings.ts";
-const UPDATER = "packages/core/src/updater.ts";
-const RELEASE_NOTES = "packages/core/src/release-notes.ts";
 
 function chat(provider: keyof typeof PROVIDER_BASE_URLS, source: string): AddressProbe {
   const base = PROVIDER_BASE_URLS[provider];
@@ -233,34 +231,10 @@ export const ADDRESS_PROBES: readonly AddressProbe[] = [
     [400],
   ),
   get(
-    "https://ping.enduragent.icu/v1/check",
-    UPDATER,
-    "https://ping.enduragent.icu/v1/check",
-    [400],
-  ),
-  get(
     "https://updates.enduragent.icu/latest-mac.yml",
     ".github/workflows/desktop-release.yml",
     "https://updates.enduragent.icu/",
     [200],
-  ),
-  get(
-    "https://registry.npmjs.org/cycling-coach/latest",
-    UPDATER,
-    "https://registry.npmjs.org",
-    [200],
-  ),
-  get(
-    "https://registry.npmjs.org/cycling-coach/latest",
-    RELEASE_NOTES,
-    "https://registry.npmjs.org",
-    [200],
-  ),
-  get(
-    "https://api.github.com/repos/yerzhansa/enduragent/releases/latest",
-    RELEASE_NOTES,
-    "https://api.github.com",
-    [200, 403, 429],
   ),
   get(
     "https://api.telegram.org/bot1:probe/getMe",

@@ -47,7 +47,7 @@ function gate(name: string) {
   };
 }
 
-const REQUIRED_CHECKS = ["test", "smoke", "secrets-macos", "desktop-packaged-self-test"];
+const REQUIRED_CHECKS = ["test", "secrets-macos", "desktop-packaged-self-test"];
 
 it.each(REQUIRED_CHECKS)(
   "always runs the required check %s, because GitHub counts a skipped one as passed",

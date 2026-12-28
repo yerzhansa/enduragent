@@ -15,20 +15,18 @@
   Bring your own LLM API key, <b>sign in with a ChatGPT Plus subscription, or use your Claude
   subscription through the Claude Code CLI you already run locally</b>, connect
   <a href="https://intervals.icu">intervals.icu</a> for real athlete data, and chat from the
-  desktop app, Telegram, or the terminal.
+  desktop app or Telegram.
 </p>
 
 <p align="center">
   <a href="https://enduragent.icu/"><b>enduragent.icu</b></a> ·
   <a href="https://enduragent.icu/download/mac">Download for macOS</a> ·
   <a href="https://enduragent.icu/download/windows">Download for Windows</a> ·
-  <a href="https://enduragent.icu/privacy.html">Privacy</a> ·
-  <a href="https://railway.com/deploy/cycling-coach">Deploy the 24/7 bot</a>
+  <a href="https://enduragent.icu/privacy.html">Privacy</a>
 </p>
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue">
-  <img alt="npm" src="https://img.shields.io/npm/v/cycling-coach?label=cycling-coach">
   <img alt="Platform" src="https://img.shields.io/badge/desktop-macOS%20arm64%20%7C%20Windows%20x64-black">
 </p>
 
@@ -53,10 +51,9 @@ Free, MIT licensed, and there is no paid version with the good features in it.
 
 ### It reads your real numbers
 
-Sign in with intervals.icu in the desktop app (or add your intervals.icu API key in the terminal
-app or self-hosted bot) and it pulls your profile, FTP, zones and weight, your activities, and
-your power and heart-rate curves. Fitness, Fatigue, Form, Load and Intensity come from the rides
-you did.
+Sign in with intervals.icu in the desktop app and it pulls your profile, FTP, zones and weight,
+your activities, and your power and heart-rate curves. Fitness, Fatigue, Form, Load and Intensity
+come from the rides you did.
 
 - Wellness too: HRV, resting heart rate and sleep, when you log them.
 - No platform account? Drop in `.fit`, `.tcx` or `.gpx` files — parsed on your device.
@@ -82,7 +79,7 @@ The app, the Telegram bot and the coach's replies come in English, Spanish, Fren
 German, Dutch, Danish, Swedish, Norwegian, Finnish, Portuguese (Portugal and Brazil), Polish,
 Korean, Japanese and Chinese (Simplified and Traditional). It follows your computer's language
 by default, and the coach answers in whatever language you write in. Pick a fixed language in
-Settings, with `/language` in Telegram, or with `ENDURAGENT_LANGUAGE` for a self-hosted bot.
+Settings, or with `/language` in Telegram.
 
 ## Install
 
@@ -93,8 +90,8 @@ notarized. Download, chat, connect. Linux has no desktop build; see the Windows 
 
 In **Settings → Telegram** you can pair the app with a bot of your own: ask BotFather for a token,
 paste it once, and the same coach answers in Telegram with your athlete memory, training data and
-plans shared. It replies while the app is running and your Mac is awake — for a bot that answers
-around the clock, see below.
+plans shared. It replies while the app is running and your Mac is awake. Anyone who finds your
+bot's username but isn't on its allowed-user list is dropped before the coach sees them.
 
 ### Windows app
 
@@ -108,29 +105,11 @@ Closing the main window hides it while Enduragent keeps running in the tray; qui
 from the tray menu. Uninstalling removes the app's settings and keys; your athlete data in
 `%USERPROFILE%\.enduragent` stays until you delete that folder.
 
-### Terminal
+### Terminal app and always-on Telegram bot
 
-```bash
-npm install -g enduragent
-enduragent setup
-enduragent
-```
-
-Node 22.21+, macOS or Linux. The wizard walks you through model provider, intervals.icu, and
-optionally Telegram.
-
-### Telegram, around the clock
-
-Telegram works two ways, and both are your own bot:
-
-- **Paired to the Mac app** — the pairing above. Nothing else to host; it answers while the app is
-  running and your Mac is awake.
-- **Self-hosted, always on** — [deploy your own copy to
-  Railway](https://railway.com/deploy/cycling-coach) so it replies day and night. Your instance,
-  your keys, a sender allowlist so only you can talk to it.
-
-Either way the commands are the same, and anyone who finds your bot's username but isn't on the
-allowlist is dropped before the coach sees them.
+The terminal app and the self-hosted Telegram bot that answers around the clock are the
+[`cycling-coach`](https://www.npmjs.com/package/cycling-coach) npm package. Its code and
+releases are in [yerzhansa/enduragent-bot](https://github.com/yerzhansa/enduragent-bot).
 
 ## Bring your own model
 
@@ -148,8 +127,8 @@ bills you. If you already pay for ChatGPT or Claude, sign in with it and add no 
 | ✨ | **Claude subscription** *(experimental)* | Via the Claude Code CLI you signed into |
 
 Neither subscription lane brokers a login — you sign in yourself with the CLI, and the app never
-reads or stores your tokens. Both are macOS/Linux only and don't work in containers or on Railway.
-Details, model choices and kill switches: [docs/providers.md](./guides/providers.md).
+reads or stores your tokens. Both are macOS/Linux only.
+Details and kill switches: [docs/providers.md](./guides/providers.md).
 
 A spend meter with a daily cap you set shows what the day cost before the invoice does. When the
 day reaches the cap, the coach either warns you and keeps answering (Warn, the default) or stops
@@ -173,21 +152,17 @@ Keychain. If secure storage is unavailable, the app refuses to save the key rath
 in the clear.
 
 **What does leave.** Your prompt and the training numbers in it go to the model provider you
-chose. Your intervals.icu sign-in (or API key in the terminal app and self-hosted bot) goes to
-intervals.icu. The self-hosted Telegram bot and official
-Desktop releases may contact `ping.enduragent.icu` at startup and on a daily timer, but at most
-once per installation in any 24 hours. The request contains the product, version, install channel,
-and a random installation UUID — no athlete data, messages, or credentials. Set
-`CYCLING_COACH_NO_UPDATE_CHECK=1` for the bot or `ENDURAGENT_NO_USAGE_PING=1` for Desktop to switch
-it off. Manual commands never initiate telemetry; Desktop update checks remain separate and go
-to `https://updates.enduragent.icu/`.
+chose. Your intervals.icu sign-in goes to intervals.icu. Official Desktop releases may contact
+`ping.enduragent.icu` at startup and on a daily timer, but at most once per installation in any 24
+hours. The request contains the product, version, platform, and a random installation UUID — no
+athlete data, messages, or credentials. Set `ENDURAGENT_NO_USAGE_PING=1` to switch it off. Update
+checks are separate and go to `https://updates.enduragent.icu/`.
 
-Official releases of the desktop app, terminal app and self-hosted Telegram bot also send
-anonymous usage data to `events.enduragent.icu`: counts such as pages opened, message sent and
-coach reply finished, with a random installation ID that is separate from the one above. Never
-chat text, your Plan, your rides or keys. Turn it off in the desktop app's Settings › Privacy, or
-set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is always off on CI. Turning it off leaves
-the daily version check above running. What is sent:
+Official Desktop releases also send anonymous usage data to `events.enduragent.icu`: counts such as
+pages opened, message sent and coach reply finished, with a random installation ID that is separate
+from the one above. Never chat text, your Plan, your rides or keys. Turn it off in the desktop
+app's Settings › Privacy, or set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is always off on
+CI. Turning it off leaves the daily request above running. What is sent:
 [enduragent.icu/privacy.html](https://enduragent.icu/privacy.html).
 
 Tracing is separate and off by default. Only when the coach starts with both `ENDURAGENT_OTEL=1`
@@ -213,11 +188,10 @@ it, change it, ship your own version. You pay your model provider, not us.
 | `/status` | Fitness, fatigue, form, and coaching notes |
 | `/sync` | Pushes the next 1–2 weeks of planned workouts to intervals.icu |
 | `/language` | Choose the language for the bot and the coach's replies |
-| `/whatsnew` | What changed in the latest release |
-| `/update` | Updates an npm install to the verified registry version |
+| `/whatsnew` | Points you to the release notes in the desktop app |
+| `/update` | Points you to the desktop app, which installs updates |
 
-Free-form chat works too, and the commands are identical whether your bot is paired to the Mac app
-or self-hosted. Who can talk to your bot: [docs/telegram.md](./guides/telegram.md).
+Free-form chat works too. You choose who can talk to your bot in **Settings → Telegram**.
 
 ## Docs
 
@@ -226,10 +200,8 @@ The website — what it is, how it works, screenshots and the full privacy polic
 
 | | |
 |---|---|
-| [Configuration](./guides/configuration.md) | `config.yaml`, env vars, and where to keep secrets |
+| [Configuration](./guides/configuration.md) | Model options in `config.yaml` |
 | [Providers](./guides/providers.md) | Every model lane, in detail |
-| [Deploy](./guides/deploy.md) | Railway, containers, and hosts that break this app |
-| [Telegram](./guides/telegram.md) | Allowlist, pairing, adding friends |
 | [Architecture](./guides/architecture.md) | Monorepo layout and conventions |
 | [Privacy](./guides/privacy.md) | Every outbound request, named |
 
@@ -241,15 +213,12 @@ range and locked by pnpm.
 ```bash
 git clone git@github.com:yerzhansa/enduragent.git
 cd enduragent && pnpm install && pnpm build
-pnpm dev     # auto-reload
 pnpm check   # full workspace verification
 pnpm test    # vitest
 ```
 
-Set `CYCLING_COACH_HOME=~/.cycling-coach-dev` in `.env` so dev never collides with your real
-install. Built with the [Vercel AI SDK](https://sdk.vercel.ai/),
-[grammY](https://grammy.dev/), [Zod](https://zod.dev/), TypeScript, Vitest and
-[oxc](https://oxc.rs/); the desktop app is Electron.
+Built with the [Vercel AI SDK](https://sdk.vercel.ai/), [grammY](https://grammy.dev/),
+[Zod](https://zod.dev/), TypeScript, Vitest and [oxc](https://oxc.rs/); the desktop app is Electron.
 
 ## Not medical advice
 
