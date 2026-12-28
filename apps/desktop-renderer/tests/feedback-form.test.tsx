@@ -52,8 +52,6 @@ afterEach(() => {
   useEnduragentStore.setState({ usage: USAGE_SURFACE_START });
 });
 
-const USAGE_LINK = "How your note links to usage data";
-
 function share(sharing: boolean): void {
   useEnduragentStore.setState({
     usage: {
@@ -188,30 +186,28 @@ describe("the Feedback form", () => {
 });
 
 describe("the Feedback form and usage data", () => {
-  it("says the note is linked to usage data while sharing is on", async () => {
-    share(true);
-    render(<Sidebar />);
-    const form = await openForm();
-
-    await userEvent.hover(press(form, USAGE_LINK));
-
-    expect(
-      await screen.findByText(
-        "While Share usage data is on, your note is linked to this session’s anonymous usage data.",
-      ),
-    ).toBeInTheDocument();
-  });
-
   it.each([
+    ["sharing is on", () => share(true)],
     ["sharing is off", () => share(false)],
     ["the app has not read the switch yet", () => undefined],
-  ])("says nothing about usage data when %s", async (_, arrange) => {
+  ])("shows no info button about usage data when %s", async (_, arrange) => {
     arrange();
     render(<Sidebar />);
     const form = await openForm();
 
-    expect(within(form).queryByRole("button", { name: USAGE_LINK })).toBeNull();
+    expect(within(form).queryByRole("button", { name: /usage data/iu })).toBeNull();
+    expect(form).not.toHaveTextContent("usage data");
   });
+});
+
+it("shows only the title, the note box and the buttons, and still names the box for screen readers", async () => {
+  render(<Sidebar />);
+  const form = await openForm();
+
+  expect(form).not.toHaveTextContent("Goes to the Enduragent authors");
+  expect(form.querySelector("label")).toBeNull();
+  expect(note(form)).toHaveAccessibleName("Your note");
+  expect(note(form)).toHaveAttribute("placeholder", "What went wrong, or what would help?");
 });
 
 it("the guide describes the Feedback form for desktop", async () => {
