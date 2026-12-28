@@ -181,6 +181,15 @@ describe("a group ride that leaves something out", () => {
     );
   });
 
+  it("is not measurable without its day when the athlete blocked the day it belongs to", () => {
+    const plan = rideAdded(SOUND_PLAN, 1, SATURDAY, group(60, { date: null }));
+    const rules: AthleteRule[] = [
+      asked(SATURDAY, 60, "easy"),
+      { kind: "weekday-blocked", weekday: SATURDAY },
+    ];
+    expect(kept(plan, { rules })).toEqual(missing(DAY));
+  });
+
   it("still fails when the week needs more group rides than it holds", () => {
     const rules = [...named.rules, asked(SUNDAY, 120, "easy")];
     expect(weeksIn(kept(without({ date: null }), { rules }))).toEqual([1, 2, 3, 4]);

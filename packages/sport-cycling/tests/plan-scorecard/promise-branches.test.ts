@@ -195,6 +195,37 @@ describe("limits that hold for every kind of ride", () => {
     expect([89, 90].map(limit)).toEqual(["fail", "pass"]);
   });
 
+  it.each([
+    [30, 120],
+    [120, 30],
+  ])("follows the strictest of two limits on one day, given as %i and %i minutes", (...limits) => {
+    const rules = limits.map((minutes): AthleteRule => ({
+      kind: "weekday-minutes",
+      weekday: THURSDAY,
+      minutes,
+    }));
+    const outcome = outcomeOf("day-minutes", SOUND_PLAN, { rules });
+    expect(textsOf(outcome)[0]).toContain("measured 60 minutes, expected at most 30 minutes");
+  });
+
+  it("does not let the athlete's own group ride share its day with another ride", () => {
+    const plan = rideAdded(SOUND_PLAN, 1, SATURDAY, group);
+    const rules: AthleteRule[] = [
+      { kind: "group-ride", weekday: SATURDAY, minutes: 30, effort: "easy" },
+    ];
+    expect(textsOf(outcomeOf("one-ride-a-day", plan, { rules }))).toEqual([
+      expect.stringContaining("the day already holds a ride; measured 2 sessions"),
+    ]);
+  });
+
+  it("does not take a ride of 0 minutes for a ride", () => {
+    const steps = [{ minutes: 0, target: { kind: "steady", percent: 60 } }] as const;
+    const plan = rideChanged(SOUND_PLAN, 1, THURSDAY, { minutes: 0, steps });
+    expect(textsOf(outcomeOf("minutes-match-steps", plan))).toEqual([
+      expect.stringContaining("the steps do not add up to the ride's minutes"),
+    ]);
+  });
+
   it("keeps the event and a group ride under the longest ride", () => {
     const over = (change: Partial<PlanSession>) =>
       outcomeOf("longest-ride", rideChanged(SOUND_PLAN, 2, SUNDAY, { ...change, minutes: 181 }));

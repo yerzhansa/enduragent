@@ -84,6 +84,25 @@ describe("a flexible week that no choice of days can save", () => {
     ]);
   });
 
+  it("fails when the only day away from a dated hard ride is too short", () => {
+    const dated = writtenPlan("Monday", [{ rides: [hardRide(MONDAY)] }]);
+    const undated = undatedPlan({ rides: [hardRide(TUESDAY)] });
+    const sessions = [...dated.weeks[0].sessions, ...undated.weeks[0].sessions];
+    const plan: ScorecardPlan = { ...dated, weeks: [{ ...dated.weeks[0], sessions }] };
+    const fit = (thursdayMinutes: number) => {
+      const rules: AthleteRule[] = [
+        ...openOnly(MONDAY, TUESDAY, THURSDAY),
+        { kind: "weekday-minutes", weekday: THURSDAY, minutes: thursdayMinutes },
+      ];
+      const athlete = { ...FLEXIBLE, rules };
+      return ["day-minutes", "hard-day-spacing", "flexible-rides-fit"].map(
+        (id) => outcomeOf(id, plan, athlete).result,
+      );
+    };
+    expect(fit(69)).toEqual(["not-measurable", "not-measurable", "fail"]);
+    expect(fit(70)).toEqual(["pass", "not-measurable", "pass"]);
+  });
+
   it("fails when each rule has a choice of days but no choice keeps them all", () => {
     const plan = undatedPlan({ rides: [hardRide(TUESDAY), easyRide(SUNDAY, 90)] });
     const rules: AthleteRule[] = [

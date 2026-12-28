@@ -111,6 +111,7 @@ describe("today's planner against the promises", () => {
     ["day-minutes", 0],
     ["days-without-hard", 0],
     ["flexible-rides-fit", 0],
+    ["usable-days", 0],
     ["hard-day-spacing", 768],
   ])("leaves %s undecided for no more athletes than today", (id, undecided) => {
     expect(summary.results.get(id)?.get("not-measurable") ?? 0).toBeLessThanOrEqual(undecided);
