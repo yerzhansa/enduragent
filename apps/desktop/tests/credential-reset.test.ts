@@ -78,9 +78,7 @@ describe("encrypted credential reset", () => {
     expect(result).toEqual({ status: "reset", keyCleanupPending: false });
     expect(deleteKey).toHaveBeenCalledOnce();
     await expect(readFile(desiredState, "utf8")).resolves.toBe("desired-state");
-    await expect(readFile(desiredStateTemporary, "utf8")).resolves.toBe(
-      "desired-state-transient",
-    );
+    await expect(readFile(desiredStateTemporary, "utf8")).resolves.toBe("desired-state-transient");
     await expect(readFile(credentialTemporary)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(readFile(telegramTombstone)).rejects.toMatchObject({ code: "ENOENT" });
     for (const target of credentialEnvelopeTargets(storage)) {

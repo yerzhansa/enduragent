@@ -176,10 +176,7 @@ describe("keychain key retirement call sites", () => {
       applyCredential: vi.fn(async () => undefined),
       clearCredential: vi.fn(async () => "cleared" as const),
     });
-    await vault.writeCredential(
-      { slot: "anthropic", value: "sk-anthropic" },
-      { activate: false },
-    );
+    await vault.writeCredential({ slot: "anthropic", value: "sk-anthropic" }, { activate: false });
 
     deleting = true;
     await expect(vault.deleteCredential("anthropic")).resolves.toEqual({
@@ -331,10 +328,7 @@ describe("keychain key retirement call sites", () => {
       `sync:${roots.credentialRoot}`,
       `sync:${roots.telegramRoot}`,
     ]);
-    expect(events.slice(2)).toEqual([
-      `scan:${roots.credentialRoot}`,
-      `scan:${roots.telegramRoot}`,
-    ]);
+    expect(events.slice(2)).toEqual([`scan:${roots.credentialRoot}`, `scan:${roots.telegramRoot}`]);
   });
 
   posixIt("never creates a zero proof while an unexplained vault entry remains", async () => {
@@ -344,9 +338,7 @@ describe("keychain key retirement call sites", () => {
     const transport = transportOf();
     const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
 
-    const result = await serializeEnvelopeMutation((proof) =>
-      retireKey(roots, transport, proof),
-    );
+    const result = await serializeEnvelopeMutation((proof) => retireKey(roots, transport, proof));
 
     expect(result).toEqual({ status: "retained", envelopes: 1 });
     expect(transport.requests).toEqual([]);

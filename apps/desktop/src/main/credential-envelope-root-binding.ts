@@ -382,9 +382,7 @@ export async function scanBoundCredentialEnvelopes(
   platform: NodeJS.Platform = process.platform,
 ): Promise<BoundCredentialEnvelopeScan> {
   const bindings = await bindCredentialEnvelopeRoots(roots, platform);
-  const inventory = await scanCredentialEnvelopes(
-    guardedCredentialEnvelopeRoots(roots, bindings),
-  );
+  const inventory = await scanCredentialEnvelopes(guardedCredentialEnvelopeRoots(roots, bindings));
   await assertCredentialEnvelopeRootsStable(bindings);
   return { bindings, inventory };
 }

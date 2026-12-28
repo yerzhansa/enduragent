@@ -229,11 +229,11 @@ describe("backend selection", () => {
     await mkdir(redirectedRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
     await writeFile(hiddenEnvelope, "hidden-envelope");
     await symlink(redirectedRoot, roots.credentialRoot, "dir");
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend(selection(roots, transport));
 
@@ -249,11 +249,11 @@ describe("backend selection", () => {
   posixIt("refuses startup key retirement when a credential root is a dangling link", async () => {
     const roots = await fixture();
     await symlink(`${roots.credentialRoot}-missing`, roots.credentialRoot, "dir");
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend(selection(roots, transport));
 
@@ -269,11 +269,11 @@ describe("backend selection", () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
     await chmod(roots.credentialRoot, 0o755);
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend(selection(roots, transport));
 
@@ -297,11 +297,11 @@ describe("backend selection", () => {
         }
         return [];
       });
-      const transport = transportOf(
-        PROBE_OK,
-        readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-        { ok: true, op: "delete-key", deleted: true },
-      );
+      const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+        ok: true,
+        op: "delete-key",
+        deleted: true,
+      });
 
       const selected = await selectDesktopCredentialBackend({
         ...selection(roots, transport),
@@ -330,11 +330,11 @@ describe("backend selection", () => {
       }
       return [];
     });
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend({
       ...selection(roots, transport),
@@ -357,11 +357,11 @@ describe("backend selection", () => {
     const transientName = ".anthropic.bin.write-1.tmp";
     const transientPath = join(roots.credentialRoot, transientName);
     await writeFile(transientPath, Buffer.alloc(64), { mode: CREDENTIAL_FILE_MODE });
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend({
       ...selection(roots, transport),
@@ -385,11 +385,11 @@ describe("backend selection", () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
     await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend(selection(roots, transport));
 
@@ -762,9 +762,9 @@ describe("keychain failure mapping", () => {
     expect(selected.encryption.isEncryptionAvailable()).toBe(false);
     expect(transport.requests.map((request) => request.op)).toEqual(["probe", "read-key"]);
 
-    await expect(
-      serializeEnvelopeMutation((proof) => selected.prepareKey(proof)),
-    ).resolves.toEqual({ status: "failed", code: "duplicate-item" });
+    await expect(serializeEnvelopeMutation((proof) => selected.prepareKey(proof))).resolves.toEqual(
+      { status: "failed", code: "duplicate-item" },
+    );
     expect(transport.requests.map((request) => request.op)).toEqual([
       "probe",
       "read-key",
@@ -809,10 +809,7 @@ describe("keychain failure mapping", () => {
   posixIt("lets a recognised transient key-id one envelope block key creation", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { recursive: true, mode: CREDENTIAL_DIRECTORY_MODE });
-    const transient = sealCredentialEnvelope(
-      randomBytes(KEYCHAIN_KEY_BYTES),
-      "transient-secret",
-    );
+    const transient = sealCredentialEnvelope(randomBytes(KEYCHAIN_KEY_BYTES), "transient-secret");
     await writeFile(join(roots.credentialRoot, ".anthropic.bin.pending-1.tmp"), transient, {
       mode: CREDENTIAL_FILE_MODE,
     });
