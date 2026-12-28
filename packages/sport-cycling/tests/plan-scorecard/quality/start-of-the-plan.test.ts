@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import { inWeeks, planned } from "../faults/fault.js";
 import { FAULTS } from "../faults/index.js";
-import { easyRide, SATURDAY, SUNDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
+import {
+  at,
+  easyRide,
+  effort,
+  SATURDAY,
+  SUNDAY,
+  TUESDAY,
+  type WrittenRide,
+} from "../plans/written-plan.js";
 import {
   daysOff,
   groupRide,
@@ -25,6 +33,9 @@ const week = (minutes: number) => [
   easyRide(SUNDAY, minutes / 3),
 ];
 const oneRide = (minutes: number) => [easyRide(SUNDAY, minutes)];
+const steady = (minutes: number, percent: number): readonly WrittenRide[] => [
+  { ...easyRide(SUNDAY, minutes), steps: [effort(minutes, at(percent))] },
+];
 
 const ramp = (weeks: Parameters<typeof riders>[0], athlete: Partial<AthleteCard> = {}): string =>
   resultOf("load-ramp", riders(weeks, athlete));
@@ -108,6 +119,9 @@ describe("a second week after days off in the first week", () => {
       const athlete = { ...usual, rules: twoWeeksCut };
       expect(ramp([hardest, oneRide(115), third], athlete)).toBe(RECENT_RIDING);
       expect(ramp([hardest, oneRide(95), third], athlete)).toBe("pass");
+      const sameLoad = [steady(100, 60), steady(64, 75)];
+      expect(ramp([...sameLoad, third], athlete)).toBe(RECENT_RIDING);
+      expect(ramp([...sameLoad.toReversed(), third], athlete)).toBe(RECENT_RIDING);
     });
   });
 
