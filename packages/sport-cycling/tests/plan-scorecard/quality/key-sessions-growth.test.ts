@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { inWeeks, onWeekday, withRide } from "../faults/fault.js";
-import { THURSDAY, TUESDAY } from "../plans/written-plan.js";
+import { easyRide, THURSDAY, TUESDAY } from "../plans/written-plan.js";
 import { TWELVE_WEEK_EXAMPLE } from "../plans/twelve-week-example.js";
 import type { WrittenRide } from "../plans/written-plan.js";
-import { easy, intervals, long, resultOf, riders } from "./run-check.js";
+import { easy, intervals, long, resultOf, riders, runCheck } from "./run-check.js";
 
 const blockOf = (...weeks: readonly (readonly WrittenRide[])[]) =>
   riders(weeks.map((rides, index) => [...rides, easy(60), long(120 + 10 * index)]));
@@ -130,5 +130,29 @@ describe("a block whose key sessions do not grow", () => {
     expect(progressIn([sweetSpot], [vo2max], [intervals(3, 14, 91)], [intervals(6, 4, 110)])).toBe(
       "pass",
     );
+  });
+});
+
+describe("a block where the key sessions start late", () => {
+  const keyWeek = (minutes: number) => [intervals(2, minutes, 91), easy(60), long(110)];
+  const easyWeek = (minutes: number) => [easyRide(TUESDAY, 60), easy(60), long(minutes)];
+  const block = (...weeks: readonly (readonly WrittenRide[])[]) =>
+    resultOf("key-sessions-progress", riders(weeks));
+
+  it("is not judged when only its last week has one, because nothing can have grown yet", () => {
+    expect(block(easyWeek(100), easyWeek(105), keyWeek(10))).toBe("not-applicable");
+    expect(block(easyWeek(100), keyWeek(10), keyWeek(12))).toBe("pass");
+  });
+
+  it("is judged from its first key session on", () => {
+    const plan = riders([easyWeek(100), keyWeek(10), keyWeek(10)]);
+    expect(runCheck("key-sessions-progress", plan)).toMatchObject({
+      violations: [{ place: { week: 3 }, problem: expect.stringContaining("since week 2") }],
+    });
+  });
+
+  it("fails when it loses its key session", () => {
+    expect(block(keyWeek(10), easyWeek(110), easyWeek(120))).toBe("fail 3");
+    expect(block(easyWeek(100), keyWeek(10), easyWeek(120))).toBe("fail 3");
   });
 });

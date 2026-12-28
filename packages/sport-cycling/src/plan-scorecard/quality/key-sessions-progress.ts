@@ -70,7 +70,7 @@ export const keySessionsProgress: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "In each block at least one key session grows from its first week to its last: at least 5 percent more hard minutes or longer intervals, or a target more than 2 points of FTP higher with no fewer minutes. Sessions are matched one to one, and a cut of up to 10 percent counts as the same minutes.",
+    "In each block at least one key session grows from its first week to its last: at least 5 percent more hard minutes or longer intervals, or a target more than 2 points of FTP higher with no fewer minutes. Sessions are matched one to one, and a cut of up to 10 percent counts as the same minutes. A block whose first key session comes in its last week has nothing to compare.",
   run: (plan, athlete, thresholds) => {
     const blocks = planFactsOf(plan, athlete, thresholds).blocks.filter(
       (block) => block.length > 1 && block.some(holdsHardWork),
@@ -78,16 +78,19 @@ export const keySessionsProgress: PlanCheck = {
     const judgedBlocks = blocks.map((block) => ({ block, growth: growthIn(block, thresholds) }));
     const comparable = judgedBlocks.filter(
       ({ block, growth }) =>
-        growth !== "no" || block.filter((week) => leavesPlacesForHardRides([week])).length > 1,
+        growth !== "no" ||
+        (block.slice(0, -1).some(holdsHardWork) &&
+          block.filter((week) => leavesPlacesForHardRides([week])).length > 1),
     );
     if (comparable.length === 0)
       return notApplicable("No block has two loading weeks with key sessions to compare.");
     const violations = comparable.flatMap(({ block, growth }): Violation[] => {
       if (growth !== "no") return [];
+      const first = block.find(holdsHardWork) ?? block[0];
       return [
         {
           place: weekPlace(block[block.length - 1].week),
-          problem: `no key session has grown since week ${block[0].week.number}, the first week of the block`,
+          problem: `no key session has grown since week ${first.week.number}, the first week of the block${first === block[0] ? "" : " that has one"}`,
           measured: 0,
           expected: { atLeast: 1 },
           unit: "sessions",
