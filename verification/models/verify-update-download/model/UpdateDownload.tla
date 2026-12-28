@@ -696,7 +696,7 @@ AthleteClicksRestart ==
 
 \* Ordinary quit (Cmd+Q / Tray Quit / SIGTERM) (main/index.ts:497-501)
 \* BUG-8: on origin/main, FreezeUpdateOnBeforeQuit = FALSE, so ipcDisposed and closed stay FALSE
-\* while shutdown() awaits residencyClose / intervalsIpcClose / telegramIpcClose!
+\* while shutdown() awaits residencyClose / intervalsIpcClose!
 OrdinaryQuitRequested ==
     /\ quitPhase = "running"
     /\ quitPhase' = "draining"
