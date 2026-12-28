@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -98,8 +98,6 @@ interface ScriptRequest {
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS = 45_000;
 const DESKTOP_FIXTURE_CDP_CLOSE_TIMEOUT_MS = 2_000;
-const SCRATCH_REMOVAL_TIMEOUT_MS = 2_000;
-const SCRATCH_REMOVAL_RETRY_MS = 50;
 
 interface ActiveFixtureCleanup {
   readonly getChild: () => ChildProcess | undefined;
@@ -117,17 +115,24 @@ function hasErrnoCode(error: unknown, codes: ReadonlySet<string>): boolean {
   return typeof code === "string" && codes.has(code);
 }
 
-// rmSync's own retryDelay barely waits on POSIX, so child processes that outlive the killed app win.
-function removeScratchSync(scratch: string): void {
-  const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
-  const deadline = Date.now() + SCRATCH_REMOVAL_TIMEOUT_MS;
-  while (existsSync(scratch)) {
+function processTree(root: number): readonly number[] {
+  const listed = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" }).stdout ?? "";
+  const processes = listed.split("\n").map((row) => row.trim().split(/\s+/u).map(Number));
+  const tree = [root];
+  for (const parent of tree) {
+    for (const [pid, parentPid] of processes) {
+      if (pid !== undefined && parentPid === parent) tree.push(pid);
+    }
+  }
+  return tree;
+}
+
+function killProcessTree(root: number): void {
+  for (const pid of processTree(root)) {
     try {
-      rmSync(scratch, { recursive: true, force: true });
+      process.kill(pid, "SIGKILL");
     } catch (error) {
-      if (!hasErrnoCode(error, TRANSIENT_CLEANUP_ERROR_CODES)) throw error;
-      if (Date.now() >= deadline) return;
-      Atomics.wait(pause, 0, 0, SCRATCH_REMOVAL_RETRY_MS);
+      if (!hasErrnoCode(error, TRANSIENT_KILL_ERROR_CODES)) throw error;
     }
   }
 }
@@ -138,18 +143,20 @@ function cleanupActiveFixturesSync(): void {
   for (const entry of entries) {
     const activeChild = entry.getChild();
     if (
-      activeChild !== undefined &&
+      activeChild?.pid !== undefined &&
       activeChild.exitCode === null &&
       activeChild.signalCode === null
     ) {
-      try {
-        activeChild.kill("SIGKILL");
-      } catch (error) {
-        if (!hasErrnoCode(error, TRANSIENT_KILL_ERROR_CODES)) throw error;
-      }
+      killProcessTree(activeChild.pid);
     }
   }
-  for (const entry of entries) removeScratchSync(entry.scratch);
+  for (const entry of entries) {
+    try {
+      rmSync(entry.scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    } catch (error) {
+      if (!hasErrnoCode(error, TRANSIENT_CLEANUP_ERROR_CODES)) throw error;
+    }
+  }
 }
 
 function installFixtureProcessCleanup(): void {
