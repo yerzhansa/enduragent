@@ -82,6 +82,14 @@ describe("a ride of unknown effort", () => {
     expect(resultOf("weeks-not-copied", second(200))).toBe("pass");
     expect(resultOf("weeks-not-copied", second(100))).toBe(NO_STEPS);
   });
+
+  it("does not hide a second easy ride, or two easy rides that become one", () => {
+    const copies = (...weeks: readonly (readonly WrittenRide[])[]) =>
+      resultOf("weeks-not-copied", riders(weeks.map((rides) => [...rides, unknown])));
+    expect(copies([long(100)], [long(100), easy(90)])).toBe("pass");
+    expect(copies([long(100), easy(100)], [long(200)])).toBe("pass");
+    expect(copies([long(100)], [long(100), easy(60)])).toBe(NO_STEPS);
+  });
 });
 
 describe("a kind of session that seems to grow before a ride without steps", () => {
@@ -188,6 +196,14 @@ describe("a day whose load is not known", () => {
     expect(alike(twoRides)).toBe("pass");
     const everyDay = DAYS.map((day) => easyRide(day, 60));
     expect(alike([...everyDay.slice(1), ...without(everyDay.slice(0, 1))])).toBe("fail 1");
+  });
+
+  it("cannot be alike for certain when the day itself is missing", () => {
+    const { plan, athlete } = riders([DAYS.map((day) => easyRide(day, 60))]);
+    const withoutDays = inSessions([1], (session) => ({ ...session, date: null }), plan);
+    expect(resultOf("days-not-alike", { plan: withoutDays, athlete })).toBe(
+      "missing: the day of each ride",
+    );
   });
 });
 

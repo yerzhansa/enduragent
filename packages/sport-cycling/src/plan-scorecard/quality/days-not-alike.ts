@@ -32,14 +32,14 @@ function percentBetweenDays(loads: readonly number[]): number {
 function smallestSpread(days: readonly Range[]): number {
   const spreadAt = (level: number) => percentBetweenDays(days.map((day) => nearestIn(day, level)));
   const ends = days.flatMap(({ least, most }) => [least, most]);
-  const bestAbove = ends.map((end) => {
+  const levels = ends.map((end) => {
     const fixed = days
       .filter(({ least, most }) => least > end || most <= end)
       .map((day) => nearestIn(day, end));
     const total = sum(fixed);
     return total === 0 ? end : sum(fixed.map((load) => load ** 2)) / total;
   });
-  return Math.min(...[...ends, ...bestAbove].map(spreadAt));
+  return Math.min(...levels.map(spreadAt));
 }
 
 function largestSpread(days: readonly Range[]): number {
