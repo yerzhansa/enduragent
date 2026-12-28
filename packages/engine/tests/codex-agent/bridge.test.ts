@@ -91,7 +91,7 @@ function ports(
 
 function chatOpts(overrides: Partial<CodexAgentGenerateOpts> = {}): CodexAgentGenerateOpts {
   return {
-    modelId: "gpt-5.6-sol",
+    modelId: "gpt-6.2-sol",
     caller: "chat",
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content: "how do I ride today?" }],
@@ -245,7 +245,7 @@ describe("codexAgentGenerateText params construction", () => {
       const threadStart = frameParams(frames, "thread/start");
       expect(threadStart).toBeDefined();
       expect(threadStart?.ephemeral).toBe(true);
-      expect(threadStart?.model).toBe("gpt-5.6-sol");
+      expect(threadStart?.model).toBe("gpt-6.2-sol");
       expect(threadStart?.approvalPolicy).toBe("never");
       expect(threadStart?.approvalsReviewer).toBe("user");
       expect(threadStart?.sandbox).toBe("read-only");
@@ -346,11 +346,7 @@ describe("wire enum spellings the app-server accepts", () => {
   it("derives thread/start and turn/start enum sets from the vendored schema", async () => {
     const rules = await readVendoredEnumRules();
     const threadSandbox = rules["thread/start"]?.find((rule) => rule.path === "sandbox");
-    expect(threadSandbox?.allowed).toEqual([
-      "read-only",
-      "workspace-write",
-      "danger-full-access",
-    ]);
+    expect(threadSandbox?.allowed).toEqual(["read-only", "workspace-write", "danger-full-access"]);
     expect(threadSandbox?.allowed).not.toContain("readOnly");
 
     const turnPolicy = rules["turn/start"]?.find((rule) => rule.path === "sandboxPolicy.type");
@@ -381,10 +377,13 @@ describe("wire enum spellings the app-server accepts", () => {
         expect(failure?.message).toContain("unknown variant `readOnly`");
         expect(failure?.message).toContain("`read-only`");
 
-        const accepted = await session.client.request<{ thread?: { id?: string } }>("thread/start", {
-          ephemeral: true,
-          sandbox: CODEX_THREAD_SANDBOX,
-        });
+        const accepted = await session.client.request<{ thread?: { id?: string } }>(
+          "thread/start",
+          {
+            ephemeral: true,
+            sandbox: CODEX_THREAD_SANDBOX,
+          },
+        );
         expect(accepted.thread?.id).toBe("thread-1");
       } finally {
         await session.close();

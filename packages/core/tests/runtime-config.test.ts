@@ -60,11 +60,11 @@ describe("runtime configuration authority", () => {
 
     expect(next.llm).toEqual({
       provider: "zai",
-      model: "glm-5.3",
+      model: "glm-5.4",
       apiKey: "obviously-fake-zai-key",
       authProfile: undefined,
       flushModel: undefined,
-      compactModel: "glm-5.3",
+      compactModel: "glm-5.4",
       baseUrl: "https://api.z.ai/api/paas/v4",
     });
     expect(next.contextWindowTokens).toBe(1_000_000);
@@ -140,10 +140,33 @@ describe("runtime configuration authority", () => {
     expect(currentModelId("constructor", "name", undefined)).toBe("name");
   });
 
+  it.each([
+    ["openai-codex", "gpt-5.6-sol"],
+    ["openai-codex", "gpt-5.6-luna"],
+    ["codex-agent", "gpt-5.6-sol"],
+  ] as const)("moves a saved %s %s to GPT-6 Luna", (provider, model) => {
+    const { llm, contextWindowTokens } = resolveRuntimeConfig({ llm: { provider, model } });
+    expect(llm).toMatchObject({ model: "gpt-6-luna", compactModel: "gpt-6-luna" });
+    expect(contextWindowTokens).toBe(272_000);
+  });
+
+  it("keeps a saved GPT-5.6 Sol on the OpenAI API, which still serves it", () => {
+    expect(
+      resolveRuntimeConfig({
+        llm: { provider: "openai", model: "gpt-5.6-sol", apiKey: "obviously-fake-key" },
+      }).llm.model,
+    ).toBe("gpt-5.6-sol");
+  });
+
   it("names the replacement for a kept model the list dropped, and nothing for other ids", () => {
-    expect(droppedModel("anthropic", "claude-opus-5")).toEqual({ replacedBy: "claude-opus-5-5" });
+    expect(droppedModel("anthropic", "claude-opus-5")).toEqual({ replacedBy: "claude-opus-5-6" });
+    expect(droppedModel("anthropic", "claude-opus-5-5")).toEqual({ replacedBy: "claude-opus-5-6" });
+    expect(droppedModel("openai", "gpt-5.6-sol")).toEqual({ replacedBy: "gpt-6.2-sol" });
+    expect(droppedModel("kimi", "kimi-k3")).toEqual({ replacedBy: "kimi-k3.1-pro" });
+    expect(droppedModel("zai", "glm-4.7")).toEqual({ replacedBy: "glm-5.3-flash" });
     expect(droppedModel("openrouter", "anthropic/claude-fable-5.1")).toEqual({ replacedBy: null });
-    expect(droppedModel("anthropic", "claude-opus-5-5")).toBeNull();
+    expect(droppedModel("anthropic", "claude-opus-5-6")).toBeNull();
+    expect(droppedModel("openai-codex", "gpt-5.6-sol")).toBeNull();
     expect(droppedModel("anthropic", "athlete-typed-model")).toBeNull();
     expect(droppedModel("deepseek", "deepseek-v4-flash")).toBeNull();
     expect(droppedModel("anthropic", "constructor")).toBeNull();

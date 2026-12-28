@@ -16,9 +16,9 @@ describe("compact context window", () => {
     const config: Config = {
       dataSource: "platform",
       llm: {
-        provider: "anthropic",
-        model: "claude-sonnet-5",
-        compactModel: "claude-haiku-4-5-20251001",
+        provider: "openrouter",
+        model: "deepseek/deepseek-v4.1-flash-1017",
+        compactModel: "anthropic/claude-haiku-5.5",
         apiKey: "test",
       },
       intervals: { apiKey: "", athleteId: "0" },
@@ -30,7 +30,7 @@ describe("compact context window", () => {
         resetArchiveRetentionDays: 0,
         timezone: "UTC",
       },
-      contextWindowTokens: 1_000_000,
+      contextWindowTokens: 1_048_576,
       dataDir,
     };
     const { ports } = createEngineHostAdapter({
@@ -38,7 +38,7 @@ describe("compact context window", () => {
       stateReader: legacyStateReader,
       catalog: bundledAcceptedCatalog(),
     });
-    expect(ports.config.contextWindowTokens).toBe(1_000_000);
-    expect(ports.config.compactContextWindowTokens).toBe(200_000);
+    expect(ports.config.contextWindowTokens).toBe(1_048_576);
+    expect(ports.config.compactContextWindowTokens).toBe(1_000_000);
   });
 });

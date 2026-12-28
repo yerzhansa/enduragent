@@ -1187,8 +1187,7 @@
         "fastAndCheap": "nopea ja edullinen",
         "faster": "nopeampi",
         "manyModels": "yksi avain, monta mallia",
-        "mostCapable": "kyvykkäin",
-        "recommended": "suositeltu"
+        "mostCapable": "kyvykkäin"
       },
       "modelVia": "{{model}} (palveluntarjoaja {{provider}})",
       "otherModel": "Muu malli…",
@@ -2200,8 +2199,7 @@
         "fastAndCheap": "nopea ja edullinen",
         "faster": "nopeampi",
         "manyModels": "yksi avain, monta mallia",
-        "mostCapable": "kyvykkäin",
-        "recommended": "suositeltu"
+        "mostCapable": "kyvykkäin"
       },
       "modelName": "Mallin nimi",
       "modelNameIsRequired": "Mallin nimi on pakollinen",

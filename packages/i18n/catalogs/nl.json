@@ -1187,8 +1187,7 @@
         "fastAndCheap": "snel en goedkoop",
         "faster": "sneller",
         "manyModels": "één sleutel, veel modellen",
-        "mostCapable": "meest capabel",
-        "recommended": "aanbevolen"
+        "mostCapable": "meest capabel"
       },
       "modelVia": "{{model}} (via {{provider}})",
       "otherModel": "Ander model…",
@@ -2365,8 +2364,7 @@
         "fastAndCheap": "snel en goedkoop",
         "faster": "sneller",
         "manyModels": "één sleutel, veel modellen",
-        "mostCapable": "meest capabel",
-        "recommended": "aanbevolen"
+        "mostCapable": "meest capabel"
       },
       "modelName": "Modelnaam",
       "modelNameIsRequired": "Modelnaam is verplicht",

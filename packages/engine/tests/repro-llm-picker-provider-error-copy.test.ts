@@ -100,7 +100,7 @@ describe("llm-picker bug 8: subscription lanes signed out", () => {
   });
 
   it("does not tell a Codex CLI athlete that their API key was rejected", async () => {
-    const { engine } = engineFor("codex-agent", "gpt-5.6-sol", () => codexAgentNotSignedIn());
+    const { engine } = engineFor("codex-agent", "gpt-6.2-sol", () => codexAgentNotSignedIn());
     const event = await errorEvent(engine);
     expect(event?.kind).toBe("subscription-signed-out");
     expect(event?.athleteMessage, "the athlete has no API key, only a ChatGPT sign-in").not.toMatch(
@@ -182,7 +182,7 @@ describe("llm-picker bug 12 (lead): provider failures reported as something else
   it("does not retry and say 'try again shortly' when a 429 means the account has no quota", async () => {
     const { engine, attempts } = engineFor(
       "openai",
-      "gpt-5.6-sol",
+      "gpt-6.2-sol",
       () =>
         new APICallError({
           message: "You exceeded your current quota, please check your plan and billing details.",

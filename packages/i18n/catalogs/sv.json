@@ -1187,8 +1187,7 @@
         "fastAndCheap": "snabb och billig",
         "faster": "snabbare",
         "manyModels": "en nyckel, många modeller",
-        "mostCapable": "mest kapabel",
-        "recommended": "rekommenderad"
+        "mostCapable": "mest kapabel"
       },
       "modelVia": "{{model}} (via {{provider}})",
       "otherModel": "Annan modell…",
@@ -2200,8 +2199,7 @@
         "fastAndCheap": "snabb och billig",
         "faster": "snabbare",
         "manyModels": "en nyckel, många modeller",
-        "mostCapable": "mest kapabel",
-        "recommended": "rekommenderad"
+        "mostCapable": "mest kapabel"
       },
       "modelName": "Modellnamn",
       "modelNameIsRequired": "Modellnamn krävs",
