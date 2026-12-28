@@ -41,8 +41,11 @@ interface SecuritySmokeStageOutput {
 
 export function parseSecuritySmokeControlPipeArgument(args: readonly string[]): string {
   const matches = args.filter((value) => value.startsWith(SECURITY_SMOKE_CONTROL_PIPE_ARGUMENT));
-  if (matches.length !== 1) throw new Error("security smoke control pipe argument was invalid");
-  const path = matches[0]!.slice(SECURITY_SMOKE_CONTROL_PIPE_ARGUMENT.length);
+  const [match] = matches;
+  if (match === undefined || matches.length !== 1) {
+    throw new Error("security smoke control pipe argument was invalid");
+  }
+  const path = match.slice(SECURITY_SMOKE_CONTROL_PIPE_ARGUMENT.length);
   const candidate = path.slice(SECURITY_SMOKE_CONTROL_PIPE_PREFIX.length);
   if (
     path !== `${SECURITY_SMOKE_CONTROL_PIPE_PREFIX}${candidate}` ||
@@ -59,23 +62,24 @@ export function connectSecuritySmokeControlPipe(
     connect(target, listener),
 ): Promise<Socket> {
   return new Promise((resolve, reject) => {
-    let socket: Socket | undefined;
+    let connecting: Socket | undefined;
     let settled = false;
-    const cleanup = () => socket?.removeListener("error", fail);
+    const cleanup = () => connecting?.removeListener("error", fail);
     const fail = () => {
       if (settled) return;
       settled = true;
       cleanup();
-      socket?.destroy();
+      connecting?.destroy();
       reject(new Error("security smoke control pipe connection failed"));
     };
     try {
-      socket = open(path, () => {
+      const socket = open(path, () => {
         if (settled) return;
         settled = true;
         cleanup();
-        resolve(socket!);
+        resolve(socket);
       });
+      connecting = socket;
       socket.once("error", fail);
     } catch {
       fail();

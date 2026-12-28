@@ -766,7 +766,7 @@ describe("desktop main supervisor", () => {
     const runtime = new DesktopDaemonLifecycle(supervisor, first, {
       delay: async () => {},
       prepareReady: async () => {
-        throw new Error("synthetic Telegram replay failure");
+        throw new Error("synthetic credential replay failure");
       },
       onReady,
     });
@@ -997,12 +997,12 @@ describe("desktop main supervisor", () => {
       reobserveAttached: vi.fn(async () => successor),
       close: vi.fn(async () => {}),
     };
-    const replayTelegramCredential = vi.fn(async () => {});
+    const replayCredentials = vi.fn(async () => {});
     let activeGeneration = 1;
     const runtime = new DesktopDaemonLifecycle(supervisor, attached, {
       prepareReady: async ({ connection }) => {
         if (connection.supervision === "app-supervised") {
-          await replayTelegramCredential();
+          await replayCredentials();
         }
       },
       onReady: ({ current }) => {
@@ -1017,7 +1017,7 @@ describe("desktop main supervisor", () => {
     });
     expect(attached.close).not.toHaveBeenCalled();
     expect(supervisor.resolveForRecovery).not.toHaveBeenCalled();
-    expect(replayTelegramCredential).not.toHaveBeenCalled();
+    expect(replayCredentials).not.toHaveBeenCalled();
     expect(activeGeneration).toBe(2);
   });
 

@@ -38,7 +38,6 @@ test("traces hidden desktop startup through its first navigation", async ({}, te
       "remove-legacy-telegram-files",
       "prepare-credential-encryption",
       "reapply-credentials",
-      "start-telegram",
       "install-protocol",
       ...(process.platform === "win32" ? ["bind-activation"] : []),
       "start-residency",

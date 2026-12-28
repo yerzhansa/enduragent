@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { createCredentialEnvelopeMutationLock } from "../../src/main/credential-envelope-lock.js";
+import type { CredentialEncryptionPort } from "../../src/main/credential-vault.js";
 import type { LegacyTelegramCleanupInput } from "../../src/main/legacy-telegram-cleanup.js";
 
 export const PAIRED_LIST = JSON.stringify({
@@ -61,6 +62,17 @@ export function writePrivateFile(path: string, contents: string): void {
   writeFileSync(path, contents, { mode: 0o600 });
 }
 
+export function writeSealedToken(
+  telegramRoot: string,
+  encryption: Pick<CredentialEncryptionPort, "encryptString">,
+): void {
+  mkdirSync(telegramRoot, { recursive: true, mode: 0o700 });
+  const profile = JSON.stringify({ schemaVersion: 1, token: "700800900:made-up" });
+  writeFileSync(join(telegramRoot, "profile.bin"), encryption.encryptString(profile), {
+    mode: 0o600,
+  });
+}
+
 export function writeAppFolder({ telegramRoot }: LegacyTelegramFixture): void {
   mkdirSync(telegramRoot, { mode: 0o700 });
   for (const name of APP_FOLDER_FILES)
@@ -100,7 +112,7 @@ export function pairedFixture(): LegacyTelegramFixture {
 }
 
 export function cleanupInput(
-  { telegramRoot, athleteHome }: LegacyTelegramFixture,
+  { telegramRoot, athleteHome }: Pick<LegacyTelegramFixture, "telegramRoot" | "athleteHome">,
   overrides: Partial<LegacyTelegramCleanupInput> = {},
 ): LegacyTelegramCleanupInput {
   return {

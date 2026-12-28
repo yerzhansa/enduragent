@@ -47,7 +47,7 @@ import {
   type KeychainBindingTransport,
 } from "../src/main/keychain-binding.js";
 import { retireKeychainKeyWhenLastEnvelopeGone } from "../src/main/keychain-key-lifetime.js";
-import { createTelegramCredentialVault } from "../src/main/telegram-credential-vault.js";
+import { removeLegacyTelegramFiles } from "../src/main/legacy-telegram-cleanup.js";
 import {
   LEGACY_TELEGRAM_DESIRED_STATE_FILE_NAME,
   LEGACY_TELEGRAM_DIRECTORY_MODE,
@@ -55,10 +55,10 @@ import {
   LEGACY_TELEGRAM_POWER_STATE_FILE_NAME,
   LEGACY_TELEGRAM_PROFILE_FILE_NAME,
 } from "../src/main/legacy-telegram-files.js";
+import { cleanupInput, writeSealedToken } from "./helpers/legacy-telegram-home.js";
 
 const fixtureRoots: string[] = [];
 const posixIt = it.skipIf(process.platform === "win32");
-const BOT = { id: 123456, username: "synthetic_bot" } as const;
 const PROBE_OK: KeychainBindingResponse = {
   ok: true,
   op: "probe",
@@ -181,17 +181,6 @@ function credentialVault(roots: Fixture, encryption: CredentialEncryptionPort) {
   });
 }
 
-function telegramVault(roots: Fixture, encryption: CredentialEncryptionPort) {
-  const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
-  return createTelegramCredentialVault({
-    root: roots.telegramRoot,
-    athleteHome: roots.athleteHome,
-    encryption,
-    serializeEnvelopeMutation,
-    revalidateEnvelopeRemoval: vi.fn(async () => true),
-  });
-}
-
 async function seedCredential(
   roots: Fixture,
   slot: DesktopCredentialSlot,
@@ -201,16 +190,6 @@ async function seedCredential(
   await expect(
     credentialVault(roots, encryption).writeCredential({ slot, value }, { activate: false }),
   ).resolves.toMatchObject({ status: "configured" });
-}
-
-async function seedProfile(roots: Fixture, encryption: CredentialEncryptionPort): Promise<void> {
-  await expect(
-    telegramVault(roots, encryption).replaceProfile({
-      token: "synthetic-token",
-      bot: BOT,
-      authenticatedAthleteHome: roots.athleteHome,
-    }),
-  ).resolves.toMatchObject({ outcome: "applied" });
 }
 
 afterEach(async () => {
@@ -418,7 +397,7 @@ describe("keychain key retirement", () => {
     const roots = await fixture();
     const encryption = await keychainEncryption();
     await seedCredential(roots, "anthropic", "sk-anthropic", encryption);
-    await seedProfile(roots, encryption);
+    writeSealedToken(roots.telegramRoot, encryption);
     const transport = transportOf();
 
     await expect(
@@ -437,7 +416,7 @@ describe("keychain key retirement", () => {
     const encryption = await keychainEncryption();
     await seedCredential(roots, "anthropic", "sk-anthropic", encryption);
     await seedCredential(roots, "openrouter", "sk-openrouter", encryption);
-    await seedProfile(roots, encryption);
+    writeSealedToken(roots.telegramRoot, encryption);
     const transport = transportOf({ ok: true, op: "delete-key", deleted: true });
 
     for (const slot of ["anthropic", "openrouter"] as const) {
@@ -447,9 +426,7 @@ describe("keychain key retirement", () => {
     }
     await expect(retireKey(roots, transport)).resolves.toMatchObject({ status: "retained" });
 
-    await expect(telegramVault(roots, encryption).deleteProfile()).resolves.toMatchObject({
-      outcome: "applied",
-    });
+    await removeLegacyTelegramFiles(cleanupInput(roots));
 
     await expect(retireKey(roots, transport)).resolves.toEqual({ status: "deleted" });
     expect(transport.requests).toEqual([
