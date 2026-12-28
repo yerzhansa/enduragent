@@ -53,7 +53,7 @@ async function setupAgent(scripts: readonly string[]): Promise<{
       ...base.config,
       llm: {
         provider: "codex-agent",
-        model: "gpt-5.6-sol",
+        model: "gpt-6.2-sol",
         apiKey: "",
         codexAgent: { enabled: true, binaryPath: codex.binaryPath },
       },
@@ -99,7 +99,7 @@ describe("retry loop on the codex-agent path", () => {
             ...base.config,
             llm: {
               provider: "codex-agent",
-              model: "gpt-5.6-sol",
+              model: "gpt-6.2-sol",
               apiKey: "",
               codexAgent: { enabled: true, binaryPath: codex.binaryPath },
             },
@@ -126,7 +126,7 @@ describe("retry loop on the codex-agent path", () => {
       expect(assistant.role).toBe("assistant");
       expect(assistant.content).toBe(text);
       expect(assistant.provider).toBe("codex-agent");
-      expect(assistant.model).toBe("gpt-5.6-sol");
+      expect(assistant.model).toBe("gpt-6.2-sol");
       expect(assistant.lineageVersion).toBe("2");
       expect(typeof assistant.templateHash).toBe("string");
       expect(typeof assistant.assembledHash).toBe("string");

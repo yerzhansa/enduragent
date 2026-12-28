@@ -170,37 +170,42 @@ describe("engine host adapter", () => {
       catalog,
       config: {
         ...config(dataDir),
-        llm: { provider: "zai", model: "glm-5.3", compactModel: "glm-4.7", apiKey: "test" },
+        llm: {
+          provider: "openrouter",
+          model: "deepseek/deepseek-v4.1-flash-1017",
+          compactModel: "anthropic/claude-haiku-5.5",
+          apiKey: "test",
+        },
       },
       stateReader: legacyStateReader,
     });
     expect(ports.config).toMatchObject({
       dataSource: "platform",
       llm: {
-        provider: "zai",
-        model: "glm-5.3",
-        compactModel: "glm-4.7",
+        provider: "openrouter",
+        model: "deepseek/deepseek-v4.1-flash-1017",
+        compactModel: "anthropic/claude-haiku-5.5",
         apiKey: "test",
       },
       models: {
         catalogRevision: catalog.effective.revision,
         chat: {
           kind: "catalog",
-          provider: "zai",
-          model: "glm-5.3",
-          contextWindowTokens: 1_000_000,
+          provider: "openrouter",
+          model: "deepseek/deepseek-v4.1-flash-1017",
+          contextWindowTokens: 1_048_576,
         },
         compact: {
           kind: "catalog",
-          provider: "zai",
-          model: "glm-4.7",
-          contextWindowTokens: 200_000,
+          provider: "openrouter",
+          model: "anthropic/claude-haiku-5.5",
+          contextWindowTokens: 1_000_000,
         },
         flush: {
           kind: "catalog",
-          provider: "zai",
-          model: "glm-5.3",
-          contextWindowTokens: 1_000_000,
+          provider: "openrouter",
+          model: "deepseek/deepseek-v4.1-flash-1017",
+          contextWindowTokens: 1_048_576,
         },
       },
       session: {
@@ -210,8 +215,8 @@ describe("engine host adapter", () => {
         resetArchiveRetentionDays: 0,
         timezone: "UTC",
       },
-      contextWindowTokens: 1_000_000,
-      compactContextWindowTokens: 200_000,
+      contextWindowTokens: 1_048_576,
+      compactContextWindowTokens: 1_000_000,
     });
     expect(Object.isFrozen(ports.config)).toBe(true);
     expect(Object.isFrozen(ports.config.llm)).toBe(true);

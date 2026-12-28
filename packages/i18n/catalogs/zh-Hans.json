@@ -1169,8 +1169,7 @@
         "fastAndCheap": "快速且低价",
         "faster": "更快",
         "manyModels": "一个密钥，多个模型",
-        "mostCapable": "能力最强",
-        "recommended": "推荐"
+        "mostCapable": "能力最强"
       },
       "modelVia": "{{model}}（通过 {{provider}}）",
       "otherModel": "其他模型…",
@@ -2134,8 +2133,7 @@
         "fastAndCheap": "快速且低价",
         "faster": "更快",
         "manyModels": "一个密钥，多个模型",
-        "mostCapable": "能力最强",
-        "recommended": "推荐"
+        "mostCapable": "能力最强"
       },
       "modelName": "模型名称",
       "modelNameIsRequired": "请输入模型名称",

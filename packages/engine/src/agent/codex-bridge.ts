@@ -266,11 +266,11 @@ function mapUsage(u: CodexUsage): LanguageModelUsage {
 
 // Codex accepts model ids (e.g. "pro") that are not in the price catalog;
 // upstream falls back to its default-model template for those, so price unknown
-// codex ids at gpt-5.6-sol rates rather than dropping to undefined.
+// codex ids at gpt-6.2-sol rates rather than dropping to undefined.
 function resolveCodexPriceId(modelId: string): string {
   if (modelId === "gpt-6-astra") return modelId;
   if (PRICE_TABLE["openai-codex"]?.[modelId]) return modelId;
-  return modelId.includes("luna") ? "gpt-5.6-luna" : "gpt-5.6-sol";
+  return modelId.includes("luna") ? "gpt-6-luna" : "gpt-6.2-sol";
 }
 
 // ============================================================================

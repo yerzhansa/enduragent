@@ -15,7 +15,7 @@ import { testModelProfiles } from "../helpers/model-profiles.js";
 import { createFakeCodex, type FakeCodex } from "./helpers/fake-codex.js";
 
 const TEST_TIMEOUT_MS = 25_000;
-const MODEL = "gpt-5.6-sol";
+const MODEL = "gpt-6.2-sol";
 const GENERATION_SPAWN_INDEX = 2;
 
 const MUST_PRESERVE_TOKENS = [

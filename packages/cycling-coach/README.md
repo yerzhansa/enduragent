@@ -43,7 +43,7 @@ Cycling Coach (CLI mode). Type your message:
 - **Kimi** — API key from [Moonshot AI](https://platform.moonshot.ai/).
 - **Z.AI (GLM)** — API key from [Z.AI](https://z.ai/).
 - **OpenRouter** — API key from [OpenRouter](https://openrouter.ai/).
-- **ChatGPT subscription (experimental)** — browser OAuth sign-in with your ChatGPT Plus / Pro / Business / Edu / Enterprise account. No API key; uses your subscription quota. Models: `gpt-5.4` (recommended) and `gpt-5.4-mini` (faster, smaller context). Cost is covered by the subscription regardless of which model you pick.
+- **ChatGPT subscription (experimental)** — browser OAuth sign-in with your ChatGPT Plus / Pro / Business / Edu / Enterprise account. No API key; uses your subscription quota. Models: `gpt-6-luna` (default) and `gpt-6.2-sol` (most capable). Cost is covered by the subscription regardless of which model you pick.
 
 Anthropic's Claude Pro/Max subscription does **not** support OAuth for third-party tools — the only supported Anthropic path is the console API key.
 
