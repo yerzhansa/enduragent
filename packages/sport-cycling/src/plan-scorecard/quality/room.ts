@@ -4,11 +4,15 @@ import { blockedBy, groupRidesOn, hardBlockedBy, minutesLimitOn } from "../day-l
 import type { PlanWeek } from "../plan.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { exceeds, sum } from "./amounts.js";
-import { trainingIn } from "./key-sessions.js";
 
 type Days = Pick<PlanWeek, "start" | "end">;
 
-const longestFirst = (left: number, right: number) => right - left;
+export interface RoomAndRides {
+  readonly roomPerDay: readonly number[];
+  readonly rideMinutes: readonly number[];
+}
+
+export const longestFirst = (left: number, right: number): number => right - left;
 
 const hasGroupRide = (date: string, athlete: AthleteCard) =>
   groupRidesOn(athlete, weekdayOf(date)).length > 0;
@@ -29,22 +33,23 @@ const roomForAPlannedRide = (date: string, athlete: AthleteCard) =>
 export const roomForALongRide = (week: Days, athlete: AthleteCard): number =>
   Math.max(0, ...datesOf(week).map((date) => roomForAPlannedRide(date, athlete)));
 
-export function roomInAWeek(week: Days, athlete: AthleteCard, { promises }: Thresholds): number {
-  const days = datesOf(week).map((date) => roomOn(date, athlete));
-  const longest = days.sort(longestFirst).slice(0, promises.mostRidesPerWeek.value);
-  return Math.min(athlete.weeklyMinutesLimit, sum(longest));
+export const roomPerDayIn = (days: Days, athlete: AthleteCard): readonly number[] =>
+  datesOf(days)
+    .map((date) => roomOn(date, athlete))
+    .sort(longestFirst);
+
+export function roomInAWeek(
+  roomPerDay: readonly number[],
+  { weeklyMinutesLimit }: AthleteCard,
+  { promises }: Thresholds,
+): number {
+  return Math.min(weeklyMinutesLimit, sum(roomPerDay.slice(0, promises.mostRidesPerWeek.value)));
 }
 
-export function isCutAgainst(days: Days, reference: PlanWeek, athlete: AthleteCard): boolean {
-  const rides = trainingIn(reference, athlete)
-    .map(({ minutes }) => minutes)
-    .sort(longestFirst);
-  const minutesThatFit = (week: Days) => {
-    const room = datesOf(week).map((date) => roomOn(date, athlete));
-    room.sort(longestFirst);
-    return sum(rides.map((minutes, index) => Math.min(minutes, room[index] ?? 0)));
-  };
-  return exceeds(minutesThatFit(reference), minutesThatFit(days));
+export function isCutAgainst(roomPerDay: readonly number[], reference: RoomAndRides): boolean {
+  const minutesThatFit = (room: readonly number[]) =>
+    sum(reference.rideMinutes.map((minutes, index) => Math.min(minutes, room[index] ?? 0)));
+  return exceeds(minutesThatFit(reference.roomPerDay), minutesThatFit(roomPerDay));
 }
 
 function isOwnHardRideOn(date: string, athlete: AthleteCard): boolean {

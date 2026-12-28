@@ -49,17 +49,23 @@ export const longRideJump: PlanCheck = {
     "The longest ride of a week is at most 15 percent or 30 minutes, whichever is more, longer than the longest ride of the weeks before it. Earlier weeks that days off or limits cut are left out.",
   run: (plan, athlete, thresholds) => {
     const { longRideGrowthUpTo, longRideStepUpTo } = thresholds.quality;
-    const rides = planFactsOf(plan, athlete, thresholds).weeks.flatMap(({ week }) => {
-      const ride = longRideIn(week, athlete);
-      return ride === null ? [] : [{ week, ride }];
+    const rides = planFactsOf(plan, athlete, thresholds).weeks.flatMap((facts) => {
+      const ride = longRideIn(facts.week, athlete);
+      return ride === null ? [] : [{ facts, ride }];
     });
-    const compared = rides.flatMap(({ week, ride }, index) => {
+    const compared = rides.flatMap(({ facts, ride }, index) => {
       const before = rides
         .slice(0, index)
-        .filter((each) => !isCutAgainst(each.week, week, athlete));
+        .filter((each) => !isCutAgainst(each.facts.roomPerDay, facts));
       return before.length === 0
         ? []
-        : [{ week, ride, longest: Math.max(...before.map((each) => each.ride.minutes)) }];
+        : [
+            {
+              week: facts.week,
+              ride,
+              longest: Math.max(...before.map((each) => each.ride.minutes)),
+            },
+          ];
     });
     if (compared.length === 0) return notApplicable("The plan has no two weeks to compare.");
     const violations = compared.flatMap(({ week, ride, longest }): Violation[] => {

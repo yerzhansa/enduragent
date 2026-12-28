@@ -84,8 +84,8 @@ export const loadRises: PlanCheck = {
     const { blocks } = planFactsOf(plan, athlete, thresholds);
     const canGrow = ({ before, after }: Pair) =>
       !before.isAtHoursLimit &&
-      !isCutAgainst(after.week, before.week, athlete) &&
-      !isCutAgainst(before.week, after.week, athlete);
+      !isCutAgainst(after.roomPerDay, before) &&
+      !isCutAgainst(before.roomPerDay, after);
     const inside = blocks
       .flatMap((block) => block.slice(1).map((after, index) => ({ before: block[index], after })))
       .filter(canGrow);

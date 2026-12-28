@@ -32,9 +32,8 @@ export const testsOftenEnough: PlanCheck = {
     "A plan longer than 8 weeks tests or estimates the athlete's fitness every 4 to 8 weeks, counted from its start and to its end, when the athlete's answers leave a place for a hard ride. The plan format holds no estimates, so the check can prove only that tests come too soon after each other. Tests in one week count as one.",
   run: (plan, athlete, thresholds) => {
     const { weeksBetweenTestsFrom, weeksBetweenTestsUpTo } = thresholds.quality;
-    const tested = plan.weeks.filter((week) =>
-      testsIn(plan, athlete, thresholds).some((test) => test.week === week),
-    );
+    const testWeeks = new Set(testsIn(plan, athlete, thresholds).map(({ week }) => week));
+    const tested = plan.weeks.filter((week) => testWeeks.has(week));
     const length = plan.weeks.length;
     if (length <= weeksBetweenTestsUpTo.value && tested.length < 2)
       return notApplicable(`The plan is not longer than ${weeksBetweenTestsUpTo.value} weeks.`);

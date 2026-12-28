@@ -28,9 +28,9 @@ export function isBackFromTimeOff({ weeksOff, recentWeeklyMinutes }: AthleteCard
 function mayStartLower(facts: PlanFacts, athlete: AthleteCard, thresholds: Thresholds): boolean {
   const [first] = facts.weeks;
   const next = facts.loading.find(({ week }) => week.number > first.week.number);
-  const room = roomInAWeek(first.week, athlete, thresholds);
+  const room = roomInAWeek(first.roomPerDay, athlete, thresholds);
   return (
-    (next !== undefined && isCutAgainst(first.week, next.week, athlete)) ||
+    (next !== undefined && isCutAgainst(first.roomPerDay, next)) ||
     (room > 0 &&
       reaches(first.trainingMinutes * 100, room * thresholds.quality.atHoursLimitFrom.value))
   );

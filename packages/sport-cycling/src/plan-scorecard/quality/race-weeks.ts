@@ -7,8 +7,8 @@ import { minutesOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { changePercent } from "./amounts.js";
 import { trainingIn } from "./key-sessions.js";
-import { planFactsOf, type WeekFacts } from "./plan-facts.js";
-import { isCutAgainst, placesForHardRides } from "./room.js";
+import { planFactsOf, type PlanFacts, type WeekFacts } from "./plan-facts.js";
+import { isCutAgainst, placesForHardRides, roomPerDayIn } from "./room.js";
 
 export type TaperKind = "short" | "day" | "long";
 
@@ -55,12 +55,12 @@ function sessionsBetween(plan: ScorecardPlan, start: string, end: string): PlanS
   return sessions;
 }
 
-export function raceWeeksOf(
+function readRaceWeeks(
   plan: ScorecardPlan,
   athlete: AthleteCard,
   thresholds: Thresholds,
+  { eventDate, loading }: PlanFacts,
 ): RaceWeeks | NoRaceWeeks {
-  const { eventDate, loading } = planFactsOf(plan, athlete, thresholds);
   if (eventDate === null) return "no-event";
   const raceWeekStart = dateAfter(eventDate, 1 - DAYS_IN_A_WEEK);
   const loadingBefore = loading.filter(({ week }) => week.end < raceWeekStart);
@@ -82,12 +82,27 @@ export function raceWeeksOf(
       week,
       sessions,
       percentBelowPeak: -changePercent(peak.trainingMinutes, minutesOf(training)),
-      isCutAgainstPeak: isCutAgainst({ start, end }, peak.week, athlete),
+      isCutAgainstPeak: isCutAgainst(roomPerDayIn({ start, end }, athlete), peak),
       placesForHardRides: placesForHardRides({ start, end }, athlete, eventDate, thresholds),
     });
   }
   const [raceWeek, ...earlier] = fromTheEventBack;
   return raceWeek === undefined ? "too-short" : { loadingBefore, raceWeek, earlier };
+}
+
+const raceWeeksIn = new WeakMap<PlanFacts, RaceWeeks | NoRaceWeeks>();
+
+export function raceWeeksOf(
+  plan: ScorecardPlan,
+  athlete: AthleteCard,
+  thresholds: Thresholds,
+): RaceWeeks | NoRaceWeeks {
+  const facts = planFactsOf(plan, athlete, thresholds);
+  const known = raceWeeksIn.get(facts);
+  if (known !== undefined) return known;
+  const weeks = readRaceWeeks(plan, athlete, thresholds, facts);
+  raceWeeksIn.set(facts, weeks);
+  return weeks;
 }
 
 export function resultWithout(weeks: NoRaceWeeks): CheckResult {

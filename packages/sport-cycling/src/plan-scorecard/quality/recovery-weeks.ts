@@ -88,12 +88,12 @@ export const recoveryWeekDepth: PlanCheck = {
   run: (plan, athlete, thresholds) => {
     const { value, unit, source } = thresholds.quality.recoveryBelowLoadingUpTo;
     const { weeks, loading } = planFactsOf(plan, athlete, thresholds);
-    const easier = weeks.filter(({ week, kind }) => {
+    const easier = weeks.filter(({ week, kind, roomPerDay }) => {
       const before = loading.filter((each) => each.week.number < week.number).at(-1);
       return (
         (kind === "recovery" || kind === "empty") &&
         before !== undefined &&
-        !isCutAgainst(week, before.week, athlete)
+        !isCutAgainst(roomPerDay, before)
       );
     });
     if (easier.length === 0) return notApplicable("The plan has no easier week of its own.");
