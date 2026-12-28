@@ -5,8 +5,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAuthMiddleware } from "../src/channels/telegram-access.js";
-import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
-import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
 import type { CreateTelegramChannelInput } from "../src/channels/telegram.js";
 
 const grammyFake = vi.hoisted(() => ({
@@ -891,46 +889,21 @@ describe("Telegram polling generation release", () => {
     await runtime.drainPending();
   });
 
-  it("does not send or record a notification that begins after generation sealing", async () => {
-    saveAllowedSenders(dataDir, () => ({
-      ...defaultPairingState(),
-      dmPolicy: "allowlist",
-      allowFrom: ["12345"],
-      primaryOperator: "12345",
-    }));
-    const recordUpdateNotice = vi.fn();
-    vi.doMock("../src/updater.js", async () => {
-      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
-      return {
-        ...real,
-        checkForUpdateWithDailyTelemetry: vi.fn(async () => ({
-          current: "2026.5.5",
-          latest: "2026.5.10",
-          updateAvailable: true,
-        })),
-        getKnownTelegramChatIds: vi.fn(() => ["12345"]),
-        readUpdateNotice: vi.fn(() => null),
-        recordUpdateNotice,
-      };
-    });
+  it("does not send a message that begins after generation sealing", async () => {
     const bot = createComposingBot();
     grammyFake.bot = () => bot;
     vi.doMock("@grammyjs/auto-retry", () => ({
       autoRetry: () => (previous: ApiCall, method: string, payload: Record<string, unknown>) =>
         previous(method, payload),
     }));
-    const [{ createTelegramBot }, { notifyNpmTelegramUpdate }] = await Promise.all([
-      import("../src/channels/telegram.js"),
-      import("../src/channels/npm-telegram-host.js"),
-    ]);
+    const { createTelegramBot } = await import("../src/channels/telegram.js");
     const runtime = createTelegramBot(makeRuntimeInput());
     await runtime.stop();
-    const apiCallsBeforeNotification = bot.rawApi.mock.calls.length;
+    const apiCallsBeforeSend = bot.rawApi.mock.calls.length;
 
-    await notifyNpmTelegramUpdate(runtime, dataDir, cyclingBinary, createNpmCoachLanguage(dataDir));
+    await expect(runtime.sendMessage("12345", "late notice")).rejects.toThrow();
 
-    expect(bot.rawApi).toHaveBeenCalledTimes(apiCallsBeforeNotification);
-    expect(recordUpdateNotice).not.toHaveBeenCalled();
+    expect(bot.rawApi).toHaveBeenCalledTimes(apiCallsBeforeSend);
     await runtime.captureDrain().wait();
   });
 

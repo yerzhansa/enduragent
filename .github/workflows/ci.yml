@@ -63,8 +63,6 @@ jobs:
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    outputs:
-      smoke: ${{ steps.package_smoke.outputs.result }}
     steps:
       - name: Require Desktop scope detection
         if: needs.desktop-scope.result != 'success'
@@ -85,22 +83,6 @@ jobs:
       - run: pnpm check
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.inputs.base_sha }}
-      - id: package_smoke
-        name: Pack and smoke cycling-coach
-        run: |
-          set -euo pipefail
-          PACKAGE=cycling-coach
-          PACK_DIR="/tmp/smoke-pack-$PACKAGE"
-          mkdir -p "$PACK_DIR"
-          pnpm --dir "packages/$PACKAGE" pack --pack-destination "$PACK_DIR"
-          TARBALL=$(find "$PACK_DIR" -maxdepth 1 -name '*.tgz' -print -quit)
-          pnpm check:published-package -- "$TARBALL"
-          mkdir -p "/tmp/smoke-consumer-$PACKAGE"
-          cd "/tmp/smoke-consumer-$PACKAGE"
-          npm init -y > /dev/null
-          npm install "$TARBALL" --ignore-scripts
-          timeout 30 node "node_modules/$PACKAGE/dist/index.js" --help
-          printf 'result=success\n' >> "$GITHUB_OUTPUT"
       - name: Changeset presence (warn-only)
         if: github.event_name == 'pull_request'
         run: |
@@ -169,21 +151,6 @@ jobs:
           else
             test "$POLICY_GATE_RESULT" = success || test "$POLICY_GATE_RESULT" = skipped
           fi
-
-  smoke:
-    needs: check
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Require package smoke evidence
-        env:
-          CHECK_RESULT: ${{ needs.check.result }}
-          SMOKE_RESULT: ${{ needs.check.outputs.smoke }}
-        run: |
-          printf 'check=%s\nsmoke=%s\n' "$CHECK_RESULT" "$SMOKE_RESULT"
-          test "$CHECK_RESULT" = success
-          test "$SMOKE_RESULT" = success
 
   secrets-macos:
     needs: [desktop-scope, desktop-packaged-native]

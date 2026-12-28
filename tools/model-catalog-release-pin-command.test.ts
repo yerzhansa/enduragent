@@ -1,11 +1,10 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { jsonBytes, sha256 } from "./model-catalog-bytes.js";
-import { NPM_BUNDLED_CATALOG_ENTRY } from "./bundled-model-catalog-artifact.js";
+import { ASAR_BUNDLED_CATALOG_ENTRY } from "./bundled-model-catalog-artifact.js";
 import {
   publicModelCatalogReleasePinError,
   runModelCatalogReleasePinCommand,
@@ -17,6 +16,7 @@ import {
 } from "./model-catalog-release-pin.js";
 import { BundledCatalogExtractError } from "./extract-bundled-model-catalog.js";
 import type { ModelCatalogPublicationFile } from "./model-catalog-publication.js";
+import { writeWindowsUnpackedCatalog } from "./windows-unpacked-catalog-fixture.js";
 
 const SOURCE_COMMIT = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const OTHER_COMMIT = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -93,16 +93,6 @@ function seedSnapshot(modelId = "synthetic-seed") {
   };
 }
 
-function packTarball(directory: string, filename: string, snapshot: unknown): string {
-  const folder = join(directory, filename.replace(/\.tgz$/u, ""));
-  const relative = NPM_BUNDLED_CATALOG_ENTRY;
-  mkdirSync(join(folder, "package/dist"), { recursive: true });
-  writeFileSync(join(folder, relative), jsonBytes(snapshot));
-  const path = join(directory, filename);
-  execFileSync("tar", ["-czf", path, relative], { cwd: folder });
-  return path;
-}
-
 const directories: string[] = [];
 afterEach(() => {
   for (const directory of directories.splice(0)) {
@@ -129,7 +119,7 @@ describe("model catalog release pin command", () => {
     async (verb) => {
       const args =
         verb === "extract"
-          ? [verb, "--kind", "npm-tarball", "--path", "missing.tgz"]
+          ? [verb, "--kind", "windows-unpacked", "--path", "missing"]
           : [verb, "--source-commit", SOURCE_COMMIT];
       await expect(
         runModelCatalogReleasePinCommand(args, { output: () => undefined }),
@@ -258,23 +248,25 @@ describe("model catalog release pin command", () => {
     expect(readFileSync(TRACKED_SEED).equals(trackedBefore)).toBe(true);
   });
 
-  it("extracts the bundled catalog from an npm tarball fixture", async () => {
+  it("extracts the bundled catalog from an unpacked Windows app", async () => {
     const directory = mkdtempSync(join(tmpdir(), "catalog-pin-extract-"));
     directories.push(directory);
     const seed = seedSnapshot();
     const digest = (await sha256(jsonBytes(seed))).hex;
-    const path = packTarball(directory, "cycling-coach.tgz", seed);
+    const path = await writeWindowsUnpackedCatalog(directory, {
+      [ASAR_BUNDLED_CATALOG_ENTRY]: jsonBytes(seed),
+    });
     const printed = await runCaptured([
       "extract",
       "--now-iso",
       NOW_ISO,
       "--kind",
-      "npm-tarball",
+      "windows-unpacked",
       "--path",
       path,
     ]);
     expect(printed).toEqual({
-      kind: "npm-tarball",
+      kind: "windows-unpacked",
       digest,
       revision: 1,
     });
@@ -283,7 +275,7 @@ describe("model catalog release pin command", () => {
       "--now-iso",
       NOW_ISO,
       "--kind",
-      "npm-tarball",
+      "windows-unpacked",
       "--path",
       path,
       "--expected-release-group-id",
@@ -299,9 +291,21 @@ describe("model catalog release pin command", () => {
         revision: 1,
         digest,
       },
-      kind: "npm-tarball",
+      kind: "windows-unpacked",
       digest,
       revision: 1,
+    });
+  });
+
+  it.each(["npm-tarball", "oci-image"])("rejects the removed %s artifact kind", async (kind) => {
+    await expect(
+      runModelCatalogReleasePinCommand(
+        ["extract", "--now-iso", NOW_ISO, "--kind", kind, "--path", "artifact"],
+        { output: () => undefined },
+      ),
+    ).rejects.toMatchObject({
+      code: "validation",
+      message: "--kind must be macos-zip or windows-unpacked",
     });
   });
 

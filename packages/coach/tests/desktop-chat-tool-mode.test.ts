@@ -81,12 +81,12 @@ describe("the workout tools of each chat", () => {
     ]);
   });
 
-  it("no shipped app has a `cli` chat here: the npm apps do not contain this package, and it is not published", () => {
+  it("no shipped app has a `cli` chat here: the shared packages do not contain this package, and it is not published", () => {
     const manifestOf = (folder: string) =>
       JSON.parse(readFileSync(new URL(`../../${folder}/package.json`, import.meta.url), "utf8"));
     expect(manifestOf("coach").private).toBe(true);
     expect(manifestOf("coach-cli").private).toBe(true);
-    for (const folder of ["cycling-coach", "core", "sport-cycling", "engine"]) {
+    for (const folder of ["core", "sport-cycling", "engine"]) {
       const { dependencies, devDependencies } = manifestOf(folder);
       const names = Object.keys({ ...dependencies, ...devDependencies });
       expect(names).not.toContain("@enduragent/coach");

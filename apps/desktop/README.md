@@ -2,7 +2,7 @@
 
 ## Releases and updates
 
-The desktop app uses its own SemVer from `apps/desktop/package.json` and releases under `enduragent-desktop@<version>`; desktop releases never publish or bump the npm package. The protected macOS workflow signs with Developer ID, notarizes with Apple, verifies the DMG, ZIP, blockmap, and `latest-mac.yml`, runs the signed update round trip, and makes the tested release the updater feed only after those checks pass. Packaged update checks use `https://updates.enduragent.icu/`, which serves the GitHub Release artifacts without sending the client through GitHub's download redirects.
+The desktop app uses its own SemVer from `apps/desktop/package.json` and releases under `enduragent-desktop@<version>`. The protected macOS workflow signs with Developer ID, notarizes with Apple, verifies the DMG, ZIP, blockmap, and `latest-mac.yml`, runs the signed update round trip, and makes the tested release the updater feed only after those checks pass. Packaged update checks use `https://updates.enduragent.icu/`, which serves the GitHub Release artifacts without sending the client through GitHub's download redirects.
 
 Official releases send a separate installation heartbeat to `ping.enduragent.icu` at startup and
 on a daily timer, limited to one attempt per installation in any 24-hour period. It contains only

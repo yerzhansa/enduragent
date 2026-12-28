@@ -38,92 +38,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  package-coordinator:
+  desktop-coordinator:
     # Squash/rebase/direct Version Packages commits keep the title path.
     # GitHub merge commits of changeset-release/main are titled
     # "Merge pull request #N from <owner>/changeset-release/main" instead.
-    if: github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'Version Packages') || contains(github.event.head_commit.message, 'changeset-release/main'))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: write
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-      - name: Verify no unconsumed changesets remain
-        run: |
-          set -euo pipefail
-          node tools/check-release-changesets.ts
-      - name: Tag changed npm packages and dispatch protected-main preparation
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          RELEASE_COMMIT=$(git rev-parse HEAD)
-          PREVIOUS_COMMIT=$(git rev-parse HEAD^)
-          for pkg_json in packages/*/package.json; do
-            PRIVATE=$(node -p "require('./$pkg_json').private === true")
-            if [ "$PRIVATE" = "true" ]; then
-              continue
-            fi
-            NAME=$(node -p "require('./$pkg_json').name")
-            VERSION=$(node -p "require('./$pkg_json').version")
-            PREVIOUS_VERSION=$(git show "$PREVIOUS_COMMIT:$pkg_json" | jq -er '.version')
-            if [ "$VERSION" = "$PREVIOUS_VERSION" ]; then
-              echo "::notice::$NAME remains at $VERSION — skipping npm release"
-              continue
-            fi
-            test "$NAME" = cycling-coach
-            printf '%s' "$VERSION" | grep -Eq '^[1-9][0-9]{3}\.([1-9]|1[0-2])\.([1-9]|[12][0-9]|3[01])(-[1-9][0-9]*)?$'
-            TAG="$NAME@$VERSION"
-            TAG_RESPONSE="$RUNNER_TEMP/npm-tag.json"
-            TAG_ERROR="$RUNNER_TEMP/npm-tag.error"
-            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > "$TAG_RESPONSE" 2> "$TAG_ERROR"; then
-              TAG_COMMIT=$(jq -er '.object.sha' "$TAG_RESPONSE")
-              TAG_TYPE=$(jq -er '.object.type' "$TAG_RESPONSE")
-              for depth in $(seq 1 10); do
-                test "$TAG_TYPE" = tag || break
-                gh api "repos/$GITHUB_REPOSITORY/git/tags/$TAG_COMMIT" > "$TAG_RESPONSE"
-                TAG_COMMIT=$(jq -er '.object.sha' "$TAG_RESPONSE")
-                TAG_TYPE=$(jq -er '.object.type' "$TAG_RESPONSE")
-              done
-              test "$TAG_TYPE" = commit
-              if [ "$TAG_COMMIT" != "$RELEASE_COMMIT" ]; then
-                echo "::error::Existing tag resolves to a different source commit"
-                exit 1
-              fi
-            elif grep -q 'HTTP 404' "$TAG_ERROR"; then
-              gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
-                -f ref="refs/tags/$TAG" -f sha="$RELEASE_COMMIT" >/dev/null
-            else
-              echo "::error::Release tag lookup failed; refusing to create or dispatch"
-              exit 1
-            fi
-            DISPATCHED=false
-            for attempt in $(seq 1 6); do
-              if gh workflow run release.yml --ref main -f phase=prepare -f tag="$TAG" \
-                -f commit="$RELEASE_COMMIT" -f coordinator_run_id="$GITHUB_RUN_ID" \
-                -f coordinator_run_attempt="$GITHUB_RUN_ATTEMPT"; then
-                DISPATCHED=true
-                break
-              fi
-              if [ "$attempt" -lt 6 ]; then
-                sleep $((attempt * 2))
-              fi
-            done
-            if [ "$DISPATCHED" != "true" ]; then
-              echo "::error::Unable to dispatch release.yml from main for $TAG after bounded retries"
-              exit 1
-            fi
-            echo "::notice::Dispatched release.yml from main for $TAG"
-          done
-
-  desktop-coordinator:
     if: github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'Version Packages') || contains(github.event.head_commit.message, 'changeset-release/main'))
     runs-on: ubuntu-latest
     permissions:

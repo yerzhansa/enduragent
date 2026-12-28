@@ -1,10 +1,9 @@
 ---- MODULE AllowlistStoreSafety ----
 EXTENDS Naturals
 
-\* Multi-process PID lockfile, two-phase .telegram-access-reset fence, allowlist
-\* directory resolution (CONFIG_DIR vs config.dataDir), removeSender semantics,
-\* createAuthMiddleware fail-closed behavior, and buffered/in-flight turn
-\* revocation checks.
+\* Multi-process PID lockfile, two-phase .telegram-access-reset fence,
+\* removeSender semantics, createAuthMiddleware fail-closed behavior, and
+\* buffered/in-flight turn revocation checks.
 \*
 \* Code anchors (sync commit ee3839320):
 \*   - packages/core/src/channels/allowed-senders.ts:
@@ -17,22 +16,14 @@ EXTENDS Naturals
 \*       bindDesktopTelegramAccess, addSender, removeSender
 \*   - packages/core/src/channels/allowed-senders-files.ts:
 \*       writeClaimFile
-\*   - packages/core/src/config.ts:
-\*       configuredDataDir
 \*   - packages/core/src/channels/telegram-access.ts:
 \*       evaluateAccess, createAuthMiddleware
-\*   - packages/core/src/run-binary.ts:
-\*       runAllowlistCommand, Telegram boot
-\*   - packages/core/src/setup.ts:
-\*       runOperatorCaptureStep
 \*   - packages/core/src/channels/telegram.ts:
 \*       flushBufferedChat, runTurn, bufferChatMessage
 
 CONSTANTS
   LockEnoentTriggersUnlink,            \* allowed-senders.ts: a lock released before inspectLockClaim reads it is treated as stale and unlinked
   LockStaleUnlinkChecksOwner,          \* allowed-senders.ts: reclaimStaleLockfile unlinks only while holding the exclusive reclaim claim for the exact stale content
-  CliAllowlistUsesConfigDataDir,       \* run-binary.ts: runAllowlistCommand targets config.dataDir instead of CONFIG_DIR
-  SetupCaptureUsesConfigDataDir,       \* setup.ts: runOperatorCaptureStep targets config.dataDir instead of CONFIG_DIR
   FenceMarksUncertainAfterWrite,       \* allowed-senders.ts: publishAccessFenceLocked marks uncertainAccessFences only after durable write
   ExternalRecoveryClearsInMemoryFence, \* allowed-senders.ts: accessFenceActive / loadAllowedSendersWithSource clears stale uncertainAccessFences after external recovery
   RecoveryToleratesCorruptAndFenced,   \* allowed-senders.ts: resetDesktopAllowedSenders/bindDesktopTelegramAccess tolerate corrupt file and addSender recovers pending fence
@@ -54,12 +45,11 @@ VARIABLES
   memFence,                    \* BOOLEAN: dataDir present in uncertainAccessFences
   extRecovered,                \* BOOLEAN: external process cleared diskFence and restored valid allowlist
   turnState,                   \* "idle" | "buffered" | "running"
-  cliTarget,                   \* "none" | "dataDir" | "configDir" (last CLI or setup write target when custom data_dir is configured)
   authThrowSeen,               \* BOOLEAN: witness that createAuthMiddleware observed a load/eval throw
   removeSeen,                  \* BOOLEAN: witness that removeSender ran on absent/no_added_at state
   preWritePoison,              \* TRUE if publishAccessFenceLocked poisoned uncertainAccessFences before durable write
   staleFenceLockout,           \* TRUE if uncertainAccessFences stayed active after external recovery cleared diskFence
-  recoveryBlocked,             \* TRUE if recovery/reset threw on corrupt file or fenced CLI addSender
+  recoveryBlocked,             \* TRUE if recovery/reset threw on corrupt file or fenced addSender
   revokedTurnExecuted,         \* TRUE if flushBufferedChat executed engine.chat for a revoked sender
   revokedReplyDelivered,       \* TRUE if runTurn delivered a reply to a revoked sender
   envOperatorLockedOut,        \* TRUE if removeSender wrote empty pairing file that overrode CYCLING_COACH_OPERATOR_ID
@@ -68,7 +58,7 @@ VARIABLES
   fenceBypassedByEnv           \* TRUE if loadAllowedSendersWithSource allowed access via env while fence was active
 
 lockVars == <<lockOwner, proc>>
-storeVars == <<envPolicy, dataDirFile, diskFence, memFence, extRecovered, turnState, cliTarget, authThrowSeen, removeSeen>>
+storeVars == <<envPolicy, dataDirFile, diskFence, memFence, extRecovered, turnState, authThrowSeen, removeSeen>>
 violationVars == <<
   preWritePoison, staleFenceLockout, recoveryBlocked, revokedTurnExecuted,
   revokedReplyDelivered, envOperatorLockedOut, removeThrewOnMissingAddedAt,
@@ -76,7 +66,7 @@ violationVars == <<
 >>
 vars == <<
   lockOwner, proc, envPolicy, dataDirFile, diskFence, memFence, extRecovered,
-  turnState, cliTarget, authThrowSeen, removeSeen,
+  turnState, authThrowSeen, removeSeen,
   preWritePoison, staleFenceLockout, recoveryBlocked, revokedTurnExecuted,
   revokedReplyDelivered, envOperatorLockedOut, removeThrewOnMissingAddedAt,
   authFailOpen, fenceBypassedByEnv
@@ -94,7 +84,6 @@ StoreCanonicalForLockRace ==
   /\ ~memFence
   /\ ~extRecovered
   /\ turnState = "idle"
-  /\ cliTarget = "none"
   /\ ~authThrowSeen
   /\ ~removeSeen
 
@@ -122,7 +111,6 @@ TypeOK ==
   /\ memFence \in BOOLEAN
   /\ extRecovered \in BOOLEAN
   /\ turnState \in {"idle", "buffered", "running"}
-  /\ cliTarget \in {"none", "dataDir", "configDir"}
   /\ authThrowSeen \in BOOLEAN
   /\ removeSeen \in BOOLEAN
   /\ preWritePoison \in BOOLEAN
@@ -144,7 +132,6 @@ Init ==
   /\ memFence = FALSE
   /\ extRecovered = FALSE
   /\ turnState = "idle"
-  /\ cliTarget = "none"
   /\ authThrowSeen = FALSE
   /\ removeSeen = FALSE
   /\ preWritePoison = FALSE
@@ -246,39 +233,15 @@ LockRelease ==
     /\ UNCHANGED storeVars
     /\ UNCHANGED violationVars
 
-\* ---------------------------------------------------------------- CLI / Setup dataDir split-brain (ACC-2)
+\* ---------------------------------------------------------------- Ordinary allowlist writes
 
-\* CLI add-sender / remove-sender runs when config.yaml configures custom data_dir.
-CliMutateAllowlist ==
+\* addSender, removeSender or bindDesktopTelegramAccess writes allowed-senders.json.
+MutateAllowlist ==
   /\ LockPlaneIdle
   /\ turnState = "idle"
   /\ ~diskFence /\ ~memFence
-  /\ cliTarget /= "configDir"
-  /\ dataDirFile \in {"allowed", "empty_pairing"}
-  /\ IF CliAllowlistUsesConfigDataDir THEN
-       /\ cliTarget' = "dataDir"
-       /\ dataDirFile' = IF dataDirFile = "allowed" THEN "empty_pairing" ELSE "allowed"
-     ELSE
-       \* Writes to hardcoded CONFIG_DIR; runtime's dataDir is left stale!
-       /\ cliTarget' = "configDir"
-       /\ UNCHANGED dataDirFile
-  /\ UNCHANGED <<lockOwner, proc, envPolicy, diskFence, memFence, extRecovered, turnState, authThrowSeen, removeSeen>>
-  /\ UNCHANGED violationVars
-
-\* setup.ts runOperatorCaptureStep persists operator when config.yaml has custom data_dir.
-SetupCaptureAllowlist ==
-  /\ LockPlaneIdle
-  /\ turnState = "idle"
-  /\ ~diskFence /\ ~memFence
-  /\ cliTarget /= "configDir"
-  /\ dataDirFile \in {"absent", "empty_pairing", "allowed"}
-  /\ IF SetupCaptureUsesConfigDataDir THEN
-       /\ cliTarget' = "dataDir"
-       /\ dataDirFile' = "allowed"
-     ELSE
-       \* Persists to hardcoded CONFIG_DIR instead of config.dataDir.
-       /\ cliTarget' = "configDir"
-       /\ UNCHANGED dataDirFile
+  /\ dataDirFile \in {"absent", "allowed", "empty_pairing"}
+  /\ dataDirFile' = IF dataDirFile = "allowed" THEN "empty_pairing" ELSE "allowed"
   /\ UNCHANGED <<lockOwner, proc, envPolicy, diskFence, memFence, extRecovered, turnState, authThrowSeen, removeSeen>>
   /\ UNCHANGED violationVars
 
@@ -298,7 +261,7 @@ PublishFencePreWriteFail ==
        /\ preWritePoison' = TRUE
   /\ UNCHANGED <<
        lockOwner, proc, envPolicy, dataDirFile, diskFence, extRecovered,
-       turnState, cliTarget, authThrowSeen, removeSeen,
+       turnState, authThrowSeen, removeSeen,
        staleFenceLockout, recoveryBlocked, revokedTurnExecuted,
        revokedReplyDelivered, envOperatorLockedOut, removeThrewOnMissingAddedAt,
        authFailOpen, fenceBypassedByEnv
@@ -311,7 +274,7 @@ PublishFenceCommitFail ==
   /\ diskFence' = TRUE
   /\ memFence' = TRUE
   /\ extRecovered' = FALSE
-  /\ UNCHANGED <<lockOwner, proc, envPolicy, dataDirFile, turnState, cliTarget, authThrowSeen, removeSeen>>
+  /\ UNCHANGED <<lockOwner, proc, envPolicy, dataDirFile, turnState, authThrowSeen, removeSeen>>
   /\ UNCHANGED violationVars
 
 \* An external process recovers the pending fence, removing .telegram-access-reset and writing valid state.
@@ -321,7 +284,7 @@ ExternalProcessRecovers ==
   /\ diskFence' = FALSE
   /\ dataDirFile' = "allowed"
   /\ extRecovered' = TRUE
-  /\ UNCHANGED <<lockOwner, proc, envPolicy, memFence, turnState, cliTarget, authThrowSeen, removeSeen>>
+  /\ UNCHANGED <<lockOwner, proc, envPolicy, memFence, turnState, authThrowSeen, removeSeen>>
   /\ UNCHANGED violationVars
 
 \* Long-running bot process evaluates accessFenceActive after an external process recovered disk state.
@@ -337,7 +300,7 @@ ReadAllowlistAfterExternalRecovery ==
        /\ UNCHANGED <<memFence, extRecovered>>
   /\ UNCHANGED <<
        lockOwner, proc, envPolicy, dataDirFile, diskFence, turnState,
-       cliTarget, authThrowSeen, removeSeen,
+       authThrowSeen, removeSeen,
        preWritePoison, recoveryBlocked, revokedTurnExecuted,
        revokedReplyDelivered, envOperatorLockedOut, removeThrewOnMissingAddedAt,
        authFailOpen, fenceBypassedByEnv
@@ -350,11 +313,11 @@ CorruptAllowlistFile ==
   /\ ~diskFence /\ ~memFence
   /\ dataDirFile = "allowed"
   /\ dataDirFile' = "corrupt"
-  /\ UNCHANGED <<lockOwner, proc, envPolicy, diskFence, memFence, extRecovered, turnState, cliTarget, authThrowSeen, removeSeen>>
+  /\ UNCHANGED <<lockOwner, proc, envPolicy, diskFence, memFence, extRecovered, turnState, authThrowSeen, removeSeen>>
   /\ UNCHANGED violationVars
 
 \* Desktop resetDesktopAllowedSenders / bindDesktopTelegramAccess on a corrupt allowlist,
-\* OR CLI addSender on a fenced directory.
+\* OR addSender on a fenced directory.
 AttemptRecoveryOrReset ==
   /\ LockPlaneIdle
   /\ turnState = "idle"
@@ -369,7 +332,7 @@ AttemptRecoveryOrReset ==
        /\ recoveryBlocked' = TRUE
        /\ UNCHANGED <<dataDirFile, diskFence, memFence, extRecovered>>
   /\ UNCHANGED <<
-       lockOwner, proc, envPolicy, turnState, cliTarget, authThrowSeen, removeSeen,
+       lockOwner, proc, envPolicy, turnState, authThrowSeen, removeSeen,
        preWritePoison, staleFenceLockout, revokedTurnExecuted,
        revokedReplyDelivered, envOperatorLockedOut, removeThrewOnMissingAddedAt,
        authFailOpen, fenceBypassedByEnv
@@ -398,7 +361,7 @@ BufferChatMessage ==
   /\ turnState = "idle"
   /\ SenderAllowed
   /\ turnState' = "buffered"
-  /\ UNCHANGED <<lockOwner, proc, envPolicy, dataDirFile, diskFence, memFence, extRecovered, cliTarget, authThrowSeen, removeSeen>>
+  /\ UNCHANGED <<lockOwner, proc, envPolicy, dataDirFile, diskFence, memFence, extRecovered, authThrowSeen, removeSeen>>
   /\ UNCHANGED violationVars
 
 \* Operator revokes the sender in dataDir while a message is buffered or a turn is running.
@@ -407,7 +370,7 @@ RevokeSenderInDataDir ==
   /\ dataDirFile = "allowed"
   /\ turnState \in {"buffered", "running"}
   /\ dataDirFile' = "empty_pairing"
-  /\ UNCHANGED <<lockOwner, proc, envPolicy, diskFence, memFence, extRecovered, turnState, cliTarget, authThrowSeen, removeSeen>>
+  /\ UNCHANGED <<lockOwner, proc, envPolicy, diskFence, memFence, extRecovered, turnState, authThrowSeen, removeSeen>>
   /\ UNCHANGED violationVars
 
 \* 1.5s coalesce timer fires -> flushBufferedChat -> runTurn -> engine.chat.
@@ -425,7 +388,7 @@ FlushBufferedChat ==
        /\ revokedTurnExecuted' = TRUE
   /\ UNCHANGED <<
        lockOwner, proc, envPolicy, dataDirFile, diskFence, memFence,
-       extRecovered, cliTarget, authThrowSeen, removeSeen,
+       extRecovered, authThrowSeen, removeSeen,
        preWritePoison, staleFenceLockout, recoveryBlocked,
        revokedReplyDelivered, envOperatorLockedOut, removeThrewOnMissingAddedAt,
        authFailOpen, fenceBypassedByEnv
@@ -440,7 +403,7 @@ DeliverInFlightTurn ==
        (revokedReplyDelivered \/ (~SenderAllowed /\ ~InFlightTurnRechecksBeforeReply))
   /\ UNCHANGED <<
        lockOwner, proc, envPolicy, dataDirFile, diskFence, memFence,
-       extRecovered, cliTarget, authThrowSeen, removeSeen,
+       extRecovered, authThrowSeen, removeSeen,
        preWritePoison, staleFenceLockout, recoveryBlocked, revokedTurnExecuted,
        envOperatorLockedOut, removeThrewOnMissingAddedAt,
        authFailOpen, fenceBypassedByEnv
@@ -456,11 +419,11 @@ InstallLegacyFileWithoutAddedAt ==
   /\ envPolicy = "none"
   /\ dataDirFile = "allowed"
   /\ dataDirFile' = "no_added_at"
-  /\ UNCHANGED <<lockOwner, proc, envPolicy, diskFence, memFence, extRecovered, turnState, cliTarget, authThrowSeen, removeSeen>>
+  /\ UNCHANGED <<lockOwner, proc, envPolicy, diskFence, memFence, extRecovered, turnState, authThrowSeen, removeSeen>>
   /\ UNCHANGED violationVars
 
 \* removeSender runs when allowed-senders.json does not exist while CYCLING_COACH_OPERATOR_ID is set.
-CliRemoveSenderWhenNoFile ==
+RemoveSenderWhenNoFile ==
   /\ LockPlaneIdle
   /\ turnState = "idle"
   /\ ~diskFence /\ ~memFence
@@ -475,14 +438,14 @@ CliRemoveSenderWhenNoFile ==
        /\ envOperatorLockedOut' = TRUE
   /\ UNCHANGED <<
        lockOwner, proc, envPolicy, diskFence, memFence, extRecovered,
-       turnState, cliTarget, authThrowSeen,
+       turnState, authThrowSeen,
        preWritePoison, staleFenceLockout, recoveryBlocked, revokedTurnExecuted,
        revokedReplyDelivered, removeThrewOnMissingAddedAt,
        authFailOpen, fenceBypassedByEnv
      >>
 
 \* removeSender runs on a schema-valid file omitting optional `addedAt`.
-CliRemoveSenderWithoutAddedAt ==
+RemoveSenderWithoutAddedAt ==
   /\ LockPlaneIdle
   /\ turnState = "idle"
   /\ ~diskFence /\ ~memFence
@@ -497,7 +460,7 @@ CliRemoveSenderWithoutAddedAt ==
        /\ UNCHANGED dataDirFile
   /\ UNCHANGED <<
        lockOwner, proc, envPolicy, diskFence, memFence, extRecovered,
-       turnState, cliTarget, authThrowSeen,
+       turnState, authThrowSeen,
        preWritePoison, staleFenceLockout, recoveryBlocked, revokedTurnExecuted,
        revokedReplyDelivered, envOperatorLockedOut,
        authFailOpen, fenceBypassedByEnv
@@ -511,14 +474,13 @@ AuthMiddlewareLoadThrows ==
   /\ turnState = "idle"
   /\ envPolicy = "none"
   /\ ~diskFence /\ ~memFence
-  /\ cliTarget = "none"
   /\ ~removeSeen
   /\ ~authThrowSeen
   /\ authThrowSeen' = TRUE
   /\ authFailOpen' = IF AuthMiddlewareCatchesAndFailsClosed THEN FALSE ELSE TRUE
   /\ UNCHANGED <<
        lockOwner, proc, envPolicy, dataDirFile, diskFence, memFence,
-       extRecovered, turnState, cliTarget, removeSeen,
+       extRecovered, turnState, removeSeen,
        preWritePoison, staleFenceLockout, recoveryBlocked, revokedTurnExecuted,
        revokedReplyDelivered, envOperatorLockedOut, removeThrewOnMissingAddedAt,
        fenceBypassedByEnv
@@ -532,8 +494,7 @@ Next ==
   \/ LockUnlinkStale
   \/ LockRetryLink
   \/ LockRelease
-  \/ CliMutateAllowlist
-  \/ SetupCaptureAllowlist
+  \/ MutateAllowlist
   \/ PublishFencePreWriteFail
   \/ PublishFenceCommitFail
   \/ ExternalProcessRecovers
@@ -546,8 +507,8 @@ Next ==
   \/ FlushBufferedChat
   \/ DeliverInFlightTurn
   \/ InstallLegacyFileWithoutAddedAt
-  \/ CliRemoveSenderWhenNoFile
-  \/ CliRemoveSenderWithoutAddedAt
+  \/ RemoveSenderWhenNoFile
+  \/ RemoveSenderWithoutAddedAt
   \/ AuthMiddlewareLoadThrows
 
 Spec == Init /\ [][Next]_vars
@@ -558,12 +519,6 @@ Spec == Init /\ [][Next]_vars
 \* Two concurrent processes must never enter withAllowedSendersLock's critical section simultaneously.
 LockfileGuaranteesMutualExclusion ==
   ~(proc["p1"] = "cs" /\ proc["p2"] = "cs")
-
-\* Rule 2 (Finding ACC-2, CRITICAL):
-\* CLI add-sender/remove-sender/list-senders and setup operator capture must target config.dataDir,
-\* never writing to hardcoded CONFIG_DIR while the runtime bot reads config.dataDir.
-CliAndRuntimeShareAllowlistDir ==
-  cliTarget /= "configDir"
 
 \* Rule 3 (Finding ACC-3, HIGH):
 \* Failing before .telegram-access-reset is durably written never poisons uncertainAccessFences,
@@ -603,9 +558,6 @@ AccessFenceBeatsEnvOpenPolicy ==
 
 WitnessLockContentionReclaim ==
   ~(proc["p1"] = "retry" \/ proc["p2"] = "retry")
-
-WitnessCliOrSetupMutates ==
-  ~(cliTarget /= "none")
 
 WitnessFenceExercised ==
   ~(diskFence /\ memFence)
