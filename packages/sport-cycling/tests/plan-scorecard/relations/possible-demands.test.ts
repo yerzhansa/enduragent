@@ -60,6 +60,7 @@ const chosen = (...weekdays: Weekday[]): AthleteCard["rideDays"] => ({ kind: "ch
 const toHard = [[groupRide(TUESDAY, 60, "easy")], [groupRide(TUESDAY, 60, "hard")]] as const;
 const toLonger = [[groupRide(TUESDAY, 30, "easy")], [groupRide(TUESDAY, 90, "easy")]] as const;
 const easyTuesday = groupRide(TUESDAY, 60, "easy");
+const easyThursday = groupRide(THURSDAY, 60, "easy");
 const hardTuesday = groupRide(TUESDAY, 60, "hard");
 const toThursday = [[groupRide(TUESDAY, 60, "easy")], [groupRide(THURSDAY, 60, "easy")]] as const;
 const eventOn = (date: string) => ({ goal: { kind: "event", date } }) as const;
@@ -77,6 +78,11 @@ const everyDayUpTo = (minutes: number): AthleteRule => ({
 });
 const blocked = (weekday: Weekday): AthleteRule => ({ kind: "weekday-blocked", weekday });
 const shortGroupRide = (weekday: Weekday) => groupRide(weekday, 30, "easy");
+const tenMinutes = (weekday: Weekday): AthleteRule => ({
+  kind: "weekday-minutes",
+  weekday,
+  minutes: 10,
+});
 const testFirst = [{ testFirst: false }, { testFirst: true }] as const;
 const startOn = (today: string, before: string, after: string) =>
   [
@@ -200,6 +206,15 @@ const CASES: readonly (readonly [string, PairRule, Answers, Answers])[] = [
     both({ weeklyMinutesLimit: 68, rules: [hardTuesday] }, ...oneMoreHard),
   ],
   [
+    "a second hard session: five group rides take every ride of the week",
+    moreHardSessionsAreUsed,
+    both(
+      { rideDays: flexible, rules: ([1, 2, 4, 5, 6] as const).map(shortGroupRide) },
+      ...oneMoreHard,
+    ),
+    both({ rideDays: flexible, rules: ([1, 2, 4] as const).map(shortGroupRide) }, ...oneMoreHard),
+  ],
+  [
     "a fitness test: no day can hold it",
     fitnessTestIsPlanned,
     both({ longestRideMinutes: 59 }, ...testFirst),
@@ -245,6 +260,18 @@ const CASES: readonly (readonly [string, PairRule, Answers, Answers])[] = [
     both({ rules: WORKING_DAYS.slice(1).map(shortGroupRide) }, ...hoursFrom(150)),
   ],
   [
+    "more hours: the five longest days already hold almost all of the new time",
+    moreHoursGiveMoreRiding,
+    both(
+      { rideDays: flexible, rules: WORKING_DAYS.slice(0, 3).map(tenMinutes) },
+      ...hoursFrom(700),
+    ),
+    both(
+      { rideDays: flexible, rules: WORKING_DAYS.slice(0, 2).map(tenMinutes) },
+      ...hoursFrom(700),
+    ),
+  ],
+  [
     "one more ride day: the athlete already has five",
     moreRideDaysGiveMoreRiding,
     both({ weeklyMinutesLimit: 1000 }, ...oneMoreDay([1, 2, 3, 4, 5], 6)),
@@ -286,6 +313,24 @@ const CASES: readonly (readonly [string, PairRule, Answers, Answers])[] = [
     both({ rules: [groupRide(TUESDAY, 60, "easy")], weeklyMinutesLimit: 122 }, ...longestFrom(60)),
     both({ rules: [groupRide(TUESDAY, 60, "easy")], weeklyMinutesLimit: 126 }, ...longestFrom(60)),
   ],
+  [
+    "a longer long ride: two group rides leave no time for it",
+    longerLongestRideIsUsed,
+    both({ rules: [easyTuesday, easyThursday], weeklyMinutesLimit: 170 }, ...longestFrom(60)),
+    both({ rules: [easyTuesday, easyThursday], weeklyMinutesLimit: 190 }, ...longestFrom(60)),
+  ],
+  [
+    "a longer long ride: the group ride already takes all weekly hours",
+    longerLongestRideIsUsed,
+    both(
+      { rules: [groupRide(TUESDAY, 300, "easy")], weeklyMinutesLimit: 120 },
+      ...longestFrom(120),
+    ),
+    both(
+      { rules: [groupRide(TUESDAY, 300, "easy")], weeklyMinutesLimit: 126 },
+      ...longestFrom(120),
+    ),
+  ],
 ];
 
 describe("a reaction that no plan could show", () => {
@@ -295,6 +340,14 @@ describe("a reaction that no plan could show", () => {
 
   it.each(CASES)("is asked for as soon as one plan could: %s", (_name, rule, _none, possible) => {
     expect(judge(rule, SOUND_PLAN, SOUND_PLAN, possible).result).toBe("fail");
+  });
+});
+
+describe("a plan that loses weeks", () => {
+  it("does not excuse itself, because both answers are measured on the same weeks", () => {
+    const halfAsLong = { ...SOUND_PLAN, weeks: SOUND_PLAN.weeks.slice(0, 2) };
+    const moreHours = both({}, ...hoursFrom(360));
+    expect(judge(moreHoursGiveMoreRiding, SOUND_PLAN, halfAsLong, moreHours).result).toBe("fail");
   });
 });
 
