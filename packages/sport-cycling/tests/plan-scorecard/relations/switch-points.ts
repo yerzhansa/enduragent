@@ -85,7 +85,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
   {
     id: "the-step-is-a-large-part-of-the-answer",
     inputs: Object.keys(INPUT_SWEEPS).filter((input) => INPUT_SWEEPS[input].hasAmounts),
-    place: "Up from 1 and 1.5 hours, from 5, 10 and 15 minutes, and from 1 and 2 ride days.",
+    place: "Up from 1 and 1.5 hours, from 5, 10 and 15 minutes, and from 1, 2 and 3 ride days.",
     reason:
       "The step itself is a quarter of the new answer or more, so a plan that follows it changes as much.",
     explains: isALargePart,
@@ -158,7 +158,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
   {
     id: "one-more-ride-day",
     inputs: ["week[fixed].usableWeekdays"],
-    place: "3 to 4 ride days and 4 to 5 ride days.",
+    place: "4 to 5 ride days.",
     reason:
       "The planner fills every ride day up to five, and splits the same hours over one more ride.",
     explains: (step) =>

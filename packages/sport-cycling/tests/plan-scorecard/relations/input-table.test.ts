@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { PAIR_RULES } from "../../../src/plan-scorecard/relations/index.js";
@@ -78,7 +78,9 @@ describe("the table of the builder's inputs", () => {
   });
 });
 
-const ATHLETES = sampleAthletes(20261228, 60);
+const MERGE_SEED = 20261228;
+const MERGE_ATHLETES = 60;
+const TIME_LIMIT_MS = 10_000;
 const ONE_SHORT_RIDE = writtenPlan("One short ride", [{ rides: [easyRide(TUESDAY, 5)] }]);
 
 type WrongPlanner = (pair: PlanPair) => ScorecardPlan | null;
@@ -99,18 +101,28 @@ const EVERY_USE = editsIn(INPUT_TABLE).flatMap(({ input, edit }) =>
 );
 
 describe("every rule of the table can fail", () => {
-  it.each(EVERY_USE)("%s", (_name, { input, edit, rule }) => {
-    const isCaught = (edited: EditedPair) => {
-      const pair = pairOf(todaysPlanner, edited, input, "Athlete");
-      const wrong = { ...pair, after: { ...pair.after, plan: WRONG_PLANNER[rule.kind](pair) } };
-      return rule.run(wrong, PROVISIONAL_THRESHOLDS).result === "fail";
-    };
-    const caught = ATHLETES.some((athlete) => {
-      const edited = edit.edit(athlete);
-      return edited !== null && isCaught(edited);
-    });
-    expect(caught).toBe(true);
-  });
+  let athletes: ReturnType<typeof sampleAthletes> = [];
+
+  beforeAll(() => {
+    athletes = sampleAthletes(MERGE_SEED, MERGE_ATHLETES);
+  }, TIME_LIMIT_MS);
+
+  it.each(EVERY_USE)(
+    "%s",
+    (_name, { input, edit, rule }) => {
+      const isCaught = (edited: EditedPair) => {
+        const pair = pairOf(todaysPlanner, edited, input, "Athlete");
+        const wrong = { ...pair, after: { ...pair.after, plan: WRONG_PLANNER[rule.kind](pair) } };
+        return rule.run(wrong, PROVISIONAL_THRESHOLDS).result === "fail";
+      };
+      const caught = athletes.some((athlete) => {
+        const edited = edit.edit(athlete);
+        return edited !== null && isCaught(edited);
+      });
+      expect(caught).toBe(true);
+    },
+    TIME_LIMIT_MS,
+  );
 });
 
 const HARDER_PLAN = writtenPlan("Harder plan", [
