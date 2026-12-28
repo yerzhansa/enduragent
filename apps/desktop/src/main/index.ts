@@ -175,14 +175,12 @@ import { createDesktopUpdateVersionFloor } from "./update-version-floor.js";
 import { createDesktopHeartbeat, type DesktopRelease } from "./desktop-heartbeat.js";
 import { createDesktopUsage } from "./desktop-usage.js";
 import { followDesktopUsage, type DesktopUsageFollow } from "./desktop-usage-follow.js";
+import { LEGACY_TELEGRAM_DIRECTORY_NAME } from "./legacy-telegram-files.js";
 import {
   createTelegramControlCoordinator,
   type TelegramDaemonBinding,
 } from "./telegram-control.js";
-import {
-  createTelegramCredentialVault,
-  TELEGRAM_CREDENTIAL_DIRECTORY_NAME,
-} from "./telegram-credential-vault.js";
+import { createTelegramCredentialVault } from "./telegram-credential-vault.js";
 import { createTelegramDaemonBinding } from "./telegram-daemon-binding.js";
 import { installDesktopTelegramIpc } from "./telegram-ipc.js";
 import { createTelegramSecureStorageDiagnostics } from "./telegram-secure-storage-diagnostics.js";
@@ -498,10 +496,7 @@ async function runDesktop(): Promise<void> {
     const intervalsStorePath = join(selectedAthleteHome, "store", "store.db");
     requireDesktopDaemonHome(selectedAthleteHome, resolution.athleteHome);
     const credentialRoot = join(app.getPath("userData"), CREDENTIAL_DIRECTORY_NAME);
-    const telegramCredentialRoot = join(
-      app.getPath("userData"),
-      TELEGRAM_CREDENTIAL_DIRECTORY_NAME,
-    );
+    const telegramCredentialRoot = join(app.getPath("userData"), LEGACY_TELEGRAM_DIRECTORY_NAME);
     const serializeCredentialMutation = createCredentialMutationLock();
     const serializeCredentialEnvelopeMutation = createCredentialEnvelopeMutationLock();
     const acceptanceCredentialBackend = acceptanceCredentialBackendForApp({

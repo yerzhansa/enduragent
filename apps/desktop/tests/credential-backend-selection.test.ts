@@ -44,11 +44,11 @@ import {
   type KeychainBindingResponse,
   type KeychainBindingTransport,
 } from "../src/main/keychain-binding.js";
+import { createTelegramCredentialVault } from "../src/main/telegram-credential-vault.js";
 import {
-  TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
-  TELEGRAM_PROFILE_FILE_NAME,
-  createTelegramCredentialVault,
-} from "../src/main/telegram-credential-vault.js";
+  LEGACY_TELEGRAM_DIRECTORY_MODE,
+  LEGACY_TELEGRAM_PROFILE_FILE_NAME,
+} from "../src/main/legacy-telegram-files.js";
 
 const fixtureRoots: string[] = [];
 const posixIt = it.skipIf(process.platform === "win32");
@@ -321,7 +321,7 @@ describe("backend selection", () => {
   posixIt("refuses startup key retirement when vault contents change during census", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const readEnvelopeDirectory = vi.fn(async (root: string) => {
       if (root === roots.credentialRoot) {
         await writeFile(join(root, "anthropic.bin"), Buffer.alloc(64), {
@@ -353,7 +353,7 @@ describe("backend selection", () => {
   posixIt("refuses retirement when a transient is replaced under the same name", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const transientName = ".anthropic.bin.write-1.tmp";
     const transientPath = join(roots.credentialRoot, transientName);
     await writeFile(transientPath, Buffer.alloc(64), { mode: CREDENTIAL_FILE_MODE });
@@ -384,7 +384,7 @@ describe("backend selection", () => {
   posixIt("retires an orphan key when both bound roots are stably empty", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
       ok: true,
       op: "delete-key",
@@ -464,7 +464,9 @@ describe("backend selection", () => {
     await seedCredential(roots.credentialRoot, "anthropic", "sk-anthropic", legacy);
     await seedProfile(roots, "synthetic-token", legacy);
     const credentialBefore = await readFile(join(roots.credentialRoot, "anthropic.bin"));
-    const telegramBefore = await readFile(join(roots.telegramRoot, TELEGRAM_PROFILE_FILE_NAME));
+    const telegramBefore = await readFile(
+      join(roots.telegramRoot, LEGACY_TELEGRAM_PROFILE_FILE_NAME),
+    );
     const decryptString = vi.spyOn(legacy, "decryptString");
     const transport = transportOf(PROBE_OK, readKey(key));
     const options = {
@@ -481,9 +483,9 @@ describe("backend selection", () => {
     await expect(readFile(join(roots.credentialRoot, "anthropic.bin"))).resolves.toEqual(
       credentialBefore,
     );
-    await expect(readFile(join(roots.telegramRoot, TELEGRAM_PROFILE_FILE_NAME))).resolves.toEqual(
-      telegramBefore,
-    );
+    await expect(
+      readFile(join(roots.telegramRoot, LEGACY_TELEGRAM_PROFILE_FILE_NAME)),
+    ).resolves.toEqual(telegramBefore);
     await expect(credentialVault(roots, selected.encryption).credentialStatuses()).resolves.toEqual(
       expect.arrayContaining([{ slot: "anthropic", state: "re-prompt", runtimeState: null }]),
     );

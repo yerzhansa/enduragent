@@ -39,16 +39,16 @@ import {
   type KeychainBindingRequest,
   type KeychainBindingResponse,
 } from "../src/main/keychain-binding.js";
-import {
-  createTelegramCredentialVault,
-  TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
-  TELEGRAM_CREDENTIAL_FILE_MODE,
-} from "../src/main/telegram-credential-vault.js";
+import { createTelegramCredentialVault } from "../src/main/telegram-credential-vault.js";
 import {
   createDesktopTelegramPowerLifecycle,
-  TELEGRAM_POWER_STATE_FILE_NAME,
   type TelegramPowerMonitorPort,
 } from "../src/main/telegram-power.js";
+import {
+  LEGACY_TELEGRAM_DIRECTORY_MODE,
+  LEGACY_TELEGRAM_FILE_MODE,
+  LEGACY_TELEGRAM_POWER_STATE_FILE_NAME,
+} from "../src/main/legacy-telegram-files.js";
 
 let fixtureRoot = "";
 let credentialRoot = "";
@@ -154,7 +154,7 @@ beforeAll(async () => {
   credentialRoot = join(fixtureRoot, "credentials-v1");
   telegramRoot = join(fixtureRoot, "telegram-channel-v1");
   await mkdir(credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-  await mkdir(telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+  await mkdir(telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
 });
 
 afterAll(async () => {
@@ -433,7 +433,7 @@ describe("desktop credential encryption startup", () => {
     const retryTelegramRoot = join(retryRoot, "telegram-channel-v1");
     const redirectedRoot = join(retryRoot, "redirected-credentials");
     await mkdir(retryCredentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(retryTelegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(retryTelegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     await mkdir(redirectedRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
     const transport = transportOf(
       PROBE_OK,
@@ -1169,7 +1169,9 @@ describe("desktop credential encryption startup", () => {
       await expect(secondWarning).resolves.toEqual({ state: "clear" });
       expect(prepared.encryption.isEncryptionAvailable()).toBe(true);
       expect(
-        JSON.parse(await readFile(join(raceTelegramRoot, TELEGRAM_POWER_STATE_FILE_NAME), "utf8")),
+        JSON.parse(
+          await readFile(join(raceTelegramRoot, LEGACY_TELEGRAM_POWER_STATE_FILE_NAME), "utf8"),
+        ),
       ).toMatchObject({
         athleteHome,
         lastSuccessfulPollAt: "2026-08-01T00:00:00.000Z",
@@ -1244,7 +1246,7 @@ describe("desktop credential encryption startup", () => {
       const raceTelegramRoot = join(raceRoot, "telegram-channel-v1");
       const athleteHome = AthleteHomeIdentitySchema.parse(join(raceRoot, "athlete"));
       await mkdir(raceCredentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-      await mkdir(raceTelegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+      await mkdir(raceTelegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
       await writeFile(
         join(raceCredentialRoot, "anthropic.bin"),
         sealCredentialEnvelope(KEY, "synthetic-anthropic-key"),
@@ -1300,7 +1302,7 @@ describe("desktop credential encryption startup", () => {
       expect(prepared.encryption.isEncryptionAvailable()).toBe(true);
 
       await writeFile(join(raceTelegramRoot, ".profile.bin.orphan.tmp"), "stale", {
-        mode: TELEGRAM_CREDENTIAL_FILE_MODE,
+        mode: LEGACY_TELEGRAM_FILE_MODE,
       });
       const telegramVault = createTelegramCredentialVault({
         root: raceTelegramRoot,

@@ -17,7 +17,7 @@ import {
   type CredentialEnvelopeVault,
 } from "./credential-envelope-inspection.js";
 import { CREDENTIAL_DIRECTORY_MODE } from "./credential-vault.js";
-import { TELEGRAM_CREDENTIAL_DIRECTORY_MODE } from "./telegram-credential-vault.js";
+import { LEGACY_TELEGRAM_DIRECTORY_MODE } from "./legacy-telegram-files.js";
 
 interface CredentialRootIdentity {
   readonly dev: number | bigint;
@@ -124,7 +124,10 @@ function sameContents(first: CredentialRootContents, second: CredentialRootConte
     first.mtimeNs === second.mtimeNs &&
     first.ctimeNs === second.ctimeNs &&
     first.entries.length === second.entries.length &&
-    first.entries.every((entry, index) => sameEntry(entry, second.entries[index]!))
+    first.entries.every((entry, index) => {
+      const other = second.entries[index];
+      return other !== undefined && sameEntry(entry, other);
+    })
   );
 }
 
@@ -222,7 +225,7 @@ export async function bindCredentialEnvelopeRoots(
   );
   const telegram = await bindCredentialRoot(
     roots.telegramRoot,
-    TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
+    LEGACY_TELEGRAM_DIRECTORY_MODE,
     platform,
   );
   return { platform, credentials, telegram };
@@ -249,7 +252,8 @@ export async function assertCredentialEnvelopeRootIdentityStable(
     throw new TypeError("missing credential root appeared");
   }
   if (platform === "win32") {
-    assertWindowsPrivateDirectoryStable(binding.windowsDirectory!);
+    if (binding.windowsDirectory === undefined) throw new TypeError("credential root is not bound");
+    assertWindowsPrivateDirectoryStable(binding.windowsDirectory);
   } else {
     const metadata = await lstat(binding.root);
     assertPosixCredentialRoot(metadata, binding.expectedMode);

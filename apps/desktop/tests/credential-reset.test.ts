@@ -7,11 +7,11 @@ import { credentialEnvelopeTargets } from "../src/main/credential-envelope-inven
 import { resetEncryptedCredentialStorage } from "../src/main/credential-reset.js";
 import { CREDENTIAL_DIRECTORY_MODE, CREDENTIAL_FILE_MODE } from "../src/main/credential-vault.js";
 import {
-  TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
-  TELEGRAM_CREDENTIAL_FILE_MODE,
-  TELEGRAM_DESIRED_STATE_FILE_NAME,
-  TELEGRAM_PROFILE_FILE_NAME,
-} from "../src/main/telegram-credential-vault.js";
+  LEGACY_TELEGRAM_DESIRED_STATE_FILE_NAME,
+  LEGACY_TELEGRAM_DIRECTORY_MODE,
+  LEGACY_TELEGRAM_FILE_MODE,
+  LEGACY_TELEGRAM_PROFILE_FILE_NAME,
+} from "../src/main/legacy-telegram-files.js";
 
 const roots: string[] = [];
 
@@ -21,7 +21,7 @@ async function fixture() {
   const credentialRoot = join(root, "credentials-v1");
   const telegramRoot = join(root, "telegram-channel-v1");
   await mkdir(credentialRoot, { recursive: true, mode: CREDENTIAL_DIRECTORY_MODE });
-  await mkdir(telegramRoot, { recursive: true, mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+  await mkdir(telegramRoot, { recursive: true, mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
   return { credentialRoot, telegramRoot };
 }
 
@@ -51,19 +51,19 @@ describe("encrypted credential reset", () => {
     for (const target of credentialEnvelopeTargets(storage)) {
       await writeFile(join(target.root, target.fileName), Buffer.from("synthetic-envelope"));
     }
-    const desiredState = join(storage.telegramRoot, TELEGRAM_DESIRED_STATE_FILE_NAME);
+    const desiredState = join(storage.telegramRoot, LEGACY_TELEGRAM_DESIRED_STATE_FILE_NAME);
     const desiredStateTemporary = join(
       storage.telegramRoot,
-      `.${TELEGRAM_DESIRED_STATE_FILE_NAME}.reset-3.tmp`,
+      `.${LEGACY_TELEGRAM_DESIRED_STATE_FILE_NAME}.reset-3.tmp`,
     );
     const credentialTemporary = join(storage.credentialRoot, ".anthropic.bin.reset-1.tmp");
     const telegramTombstone = join(
       storage.telegramRoot,
-      `.${TELEGRAM_PROFILE_FILE_NAME}.reset-2.deleted`,
+      `.${LEGACY_TELEGRAM_PROFILE_FILE_NAME}.reset-2.deleted`,
     );
-    await writeFile(desiredState, "desired-state", { mode: TELEGRAM_CREDENTIAL_FILE_MODE });
+    await writeFile(desiredState, "desired-state", { mode: LEGACY_TELEGRAM_FILE_MODE });
     await writeFile(desiredStateTemporary, "desired-state-transient", {
-      mode: TELEGRAM_CREDENTIAL_FILE_MODE,
+      mode: LEGACY_TELEGRAM_FILE_MODE,
     });
     await writeFile(credentialTemporary, "credential-transient");
     await writeFile(telegramTombstone, "telegram-transient");
@@ -191,14 +191,14 @@ describe("encrypted credential reset", () => {
     const storage = await fixture();
     const credentialPath = join(storage.credentialRoot, "anthropic.bin");
     const externalRoot = join(storage.telegramRoot, "..", "external-telegram-vault");
-    const externalProfile = join(externalRoot, TELEGRAM_PROFILE_FILE_NAME);
+    const externalProfile = join(externalRoot, LEGACY_TELEGRAM_PROFILE_FILE_NAME);
     const externalUnrelated = join(externalRoot, "keep.txt");
     await writeFile(credentialPath, "credential-envelope", { mode: CREDENTIAL_FILE_MODE });
-    await mkdir(externalRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(externalRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     await writeFile(externalProfile, "telegram-envelope", {
-      mode: TELEGRAM_CREDENTIAL_FILE_MODE,
+      mode: LEGACY_TELEGRAM_FILE_MODE,
     });
-    await writeFile(externalUnrelated, "keep", { mode: TELEGRAM_CREDENTIAL_FILE_MODE });
+    await writeFile(externalUnrelated, "keep", { mode: LEGACY_TELEGRAM_FILE_MODE });
     await rm(storage.telegramRoot, { recursive: true });
     const capabilityReason = await createDirectoryLinkOrReturnWindowsCapabilityReason(
       externalRoot,

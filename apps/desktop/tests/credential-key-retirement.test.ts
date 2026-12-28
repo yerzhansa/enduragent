@@ -25,10 +25,8 @@ import {
   type KeychainBindingRequest,
   type KeychainBindingResponse,
 } from "../src/main/keychain-binding.js";
-import {
-  createTelegramCredentialVault,
-  TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
-} from "../src/main/telegram-credential-vault.js";
+import { createTelegramCredentialVault } from "../src/main/telegram-credential-vault.js";
+import { LEGACY_TELEGRAM_DIRECTORY_MODE } from "../src/main/legacy-telegram-files.js";
 
 const posixIt = it.skipIf(process.platform === "win32");
 const BOT = { id: 987654, username: "synthetic_bot" } as const;
@@ -147,7 +145,7 @@ describe("keychain key retirement call sites", () => {
 
   posixIt("keeps the key when credential tombstone cleanup is not durable", async () => {
     const roots = await fixture();
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const encryption = keychainPort(randomBytes(KEYCHAIN_KEY_BYTES));
     const transport = transportOf({ ok: true, op: "delete-key", deleted: true });
     const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
@@ -299,7 +297,7 @@ describe("keychain key retirement call sites", () => {
   posixIt("creates a zero proof only after syncing both existing vault roots", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const events: string[] = [];
     const inspector = createAutomaticKeyRetirementInspector(
       {
