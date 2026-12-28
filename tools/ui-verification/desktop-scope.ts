@@ -36,6 +36,45 @@ const nativePackageTestDirectories = [
 
 const nativePackageTestFiles = new Set(["packages/coach/tests/language-fixture.ts"]);
 
+const macDirectories = [
+  "apps/desktop/build/",
+  "apps/desktop/native/",
+  "apps/desktop/resources/",
+  "apps/desktop/scripts/",
+  "apps/desktop/smoke/",
+  "apps/desktop/src/main/",
+  "apps/desktop/src/self-test/",
+  "packages/core/src/secrets/",
+  "packages/core/tests/secrets/",
+];
+
+const macFiles = new Set([
+  ".github/workflows/ci.yml",
+  "apps/desktop/electron-builder.yml",
+  "apps/desktop/electron.telegram-acceptance.vite.config.ts",
+  "apps/desktop/electron.vite.config.ts",
+  "apps/desktop/package.json",
+  "pnpm-workspace.yaml",
+  "tools/ui-verification/desktop-scope.ts",
+]);
+
+const nonMacDirectories = ["apps/desktop/build/appx/", "apps/desktop/scripts/synthetic-athlete/"];
+
+const windowsOnlyScripts = new Set([
+  "apps/desktop/scripts/generate-windows-icons.mjs",
+  "apps/desktop/scripts/generate-windows-store-assets.d.mts",
+  "apps/desktop/scripts/generate-windows-store-assets.mjs",
+  "apps/desktop/scripts/make-test-signing-cert.ps1",
+  "apps/desktop/scripts/verify-windows-packaged-self-test.d.mts",
+  "apps/desktop/scripts/verify-windows-packaged-self-test.mjs",
+  "apps/desktop/scripts/windows-parity-scenarios.d.mts",
+  "apps/desktop/scripts/windows-parity-scenarios.mjs",
+  "apps/desktop/scripts/windows-store-package-plan.d.mts",
+  "apps/desktop/scripts/windows-store-package-plan.mjs",
+]);
+
+const RELEASE_PULL_REQUEST_HEAD = "changeset-release/main";
+
 const nonNativeRootFiles = new Set([
   ".gitignore",
   ".github/PULL_REQUEST_TEMPLATE.md",
@@ -82,6 +121,12 @@ export function requiresNative(path: string): boolean {
   return true;
 }
 
+export function requiresMac(path: string): boolean {
+  if (windowsOnlyScripts.has(path)) return false;
+  if (nonMacDirectories.some((directory) => path.startsWith(directory))) return false;
+  return macFiles.has(path) || macDirectories.some((directory) => path.startsWith(directory));
+}
+
 function isTwoParentMerge(repository: string): boolean {
   const line = execFileSync("git", ["rev-list", "--parents", "-n", "1", "HEAD"], {
     cwd: repository,
@@ -113,9 +158,18 @@ export function isEpicSubPullRequest(env: NodeJS.ProcessEnv = process.env): bool
   return baseRef.startsWith("epic/");
 }
 
+export function isReleasePullRequest(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.GITHUB_EVENT_NAME === "pull_request" && env.HEAD_REF === RELEASE_PULL_REQUEST_HEAD;
+}
+
 interface ScopeOptions {
   readonly pullRequestMergeRef?: boolean;
   readonly epicSubPullRequest?: boolean;
+}
+
+interface MacScopeOptions extends ScopeOptions {
+  readonly releasePullRequest?: boolean;
+  readonly push?: boolean;
 }
 
 function changedPaths(
@@ -156,6 +210,16 @@ export function detectNativeScope(
   return changedPaths(repository, base, options)?.some(requiresNative) ?? true;
 }
 
+export function detectMacScope(
+  repository: string,
+  base: string | undefined,
+  options?: MacScopeOptions,
+): boolean {
+  if (options?.releasePullRequest === true) return true;
+  if (options?.push === true || options?.epicSubPullRequest === true) return false;
+  return changedPaths(repository, base, options)?.some(requiresMac) ?? true;
+}
+
 export function detectTestScope(
   repository: string,
   base: string | undefined,
@@ -167,16 +231,24 @@ export function detectTestScope(
   return !paths.every((path) => path.startsWith("specs/"));
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const repository = resolve(import.meta.dirname, "../..");
-  const base = process.env.BASE_SHA;
+export function scopeOutput(repository: string, env: NodeJS.ProcessEnv = process.env): string {
+  const base = env.BASE_SHA;
   const options = {
-    pullRequestMergeRef: isPullRequestMergeRef(process.env),
-    epicSubPullRequest: isEpicSubPullRequest(process.env),
+    pullRequestMergeRef: isPullRequestMergeRef(env),
+    epicSubPullRequest: isEpicSubPullRequest(env),
   };
   const native = detectNativeScope(repository, base, options);
+  const mac = detectMacScope(repository, base, {
+    ...options,
+    releasePullRequest: isReleasePullRequest(env),
+    push: env.GITHUB_EVENT_NAME === "push",
+  });
   const tests = detectTestScope(repository, base, options);
-  const output = `native=${native}\ntests=${tests}\n`;
+  return `native=${native}\nmac=${mac}\ntests=${tests}\n`;
+}
+
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const output = scopeOutput(resolve(import.meta.dirname, "../.."));
   if (process.env.GITHUB_OUTPUT !== undefined) appendFileSync(process.env.GITHUB_OUTPUT, output);
   process.stdout.write(output);
 }
