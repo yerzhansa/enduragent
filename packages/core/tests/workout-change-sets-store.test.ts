@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -56,4 +56,12 @@ it("keeps the last save of the desktop chat after the store opens again", async 
 
   const reopened = await openDesktopStore(dataDir);
   expect([...reopened.records.values()]).toEqual([record(DESKTOP_CHAT_ID, 2)]);
+});
+
+it("does not open the desktop chat when its record has another file name", async () => {
+  const store = await openDesktopStore(dataDir);
+  await store.save(record(DESKTOP_CHAT_ID, 1));
+  const folder = join(dataDir, "workout-change-sets", DESKTOP_CHAT_ID);
+  await rename(join(folder, `${digest(DESKTOP_CHAT_ID)}.json`), join(folder, "other.json"));
+  await expect(openDesktopStore(dataDir)).rejects.toThrow("binding is invalid");
 });
