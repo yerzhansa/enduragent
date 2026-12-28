@@ -6,15 +6,10 @@ import { planStructureOf, type WeekStructure } from "../plan-structure.js";
 import { minutesOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, sum } from "./amounts.js";
+import { placesForHardRides } from "./hard-ride-places.js";
 import { keySessionsIn, plannedSessionsIn, trainingIn, type KeySession } from "./key-sessions.js";
 import { rideLoadOf, type RideLoad } from "./load-range.js";
-import {
-  longestFirst,
-  placesForHardRides,
-  roomInAWeek,
-  roomPerDayIn,
-  type RoomAndRides,
-} from "./room.js";
+import { longestFirst, roomInAWeek, roomPerDayIn, type RoomAndRides } from "./room.js";
 
 export interface WeekFacts extends WeekStructure, RoomAndRides {
   readonly load: number;
@@ -42,7 +37,7 @@ function readFacts(plan: ScorecardPlan, athlete: AthleteCard, thresholds: Thresh
   const weeks = structure.weeks.map((each): WeekFacts => {
     const { week, trainingMinutes } = each;
     const training = trainingIn(week, athlete);
-    const roomPerDay = roomPerDayIn(week, athlete);
+    const roomPerDay = roomPerDayIn(week, athlete, thresholds);
     const fullFrom = thresholds.quality.atHoursLimitFrom.value;
     return {
       ...each,
@@ -54,10 +49,7 @@ function readFacts(plan: ScorecardPlan, athlete: AthleteCard, thresholds: Thresh
       minutesOfUnclearRides: minutesOf(
         plannedSessionsIn(week, athlete).filter((session) => isUnclear(session, thresholds)),
       ),
-      isAtHoursLimit: reaches(
-        trainingMinutes * 100,
-        roomInAWeek(roomPerDay, athlete, thresholds) * fullFrom,
-      ),
+      isAtHoursLimit: reaches(trainingMinutes * 100, roomInAWeek(roomPerDay, athlete) * fullFrom),
       placesForHardRides: placesForHardRides(week, athlete, eventDate, thresholds),
     };
   });

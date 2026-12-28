@@ -1,11 +1,24 @@
 import type { AthleteCard } from "../athlete.js";
-import { datesOf, dateAfter, daysFrom, weekdayOf } from "../civil-date.js";
-import { blockedBy, groupRidesOn, hardBlockedBy, minutesLimitOn } from "../day-limits.js";
+import { datesOf, weekdayOf } from "../civil-date.js";
+import { blockedBy, groupRidesOn, minutesLimitOn } from "../day-limits.js";
 import type { PlanWeek } from "../plan.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { exceeds, sum } from "./amounts.js";
 
-type Days = Pick<PlanWeek, "start" | "end">;
+export type Days = Pick<PlanWeek, "start" | "end">;
+
+export interface DayRoom {
+  readonly date: string;
+  readonly minutes: number;
+  readonly isGroupRide: boolean;
+}
+
+export interface Room {
+  readonly groupRides: readonly DayRoom[];
+  readonly freeDays: readonly DayRoom[];
+  readonly mostPlannedRides: number;
+  readonly mostPlannedMinutes: number;
+}
 
 export interface RoomAndRides {
   readonly roomPerDay: readonly number[];
@@ -14,76 +27,64 @@ export interface RoomAndRides {
 
 export const longestFirst = (left: number, right: number): number => right - left;
 
-const hasGroupRide = (date: string, athlete: AthleteCard) =>
-  groupRidesOn(athlete, weekdayOf(date)).length > 0;
-
-function roomOn(date: string, athlete: AthleteCard): number {
-  const { rideDays, longestRideMinutes } = athlete;
-  const mayRide =
-    rideDays.kind === "flexible" ||
-    rideDays.weekdays.includes(weekdayOf(date)) ||
-    hasGroupRide(date, athlete);
-  if (!mayRide || blockedBy(athlete, date) !== null) return 0;
+function timeOn(date: string, athlete: AthleteCard): number {
+  if (blockedBy(athlete, date) !== null) return 0;
+  const { longestRideMinutes } = athlete;
   return Math.min(longestRideMinutes, minutesLimitOn(athlete, date)?.minutes ?? longestRideMinutes);
 }
 
-const roomForAPlannedRide = (date: string, athlete: AthleteCard) =>
-  hasGroupRide(date, athlete) ? 0 : roomOn(date, athlete);
+function roomOn(date: string, athlete: AthleteCard): DayRoom {
+  const { rideDays } = athlete;
+  const weekday = weekdayOf(date);
+  const groupRides = groupRidesOn(athlete, weekday).map(({ minutes }) => minutes);
+  if (groupRides.length > 0) {
+    const minutes = Math.min(timeOn(date, athlete), Math.max(...groupRides));
+    return { date, minutes, isGroupRide: true };
+  }
+  const isRideDay = rideDays.kind === "flexible" || rideDays.weekdays.includes(weekday);
+  return { date, minutes: isRideDay ? timeOn(date, athlete) : 0, isGroupRide: false };
+}
 
-export const roomForALongRide = (week: Days, athlete: AthleteCard): number =>
-  Math.max(0, ...datesOf(week).map((date) => roomForAPlannedRide(date, athlete)));
-
-export const roomPerDayIn = (days: Days, athlete: AthleteCard): readonly number[] =>
-  datesOf(days)
+export function roomIn(days: Days, athlete: AthleteCard, { promises }: Thresholds): Room {
+  const open = datesOf(days)
     .map((date) => roomOn(date, athlete))
-    .sort(longestFirst);
+    .filter(({ minutes }) => minutes > 0);
+  const groupRides = open.filter(({ isGroupRide }) => isGroupRide);
+  const taken = sum(groupRides.map(({ minutes }) => minutes));
+  return {
+    groupRides,
+    freeDays: open.filter(({ isGroupRide }) => !isGroupRide),
+    mostPlannedRides: Math.max(0, promises.mostRidesPerWeek.value - groupRides.length),
+    mostPlannedMinutes: Math.max(0, athlete.weeklyMinutesLimit - taken),
+  };
+}
 
-export function roomInAWeek(
+const minutesPerDay = (days: readonly DayRoom[]) =>
+  days.map(({ minutes }) => minutes).sort(longestFirst);
+
+export function roomForALongRide(days: Days, athlete: AthleteCard, thresholds: Thresholds): number {
+  const { freeDays, mostPlannedRides, mostPlannedMinutes } = roomIn(days, athlete, thresholds);
+  const [longest = 0] = minutesPerDay(freeDays).slice(0, mostPlannedRides);
+  return Math.min(longest, mostPlannedMinutes);
+}
+
+export function roomPerDayIn(
+  days: Days,
+  athlete: AthleteCard,
+  thresholds: Thresholds,
+): readonly number[] {
+  const { groupRides, freeDays, mostPlannedRides } = roomIn(days, athlete, thresholds);
+  const planned = minutesPerDay(freeDays).slice(0, mostPlannedRides);
+  return [...minutesPerDay(groupRides), ...planned].sort(longestFirst);
+}
+
+export const roomInAWeek = (
   roomPerDay: readonly number[],
   { weeklyMinutesLimit }: AthleteCard,
-  { promises }: Thresholds,
-): number {
-  return Math.min(weeklyMinutesLimit, sum(roomPerDay.slice(0, promises.mostRidesPerWeek.value)));
-}
+): number => Math.min(weeklyMinutesLimit, sum(roomPerDay));
 
 export function isCutAgainst(roomPerDay: readonly number[], reference: RoomAndRides): boolean {
   const minutesThatFit = (room: readonly number[]) =>
     sum(reference.rideMinutes.map((minutes, index) => Math.min(minutes, room[index] ?? 0)));
   return exceeds(minutesThatFit(reference.roomPerDay), minutesThatFit(roomPerDay));
-}
-
-function isOwnHardRideOn(date: string, athlete: AthleteCard): boolean {
-  return (
-    groupRidesOn(athlete, weekdayOf(date)).some(({ effort }) => effort === "hard") &&
-    hardBlockedBy(athlete, date) === null &&
-    roomOn(date, athlete) > 0
-  );
-}
-
-export function placesForHardRides(
-  week: Days,
-  athlete: AthleteCard,
-  eventDate: string | null,
-  { promises, intensity }: Thresholds,
-): number {
-  const daysApart = promises.daysBetweenHardSessions.value;
-  const isBeforeTheEvent = (date: string) => eventDate === null || date < eventDate;
-  const around = { start: dateAfter(week.start, -daysApart), end: dateAfter(week.end, daysApart) };
-  const own = datesOf(around).filter(
-    (date) => isBeforeTheEvent(date) && isOwnHardRideOn(date, athlete),
-  );
-  const mayBeHard = datesOf(week).filter(
-    (date) =>
-      isBeforeTheEvent(date) &&
-      hardBlockedBy(athlete, date) === null &&
-      roomForAPlannedRide(date, athlete) >= intensity.hardSessionMinutes.value &&
-      own.every((other) => Math.abs(daysFrom(other, date)) >= daysApart),
-  );
-  const chosen = mayBeHard.reduce<string[]>((days, date) => {
-    const last = days.at(-1);
-    return last === undefined || daysFrom(last, date) >= daysApart ? [...days, date] : days;
-  }, []);
-  const ownInTheWeek = own.filter((date) => week.start <= date && date <= week.end).length;
-  const allowed = athlete.maxHardSessionsPerWeek ?? chosen.length + ownInTheWeek;
-  return Math.min(chosen.length, Math.max(0, allowed - ownInTheWeek));
 }

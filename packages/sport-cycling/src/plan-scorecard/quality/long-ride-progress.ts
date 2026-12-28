@@ -33,7 +33,8 @@ export const longRideGrows: PlanCheck = {
       const last = rides.at(-1);
       if (rides.length < 2 || last === undefined) return [];
       const [first] = rides;
-      const full = (roomForALongRide(last.week, athlete) * atHoursLimitFrom.value) / 100;
+      const full =
+        (roomForALongRide(last.week, athlete, thresholds) * atHoursLimitFrom.value) / 100;
       const steps = rides.length - 1;
       const { minutes } = first.ride;
       const byPercent = minutes * (1 + longRideGrowthFrom.value / 100) ** steps;

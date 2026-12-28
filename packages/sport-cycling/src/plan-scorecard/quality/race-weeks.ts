@@ -6,9 +6,10 @@ import type { CheckResult } from "../result.js";
 import { minutesOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { changePercent } from "./amounts.js";
+import { placesForHardRides } from "./hard-ride-places.js";
 import { trainingIn } from "./key-sessions.js";
 import { planFactsOf, type PlanFacts, type WeekFacts } from "./plan-facts.js";
-import { isCutAgainst, placesForHardRides, roomPerDayIn } from "./room.js";
+import { isCutAgainst, roomPerDayIn } from "./room.js";
 
 export type TaperKind = "short" | "day" | "long";
 
@@ -82,7 +83,7 @@ function readRaceWeeks(
       week,
       sessions,
       percentBelowPeak: -changePercent(peak.trainingMinutes, minutesOf(training)),
-      isCutAgainstPeak: isCutAgainst(roomPerDayIn({ start, end }, athlete), peak),
+      isCutAgainstPeak: isCutAgainst(roomPerDayIn({ start, end }, athlete, thresholds), peak),
       placesForHardRides: placesForHardRides({ start, end }, athlete, eventDate, thresholds),
     });
   }
