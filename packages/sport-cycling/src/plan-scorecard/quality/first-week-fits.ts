@@ -6,6 +6,7 @@ import type { Thresholds } from "../thresholds/index.js";
 import { reaches, shownOutside } from "./amounts.js";
 import { growsAbove, knownLoad, staysBelow, type Answer, type RideLoad } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type PlanFacts, type WeekFacts } from "./plan-facts.js";
+import { isBackFromTimeOff } from "./recent-riding.js";
 import { roomInAWeek } from "./room.js";
 import { percentThatFits } from "./what-fits.js";
 
@@ -21,10 +22,6 @@ interface Amount {
 interface Finding {
   readonly answer: Answer;
   readonly violation: Violation;
-}
-
-export function isBackFromTimeOff({ weeksOff, recentWeeklyMinutes }: AthleteCard): boolean {
-  return (weeksOff ?? 0) > 0 || recentWeeklyMinutes === 0;
 }
 
 function leastPercentOfRecent(

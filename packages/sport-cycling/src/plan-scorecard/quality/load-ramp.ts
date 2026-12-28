@@ -1,19 +1,67 @@
+import type { AthleteCard } from "../athlete.js";
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
-import { changePercent, exceeds, reaches, shownOutside, sum } from "./amounts.js";
-import { isBackFromTimeOff } from "./first-week-fits.js";
-import { growsAbove, staysBelow, type Answer } from "./load-range.js";
+import { changePercent, exceeds, shownOutside } from "./amounts.js";
+import { growsAbove, knownLoad, type Answer } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type WeekFacts } from "./plan-facts.js";
-import { isCutAgainst } from "./what-fits.js";
+import { isBackToRiding } from "./recent-riding.js";
+import { isCutAgainst, loadsInTheRoom } from "./what-fits.js";
 
 const LOAD_AFTER_NO_RIDES = "the load the athlete can carry after weeks without rides";
+
+const RECENT_LOAD = "the athlete's weekly load in recent weeks";
+
+function growsAboveRecentWeeks(
+  week: WeekFacts,
+  athlete: AthleteCard,
+  percent: number,
+): Answer | null {
+  if (isBackToRiding(athlete)) return null;
+  const { recentWeeklyLoad, recentWeeklyMinutes } = athlete;
+  if (recentWeeklyLoad !== undefined)
+    return growsAbove(knownLoad(recentWeeklyLoad), week.rideLoads, percent);
+  if (recentWeeklyMinutes === undefined) return null;
+  return growsAbove(knownLoad(recentWeeklyMinutes), knownLoad(week.trainingMinutes), percent);
+}
+
+const cutsExplain = (before: readonly WeekFacts[], week: WeekFacts, percent: number) =>
+  before.every((each) => isCutAgainst(each.roomPerDay, week)) &&
+  before.some((each) => {
+    const { taken } = loadsInTheRoom(each.roomPerDay, week);
+    return growsAbove([...each.rideLoads, ...taken], week.rideLoads, percent) !== "yes";
+  });
+
+interface Reference {
+  readonly name: string;
+  readonly load: number;
+}
+
+function referenceOf(
+  before: readonly WeekFacts[],
+  looksBack: number,
+  athlete: AthleteCard,
+): Reference {
+  const heaviest = before.reduce((most, each) => (exceeds(each.load, most.load) ? each : most));
+  const recent =
+    before.length < looksBack && !isBackToRiding(athlete) ? athlete.recentWeeklyLoad : 0;
+  if (exceeds(recent ?? 0, heaviest.load))
+    return {
+      name: "the athlete's recent weekly load, which is above every week before it",
+      load: recent ?? 0,
+    };
+  const place = before.length < looksBack ? "week" : `of the ${looksBack} weeks`;
+  return {
+    name: `the load of week ${heaviest.week.number}, the heaviest ${place} before it`,
+    load: heaviest.load,
+  };
+}
 
 export const loadRamp: PlanCheck = {
   id: "load-ramp",
   tier: "quality",
   safety: true,
   statement:
-    "A loading week carries at most 15 percent more load than the heaviest of the 4 weeks before it. A return to the load of one of those weeks is not a jump, and a week that days off or limits keep low counts as the low week it is.",
+    "A loading week carries at most 15 percent more load than the heaviest of the 4 weeks before it. A return to the load of one of those weeks is not a jump, and a week that days off or limits keep low counts as the low week it is. In the first 4 weeks of the plan the athlete's recent weekly load counts as one of the weeks before, or the recent weekly minutes when the load is missing.",
   run: (plan, athlete, thresholds) => {
     const { loadRampUpTo, loadRampLooksBack } = thresholds.quality;
     const { value, unit, source } = loadRampUpTo;
@@ -22,115 +70,50 @@ export const loadRamp: PlanCheck = {
     const compared = weeks.flatMap((week, index) => {
       if (week.kind !== "loading" || index === firstRidden) return [];
       const before = weeks.slice(Math.max(0, index - loadRampLooksBack.value), index);
-      const heaviest = before.reduce((most, each) => (exceeds(each.load, most.load) ? each : most));
-      const answers = before.map((each) => growsAbove(each.rideLoads, week.rideLoads, value));
-      const jumps = answers.every((answer) => answer === "yes");
-      return [{ week, heaviest, jumps, isUnclear: !jumps && !answers.includes("no") }];
+      const reachesTheStart = index < loadRampLooksBack.value;
+      const recent = reachesTheStart ? growsAboveRecentWeeks(week, athlete, value) : null;
+      const answers = [
+        ...before.map((each) => growsAbove(each.rideLoads, week.rideLoads, value)),
+        ...(recent === null ? [] : [recent]),
+      ];
+      const isJump = answers.every((answer) => answer === "yes");
+      const mayBeExplained =
+        isJump &&
+        reachesTheStart &&
+        recent === null &&
+        !isBackToRiding(athlete) &&
+        cutsExplain(before, week, value);
+      return [
+        {
+          week,
+          reference: referenceOf(before, loadRampLooksBack.value, athlete),
+          jumps: isJump && !mayBeExplained,
+          mayBeExplained,
+          isUnclear: !isJump && !answers.includes("no"),
+        },
+      ];
     });
     if (compared.length === 0) return notApplicable("No loading week comes after another week.");
-    const violations = compared.flatMap(({ week, heaviest, jumps }): Violation[] => {
-      if (!jumps || heaviest.load === 0) return [];
+    const violations = compared.flatMap(({ week, reference, jumps }): Violation[] => {
+      if (!jumps || reference.load === 0) return [];
       return [
         {
           place: weekPlace(week.week),
-          problem: `the load rises by too large a share of the load of week ${heaviest.week.number}, the heaviest of the ${loadRampLooksBack.value} weeks before it`,
-          ...shownOutside(changePercent(heaviest.load, week.load), { atMost: value }),
+          problem: `the load rises by too large a share of ${reference.name}`,
+          ...shownOutside(changePercent(reference.load, week.load), { atMost: value }),
           unit,
           source,
         },
       ];
     });
-    const comesAfterNoRides = compared.some(({ heaviest }) => heaviest.load === 0);
+    const comesAfterNoRides = compared.some(({ reference }) => reference.load === 0);
     const missing = compared.some(({ isUnclear }) => isUnclear)
       ? STEPS_OF_EACH_RIDE
       : comesAfterNoRides
         ? LOAD_AFTER_NO_RIDES
-        : null;
+        : compared.some(({ mayBeExplained }) => mayBeExplained)
+          ? RECENT_LOAD
+          : null;
     return judged(violations, compared.length, missing);
-  },
-};
-
-interface Pair {
-  readonly before: WeekFacts;
-  readonly after: WeekFacts;
-}
-
-const growthOf = ({ before, after }: Pair) => changePercent(before.load, after.load);
-
-function hasLessRidingButNoLessHardWork({ before, after }: Pair): Answer {
-  const leastIn = ({ keySessions }: WeekFacts) =>
-    sum(keySessions.map(({ hardMinutes }) => hardMinutes));
-  const mostIn = (week: WeekFacts) => leastIn(week) + week.minutesOfUnclearRides;
-  if (!exceeds(before.trainingMinutes, after.trainingMinutes) || mostIn(after) === 0) return "no";
-  if (leastIn(after) > 0 && reaches(leastIn(after), mostIn(before))) return "yes";
-  return reaches(mostIn(after), leastIn(before)) ? "unclear" : "no";
-}
-
-function startsTooLow(pair: Pair, percent: number): Answer {
-  const isBelow = staysBelow(pair.before.rideLoads, pair.after.rideLoads, percent);
-  const isExcused = hasLessRidingButNoLessHardWork(pair);
-  if (isBelow === "no" || isExcused === "yes") return "no";
-  return isExcused === "no" ? isBelow : "unclear";
-}
-
-export const loadRises: PlanCheck = {
-  id: "load-rises",
-  tier: "quality",
-  safety: false,
-  statement:
-    "Inside a block no loading week is lighter than the one before it, and each block starts 3 to 10 percent above the start of the block before it. A block may start lower when it has fewer minutes and at least as much hard work. Weeks that already fill the athlete's time, or that days off or limits cut, are not compared, and after time off only the weeks inside a block are.",
-  run: (plan, athlete, thresholds) => {
-    const { loadGrowthInBlockFrom, blockGrowthFrom, blockGrowthUpTo } = thresholds.quality;
-    const { blocks } = planFactsOf(plan, athlete, thresholds);
-    const canGrow = ({ before, after }: Pair) =>
-      !before.isAtHoursLimit &&
-      !isCutAgainst(after.roomPerDay, before) &&
-      !isCutAgainst(before.roomPerDay, after);
-    const inside = blocks
-      .flatMap((block) => block.slice(1).map((after, index) => ({ before: block[index], after })))
-      .filter(canGrow);
-    const mayReturnToAnOldLoad = isBackFromTimeOff(athlete);
-    const across = (mayReturnToAnOldLoad ? [] : blocks)
-      .slice(1)
-      .map((block, index) => ({ before: blocks[index][0], after: block[0] }))
-      .filter(canGrow);
-    if (inside.length + across.length === 0)
-      return notApplicable(
-        "No week can grow, because the hours are full or the plan is too short.",
-      );
-    const falls = inside.map((pair) => ({
-      answer: staysBelow(pair.before.rideLoads, pair.after.rideLoads, loadGrowthInBlockFrom.value),
-      violation: {
-        place: weekPlace(pair.after.week),
-        problem: `the load falls from week ${pair.before.week.number}, in the same block`,
-        ...shownOutside(growthOf(pair), { atLeast: loadGrowthInBlockFrom.value }),
-        unit: loadGrowthInBlockFrom.unit,
-        source: loadGrowthInBlockFrom.source,
-      },
-    }));
-    const starts = across.flatMap((pair) => {
-      const { before, after } = pair;
-      const answers = [
-        startsTooLow(pair, blockGrowthFrom.value),
-        growsAbove(before.rideLoads, after.rideLoads, blockGrowthUpTo.value),
-      ];
-      const violation = {
-        place: weekPlace(after.week),
-        problem: `the load rises by too ${answers[1] === "yes" ? "large" : "small"} a share of the load of week ${before.week.number}, the start of the block before it`,
-        ...shownOutside(growthOf(pair), {
-          atLeast: blockGrowthFrom.value,
-          atMost: blockGrowthUpTo.value,
-        }),
-        unit: blockGrowthFrom.unit,
-        source: blockGrowthFrom.source,
-      };
-      return answers.map((answer) => ({ answer, violation }));
-    });
-    const found = [...falls, ...starts];
-    return judged(
-      found.flatMap(({ answer, violation }): Violation[] => (answer === "yes" ? [violation] : [])),
-      inside.length + across.length,
-      found.some(({ answer }) => answer === "unclear") ? STEPS_OF_EACH_RIDE : null,
-    );
   },
 };

@@ -83,6 +83,23 @@ describe("a late block with less riding and as much hard work", () => {
   });
 });
 
+describe("a week after one that fills the hours", () => {
+  const after300 = (...minutes: readonly number[]) => {
+    const { plan, athlete } = easyWeeks([300, ...minutes]);
+    return resultOf("load-rises", { plan, athlete: { ...athlete, weeklyMinutesLimit: 300 } });
+  };
+
+  it("may be a little lighter, and is not compared when it fills them too", () => {
+    expect(after300(300)).toBe("not-applicable");
+    expect(after300(285)).toBe("not-applicable");
+  });
+
+  it("may not lose a fifth of the load", () => {
+    expect(after300(240)).toBe("fail 2");
+    expect(after300(150, 240)).toBe("fail 3");
+  });
+});
+
 describe("a later block whose only hard ride has no steps", () => {
   it("asks for them, because the block before it had no hard work", () => {
     const unknown = { ...intervals(3, 12, 91), minutes: 60, steps: null };

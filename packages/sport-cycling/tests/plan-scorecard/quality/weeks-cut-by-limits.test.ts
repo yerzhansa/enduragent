@@ -24,6 +24,9 @@ describe("a limit that takes a few minutes", () => {
     ["first-week-fits", 1, longerWeeks([1], 0.5), upTo(145, "1999-01-04", "1999-01-10")],
     ["taper-cut", 12, longerWeeks([12], 0.3), upTo(95, "1999-03-22", "1999-03-27")],
     ["taper-cut", 12, ONE_RIDE_AND_THE_EVENT, upTo(95, "1999-03-22", "1999-03-27")],
+    ["taper-keeps-rides", 12, ONE_RIDE_AND_THE_EVENT, upTo(95, "1999-03-22", "1999-03-27")],
+    ["load-rises", 6, longerWeeks([6], 0.8), upTo(155, "1999-02-08", "1999-02-14")],
+    ["load-rises", 9, longerWeeks([9, 10], 0.8), upTo(155, "1999-03-01", "1999-03-07")],
   ] as const;
 
   it.each(FIVE_MINUTES)("does not excuse a cut of half a week: %s", (id, week, plan, rule) => {
@@ -150,7 +153,8 @@ describe("a week that days off or a limit really cut", () => {
     const rises = (rules: readonly AthleteRule[]) =>
       resultOf("load-rises", riders([low, rest, full], { rules }));
     expect(rises([])).toBe("fail 3");
-    expect(rises([upTo(60, "1999-01-04", "1999-01-10")])).toBe("not-applicable");
+    expect(rises([upTo(60, "1999-01-04", "1999-01-10")])).toBe("pass");
+    expect(rises([upTo(115, "1999-01-04", "1999-01-10")])).toBe("fail 3");
   });
 
   it("is not the measure of a longer ride after it", () => {
@@ -163,5 +167,33 @@ describe("a week that days off or a limit really cut", () => {
         athlete: { ...shortFirstWeeks.athlete, rules: [limit] },
       }),
     ).toBe("pass");
+  });
+
+  it("still counts with the long ride that it has", () => {
+    const weeks = [[easy(60), long(160)], [long(188)], [easy(60), long(214)]];
+    const rules = [daysOff("1999-01-11", "1999-01-16")];
+    expect(resultOf("long-ride-jump", riders(weeks))).toBe("pass");
+    expect(resultOf("long-ride-jump", riders(weeks, { rules }))).toBe("pass");
+    const jump = [...weeks.slice(0, 2), [easy(60), long(240)]];
+    expect(resultOf("long-ride-jump", riders(jump, { rules }))).toBe("fail 3");
+  });
+
+  it("does not hide a jump of the long ride when the limit takes 5 minutes of it", () => {
+    const jumps = (first: number, second: number, most: number) =>
+      resultOf(
+        "long-ride-jump",
+        riders([[long(first)], [long(second)]], {
+          rules: [upTo(most, "1999-01-04", "1999-01-10")],
+        }),
+      );
+    expect(jumps(100, 150, 300)).toBe("fail 2");
+    expect(jumps(100, 150, 145)).toBe("fail 2");
+    expect(jumps(100, 135, 130)).toBe("pass");
+  });
+
+  it("does not hide a jump of the long ride from a week that had the room", () => {
+    const rules = [upTo(30, "1999-01-04", "1999-01-17")];
+    const weeks = [[long(30)], [long(30)], [long(155)], [long(255)]];
+    expect(resultOf("long-ride-jump", riders(weeks, { rules }))).toBe("fail 4");
   });
 });

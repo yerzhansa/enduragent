@@ -152,7 +152,7 @@ const LOAD_AND_REST: readonly Message[] = [
   {
     checkId: "load-ramp",
     written: weeksOf(200, 250),
-    says: "Week 2: the load rises by too large a share of the load of week 1, the heaviest of the 4 weeks before it; measured 25%, expected at most 15%",
+    says: "Week 2: the load rises by too large a share of the load of week 1, the heaviest week before it; measured 25%, expected at most 15%",
     source: LOAD_RAMP,
   },
   {
@@ -165,6 +165,12 @@ const LOAD_AND_REST: readonly Message[] = [
     checkId: "load-rises",
     written: weeksOf(200, 100, 202),
     says: "Week 3: the load rises by too small a share of the load of week 1, the start of the block before it; measured 1%, expected at least 3% and at most 10%",
+    source: BLOCK_GROWTH,
+  },
+  {
+    checkId: "load-rises",
+    written: weeksOf(200, 100, 190),
+    says: "Week 3: the load falls from week 1, the start of the block before it; measured -5%, expected at least 3% and at most 10%",
     source: BLOCK_GROWTH,
   },
   {

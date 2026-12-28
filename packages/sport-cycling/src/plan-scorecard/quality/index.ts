@@ -9,7 +9,8 @@ import { keySessionsProgress } from "./key-sessions-progress.js";
 import { keySessionsSayWhy } from "./key-sessions-say-why.js";
 import { labelsMatchContent } from "./labels-match-content.js";
 import { laterBlocksBringNewWork } from "./later-blocks-bring-new-work.js";
-import { loadRamp, loadRises } from "./load-ramp.js";
+import { loadRamp } from "./load-ramp.js";
+import { loadRises } from "./load-rises.js";
 import { longRideGrows, longRidePeak } from "./long-ride-progress.js";
 import { longRideJump, longRideStart } from "./long-ride-size.js";
 import {

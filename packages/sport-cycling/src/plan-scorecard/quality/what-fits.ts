@@ -42,5 +42,32 @@ export function percentThatFits(
   return taken <= 0 ? 100 : 100 - (taken * 100) / total;
 }
 
+const partOf = (load: RideLoad, share: number): RideLoad => ({
+  ...load,
+  least: load.least * share,
+  most: load.most * share,
+});
+
+export interface LoadsInTheRoom {
+  readonly fitting: readonly RideLoad[];
+  readonly taken: readonly RideLoad[];
+}
+
+export function loadsInTheRoom(
+  roomPerDay: readonly number[],
+  reference: RidesInTheirRoom,
+): LoadsInTheRoom {
+  const { rides } = reference;
+  if (!isCutAgainst(roomPerDay, reference))
+    return { fitting: rides.map(({ load }) => load), taken: [] };
+  const kept = ridesThatFit(rides, roomPerDay, ({ load }) => load.most);
+  const minutesKept = new Map(kept.map(({ ride, minutes }) => [ride, minutes]));
+  const shareKept = (ride: Ride) => (minutesKept.get(ride) ?? 0) / Math.max(1, ride.minutes);
+  return {
+    fitting: rides.map((ride) => partOf(ride.load, shareKept(ride))),
+    taken: rides.map((ride) => partOf(ride.load, 1 - shareKept(ride))),
+  };
+}
+
 export const isCutAgainst = (roomPerDay: readonly number[], reference: RidesInTheirRoom): boolean =>
   exceeds(100, percentThatFits(roomPerDay, reference));

@@ -93,7 +93,7 @@ export const taperKeepsRides: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "The 7 days up to the event, with the event, have as many rides as a usual loading week, give or take one. They may have fewer when days off or limits cut the week.",
+    "The 7 days up to the event, with the event, have as many rides as a usual loading week, give or take one. When days off or limits leave fewer days to ride, those days count in place of the usual rides.",
   run: (plan, athlete, thresholds) => {
     const weeks = raceWeeksOf(plan, athlete, thresholds);
     if (typeof weeks === "string") return resultWithout(weeks);
@@ -101,7 +101,8 @@ export const taperKeepsRides: PlanCheck = {
     const { value, unit, source } = thresholds.quality.taperRidesWithin;
     const usual = median(weeks.loadingBefore.map(({ week }) => week.sessions.length));
     const measured = raceWeek.sessions.length;
-    const isTooFew = measured < usual - value && !raceWeek.isCutAgainstPeak;
+    const fewest = Math.min(usual, raceWeek.mostRides) - value;
+    const isTooFew = measured < fewest;
     if (!isTooFew && measured <= usual + value) return judged([], 1);
     return judged(
       [
@@ -109,7 +110,7 @@ export const taperKeepsRides: PlanCheck = {
           place: weekPlace(raceWeek.week),
           problem: `the 7 days up to the event have too ${isTooFew ? "few" : "many"} rides`,
           measured,
-          expected: { atLeast: usual - value, atMost: usual + value },
+          expected: { atLeast: fewest, atMost: usual + value },
           unit,
           source,
         },

@@ -1,10 +1,10 @@
 import { judged, notApplicable, notMeasurable, sessionPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { exceeds, shownOutside } from "./amounts.js";
-import { isBackFromTimeOff } from "./first-week-fits.js";
+import { isBackFromTimeOff } from "./recent-riding.js";
 import { longRideIn } from "./long-ride.js";
 import { planFactsOf } from "./plan-facts.js";
-import { isCutAgainst } from "./what-fits.js";
+import { roomForALongRide } from "./room.js";
 
 export const longRideStart: PlanCheck = {
   id: "long-ride-start",
@@ -46,32 +46,34 @@ export const longRideJump: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "The longest ride of a week is at most 15 percent or 30 minutes, whichever is more, longer than the longest ride of the weeks before it. Earlier weeks that days off or limits cut are left out.",
+    "The longest ride of a week is at most 15 percent or 30 minutes, whichever is more, longer than the longest ride of the weeks before it. When days off or limits left every earlier week less room for a long ride, the difference is added to the rides of those weeks.",
   run: (plan, athlete, thresholds) => {
     const { longRideGrowthUpTo, longRideStepUpTo } = thresholds.quality;
     const rides = planFactsOf(plan, athlete, thresholds).weeks.flatMap((facts) => {
       const ride = longRideIn(facts.week, athlete);
-      return ride === null ? [] : [{ facts, ride }];
+      if (ride === null) return [];
+      return [{ week: facts.week, ride, room: roomForALongRide(facts.week, athlete, thresholds) }];
     });
-    const compared = rides.flatMap(({ facts, ride }, index) => {
-      const before = rides
-        .slice(0, index)
-        .filter((each) => !isCutAgainst(each.facts.roomPerDay, facts));
-      return before.length === 0
-        ? []
-        : [
-            {
-              week: facts.week,
-              ride,
-              longest: Math.max(...before.map((each) => each.ride.minutes)),
-            },
-          ];
+    const compared = rides.slice(1).map(({ week, ride, room }, index) => {
+      const before = rides.slice(0, index + 1);
+      const most = Math.min(ride.minutes, room);
+      const takenByLimits = before.map((each) => Math.max(0, most - each.room));
+      const wereAllCut = takenByLimits.every((minutes) => minutes > 0);
+      const longestWith = (added: readonly number[]) =>
+        Math.max(...before.map((each, earlier) => each.ride.minutes + added[earlier]));
+      const longest = longestWith(before.map(() => 0));
+      return {
+        week,
+        ride,
+        longest,
+        comparedWith: wereAllCut ? longestWith(takenByLimits) : longest,
+      };
     });
     if (compared.length === 0) return notApplicable("The plan has no two weeks to compare.");
-    const violations = compared.flatMap(({ week, ride, longest }): Violation[] => {
+    const violations = compared.flatMap(({ week, ride, longest, comparedWith }): Violation[] => {
       const atMost = Math.max(
-        longest * (1 + longRideGrowthUpTo.value / 100),
-        longest + longRideStepUpTo.value,
+        comparedWith * (1 + longRideGrowthUpTo.value / 100),
+        comparedWith + longRideStepUpTo.value,
       );
       if (!exceeds(ride.minutes, atMost)) return [];
       return [

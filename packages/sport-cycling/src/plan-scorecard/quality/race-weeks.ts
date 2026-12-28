@@ -10,7 +10,7 @@ import { placesForHardRides } from "./hard-ride-places.js";
 import { trainingIn } from "./key-sessions.js";
 import { planFactsOf, type PlanFacts, type WeekFacts } from "./plan-facts.js";
 import { roomPerDayIn, type Days } from "./room.js";
-import { isCutAgainst, percentThatFits } from "./what-fits.js";
+import { percentThatFits } from "./what-fits.js";
 
 export type TaperKind = "short" | "day" | "long";
 
@@ -30,7 +30,7 @@ export interface SevenDays {
   readonly week: PlanWeek;
   readonly sessions: readonly PlanSession[];
   readonly percentBelowPeak: number;
-  readonly isCutAgainstPeak: boolean;
+  readonly mostRides: number;
   readonly percentThatFits: number;
   readonly percentBeforeTheEvent: number;
   readonly placesForHardRides: number;
@@ -84,12 +84,13 @@ function readRaceWeeks(
     if (sessions === null) return "days-missing";
     const training = trainingIn({ ...week, sessions }, athlete);
     const fitsInto = (days: Days) => percentThatFits(roomPerDayIn(days, athlete, thresholds), peak);
+    const ridesBeforeIt = roomPerDayIn({ start, end: dateAfter(end, -1) }, athlete, thresholds);
     const lastDayToRide = dateAfter(eventDate, -1 - freeDaysBeforeEvent.value);
     fromTheEventBack.push({
       week,
       sessions,
       percentBelowPeak: -changePercent(peak.trainingMinutes, minutesOf(training)),
-      isCutAgainstPeak: isCutAgainst(roomPerDayIn({ start, end }, athlete, thresholds), peak),
+      mostRides: ridesBeforeIt.length + 1,
       percentThatFits: fitsInto({ start, end }),
       percentBeforeTheEvent: fitsInto({ start, end: end < eventDate ? end : lastDayToRide }),
       placesForHardRides: placesForHardRides({ start, end }, athlete, eventDate, thresholds),
