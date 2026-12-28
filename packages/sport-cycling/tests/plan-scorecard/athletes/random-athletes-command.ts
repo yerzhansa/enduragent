@@ -2,7 +2,12 @@ import { randomInt } from "node:crypto";
 import { parseArgs } from "node:util";
 import { violationText } from "../../../src/plan-scorecard/outcome.js";
 import { plansPerFinding, runOn, withoutFinding, type RunSummary } from "./athlete-run.js";
-import { findingsTooOften, HOW_THE_LIMIT_IS_SET, mostPlansIn } from "./finding-rates.js";
+import {
+  findingsTooOften,
+  HOW_THE_LIMIT_IS_SET,
+  mostPlansIn,
+  mostWithoutPlanIn,
+} from "./finding-rates.js";
 import { PROMISE_FINDINGS, WHAT_STILL_HIDES } from "./promise-findings.js";
 import { sampleAthletes } from "./random-athletes.js";
 import { saveAthletes } from "./saved-athletes.js";
@@ -21,7 +26,7 @@ function lines(
   perFinding: ReadonlyMap<string, number>,
 ): string[] {
   return [
-    `Athletes: ${athletes}, of which ${withoutPlan} got no plan.`,
+    `Athletes: ${athletes}, of which ${withoutPlan.length} got no plan, at most ${mostWithoutPlanIn(athletes)}.`,
     ...[...results].map(
       ([id, counts]) =>
         `  ${id}: ${[...counts].map(([result, count]) => `${count} ${result}`).join(", ")}`,
@@ -49,6 +54,10 @@ console.log(lines(summary, perFinding).join("\n"));
 const tooOften = findingsTooOften(perFinding, summary.athletes);
 for (const { finding, plans, atMost } of tooOften)
   console.log(`TOO OFTEN ${finding}: ${plans} plans, at most ${atMost} expected.`);
+const lost = summary.withoutPlan.length;
+const mostLost = mostWithoutPlanIn(summary.athletes);
+if (lost > mostLost)
+  console.log(`TOO OFTEN no plan: ${lost} athletes, at most ${mostLost} expected.`);
 const unexplained = withoutFinding(summary.failures);
 if (unexplained.length > 0) {
   for (const { violation } of unexplained.slice(0, 20))
@@ -56,4 +65,4 @@ if (unexplained.length > 0) {
   const files = saveAthletes(unexplained);
   console.log(`Saved ${files.length} athletes that break a promise:\n${files.join("\n")}`);
 }
-if (tooOften.length + unexplained.length > 0) process.exitCode = 1;
+if (lost > mostLost || tooOften.length + unexplained.length > 0) process.exitCode = 1;

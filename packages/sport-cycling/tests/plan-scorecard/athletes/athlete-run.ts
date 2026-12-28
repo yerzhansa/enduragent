@@ -15,7 +15,7 @@ export interface BrokenPromise {
 }
 
 export type AthleteOutcome =
-  | { readonly kind: "no-plan" }
+  | { readonly kind: "no-plan"; readonly reason: string }
   | {
       readonly kind: "scored";
       readonly scores: readonly ScoredCheck[];
@@ -26,9 +26,14 @@ export interface Failure extends BrokenPromise {
   readonly input: CreationBuildInput;
 }
 
+export interface AthleteWithoutPlan {
+  readonly input: CreationBuildInput;
+  readonly reason: string;
+}
+
 export interface RunSummary {
   readonly athletes: number;
-  readonly withoutPlan: number;
+  readonly withoutPlan: readonly AthleteWithoutPlan[];
   readonly results: ReadonlyMap<string, ReadonlyMap<CheckResult["result"], number>>;
   readonly failures: readonly Failure[];
 }
@@ -60,7 +65,7 @@ export function outcomeFor(
   known: Partial<AthleteCard> = {},
 ): AthleteOutcome {
   const draft = buildCreationDraft(input);
-  if (draft.kind !== "draft") return { kind: "no-plan" };
+  if (draft.kind !== "draft") return { kind: "no-plan", reason: draft.explanation };
   const plan = planOf(draft);
   const athlete = { ...athleteCardOf(input), ...known };
   const scores = scorePlan(plan, athlete, PROVISIONAL_THRESHOLDS);
@@ -74,11 +79,11 @@ function countOne<Key>(counts: Map<Key, number>, key: Key): void {
 export function runOn(inputs: readonly CreationBuildInput[]): RunSummary {
   const results = new Map<string, Map<CheckResult["result"], number>>();
   const failures: Failure[] = [];
-  let withoutPlan = 0;
+  const withoutPlan: AthleteWithoutPlan[] = [];
   for (const input of inputs) {
     const outcome = outcomeFor(input);
     if (outcome.kind === "no-plan") {
-      withoutPlan += 1;
+      withoutPlan.push({ input, reason: outcome.reason });
       continue;
     }
     for (const { check, outcome: result } of outcome.scores) {
