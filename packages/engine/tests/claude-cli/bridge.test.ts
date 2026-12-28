@@ -422,6 +422,17 @@ describe("error normalization", () => {
   });
 });
 
+describe("the turn limit", () => {
+  it("is left out when the engine sets no step limit", async () => {
+    const harness = ports(["happy-turn"]);
+    await claudeCliGenerateText(
+      generateOpts({ stepLimit: Number.POSITIVE_INFINITY }),
+      harness.ports,
+    );
+    expect(harness.state.options[0]?.maxTurns).toBeUndefined();
+  });
+});
+
 describe("subprocess death", () => {
   it("keeps intent translation stateless with no tools and no subprocess retry", async () => {
     const area = recordingWorkingArea();

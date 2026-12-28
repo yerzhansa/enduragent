@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COACH_TEXT_DEFAULT_EFFORT_TOKENS } from "../src/caller-options.js";
 import type { EngineConfig } from "../src/host-ports.js";
 import { FREE_COACH_MAX_OUTPUT_TOKENS } from "../src/index.js";
 import { LLM } from "../src/llm.js";
@@ -56,9 +55,9 @@ describe("the Free Coach model on the wire", () => {
     expect(body.max_tokens).toBe(FREE_COACH_MAX_OUTPUT_TOKENS);
   });
 
-  it("keeps the smaller cap of a coach-text request", async () => {
+  it("caps a coach-text request the same way", async () => {
     const { body } = await sent(freeCoachConfig(), "coach-text");
-    expect(body.max_tokens).toBe(COACH_TEXT_DEFAULT_EFFORT_TOKENS);
+    expect(body.max_tokens).toBe(FREE_COACH_MAX_OUTPUT_TOKENS);
     expect(body.provider).toEqual({ zdr: true, data_collection: "deny", sort: "price" });
   });
 });
