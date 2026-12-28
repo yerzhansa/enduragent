@@ -768,6 +768,9 @@ importers:
       '@types/node':
         specifier: ^25.6.0
         version: 25.6.0
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
       tsup:
         specifier: ^8.4.0
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.12)(supports-color@7.2.0)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)

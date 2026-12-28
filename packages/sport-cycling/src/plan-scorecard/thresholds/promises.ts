@@ -19,4 +19,13 @@ export const PROMISE_THRESHOLDS = thresholdGroup({
     },
     status: "provisional",
   },
+  longestEventPlan: {
+    value: 24,
+    unit: "weeks",
+    source: {
+      kind: "app-promise",
+      statedIn: "packages/sport-cycling/tests/creation-draft-builder.test.ts",
+    },
+    status: "provisional",
+  },
 });

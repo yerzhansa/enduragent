@@ -1,0 +1,42 @@
+import type { PlanCheck } from "../result.js";
+import { blockedDays } from "./blocked-days.js";
+import { datesInsideWeek } from "./dates-inside-week.js";
+import { dayMinutes } from "./day-minutes.js";
+import { daysWithoutHard } from "./days-without-hard.js";
+import { easierWeeksLighter } from "./easier-weeks-lighter.js";
+import { eventOnItsDay } from "./event-on-its-day.js";
+import { flexibleRidesFit } from "./flexible-rides-fit.js";
+import { groupRidesKept } from "./group-rides-kept.js";
+import { hardDaySpacing } from "./hard-day-spacing.js";
+import { hardSessionsPerWeek } from "./hard-sessions-per-week.js";
+import { lengthAsAsked } from "./length-as-asked.js";
+import { longestRide } from "./longest-ride.js";
+import { minutesMatchSteps } from "./minutes-match-steps.js";
+import { nothingAfterEvent } from "./nothing-after-event.js";
+import { ridesPerCalendarWeek } from "./rides-per-calendar-week.js";
+import { ridesPerWeek } from "./rides-per-week.js";
+import { usableDays } from "./usable-days.js";
+import { weeklyHours } from "./weekly-hours.js";
+import { weeksInOrder } from "./weeks-in-order.js";
+
+export const PROMISE_CHECKS: readonly PlanCheck[] = [
+  weeksInOrder,
+  datesInsideWeek,
+  minutesMatchSteps,
+  lengthAsAsked,
+  weeklyHours,
+  longestRide,
+  dayMinutes,
+  blockedDays,
+  usableDays,
+  flexibleRidesFit,
+  daysWithoutHard,
+  hardDaySpacing,
+  hardSessionsPerWeek,
+  ridesPerWeek,
+  ridesPerCalendarWeek,
+  easierWeeksLighter,
+  groupRidesKept,
+  eventOnItsDay,
+  nothingAfterEvent,
+];

@@ -11,3 +11,5 @@ export const PROVISIONAL_THRESHOLDS = {
 };
 
 export type Thresholds = Readonly<typeof PROVISIONAL_THRESHOLDS>;
+
+export type { Threshold, ThresholdGroup, ThresholdSource } from "./threshold.js";
