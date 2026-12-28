@@ -1,23 +1,20 @@
 // Source facts, model specifications, rules, witnesses, and covered code anchors
-// for npm CLI binary lifecycle, crash breadcrumbs, terminal REPL, sync scheduler,
-// session-lock shutdown drain, memory flush durability, Codex OAuth multi-process
-// refresh, and Intervals.icu credential health / rate-limit guards.
+// for the sync scheduler, session-lock shutdown drain, memory flush durability,
+// Codex OAuth multi-process refresh, and Intervals.icu credential health /
+// rate-limit guards.
 //
 // Every flag is extracted from live TypeScript code (with comments stripped),
 // never from prose or comments.
 
-export type ModelName = "cli-runtime" | "auth-network";
+export type ModelName = "coach-runtime" | "auth-network";
 
-export type CliRuntimeFlag =
-  | "CliCloseMarksCleanShutdown"
-  | "ReplSerializesLines"
+export type CoachRuntimeFlag =
   | "SchedulerDelaysOnMissingState"
   | "SchedulerStartGuardsRunning"
   | "DrainLoopsUntilLocksSettle"
   | "RecoveryFlushMergesRamAndDisk"
   | "PreCompactionFlushBoundsCountToHistory"
-  | "RecoverIntentPreservesFlushPending"
-  | "CrashHandlerChecksLatch";
+  | "RecoverIntentPreservesFlushPending";
 
 export type AuthNetworkFlag =
   | "ReauthChecksDiskSnapshot"
@@ -25,7 +22,7 @@ export type AuthNetworkFlag =
   | "RateLimitBackoffMonotonic"
   | "RateLimitShortCircuitsWhenBlocked";
 
-export type FlagName = CliRuntimeFlag | AuthNetworkFlag;
+export type FlagName = CoachRuntimeFlag | AuthNetworkFlag;
 
 export type FlagMap = Record<string, boolean>;
 
@@ -78,8 +75,6 @@ export interface ModelSpec {
   readonly steps: Readonly<Record<string, string>>;
 }
 
-export const RUN_BINARY = "packages/core/src/run-binary.ts";
-export const PROCESS_GUARD = "packages/core/src/process-guard.ts";
 export const SCHEDULER = "packages/core/src/reference/sync/scheduler.ts";
 export const REFERENCE_RUNTIME = "packages/core/src/reference/runtime.ts";
 export const INTERVALS_RATE_LIMIT = "packages/core/src/intervals-rate-limit.ts";
@@ -93,38 +88,10 @@ export const CHAT_MEMORY_FLUSHER = "packages/engine/src/agent/chat-memory-flushe
 
 export const MODELS: readonly ModelSpec[] = [
   {
-    name: "cli-runtime",
-    dir: "cli-runtime",
-    module: "CliReplSchedulerMemory",
+    name: "coach-runtime",
+    dir: "coach-runtime",
+    module: "SchedulerMemoryFlush",
     flags: [
-      {
-        name: "CliCloseMarksCleanShutdown",
-        says: "run-binary.ts CLI shutdown (closeRuntime or rl.on('close')) calls markCleanShutdown to unlink last-run.json",
-        read: (s) => {
-          const closeRuntime = s.code(
-            s.call(RUN_BINARY, "const closeRuntime = AsyncLocalStorage.bind("),
-          );
-          const cliBranch = s.code(s.block(RUN_BINARY, "else {\n    usageEvents.announceCli"));
-          return (
-            /\bmarkCleanShutdown\s*\(/.test(closeRuntime) ||
-            /\bmarkCleanShutdown\s*\(/.test(cliBranch)
-          );
-        },
-      },
-      {
-        name: "ReplSerializesLines",
-        says: "run-binary.ts CLI REPL serializes incoming lines (for-await, rl.pause/resume, or explicit queue chaining)",
-        read: (s) => {
-          const cliBranch = s.code(s.block(RUN_BINARY, "else {\n    usageEvents.announceCli"));
-          return (
-            /\bfor\s+await\s*\(\s*const\s+\w+\s+of\s+rl\s*\)/.test(cliBranch) ||
-            /\brl\.pause\s*\(/.test(cliBranch) ||
-            /\b(?:lineQueue|lineChain|pendingLine|replQueue|handlingLine|processingLine)\b[\s\S]*?\.then\s*\(/.test(
-              cliBranch,
-            )
-          );
-        },
-      },
       {
         name: "SchedulerDelaysOnMissingState",
         says: "scheduler.ts start() waits intervalMs (instead of 0 ms) when .scheduler.json is absent after a failed initial bootstrapReference sync",
@@ -197,59 +164,8 @@ export const MODELS: readonly ModelSpec[] = [
           return /\bflushPending\b/.test(recover) && /\bflushPending\b/.test(reset);
         },
       },
-      {
-        name: "CrashHandlerChecksLatch",
-        says: "process-guard.ts installCrashHandlers() checks handlersInstalled and guards onDeath with if (crashing) return; crashing = true before logging and exit",
-        read: (s) => {
-          const body = s.code(s.block(PROCESS_GUARD, "export function installCrashHandlers("));
-          const onceGuard = /\bif\s*\(\s*handlersInstalled\s*\)\s*return\b/.test(body);
-          const latchIdx = body.search(
-            /\bif\s*\(\s*crashing\s*\)\s*return\b[\s\S]*?\bcrashing\s*=\s*true\b/,
-          );
-          const logIdx = body.search(/\bwriteLastGaspLine\s*\(/);
-          const exitIdx = body.search(/\bprocess\.exit\s*\(\s*1\s*\)/);
-          return (
-            onceGuard &&
-            latchIdx !== -1 &&
-            logIdx !== -1 &&
-            exitIdx !== -1 &&
-            latchIdx < logIdx &&
-            logIdx < exitIdx
-          );
-        },
-      },
     ],
     rules: [
-      {
-        name: "CleanCliExitClearsCrashBreadcrumb",
-        says: "Exiting the CLI REPL cleanly (/quit, /exit, or EOF rl.close()) clears last-run.json so the next boot does not falsely log previous_run_unclean.",
-        harm: "Every normal CLI exit leaves last-run.json with status='running', causing the next boot to log a false previous_run_unclean crash warning and masking real crashes.",
-        breaksWhen: [
-          {
-            when: (f) => !f.CliCloseMarksCleanShutdown,
-            fixedWith: { CliCloseMarksCleanShutdown: true },
-            because:
-              "run-binary.ts CLI rl.on('close') and closeRuntime never call markCleanShutdown({ dataDir: config.dataDir })",
-          },
-        ],
-        breakWith: [{ CliCloseMarksCleanShutdown: false }],
-        witness: "WitnessCleanCliReboot",
-      },
-      {
-        name: "ReplSerializesInputLines",
-        says: "While a CLI REPL line is executing (workout approval, engine.chat, or proposal confirm), a second input line never starts concurrently.",
-        harm: "Pasted multi-line input or typing ahead during a turn triggers concurrent rl.on('line') handlers that race terminalWorkoutApproval, engine.chat, rl.question, and rl.prompt().",
-        breaksWhen: [
-          {
-            when: (f) => !f.ReplSerializesLines,
-            fixedWith: { ReplSerializesLines: true },
-            because:
-              "run-binary.ts CLI rl.on('line') runs an unserialized async callback without pausing readline or queuing lines",
-          },
-        ],
-        breakWith: [{ ReplSerializesLines: false }],
-        witness: "WitnessReplTwoLines",
-      },
       {
         name: "SchedulerWaitsAfterFailedBootAndNoDuplicateLoops",
         says: "After a failed initial bootstrapReference sync, Scheduler waits intervalMs instead of firing at 0 ms, and calling start() during an in-flight tick never spawns a second concurrent timer loop.",
@@ -319,8 +235,8 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "ShutdownDrainsChainedSessionFlush",
-        says: "drainSessionLocks() during CLI shutdown waits for any queueFlush chained onto locks by an in-flight turn before settling and calling process.exit(0).",
-        harm: "Exiting during a turn snapshots only the active turn promise, lets process.exit(0) terminate the process while the chained memory flush is still running, and drops coaching memories.",
+        says: "drainSessionLocks() during shutdown waits for any queueFlush chained onto locks by an in-flight turn before it settles and the process exits.",
+        harm: "Exiting during a turn snapshots only the active turn promise, lets the process exit while the chained memory flush is still running, and drops coaching memories.",
         breaksWhen: [
           {
             when: (f) => !f.DrainLoopsUntilLocksSettle,
@@ -332,29 +248,14 @@ export const MODELS: readonly ModelSpec[] = [
         breakWith: [{ DrainLoopsUntilLocksSettle: false }],
         witness: "WitnessShutdownWithChainedFlush",
       },
-      {
-        name: "CrashHandlerReentrancyLatch",
-        says: "A throw or second fatal event inside uncaughtException/unhandledRejection never re-enters onDeath twice.",
-        harm: "Re-entering onDeath loops last-gasp logging and breadcrumb writes indefinitely instead of exiting cleanly on the first fatal error.",
-        breaksWhen: [
-          {
-            when: (f) => !f.CrashHandlerChecksLatch,
-            fixedWith: { CrashHandlerChecksLatch: true },
-            because:
-              "process-guard.ts installCrashHandlers() no longer guards onDeath with if (crashing) return; crashing = true",
-          },
-        ],
-        breakWith: [{ CrashHandlerChecksLatch: false }],
-        witness: "WitnessCrashReentryAttempted",
-      },
     ],
     steps: {
-      BootCliSyncOk: "CLI boots, logBootLine writes breadcrumb='running', initial sync succeeds, Scheduler arms intervalMs",
-      BootCliSyncFailed: "CLI boots, logBootLine writes breadcrumb='running', initial sync fails, Scheduler starts",
+      BootSyncOk: "The coach starts, the initial sync succeeds, and Scheduler arms intervalMs",
+      BootSyncFailed: "The coach starts, the initial sync fails, and Scheduler starts",
       SchedulerTickFires: "Scheduler timer fires, clears timerHandle = null, and awaits runSync",
       SchedulerReentrantStart: "scheduler.start() is invoked again while a tick is in flight",
       SchedulerTickFinishes: "In-flight scheduled runSync finishes",
-      ReplLineStarts: "Athlete submits a line in CLI REPL (rl.on('line') -> engine.chat)",
+      TurnStarts: "Athlete sends a message (engine.chat takes the session lock)",
       TurnQueuesFlush: "In-flight chat() turn calls queueFlush, chaining P2 onto session-lock behind P1",
       TurnFinishes: "In-flight chat() turn finishes and releases P1",
       QueuedFlushFinishes: "Chained queueFlush (P2) finishes",
@@ -363,12 +264,9 @@ export const MODELS: readonly ModelSpec[] = [
       RecoveryFlushRuns: "Next turn runs recovery flush over RAM pendingFlushMessages and disk archive",
       PreCompactionTurnFails: "Pre-compaction flush runs with [userTurnMessage], then the turn fails before appendTurn",
       ExplicitResetCrashesMidIntent: "Explicit resetSession fails pre-reset flush, writes reset intent, and crashes before finishReset",
-      CliCloseStarts: "CLI exits via /quit or EOF (rl.on('close') -> closeRuntime -> engine.settle -> drainSessionLocks)",
-      CliProcessExits: "closeRuntime drain settles and CLI calls process.exit(0)",
-      UncaughtExceptionFires: "Uncaught exception/rejection triggers process-guard.ts onDeath",
-      CrashHandlerReenters: "Nested error fires inside onDeath",
-      CrashHandlerExits: "onDeath finishes and calls process.exit(1)",
-      RebootCli: "Next CLI launch runs logBootLine and conversation-store.ts recoverIntent",
+      CloseStarts: "The coach shuts down (engine.settle -> drainSessionLocks)",
+      ProcessExits: "The drain settles and the process exits",
+      Reboot: "The next start runs conversation-store.ts recoverIntent",
     },
   },
   {
@@ -520,162 +418,120 @@ export const MODELS: readonly ModelSpec[] = [
 
 // Every covered code block/call fingerprinted in references/coverage.json.
 export const COVERED: readonly Covered[] = [
-  // Model 1: cli-runtime
-  {
-    file: RUN_BINARY,
-    kind: "call",
-    needle: "installCrashHandlers({",
-    models: "CliReplSchedulerMemory: BootCliSyncOk, BootCliSyncFailed, UncaughtExceptionFires",
-  },
-  {
-    file: RUN_BINARY,
-    kind: "call",
-    needle: "logBootLine({",
-    models: "CliReplSchedulerMemory: BootCliSyncOk, BootCliSyncFailed, RebootCli",
-  },
-  {
-    file: RUN_BINARY,
-    kind: "call",
-    needle: "const closeRuntime = AsyncLocalStorage.bind(",
-    models: "CliReplSchedulerMemory: CliCloseStarts, CliProcessExits",
-  },
-  {
-    file: RUN_BINARY,
-    kind: "block",
-    needle: "else {\n    usageEvents.announceCli",
-    models: "CliReplSchedulerMemory: CliCloseStarts, CliProcessExits, ReplLineStarts, TurnFinishes",
-  },
-  {
-    file: PROCESS_GUARD,
-    kind: "block",
-    needle: "export function installCrashHandlers(",
-    models: "CliReplSchedulerMemory: UncaughtExceptionFires, CrashHandlerReenters, CrashHandlerExits",
-  },
-  {
-    file: PROCESS_GUARD,
-    kind: "block",
-    needle: "export function logBootLine(",
-    models: "CliReplSchedulerMemory: BootCliSyncOk, BootCliSyncFailed, RebootCli",
-  },
-  {
-    file: PROCESS_GUARD,
-    kind: "block",
-    needle: "export function markCleanShutdown(",
-    models: "CliReplSchedulerMemory: CliProcessExits",
-  },
+  // Model 1: coach-runtime
   {
     file: SCHEDULER,
     kind: "block",
     needle: "start(): void {",
-    models: "CliReplSchedulerMemory: BootCliSyncOk, BootCliSyncFailed, SchedulerReentrantStart",
+    models: "SchedulerMemoryFlush: BootSyncOk, BootSyncFailed, SchedulerReentrantStart",
   },
   {
     file: SCHEDULER,
     kind: "block",
     needle: "stop(): void {",
-    models: "CliReplSchedulerMemory: CliCloseStarts",
+    models: "SchedulerMemoryFlush: CloseStarts",
   },
   {
     file: SCHEDULER,
     kind: "block",
     needle: "private scheduleNext(): void {",
-    models: "CliReplSchedulerMemory: SchedulerTickFires, SchedulerTickFinishes",
+    models: "SchedulerMemoryFlush: SchedulerTickFires, SchedulerTickFinishes",
   },
   {
     file: REFERENCE_RUNTIME,
     kind: "block",
     needle: "export async function bootstrapReference(",
-    models: "CliReplSchedulerMemory: BootCliSyncOk, BootCliSyncFailed",
+    models: "SchedulerMemoryFlush: BootSyncOk, BootSyncFailed",
   },
   {
     file: SESSION_LOCK,
     kind: "block",
     needle: "export async function withSessionLock<T>(",
-    models: "CliReplSchedulerMemory: ReplLineStarts, TurnQueuesFlush, TurnFinishes",
+    models: "SchedulerMemoryFlush: TurnStarts, TurnQueuesFlush, TurnFinishes",
   },
   {
     file: SESSION_LOCK,
     kind: "block",
     needle: "drainSessionLocks(",
-    models: "CliReplSchedulerMemory: CliCloseStarts, TurnFinishes, QueuedFlushFinishes",
+    models: "SchedulerMemoryFlush: CloseStarts, TurnFinishes, QueuedFlushFinishes",
   },
   {
     file: CHAT_MEMORY_FLUSHER,
     kind: "block",
     needle: "async flushNewMessages(",
-    models: "CliReplSchedulerMemory: PreCompactionTurnFails",
+    models: "SchedulerMemoryFlush: PreCompactionTurnFails",
   },
   {
     file: CHAT_MEMORY_FLUSHER,
     kind: "block",
     needle: "markTurnPersisted(chatId: string, turnId: string): void {",
-    models: "CliReplSchedulerMemory: PreCompactionTurnFails",
+    models: "SchedulerMemoryFlush: PreCompactionTurnFails",
   },
   {
     file: COACH_AGENT,
     kind: "call",
     needle: "this.flusher.markTurnPersisted(",
-    models: "CliReplSchedulerMemory: PreCompactionTurnFails",
+    models: "SchedulerMemoryFlush: PreCompactionTurnFails",
   },
   {
     file: COACH_AGENT,
     kind: "block",
     needle: "settle(chatId?: string): Promise<void> {",
-    models: "CliReplSchedulerMemory: CliCloseStarts",
+    models: "SchedulerMemoryFlush: CloseStarts",
   },
   {
     file: CHAT_MEMORY_FLUSHER,
     kind: "block",
     needle: "  queueFlush(\n",
-    models: "CliReplSchedulerMemory: TurnQueuesFlush, RecoveryFlushRuns, QueuedFlushFinishes",
+    models: "SchedulerMemoryFlush: TurnQueuesFlush, RecoveryFlushRuns, QueuedFlushFinishes",
   },
   {
     file: CHAT_MEMORY_FLUSHER,
     kind: "block",
     needle: "recoverResetArchive(\n",
-    models: "CliReplSchedulerMemory: RecoveryFlushRuns",
+    models: "SchedulerMemoryFlush: RecoveryFlushRuns",
   },
   {
     file: COACH_AGENT,
     kind: "call",
     needle: "this.flusher.recoverResetArchive(",
-    models: "CliReplSchedulerMemory: RecoveryFlushRuns",
+    models: "SchedulerMemoryFlush: RecoveryFlushRuns",
   },
   {
     file: MEMORY_FLUSH,
     kind: "block",
     needle: "export function archiveMessagesAfter(",
-    models: "CliReplSchedulerMemory: RecoveryFlushRuns",
+    models: "SchedulerMemoryFlush: RecoveryFlushRuns",
   },
   {
     file: COACH_AGENT,
     kind: "block",
     needle: "if (\n              shouldCompact({",
-    models: "CliReplSchedulerMemory: PreCompactionTurnFails",
+    models: "SchedulerMemoryFlush: PreCompactionTurnFails",
   },
   {
     file: COACH_AGENT,
     kind: "block",
     needle: "async resetSession(chatId: string)",
-    models: "CliReplSchedulerMemory: ExplicitResetCrashesMidIntent",
+    models: "SchedulerMemoryFlush: ExplicitResetCrashesMidIntent",
   },
   {
     file: CONVERSATION_STORE,
     kind: "block",
     needle: "resetConversation(",
-    models: "CliReplSchedulerMemory: StaleResetArchivesDisk, ExplicitResetCrashesMidIntent",
+    models: "SchedulerMemoryFlush: StaleResetArchivesDisk, ExplicitResetCrashesMidIntent",
   },
   {
     file: CONVERSATION_STORE,
     kind: "block",
     needle: "private finishReset(",
-    models: "CliReplSchedulerMemory: StaleResetArchivesDisk, RebootCli",
+    models: "SchedulerMemoryFlush: StaleResetArchivesDisk, Reboot",
   },
   {
     file: CONVERSATION_STORE,
     kind: "block",
     needle: "private recoverIntent(",
-    models: "CliReplSchedulerMemory: RebootCli",
+    models: "SchedulerMemoryFlush: Reboot",
   },
   // Model 2: auth-network
   {

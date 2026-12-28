@@ -224,7 +224,7 @@ function classifyManifestWorkspace(
 function collectSpecifiers(file: string, honorSkipDirective = true): SpecifierRef[] {
   const source = readFileSync(file, "utf-8");
   if (honorSkipDirective && isSkippedFile(source)) return [];
-  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext, /*setParentNodes*/ true);
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext, true);
   const refs: SpecifierRef[] = [];
 
   function record(

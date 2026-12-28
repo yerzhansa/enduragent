@@ -1,14 +1,13 @@
-// View for /statechart: npm CLI boot, crash breadcrumbs, REPL, Scheduler, session-lock drain, and memory flush.
+// View for /statechart: Scheduler, session-lock drain, and memory flush.
 type Vars = Record<string, unknown>;
 
 const PROC: Record<string, string> = {
-  boot: "Booting CLI",
-  repl: "CLI REPL running",
-  closing: "Shutting down CLI",
-  exited: "Exited cleanly (code 0)",
-  crashing: "Inside crash handler (onDeath)",
-  crashed: "Crashed (code 1)",
-  rebooted: "Rebooted next CLI run",
+  boot: "Starting the coach",
+  running: "Coach running",
+  closing: "Shutting down",
+  exited: "Exited cleanly",
+  crashed: "Crashed",
+  rebooted: "Started again",
 };
 
 const SCHED: Record<string, string> = {
@@ -32,24 +31,10 @@ const MEM: Record<string, string> = {
   "dropped-disk": "Disk archive discarded without flushing",
 };
 
-export const title = "npm CLI runtime: breadcrumbs, REPL, Scheduler, session locks, and memory flush";
+export const title = "Coach runtime: Scheduler, session locks, and memory flush";
 
 export const state = (v: Vars) => ({
   Process: PROC[String(v.proc)] ?? String(v.proc),
-  Breadcrumb:
-    v.falseUncleanWarn === true
-      ? "FALSE previous_run_unclean warning after clean exit"
-      : String(v.breadcrumb),
-  "Crash handler":
-    v.deathEntries === 2
-      ? "Re-entered onDeath twice!"
-      : v.reentryAttempted === true
-        ? "Re-entry blocked by crashing latch"
-        : `Entries: ${String(v.deathEntries)}`,
-  REPL:
-    Number(v.replActive) > 1
-      ? `${String(v.replActive)} lines running concurrently`
-      : `${String(v.replActive)} active (${String(v.replLinesStarted)} started)`,
   Scheduler: SCHED[String(v.schedPhase)] ?? String(v.schedPhase),
   "Session lock": `turn=${String(v.turnLock)}, flush=${String(v.flushLock)}, drain=${String(v.drainState)}`,
   "Memory flush":
@@ -59,12 +44,12 @@ export const state = (v: Vars) => ({
 });
 
 const STEP: Record<string, string> = {
-  BootCliSyncOk: "CLI boots, writes running breadcrumb, initial sync succeeds, and Scheduler arms",
-  BootCliSyncFailed: "CLI boots, writes running breadcrumb, initial sync fails, and Scheduler starts",
+  BootSyncOk: "The coach starts, the initial sync succeeds, and Scheduler arms",
+  BootSyncFailed: "The coach starts, the initial sync fails, and Scheduler starts",
   SchedulerTickFires: "Scheduler timer fires (clears timerHandle = null and starts runSync)",
   SchedulerReentrantStart: "scheduler.start() is called again while a scheduled tick is in flight",
   SchedulerTickFinishes: "In-flight scheduled sync finishes",
-  ReplLineStarts: "Athlete enters a line in CLI REPL (rl.on('line') starts handling)",
+  TurnStarts: "Athlete sends a message (engine.chat takes the session lock)",
   TurnQueuesFlush: "In-flight chat() turn calls queueFlush, chaining P2 behind P1 on session lock",
   TurnFinishes: "In-flight chat() turn finishes and releases P1",
   QueuedFlushFinishes: "Chained background queueFlush (P2) finishes",
@@ -73,12 +58,9 @@ const STEP: Record<string, string> = {
   RecoveryFlushRuns: "Next turn runs recovery flush over RAM buffer and disk archive",
   PreCompactionTurnFails: "In-turn pre-compaction flush runs with [userTurnMessage], then the turn fails before appendTurn",
   ExplicitResetCrashesMidIntent: "Explicit resetSession fails pre-reset flush, writes reset intent, and crashes before finishReset",
-  CliCloseStarts: "Athlete exits CLI (/quit or EOF -> rl.on('close') -> closeRuntime -> drainSessionLocks)",
-  CliProcessExits: "closeRuntime drain settles and CLI calls process.exit(0)",
-  UncaughtExceptionFires: "Uncaught exception triggers process-guard.ts onDeath",
-  CrashHandlerReenters: "Nested error fires inside onDeath while crashing latch is active",
-  CrashHandlerExits: "Crash handler finishes and exits with code 1",
-  RebootCli: "Next CLI launch runs logBootLine and recovers any pending reset intent",
+  CloseStarts: "The coach shuts down (engine.settle -> drainSessionLocks)",
+  ProcessExits: "The drain settles and the process exits",
+  Reboot: "The next start recovers any pending reset intent",
 };
 
 export const step = (action: string) => STEP[action] ?? action;

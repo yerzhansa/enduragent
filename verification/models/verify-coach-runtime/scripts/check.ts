@@ -1,12 +1,11 @@
-// Model-checks npm CLI binary lifecycle, crash breadcrumbs, terminal REPL,
-// sync scheduler, session-lock drain, memory flush durability, Codex OAuth
-// multi-process refresh, and Intervals.icu health/rate-limit guards against
-// the live TypeScript code.
+// Model-checks the sync scheduler, session-lock drain, memory flush durability,
+// Codex OAuth multi-process refresh, and Intervals.icu health/rate-limit guards
+// against the live TypeScript code.
 //
-//   node verification/models/verify-npm-cli-lifecycle/scripts/check.ts
-//   node verification/models/verify-npm-cli-lifecycle/scripts/check.ts --model <name>
-//   node verification/models/verify-npm-cli-lifecycle/scripts/check.ts --trace <Rule>
-//   node verification/models/verify-npm-cli-lifecycle/scripts/check.ts --confirm
+//   node verification/models/verify-coach-runtime/scripts/check.ts
+//   node verification/models/verify-coach-runtime/scripts/check.ts --model <name>
+//   node verification/models/verify-coach-runtime/scripts/check.ts --trace <Rule>
+//   node verification/models/verify-coach-runtime/scripts/check.ts --confirm
 //
 // Exit 0: every rule matches what the code's extracted facts predict, every fixed
 //         variant holds, every witness and broken variant fails, and fingerprints match.
@@ -332,7 +331,7 @@ function runTlc(
   flags: FlagMap,
   invariants: readonly string[],
 ): TlcRun {
-  const work = mkdtempSync(join(tmpdir(), `npm-cli-lifecycle-${model.name}-`));
+  const work = mkdtempSync(join(tmpdir(), `coach-runtime-${model.name}-`));
   try {
     writeFileSync(
       join(work, `${model.module}.tla`),
