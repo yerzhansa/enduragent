@@ -11879,6 +11879,22 @@
     "activity.review.rows.column.strainScore": {
       "sourceHash": "b2d9e9da90285bdd4bb771f46c93349184830e85e7a4aa5ec2615f733f5c7632",
       "translatedBy": "model"
+    },
+    "activity.review.planned.missingPower": {
+      "sourceHash": "65bc1ca21c35ee0b200c9497986335907dfb386461db6c98cf2db432b2ff337e",
+      "translatedBy": "model"
+    },
+    "activity.review.planned.missingPowerLine": {
+      "sourceHash": "29fcd56fd07f8af7e3c3bb875820810d08b16163d6c2fcbc3c713d44facf1ccd",
+      "translatedBy": "model"
+    },
+    "activity.review.planned.missingPowerInfoLabel": {
+      "sourceHash": "b083136c2ce67042d1d38ec8896fc111fd0bbd2c601e6ffdd639f1d288717946",
+      "translatedBy": "model"
+    },
+    "activity.review.planned.missingPowerInfo": {
+      "sourceHash": "0881c4d38d83cc6ec44953b8a3a7c8f517cb7f38067d43d8ef045dbd4681b9be",
+      "translatedBy": "model"
     }
   }
 }

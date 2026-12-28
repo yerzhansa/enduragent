@@ -128,7 +128,11 @@
           "repsTwo": "第 {{first}} 和第 {{second}} 组",
           "whole": "全程骑行"
         },
-        "title": "计划与实际对比"
+        "title": "计划与实际对比",
+        "missingPower": "部分功率读数缺失",
+        "missingPowerLine": "* 部分秒数没有功率读数。",
+        "missingPowerInfoLabel": "缺失的功率读数",
+        "missingPowerInfo": "没有功率读数的秒数按 0 W 计算，因此这个平均值低于你的实际骑行功率。"
       },
       "refreshFailed": "无法刷新骑行。这里显示的是之前读取的内容。",
       "retry": "重试",
