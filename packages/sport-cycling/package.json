@@ -3,10 +3,6 @@
   "version": "0.1.14",
   "private": true,
   "description": "Cycling sport package — soul, skills, tools, schemas, must-preserve tokens. Implements the Sport contract from @enduragent/core.",
-  "license": "MIT",
-  "files": [
-    "dist"
-  ],
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -17,6 +13,10 @@
     "./trainer": "./dist/trainer/index.js",
     "./plan-scorecard": "./dist/plan-scorecard/index.js"
   },
+  "files": [
+    "dist"
+  ],
+  "license": "MIT",
   "scripts": {
     "build": "npm run codegen && tsup",
     "check": "tsc --noEmit",
@@ -30,8 +30,8 @@
   "dependencies": {
     "@enduragent/engine": "workspace:*",
     "@enduragent/kernel": "workspace:*",
-    "ai": "^6.0.158",
     "intervals-icu-api": "^0.4.0",
+    "ai": "^6.0.158",
     "zod": "^4.6.7"
   },
   "devDependencies": {
