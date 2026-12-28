@@ -26,10 +26,7 @@ import {
   timeOffGivesLessRiding,
   trainingChanges,
 } from "../../../src/plan-scorecard/relations/must-change.js";
-import {
-  samePlan,
-  samePlanMoved,
-} from "../../../src/plan-scorecard/relations/must-not-change.js";
+import { samePlan, samePlanMoved } from "../../../src/plan-scorecard/relations/must-not-change.js";
 import {
   hardSessionsNeverFall,
   longerPlanKeepsItsLoad,
@@ -40,7 +37,6 @@ import {
   trainingLoadNeverFalls,
 } from "../../../src/plan-scorecard/relations/never-less.js";
 import type { PairRule } from "../../../src/plan-scorecard/relations/pair-rule.js";
-import { smallStepSmallChange } from "../../../src/plan-scorecard/relations/stability.js";
 import {
   aWeekdayLater,
   baselineFrom,
@@ -49,6 +45,7 @@ import {
   eventLaterBy,
   eventRenamed,
   everyDateLaterBy,
+  firstDayAfterAChosenStart,
   firstDayAfterToday,
   flexibleWeek,
   focusFrom,
@@ -83,10 +80,7 @@ export interface NamedEdit {
 export type InputRow = {
   readonly input: string;
   readonly choices?: readonly string[];
-} & (
-  | { readonly edits: readonly [NamedEdit, ...NamedEdit[]] }
-  | { readonly noRuleBecause: string }
-);
+} & ({ readonly edits: readonly [NamedEdit, ...NamedEdit[]] } | { readonly noRuleBecause: string });
 
 const edit = (name: string, change: Edit, ...rules: [PairRule, ...PairRule[]]): NamedEdit => ({
   name,
@@ -127,7 +121,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
         longerPlanHasMoreWeeks,
         longerPlanKeepsItsLoad,
       ),
-      edit("a day later", eventLaterBy(1), smallStepSmallChange),
     ],
   },
   {
@@ -152,7 +145,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
         planNeverGetsShorter,
         longerPlanHasMoreWeeks,
         longerPlanKeepsItsLoad,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -169,7 +161,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
         hoursTo((hours) => hours + 0.5),
         ridingTimeNeverFalls,
         trainingLoadNeverFalls,
-        smallStepSmallChange,
       ),
       edit(
         "twice the hours",
@@ -188,7 +179,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
         longestRideTo((hours) => hours + 0.5),
         ridingTimeNeverFalls,
         longestRideNeverFalls,
-        smallStepSmallChange,
       ),
       edit(
         "twice as long",
@@ -209,7 +199,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
         ridingTimeNeverFalls,
         hardSessionsNeverFall,
         moreRideDaysGiveMoreRiding,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -266,7 +255,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
           ]),
         ),
         longRidesLeaveShortDays,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -292,7 +280,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
           ]),
         ),
         ridingTimeNeverFalls,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -303,7 +290,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
         "a blocked weekday",
         ruleAdded(onARideDay((day) => ({ kind: "weekday-unavailable", day }))),
         blockedDaysBecomeFree,
-        smallStepSmallChange,
       ),
       edit(
         "another blocked weekday",
@@ -314,7 +300,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
           ]),
         ),
         blockedDaysBecomeFree,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -325,7 +310,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
         "a weekday without hard rides",
         ruleAdded(onARideDay((day) => ({ kind: "hard-weekday", day }))),
         hardRidesLeaveEasyDays,
-        smallStepSmallChange,
       ),
       edit(
         "another weekday without hard rides",
@@ -336,7 +320,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
           ]),
         ),
         hardRidesLeaveEasyDays,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -352,7 +335,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
           ]),
         ),
         groupRideFollowsItsDay,
-        smallStepSmallChange,
       ),
       edit(
         "a second, different group ride on the same weekday",
@@ -373,16 +355,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
           ]),
         ),
         longerGroupRideIsKept,
-      ),
-      edit(
-        "five minutes more",
-        ruleChanged(
-          onRideDays((day) => [
-            { kind: "fixed-ride", day, minutes: 60, effort: "easy" },
-            { kind: "fixed-ride", day, minutes: 65, effort: "easy" },
-          ]),
-        ),
-        smallStepSmallChange,
       ),
     ],
   },
@@ -421,7 +393,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
           { kind: "time-off", start: dateInPlan(input, 1), end: dateInPlan(input, 6) },
         ]),
         ridingTimeNeverFalls,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -437,14 +408,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
         timeOffGivesLessRiding,
         blockedDaysBecomeFree,
       ),
-      edit(
-        "time off that ends a day later",
-        ruleChanged((input) => [
-          { kind: "time-off", start: dateInPlan(input), end: dateInPlan(input, 6) },
-          { kind: "time-off", start: dateInPlan(input), end: dateInPlan(input, 7) },
-        ]),
-        smallStepSmallChange,
-      ),
     ],
   },
   {
@@ -457,7 +420,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
           { kind: "date-duration", date: dateInPlan(input, 7), minutes: 20 },
         ]),
         longRidesLeaveShortDays,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -471,7 +433,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
           { kind: "date-duration", date: dateInPlan(input), minutes: 20 },
         ]),
         longRidesLeaveShortDays,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -565,7 +526,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
           { kind: "max-duration", minutes: 65 },
         ]),
         ridingTimeNeverFalls,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -573,7 +533,7 @@ export const INPUT_TABLE: readonly InputRow[] = [
     input: "overrides.start",
     edits: [
       edit("a week later", startLaterBy(7), planStartsLater),
-      edit("a day later", startLaterBy(1), planStartsLater, smallStepSmallChange),
+      edit("a day later", startLaterBy(1), planStartsLater),
     ],
   },
   {
@@ -611,11 +571,10 @@ export const INPUT_TABLE: readonly InputRow[] = [
     edits: [
       edit(
         "300 W instead of 200 W",
-        overridden(
-          { ftp: { kind: "typed", watts: 200 } },
-          { ftp: { kind: "typed", watts: 300 } },
-          ["200 W", "300 W"],
-        ),
+        overridden({ ftp: { kind: "typed", watts: 200 } }, { ftp: { kind: "typed", watts: 300 } }, [
+          "200 W",
+          "300 W",
+        ]),
         samePlan,
       ),
     ],
@@ -629,14 +588,12 @@ export const INPUT_TABLE: readonly InputRow[] = [
         overridden({ maxHardSessionsPerWeek: 1 }, { maxHardSessionsPerWeek: 2 }, ["1", "2"]),
         hardSessionsNeverFall,
         moreHardSessionsAreUsed,
-        smallStepSmallChange,
       ),
       edit(
         "three instead of two",
         overridden({ maxHardSessionsPerWeek: 2 }, { maxHardSessionsPerWeek: 3 }, ["2", "3"]),
         hardSessionsNeverFall,
         moreHardSessionsAreUsed,
-        smallStepSmallChange,
       ),
     ],
   },
@@ -645,7 +602,6 @@ export const INPUT_TABLE: readonly InputRow[] = [
     edits: [
       edit("every date four weeks later", everyDateLaterBy(28), samePlanMoved),
       edit("a week later", todayLaterBy(7), planStartsLater),
-      edit("a day later", todayLaterBy(1), smallStepSmallChange),
     ],
   },
   {
@@ -666,11 +622,11 @@ export const INPUT_TABLE: readonly InputRow[] = [
   {
     input: "firstDay",
     edits: [
+      edit("weeks that start a day later", firstDayAfterToday, planStartsLater),
       edit(
-        "weeks that start a day later",
-        firstDayAfterToday,
-        planStartsLater,
-        smallStepSmallChange,
+        "another first day of the week, with a chosen start",
+        firstDayAfterAChosenStart,
+        samePlan,
       ),
     ],
   },
@@ -684,7 +640,7 @@ export const INPUTS_THE_BUILDER_LACKS: readonly {
   readonly input: string;
   readonly rule: PairRule;
 }[] = [
-  { input: "event type", rule: eventTypeChangesTraining },
+  { input: "type of the event", rule: eventTypeChangesTraining },
   { input: "recent training load", rule: recentLoadChangesTraining },
   { input: "level", rule: levelChangesTraining },
 ];

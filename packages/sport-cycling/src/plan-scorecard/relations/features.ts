@@ -146,5 +146,7 @@ export function featureByWeek(
 }
 
 export function wholePlan({ over }: PlanFeature, byWeek: readonly number[]): number {
-  return over === "sum" ? toHundredths(byWeek.reduce((sum, value) => sum + value, 0)) : most(byWeek);
+  return over === "sum"
+    ? toHundredths(byWeek.reduce((sum, value) => sum + value, 0))
+    : most(byWeek);
 }

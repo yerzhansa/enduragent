@@ -26,10 +26,7 @@ export type PlanDistance = Readonly<Record<TrainingPart, number>> & {
 };
 
 function weekLoad(week: PlanWeek | undefined, thresholds: Thresholds): number {
-  return (week?.sessions ?? []).reduce(
-    (sum, session) => sum + loadOf(session, thresholds).load,
-    0,
-  );
+  return (week?.sessions ?? []).reduce((sum, session) => sum + loadOf(session, thresholds).load, 0);
 }
 
 function loadShapeApart(left: ScorecardPlan, right: ScorecardPlan, thresholds: Thresholds): number {

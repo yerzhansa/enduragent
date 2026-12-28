@@ -21,7 +21,7 @@ const LONGEST_RIDE_HOURS = 8;
 const WEEKS_BEFORE_A_DATED_LIMIT = 3;
 const ALL_WEEKDAYS: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 7];
 
-const withWeek = (input: Input, week: Partial<Input["week"]>): Input => ({
+export const withWeek = (input: Input, week: Partial<Input["week"]>): Input => ({
   ...input,
   week: { ...input.week, ...week } as Input["week"],
 });
@@ -31,7 +31,7 @@ const withOverrides = (input: Input, overrides: Overrides): Input => ({
   overrides: { ...input.overrides, ...overrides },
 });
 
-const withRules = (input: Input, ...rules: readonly CreationLimitRule[]): Input => ({
+export const withRules = (input: Input, ...rules: readonly CreationLimitRule[]): Input => ({
   ...input,
   limits: { rules: [...input.limits.rules, ...rules] },
 });
@@ -50,6 +50,8 @@ function ridePairOfDays({ week }: Input): readonly [Weekday, Weekday] {
   const first = days[Math.floor(days.length / 2)];
   return [first, days.find((day) => day !== first) ?? nextWeekday(first)];
 }
+
+export const rideDayOf = (input: Input): Weekday => ridePairOfDays(input)[0];
 
 export function hoursTo(change: (hours: number) => number): Edit {
   return (input) => {
@@ -93,7 +95,9 @@ function weekdaysTo(change: (days: readonly number[]) => readonly number[] | nul
   };
 }
 
-export const reversedRideDays = weekdaysTo((days) => (days.length < 2 ? null : [...days].reverse()));
+export const reversedRideDays = weekdaysTo((days) =>
+  days.length < 2 ? null : [...days].reverse(),
+);
 
 export const oneMoreRideDay = weekdaysTo((days) => {
   const added = ALL_WEEKDAYS.find((day) => !days.includes(day));
@@ -114,7 +118,10 @@ export const flexibleWeek: Edit = (input) => {
   const { weeklyHoursLimit, longestWorkoutHours, baseline } = input.week;
   return {
     before: input,
-    after: { ...input, week: { mode: "flexible", weeklyHoursLimit, longestWorkoutHours, baseline } },
+    after: {
+      ...input,
+      week: { mode: "flexible", weeklyHoursLimit, longestWorkoutHours, baseline },
+    },
     from: "fixed days",
     to: "flexible days",
   };
@@ -185,7 +192,12 @@ function ruleText(rule: CreationLimitRule): string {
 export function ruleAdded(ruleFor: (input: Input) => CreationLimitRule): Edit {
   return (input) => {
     const rule = ruleFor(input);
-    return { before: input, after: withRules(input, rule), from: "no such limit", to: ruleText(rule) };
+    return {
+      before: input,
+      after: withRules(input, rule),
+      from: "no such limit",
+      to: ruleText(rule),
+    };
   };
 }
 
@@ -278,9 +290,7 @@ export const onARideDay =
     rule(...ridePairOfDays(input));
 
 export const onRideDays =
-  (
-    rules: (day: Weekday, otherDay: Weekday) => readonly [CreationLimitRule, CreationLimitRule],
-  ) =>
+  (rules: (day: Weekday, otherDay: Weekday) => readonly [CreationLimitRule, CreationLimitRule]) =>
   (input: Input) =>
     rules(...ridePairOfDays(input));
 
@@ -366,6 +376,13 @@ export const firstDayAfterToday: Edit = (input) => {
   const weekday = weekdayOf(input.today);
   if (!mayStartOn(input, dateAfter(input.today, 7))) return null;
   const before = { ...withoutStart(input), firstDay: weekday };
+  const firstDay = nextWeekday(weekday);
+  return { before, after: { ...before, firstDay }, from: dayName(weekday), to: dayName(firstDay) };
+};
+
+export const firstDayAfterAChosenStart: Edit = (input) => {
+  const weekday = weekdayOf(input.today);
+  const before = { ...withOverrides(input, { start: startOf(input) }), firstDay: weekday };
   const firstDay = nextWeekday(weekday);
   return { before, after: { ...before, firstDay }, from: dayName(weekday), to: dayName(firstDay) };
 };

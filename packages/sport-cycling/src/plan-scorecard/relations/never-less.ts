@@ -52,7 +52,7 @@ function neverLess(
       const place: PlanPlace = index === null ? WHOLE_PLAN : weekPlace(after.plan.weeks[index]);
       const violation = foundIn(pair, {
         place,
-        problem: `the whole plan's ${feature.name} falls${index === null ? "" : ", most of all in this week"}`,
+        problem: `the plan's ${feature.name} falls${index === null ? "" : ", most of all in this week"}`,
         measured: is,
         expected: { atLeast: was },
         unit: feature.unit,

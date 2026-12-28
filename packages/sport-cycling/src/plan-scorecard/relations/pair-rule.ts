@@ -28,7 +28,12 @@ export interface ComparedPlans {
   readonly after: { readonly card: AthleteCard; readonly plan: ScorecardPlan };
 }
 
-export type PairRuleKind = "must-change" | "must-not-change" | "never-less" | "extreme" | "stability";
+export type PairRuleKind =
+  | "must-change"
+  | "must-not-change"
+  | "never-less"
+  | "extreme"
+  | "stability";
 
 export interface PairRule {
   readonly id: string;

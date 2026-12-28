@@ -119,8 +119,7 @@ function byKind(week: PlanWeek | undefined, thresholds: Thresholds) {
   const groups = new Map<SessionKind, PlanSession[]>();
   const load = (session: PlanSession) => loadOf(session, thresholds).load;
   const ordered = [...(week?.sessions ?? [])].sort(
-    (left, right) =>
-      load(right) - load(left) || (left.date ?? "").localeCompare(right.date ?? ""),
+    (left, right) => load(right) - load(left) || (left.date ?? "").localeCompare(right.date ?? ""),
   );
   for (const session of ordered) {
     const kind = sessionKindOf(session, thresholds);
