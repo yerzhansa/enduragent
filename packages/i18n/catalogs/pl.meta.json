@@ -12643,6 +12643,50 @@
     "settings.privacy.never.identity": {
       "sourceHash": "bdc3e0c0366f12ab10c3cfc65e4258b99d14fa0ae03b82b2124b8ddd2370eaa2",
       "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgStepLength": {
+      "sourceHash": "e0f9bda563f1880aaf25dc2c4a612d9a2929434e3e98f335ad6c5181124437a0",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgStride": {
+      "sourceHash": "213eefbf02e816576dab2cd39717ac65f32d0dfdb839335ea724a2ef214dafd4",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.decoupling": {
+      "sourceHash": "db6323108c11b3f464d00e8001d053a280cb80f5df433fb07e533a3979bb51d7",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxPowerToWeight": {
+      "sourceHash": "2f0bb3105ef8e724f4df812ecccbc51f58849e296886a9e1f9cf21ac5f793368",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerVariability": {
+      "sourceHash": "bba90886cbe4a8a0ccdf78a7198ce5f4b85625268c694b398598d584ca2d5abf",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerZoneFrom": {
+      "sourceHash": "f4e0dd400f2715db2d1d1f6012dad1016addc06fa0d35ad2e9a3fe25b2a76042",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerZoneTo": {
+      "sourceHash": "235f3eaf36375bd25c013001aa19f473c2619487d4e8602a18fc975b990ee44f",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.strainFromCp": {
+      "sourceHash": "af568e53fe207d27d47ba167429cf5fd240898b85a1b1c3daee018d32f464b1d",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.strainFromPMax": {
+      "sourceHash": "221111f79cf1f36389f6ee82419d050604127c9f4134e002bff063b8e734a039",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.strainFromWPrime": {
+      "sourceHash": "6d0f70cd2bc3362980ebabb0584eeb388a0bbc04440e7147e49a77a4008f4a32",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.strainScore": {
+      "sourceHash": "b2d9e9da90285bdd4bb771f46c93349184830e85e7a4aa5ec2615f733f5c7632",
+      "translatedBy": "model"
     }
   }
 }

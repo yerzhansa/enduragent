@@ -18,6 +18,7 @@ interface NumberSource {
   readonly fit?: readonly string[];
   readonly icu?: readonly string[];
   readonly scale?: number;
+  readonly icuScale?: number;
 }
 
 const NUMBERS: Readonly<Record<Exclude<PlanCalendarRideRowNumber, SpecialNumber>, NumberSource>> = {
@@ -29,10 +30,15 @@ const NUMBERS: Readonly<Record<Exclude<PlanCalendarRideRowNumber, SpecialNumber>
   weightedPowerW: { fit: ["normalized_power"], icu: ["weighted_average_watts"] },
   intensityPct: { icu: ["intensity"] },
   powerToWeightWkg: { icu: ["average_watts_kg"] },
+  maxPowerToWeightWkg: { icu: ["max_watts_kg"] },
   powerZone: { icu: ["zone"] },
+  powerZoneFromW: { icu: ["zone_min_watts"] },
+  powerZoneToW: { icu: ["zone_max_watts"] },
+  powerVariabilityPct: { icu: ["w5s_variability"], icuScale: 100 },
   avgHeartRateBpm: { fit: ["avg_heart_rate"], icu: ["average_heartrate"] },
   maxHeartRateBpm: { fit: ["max_heart_rate"], icu: ["max_heartrate"] },
   minHeartRateBpm: { fit: ["min_heart_rate"], icu: ["min_heartrate"] },
+  decouplingPct: { icu: ["decoupling"] },
   avgCadenceRpm: { fit: ["avg_cadence"], icu: ["average_cadence"] },
   maxCadenceRpm: { fit: ["max_cadence"], icu: ["max_cadence"] },
   minCadenceRpm: { icu: ["min_cadence"] },
@@ -43,12 +49,16 @@ const NUMBERS: Readonly<Record<Exclude<PlanCalendarRideRowNumber, SpecialNumber>
   workAboveFtpKj: { icu: ["joules_above_ftp"], scale: 0.001 },
   calories: { fit: ["total_calories"] },
   load: { icu: ["training_load"] },
+  strainScore: { icu: ["strain_score"] },
+  strainFromCp: { icu: ["ss_cp"] },
+  strainFromWPrime: { icu: ["ss_w_prime"] },
+  strainFromPMax: { icu: ["ss_p_max"] },
   ascentM: { fit: ["total_ascent"], icu: ["total_elevation_gain"] },
   descentM: { fit: ["total_descent"] },
   avgAltitudeM: { fit: ["enhanced_avg_altitude", "avg_altitude"] },
   minAltitudeM: { fit: ["enhanced_min_altitude", "min_altitude"], icu: ["min_altitude"] },
   maxAltitudeM: { fit: ["enhanced_max_altitude", "max_altitude"], icu: ["max_altitude"] },
-  avgGradePct: { fit: ["avg_grade"] },
+  avgGradePct: { fit: ["avg_grade"], icu: ["average_gradient"], icuScale: 100 },
   maxUpGradePct: { fit: ["max_pos_grade"] },
   maxDownGradePct: { fit: ["max_neg_grade"] },
   avgTemperatureC: { fit: ["avg_temperature"], icu: ["average_temp"] },
@@ -58,6 +68,8 @@ const NUMBERS: Readonly<Record<Exclude<PlanCalendarRideRowNumber, SpecialNumber>
   minTorqueNm: { icu: ["min_torque"] },
   wbalStartKj: { icu: ["wbal_start"], scale: 0.001 },
   wbalEndKj: { icu: ["wbal_end"], scale: 0.001 },
+  avgStrideM: { icu: ["average_stride"] },
+  avgStepLengthM: { icu: ["average_step_length"], icuScale: 0.001 },
 };
 
 type SpecialNumber = "startS" | "timeS" | "leftBalancePct";
@@ -102,10 +114,11 @@ function timeWithoutStopsOf(
   );
 }
 
-function leftBalanceOf(row: RideRowFields): number | null {
-  const oneLegShare = numberOf(row, ["left_right_balance"]);
+function leftBalanceOf(row: RideRowFields, vocabulary: RideRowsVocabulary): number | null {
+  const fit = vocabulary === "fit";
+  const oneLegShare = numberOf(row, [fit ? "left_right_balance" : "avg_lr_balance"]);
   if (oneLegShare === null || oneLegShare < 0 || oneLegShare > 100) return null;
-  const shareIsRightLegs = row.left_right_balance_right === true;
+  const shareIsRightLegs = fit ? row.left_right_balance_right === true : true;
   return shareIsRightLegs ? 100 - oneLegShare : oneLegShare;
 }
 
@@ -168,12 +181,13 @@ function rowsOf<Source extends string>(
     if (start !== null) numbers.startS = Math.max(0, fit ? start - rideStartS : start);
     const time = timeWithoutStopsOf(row, part.vocabulary, table);
     if (time !== null) numbers.timeS = time;
-    const left = fit ? leftBalanceOf(row) : null;
+    const left = leftBalanceOf(row, part.vocabulary);
     if (left !== null) numbers.leftBalancePct = left;
     for (const [key, source] of Object.entries(NUMBERS)) {
       const value = numberOf(row, fit ? source.fit : source.icu);
       if (value === null) continue;
-      numbers[key as keyof typeof NUMBERS] = value * (source.scale ?? 1);
+      const scale = fit ? source.scale : (source.icuScale ?? source.scale);
+      numbers[key as keyof typeof NUMBERS] = value * (scale ?? 1);
     }
     return {
       numbers,

@@ -438,7 +438,18 @@
           "wbalStart": "시작 시 W′ 밸런스",
           "wbalEnd": "종료 시 W′ 밸런스",
           "powerZoneTime": "파워존 {{zone}}",
-          "heartRateZoneTime": "심박존 {{zone}}"
+          "heartRateZoneTime": "심박존 {{zone}}",
+          "avgStepLength": "평균 보폭",
+          "avgStride": "평균 스트라이드",
+          "decoupling": "디커플링",
+          "maxPowerToWeight": "최대 체중 대비 파워",
+          "powerVariability": "5초 파워 변동성",
+          "powerZoneFrom": "파워존 하한",
+          "powerZoneTo": "파워존 상한",
+          "strainFromCp": "CP 스트레인",
+          "strainFromPMax": "Pmax 스트레인",
+          "strainFromWPrime": "W′ 스트레인",
+          "strainScore": "스트레인 점수"
         },
         "unit": {
           "watts": "W",

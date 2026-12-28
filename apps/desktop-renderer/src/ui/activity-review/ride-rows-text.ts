@@ -22,9 +22,11 @@ interface NumberColumn {
 
 const whole = { as: "number", digits: 0 } as const;
 const tenth = { as: "number", digits: 1 } as const;
+const hundredth = { as: "number", digits: 2 } as const;
 const speed = { as: "number", digits: 1, scale: 3.6 } as const;
 
 const WATTS = "activity.review.rows.unit.watts";
+const WATTS_PER_KILO = "activity.review.rows.unit.wattsPerKilo";
 const BPM = "activity.review.rows.unit.bpm";
 const RPM = "activity.review.rows.unit.rpm";
 const KMH = "activity.review.rows.unit.kmh";
@@ -56,11 +58,24 @@ const NUMBERS: Readonly<Record<PlanCalendarRideRowNumber, NumberColumn>> = {
   },
   powerToWeightWkg: {
     label: "activity.review.rows.column.powerToWeight",
-    unit: "activity.review.rows.unit.wattsPerKilo",
+    unit: WATTS_PER_KILO,
+    shape: tenth,
+  },
+  maxPowerToWeightWkg: {
+    label: "activity.review.rows.column.maxPowerToWeight",
+    unit: WATTS_PER_KILO,
     shape: tenth,
   },
   powerZone: { label: "activity.review.rows.column.powerZone", unit: null, shape: whole },
+  powerZoneFromW: { label: "activity.review.rows.column.powerZoneFrom", unit: WATTS, shape: whole },
+  powerZoneToW: { label: "activity.review.rows.column.powerZoneTo", unit: WATTS, shape: whole },
+  powerVariabilityPct: {
+    label: "activity.review.rows.column.powerVariability",
+    unit: PERCENT,
+    shape: tenth,
+  },
   minHeartRateBpm: { label: "activity.review.rows.column.minHeartRate", unit: BPM, shape: whole },
+  decouplingPct: { label: "activity.review.rows.column.decoupling", unit: PERCENT, shape: tenth },
   avgCadenceRpm: { label: "activity.review.rows.column.avgCadence", unit: RPM, shape: whole },
   maxCadenceRpm: { label: "activity.review.rows.column.maxCadence", unit: RPM, shape: whole },
   minCadenceRpm: { label: "activity.review.rows.column.minCadence", unit: RPM, shape: whole },
@@ -75,6 +90,14 @@ const NUMBERS: Readonly<Record<PlanCalendarRideRowNumber, NumberColumn>> = {
     shape: whole,
   },
   load: { label: "activity.review.rows.column.load", unit: null, shape: whole },
+  strainScore: { label: "activity.review.rows.column.strainScore", unit: null, shape: tenth },
+  strainFromCp: { label: "activity.review.rows.column.strainFromCp", unit: null, shape: tenth },
+  strainFromWPrime: {
+    label: "activity.review.rows.column.strainFromWPrime",
+    unit: null,
+    shape: tenth,
+  },
+  strainFromPMax: { label: "activity.review.rows.column.strainFromPMax", unit: null, shape: tenth },
   ascentM: { label: "activity.review.rows.column.ascent", unit: METRES, shape: whole },
   descentM: { label: "activity.review.rows.column.descent", unit: METRES, shape: whole },
   avgAltitudeM: { label: "activity.review.rows.column.avgAltitude", unit: METRES, shape: whole },
@@ -103,6 +126,12 @@ const NUMBERS: Readonly<Record<PlanCalendarRideRowNumber, NumberColumn>> = {
   minTorqueNm: { label: "activity.review.rows.column.minTorque", unit: TORQUE, shape: tenth },
   wbalStartKj: { label: "activity.review.rows.column.wbalStart", unit: KJ, shape: tenth },
   wbalEndKj: { label: "activity.review.rows.column.wbalEnd", unit: KJ, shape: tenth },
+  avgStrideM: { label: "activity.review.rows.column.avgStride", unit: METRES, shape: hundredth },
+  avgStepLengthM: {
+    label: "activity.review.rows.column.avgStepLength",
+    unit: METRES,
+    shape: hundredth,
+  },
 };
 
 const TYPES = {

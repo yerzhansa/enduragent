@@ -438,7 +438,18 @@
           "wbalStart": "開始時 W′ 餘量",
           "wbalEnd": "結束時 W′ 餘量",
           "powerZoneTime": "第 {{zone}} 功率區間",
-          "heartRateZoneTime": "第 {{zone}} 心率區間"
+          "heartRateZoneTime": "第 {{zone}} 心率區間",
+          "avgStepLength": "平均步長",
+          "avgStride": "平均步幅",
+          "decoupling": "解耦",
+          "maxPowerToWeight": "最大功率體重比",
+          "powerVariability": "5 秒功率波動",
+          "powerZoneFrom": "功率區間下限",
+          "powerZoneTo": "功率區間上限",
+          "strainFromCp": "CP 應變",
+          "strainFromPMax": "Pmax 應變",
+          "strainFromWPrime": "W′ 應變",
+          "strainScore": "應變分數"
         },
         "unit": {
           "watts": "W",

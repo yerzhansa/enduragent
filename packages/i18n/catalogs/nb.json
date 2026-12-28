@@ -443,7 +443,18 @@
           "wbalStart": "W′-balanse ved start",
           "wbalEnd": "W′-balanse ved slutt",
           "powerZoneTime": "Wattsone {{zone}}",
-          "heartRateZoneTime": "Pulssone {{zone}}"
+          "heartRateZoneTime": "Pulssone {{zone}}",
+          "avgStepLength": "Snittsteglengde",
+          "avgStride": "Snittsteg",
+          "decoupling": "Frakobling",
+          "maxPowerToWeight": "Maks watt per kilo",
+          "powerVariability": "5 s wattvariasjon",
+          "powerZoneFrom": "Wattsone fra",
+          "powerZoneTo": "Wattsone til",
+          "strainFromCp": "Strain fra CP",
+          "strainFromPMax": "Strain fra Pmax",
+          "strainFromWPrime": "Strain fra W′",
+          "strainScore": "Strain-score"
         },
         "unit": {
           "watts": "W",

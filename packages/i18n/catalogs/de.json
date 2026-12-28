@@ -443,7 +443,18 @@
           "wbalStart": "W′-Balance am Start",
           "wbalEnd": "W′-Balance am Ende",
           "powerZoneTime": "Leistungszone {{zone}}",
-          "heartRateZoneTime": "Herzfrequenzzone {{zone}}"
+          "heartRateZoneTime": "Herzfrequenzzone {{zone}}",
+          "avgStepLength": "Ø Schrittlänge",
+          "avgStride": "Ø Schrittweite",
+          "decoupling": "Entkopplung",
+          "maxPowerToWeight": "Max. Leistungsgewicht",
+          "powerVariability": "5-s-Leistungsvariabilität",
+          "powerZoneFrom": "Leistungszone von",
+          "powerZoneTo": "Leistungszone bis",
+          "strainFromCp": "Strain aus CP",
+          "strainFromPMax": "Strain aus Pmax",
+          "strainFromWPrime": "Strain aus W′",
+          "strainScore": "Strain-Score"
         },
         "unit": {
           "watts": "W",
