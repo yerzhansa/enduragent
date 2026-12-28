@@ -3,6 +3,10 @@
   "version": "0.1.14",
   "private": true,
   "description": "Cycling sport package — soul, skills, tools, schemas, must-preserve tokens. Implements the Sport contract from @enduragent/core.",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -13,24 +17,21 @@
     "./trainer": "./dist/trainer/index.js",
     "./plan-scorecard": "./dist/plan-scorecard/index.js"
   },
-  "files": [
-    "dist"
-  ],
-  "license": "MIT",
   "scripts": {
     "build": "npm run codegen && tsup",
     "check": "tsc --noEmit",
     "test": "vitest run",
     "plan-scorecard:merge-list": "tsx tests/plan-scorecard/athletes/merge-list-command.ts",
     "plan-scorecard:pair-list": "tsx tests/plan-scorecard/relations/pair-list-command.ts",
+    "plan-scorecard:show-pair": "tsx tests/plan-scorecard/relations/show-pair-command.ts",
     "plan-scorecard:random": "tsx tests/plan-scorecard/athletes/random-athletes-command.ts",
     "codegen": "node --import tsx ../../tools/generate-sport-skills.ts"
   },
   "dependencies": {
     "@enduragent/engine": "workspace:*",
     "@enduragent/kernel": "workspace:*",
-    "intervals-icu-api": "^0.4.0",
     "ai": "^6.0.158",
+    "intervals-icu-api": "^0.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

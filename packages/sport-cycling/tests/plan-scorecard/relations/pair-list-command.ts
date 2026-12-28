@@ -1,20 +1,18 @@
-import { differences } from "../athletes/merge-list.js";
+import { jumpLines, LARGE_JUMPS, sweptSteps } from "./jump-list.js";
+import { listedIn, rewritten } from "./list-file.js";
 import {
-  listedPairFailures,
+  MEASURED_PAIRS,
+  measuredLines,
   mergePairs,
-  NO_FINDING,
+  PAIR_FAILURES,
   pairLines,
-  writePairList,
 } from "./pair-list.js";
 
-const lines = pairLines(mergePairs());
-const changes = differences(lines, listedPairFailures());
-const unexplained = lines.filter((line) => line.endsWith(NO_FINDING));
-console.log(changes.length === 0 ? "The list is up to date." : changes.join("\n"));
-if (unexplained.length > 0) {
-  console.log(`Nothing was written: ${unexplained.length} failures belong to no known finding.`);
-  process.exitCode = 1;
-} else if (changes.length > 0) {
-  writePairList(lines);
-  console.log(`Wrote ${lines.length} failures. Explain every change above in the pull request.`);
-}
+const outcomes = mergePairs();
+const { isRefused, report } = rewritten([
+  { file: PAIR_FAILURES, today: pairLines(outcomes), listed: listedIn(PAIR_FAILURES) },
+  { file: MEASURED_PAIRS, today: measuredLines(outcomes), listed: listedIn(MEASURED_PAIRS) },
+  { file: LARGE_JUMPS, today: jumpLines(sweptSteps()), listed: listedIn(LARGE_JUMPS) },
+]);
+console.log(report.join("\n"));
+if (isRefused) process.exitCode = 1;

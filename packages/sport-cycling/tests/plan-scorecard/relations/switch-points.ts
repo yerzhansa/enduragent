@@ -95,9 +95,10 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
   {
     id: "the-step-is-a-large-part-of-the-answer",
     inputs: Object.keys(INPUT_SWEEPS).filter((input) => INPUT_SWEEPS[input].hasAmounts),
-    place: "Up from 1 and 1.5 hours, from 5, 10 and 15 minutes, and from 1, 2 and 3 ride days.",
+    place:
+      "Up from 1 and 1.5 hours, from 5, 10 and 15 minutes, from 1, 2 and 3 ride days, and from 1 and 2 hard sessions. Not every such step makes a jump.",
     reason:
-      "The step itself is a quarter of the new answer or more, so a plan that follows it changes as much.",
+      "The step itself is a quarter of the new answer or more, so a plan that follows it may change as much.",
     explains: (step) => isALargePart(step) && keepsItsRides(step),
   },
   {
@@ -114,7 +115,8 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
   {
     id: "short-plan-gets-one-more-week",
     inputs: [...MOVES_THE_DATES, "goal[focus].weeks"],
-    place: "Plans of up to 10 weeks: every week for a focus, every seventh day for an event.",
+    place:
+      "Plans of up to 10 weeks, where the plan gets one more week. Today only plans for an event jump there; plans for a focus do not.",
     reason:
       "One more week is a large part of a short plan, and its week kinds are dealt out again.",
     explains: (step) => {
@@ -129,7 +131,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     inputs: MOVES_THE_DATES,
     place: "Any day, in event plans of up to 4 weeks.",
     reason:
-      "Rides in the last six days before the event take at most 45 minutes. In a short plan each day decides whether a long ride keeps its full length.",
+      "Rides in the last six days before the event take at most 45 minutes. In a short plan each day decides which rides keep their full length.",
     explains: (step) => {
       const { shorter, longer } = planLengths(step);
       return (
@@ -212,7 +214,8 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
   {
     id: "one-weekday-decides-the-whole-flexible-week",
     inputs: NAMES_A_LIMITED_WEEKDAY,
-    place: "Any weekday with a minute limit or without hard rides, in flexible weeks.",
+    place:
+      "Any weekday with a minute limit or without hard rides, in flexible weeks. A blocked weekday makes no jump there today.",
     reason:
       "The rides of a flexible week have no day, so the planner applies the strictest weekday to all of them. One short weekday makes every ride short, and one weekday without hard rides takes every hard ride away, while six other days are free.",
     explains: (step) =>
@@ -242,7 +245,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     inputs: ["limits.rules[hard-weekday].day"],
     place: "A ride day that held one of the hard rides.",
     reason:
-      "The planner picks another day only when it is not next to a long or hard ride. Otherwise the week has one hard ride less.",
+      "The planner looks for another ride day. The first hard ride may stand next to the long ride, but a second one may not, and hard rides never stand next to each other. Without such a day the week has one hard ride less.",
     explains: (step) => keepsItsRides(step) && changes(step, hardRides),
   },
   {

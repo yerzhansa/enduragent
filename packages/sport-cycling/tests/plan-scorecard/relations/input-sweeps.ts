@@ -3,7 +3,14 @@ import { dateAfter, weekdayName } from "../../../src/plan-scorecard/civil-date.j
 import type { ScorecardPlan, Weekday } from "../../../src/plan-scorecard/plan.js";
 import type { PlanPair } from "../../../src/plan-scorecard/relations/pair-rule.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
-import { dateInPlan, rideDayOf, withRules, withWeek, type Input } from "./input-edits.js";
+import {
+  dateInPlan,
+  rideDayOf,
+  withRules,
+  withWeek,
+  type EditedPair,
+  type Input,
+} from "./input-edits.js";
 import { pairOf, type Planner } from "./pair-run.js";
 
 export interface Sweep {
@@ -13,15 +20,24 @@ export interface Sweep {
   readonly inputAt: (athlete: Input, value: number) => Input | null;
 }
 
-export interface SweptStep {
+export interface SweptPair {
   readonly input: string;
   readonly athlete: string;
   readonly from: number;
   readonly to: number;
-  readonly before: ScorecardPlan;
-  readonly after: ScorecardPlan;
+  readonly before: ScorecardPlan | null;
+  readonly after: ScorecardPlan | null;
+  readonly edited: EditedPair;
   readonly pair: PlanPair;
 }
+
+export interface SweptStep extends SweptPair {
+  readonly before: ScorecardPlan;
+  readonly after: ScorecardPlan;
+}
+
+export const hasTwoPlans = (step: SweptPair): step is SweptStep =>
+  step.before !== null && step.after !== null;
 
 export const SHORT_DAY_MINUTES = 30;
 export const GROUP_RIDE_MINUTES = 90;
@@ -292,20 +308,18 @@ export function stepsOf(
   sweep: Sweep,
   planner: Planner,
   athletes: Readonly<Record<string, Input>> = SWEPT_ATHLETES,
-): SweptStep[] {
+): SweptPair[] {
   return Object.entries(athletes).flatMap(([name, athlete]) => {
     const swept = sweep.values.flatMap((value) => {
       const at = sweep.inputAt(athlete, value);
       return at === null ? [] : [{ value, at }];
     });
-    return swept.slice(1).flatMap(({ value: to, at: after }, index) => {
+    return swept.slice(1).map(({ value: to, at: after }, index) => {
       const { value: from, at: before } = swept[index];
-      const words = { from: sweep.words(from), to: sweep.words(to) };
-      const pair = pairOf(planner, { before, after, ...words }, input, name);
-      if (pair.before.plan === null || pair.after.plan === null) return [];
-      return [
-        { input, athlete: name, from, to, before: pair.before.plan, after: pair.after.plan, pair },
-      ];
+      const edited = { before, after, from: sweep.words(from), to: sweep.words(to) };
+      const pair = pairOf(planner, edited, input, name);
+      const plans = { before: pair.before.plan, after: pair.after.plan };
+      return { input, athlete: name, from, to, ...plans, edited, pair };
     });
   });
 }
