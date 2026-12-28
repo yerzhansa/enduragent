@@ -30,10 +30,11 @@ export const recoveryWeeksExist: PlanCheck = {
       return notApplicable("The plan is too short to need an easier week.");
     const violations = blocks.flatMap((block): Violation[] => {
       const { value, unit, source } = longestRunFor(block, athlete, thresholds);
-      if (block.length <= value) return [];
+      const tooLate = block.find((_, index) => index >= value);
+      if (tooLate === undefined) return [];
       return [
         {
-          place: weekPlace(block[value].week),
+          place: weekPlace(tooLate.week),
           problem: `no easier week has come since week ${block[0].week.number}`,
           measured: block.length,
           expected: { atMost: value },

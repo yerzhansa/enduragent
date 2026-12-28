@@ -1,8 +1,8 @@
-import { judged, notApplicable, notMeasurable, sessionPlace, weekPlace } from "../outcome.js";
+import { judged, notMeasurable, sessionPlace, weekPlace } from "../outcome.js";
 import type { PlanSession } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { sessionsOf } from "../sessions.js";
-import { planFactsOf } from "./plan-facts.js";
+import { planFactsOf, withoutKeySessions } from "./plan-facts.js";
 
 const reasonOf = ({ claimedPurpose }: PlanSession) => (claimedPurpose ?? "").trim();
 
@@ -13,10 +13,9 @@ export const keySessionsSayWhy: PlanCheck = {
   statement:
     "Each key session states a reason, and at most two key sessions of a week share the same one.",
   run: (plan, athlete, thresholds) => {
-    const keySessions = planFactsOf(plan, athlete, thresholds).weeks.flatMap((facts) => [
-      ...facts.keySessions,
-    ]);
-    if (keySessions.length === 0) return notApplicable("The plan has no key session.");
+    const { weeks } = planFactsOf(plan, athlete, thresholds);
+    const keySessions = weeks.flatMap((facts) => facts.keySessions);
+    if (keySessions.length === 0) return withoutKeySessions(weeks, "The plan has no key session.");
     if (sessionsOf(plan).every(({ session }) => session.claimedPurpose === null))
       return notMeasurable("the reason for each session, which this plan does not state");
     const { value, unit, source } = thresholds.quality.sameReasonUpTo;

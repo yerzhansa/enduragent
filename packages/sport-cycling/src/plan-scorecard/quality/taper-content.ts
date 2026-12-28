@@ -1,10 +1,11 @@
 import { hardSessionTypeOf } from "../hard-session-type.js";
-import { judged, notApplicable, weekPlace } from "../outcome.js";
+import { judged, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { isAthletesOwn } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { exceeds, shownPercent, sum } from "./amounts.js";
 import { keySessionsIn, type KeySession } from "./key-sessions.js";
+import { withoutKeySessions } from "./plan-facts.js";
 import { raceWeeksOf, resultWithout, type SevenDays } from "./race-weeks.js";
 
 function meanTarget(sessions: readonly KeySession[]): number {
@@ -43,10 +44,10 @@ export const taperKeepsIntensity: PlanCheck = {
     const weeks = raceWeeksOf(plan, athlete, thresholds);
     if (typeof weeks === "string") return resultWithout(weeks);
     const lastBlock = weeks.loadingBefore.at(-1)?.block;
-    const before = weeks.loadingBefore
-      .filter(({ block }) => block === lastBlock)
-      .flatMap(({ keySessions }) => keySessions);
-    if (before.length === 0) return notApplicable("The last block has no key session to keep.");
+    const lastWeeks = weeks.loadingBefore.filter(({ block }) => block === lastBlock);
+    const before = lastWeeks.flatMap(({ keySessions }) => keySessions);
+    if (before.length === 0)
+      return withoutKeySessions(lastWeeks, "The last block has no key session to keep.");
     const { raceWeek } = weeks;
     const kept = keySessionsIn(
       { ...raceWeek.week, sessions: raceWeek.sessions },

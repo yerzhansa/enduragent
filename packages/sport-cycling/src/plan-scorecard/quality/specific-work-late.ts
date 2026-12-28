@@ -4,7 +4,12 @@ import { judged, notApplicable, notMeasurable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { exceeds, reaches, shownPercent } from "./amounts.js";
 import type { KeySession } from "./key-sessions.js";
-import { planFactsOf, STEPS_OF_HARD_RIDES, type WeekFacts } from "./plan-facts.js";
+import {
+  holdsAnUnclearRide,
+  planFactsOf,
+  STEPS_OF_HARD_RIDES,
+  type WeekFacts,
+} from "./plan-facts.js";
 import { EVENT_TYPE } from "./taper-size.js";
 
 type Focus = Extract<AthleteGoal, { readonly kind: "focus" }>["focus"];
@@ -57,10 +62,9 @@ export const specificWorkLate: PlanCheck = {
     const late = weeks.slice(-lateWeeks.value);
     const keySessionsOf = (part: readonly WeekFacts[]) =>
       part.flatMap(({ keySessions }) => keySessions);
+    if (holdsAnUnclearRide([...early, ...late])) return notMeasurable(STEPS_OF_HARD_RIDES);
     if (keySessionsOf(late).length === 0 && keySessionsOf(early).length === 0)
       return notApplicable("The plan has no key session early or late.");
-    if ([...early, ...late].some(({ hasHardRideWithoutSteps }) => hasHardRideWithoutSteps))
-      return notMeasurable(STEPS_OF_HARD_RIDES);
     const shareOf = (sessions: readonly KeySession[]) =>
       sessions.length === 0
         ? 0

@@ -92,7 +92,7 @@ function isStepDown(
   const heaviest = Math.max(...before.map((week) => week.trainingMinutes));
   return (
     trainingMinutes < last.trainingMinutes &&
-    percentBelow(heaviest, trainingMinutes) >= quality.longEventFirstCutFrom.value
+    trainingMinutes * 100 <= heaviest * (100 - quality.longEventFirstCutFrom.value)
   );
 }
 

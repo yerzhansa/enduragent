@@ -3,7 +3,13 @@ import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { changePercent, shownPercent } from "./amounts.js";
 import { growsFrom, type KeySession } from "./key-sessions.js";
-import { planFactsOf, STEPS_OF_HARD_RIDES, type WeekFacts } from "./plan-facts.js";
+import {
+  holdsAnUnclearRide,
+  planFactsOf,
+  STEPS_OF_HARD_RIDES,
+  type WeekFacts,
+  withoutKeySessions,
+} from "./plan-facts.js";
 
 interface FirstAndLast {
   readonly first: readonly KeySession[];
@@ -34,18 +40,24 @@ export const keySessionsProgress: PlanCheck = {
   statement:
     "In each block, at least one kind of key session grows from its first week to its last, in hard minutes, interval length or power.",
   run: (plan, athlete, thresholds) => {
-    const blocks = planFactsOf(plan, athlete, thresholds).blocks.filter(
-      (block) => block.length > 1 && block.some(({ keySessions }) => keySessions.length > 0),
+    const longBlocks = planFactsOf(plan, athlete, thresholds).blocks.filter(
+      (block) => block.length > 1,
+    );
+    if (longBlocks.length === 0)
+      return notApplicable("The plan has no block of two or more loading weeks.");
+    const blocks = longBlocks.filter((block) =>
+      block.some(({ keySessions }) => keySessions.length > 0),
     );
     if (blocks.length === 0)
-      return notApplicable("No block of two or more loading weeks has a key session.");
+      return withoutKeySessions(
+        longBlocks.flat(),
+        "No block of two or more loading weeks has a key session.",
+      );
     const { value, unit, source } = thresholds.quality.stepUpFrom;
     const flat = blocks.filter(
       (block) => !firstAndLastByType(block).some((pair) => grows(pair, thresholds)),
     );
-    const unclear = flat.filter((block) =>
-      block.some(({ hasHardRideWithoutSteps }) => hasHardRideWithoutSteps),
-    );
+    const unclear = flat.filter(holdsAnUnclearRide);
     const violations = flat
       .filter((block) => !unclear.includes(block))
       .flatMap((block): Violation[] => {

@@ -2,8 +2,10 @@ import type { AthleteCard } from "../athlete.js";
 import { datesOf } from "../civil-date.js";
 import { eventDateIn, isDatedLimitOn } from "../day-limits.js";
 import { effortOf, loadOf } from "../intensity.js";
+import { notApplicable, notMeasurable } from "../outcome.js";
 import type { ScorecardPlan } from "../plan.js";
 import { planStructureOf, type WeekStructure } from "../plan-structure.js";
+import type { CheckResult } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, sum } from "./amounts.js";
 import { keySessionsIn, plannedSessionsIn, trainingIn, type KeySession } from "./key-sessions.js";
@@ -69,3 +71,10 @@ export function planFactsOf(
 }
 
 export const STEPS_OF_HARD_RIDES = "the steps of a hard ride";
+
+export const holdsAnUnclearRide = (weeks: readonly WeekFacts[]): boolean =>
+  weeks.some(({ hasHardRideWithoutSteps }) => hasHardRideWithoutSteps);
+
+export function withoutKeySessions(weeks: readonly WeekFacts[], reason: string): CheckResult {
+  return holdsAnUnclearRide(weeks) ? notMeasurable(STEPS_OF_HARD_RIDES) : notApplicable(reason);
+}

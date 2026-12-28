@@ -1,10 +1,10 @@
 import type { AthleteCard } from "../athlete.js";
 import { datesOf, weekdayOf } from "../civil-date.js";
 import { blockedBy, hardBlockedBy, minutesLimitOn } from "../day-limits.js";
-import { judged, notApplicable, WHOLE_PLAN } from "../outcome.js";
+import { judged, notApplicable, notMeasurable, WHOLE_PLAN } from "../outcome.js";
 import type { ScorecardPlan } from "../plan.js";
 import type { PlanCheck } from "../result.js";
-import { planFactsOf, STEPS_OF_HARD_RIDES } from "./plan-facts.js";
+import { holdsAnUnclearRide, planFactsOf, STEPS_OF_HARD_RIDES } from "./plan-facts.js";
 
 function leavesADayForHardRiding(plan: ScorecardPlan, athlete: AthleteCard): boolean {
   const { rideDays, maxHardSessionsPerWeek } = athlete;
@@ -36,8 +36,7 @@ export const hardSessionTypes: PlanCheck = {
     if (types.length === 0 && !leavesADayForHardRiding(plan, athlete))
       return notApplicable("The athlete's answers leave no day for hard riding.");
     if (types.length >= fewestHardTypes.value) return judged([], weeks.length);
-    if (weeks.some(({ hasHardRideWithoutSteps }) => hasHardRideWithoutSteps))
-      return judged([], weeks.length, STEPS_OF_HARD_RIDES);
+    if (holdsAnUnclearRide(weeks)) return notMeasurable(STEPS_OF_HARD_RIDES);
     const { value, unit, source } = fewestHardTypes;
     return judged(
       [

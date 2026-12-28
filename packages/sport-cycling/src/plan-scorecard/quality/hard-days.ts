@@ -5,7 +5,13 @@ import { effortOf } from "../intensity.js";
 import { judged, notApplicable, sessionPlace, weekPlace } from "../outcome.js";
 import type { PlanSession } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
-import { datedSessionsOf, isAthletesOwn, sessionsOf } from "../sessions.js";
+import {
+  datedSessionsOf,
+  isAthletesOwn,
+  sessionsOf,
+  type DatedSession,
+  type PlacedSession,
+} from "../sessions.js";
 import type { Threshold, Thresholds } from "../thresholds/index.js";
 import { STEPS_OF_HARD_RIDES } from "./plan-facts.js";
 import { DAY_OF_EACH_RIDE } from "./race-weeks.js";
@@ -60,35 +66,34 @@ export const hardestDaysApart: PlanCheck = {
   safety: false,
   statement: "VO2max and anaerobic sessions are at least 2 days apart.",
   run: (plan, _athlete, thresholds) => {
-    const typed = sessionsOf(plan).map(({ session }) => ({
-      session,
-      type: hardSessionTypeOf(session, thresholds),
-    }));
-    const hardest = typed.filter(({ type }) => HARDEST.has(type));
-    const unknown = typed.filter(({ type }) => type === "not-stated");
-    if (hardest.length + unknown.length < 2 || hardest.length === 0)
-      return notApplicable("The plan has fewer than two VO2max or anaerobic sessions.");
+    const isHardest = ({ session }: PlacedSession) =>
+      HARDEST.has(hardSessionTypeOf(session, thresholds));
+    const isUnclear = ({ session }: PlacedSession) =>
+      session.steps === null && ["hard", "unknown"].includes(effortOf(session, thresholds));
+    const possible = sessionsOf(plan).filter((each) => isHardest(each) || isUnclear(each));
     const { value, unit, source } = thresholds.quality.daysBetweenHardestSessions;
-    const dated = datedSessionsOf(plan).filter(({ session }) =>
-      HARDEST.has(hardSessionTypeOf(session, thresholds)),
+    const tooClose = (sessions: readonly DatedSession[]) =>
+      sessions
+        .slice(1)
+        .map((later, index) => ({ earlier: sessions[index], later }))
+        .filter(({ earlier, later }) => daysFrom(earlier.date, later.date) < value);
+    const dated = datedSessionsOf(plan);
+    const violations = tooClose(dated.filter(isHardest)).map(({ earlier, later }): Violation => ({
+      place: sessionPlace(later.week, later.session),
+      problem: `the session is too close to ${earlier.session.name} on ${earlier.date}`,
+      measured: daysFrom(earlier.date, later.date),
+      expected: { atLeast: value },
+      unit,
+      source,
+    }));
+    const mayBeTooClose = tooClose(dated.filter((each) => isHardest(each) || isUnclear(each))).some(
+      ({ earlier, later }) => isUnclear(earlier) || isUnclear(later),
     );
-    const violations = dated.slice(1).flatMap((later, index): Violation[] => {
-      const earlier = dated[index];
-      const measured = daysFrom(earlier.date, later.date);
-      if (measured >= value) return [];
-      return [
-        {
-          place: sessionPlace(later.week, later.session),
-          problem: `the session is too close to ${earlier.session.name} on ${earlier.date}`,
-          measured,
-          expected: { atLeast: value },
-          unit,
-          source,
-        },
-      ];
-    });
-    const hasUndated = hardest.some(({ session }) => session.date === null);
-    const missing = hasUndated ? DAY_OF_EACH_RIDE : unknown.length > 0 ? STEPS_OF_HARD_RIDES : null;
-    return judged(violations, Math.max(0, hardest.length - 1), missing);
+    const hasNoDay = possible.length > 1 && possible.some(({ session }) => session.date === null);
+    const missing = hasNoDay ? DAY_OF_EACH_RIDE : mayBeTooClose ? STEPS_OF_HARD_RIDES : null;
+    const hardest = possible.filter(isHardest);
+    if (hardest.length < 2 && missing === null)
+      return notApplicable("No two sessions of the plan are known to be VO2max or anaerobic.");
+    return judged(violations, hardest.length, missing);
   },
 };

@@ -1,8 +1,13 @@
-import { judged, notApplicable, weekPlace } from "../outcome.js";
+import { judged, notApplicable, notMeasurable, weekPlace } from "../outcome.js";
 import type { PlanCheck } from "../result.js";
 import type { WorkTargetType } from "../hard-session-type.js";
 import { reaches, shownPercent, sum, weekList } from "./amounts.js";
-import { planFactsOf, STEPS_OF_HARD_RIDES, type WeekFacts } from "./plan-facts.js";
+import {
+  holdsAnUnclearRide,
+  planFactsOf,
+  STEPS_OF_HARD_RIDES,
+  type WeekFacts,
+} from "./plan-facts.js";
 
 type Mix = ReadonlyMap<WorkTargetType, number>;
 
@@ -45,10 +50,9 @@ export const phasesDiffer: PlanCheck = {
     const size = Math.max(1, Math.floor(loading.length / partsOfAPlan.value));
     const [first, last] = [loading.slice(0, size), loading.slice(-size)];
     const [early, late] = [mixOf(first), mixOf(last)];
+    if (holdsAnUnclearRide([...first, ...last])) return notMeasurable(STEPS_OF_HARD_RIDES);
     if (early.size + late.size === 0)
       return notApplicable("Neither the first nor the last third has a key session.");
-    if ([...first, ...last].some(({ hasHardRideWithoutSteps }) => hasHardRideWithoutSteps))
-      return judged([], loading.length, STEPS_OF_HARD_RIDES);
     const moved = percentMoved(early, late);
     const thirds = [first, last].map((weeks) => weekList(weeks.map(({ week }) => week.number)));
     const place = weekPlace(last[0].week);
