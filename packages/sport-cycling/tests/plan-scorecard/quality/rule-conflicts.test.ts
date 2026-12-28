@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
+import type { Weekday } from "../../../src/plan-scorecard/plan.js";
 import { PROMISE_CHECKS } from "../../../src/plan-scorecard/promises/index.js";
 import { RULE_CONFLICTS } from "../../../src/plan-scorecard/quality/rule-conflicts.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { inSessions, isEvent, lasting, planned } from "../faults/fault.js";
-import { ftpTest } from "../faults/proving-plan.js";
 import {
   at,
   easyRide,
@@ -116,13 +116,15 @@ const sameShortDays = (): WrittenPlan => {
   });
 };
 
-const testEightDaysBefore = (): WrittenPlan => {
+const hourLongTest = (weekday: Weekday): WrittenRide => {
   const allOut = [effort(5, at(50)), effort(20, { kind: "all-out" })];
-  const around = { warmUp: 20, coolDown: 15 };
-  const test = keyRide(THURSDAY, "FTP test", allOut, around, "fitness-test");
-  return riders(
+  return keyRide(weekday, "FTP test", allOut, { warmUp: 20, coolDown: 15 }, "fitness-test");
+};
+
+const testEightDaysBefore = (): WrittenPlan =>
+  riders(
     [
-      [easyRide(TUESDAY, 60), test, easyRide(SUNDAY, 90)],
+      [easyRide(TUESDAY, 60), hourLongTest(THURSDAY), easyRide(SUNDAY, 90)],
       [easyRide(TUESDAY, 45), eventRide(FRIDAY, "Synthetic Race", 120)],
     ],
     {
@@ -132,15 +134,17 @@ const testEightDaysBefore = (): WrittenPlan => {
       rules: [{ kind: "dates-without-hard", from: "1999-01-04", to: "1999-01-06" }],
     },
   );
-};
 
 const testOnTheOnlyDay = (): WrittenPlan =>
-  riders([[ftpTest(SUNDAY)], ...[145, 150, 155].map((minutes) => [easyRide(SUNDAY, minutes)])], {
-    testFirst: true,
-    rideDays: { kind: "chosen", weekdays: [SUNDAY] },
-    recentWeeklyMinutes: 144,
-    goal: focusFor(4),
-  });
+  riders(
+    [[hourLongTest(SUNDAY)], ...[145, 150, 155].map((minutes) => [easyRide(SUNDAY, minutes)])],
+    {
+      testFirst: true,
+      rideDays: { kind: "chosen", weekdays: [SUNDAY] },
+      recentWeeklyMinutes: 144,
+      goal: focusFor(4),
+    },
+  );
 
 const PLANS: Readonly<Record<string, WrittenPlan>> = {
   "hard-days-a-week": weekWithABlock(),

@@ -55,8 +55,8 @@ export const RULE_CONFLICTS: readonly RuleConflict[] = [
   },
   {
     checkId: "first-week-fits",
-    when: "The athlete wants a fitness test first, has one riding day in the first week, and rode clearly more than an hour a week before.",
+    when: "The athlete wants a fitness test first, has one riding day in the first week, and rode more than 70 minutes a week before.",
     reason:
-      "The app promises the test on the first possible day, so the test is the only ride of the week. It lasts about an hour, which is below 85 percent of what the athlete rode.",
+      "The app promises the test on the first possible day, so the test is the only ride of the week. It also promises that the test takes 60 minutes, which is below 85 percent of what the athlete rode.",
   },
 ];
