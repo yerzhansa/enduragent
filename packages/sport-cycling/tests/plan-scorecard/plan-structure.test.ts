@@ -152,6 +152,40 @@ describe("the kind of a week", () => {
     ]);
   });
 
+  const event = (date: string) => ({ goal: { kind: "event", date } }) as const;
+  const repeated = (count: number, minutes: number) => Array.from({ length: count }, () => minutes);
+  const kindsText = (minutes: readonly number[], athlete: Partial<AthleteCard> = {}) =>
+    kindsOf(planOfMinutes(minutes, athlete))
+      .map((kind) => kind[0])
+      .join("");
+
+  it.each([132, 127])(
+    "is loading in a long run of equal weeks after a week of %i minutes, event or not",
+    (first) => {
+      const minutes = [first, ...repeated(14, 90)];
+      expect(kindsText(minutes)).toBe("l".repeat(15));
+      expect(kindsText(minutes, event("1999-04-18"))).toBe("l".repeat(15));
+    },
+  );
+
+  it.each<[string, readonly number[], string]>([
+    ["three light weeks are still a rest", [100, 60, 60, 60, 100], "lrrrl"],
+    ["four are a new load", [100, 60, 60, 60, 60, 100], "llllll"],
+    ["a rest inside the new load is found", [100, 60, 60, 60, 40, 60], "llllrl"],
+    ["a rest that opens the new load is found", [100, 40, 65, 65, 65, 65], "lrllll"],
+    ["the load may drop twice", [200, 90, 90, 90, 90, 60, 60, 60, 60], "lllllllll"],
+    ["empty weeks do not end the run", [100, 60, 60, 0, 60, 60], "lllell"],
+    ["empty weeks do not count in it", [100, 60, 60, 0, 60, 100], "lrrerl"],
+  ])("follows a load that stays lower: %s", (_name, minutes, kinds) => {
+    expect(kindsText(minutes)).toBe(kinds);
+  });
+
+  it("is a taper for up to three weeks before the event, also after a lower load", () => {
+    expect(kindsText([100, 100, 60, 50, 40], event("1999-02-07"))).toBe("llttt");
+    expect(kindsText([100, 60, 60, 60, 60], event("1999-02-07"))).toBe("lllll");
+    expect(kindsText([132, ...repeated(6, 90), 60, 40], event("1999-03-07"))).toBe("llllllltt");
+  });
+
   it("is empty without a ride, which ends a block and is no recovery week", () => {
     const { weeks, blocks } = structureOf(planOfMinutes([0, 100, 0, 100]));
     expect(weeks.map(({ kind, block, phase }) => [kind, block, phase])).toEqual([
@@ -164,20 +198,20 @@ describe("the kind of a week", () => {
   });
 
   it("is a taper only when the light weeks lead to the athlete's event", () => {
-    const event = { goal: { kind: "event", date: "1999-01-31" } } as const;
+    const eventInWeekFour = event("1999-01-31");
     const minutes = [100, 60, 100, 60];
-    expect(kindsOf(planOfMinutes(minutes, event))).toEqual([
+    expect(kindsOf(planOfMinutes(minutes, eventInWeekFour))).toEqual([
       "loading",
       "recovery",
       "loading",
       "taper",
     ]);
     expect(kindsOf(planOfMinutes(minutes)).at(-1)).toBe("recovery");
-    expect(kindsOf(planOfMinutes([100, 60, 60, 100], event)).slice(1, 3)).toEqual([
+    expect(kindsOf(planOfMinutes([100, 60, 60, 100], eventInWeekFour)).slice(1, 3)).toEqual([
       "recovery",
       "recovery",
     ]);
-    expect(kindsOf(planOfMinutes([...minutes, 60], event)).at(-1)).toBe("recovery");
+    expect(kindsOf(planOfMinutes([...minutes, 60], eventInWeekFour)).at(-1)).toBe("recovery");
   });
 
   it("leaves the event's own minutes out", () => {
@@ -223,16 +257,44 @@ describe("a new phase", () => {
     expect(phasesOf([90], [110], [90])).toEqual([[1], [2], [3]]);
   });
 
-  it("does not start at a fitness test or at a ride that does not say how hard it is", () => {
-    const test = keyRide(THURSDAY, "Test", [effort(20, { kind: "all-out" })], {
-      warmUp: 20,
-      coolDown: 20,
-    });
-    const plan = writtenPlan("Test", [
-      { rides: [work(90)] },
-      { rides: [work(90), { ...test, weekday: SUNDAY }] },
-    ]);
-    expect(structureOf({ plan, athlete: SOUND_ATHLETE }).phases).toEqual([[1, 2]]);
+  const test = keyRide(SUNDAY, "Test", [effort(20, { kind: "all-out" })], {
+    warmUp: 20,
+    coolDown: 20,
+  });
+  const phasesOfWeeks = (weeks: Parameters<typeof writtenPlan>[1]) =>
+    structureOf({ plan: writtenPlan("Test", weeks), athlete: SOUND_ATHLETE }).phases;
+  const easy = { rides: [easyRide(TUESDAY, 60)] };
+  const intervals = { rides: [work(90)] };
+
+  it.each<[string, Parameters<typeof writtenPlan>[1], readonly (readonly number[])[]]>([
+    ["intervals, then a test", [intervals, { rides: [work(90), test] }], [[1, 2]]],
+    ["a test, then intervals", [{ rides: [test] }, intervals, intervals], [[1, 2, 3]]],
+    ["easy weeks with a test, then intervals", [easy, { rides: [test] }, intervals], [[1, 2, 3]]],
+    [
+      "a test in an easier week, then intervals",
+      [{ rides: [easyRide(TUESDAY, 120)] }, { rides: [test] }, intervals],
+      [[1, 2, 3]],
+    ],
+    ["easy weeks, then intervals", [easy, easy, intervals], [[1, 2], [3]]],
+    [
+      "a test, intervals, then a new kind",
+      [{ rides: [test] }, intervals, { rides: [work(110)] }],
+      [[1, 2], [3]],
+    ],
+  ])("does not start or end at a fitness test: %s", (_name, weeks, phases) => {
+    expect(phasesOfWeeks(weeks)).toEqual(phases);
+  });
+
+  it("does not end when the first known kind follows hard rides of an unknown kind", () => {
+    const plan = writtenPlan("Group ride", [easy, intervals]);
+    const [first, ...rest] = plan.weeks;
+    const unknown = first.sessions.map((ride) => ({
+      ...ride,
+      steps: null,
+      statedEffort: "hard" as const,
+    }));
+    const changed = { ...plan, weeks: [{ ...first, sessions: unknown }, ...rest] };
+    expect(structureOf({ plan: changed, athlete: SOUND_ATHLETE }).phases).toEqual([[1, 2]]);
   });
 });
 
@@ -278,6 +340,9 @@ describe("the type of a hard session", () => {
     const pairs = (count: number) => Array.from({ length: count }, () => pair).flat();
     expect(typeOf(pairs(4))).toBe("over-under");
     expect(typeOf([...pairs(4), effort(5, at(50)), effort(20, at(90))])).toBe("sweet-spot");
+    const besideOtherWork = (minutes: number) =>
+      typeOf([...pairs(4), effort(5, at(50)), effort(minutes, at(90))]);
+    expect([besideOtherWork(11), besideOtherWork(12)]).toEqual(["over-under", "threshold"]);
     expect(typeOf(sets(4, [effort(2, at(95))], 1))).toBe("threshold");
     const apart = [effort(6, at(95)), effort(3, at(50)), effort(6, at(105))];
     expect(typeOf(apart)).toBe("threshold");

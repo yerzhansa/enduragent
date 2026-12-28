@@ -38,7 +38,7 @@ function workTypeOf(steps: readonly PlanStep[], thresholds: Thresholds): WorkTar
   const between = (bottom: number, top: number) => minutesBetween(paced, bottom, top, thresholds);
   const overUnders = overUnderMinutes(steps, thresholds);
   const hard = allOut + between(intensity.enduranceUpTo.value, Number.POSITIVE_INFINITY);
-  if (overUnders > hard / 2) return "over-under";
+  if (overUnders * 100 > hard * structure.overUnderShareAbove.value) return "over-under";
   const hardestFirst: readonly (readonly [WorkTargetType, number])[] = [
     ["anaerobic", allOut + between(intensity.vo2maxUpTo.value, Number.POSITIVE_INFINITY)],
     ["vo2max", between(intensity.thresholdUpTo.value, intensity.vo2maxUpTo.value)],

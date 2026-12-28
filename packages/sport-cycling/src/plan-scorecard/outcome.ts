@@ -66,6 +66,8 @@ export function sourceText(source: EvidenceSource): string {
       return `${source.author} ${source.year}, ${source.url}`;
     case "app-promise":
       return `the app's promise in ${source.statedIn}`;
+    case "researcher-draft":
+      return `a researcher's draft: ${source.reason}`;
     case "athlete-answer":
       return `the athlete's answer "${source.answer}"`;
   }

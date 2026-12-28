@@ -12,6 +12,7 @@ export type EvidenceSource =
       readonly supports: "value" | "method";
     }
   | { readonly kind: "app-promise"; readonly statedIn: string }
+  | { readonly kind: "researcher-draft"; readonly reason: string }
   | { readonly kind: "athlete-answer"; readonly answer: string };
 
 export type MeasureUnit = "minutes" | "days" | "weeks" | "sessions" | "percent" | "load" | "ratio";
