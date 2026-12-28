@@ -76,14 +76,12 @@ function newDays({ before, after }: ComparedWeeks, matches: (session: PlanSessio
     );
 }
 
-function lowestLimitOfAnOpenedDay({ after }: ComparedWeeks, { pair }: PairOutcome): number {
-  const opened = datesOf(after).filter(
-    (date) =>
-      blockedBy(pair.before.card, date) !== null && blockedBy(pair.after.card, date) === null,
+function lowestLimitOfAFreeDay(week: PlanWeek, card: AthleteCard): number {
+  const taken = week.sessions.map(({ date }) => date);
+  const free = datesOf(week).filter(
+    (date) => blockedBy(card, date) === null && !taken.includes(date),
   );
-  return Math.min(
-    ...opened.map((date) => minutesLimitOn(pair.after.card, date)?.minutes ?? NO_LIMIT),
-  );
+  return Math.min(...free.map((date) => minutesLimitOn(card, date)?.minutes ?? NO_LIMIT));
 }
 
 export const RELATION_FINDINGS: readonly RelationFinding[] = [
@@ -136,10 +134,14 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     about: "one-week",
     ruleIds: ["riding-time-never-falls"],
     reason:
-      "In a flexible week the lowest minute limit of any open day caps every ride. When a day with a low limit opens, all rides of the week get shorter.",
-    explains: (weeks, outcome) =>
-      ridesToPlace(weeks.before).length > 0 &&
-      lowestLimitOfAnOpenedDay(weeks, outcome) < longest(ridesToPlace(weeks.before)),
+      "In a flexible week the lowest minute limit of any free day caps every ride. When a day with a low limit becomes free, all rides of the week get shorter.",
+    explains: ({ before, after }, { pair }) => {
+      const lowest = lowestLimitOfAFreeDay(after, pair.after.card);
+      return (
+        lowest < lowestLimitOfAFreeDay(before, pair.before.card) &&
+        lowest < longest(ridesToPlace(before))
+      );
+    },
   },
   {
     id: "ride-goes-to-a-day-that-holds-less",
