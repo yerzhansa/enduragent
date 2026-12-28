@@ -764,3 +764,14 @@ saved easier-weeks-lighter-e6085b9aea03.json | easier-weeks-lighter | week 12 | 
 saved easier-weeks-lighter-e6085b9aea03.json | easier-weeks-lighter | week 16 | measured 60 minutes, expected less than 60 minutes | easier-week-next-to-a-limited-week
 saved hard-day-spacing-04dac53bcb48.json | hard-day-spacing | week 5 | measured 1 session, expected at most 0 sessions | flexible-hard-rides-forced-together-over-the-week-edge
 saved rides-per-calendar-week-90fcc5747300.json | rides-per-calendar-week | week 17, w17-main-goal | measured 6 sessions, expected at most 5 sessions | calendar-week-full-before-next-week's-fixed-rides
+random 258 | no-plan | whole plan | Choose an event date on or after the Plan start.
+random 312 | no-plan | whole plan | No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.
+random 744 | no-plan | whole plan | No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.
+random 880 | no-plan | whole plan | No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.
+random 941 | no-plan | whole plan | No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.
+random 1102 | no-plan | whole plan | No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.
+random 1507 | no-plan | whole plan | Choose an event date on or after the Plan start.
+random 1529 | no-plan | whole plan | No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.
+random 1609 | no-plan | whole plan | No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.
+example no-plan-although-a-group-ride-has-a-day | no-plan | whole plan | No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.
+example no-plan-because-of-a-day-off-after-the-event | no-plan | whole plan | Choose an event date on or after the Plan start.

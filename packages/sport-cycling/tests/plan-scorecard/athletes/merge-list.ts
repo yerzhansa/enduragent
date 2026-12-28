@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { CreationBuildInput } from "../../../src/creation-build-input.js";
-import { measuredText } from "../../../src/plan-scorecard/outcome.js";
+import { measuredText, WHOLE_PLAN } from "../../../src/plan-scorecard/outcome.js";
 import type { PlanPlace } from "../../../src/plan-scorecard/result.js";
-import type { Failure } from "./athlete-run.js";
-import { PROMISE_FINDINGS } from "./promise-findings.js";
+import type { Failure, RunSummary } from "./athlete-run.js";
+import { NO_PLAN_FINDINGS, PROMISE_FINDINGS } from "./promise-findings.js";
 import { sampleAthletes } from "./random-athletes.js";
 import { savedAthletes } from "./saved-athletes.js";
 
@@ -24,7 +24,9 @@ export function mergeSet(): MergeSet {
     ...sampleAthletes(MERGE_SEED, MERGE_ATHLETES).map(
       (input, index) => [input, `random ${index + 1}`] as const,
     ),
-    ...PROMISE_FINDINGS.map(({ id, example }) => [example, `example ${id}`] as const),
+    ...[...PROMISE_FINDINGS, ...NO_PLAN_FINDINGS].map(
+      ({ id, example }) => [example, `example ${id}`] as const,
+    ),
     ...savedAthletes().map(({ file, input }) => [input, `saved ${file}`] as const),
   ]);
 }
@@ -44,6 +46,15 @@ export function linesOf(failures: readonly Failure[], athletes: MergeSet): strin
       finding ?? "NO FINDING",
     ].join(COLUMN),
   );
+}
+
+export function listOf({ failures, withoutPlan }: RunSummary, athletes: MergeSet): string[] {
+  return [
+    ...linesOf(failures, athletes),
+    ...withoutPlan.map(({ input, reason }) =>
+      [athletes.get(input), "no-plan", placeText(WHOLE_PLAN), reason].join(COLUMN),
+    ),
+  ];
 }
 
 function byName(lines: readonly string[]): ReadonlyMap<string, string> {

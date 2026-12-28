@@ -1,6 +1,6 @@
 import { PROMISE_FINDINGS } from "./promise-findings.js";
 
-export const SHARE_RUN = { seed: 1674, athletes: 200_000 } as const;
+export const SHARE_RUN = { seed: 1674, athletes: 200_000, withoutPlan: 461 } as const;
 
 const FALSE_ALARMS_PER_FINDING = 1e-6;
 
@@ -24,6 +24,10 @@ export function mostPlansIn(athletes: number, plansInShareRun: number): number {
     covered += Math.exp(logChance);
   }
   return plans;
+}
+
+export function mostWithoutPlanIn(athletes: number): number {
+  return mostPlansIn(athletes, SHARE_RUN.withoutPlan);
 }
 
 export function findingsTooOften(
