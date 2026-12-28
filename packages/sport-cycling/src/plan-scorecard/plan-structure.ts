@@ -80,16 +80,40 @@ function measuredWeeks(
   });
 }
 
-function withTaper(weeks: readonly MeasuredWeek[], eventDate: string | null): MeasuredWeek[] {
+function isStepDown(
+  weeks: readonly MeasuredWeek[],
+  index: number,
+  { quality }: Thresholds,
+): boolean {
+  const before = weeks.slice(0, index).filter(({ trainingMinutes }) => trainingMinutes > 0);
+  const last = before.at(-1);
+  if (last === undefined) return false;
+  const { trainingMinutes } = weeks[index];
+  const heaviest = Math.max(...before.map((week) => week.trainingMinutes));
+  return (
+    trainingMinutes < last.trainingMinutes &&
+    percentBelow(heaviest, trainingMinutes) >= quality.longEventFirstCutFrom.value
+  );
+}
+
+function withTaper(
+  weeks: readonly MeasuredWeek[],
+  eventDate: string | null,
+  thresholds: Thresholds,
+): MeasuredWeek[] {
   const eventWeek = weeks.findIndex(
     ({ week }) => eventDate !== null && week.start <= eventDate && eventDate <= week.end,
   );
-  const lastLoading = weeks
-    .slice(0, eventWeek + 1)
-    .map(({ kind }) => kind)
-    .lastIndexOf("loading");
+  const mostSteps = thresholds.structure.mostLightWeeksInARow.value;
+  let start = eventWeek + 1;
+  while (
+    start > 0 &&
+    (weeks[start - 1].kind !== "loading" ||
+      (eventWeek + 1 - start < mostSteps && isStepDown(weeks, start - 1, thresholds)))
+  )
+    start -= 1;
   return weeks.map((week, index) =>
-    week.kind === "recovery" && index > lastLoading && index <= eventWeek
+    week.kind !== "empty" && index >= start && index <= eventWeek
       ? { ...week, kind: "taper" }
       : week,
   );
@@ -100,7 +124,11 @@ export function planStructureOf(
   athlete: AthleteCard,
   thresholds: Thresholds,
 ): PlanStructure {
-  const measured = withTaper(measuredWeeks(plan, athlete, thresholds), eventDateIn(plan, athlete));
+  const measured = withTaper(
+    measuredWeeks(plan, athlete, thresholds),
+    eventDateIn(plan, athlete),
+    thresholds,
+  );
   const blocks: number[][] = [];
   const phases: number[][] = [];
   const phaseTypes = new Set<HardSessionType>();

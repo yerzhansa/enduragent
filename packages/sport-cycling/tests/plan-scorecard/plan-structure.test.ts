@@ -186,6 +186,22 @@ describe("the kind of a week", () => {
     expect(kindsText([132, ...repeated(6, 90), 60, 40], event("1999-03-07"))).toBe("llllllltt");
   });
 
+  it.each([
+    ["a first step of 25 percent", [100, 100, 75, 55], "lltt"],
+    ["a first step of 15 percent", [100, 100, 85, 55], "lltt"],
+    ["a first step of 14 percent", [100, 100, 86, 55], "lllt"],
+    ["a small cut in the event's own week", [100, 60, 100, 80], "lrlt"],
+    ["a week that is heavier than the easier week before it", [100, 60, 80, 50], "lrlt"],
+    ["no more than three steps", [100, 84, 70, 58, 48], "llttt"],
+  ])("finds a taper that steps down: %s", (_name, minutes, kinds) => {
+    const date = minutes.length === 4 ? "1999-01-31" : "1999-02-07";
+    expect(kindsText(minutes, event(date))).toBe(kinds);
+  });
+
+  it("keeps a week that steps down as a loading week when no event follows", () => {
+    expect(kindsText([100, 100, 75, 55])).toBe("llll");
+  });
+
   it("is empty without a ride, which ends a block and is no recovery week", () => {
     const { weeks, blocks } = structureOf(planOfMinutes([0, 100, 0, 100]));
     expect(weeks.map(({ kind, block, phase }) => [kind, block, phase])).toEqual([
