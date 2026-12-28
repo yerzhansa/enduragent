@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { macOnlySpecs, requiresMac } from "../../../tools/ui-verification/desktop-scope.js";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -124,25 +125,24 @@ describe("CI cost contract", () => {
 
     expect(e2eConfig).toContain('scope === "macos-only" ? { grep: MACOS_ONLY }');
     expect(e2eConfig).toContain('scope === "linux" ? { grepInvert: MACOS_ONLY }');
-    const specRoot = join(repositoryRoot, "apps/desktop/tests/e2e");
-    const macosOnlySpecs: string[] = [];
-    for (const name of (await readdir(specRoot)).sort()) {
-      if (!name.endsWith(".spec.ts")) continue;
-      if ((await readFile(join(specRoot, name), "utf8")).includes("@macos-only")) {
-        macosOnlySpecs.push(name);
-      }
-    }
-    expect(macosOnlySpecs).toEqual([
-      "activity-review-planned-done-layout.spec.ts",
-      "free-coach-key-not-saved.spec.ts",
-      "repro-llm-picker-keychain-unlock-setup-save.spec.ts",
-    ]);
-
     expect(packagedStatus).toContain("runs-on: ubuntu-latest");
     expect(secretsStatus).toContain("runs-on: ubuntu-latest");
     expect(secretsStatus).toContain("needs: [desktop-scope, desktop-packaged-native]");
     expect(ci).not.toContain("desktop-integration-macos:");
     expect(ci).not.toContain("desktop-e2e-macos");
+  });
+
+  it("counts exactly the spec files with a @macos-only test as Mac paths", async () => {
+    const root = "apps/desktop/tests/e2e";
+    const tagged: string[] = [];
+    for (const name of await readdir(join(repositoryRoot, root), { recursive: true })) {
+      if (!name.endsWith(".spec.ts")) continue;
+      const source = await readFile(join(repositoryRoot, root, name), "utf8");
+      if (source.includes("@macos-only")) tagged.push(`${root}/${name.replaceAll("\\", "/")}`);
+    }
+    expect(tagged).not.toEqual([]);
+    expect(tagged.sort()).toEqual([...macOnlySpecs].sort());
+    expect(tagged.filter((path) => !requiresMac(path))).toEqual([]);
   });
 
   it("detects native scope before installing workspace dependencies", () => {

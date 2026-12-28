@@ -48,12 +48,20 @@ const macDirectories = [
   "packages/core/tests/secrets/",
 ];
 
+export const macOnlySpecs = [
+  "apps/desktop/tests/e2e/activity-review-planned-done-layout.spec.ts",
+  "apps/desktop/tests/e2e/free-coach-key-not-saved.spec.ts",
+  "apps/desktop/tests/e2e/repro-llm-picker-keychain-unlock-setup-save.spec.ts",
+];
+
 const macFiles = new Set([
+  ...macOnlySpecs,
   ".github/workflows/ci.yml",
   "apps/desktop/electron-builder.yml",
   "apps/desktop/electron.telegram-acceptance.vite.config.ts",
   "apps/desktop/electron.vite.config.ts",
   "apps/desktop/package.json",
+  "apps/desktop/playwright.e2e.config.ts",
   "pnpm-workspace.yaml",
   "tools/ui-verification/desktop-scope.ts",
 ]);
