@@ -434,6 +434,64 @@ describe("planned against done for one ride", () => {
     ]);
   });
 
+  it("averages a lap's power over every recorded second, a second with no reading as 0 W", () => {
+    const ride = recordedRide(BOARD_PARTS, {
+      written: () => true,
+      powered: (offset, lap) => lap !== 3 || offset >= 120,
+    });
+    const laps = byLaps(detail({ laps: ride.laps, samples: ride.samples }));
+
+    expect(laps.slots[3]?.done).toMatchObject({
+      seconds: 480,
+      averagePowerW: 207,
+      power: { kind: "below", watts: 58 },
+    });
+    expect(laps.slots[1]?.done).toMatchObject({ averagePowerW: 274, power: { kind: "in-band" } });
+    expect(laps.rows.filter((row) => row.kind === "repeat" && row.role === "work")).toEqual([
+      { kind: "repeat", role: "work", reps: [{ rep: 1, slot: 1 }], averagePowerW: 274 },
+      { kind: "repeat", role: "work", reps: [{ rep: 2, slot: 3 }], averagePowerW: 207 },
+      { kind: "repeat", role: "work", reps: [{ rep: 3, slot: 5 }], averagePowerW: 279 },
+      { kind: "repeat", role: "work", reps: [{ rep: 4, slot: 7 }], averagePowerW: 268 },
+    ]);
+  });
+
+  it("counts coasting at 0 W in a lap's average power", () => {
+    const ride = ridden(BOARD_PARTS);
+    const coasted = ride.samples.map((sample) =>
+      sample.offsetS >= 1_680 && sample.offsetS < 1_740 ? { ...sample, power: 0 } : sample,
+    );
+    const laps = byLaps(detail({ laps: ride.laps, samples: coasted }));
+
+    expect(laps.slots[2]?.done).toMatchObject({ seconds: 240, averagePowerW: 111 });
+  });
+
+  it("averages a lap's heart rate over the seconds that have a reading", () => {
+    const ride = ridden(BOARD_PARTS);
+    const strapDropped = ride.samples.map((sample) => {
+      const offset = sample.offsetS - 1_680;
+      if (offset < 0 || offset >= 240) return sample;
+      return { ...sample, heartRate: offset < 120 ? 140 : offset < 180 ? null : 164 };
+    });
+    const laps = byLaps(detail({ laps: ride.laps, samples: strapDropped }));
+
+    expect(laps.slots[2]?.done).toMatchObject({ averagePowerW: 148, averageHeartRateBpm: 148 });
+  });
+
+  it("gives a lap no power when none of its seconds has a reading", () => {
+    const ride = recordedRide(BOARD_PARTS, {
+      written: () => true,
+      powered: (_offset, lap) => lap !== 3,
+    });
+    const laps = byLaps(detail({ laps: ride.laps, samples: ride.samples }));
+
+    expect(laps.slots[3]?.done).toMatchObject({
+      seconds: 480,
+      averagePowerW: null,
+      averageHeartRateBpm: 150,
+      power: { kind: "not-judged" },
+    });
+  });
+
   it("holds a steady work step to 5% either side", () => {
     const content: PlanWorkoutContent = {
       version: 1,
@@ -883,6 +941,20 @@ describe("planned against done for one ride", () => {
     });
 
     expect(lineEnds).toEqual(Object.keys(recordings).map((name) => [name, true, true]));
+  });
+
+  it("draws the power that was recorded and breaks the line where a lap has no reading", () => {
+    const ride = recordedRide(BOARD_PARTS, {
+      written: () => true,
+      powered: (offset, lap) => lap !== 3 || offset < 200 || offset >= 260,
+    });
+    const alignment = byLaps(detail({ laps: ride.laps, samples: ride.samples }));
+    if (alignment.chart.kind !== "power") throw new Error("Expected a chart");
+    const points = alignment.chart.segments[3]?.points ?? [];
+
+    expect(points.filter(([, watts]) => watts === null).length).toBeGreaterThan(0);
+    expect(points.every(([, watts]) => watts === null || watts === 276)).toBe(true);
+    expect(alignment.slots[3]?.done).toMatchObject({ averagePowerW: 242 });
   });
 
   it("keeps one point per step up to 300 steps and draws no chart past that", () => {
