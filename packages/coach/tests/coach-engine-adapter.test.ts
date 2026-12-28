@@ -9,7 +9,7 @@ import {
   type TurnEvent,
 } from "@enduragent/coach-contract";
 import type { CyclingFtpAnchorResolver, CyclingFtpAnchorResult } from "@enduragent/kernel/anchors";
-import { createCoachEngineAdapter, withTrustedTurnLanguage } from "../src/coach-engine-adapter.js";
+import { createCoachEngineAdapter } from "../src/coach-engine-adapter.js";
 
 const coachLanguage = createCoachLanguage({
   phrasebooks: createPhrasebook,
@@ -98,53 +98,6 @@ function backend(overrides: Partial<CoachEngine> = {}): CoachEngine {
 }
 
 describe("coach engine adapter", () => {
-  it("preserves trusted host language without resolving the concatenated message", async () => {
-    const chat = vi.fn<CoachEngine["chat"]>(async () => ({ text: "ok" }));
-    const resolveFor = vi.fn(coachLanguage.resolveFor);
-    const adapter = createCoachEngineAdapter({
-      coachLanguage: { ...coachLanguage, resolveFor },
-      backend: backend({ chat }),
-      getAthleteState: async () => state,
-      cyclingFtpAnchorResolver: resolver().value,
-      now: () => 1000,
-    });
-    const request: ChatRequest = {
-      chatId: "telegram:73",
-      message: "Hello\nBonjour",
-      turn: { language: "fr", languageSource: "message" },
-    };
-    await withTrustedTurnLanguage(adapter).chat(request);
-    expect(resolveFor).not.toHaveBeenCalled();
-    expect(chat.mock.calls[0]?.[0].turn).toMatchObject({
-      language: "fr",
-      languageSource: "message",
-    });
-    await adapter.chat(request);
-    expect(resolveFor).toHaveBeenCalledOnce();
-    expect(chat.mock.calls[1]?.[0].turn).toMatchObject({
-      language: "it",
-      languageSource: "preference",
-    });
-  });
-
-  it("resolves trusted host requests without a supplied language", async () => {
-    const chat = vi.fn<CoachEngine["chat"]>(async () => ({ text: "ok" }));
-    const engine = withTrustedTurnLanguage(
-      createCoachEngineAdapter({
-        coachLanguage,
-        backend: backend({ chat }),
-        getAthleteState: async () => state,
-        cyclingFtpAnchorResolver: resolver().value,
-        now: () => 1000,
-      }),
-    );
-    await engine.chat({ chatId: "telegram:73", message: "Hello" });
-    expect(chat.mock.calls[0]?.[0].turn).toMatchObject({
-      language: "it",
-      languageSource: "preference",
-    });
-  });
-
   it("overwrites renderer language with the athlete preference", async () => {
     const chat = vi.fn<CoachEngine["chat"]>(async () => ({ text: "ok" }));
     const engine = createCoachEngineAdapter({

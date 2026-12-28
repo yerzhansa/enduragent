@@ -67,19 +67,6 @@ import {
   type ExportTrainingFileRpcResult,
 } from "./training-export.js";
 import {
-  ConfigureTelegramRpcParamsSchema,
-  DeleteTelegramWebhookRpcParamsSchema,
-  InspectTelegramCredentialRpcParamsSchema,
-  ReplaceTelegramRpcParamsSchema,
-  TelegramAllowedSenderRpcParamsSchema,
-  TelegramAllowedSendersMutationResultSchema,
-  TelegramAllowedSendersResultSchema,
-  TelegramControlMutationResultSchema,
-  TelegramControlSnapshotSchema,
-  TelegramCredentialInspectionSchema,
-  type TelegramControlOperations,
-} from "./telegram-control.js";
-import {
   CHAT_DECISION_RPC_METHOD_NAMES,
   CHAT_FEED_RPC_METHOD_NAMES,
   CHAT_TURN_RPC_METHOD_NAMES,
@@ -254,24 +241,6 @@ export const COACH_RPC_METHOD_NAMES = [
   "setUnitsPreference",
   "getLanguagePreference",
   "setLanguagePreference",
-  "configureTelegram",
-  "enableTelegram",
-  "disableTelegram",
-  "suspendTelegramPolling",
-  "resumeTelegramPolling",
-  "drainTelegram",
-  "replaceTelegram",
-  "getTelegramStatus",
-  "reconcileTelegram",
-  "inspectTelegramCredential",
-  "deleteTelegramWebhook",
-  "forgetTelegramCredential",
-  "resetTelegramAccess",
-  "beginTelegramPairing",
-  "cancelTelegramPairing",
-  "listTelegramAllowedSenders",
-  "addTelegramAllowedSender",
-  "removeTelegramAllowedSender",
   "getSpendSummary",
   "setDailySpendCap",
   "selfTest",
@@ -884,8 +853,7 @@ export type CoachRpcService = CoachEngine &
   PlanCalendarRpcService &
   customWorkout.CustomWorkoutsOperations &
   SpendOperations &
-  CoachSelfTestOperations &
-  TelegramControlOperations;
+  CoachSelfTestOperations;
 
 function requestEnvelope<Method extends string, Params extends z.ZodType>(
   method: Method,
@@ -1088,150 +1056,6 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       id: JsonRpcIdSchema,
       method: z.literal("setLanguagePreference"),
       params: SetLanguagePreferenceRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("configureTelegram"),
-      params: ConfigureTelegramRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("enableTelegram"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("disableTelegram"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("suspendTelegramPolling"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("resumeTelegramPolling"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("drainTelegram"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("replaceTelegram"),
-      params: ReplaceTelegramRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("getTelegramStatus"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("reconcileTelegram"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("inspectTelegramCredential"),
-      params: InspectTelegramCredentialRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("deleteTelegramWebhook"),
-      params: DeleteTelegramWebhookRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("forgetTelegramCredential"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("resetTelegramAccess"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("beginTelegramPairing"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("cancelTelegramPairing"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("listTelegramAllowedSenders"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("addTelegramAllowedSender"),
-      params: TelegramAllowedSenderRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("removeTelegramAllowedSender"),
-      params: TelegramAllowedSenderRpcParamsSchema,
     })
     .strict(),
   z
@@ -1552,114 +1376,6 @@ export const COACH_RPC_METHOD_REGISTRY = {
     wireName: "setLanguagePreference",
     requestSchema: SetLanguagePreferenceRpcParamsSchema,
     responseSchema: SetLanguagePreferenceRpcResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  configureTelegram: {
-    wireName: "configureTelegram",
-    requestSchema: ConfigureTelegramRpcParamsSchema,
-    responseSchema: TelegramControlMutationResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  enableTelegram: {
-    wireName: "enableTelegram",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  disableTelegram: {
-    wireName: "disableTelegram",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  suspendTelegramPolling: {
-    wireName: "suspendTelegramPolling",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  resumeTelegramPolling: {
-    wireName: "resumeTelegramPolling",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  drainTelegram: {
-    wireName: "drainTelegram",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  replaceTelegram: {
-    wireName: "replaceTelegram",
-    requestSchema: ReplaceTelegramRpcParamsSchema,
-    responseSchema: TelegramControlMutationResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  getTelegramStatus: {
-    wireName: "getTelegramStatus",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  reconcileTelegram: {
-    wireName: "reconcileTelegram",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  inspectTelegramCredential: {
-    wireName: "inspectTelegramCredential",
-    requestSchema: InspectTelegramCredentialRpcParamsSchema,
-    responseSchema: TelegramCredentialInspectionSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  deleteTelegramWebhook: {
-    wireName: "deleteTelegramWebhook",
-    requestSchema: DeleteTelegramWebhookRpcParamsSchema,
-    responseSchema: TelegramCredentialInspectionSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  forgetTelegramCredential: {
-    wireName: "forgetTelegramCredential",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  resetTelegramAccess: {
-    wireName: "resetTelegramAccess",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  beginTelegramPairing: {
-    wireName: "beginTelegramPairing",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  cancelTelegramPairing: {
-    wireName: "cancelTelegramPairing",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramControlSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  listTelegramAllowedSenders: {
-    wireName: "listTelegramAllowedSenders",
-    requestSchema: EmptyRpcParamsSchema,
-    responseSchema: TelegramAllowedSendersResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  addTelegramAllowedSender: {
-    wireName: "addTelegramAllowedSender",
-    requestSchema: TelegramAllowedSenderRpcParamsSchema,
-    responseSchema: TelegramAllowedSendersMutationResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  removeTelegramAllowedSender: {
-    wireName: "removeTelegramAllowedSender",
-    requestSchema: TelegramAllowedSenderRpcParamsSchema,
-    responseSchema: TelegramAllowedSendersMutationResultSchema,
     eventSchema: NoRpcEventSchema,
   },
   getSpendSummary: {

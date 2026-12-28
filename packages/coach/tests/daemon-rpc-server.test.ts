@@ -19,11 +19,7 @@ import { Duplex } from "node:stream";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { PlanCreationStoreError } from "@enduragent/kernel/planning";
-import {
-  WindowsPrivatePathPolicyError,
-  type CreateTelegramChannelInput,
-  type TelegramChannelRuntime,
-} from "@enduragent/core";
+import { WindowsPrivatePathPolicyError } from "@enduragent/core";
 import {
   COACH_RPC_METHOD_REGISTRY,
   PROTOCOL_VERSION,
@@ -41,7 +37,6 @@ import {
   type PlanChangeRpcOperations,
   type PlanningReadOperations,
   type SpendSummary,
-  type TelegramControlSnapshot,
   type TurnEvent,
 } from "@enduragent/coach-contract";
 import {
@@ -53,8 +48,6 @@ import {
 import { createDaemonHealthState } from "../src/daemon/healthz-server.js";
 import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 import type { MonotonicTimer, ScheduledMonotonicTimer } from "../src/daemon/upgrade-fence.js";
-import type { DesktopTelegramController } from "../src/desktop-telegram-controller.js";
-import { createDesktopTelegramRuntimeFactory } from "../src/desktop-telegram-runtime.js";
 import type { LocalCoachLifecycle } from "../src/local-runner.js";
 import { currentRpcMethod } from "../src/rpc-diagnostics.js";
 import { createTestCoachLanguage } from "./language-fixture.js";
@@ -234,55 +227,31 @@ const spend = {
 const TEST_ATHLETE_HOME = mkdtempSync(join(tmpdir(), "rpc-server-athlete-"));
 afterAll(() => rmSync(TEST_ATHLETE_HOME, { recursive: true, force: true }));
 const TEST_RENDERER_CAPABILITY_BYTES = Buffer.alloc(32, 9);
-
-function telegramController(
-  overrides: Partial<DesktopTelegramController> = {},
-): DesktopTelegramController {
-  const snapshot: TelegramControlSnapshot = {
-    channel: { desiredState: "disabled", state: "disabled" },
-    bot: { state: "unconfigured" },
-    pairing: { state: "unpaired" },
-  };
-  return {
-    getStatus: () => snapshot,
-    configure: async () => ({ outcome: "applied", current: snapshot }),
-    enable: async () => snapshot,
-    disable: async () => snapshot,
-    replace: async () => ({ outcome: "applied", current: snapshot }),
-    reconcile: async () => snapshot,
-    inspectTelegramCredential: async () => ({ status: "invalid-token" }),
-    deleteTelegramWebhook: async () => ({ status: "invalid-token" }),
-    forgetTelegramCredential: async () => snapshot,
-    resetTelegramAccess: async () => snapshot,
-    beginTelegramPairing: async () => snapshot,
-    cancelTelegramPairing: async () => snapshot,
-    listTelegramAllowedSenders: async () => ({ senders: [] }),
-    addTelegramAllowedSender: async () => ({
-      outcome: "applied" as const,
-      current: { senders: [] },
-    }),
-    removeTelegramAllowedSender: async () => ({
-      outcome: "applied" as const,
-      current: { senders: [] },
-    }),
-    stopPolling: async () => snapshot,
-    resumePolling: async () => snapshot,
-    drainPending: async () => snapshot,
-    close: async () => snapshot,
-    ...overrides,
-  };
-}
+const REMOVED_TELEGRAM_METHODS = [
+  "configureTelegram",
+  "enableTelegram",
+  "disableTelegram",
+  "suspendTelegramPolling",
+  "resumeTelegramPolling",
+  "drainTelegram",
+  "replaceTelegram",
+  "getTelegramStatus",
+  "reconcileTelegram",
+  "inspectTelegramCredential",
+  "deleteTelegramWebhook",
+  "forgetTelegramCredential",
+  "resetTelegramAccess",
+  "beginTelegramPairing",
+  "cancelTelegramPairing",
+  "listTelegramAllowedSenders",
+  "addTelegramAllowedSender",
+  "removeTelegramAllowedSender",
+];
 
 function createCoachRpcServer(
-  input: Omit<
-    CoachRpcServerInput,
-    "operations" | "spend" | "selfTestOperations" | "telegram" | "athleteHome"
-  > &
+  input: Omit<CoachRpcServerInput, "operations" | "spend" | "selfTestOperations" | "athleteHome"> &
     Partial<
-      Pick<
-        CoachRpcServerInput,
-        "operations" | "spend" | "selfTestOperations" | "telegram" | "athleteHome"
-      >
+      Pick<CoachRpcServerInput, "operations" | "spend" | "selfTestOperations" | "athleteHome">
     >,
 ) {
   return createCoachRpcServerProduction({
@@ -292,7 +261,6 @@ function createCoachRpcServer(
       input.rendererCapabilityRandomBytes ?? (() => TEST_RENDERER_CAPABILITY_BYTES),
     operations: input.operations ?? operations,
     spend: input.spend ?? spend,
-    telegram: input.telegram ?? telegramController(),
     selfTestOperations: input.selfTestOperations ?? {
       selfTest: async () => ({
         schemaVersion: 1,
@@ -2786,352 +2754,37 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
     await client.close();
   });
 
-  it("projects closed Telegram control only to the privileged bearer", async () => {
-    const token = "x".repeat(43);
-    const disabledSnapshot: TelegramControlSnapshot = {
-      channel: { desiredState: "disabled", state: "disabled" },
-      bot: { state: "unconfigured" },
-      pairing: { state: "unpaired" },
-    };
-    const onlineSnapshot: TelegramControlSnapshot = {
-      channel: { desiredState: "enabled", state: "online" },
-      bot: { state: "ready", username: "CoachBot" },
-      pairing: { state: "paired" },
-    };
-    const credentialInspection = {
-      status: "ready" as const,
-      bot: { id: 10001, username: "CoachBot" },
-    };
-    const senderList = {
-      senders: [{ senderId: 12345, role: "primary" as const }],
-    };
-    const configure = vi.fn(async (_token: string) => ({
-      outcome: "applied" as const,
-      current: onlineSnapshot,
-    }));
-    const enable = vi.fn(async () => onlineSnapshot);
-    const disable = vi.fn(async () => disabledSnapshot);
-    const stopPolling = vi.fn(async () => ({
-      ...onlineSnapshot,
-      channel: { desiredState: "enabled" as const, state: "suspended" as const },
-    }));
-    const resumePolling = vi.fn(async () => onlineSnapshot);
-    const drainPending = vi.fn(async () => onlineSnapshot);
-    const replace = vi.fn(async (_token: string) => ({
-      outcome: "applied" as const,
-      current: onlineSnapshot,
-    }));
-    const reconcile = vi.fn(async () => onlineSnapshot);
-    const inspectTelegramCredential = vi.fn(async (_token: string) => credentialInspection);
-    const deleteTelegramWebhook = vi.fn(async (_token: string) => credentialInspection);
-    const forgetTelegramCredential = vi.fn(async () => disabledSnapshot);
-    const resetTelegramAccess = vi.fn(async () => disabledSnapshot);
-    const beginTelegramPairing = vi.fn(async () => onlineSnapshot);
-    const cancelTelegramPairing = vi.fn(async () => onlineSnapshot);
-    const listTelegramAllowedSenders = vi.fn(async () => senderList);
-    const addTelegramAllowedSender = vi.fn(async (_senderId: number) => ({
-      outcome: "applied" as const,
-      current: senderList,
-    }));
-    const removeTelegramAllowedSender = vi.fn(async (_senderId: number) => ({
-      outcome: "uncertain" as const,
-      reason: "storage-uncertain" as const,
-    }));
-    const rpc = createCoachRpcServer({
-      engine: engine(),
-      telegram: telegramController({
-        getStatus: () => disabledSnapshot,
-        configure,
-        enable,
-        disable,
-        stopPolling,
-        resumePolling,
-        drainPending,
-        replace,
-        reconcile,
-        inspectTelegramCredential,
-        deleteTelegramWebhook,
-        forgetTelegramCredential,
-        resetTelegramAccess,
-        beginTelegramPairing,
-        cancelTelegramPairing,
-        listTelegramAllowedSenders,
-        addTelegramAllowedSender,
-        removeTelegramAllowedSender,
-      }),
-      token,
-      owner: "app-supervised",
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-
-    const requests = [
-      { method: "configureTelegram", params: { token: "first-private-token" } },
-      { method: "enableTelegram", params: {} },
-      { method: "replaceTelegram", params: { token: "second-private-token" } },
-      { method: "getTelegramStatus", params: {} },
-      { method: "reconcileTelegram", params: {} },
-      { method: "disableTelegram", params: {} },
-      { method: "suspendTelegramPolling", params: {} },
-      { method: "resumeTelegramPolling", params: {} },
-      { method: "drainTelegram", params: {} },
-      { method: "inspectTelegramCredential", params: { token: "inspection-private-token" } },
-      { method: "deleteTelegramWebhook", params: { token: "webhook-private-token" } },
-      { method: "forgetTelegramCredential", params: {} },
-      { method: "resetTelegramAccess", params: {} },
-      { method: "beginTelegramPairing", params: {} },
-      { method: "cancelTelegramPairing", params: {} },
-      { method: "listTelegramAllowedSenders", params: {} },
-      {
-        method: "addTelegramAllowedSender",
-        params: { senderId: Number.MAX_SAFE_INTEGER },
-      },
-      { method: "removeTelegramAllowedSender", params: { senderId: 67890 } },
-    ] as const;
-    for (const [id, request] of requests.entries()) {
-      client.ws.send(JSON.stringify({ jsonrpc: "2.0", id, ...request }));
-      const response = parseCoachRpcEnvelope(await client.frames.next());
-      expect(response).toMatchObject({ id, result: expect.any(Object) });
-      if (request.method === "configureTelegram") {
-        expect(response).toMatchObject({
-          result: { outcome: "applied", current: onlineSnapshot },
-        });
-      }
-      if (request.method === "replaceTelegram") {
-        expect(response).toMatchObject({
-          result: { outcome: "applied", current: onlineSnapshot },
-        });
-      }
-      if (request.method === "addTelegramAllowedSender") {
-        expect(response).toMatchObject({
-          result: { outcome: "applied", current: senderList },
-        });
-      }
-      if (request.method === "removeTelegramAllowedSender") {
-        expect(response).toMatchObject({
-          result: { outcome: "uncertain", reason: "storage-uncertain" },
-        });
-      }
-      expect(JSON.stringify(response)).not.toContain("private-token");
-      expect(JSON.stringify(response)).not.toContain("api.telegram.org");
-    }
-    expect(configure).toHaveBeenCalledWith("first-private-token");
-    expect(replace).toHaveBeenCalledWith("second-private-token");
-    expect(enable).toHaveBeenCalledOnce();
-    expect(reconcile).toHaveBeenCalledOnce();
-    expect(disable).toHaveBeenCalledOnce();
-    expect(stopPolling).toHaveBeenCalledOnce();
-    expect(resumePolling).toHaveBeenCalledOnce();
-    expect(drainPending).toHaveBeenCalledOnce();
-    expect(inspectTelegramCredential).toHaveBeenCalledWith("inspection-private-token");
-    expect(deleteTelegramWebhook).toHaveBeenCalledWith("webhook-private-token");
-    expect(forgetTelegramCredential).toHaveBeenCalledOnce();
-    expect(resetTelegramAccess).toHaveBeenCalledOnce();
-    expect(beginTelegramPairing).toHaveBeenCalledOnce();
-    expect(cancelTelegramPairing).toHaveBeenCalledOnce();
-    expect(listTelegramAllowedSenders).toHaveBeenCalledOnce();
-    expect(addTelegramAllowedSender).toHaveBeenCalledWith(Number.MAX_SAFE_INTEGER);
-    expect(removeTelegramAllowedSender).toHaveBeenCalledWith(67890);
-
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "unsafe-sender",
-        method: "addTelegramAllowedSender",
-        params: { senderId: Number.MAX_SAFE_INTEGER + 1 },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id: "unsafe-sender",
-      error: { code: -32602, message: "Invalid params" },
-    });
-    expect(addTelegramAllowedSender).toHaveBeenCalledOnce();
-
-    addTelegramAllowedSender.mockResolvedValueOnce({
-      outcome: "uncertain",
-      reason: "storage-uncertain",
-      current: { senders: [] },
-      privateDetail: "private daemon mutation detail",
-    } as never);
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "malformed-mutation",
-        method: "addTelegramAllowedSender",
-        params: { senderId: 67890 },
-      }),
-    );
-    const malformedMutation = parseCoachRpcEnvelope(await client.frames.next());
-    expect(malformedMutation).toMatchObject({
-      id: "malformed-mutation",
-      error: { code: -32603, message: "Internal error" },
-    });
-    expect(JSON.stringify(malformedMutation)).not.toContain("private daemon mutation detail");
-    await client.close();
-  });
-
-  it("holds privileged drainTelegram until drain settlement without other Telegram mutations", async () => {
-    const token = "x".repeat(43);
-    const snapshot: TelegramControlSnapshot = {
-      channel: { desiredState: "enabled", state: "suspended" },
-      bot: { state: "ready", username: "CoachBot" },
-      pairing: { state: "paired" },
-    };
-    const drain = deferred<TelegramControlSnapshot>();
-    const configure = vi.fn(async () => ({ outcome: "applied" as const, current: snapshot }));
-    const enable = vi.fn(async () => snapshot);
-    const disable = vi.fn(async () => snapshot);
-    const stopPolling = vi.fn(async () => snapshot);
-    const resumePolling = vi.fn(async () => snapshot);
-    const replace = vi.fn(async () => ({ outcome: "applied" as const, current: snapshot }));
-    const beginTelegramPairing = vi.fn(async () => snapshot);
-    const resetTelegramAccess = vi.fn(async () => snapshot);
-    const drainPending = vi.fn(() => drain.promise);
-    const rpc = createCoachRpcServer({
-      engine: engine(),
-      telegram: telegramController({
-        configure,
-        enable,
-        disable,
-        stopPolling,
-        resumePolling,
-        drainPending,
-        replace,
-        beginTelegramPairing,
-        resetTelegramAccess,
-      }),
-      token,
-      owner: "app-supervised",
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-
-    client.ws.send(
-      JSON.stringify({ jsonrpc: "2.0", id: "drain", method: "drainTelegram", params: {} }),
-    );
-    await vi.waitFor(() => expect(drainPending).toHaveBeenCalledOnce());
-    let delivered = false;
-    const response = client.frames.next().then((frame) => {
-      delivered = true;
-      return parseCoachRpcEnvelope(frame);
-    });
-    await Promise.resolve();
-    expect(delivered).toBe(false);
-    expect(configure).not.toHaveBeenCalled();
-    expect(enable).not.toHaveBeenCalled();
-    expect(disable).not.toHaveBeenCalled();
-    expect(stopPolling).not.toHaveBeenCalled();
-    expect(resumePolling).not.toHaveBeenCalled();
-    expect(replace).not.toHaveBeenCalled();
-    expect(beginTelegramPairing).not.toHaveBeenCalled();
-    expect(resetTelegramAccess).not.toHaveBeenCalled();
-
-    drain.resolve(snapshot);
-    await expect(response).resolves.toMatchObject({ id: "drain", result: snapshot });
-    await client.close();
-  });
-
-  it("keeps every Telegram control method absent from renderer authority", async () => {
-    const token = "x".repeat(43);
-    const snapshot: TelegramControlSnapshot = {
-      channel: { desiredState: "disabled", state: "disabled" },
-      bot: { state: "unconfigured" },
-      pairing: { state: "unpaired" },
-    };
-    const telegram = telegramController({
-      getStatus: vi.fn(() => snapshot),
-      configure: vi.fn(async () => ({ outcome: "applied" as const, current: snapshot })),
-      enable: vi.fn(async () => snapshot),
-      disable: vi.fn(async () => snapshot),
-      drainPending: vi.fn(async () => snapshot),
-      replace: vi.fn(async () => ({ outcome: "applied" as const, current: snapshot })),
-      reconcile: vi.fn(async () => snapshot),
-      inspectTelegramCredential: vi.fn(async () => ({ status: "invalid-token" as const })),
-      deleteTelegramWebhook: vi.fn(async () => ({ status: "invalid-token" as const })),
-      forgetTelegramCredential: vi.fn(async () => snapshot),
-      resetTelegramAccess: vi.fn(async () => snapshot),
-      beginTelegramPairing: vi.fn(async () => snapshot),
-      cancelTelegramPairing: vi.fn(async () => snapshot),
-      listTelegramAllowedSenders: vi.fn(async () => ({ senders: [] })),
-      addTelegramAllowedSender: vi.fn(async () => ({
-        outcome: "applied" as const,
-        current: { senders: [] },
-      })),
-      removeTelegramAllowedSender: vi.fn(async () => ({
-        outcome: "applied" as const,
-        current: { senders: [] },
-      })),
-    });
-    const rpc = createCoachRpcServer({
-      engine: engine(),
-      telegram,
-      token,
-      owner: "app-supervised",
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(
-      JSON.stringify(
-        createClientHandshakeFrame(TEST_RENDERER_CAPABILITY_BYTES.toString("base64url")),
-      ),
-    );
-    await client.frames.next();
-
-    const telegramRequests = [
-      { method: "configureTelegram", params: { token: "renderer-private-token" } },
-      { method: "enableTelegram", params: {} },
-      { method: "disableTelegram", params: {} },
-      { method: "suspendTelegramPolling", params: {} },
-      { method: "resumeTelegramPolling", params: {} },
-      { method: "drainTelegram", params: {} },
-      { method: "replaceTelegram", params: { token: "renderer-private-token" } },
-      { method: "getTelegramStatus", params: {} },
-      { method: "reconcileTelegram", params: {} },
-      {
-        method: "inspectTelegramCredential",
-        params: { token: "renderer-private-token" },
-      },
-      { method: "deleteTelegramWebhook", params: { token: "renderer-private-token" } },
-      { method: "forgetTelegramCredential", params: {} },
-      { method: "resetTelegramAccess", params: {} },
-      { method: "beginTelegramPairing", params: {} },
-      { method: "cancelTelegramPairing", params: {} },
-      { method: "listTelegramAllowedSenders", params: {} },
-      { method: "addTelegramAllowedSender", params: { senderId: 12345 } },
-      { method: "removeTelegramAllowedSender", params: { senderId: 12345 } },
-    ] as const;
-    for (const [id, request] of telegramRequests.entries()) {
+  it.each(["privileged", "renderer"] as const)(
+    "answers every removed Telegram method with Method not found for a %s client",
+    async (authority) => {
+      const token = "x".repeat(43);
+      const rpc = createCoachRpcServer({ token, owner: "service-managed", engine: engine() });
+      const client = await openSocket(rpc);
       client.ws.send(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id,
-          ...request,
-        }),
+        JSON.stringify(
+          createClientHandshakeFrame(
+            authority === "privileged"
+              ? token
+              : TEST_RENDERER_CAPABILITY_BYTES.toString("base64url"),
+          ),
+        ),
       );
-      expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-        id,
-        error: { code: -32601, message: "Method not found" },
-      });
-    }
-    expect(telegram.getStatus).not.toHaveBeenCalled();
-    expect(telegram.configure).not.toHaveBeenCalled();
-    expect(telegram.enable).not.toHaveBeenCalled();
-    expect(telegram.disable).not.toHaveBeenCalled();
-    expect(telegram.drainPending).not.toHaveBeenCalled();
-    expect(telegram.replace).not.toHaveBeenCalled();
-    expect(telegram.reconcile).not.toHaveBeenCalled();
-    expect(telegram.inspectTelegramCredential).not.toHaveBeenCalled();
-    expect(telegram.deleteTelegramWebhook).not.toHaveBeenCalled();
-    expect(telegram.forgetTelegramCredential).not.toHaveBeenCalled();
-    expect(telegram.resetTelegramAccess).not.toHaveBeenCalled();
-    expect(telegram.beginTelegramPairing).not.toHaveBeenCalled();
-    expect(telegram.cancelTelegramPairing).not.toHaveBeenCalled();
-    expect(telegram.listTelegramAllowedSenders).not.toHaveBeenCalled();
-    expect(telegram.addTelegramAllowedSender).not.toHaveBeenCalled();
-    expect(telegram.removeTelegramAllowedSender).not.toHaveBeenCalled();
-    await client.close();
-  });
+      expect(
+        ServerHandshakeFrameSchema.parse(JSON.parse(await client.frames.next())),
+      ).toMatchObject({ status: "accepted" });
+      for (const [id, method] of REMOVED_TELEGRAM_METHODS.entries()) {
+        client.ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params: {} }));
+        expect(JSON.parse(await client.frames.next())).toMatchObject({
+          id,
+          error: { code: -32_601, message: "Method not found" },
+        });
+      }
+      expect(
+        Object.keys(COACH_RPC_METHOD_REGISTRY).filter((name) => /telegram/iu.test(name)),
+      ).toEqual([]);
+      await client.close();
+    },
+  );
 
   it("limits renderer configuration to athlete and session settings", async () => {
     const token = "x".repeat(43);
@@ -3606,80 +3259,20 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     await client.close();
   });
 
-  it("drains queued RPC work and a pre-admitted Telegram reservation before shutdown acceptance", async () => {
+  it("drains queued RPC work and a pre-admitted reservation before shutdown acceptance", async () => {
     const token = "x".repeat(43);
     const first = deferred<{ text: string }>();
     const second = deferred<{ text: string }>();
-    const telegramWork = deferred<void>();
+    const reservedWork = deferred<void>();
     let call = 0;
     const healthState = createDaemonHealthState();
     const invocations = createInvocationCoordinator();
-    const accessEntered = deferred<void>();
-    const releaseAccess = deferred<void>();
-    const recordOffset = vi.fn();
-    const reserveLateUpdate = vi.fn(() => invocations.reserve({ key: "telegram:73" }));
-    let projectedTelegram: CreateTelegramChannelInput | undefined;
-    const telegramRuntime: TelegramChannelRuntime = {
-      start: vi.fn(async () => undefined),
-      stop: vi.fn(async () => undefined),
-      captureDrain: vi.fn(() => ({ wait: vi.fn(async () => undefined) })),
-      drainPending: vi.fn(async () => undefined),
-      sendMessage: vi.fn(async () => undefined),
-    };
-    const runtimeFactory = createDesktopTelegramRuntimeFactory(
-      {
-        lifecycle: {
-          language: createTestCoachLanguage(),
-          home: { root: "/synthetic/home" },
-          engine: engine(),
-          operations,
-          confirmations: {},
-        } as unknown as Pick<
-          LocalCoachLifecycle,
-          "home" | "engine" | "operations" | "confirmations" | "language"
-        >,
-        invocations,
-        appVersion: "1.2.3",
-      },
-      {
-        createBot: (input) => {
-          projectedTelegram = input;
-          return telegramRuntime;
-        },
-        createAccessMiddleware: () => async (_context, next) => {
-          accessEntered.resolve();
-          await releaseAccess.promise;
-          await next();
-        },
-        loadAllowedSenders: () => ({
-          version: 1,
-          dmPolicy: "allowlist",
-          allowFrom: ["73"],
-          primaryOperator: "73",
-          capturedAt: null,
-          addedAt: {},
-        }),
-      },
-    );
-    runtimeFactory({
-      token: "synthetic-token",
-      admitted: () => true,
-      onStarted: vi.fn(),
-      onPollingSuccess: vi.fn(),
-      onPollingFailure: vi.fn(),
-      consumePairing: vi.fn(async () => false),
-    });
-    const telegramReservation = invocations.reserve({ key: "telegram:73" });
-    let telegramFlush: Promise<void> | undefined;
-    const beforeInvocationDrain = vi.fn(async () => {
-      telegramFlush ??= telegramReservation.run(() => telegramWork.promise);
-    });
+    const reservedFlush = invocations.reserve({ key: "other" }).run(() => reservedWork.promise);
     const rpc = createCoachRpcServer({
       token,
       owner: "ephemeral-client-started",
       healthState,
       invocations,
-      beforeInvocationDrain,
       engine: engine({
         chat: () => {
           call += 1;
@@ -3714,11 +3307,6 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
       id: "reserve",
       result: { status: "reserved" },
     });
-    const lateUpdate = projectedTelegram!.host.access.middleware({} as never, async () => {
-      recordOffset();
-      reserveLateUpdate();
-    });
-    await accessEntered.promise;
     client.ws.send(
       JSON.stringify({
         jsonrpc: "2.0",
@@ -3728,12 +3316,7 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
       }),
     );
     await vi.waitFor(() => expect(healthState.healthy).toBe(false));
-    expect(beforeInvocationDrain).toHaveBeenCalledOnce();
     expect(invocations.canAdmit()).toBe(false);
-    releaseAccess.resolve();
-    await expect(lateUpdate).resolves.toBeUndefined();
-    expect(recordOffset).not.toHaveBeenCalled();
-    expect(reserveLateUpdate).not.toHaveBeenCalled();
     client.ws.send(
       JSON.stringify({
         jsonrpc: "2.0",
@@ -3762,7 +3345,8 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     await Promise.resolve();
     expect(shutdownResolved).toBe(false);
 
-    telegramWork.resolve();
+    reservedWork.resolve();
+    await reservedFlush;
     expect(JSON.parse(await client.frames.next())).toEqual({
       jsonrpc: "2.0",
       id: "shutdown",
@@ -3777,8 +3361,6 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     const timer = new FakeTimer();
     const healthState = createDaemonHealthState();
     const chat = vi.fn(() => work.promise);
-    const telegramDrain = deferred<void>();
-    const beforeInvocationDrain = vi.fn(() => telegramDrain.promise);
     const recovery = deferred<void>();
     const afterInvocationDrainRefusal = vi.fn(() => recovery.promise);
     const rpc = createCoachRpcServer({
@@ -3787,7 +3369,6 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
       healthState,
       timer,
       engine: engine({ chat }),
-      beforeInvocationDrain,
       afterInvocationDrainRefusal,
     });
     const client = await openSocket(rpc);
@@ -3821,7 +3402,6 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
       }),
     );
     await vi.waitFor(() => expect(healthState.healthy).toBe(false));
-    expect(beforeInvocationDrain).toHaveBeenCalledOnce();
     timer.advance(30_000);
     expect(JSON.parse(await client.frames.next())).toMatchObject({
       id: "shutdown",
@@ -3839,7 +3419,6 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     );
     expect(JSON.parse(await client.frames.next())).toMatchObject({ id: "read-after-timeout" });
     work.resolve({ text: "done" });
-    telegramDrain.resolve();
     recovery.resolve();
     expect(JSON.parse(await client.frames.next())).toMatchObject({ id: "running" });
     await client.close();
@@ -3848,19 +3427,17 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
   it("does not retain a timed-out upgrade waiter and still awaits final retained generations", async () => {
     const token = "x".repeat(43);
     const timer = new FakeTimer();
-    const abandonedUpgradeDrain = deferred<void>().promise;
-    const retainedGenerationDrain = deferred<void>();
-    let drainCalls = 0;
-    const beforeInvocationDrain = vi.fn(() => {
-      drainCalls += 1;
-      return drainCalls === 1 ? abandonedUpgradeDrain : retainedGenerationDrain.promise;
-    });
+    const healthState = createDaemonHealthState();
+    const invocations = createInvocationCoordinator();
+    const retainedWork = deferred<void>();
+    const retainedFlush = invocations.reserve().run(() => retainedWork.promise);
     const rpc = createCoachRpcServer({
       token,
       owner: "service-managed",
+      healthState,
+      invocations,
       timer,
       engine: engine(),
-      beforeInvocationDrain,
       afterInvocationDrainRefusal: vi.fn(async () => undefined),
     });
     const client = await openSocket(rpc);
@@ -3884,24 +3461,26 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
         params: { targetProtocolVersion: PROTOCOL_VERSION + 1, handoffCapability },
       }),
     );
-    await vi.waitFor(() => expect(beforeInvocationDrain).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(healthState.healthy).toBe(false));
 
     timer.advance(UPGRADE_DRAIN_TIMEOUT_MS);
     expect(JSON.parse(await client.frames.next())).toMatchObject({
       id: "shutdown",
       error: { code: -32_004, message: "upgrade-drain-timeout" },
     });
+    expect(healthState.healthy).toBe(true);
 
     const closing = rpc.close();
-    await vi.waitFor(() => expect(beforeInvocationDrain).toHaveBeenCalledTimes(2));
+    expect(healthState.healthy).toBe(false);
     let closeSettled = false;
     void closing.then(() => {
       closeSettled = true;
     });
-    await Promise.resolve();
+    await new Promise<void>((resolve) => setImmediate(resolve));
     expect(closeSettled).toBe(false);
 
-    retainedGenerationDrain.resolve(undefined);
+    retainedWork.resolve(undefined);
+    await retainedFlush;
     await closing;
     expect(closeSettled).toBe(true);
     await client.close();
@@ -3911,40 +3490,24 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     const token = "x".repeat(43);
     const timer = new FakeTimer();
     const healthState = createDaemonHealthState();
-    const oldGenerationDrain = deferred<void>();
-    const resumeEntered = deferred<void>();
-    const resumeReleased = deferred<void>();
-    const resumeFinished = deferred<void>();
-    const events: string[] = [];
-    let telegramState: "running" | "stopped" = "stopped";
-    let drainCalls = 0;
-    const beforeInvocationDrain = vi.fn(async () => {
-      drainCalls += 1;
-      if (drainCalls === 1) {
-        events.push("upgrade-stop");
-        await oldGenerationDrain.promise;
-        return;
-      }
-      events.push("process-stop-start");
-      await resumeFinished.promise;
-      telegramState = "stopped";
-      events.push("process-stop-finished");
-    });
+    const invocations = createInvocationCoordinator();
+    const heldWork = deferred<void>();
+    const heldFlush = invocations.reserve().run(() => heldWork.promise);
+    const recoveryEntered = deferred<void>();
+    const recoveryReleased = deferred<void>();
+    const recoveryFinished = deferred<void>();
     const afterInvocationDrainRefusal = vi.fn(async () => {
-      events.push("resume-start");
-      resumeEntered.resolve(undefined);
-      await resumeReleased.promise;
-      telegramState = "running";
-      events.push("resume-finished");
-      resumeFinished.resolve(undefined);
+      recoveryEntered.resolve(undefined);
+      await recoveryReleased.promise;
+      recoveryFinished.resolve(undefined);
     });
     const rpc = createCoachRpcServer({
       token,
       owner: "service-managed",
       healthState,
+      invocations,
       timer,
       engine: engine(),
-      beforeInvocationDrain,
       afterInvocationDrainRefusal,
     });
     const client = await openSocket(rpc);
@@ -3970,56 +3533,50 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
           params: { targetProtocolVersion: PROTOCOL_VERSION + 1, handoffCapability },
         }),
       );
-      await vi.waitFor(() => expect(beforeInvocationDrain).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(healthState.healthy).toBe(false));
 
       timer.advance(UPGRADE_DRAIN_TIMEOUT_MS);
       expect(JSON.parse(await client.frames.next())).toMatchObject({
         id: "shutdown",
         error: { code: -32_004, message: "upgrade-drain-timeout" },
       });
-      await resumeEntered.promise;
+      await recoveryEntered.promise;
       expect(healthState.healthy).toBe(true);
       expect(afterInvocationDrainRefusal).toHaveBeenCalledOnce();
-      expect(telegramState).toBe("stopped");
 
       closing = rpc.close();
-      await vi.waitFor(() => expect(beforeInvocationDrain).toHaveBeenCalledTimes(2));
       expect(healthState.healthy).toBe(false);
-      expect(events).toEqual(["upgrade-stop", "resume-start", "process-stop-start"]);
-
       let closeSettled = false;
       void closing.then(() => {
         closeSettled = true;
       });
-      await Promise.resolve();
-      expect(closeSettled).toBe(false);
 
-      resumeReleased.resolve(undefined);
+      recoveryReleased.resolve(undefined);
+      await recoveryFinished.promise;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(closeSettled).toBe(false);
+      expect(healthState.healthy).toBe(false);
+      expect(invocations.canAdmit()).toBe(false);
+
+      heldWork.resolve(undefined);
+      await heldFlush;
       await closing;
-      expect(events).toEqual([
-        "upgrade-stop",
-        "resume-start",
-        "process-stop-start",
-        "resume-finished",
-        "process-stop-finished",
-      ]);
-      expect(telegramState).toBe("stopped");
       expect(healthState.healthy).toBe(false);
     } finally {
-      resumeReleased.resolve(undefined);
-      resumeFinished.resolve(undefined);
-      oldGenerationDrain.resolve(undefined);
+      recoveryReleased.resolve(undefined);
+      heldWork.resolve(undefined);
       await closing?.catch(() => undefined);
       await client.close();
     }
   });
 
-  it("does not restore health or Telegram after a later quiesce seals the timeout fence", async () => {
+  it("does not restore health or run recovery after a later quiesce seals the timeout fence", async () => {
     const token = "x".repeat(43);
     const timer = new FakeTimer();
     const healthState = createDaemonHealthState();
     const invocations = createInvocationCoordinator();
-    const telegramDrain = deferred<void>();
+    const heldWork = deferred<void>();
+    const heldFlush = invocations.reserve().run(() => heldWork.promise);
     const afterInvocationDrainRefusal = vi.fn(async () => undefined);
     const rpc = createCoachRpcServer({
       token,
@@ -4028,7 +3585,6 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
       invocations,
       timer,
       engine: engine(),
-      beforeInvocationDrain: () => telegramDrain.promise,
       afterInvocationDrainRefusal,
     });
     const client = await openSocket(rpc);
@@ -4063,7 +3619,8 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     expect(healthState.healthy).toBe(false);
     expect(afterInvocationDrainRefusal).not.toHaveBeenCalled();
 
-    telegramDrain.resolve();
+    heldWork.resolve();
+    await heldFlush;
     await client.close();
   });
 });
