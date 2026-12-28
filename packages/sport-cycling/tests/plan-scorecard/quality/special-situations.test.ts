@@ -76,6 +76,13 @@ const withoutSteps: WrittenRide = { ...intervals(3, 12, 91), steps: null };
 
 const WITHOUT_WEEKS_TEN_AND_ELEVEN = inWeeks([10, 11], (week) => ({ ...week, sessions: [] }));
 
+const SHORT_RACE_WEEK = inWeeks([12], (week) => ({
+  ...week,
+  sessions: week.sessions.map((session) =>
+    session.role === "event" ? session : lasting(session, 55),
+  ),
+}));
+
 const SITUATIONS: readonly Situation[] = [
   {
     when: "the first week lies in the 7 days before an event in week 2",
@@ -155,6 +162,13 @@ const SITUATIONS: readonly Situation[] = [
     failsIn: "fail 7",
   },
   {
+    when: "a limit leaves less time in race week",
+    checkId: "taper-cut",
+    good: planned(SHORT_RACE_WEEK, { rules: [upTo(60, "1999-03-22", "1999-03-27")] }),
+    faulty: planned(SHORT_RACE_WEEK),
+    failsIn: "fail 12",
+  },
+  {
     when: "days off leave only the day before the event for a hard ride",
     checkId: "taper-keeps-intensity",
     good: planned(withoutRidesUntil("1999-03-26"), { rules: [offUntil("1999-03-26")] }),
@@ -164,15 +178,15 @@ const SITUATIONS: readonly Situation[] = [
   {
     when: "the own group ride is most of a week",
     checkId: "recovery-weeks-exist",
-    good: clubWeeks([clubAnd(80), clubAnd(85), clubAnd(90), onlyClub, clubAnd(85), clubAnd(90)]),
-    faulty: clubWeeks([80, 85, 90, 70, 85, 90].map(clubAnd)),
+    good: clubWeeks([clubAnd(60), clubAnd(65), clubAnd(70), onlyClub, clubAnd(65), clubAnd(70)]),
+    faulty: clubWeeks([60, 65, 70, 50, 65, 70].map(clubAnd)),
     failsIn: "fail 5",
   },
   {
     when: "an easier week holds only the own group ride",
     checkId: "load-rises",
-    good: clubWeeks([clubAnd(80), clubAnd(90), onlyClub, clubAnd(90)]),
-    faulty: clubWeeks([clubAnd(80), clubAnd(90), clubAnd(20), clubAnd(90)]),
+    good: clubWeeks([clubAnd(60), clubAnd(70), onlyClub, clubAnd(70)]),
+    faulty: clubWeeks([clubAnd(60), clubAnd(70), clubAnd(20), clubAnd(70)]),
     failsIn: "fail 3",
   },
   {

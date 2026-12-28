@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
 import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
+import { percentThatFits } from "../../../src/plan-scorecard/quality/what-fits.js";
 import { inWeeks, lasting, longerWeeks, planned } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
 import { SATURDAY, SUNDAY, THURSDAY, TUESDAY } from "../plans/written-plan.js";
@@ -195,5 +196,14 @@ describe("a week that days off or a limit really cut", () => {
     const rules = [upTo(30, "1999-01-04", "1999-01-17")];
     const weeks = [[long(30)], [long(30)], [long(155)], [long(255)]];
     expect(resultOf("long-ride-jump", riders(weeks, { rules }))).toBe("fail 4");
+  });
+});
+
+describe("a week with rides longer than its own days allow", () => {
+  it("loses nothing to the same limit in another week", () => {
+    const load = { sameEveryWeekAs: null, least: 80, most: 80 };
+    const tooLong = { rides: [{ minutes: 100, load }], roomPerDay: [60] };
+    expect(percentThatFits([60], tooLong)).toBe(100);
+    expect(percentThatFits([40], tooLong)).toBe(80);
   });
 });

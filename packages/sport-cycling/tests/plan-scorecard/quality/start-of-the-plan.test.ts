@@ -59,6 +59,7 @@ describe("a second week after days off in the first week", () => {
   it("is a jump after time off, because the weeks before the plan were low as well", () => {
     expect(ramp(cut, { rules, weeksOff: 3, recentWeeklyMinutes: 360 })).toBe("fail 2");
     expect(ramp(cut, { rules, recentRiding: "starting-again" })).toBe("fail 2");
+    expect(ramp(cut, { rules, weeksOff: 3, recentWeeklyLoad: 250 })).toBe("fail 2");
   });
 });
 

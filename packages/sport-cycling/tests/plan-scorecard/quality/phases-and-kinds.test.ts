@@ -151,6 +151,20 @@ describe("days for a hard ride at the border of a week or of the plan", () => {
     expect(progressWith(SUNDAY_TO_TUESDAY)).toBe("fail 2");
   });
 
+  it("leave no place in the week of the event when own rides and the event fill it", () => {
+    const { plan, athlete } = easyWeeks({
+      goal: { kind: "event", date: "1999-03-14" },
+      rules: ([1, 2, 3, 4] as const).map((weekday) => ({
+        kind: "group-ride",
+        weekday,
+        minutes: 60,
+        effort: "easy",
+      })),
+    });
+    const { weeks } = planFactsOf(plan, athlete, PROVISIONAL_THRESHOLDS);
+    expect(weeks.slice(-2).map(({ hardRidePlaces }) => hardRidePlaces.most)).toEqual([1, 0]);
+  });
+
   const clubOn = (weekday: Weekday, onlyRideDay: Weekday): Partial<AthleteCard> => ({
     rideDays: { kind: "chosen", weekdays: [onlyRideDay] },
     rules: [{ kind: "group-ride", weekday, minutes: 120, effort: "hard" }],
