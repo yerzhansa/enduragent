@@ -3,7 +3,7 @@ import { eventDateIn } from "./day-limits.js";
 import { hardSessionTypeOf, isWorkType, type HardSessionType } from "./hard-session-type.js";
 import type { PlanSession, PlanWeek, ScorecardPlan } from "./plan.js";
 import { isAthletesOwn, minutesOf } from "./sessions.js";
-import type { Thresholds } from "./thresholds/index.js";
+import type { Threshold, Thresholds } from "./thresholds/index.js";
 
 export type WeekKind = "loading" | "recovery" | "taper" | "empty";
 
@@ -27,6 +27,9 @@ type MeasuredWeek = Omit<WeekStructure, "block" | "phase">;
 
 const percentBelow = (loading: number, minutes: number) => (1 - minutes / loading) * 100;
 
+const isBelowBy = ({ value }: Threshold, loading: number, minutes: number) =>
+  minutes * 100 <= loading * (100 - value);
+
 function loadToCompareWith(
   loadBefore: number,
   minutesAhead: readonly number[],
@@ -34,20 +37,22 @@ function loadToCompareWith(
 ): number {
   const ridden = minutesAhead.filter((minutes) => minutes > 0);
   const lightRunBelow = (load: number) => {
-    const end = ridden.findIndex(
-      (minutes) => percentBelow(load, minutes) < lightWeekBelowLoading.value,
-    );
+    const end = ridden.findIndex((minutes) => !isBelowBy(lightWeekBelowLoading, load, minutes));
     return end === -1 ? ridden : ridden.slice(0, end);
   };
   let load = loadBefore;
-  while (lightRunBelow(load).length > mostLightWeeksInARow.value)
-    load = Math.max(...lightRunBelow(load));
+  let run = lightRunBelow(load);
+  while (run.length > mostLightWeeksInARow.value && Math.max(0, ...run) < load) {
+    load = Math.max(0, ...run);
+    run = lightRunBelow(load);
+  }
   return load;
 }
 
 function measuredWeeks(
   plan: ScorecardPlan,
   athlete: AthleteCard,
+  eventWeek: number,
   thresholds: Thresholds,
 ): MeasuredWeek[] {
   const isTheEvent = (session: PlanSession) =>
@@ -55,6 +60,8 @@ function measuredWeeks(
   const minutesPerWeek = plan.weeks.map(({ sessions }) =>
     minutesOf(sessions.filter((session) => !isTheEvent(session))),
   );
+  const minutesAheadOf = (index: number) =>
+    minutesPerWeek.slice(index, index <= eventWeek ? eventWeek + 1 : undefined);
   let loadingMinutes: number | null = null;
   return plan.weeks.map((week, index) => {
     const trainingMinutes = minutesPerWeek[index];
@@ -66,57 +73,90 @@ function measuredWeeks(
     if (loadingMinutes !== null)
       loadingMinutes = loadToCompareWith(
         loadingMinutes,
-        minutesPerWeek.slice(index),
+        minutesAheadOf(index),
         thresholds.structure,
       );
     const percentBelowLoading =
       loadingMinutes === null ? null : percentBelow(loadingMinutes, trainingMinutes);
     const isLight =
-      percentBelowLoading !== null &&
-      percentBelowLoading >= thresholds.structure.lightWeekBelowLoading.value;
+      loadingMinutes !== null &&
+      isBelowBy(thresholds.structure.lightWeekBelowLoading, loadingMinutes, trainingMinutes);
     if (!isLight) loadingMinutes = trainingMinutes;
     const kind = isLight ? "recovery" : "loading";
     return { week, kind, trainingMinutes, percentBelowLoading, hardTypes };
   });
 }
 
-function isStepDown(
+function firstTaperWeek(
   weeks: readonly MeasuredWeek[],
-  index: number,
-  { quality }: Thresholds,
-): boolean {
-  const before = weeks.slice(0, index).filter(({ trainingMinutes }) => trainingMinutes > 0);
-  const last = before.at(-1);
-  if (last === undefined) return false;
-  const { trainingMinutes } = weeks[index];
-  const heaviest = Math.max(...before.map((week) => week.trainingMinutes));
-  return (
-    trainingMinutes < last.trainingMinutes &&
-    trainingMinutes * 100 <= heaviest * (100 - quality.longEventFirstCutFrom.value)
-  );
+  eventWeek: number,
+  { structure, quality }: Thresholds,
+): number {
+  const lastLoading = weeks
+    .slice(0, eventWeek + 1)
+    .map(({ kind }) => kind)
+    .lastIndexOf("loading");
+  let start = lastLoading + 1;
+  let everyWeekIsLighter = true;
+  for (let index = lastLoading; index > 0; index -= 1) {
+    const [before, { trainingMinutes }] = [weeks[index - 1], weeks[index]];
+    if (before.kind !== "loading" || trainingMinutes > before.trainingMinutes) break;
+    const isShort = eventWeek - index < structure.mostLightWeeksInARow.value;
+    const isBelow = (by: Threshold) => isBelowBy(by, before.trainingMinutes, trainingMinutes);
+    if (
+      (isShort && isBelow(quality.longEventFirstCutFrom)) ||
+      (everyWeekIsLighter && isBelow(structure.lightWeekBelowLoading))
+    )
+      start = index;
+    everyWeekIsLighter &&= trainingMinutes < before.trainingMinutes;
+  }
+  return start;
 }
 
 function withTaper(
   weeks: readonly MeasuredWeek[],
-  eventDate: string | null,
+  eventWeek: number,
   thresholds: Thresholds,
 ): MeasuredWeek[] {
-  const eventWeek = weeks.findIndex(
-    ({ week }) => eventDate !== null && week.start <= eventDate && eventDate <= week.end,
+  const start = firstTaperWeek(weeks, eventWeek, thresholds);
+  const loadBefore = weeks[start - 1]?.trainingMinutes;
+  return weeks.map((week, index) => {
+    if (week.kind === "empty" || index < start || index > eventWeek || loadBefore === undefined)
+      return week;
+    const percentBelowLoading = percentBelow(loadBefore, week.trainingMinutes);
+    return { ...week, kind: "taper", percentBelowLoading };
+  });
+}
+
+function eventWeekIn({ weeks }: ScorecardPlan, eventDate: string | null): number {
+  return weeks.findIndex(
+    ({ start, end }) => eventDate !== null && start <= eventDate && eventDate <= end,
   );
-  const mostSteps = thresholds.structure.mostLightWeeksInARow.value;
-  let start = eventWeek + 1;
-  while (
-    start > 0 &&
-    (weeks[start - 1].kind !== "loading" ||
-      (eventWeek + 1 - start < mostSteps && isStepDown(weeks, start - 1, thresholds)))
-  )
-    start -= 1;
-  return weeks.map((week, index) =>
-    week.kind !== "empty" && index >= start && index <= eventWeek
-      ? { ...week, kind: "taper" }
-      : week,
-  );
+}
+
+interface PhaseContent {
+  readonly work: readonly HardSessionType[];
+  readonly hasEasyWeek: boolean;
+  readonly hasUnknownWork: boolean;
+}
+
+const NEW_PHASE: PhaseContent = { work: [], hasEasyWeek: false, hasUnknownWork: false };
+
+function endsWith(
+  { work, hasEasyWeek, hasUnknownWork }: PhaseContent,
+  hardTypes: readonly HardSessionType[],
+): boolean {
+  const bringsNewWork = hardTypes.some((type) => isWorkType(type) && !work.includes(type));
+  return bringsNewWork && (work.length > 0 || (hasEasyWeek && !hasUnknownWork));
+}
+
+function phaseAfter(phase: PhaseContent, { kind, hardTypes }: MeasuredWeek): PhaseContent {
+  const isLoading = kind === "loading";
+  return {
+    work: isLoading ? [...phase.work, ...hardTypes.filter(isWorkType)] : phase.work,
+    hasEasyWeek: phase.hasEasyWeek || (isLoading && hardTypes.length === 0),
+    hasUnknownWork: phase.hasUnknownWork || hardTypes.includes("not-stated"),
+  };
 }
 
 export function planStructureOf(
@@ -124,30 +164,30 @@ export function planStructureOf(
   athlete: AthleteCard,
   thresholds: Thresholds,
 ): PlanStructure {
+  const eventWeek = eventWeekIn(plan, eventDateIn(plan, athlete));
   const measured = withTaper(
-    measuredWeeks(plan, athlete, thresholds),
-    eventDateIn(plan, athlete),
+    measuredWeeks(plan, athlete, eventWeek, thresholds),
+    eventWeek,
     thresholds,
   );
   const blocks: number[][] = [];
   const phases: number[][] = [];
-  const phaseTypes = new Set<HardSessionType>();
+  let phase = NEW_PHASE;
   const weeks = measured.map((each, index): WeekStructure => {
     const { week, kind, hardTypes } = each;
     if (kind === "loading") {
-      const bringsNewWork = hardTypes.some((type) => isWorkType(type) && !phaseTypes.has(type));
-      const hasNoNamedWorkYet = phaseTypes.size > 0 && ![...phaseTypes].some(isWorkType);
-      if (phases.length === 0 || (bringsNewWork && !hasNoNamedWorkYet)) {
+      if (phases.length === 0 || endsWith(phase, hardTypes)) {
         phases.push([]);
-        phaseTypes.clear();
+        phase = NEW_PHASE;
       }
       if (measured[index - 1]?.kind !== "loading") blocks.push([]);
       blocks.at(-1)?.push(week.number);
     }
     const inPhase = kind !== "taper" && phases.length > 0;
-    if (inPhase) phases.at(-1)?.push(week.number);
-    for (const type of hardTypes)
-      if (kind === "loading" || (inPhase && !isWorkType(type))) phaseTypes.add(type);
+    if (inPhase) {
+      phases.at(-1)?.push(week.number);
+      phase = phaseAfter(phase, each);
+    }
     return {
       ...each,
       block: kind === "loading" ? blocks.length : null,
