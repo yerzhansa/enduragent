@@ -244,7 +244,7 @@ export function assembleCoachTools(input: {
             registration.name,
           );
     return {
-      rules,
+      rules: ports.toolCallLimit === "none" ? { ...rules, toolCalls: "unlimited" } : rules,
       preparation: review?.turns,
       holdsText: review !== undefined && rules.workoutMode !== "review-card",
       ...assembleCoachToolSets({

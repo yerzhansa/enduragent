@@ -2,6 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { addCivilDays } from "@enduragent/kernel/planning";
 import type { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 import { close, isoDay, launch, rideKey, snap, type Scenario } from "../helpers/calendar-app.js";
+import { recordScreencast } from "../helpers/screencast.js";
 
 const FTP = 268;
 const WATCH_MS = 3_000;
@@ -91,7 +92,7 @@ const LONG_ENDURANCE = content("endurance", 120, [
 
 interface Lap {
   readonly seconds: number;
-  readonly watts: number | ((offsetS: number) => number) | null;
+  readonly watts: number | ((offsetS: number) => number | null) | null;
 }
 
 function laps(list: readonly Lap[]) {
@@ -146,6 +147,17 @@ const OFF_PLAN = laps([
   { seconds: 380, watts: 262 },
   { seconds: 180, watts: 148 },
   { seconds: 260, watts: 236 },
+]);
+const POWER_DROPOUT = laps([
+  { seconds: 1_200, watts: warmUpRamp },
+  { seconds: 480, watts: 258 },
+  { seconds: 240, watts: 148 },
+  { seconds: 480, watts: (offset) => (offset < 120 ? null : 261) },
+  { seconds: 240, watts: 148 },
+  { seconds: 480, watts: 263 },
+  { seconds: 240, watts: 148 },
+  { seconds: 480, watts: 255 },
+  { seconds: 660, watts: 131 },
 ]);
 const HEART_RATE_ONLY = laps([
   { seconds: 600, watts: null },
@@ -804,3 +816,61 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("averages a lap's power over all its seconds when the power meter drops out", async ({
+  playwright,
+}, testInfo) => {
+  const key = rideKey(41);
+  let seeded: Seeded = { key, dateKey: 0, external: "" };
+  const scenario = await launch(playwright, async (backend) => {
+    const { planId, workouts } = await workoutDays(backend);
+    const first = workouts[0];
+    if (first === undefined) throw new TypeError("Training Plan has no workouts");
+    await backend.setWorkoutContent(first.id, THRESHOLD_4X8, 80);
+    const today = addCivilDays(first.dateKey, 21);
+    backend.setCivilDate(isoDay(today));
+    seeded = { key, dateKey: first.dateKey, external: `i${key.slice(0, 6)}${first.dateKey}` };
+    await backend.seedCalendarRide({
+      key,
+      dateKey: first.dateKey,
+      name: "Threshold, power dropout",
+      movingS: 4_500,
+      distanceM: 38_900,
+      averageWatts: 205,
+      load: 99,
+      file: { laps: POWER_DROPOUT.laps },
+      icu: { ftp: FTP, weightedWatts: 221, streams: POWER_DROPOUT.streams },
+      match: { planId, planWorkoutId: first.id, decision: "confirmed" },
+    });
+    await backend.recordSuccessfulSync(Date.parse(`${isoDay(today)}T06:00:00Z`));
+    return isoDay(today);
+  });
+  const context = scenario.browser.contexts()[0];
+  if (context === undefined) throw new TypeError("No browser context");
+  const stopVideo = await recordScreencast(context, scenario.page, { testInfo });
+  try {
+    await scenario.fixture.setViewport(1180, 1900);
+    await openActivityReview(scenario);
+    await select(scenario, seeded);
+    await expect
+      .poll(() => rows(scenario), {
+        timeout: 20_000,
+        message:
+          "Rep 2 rode 261 W for 6 of its 8 minutes with no power reading for the other 2, so its average is 196 W",
+      })
+      .toEqual([
+        ["Planned against done", "Planned", "Done", "Difference"],
+        ["Warm-up", "20 min, 147 → 201 W", "20 min, 176 W", "As planned"],
+        ["Rep 1", "8 min at 252–265 W", "8 min at 258 W", "As planned"],
+        ["Rep 2", "8 min at 252–265 W", "8 min at 196 W", "56 W below"],
+        ["Reps 3 and 4", "8 min at 252–265 W", "8 min at 263, 255 W", "As planned"],
+        ["Recoveries", "3 × 4 min easy", "3 × 4 min, 148 W", "As planned"],
+        ["Cool-down", "16 min easy", "11 min, 131 W", "5 min short"],
+        ["Whole ride", "1h 20m · Load 104", "1h 15m · Load 99", "5 min short"],
+      ]);
+  } finally {
+    await snap(scenario, "planned-vs-done-13-power-dropout-light").catch(() => undefined);
+    await stopVideo(testInfo.outputPath("video.webm")).catch(() => undefined);
+    await close(scenario);
+  }
+});

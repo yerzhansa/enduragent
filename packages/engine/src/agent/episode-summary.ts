@@ -10,7 +10,6 @@ export const EPISODE_MAX_CHARS = 4_000;
 export const EPISODE_SUMMARY_TIMEOUT_MS = 120_000;
 export const DIGEST_ATHLETE_TEXT_CHARS = 160;
 
-const EPISODE_MAX_OUTPUT_TOKENS = 1_000;
 const TRUNCATED_MARKER = "\n[Truncated]";
 
 export const EPISODE_SUMMARY_SYSTEM_PROMPT = `You write the durable record of one stretch of an endurance coach's conversation with an athlete. The messages below are about to leave the coach's context window. Your summary is the only part of them the coach will see again, so write what the coach needs to keep coaching this athlete well.
@@ -77,7 +76,6 @@ export async function summarizeEpisode(input: {
     const { text } = await input.llm.generate({
       system: EPISODE_SUMMARY_SYSTEM_PROMPT,
       messages: [{ role: "user", content }],
-      maxOutputTokens: EPISODE_MAX_OUTPUT_TOKENS,
       deadlineMs: EPISODE_SUMMARY_TIMEOUT_MS,
       caller: "compact",
       ...(input.chatId === undefined ? {} : { chatId: input.chatId }),
