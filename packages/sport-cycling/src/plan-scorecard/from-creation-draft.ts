@@ -93,6 +93,7 @@ export function athleteCardOf(input: CreationBuildInput): AthleteCard {
     ftpWatts: ftpOf(input),
     today: input.today,
     ...(overrides.start === undefined ? {} : { chosenStart: overrides.start }),
+    weekStartsOn: weekday(input.firstDay),
     testFirst: overrides.ftp?.kind === "test-first",
   };
 }

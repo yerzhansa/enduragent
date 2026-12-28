@@ -1,5 +1,5 @@
 import type { DistancePart } from "../distance/plan-distance.js";
-import { measureText, sourceText } from "../outcome.js";
+import { measuredText, sourceText } from "../outcome.js";
 import type { ScorecardPlan } from "../plan.js";
 import type { RelationResult } from "../relations/relation-result.js";
 import type { Violation } from "../result.js";
@@ -34,6 +34,6 @@ export interface PopulationRule {
 }
 
 export function populationViolationText(violation: PopulationViolation): string {
-  const { athletes, inputs, problem, measured, expected, unit, source } = violation;
-  return `${athletes.join(" and ")}, who differ in ${inputs.join(", ")}: ${problem}; ${measureText(measured, expected, unit)} (${sourceText(source)}).`;
+  const { athletes, inputs, problem, source } = violation;
+  return `${athletes.join(" and ")}, who differ in ${inputs.join(", ")}: ${problem}; ${measuredText(violation)} (${sourceText(source)}).`;
 }

@@ -5,6 +5,7 @@ import { dayMinutes } from "./day-minutes.js";
 import { daysWithoutHard } from "./days-without-hard.js";
 import { easierWeeksLighter } from "./easier-weeks-lighter.js";
 import { eventOnItsDay } from "./event-on-its-day.js";
+import { fitnessTestFirst } from "./fitness-test-first.js";
 import { flexibleRidesFit } from "./flexible-rides-fit.js";
 import { groupRidesKept } from "./group-rides-kept.js";
 import { hardDaySpacing } from "./hard-day-spacing.js";
@@ -29,6 +30,7 @@ export const PROMISE_CHECKS: readonly PlanCheck[] = [
   holdsARide,
   lengthAsAsked,
   startAsChosen,
+  fitnessTestFirst,
   weeklyHours,
   longestRide,
   dayMinutes,

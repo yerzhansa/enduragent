@@ -1,6 +1,9 @@
 import { randomInt } from "node:crypto";
 import { parseArgs } from "node:util";
-import { runOn, type RunSummary } from "./athlete-run.js";
+import { violationText } from "../../../src/plan-scorecard/outcome.js";
+import { plansPerFinding, runOn, withoutFinding, type RunSummary } from "./athlete-run.js";
+import { findingsTooOften, HOW_THE_LIMIT_IS_SET, mostPlansIn } from "./finding-rates.js";
+import { PROMISE_FINDINGS, WHAT_STILL_HIDES } from "./promise-findings.js";
 import { sampleAthletes } from "./random-athletes.js";
 import { saveAthletes } from "./saved-athletes.js";
 
@@ -13,7 +16,10 @@ function wholeNumber(text: string, least: number): number {
   return value;
 }
 
-function lines({ athletes, withoutPlan, results, plansPerFinding }: RunSummary): string[] {
+function lines(
+  { athletes, withoutPlan, results }: RunSummary,
+  perFinding: ReadonlyMap<string, number>,
+): string[] {
   return [
     `Athletes: ${athletes}, of which ${withoutPlan} got no plan.`,
     ...[...results].map(
@@ -21,7 +27,12 @@ function lines({ athletes, withoutPlan, results, plansPerFinding }: RunSummary):
         `  ${id}: ${[...counts].map(([result, count]) => `${count} ${result}`).join(", ")}`,
     ),
     "Known findings, in plans:",
-    ...[...plansPerFinding].map(([id, count]) => `  ${id}: ${count}`),
+    ...PROMISE_FINDINGS.map(
+      ({ id, plansInShareRun }) =>
+        `  ${id}: ${perFinding.get(id) ?? 0}, at most ${mostPlansIn(athletes, plansInShareRun)}`,
+    ),
+    HOW_THE_LIMIT_IS_SET,
+    WHAT_STILL_HIDES,
   ];
 }
 
@@ -33,10 +44,16 @@ const seed =
   values.seed === undefined ? randomInt(LARGEST_SEED) : wholeNumber(values.seed, -LARGEST_SEED - 1);
 console.log(`Seed: ${seed}`);
 const summary = runOn(sampleAthletes(seed, wholeNumber(values.count, 1)));
-console.log(lines(summary).join("\n"));
-if (summary.unexplained.length > 0) {
-  for (const { text } of summary.unexplained.slice(0, 20)) console.log(`BROKEN ${text}`);
-  const files = saveAthletes(summary.unexplained);
+const perFinding = plansPerFinding(summary.failures);
+console.log(lines(summary, perFinding).join("\n"));
+const tooOften = findingsTooOften(perFinding, summary.athletes);
+for (const { finding, plans, atMost } of tooOften)
+  console.log(`TOO OFTEN ${finding}: ${plans} plans, at most ${atMost} expected.`);
+const unexplained = withoutFinding(summary.failures);
+if (unexplained.length > 0) {
+  for (const { violation } of unexplained.slice(0, 20))
+    console.log(`BROKEN ${violationText(violation)}`);
+  const files = saveAthletes(unexplained);
   console.log(`Saved ${files.length} athletes that break a promise:\n${files.join("\n")}`);
-  process.exitCode = 1;
 }
+if (tooOften.length + unexplained.length > 0) process.exitCode = 1;

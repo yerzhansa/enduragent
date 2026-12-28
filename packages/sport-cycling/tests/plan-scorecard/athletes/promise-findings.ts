@@ -16,7 +16,7 @@ export interface PromiseFinding {
   readonly id: string;
   readonly checkId: string;
   readonly reason: string;
-  readonly atMostPlans: number;
+  readonly plansInShareRun: number;
   readonly explains: (violation: Violation, failed: FailedPlan) => boolean;
   readonly example: CreationBuildInput;
 }
@@ -89,6 +89,9 @@ function hasRoomWithout(
   );
 }
 
+const hasRoomWithoutHardGroupRides = (violation: Violation, failed: FailedPlan) =>
+  hasRoomWithout((session) => isHardGroupRide(session, failed), violation, failed);
+
 const hasRoomWithoutDatedHardRides = (violation: Violation, failed: FailedPlan) =>
   hasRoomWithout(({ date }) => date !== null, violation, failed);
 
@@ -113,13 +116,16 @@ function input(
   };
 }
 
+export const WHAT_STILL_HIDES =
+  "A random run cannot tell a new fault from a known finding when a known cause also fits the week. It can miss such a fault until about 3 in 100 plans get worse in a run of 2,000 athletes, or 2 in 100 in a run of 8,000. A plan that already has the finding does not count again. The merge list catches the fault only when one of its own athletes meets it, so a fault in fewer than about 1 in 1,000 plans can pass both.";
+
 export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
   {
     id: "easier-week-loses-the-hard-ride-cap",
     checkId: "easier-weeks-lighter",
     reason:
       "The planner caps a hard ride at 90 minutes and leaves the rest of the week's hours unused. The easier week has no hard ride, so its rides fill all of its hours and it can end up longer.",
-    atMostPlans: 19,
+    plansInShareRun: 3_324,
     explains: causedBy("hard-ride-cap"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
@@ -137,7 +143,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "When the planner has one ride a week to plan, it gives a long ride half of the hours that are left. In the easier week half is under 60 minutes, so it plans an endurance ride instead, which has no such limit.",
-    atMostPlans: 4,
+    plansInShareRun: 315,
     explains: causedBy("long-ride-cap"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
@@ -155,7 +161,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "The 60-minute fitness test takes the place of a longer ride, so that week can be shorter than the easier week after it.",
-    atMostPlans: 1,
+    plansInShareRun: 17,
     explains: causedBy("fitness-test-before"),
     example: input({
       goal: { kind: "focus", focus: "climbing", weeks: 18 },
@@ -176,7 +182,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "The fitness test always lasts 60 minutes. For a rider with about one hour a week it can land in the easier week, which then is as long as a normal week.",
-    atMostPlans: 0,
+    plansInShareRun: 13,
     explains: causedBy("fitness-test-inside"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
@@ -195,7 +201,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "The athlete's limits leave the week before without any ride. The planner still calls the next week easier, although it cannot be lighter than an empty week.",
-    atMostPlans: 60,
+    plansInShareRun: 6_892,
     explains: causedBy("empty-week-before"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
@@ -214,7 +220,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "The planner sizes each week from its share of the weekly hours and never compares two weeks. Days off, minute limits and group rides shorten the week before, and the easier week stays as long.",
-    atMostPlans: 161,
+    plansInShareRun: 14_350,
     explains: causedBy("athlete-limits"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
@@ -233,7 +239,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "hard-day-spacing",
     reason:
       "The athlete's own answers conflict: they confirmed hard group rides on two days in a row. The planner keeps both and says nothing.",
-    atMostPlans: 3,
+    plansInShareRun: 336,
     explains: (violation, failed) => {
       const earlier = hardSessionBefore(violation, failed);
       const later = sessionNamed(violation.place, failed);
@@ -262,8 +268,8 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     id: "hard-ride-the-day-before-next-week's-group-ride",
     checkId: "hard-day-spacing",
     reason:
-      "The planner looks back at the hard days of the week before, never ahead. When time off removes one group ride, the hard ride that replaces it can land on the last day of the week, next to the group ride that opens the next week.",
-    atMostPlans: 0,
+      "The planner looks back at the hard days of the week before, never ahead. When a hard ride or the fitness test lands on the last day of a week, it can be next to the group ride that opens the next week.",
+    plansInShareRun: 67,
     explains: (violation, failed) => {
       const earlier = hardSessionBefore(violation, failed);
       const later = sessionNamed(violation.place, failed);
@@ -298,9 +304,9 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "hard-day-spacing",
     reason:
       "In a flexible week the planner counts hard rides but never looks at which days are open. When the athlete's hard group ride and blocked days leave only the days next to that ride, the week's own hard ride has no day.",
-    atMostPlans: 1,
+    plansInShareRun: 8,
     explains: (violation, failed) =>
-      violation.place.session === undefined && hasRoomWithoutDatedHardRides(violation, failed),
+      violation.place.session === undefined && hasRoomWithoutHardGroupRides(violation, failed),
     example: input({
       goal: { kind: "focus", focus: "raise-ftp", weeks: 12 },
       week: {
@@ -321,11 +327,42 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     }),
   },
   {
+    id: "flexible-hard-ride-with-no-day-away-from-the-fitness-test",
+    checkId: "hard-day-spacing",
+    reason:
+      "In a flexible week the planner counts hard rides but never looks at which days are open. When blocked days leave only the days next to the fitness test, the week's own hard ride has no day.",
+    plansInShareRun: 0,
+    explains: (violation, failed) =>
+      violation.place.session === undefined &&
+      !hasRoomWithoutHardGroupRides(violation, failed) &&
+      hasRoomWithoutDatedHardRides(violation, failed),
+    example: input({
+      goal: { kind: "focus", focus: "raise-ftp", weeks: 8 },
+      week: {
+        mode: "flexible",
+        weeklyHoursLimit: 6,
+        longestWorkoutHours: 2,
+        baseline: "regular",
+      },
+      limits: {
+        rules: [
+          { kind: "weekday-unavailable", day: 4 },
+          { kind: "weekday-unavailable", day: 5 },
+          { kind: "weekday-unavailable", day: 6 },
+          { kind: "weekday-unavailable", day: 7 },
+          { kind: "no-hard-training", end: "1999-01-31" },
+          { kind: "date-duration", date: "1999-02-01", minutes: 45 },
+        ],
+      },
+      overrides: { ftp: { kind: "test-first" } },
+    }),
+  },
+  {
     id: "flexible-hard-rides-forced-together-over-the-week-edge",
     checkId: "hard-day-spacing",
     reason:
       "In a flexible week the planner counts hard rides but never looks at which days are open. When blocked days leave only the last day of one week and the first day of the next, the hard rides of the two weeks must be on days in a row.",
-    atMostPlans: 0,
+    plansInShareRun: 0,
     explains: (violation, failed) =>
       violation.place.session === undefined &&
       !hasRoomWithoutDatedHardRides(violation, failed) &&
@@ -352,7 +389,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "rides-per-calendar-week",
     reason:
       "When plan weeks do not start on a Monday, the planner fills the end of one week without looking at the group ride and event that open the next, so Monday to Sunday can hold six rides.",
-    atMostPlans: 0,
+    plansInShareRun: 6,
     explains: (violation, failed) =>
       violation.measured - fixedRidesOpeningTheNextWeek(violation, failed) <=
       (violation.expected.atMost ?? 0),
@@ -380,7 +417,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "hard-sessions-per-week",
     reason:
       "The athlete's own answers conflict: they confirmed more hard group rides than their own limit on hard sessions. The planner keeps them all, plus a fitness test when it is due, and says nothing.",
-    atMostPlans: 7,
+    plansInShareRun: 306,
     explains: ({ place, measured }, failed) => {
       const { groupRides, tests } = hardSessionsIn(weekAt(failed, place.week), failed);
       return groupRides > mostHardSessions(failed) && groupRides + tests === measured;
@@ -408,7 +445,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "hard-sessions-per-week",
     reason:
       "The planner adds the fitness test to a week that already holds a hard group ride and does not count the test as a hard session.",
-    atMostPlans: 1,
+    plansInShareRun: 418,
     explains: ({ place, measured }, failed) => {
       const { groupRides, tests } = hardSessionsIn(weekAt(failed, place.week), failed);
       return tests === 1 && groupRides === mostHardSessions(failed) && groupRides + 1 === measured;

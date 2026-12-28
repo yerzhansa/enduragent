@@ -1,9 +1,7 @@
-import { dateAfter, weekdayOf } from "../civil-date.js";
+import { mondayOf, weekdayOf } from "../civil-date.js";
 import { judged, notApplicable, sessionPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { countAthletesOwn, datedSessionsOf, undatedIn, type DatedSession } from "../sessions.js";
-
-const mondayOf = (date: string) => dateAfter(date, 1 - weekdayOf(date));
 
 function byMonday(sessions: readonly DatedSession[]): DatedSession[][] {
   const weeks = new Map<string, DatedSession[]>();

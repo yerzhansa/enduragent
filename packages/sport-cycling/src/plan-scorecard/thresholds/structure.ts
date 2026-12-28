@@ -1,12 +1,20 @@
 import { thresholdGroup, type ThresholdSource } from "./threshold.js";
 
 const EASIER_WEEK: ThresholdSource = {
-  kind: "published",
-  author: "Walsh",
-  year: 2026,
-  title: "Cycling deload week: how and when to back off training",
-  url: "https://roadmancycling.com/blog/cycling-deload-week-recovery-guide",
-  supports: "method",
+  kind: "researcher-draft",
+  reason:
+    "an easier week is 30 to 55 percent lighter than the loading week before it, and this is the low end of that band",
+};
+
+const LONG_LIGHT_RUN: ThresholdSource = {
+  kind: "researcher-draft",
+  reason:
+    "a rest lasts one or two weeks and a taper up to three, so a longer run of light weeks is a new, lower load",
+};
+
+const MOSTLY_OVER_UNDERS: ThresholdSource = {
+  kind: "researcher-draft",
+  reason: "a session is named after the work that fills more than half of its hard minutes",
 };
 
 const TRAINING_ZONES: ThresholdSource = {
@@ -34,6 +42,12 @@ export const STRUCTURE_THRESHOLDS = thresholdGroup({
     source: EASIER_WEEK,
     status: "provisional",
   },
+  mostLightWeeksInARow: {
+    value: 3,
+    unit: "weeks",
+    source: LONG_LIGHT_RUN,
+    status: "provisional",
+  },
   tempoSessionUpTo: {
     value: 87,
     unit: "percent",
@@ -50,6 +64,12 @@ export const STRUCTURE_THRESHOLDS = thresholdGroup({
     value: 100,
     unit: "percent",
     source: OVER_UNDERS,
+    status: "provisional",
+  },
+  overUnderShareAbove: {
+    value: 50,
+    unit: "percent",
+    source: MOSTLY_OVER_UNDERS,
     status: "provisional",
   },
 });

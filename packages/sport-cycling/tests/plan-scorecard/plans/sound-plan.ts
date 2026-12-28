@@ -100,6 +100,21 @@ export function rideAdded(
   }));
 }
 
+export const FITNESS_TEST: Partial<PlanSession> = {
+  name: "Fitness test",
+  role: "fitness-test",
+  minutes: 60,
+  steps: [
+    { minutes: 25, target: { kind: "ramp", from: 45, to: 65 } },
+    { minutes: 20, target: { kind: "all-out" } },
+    { minutes: 15, target: at(45) },
+  ],
+};
+
+export function testedIn(week: number, weekday: Weekday = TUESDAY): ScorecardPlan {
+  return rideChanged(SOUND_PLAN, week, weekday, FITNESS_TEST);
+}
+
 export function withoutDates(plan: ScorecardPlan): ScorecardPlan {
   return {
     ...plan,

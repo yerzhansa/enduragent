@@ -26,6 +26,10 @@ export function weekdayOf(date: string): Weekday {
   return WEEKDAYS[new Date(dayNumber(date) * DAY_MS).getUTCDay()];
 }
 
+export function mondayOf(date: string): string {
+  return dateAfter(date, 1 - weekdayOf(date));
+}
+
 export function weekdayName(weekday: Weekday): string {
   return NAMES[weekday - 1];
 }

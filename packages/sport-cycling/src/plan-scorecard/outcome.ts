@@ -70,6 +70,8 @@ export function sourceText(source: EvidenceSource): string {
       return `${source.author} ${source.year}, ${source.url}`;
     case "app-promise":
       return `the app's promise in ${source.statedIn}`;
+    case "researcher-draft":
+      return `a researcher's draft: ${source.reason}`;
     case "athlete-answer":
       return `the athlete's answer "${source.answer}"`;
   }
@@ -81,12 +83,15 @@ function placeText({ week, session }: PlanPlace): string {
   return `Week ${week}, ${session.name} ${session.date === null ? "on any day" : `on ${session.date}`}`;
 }
 
-export function measureText(measured: number, expected: ExpectedRange, unit: MeasureUnit): string {
+export function measuredText({
+  measured,
+  expected,
+  unit,
+}: Pick<Violation, "measured" | "expected" | "unit">): string {
   return `measured ${plural(measured, unit)}, expected ${rangeText(expected, unit)}`;
 }
 
 export function violationText(violation: Violation): string {
-  const { place, problem, measured, expected, unit, source } = violation;
-  const found = measureText(measured, expected, unit);
-  return `${placeText(place)}: ${problem}; ${found} (${sourceText(source)}).`;
+  const { place, problem, source } = violation;
+  return `${placeText(place)}: ${problem}; ${measuredText(violation)} (${sourceText(source)}).`;
 }

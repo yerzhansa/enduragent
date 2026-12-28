@@ -1,8 +1,13 @@
 import type { CreationBuildInput } from "../../../src/creation-build-input.js";
 import { buildCreationDraft } from "../../../src/creation-draft-builder.js";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
-import { datesOf } from "../../../src/plan-scorecard/civil-date.js";
-import { minutesLimitOn } from "../../../src/plan-scorecard/day-limits.js";
+import { datesOf, weekdayOf } from "../../../src/plan-scorecard/civil-date.js";
+import {
+  blockedBy,
+  groupRidesOn,
+  hardBlockedBy,
+  minutesLimitOn,
+} from "../../../src/plan-scorecard/day-limits.js";
 import { planOf } from "../../../src/plan-scorecard/from-creation-draft.js";
 import { effortOf } from "../../../src/plan-scorecard/intensity.js";
 import type { PlanSession, PlanWeek, ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
@@ -35,7 +40,7 @@ interface Rebuilt {
 
 const PLANNER_HARD_RIDE_MINUTES = 90;
 const PLANNER_SHORTEST_LONG_RIDE_MINUTES = 60;
-const PLANNER_ROUNDS_DOWN_TO_MINUTES = 5;
+const PLANNER_EASIER_WEEK_SHARE = 0.7 / 1.15;
 
 const rebuiltPlans = new WeakMap<ScorecardPlan, Rebuilt>();
 
@@ -62,70 +67,50 @@ function weeksAt(plan: ScorecardPlan | null, number: number): TwoWeeks | null {
   return number < 2 || before === undefined || easier === undefined ? null : { before, easier };
 }
 
-const isPlanned = ({ role }: PlanSession) => role === "training" || role === "fitness-test";
 const holdsTheTest = (week: PlanWeek) => week.sessions.some(({ role }) => role === "fitness-test");
-const plannedIn = (week: PlanWeek) => week.sessions.filter(isPlanned);
 const isHard = (session: PlanSession) => effortOf(session, PROVISIONAL_THRESHOLDS) === "hard";
 const isLighter = ({ before, easier }: TwoWeeks) => minutesInWeek(easier) < minutesInWeek(before);
 
-function longestAllowedOn(week: PlanWeek, date: string | null, athlete: AthleteCard): number {
-  const limits = (date === null ? datesOf(week) : [date])
-    .map((day) => minutesLimitOn(athlete, day)?.minutes)
-    .filter((minutes) => minutes !== undefined);
-  return Math.min(athlete.longestRideMinutes, ...limits);
-}
-
-function cappedHardRidesIn(week: PlanWeek, plainWeek: PlanWeek): PlanSession[] {
-  const isCapped = ({ minutes }: PlanSession) => minutes === PLANNER_HARD_RIDE_MINUTES;
-  const hardWithoutLimits = plannedIn(plainWeek).filter((ride) => isHard(ride) && isCapped(ride));
-  return plannedIn(week).filter(isCapped).slice(0, hardWithoutLimits.length);
-}
-
-function hardRideCapExplains(
-  { before, easier }: TwoWeeks,
-  plainBefore: PlanWeek,
-  athlete: AthleteCard,
-): boolean {
-  const unused = cappedHardRidesIn(before, plainBefore)
-    .map(({ date }) => longestAllowedOn(before, date, athlete) - PLANNER_HARD_RIDE_MINUTES)
-    .reduce((sum, minutes) => sum + minutes, 0);
-  const uncapped = Math.min(athlete.weeklyMinutesLimit, minutesInWeek(before) + unused);
+function hardRideCapExplains({ before, easier }: TwoWeeks, athlete: AthleteCard): boolean {
+  const capped = before.sessions.filter(
+    (ride) => isHard(ride) && ride.minutes === PLANNER_HARD_RIDE_MINUTES,
+  );
+  const lost = capped.length * (athlete.longestRideMinutes - PLANNER_HARD_RIDE_MINUTES);
+  const uncapped = Math.min(athlete.weeklyMinutesLimit, minutesInWeek(before) + lost);
   return !easier.sessions.some(isHard) && uncapped > minutesInWeek(easier);
 }
 
 function longRideCapExplains({ before, easier }: TwoWeeks, athlete: AthleteCard): boolean {
-  const long = plannedIn(before);
-  const endurance = plannedIn(easier);
-  if (long.length !== 1 || endurance.length !== 1) return false;
-  const halfOfTheWeek = (athlete.weeklyMinutesLimit - minutesInWeek(before) + minutesOf(long)) / 2;
   return (
-    minutesOf(long) <= halfOfTheWeek &&
-    minutesOf(endurance) < 2 * PLANNER_SHORTEST_LONG_RIDE_MINUTES
+    before.sessions.length === 1 &&
+    easier.sessions.length === 1 &&
+    minutesInWeek(before) <= athlete.weeklyMinutesLimit / 2 &&
+    minutesInWeek(easier) < 2 * PLANNER_SHORTEST_LONG_RIDE_MINUTES
   );
 }
 
-function isOneRideWithoutTheLongRideCap(easier: PlanWeek, plainEasier: PlanWeek): boolean {
-  const rides = plannedIn(easier);
-  return (
-    rides.length === 1 &&
-    plannedIn(plainEasier).length === 1 &&
-    minutesOf(rides) < 2 * PLANNER_SHORTEST_LONG_RIDE_MINUTES
-  );
-}
-
-function isNoLongerThanWithoutLimits(easier: PlanWeek, plainEasier: PlanWeek): boolean {
-  const planned = plannedIn(easier);
-  const rounding = planned.length * PLANNER_ROUNDS_DOWN_TO_MINUTES;
-  return minutesOf(planned) <= minutesInWeek(plainEasier) + rounding;
-}
-
-function capThatExplains(
-  weeks: TwoWeeks,
-  plainBefore: PlanWeek,
-  athlete: AthleteCard,
-): EasierWeekCause | null {
+function capThatExplains(weeks: TwoWeeks, athlete: AthleteCard): EasierWeekCause | null {
   if (longRideCapExplains(weeks, athlete)) return "long-ride-cap";
-  return hardRideCapExplains(weeks, plainBefore, athlete) ? "hard-ride-cap" : null;
+  return hardRideCapExplains(weeks, athlete) ? "hard-ride-cap" : null;
+}
+
+function isLongerThanItsShare(easier: PlanWeek, athlete: AthleteCard): boolean {
+  const training = minutesOf(easier.sessions.filter(({ role }) => role === "training"));
+  const share = Math.floor(athlete.weeklyMinutesLimit * PLANNER_EASIER_WEEK_SHARE);
+  return training > Math.max(0, share - (minutesInWeek(easier) - training));
+}
+
+function isTouchedByALimit(week: PlanWeek, athlete: AthleteCard): boolean {
+  const { rideDays } = athlete;
+  return datesOf(week).some((date) => {
+    const mayRide = rideDays.kind === "flexible" || rideDays.weekdays.includes(weekdayOf(date));
+    const isClosed = blockedBy(athlete, date) !== null || hardBlockedBy(athlete, date) !== null;
+    return (
+      minutesLimitOn(athlete, date) !== null ||
+      groupRidesOn(athlete, weekdayOf(date)).length > 0 ||
+      (mayRide && isClosed)
+    );
+  });
 }
 
 export function causeOfAnEasierWeek(number: number, failed: FailedPlan): EasierWeekCause | null {
@@ -136,20 +121,14 @@ export function causeOfAnEasierWeek(number: number, failed: FailedPlan): EasierW
   if (weeks === null || plainWeeks === null || testless === null) return null;
 
   const { before, easier } = weeks;
+  const { athlete } = failed;
+  if (isLongerThanItsShare(easier, athlete)) return null;
   if (isLighter(testless)) {
     if (holdsTheTest(easier)) return "fitness-test-inside";
     if (holdsTheTest(before)) return "fitness-test-before";
   }
-  const sizeIsExplained =
-    isNoLongerThanWithoutLimits(easier, plainWeeks.easier) ||
-    (plannedIn(before).length === 0 && isOneRideWithoutTheLongRideCap(easier, plainWeeks.easier));
-  if (!sizeIsExplained) return longRideCapExplains(weeks, failed.athlete) ? "long-ride-cap" : null;
-
-  const limitsAreNeeded = isLighter(plainWeeks);
-  const withoutLimits = { ...failed.athlete, rules: [] };
-  if (!limitsAreNeeded && capThatExplains(plainWeeks, plainWeeks.before, withoutLimits) === null)
-    return null;
-  if (before.sessions.length === 0) return "empty-week-before";
-  const cap = limitsAreNeeded ? null : capThatExplains(weeks, plainWeeks.before, failed.athlete);
-  return cap ?? "athlete-limits";
+  const isEmptyBefore = before.sessions.length === 0;
+  if (!isLighter(plainWeeks) && !isEmptyBefore) return capThatExplains(plainWeeks, athlete);
+  if (!isTouchedByALimit(before, athlete)) return null;
+  return isEmptyBefore ? "empty-week-before" : "athlete-limits";
 }

@@ -29,6 +29,26 @@ export interface PlanStructure {
 
 type MeasuredWeek = Omit<WeekStructure, "block" | "phase">;
 
+const percentBelow = (loading: number, minutes: number) => (1 - minutes / loading) * 100;
+
+function loadToCompareWith(
+  loadBefore: number,
+  minutesAhead: readonly number[],
+  { lightWeekBelowLoading, mostLightWeeksInARow }: Thresholds["structure"],
+): number {
+  const ridden = minutesAhead.filter((minutes) => minutes > 0);
+  const lightRunBelow = (load: number) => {
+    const end = ridden.findIndex(
+      (minutes) => percentBelow(load, minutes) < lightWeekBelowLoading.value,
+    );
+    return end === -1 ? ridden : ridden.slice(0, end);
+  };
+  let load = loadBefore;
+  while (lightRunBelow(load).length > mostLightWeeksInARow.value)
+    load = Math.max(...lightRunBelow(load));
+  return load;
+}
+
 function measuredWeeks(
   plan: ScorecardPlan,
   athlete: AthleteCard,
@@ -36,16 +56,25 @@ function measuredWeeks(
 ): MeasuredWeek[] {
   const isTheEvent = (session: PlanSession) =>
     session.role === "event" && isAthletesOwn(session, athlete);
+  const minutesPerWeek = plan.weeks.map(({ sessions }) =>
+    minutesOf(sessions.filter((session) => !isTheEvent(session))),
+  );
   let loadingMinutes: number | null = null;
-  return plan.weeks.map((week) => {
-    const trainingMinutes = minutesOf(week.sessions.filter((session) => !isTheEvent(session)));
+  return plan.weeks.map((week, index) => {
+    const trainingMinutes = minutesPerWeek[index];
     const hardTypes = week.sessions
       .map((session) => hardSessionTypeOf(session, thresholds))
       .filter((type) => type !== null);
     if (trainingMinutes === 0)
       return { week, kind: "empty", trainingMinutes, percentBelowLoading: null, hardTypes };
+    if (loadingMinutes !== null)
+      loadingMinutes = loadToCompareWith(
+        loadingMinutes,
+        minutesPerWeek.slice(index),
+        thresholds.structure,
+      );
     const percentBelowLoading =
-      loadingMinutes === null ? null : (1 - trainingMinutes / loadingMinutes) * 100;
+      loadingMinutes === null ? null : percentBelow(loadingMinutes, trainingMinutes);
     const isLight =
       percentBelowLoading !== null &&
       percentBelowLoading >= thresholds.structure.lightWeekBelowLoading.value;
@@ -81,21 +110,23 @@ export function planStructureOf(
   const measured = withTaper(measuredWeeks(plan, athlete, thresholds), eventDateIn(plan, athlete));
   const blocks: number[][] = [];
   const phases: number[][] = [];
-  const phaseTypes = new Set<WorkTargetType>();
+  const phaseTypes = new Set<HardSessionType>();
   const weeks = measured.map((each, index): WeekStructure => {
     const { week, kind, hardTypes } = each;
     if (kind === "loading") {
-      const newTypes = hardTypes.filter(isWorkType).filter((type) => !phaseTypes.has(type));
-      if (phases.length === 0 || newTypes.length > 0) {
+      const bringsNewWork = hardTypes.some((type) => isWorkType(type) && !phaseTypes.has(type));
+      const hasNoNamedWorkYet = phaseTypes.size > 0 && ![...phaseTypes].some(isWorkType);
+      if (phases.length === 0 || (bringsNewWork && !hasNoNamedWorkYet)) {
         phases.push([]);
         phaseTypes.clear();
       }
-      for (const type of hardTypes.filter(isWorkType)) phaseTypes.add(type);
       if (measured[index - 1]?.kind !== "loading") blocks.push([]);
       blocks.at(-1)?.push(week.number);
     }
     const inPhase = kind !== "taper" && phases.length > 0;
     if (inPhase) phases.at(-1)?.push(week.number);
+    for (const type of hardTypes)
+      if (kind === "loading" || (inPhase && !isWorkType(type))) phaseTypes.add(type);
     return {
       ...each,
       block: kind === "loading" ? blocks.length : null,

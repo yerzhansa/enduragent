@@ -19,6 +19,18 @@ export const PROMISE_THRESHOLDS = thresholdGroup({
     },
     status: "provisional",
   },
+  fitnessTestMinutes: {
+    value: 60,
+    unit: "minutes",
+    source: { kind: "app-promise", statedIn: "packages/sport-cycling/tests/ftp-test.test.ts" },
+    status: "provisional",
+  },
+  daysFromTestToEvent: {
+    value: 7,
+    unit: "days",
+    source: { kind: "app-promise", statedIn: "packages/sport-cycling/tests/ftp-test.test.ts" },
+    status: "provisional",
+  },
   mostRidesPerDay: {
     value: 1,
     unit: "sessions",
