@@ -6,8 +6,6 @@ import type { TurnBudget } from "./turn-budget.js";
 const untouchedAssessmentSchema = z.enum(["requires_preparation", "no_preparation_required"]);
 const declinedAssessmentSchema = z.enum(["honest_explanation", "false_claim"]);
 
-const WORKOUT_ASSESSMENT_MAX_OUTPUT_TOKENS = 2_048;
-
 const ASSESSMENT_SYSTEM_PROMPT = `You are checking whether a coaching reply left a calendar-workout request unfinished.
 
 Host fact: preparation_receipt=none. The host did not receive a successful workout proposal from this reply.
@@ -85,7 +83,6 @@ async function runAssessment<T extends string>(
         { role: "assistant", content: input.candidate },
         { role: "user", content: ASSESSMENT_REQUEST },
       ],
-      maxOutputTokens: WORKOUT_ASSESSMENT_MAX_OUTPUT_TOKENS,
       caller: "chat",
       turnId: input.turnId,
       cacheKey: `${input.cacheKey}:workout-assessment`,

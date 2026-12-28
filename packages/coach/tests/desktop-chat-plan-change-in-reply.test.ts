@@ -281,6 +281,7 @@ describe("the check of a Plan change in a reply", () => {
     })).enginePorts.planChangeInReply;
     if (port === undefined) throw new Error("The reply has no check.");
     const budget = {
+      toolLoop: { stopWhen: [], maxSteps: Number.POSITIVE_INFINITY },
       chargeGenerateCall: () => undefined,
       chargeAttempt: () => undefined,
       attempts: () => 1,

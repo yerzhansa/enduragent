@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineConfig, EngineLlmProvider } from "../src/host-ports.js";
-import { coachTextBudget } from "../src/caller-options.js";
+import { coachTextUsesLowEffort } from "../src/caller-options.js";
 import { llmTestPorts } from "./helpers/base-agent-config.js";
 import { testModelProfiles } from "./helpers/model-profiles.js";
 
@@ -33,7 +33,7 @@ function config(provider: EngineLlmProvider, model: string): EngineConfig {
 async function sentBody(
   provider: EngineLlmProvider,
   model: string,
-  caller: "coach-text" | "intent-translation",
+  caller: "chat" | "coach-text" | "intent-translation",
 ): Promise<SentBody> {
   const bodies: SentBody[] = [];
   vi.stubGlobal(
@@ -72,49 +72,63 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the coach's verdict request: effort and output cap", () => {
+describe("the coach's verdict request: effort, and no output cap of its own", () => {
   it.each(["gpt-6-astra", "gpt-6.3-astra", "gpt-5.2"])(
-    "asks OpenAI's %s for low reasoning effort with a 600-token cap",
+    "asks OpenAI's %s for low reasoning effort",
     async (model) => {
       const body = await sentBody("openai", model, "coach-text");
       expect(effort(body)).toBe("low");
-      expect(cap(body)).toBe(600);
     },
   );
 
-  it("sends OpenAI's gpt-6.2-sol no reasoning field and a 2,000-token cap", async () => {
+  it("sends OpenAI's gpt-6.2-sol no reasoning field", async () => {
     const body = await sentBody("openai", "gpt-6.2-sol", "coach-text");
     expect(body.reasoning).toBeUndefined();
     expect(body.reasoning_effort).toBeUndefined();
-    expect(cap(body)).toBe(2_000);
   });
 
-  it("sends OpenRouter no reasoning field and a 2,000-token cap", async () => {
+  it("sends OpenRouter no reasoning field", async () => {
     const body = await sentBody("openrouter", "deepseek/deepseek-v4.1-flash-1017", "coach-text");
     expect(body).not.toHaveProperty("reasoning");
     expect(body).not.toHaveProperty("reasoning_effort");
-    expect(cap(body)).toBe(2_000);
   });
 
-  it("sends Anthropic no thinking and a 600-token cap", async () => {
+  it("sends Anthropic no thinking", async () => {
     const body = await sentBody("anthropic", "claude-synthetic", "coach-text");
     expect(body.thinking).toBeUndefined();
-    expect(cap(body)).toBe(600);
   });
 
   it.each([
     ["google", "gemini-synthetic"],
     ["deepseek", "deepseek-synthetic"],
+  ] as const)("sends %s the provider's default effort", async (provider, model) => {
+    const body = await sentBody(provider, model, "coach-text");
+    expect(effort(body)).toBeUndefined();
+  });
+
+  it.each([
+    ["openai", "gpt-5.2"],
+    ["openai", "gpt-6.2-sol"],
+    ["openrouter", "deepseek/deepseek-v4.1-flash-1017"],
+    ["google", "gemini-synthetic"],
+    ["deepseek", "deepseek-synthetic"],
+  ] as const)("sends %s %s no output cap", async (provider, model) => {
+    expect(cap(await sentBody(provider, model, "coach-text"))).toBeUndefined();
+  });
+
+  it.each([
+    ["openai", "gpt-6-astra"],
+    ["anthropic", "claude-synthetic"],
   ] as const)(
-    "sends %s the provider's default effort and a 2,000-token cap",
+    "sends %s %s only the limit a chat request gets, where the API needs one",
     async (provider, model) => {
-      const body = await sentBody(provider, model, "coach-text");
-      expect(effort(body)).toBeUndefined();
-      expect(cap(body)).toBe(2_000);
+      const verdict = cap(await sentBody(provider, model, "coach-text"));
+      expect(verdict).toBeGreaterThan(2_000);
+      expect(verdict).toBe(cap(await sentBody(provider, model, "chat")));
     },
   );
 
-  it("leaves other callers' requests unchanged", async () => {
+  it("passes a cap that a caller asks for through unchanged", async () => {
     const reasoning = await sentBody("openai", "gpt-5.2", "intent-translation");
     expect(reasoning.reasoning).toBeUndefined();
     expect(cap(reasoning)).toBe(2_048);
@@ -127,7 +141,7 @@ describe("the coach's verdict request: effort and output cap", () => {
     expect(cap(routed)).toBe(2_048);
   });
 
-  it("chooses the effort and the cap together for every provider", () => {
+  it("chooses low effort for the providers that honour it", () => {
     expect(
       Object.fromEntries(
         (
@@ -149,25 +163,28 @@ describe("the coach's verdict request: effort and output cap", () => {
             ["kimi", "kimi-synthetic"],
             ["zai", "glm-synthetic"],
           ] as const
-        ).map(([provider, model]) => [`${provider} ${model}`, coachTextBudget(provider, model)]),
+        ).map(([provider, model]) => [
+          `${provider} ${model}`,
+          coachTextUsesLowEffort(provider, model),
+        ]),
       ),
     ).toEqual({
-      "openai gpt-6-astra": { lowEffort: true, maxOutputTokens: 600 },
-      "openai gpt-5.2": { lowEffort: true, maxOutputTokens: 600 },
-      "openai o3-synthetic": { lowEffort: true, maxOutputTokens: 600 },
-      "openai gpt-6.2-sol": { lowEffort: false, maxOutputTokens: 2_000 },
-      "openai gpt-5-chat-latest": { lowEffort: false, maxOutputTokens: 2_000 },
-      "codex-agent gpt-6.2-sol": { lowEffort: true, maxOutputTokens: 600 },
-      "anthropic claude-synthetic": { lowEffort: false, maxOutputTokens: 600 },
-      "openai-codex gpt-5.4": { lowEffort: false, maxOutputTokens: 2_000 },
-      "claude-cli sonnet": { lowEffort: false, maxOutputTokens: 2_000 },
-      "openrouter deepseek/deepseek-v4.1-flash-1017": { lowEffort: false, maxOutputTokens: 2_000 },
-      "google gemini-synthetic": { lowEffort: false, maxOutputTokens: 2_000 },
-      "deepseek deepseek-synthetic": { lowEffort: false, maxOutputTokens: 2_000 },
-      "qwen qwen-synthetic": { lowEffort: false, maxOutputTokens: 2_000 },
-      "minimax minimax-synthetic": { lowEffort: false, maxOutputTokens: 2_000 },
-      "kimi kimi-synthetic": { lowEffort: false, maxOutputTokens: 2_000 },
-      "zai glm-synthetic": { lowEffort: false, maxOutputTokens: 2_000 },
+      "openai gpt-6-astra": true,
+      "openai gpt-5.2": true,
+      "openai o3-synthetic": true,
+      "openai gpt-6.2-sol": false,
+      "openai gpt-5-chat-latest": false,
+      "codex-agent gpt-6.2-sol": true,
+      "anthropic claude-synthetic": false,
+      "openai-codex gpt-5.4": false,
+      "claude-cli sonnet": false,
+      "openrouter deepseek/deepseek-v4.1-flash-1017": false,
+      "google gemini-synthetic": false,
+      "deepseek deepseek-synthetic": false,
+      "qwen qwen-synthetic": false,
+      "minimax minimax-synthetic": false,
+      "kimi kimi-synthetic": false,
+      "zai glm-synthetic": false,
     });
   });
 });

@@ -2,7 +2,7 @@ import type { WorkoutPreparationSession } from "./workout-preparation.js";
 import { resolveTurnReply } from "./workout-reply.js";
 import { transcriptWriteFailureReason } from "./turn-write-outcomes.js";
 import { recoverStepExhaustedText } from "./step-limit-recovery.js";
-import { stepCountIs, type ModelMessage, type Tool, type ToolSet } from "ai";
+import type { ModelMessage, Tool, ToolSet } from "ai";
 import { retryWithBackoff } from "@enduragent/kernel/concurrency";
 import type { ResolvedCs } from "@enduragent/kernel/reference/cs-resolution";
 import type { LanguageResolution } from "@enduragent/i18n";
@@ -528,7 +528,7 @@ export class CoachAgent {
         };
         emitEvent({ type: "turn-start", turnId, chatId });
         let compactions = 0;
-        const turnBudget = createTurnBudget(this.ports.now);
+        const turnBudget = createTurnBudget(this.ports.now, this.ports.toolCallLimit);
         ctx.reply.limits = { signal: abortController.signal, budget: turnBudget };
         let flushHandled = conversation !== undefined;
         let { messages: history, lastMessageTime } = await this.chatStore.load(chatId);
@@ -821,8 +821,7 @@ export class CoachAgent {
                 system: systemPrompt,
                 messages: providerMessages,
                 tools: turnTools,
-                stopWhen: stepCountIs(10),
-                maxSteps: 10,
+                ...turnBudget.toolLoop,
                 caller: "chat",
                 turnId,
                 context: ctx,

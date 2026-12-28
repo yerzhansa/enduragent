@@ -906,6 +906,15 @@ describe("local coach composition", () => {
     await lifecycle.close();
   });
 
+  it("gives the desktop coach no tool-call limit", async () => {
+    const home = await freshHome();
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+
+    expect(engineInput.ports.toolCallLimit).toBe("none");
+
+    await lifecycle.close();
+  });
+
   it("gives the desktop coach the one-FTP rules instead of the shared FTP memory save", async () => {
     const home = await freshHome();
     const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
@@ -1132,6 +1141,7 @@ describe("local coach composition", () => {
       "readReferenceState",
       "secrets",
       "stateReader",
+      "toolCallLimit",
       "toolConfirmations",
       "transcriptWriter",
       "usage",

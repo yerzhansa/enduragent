@@ -16,10 +16,10 @@ import { sendsCacheBreakpoints } from "./cache-breakpoints.js";
 import { ephemeral, markNewestMessage } from "./cache-markers.js";
 import { priceResolvedModelUsage, resolvedModelCacheReadSavingsUsd } from "./usage-cost.js";
 import {
-  callerMaxOutputTokens,
   callerProviderOptions,
   codexAgentEffort,
   keylessBridgeCaller,
+  modelMaxOutputTokens,
 } from "./caller-options.js";
 
 import type {
@@ -315,7 +315,7 @@ export class LLM {
       tools: opts.tools,
       stopWhen: opts.stopWhen,
       ...(prepareStep === undefined ? {} : { prepareStep }),
-      maxOutputTokens: callerMaxOutputTokens(provider, model, opts.caller, opts.maxOutputTokens),
+      maxOutputTokens: modelMaxOutputTokens(provider, model, opts.maxOutputTokens),
       maxRetries: 0,
       abortSignal: opts.signal,
       experimental_context: opts.context,
