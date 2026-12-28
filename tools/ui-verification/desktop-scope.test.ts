@@ -119,7 +119,6 @@ describe("native desktop CI scope", () => {
     ".github/dependabot.yml",
     ".github/pull_request_template.md",
     ".github/workflows/merge-train.yml",
-    ".github/workflows/publish-image.yml",
     ".github/workflows/version-pr.yml",
     ".changeset/example.md",
     ".agents/skills/verify-update-download/SKILL.md",

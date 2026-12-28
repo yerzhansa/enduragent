@@ -105,7 +105,6 @@ afterEach(() => {
 function passingChecks(): PrDetailFixture["statusCheckRollup"] {
   return [
     { name: "test", status: "COMPLETED", conclusion: "SUCCESS" },
-    { name: "smoke", status: "COMPLETED", conclusion: "SUCCESS" },
     { name: "secrets-macos", status: "COMPLETED", conclusion: "SUCCESS" },
     { name: "desktop-packaged-self-test", status: "COMPLETED", conclusion: "SUCCESS" },
   ];
