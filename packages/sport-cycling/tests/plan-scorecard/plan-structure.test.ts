@@ -175,6 +175,7 @@ describe("the kind of a week", () => {
     ["a rest inside the new load is found", [100, 60, 60, 60, 40, 60], "llllrl"],
     ["a rest that opens the new load is found", [100, 40, 65, 65, 65, 65], "lrllll"],
     ["the load may drop twice", [200, 90, 90, 90, 90, 60, 60, 60, 60], "lllllllll"],
+    ["the load may drop twice at once", [200, 60, 60, 60, 60, 90], "llllll"],
     ["empty weeks do not end the run", [100, 60, 60, 0, 60, 60], "lllell"],
     ["empty weeks do not count in it", [100, 60, 60, 0, 60, 100], "lrrerl"],
   ])("follows a load that stays lower: %s", (_name, minutes, kinds) => {
@@ -356,6 +357,11 @@ describe("a new phase", () => {
     ],
     ["easy weeks, then intervals", [easy, easy, intervals], [[1, 2], [3]]],
     [
+      "a test, an easier week, then intervals",
+      [{ rides: [easyRide(TUESDAY, 90), test] }, easy, { rides: [work(90, 30)] }],
+      [[1, 2, 3]],
+    ],
+    [
       "a test, intervals, then a new kind",
       [{ rides: [test] }, intervals, { rides: [work(110)] }],
       [[1, 2], [3]],
@@ -386,6 +392,10 @@ describe("a new phase", () => {
     };
     expect(phasesWithUnknownWeek(1, [easy, intervals])).toEqual([[1, 2]]);
     expect(phasesWithUnknownWeek(2, [easy, easy, intervals])).toEqual([[1, 2, 3]]);
+    const longWeek = { rides: [easyRide(TUESDAY, 120)] };
+    expect(phasesWithUnknownWeek(2, [longWeek, easy, { rides: [work(90, 30)] }])).toEqual([
+      [1, 2, 3],
+    ]);
   });
 });
 

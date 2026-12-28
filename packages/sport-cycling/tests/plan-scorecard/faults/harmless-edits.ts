@@ -104,10 +104,19 @@ const roundedDown = ({ plan, athlete }: WrittenPlan): WrittenPlan => ({
   athlete,
 });
 
+export const inOtherOrder = ({ plan, athlete }: WrittenPlan): WrittenPlan => ({
+  plan: {
+    ...plan,
+    weeks: plan.weeks.map((week) => ({ ...week, sessions: [...week.sessions].reverse() })),
+  },
+  athlete,
+});
+
 export const HARMLESS_EDITS: readonly HarmlessEdit[] = [
   { name: "rename every session", apply: renamed },
   { name: "move the start and the event 4 weeks later", apply: movedLater },
   { name: "change the threshold power", apply: withOtherFtp },
   { name: "swap two equal easy days", apply: withEqualDaysSwapped },
   { name: "round easy rides down to 5 minutes", apply: roundedDown },
+  { name: "turn around the order of the rides in each week", apply: inOtherOrder },
 ];

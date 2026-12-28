@@ -49,7 +49,7 @@ function sameWork(first: Weeks, last: Weeks, { quality }: Thresholds): Violation
   const [early, late] = [mixOf(first), mixOf(last)];
   const moved = percentMoved(early, late);
   const textOf = (weeks: Weeks, mix: Mix) =>
-    `${weekList(weeks.map(({ week }) => week.number))} (${mix.size === 0 ? "none" : [...mix.keys()].join(" and ")})`;
+    `${weekList(weeks.map(({ week }) => week.number))} (${mix.size === 0 ? "none" : [...mix.keys()].sort().join(" and ")})`;
   const between = `between ${textOf(first, early)} and ${textOf(last, late)}`;
   const { source } = phaseMixShiftFrom;
   if (!reaches(moved, phaseMixShiftFrom.value))

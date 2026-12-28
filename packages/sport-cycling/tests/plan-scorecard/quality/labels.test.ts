@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { inWeeks, planned } from "../faults/fault.js";
+import { PROVING_PLAN } from "../faults/proving-plan.js";
+import { resultOf } from "./run-check.js";
+
+const called = (
+  phase: string,
+  weeks: readonly number[],
+  plan = planned(inWeeks([], (week) => week)).plan,
+) => inWeeks(weeks, (week) => ({ ...week, claimedPhase: phase }), plan);
+
+describe("a label without a rule", () => {
+  it("is named", () => {
+    expect(resultOf("labels-match-content", planned(called("race-prep", [9, 10])))).toBe(
+      'missing: what a week of the phase "race-prep" holds',
+    );
+  });
+
+  it("is named next to another one", () => {
+    const plan = called("base-building", [1, 2], called("race-prep", [9]));
+    expect(resultOf("labels-match-content", planned(plan))).toBe(
+      'missing: what a week of the phase "base-building" holds, and what a week of the phase "race-prep" holds',
+    );
+  });
+
+  it("does not hide a wrong label that has one", () => {
+    const wrong = inWeeks([6], (week) => ({ ...week, claimedEasier: true }));
+    expect(resultOf("labels-match-content", planned(called("race-prep", [9, 10], wrong)))).toBe(
+      "fail 6",
+    );
+  });
+});

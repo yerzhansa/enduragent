@@ -50,7 +50,7 @@ function findingsAbout(
     answer,
     violation: {
       place: weekPlace(week.week),
-      problem: `the first week's ${name} are too ${size} a share of the athlete's recent weekly ${name}`,
+      problem: `the ${name} of the first week${week === first ? "" : " with rides"} are too ${size} a share of the athlete's recent weekly ${name}`,
       ...shownOutside((totalOf(week) * 100) / recent, {
         atLeast: firstWeekFrom.value,
         atMost: firstWeekUpTo.value,

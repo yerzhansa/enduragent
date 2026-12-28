@@ -54,7 +54,7 @@ function lightWeek(
 }
 
 function phaseWithout(facts: WeekFacts, phase: string, thresholds: Thresholds): Violation {
-  const found = [...new Set(facts.keySessions.map(({ type }) => type))];
+  const found = [...new Set(facts.keySessions.map(({ type }) => type))].sort();
   const holds = found.length === 0 ? "no key session" : `only ${found.join(" and ")} work`;
   return {
     place: weekPlace(facts.week),

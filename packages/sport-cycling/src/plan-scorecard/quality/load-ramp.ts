@@ -22,7 +22,7 @@ export const loadRamp: PlanCheck = {
     const compared = weeks.flatMap((week, index) => {
       if (week.kind !== "loading" || index === firstRidden) return [];
       const before = weeks.slice(Math.max(0, index - loadRampLooksBack.value), index);
-      const heaviest = before.reduce((most, each) => (each.load > most.load ? each : most));
+      const heaviest = before.reduce((most, each) => (exceeds(each.load, most.load) ? each : most));
       const answers = before.map((each) => growsAbove(each.rideLoads, week.rideLoads, value));
       const jumps = answers.every((answer) => answer === "yes");
       return [{ week, heaviest, jumps, isUnclear: !jumps && !answers.includes("no") }];
