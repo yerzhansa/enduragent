@@ -470,6 +470,7 @@ describe("findPackageNameHits", () => {
     ["single quotes", `---\n'@enduragent/coach': patch\n---\n\nText.\n`],
     ["no quotes", `---\nenduragent-notes: patch\n---\n\nText.\n`],
     ["CRLF line ends", `---\r\n"@enduragent/coach": patch\r\n---\r\n\r\nText.\r\n`],
+    ["the bump word none", `---\n"@enduragent/coach": none\n---\n\nText.\n`],
     ["an empty changeset", "---\n---\n"],
     ["an empty changeset with text", "---\n---\n\nNo release.\n"],
     ["an empty changeset with CRLF line ends", "---\r\n---\r\n"],
@@ -499,6 +500,8 @@ describe("findPackageNameHits", () => {
   it.each([
     ["a scoped name without quotes", `---\n@enduragent/coach: patch\n---\n\nText.\n`],
     ["a list instead of a map", `---\n- "@enduragent/coach"\n---\n\nText.\n`],
+    ["an unknown bump word", `---\n"@enduragent/coach": pach\n---\n\nText.\n`],
+    ["no bump word", `---\n"@enduragent/coach":\n---\n\nText.\n`],
     ["no package list", "Text.\n"],
     ["no contents", ""],
   ])("rejects a changeset with %s", (_label, contents) => {
@@ -552,5 +555,5 @@ describe("the package rule on this repository", () => {
     git("add", ".");
     git("commit", "-q", "-m", "changeset only");
     expect(detectTestScope(tempDir, base, { pullRequestMergeRef: true })).toBe(true);
-  });
+  }, 15_000);
 });

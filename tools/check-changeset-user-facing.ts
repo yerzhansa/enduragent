@@ -35,7 +35,8 @@ const CHANGESETS_FRONTMATTER_RE = /\s*---([^]*?)\n\s*---\s*(?:\n|$)/;
 const WORKSPACE_FILE = "pnpm-workspace.yaml";
 const workspaceSchema = z.object({ packages: z.array(z.string()).min(1) });
 const manifestSchema = z.object({ name: z.string().min(1) });
-const packageListSchema = z.record(z.string(), z.unknown()).nullable();
+const BUMPS = ["major", "minor", "patch", "none"] as const;
+const packageListSchema = z.record(z.string(), z.enum(BUMPS)).nullable();
 
 function basenameOf(file: string): string {
   const i = Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\"));
@@ -197,7 +198,9 @@ function findPackageNameHitsInFile(
     return unreadable(String(error).split("\n")[0].replace(/:$/, ""));
   }
   const releases = packageListSchema.safeParse(parsed);
-  if (!releases.success) return unreadable("expected one `package: bump` pair on each line");
+  if (!releases.success) {
+    return unreadable(`each line needs a package and one of these bumps: ${BUMPS.join(", ")}`);
+  }
   return Object.keys(releases.data ?? {})
     .filter((packageName) => !workspacePackages.has(packageName))
     .map((packageName) => ({ file, reason: "unknown-package", packageName }));
