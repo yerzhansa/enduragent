@@ -16,6 +16,8 @@ const FIRST_TODAY = dayNumber("1996-01-01");
 const LAST_TODAY = dayNumber("2004-12-31");
 const LONGEST_HORIZON_DAYS = 215;
 const LATEST_START_DAYS = 28;
+const SAMPLE_SIZE = 2000;
+const SEED_STEP = 1_000_003;
 const FOCUSES: readonly CreationFocus[] = ["raise-ftp", "endurance", "climbing", "general"];
 const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -204,5 +206,10 @@ const randomAthletes: fc.Arbitrary<CreationBuildInput> = fc
   .chain((day) => athletesOn(civilDate(day)));
 
 export function sampleAthletes(seed: number, count: number): CreationBuildInput[] {
-  return fc.sample(randomAthletes, { seed, numRuns: count });
+  return Array.from({ length: Math.ceil(count / SAMPLE_SIZE) }, (_, index) =>
+    fc.sample(randomAthletes, {
+      seed: (seed + index * SEED_STEP) | 0,
+      numRuns: Math.min(SAMPLE_SIZE, count - index * SAMPLE_SIZE),
+    }),
+  ).flat();
 }

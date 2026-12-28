@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CreationBuildInput } from "../../../src/creation-build-input.js";
-import type { UnexplainedFailure } from "./athlete-run.js";
+import type { Failure } from "./athlete-run.js";
 
 export const SAVED_ATHLETES_FOLDER = fileURLToPath(new URL("saved", import.meta.url));
 
@@ -17,10 +17,10 @@ export function savedAthletes(
 }
 
 export function saveAthletes(
-  failures: readonly UnexplainedFailure[],
+  failures: readonly Pick<Failure, "checkId" | "input">[],
   folder = SAVED_ATHLETES_FOLDER,
 ): string[] {
-  const firstByInput = new Map<string, UnexplainedFailure>();
+  const firstByInput = new Map<string, (typeof failures)[number]>();
   for (const failure of failures) {
     const text = JSON.stringify(failure.input);
     const key = createHash("sha256").update(text).digest("hex").slice(0, 12);

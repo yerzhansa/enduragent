@@ -2,17 +2,16 @@ import type { CreationBuildInput } from "../../../src/creation-build-input.js";
 import { buildCreationDraft } from "../../../src/creation-draft-builder.js";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import { athleteCardOf, planOf } from "../../../src/plan-scorecard/from-creation-draft.js";
-import { violationText } from "../../../src/plan-scorecard/outcome.js";
 import type { CheckResult, Violation } from "../../../src/plan-scorecard/result.js";
 import { scorePlan, type ScoredCheck } from "../../../src/plan-scorecard/scorecard.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import type { FailedPlan } from "./easier-week-causes.js";
-import { PROMISE_FINDINGS, type PromiseFinding } from "./promise-findings.js";
+import { PROMISE_FINDINGS } from "./promise-findings.js";
 
 export interface BrokenPromise {
   readonly checkId: string;
   readonly violation: Violation;
-  readonly finding: PromiseFinding | null;
+  readonly finding: string | null;
 }
 
 export type AthleteOutcome =
@@ -23,9 +22,7 @@ export type AthleteOutcome =
       readonly broken: readonly BrokenPromise[];
     };
 
-export interface UnexplainedFailure {
-  readonly checkId: string;
-  readonly text: string;
+export interface Failure extends BrokenPromise {
   readonly input: CreationBuildInput;
 }
 
@@ -33,16 +30,14 @@ export interface RunSummary {
   readonly athletes: number;
   readonly withoutPlan: number;
   readonly results: ReadonlyMap<string, ReadonlyMap<CheckResult["result"], number>>;
-  readonly plansPerFinding: ReadonlyMap<string, number>;
-  readonly unexplained: readonly UnexplainedFailure[];
+  readonly failures: readonly Failure[];
 }
 
-function findingFor(checkId: string, violation: Violation, failed: FailedPlan) {
-  return (
-    PROMISE_FINDINGS.find(
-      (finding) => finding.checkId === checkId && finding.explains(violation, failed),
-    ) ?? null
+function findingFor(checkId: string, violation: Violation, failed: FailedPlan): string | null {
+  const found = PROMISE_FINDINGS.find(
+    (finding) => finding.checkId === checkId && finding.explains(violation, failed),
   );
+  return found?.id ?? null;
 }
 
 export function brokenPromises(
@@ -78,8 +73,7 @@ function countOne<Key>(counts: Map<Key, number>, key: Key): void {
 
 export function runOn(inputs: readonly CreationBuildInput[]): RunSummary {
   const results = new Map<string, Map<CheckResult["result"], number>>();
-  const plansPerFinding = new Map<string, number>();
-  const unexplained: UnexplainedFailure[] = [];
+  const failures: Failure[] = [];
   let withoutPlan = 0;
   for (const input of inputs) {
     const outcome = outcomeFor(input);
@@ -92,10 +86,18 @@ export function runOn(inputs: readonly CreationBuildInput[]): RunSummary {
       countOne(counts, result.result);
       results.set(check.id, counts);
     }
-    const findings = outcome.broken.flatMap(({ finding }) => (finding === null ? [] : finding.id));
-    for (const id of new Set(findings)) countOne(plansPerFinding, id);
-    for (const { checkId, violation, finding } of outcome.broken)
-      if (finding === null) unexplained.push({ checkId, text: violationText(violation), input });
+    failures.push(...outcome.broken.map((broken) => ({ ...broken, input })));
   }
-  return { athletes: inputs.length, withoutPlan, results, plansPerFinding, unexplained };
+  return { athletes: inputs.length, withoutPlan, results, failures };
+}
+
+export function withoutFinding(failures: readonly Failure[]): Failure[] {
+  return failures.filter(({ finding }) => finding === null);
+}
+
+export function plansPerFinding(failures: readonly Failure[]): ReadonlyMap<string, number> {
+  const inputs = new Map<string, Set<CreationBuildInput>>();
+  for (const { finding, input } of failures)
+    if (finding !== null) inputs.set(finding, (inputs.get(finding) ?? new Set()).add(input));
+  return new Map([...inputs].map(([finding, plans]) => [finding, plans.size]));
 }

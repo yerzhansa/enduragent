@@ -79,8 +79,11 @@ function placeText({ week, session }: PlanPlace): string {
   return `Week ${week}, ${session.name} ${session.date === null ? "on any day" : `on ${session.date}`}`;
 }
 
+export function measuredText({ measured, expected, unit }: Violation): string {
+  return `measured ${plural(measured, unit)}, expected ${rangeText(expected, unit)}`;
+}
+
 export function violationText(violation: Violation): string {
-  const { place, problem, measured, expected, unit, source } = violation;
-  const found = `measured ${plural(measured, unit)}, expected ${rangeText(expected, unit)}`;
-  return `${placeText(place)}: ${problem}; ${found} (${sourceText(source)}).`;
+  const { place, problem, source } = violation;
+  return `${placeText(place)}: ${problem}; ${measuredText(violation)} (${sourceText(source)}).`;
 }

@@ -11,37 +11,60 @@ import {
 import type { CreationBuildInput } from "../../src/creation-build-input.js";
 import { daysFrom } from "../../src/plan-scorecard/civil-date.js";
 import { PROMISE_CHECKS } from "../../src/plan-scorecard/promises/index.js";
-import { outcomeFor, runOn, type RunSummary } from "./athletes/athlete-run.js";
+import {
+  outcomeFor,
+  plansPerFinding,
+  runOn,
+  withoutFinding,
+  type Failure,
+  type RunSummary,
+} from "./athletes/athlete-run.js";
+import { findingsTooOften, mostPlansIn, SHARE_RUN } from "./athletes/finding-rates.js";
+import {
+  differences,
+  linesOf,
+  listedFailures,
+  MERGE_LIST_COMMAND,
+  mergeSet,
+  type MergeSet,
+} from "./athletes/merge-list.js";
 import { NAMED_ATHLETES } from "./athletes/named-athletes.js";
 import { PROMISE_FINDINGS } from "./athletes/promise-findings.js";
 import { sampleAthletes } from "./athletes/random-athletes.js";
 import { saveAthletes, savedAthletes } from "./athletes/saved-athletes.js";
 import { everyPromiseKept, sealedRun, seedFrom } from "./athletes/sealed-run.js";
 
-const MERGE_SEED = 20261228;
-const MERGE_ATHLETES = 2000;
 const TIME_LIMIT_MS = 30_000;
 
+const [FINDING] = PROMISE_FINDINGS;
+const FAILURE: Failure = {
+  checkId: FINDING.checkId,
+  finding: FINDING.id,
+  input: FINDING.example,
+  violation: {
+    place: { week: 3 },
+    problem: "a made-up problem",
+    measured: 2,
+    expected: { atMost: 1 },
+    unit: "days",
+    source: { kind: "athlete-answer", answer: "a made-up answer" },
+  },
+};
+
+let merged: MergeSet = new Map();
 let athletes: readonly CreationBuildInput[] = [];
 let summary: RunSummary;
 
 beforeAll(() => {
-  athletes = sampleAthletes(MERGE_SEED, MERGE_ATHLETES);
+  merged = mergeSet();
+  athletes = [...merged.keys()];
   summary = runOn(athletes);
 }, TIME_LIMIT_MS);
 
-function unexplained(input: CreationBuildInput) {
-  const outcome = outcomeFor(input);
-  if (outcome.kind === "no-plan") throw new Error("The builder gave no plan.");
-  return outcome.broken.filter(({ finding }) => finding === null);
-}
-
 describe("the random athletes", () => {
   it.each<[string, () => readonly CreationBuildInput[]]>([
-    ["random athletes", () => athletes],
+    ["the merge set", () => athletes],
     ["named athletes", () => NAMED_ATHLETES.map(({ input }) => input)],
-    ["examples of findings", () => PROMISE_FINDINGS.map(({ example }) => example)],
-    ["saved athletes", () => savedAthletes().map(({ input }) => input)],
   ])("give only answers the app accepts: %s", (_name, inputsOf) => {
     const inputs = inputsOf();
     expect(inputs.length).toBeGreaterThan(0);
@@ -98,9 +121,14 @@ describe("the random athletes", () => {
 });
 
 describe("today's planner against the promises", () => {
-  it("breaks no promise beyond the known findings", () => {
-    expect(summary.unexplained.map(({ text }) => text)).toEqual([]);
-    expect(summary.withoutPlan).toBeLessThan(MERGE_ATHLETES * 0.01);
+  it("breaks exactly the promises on the list, by the same numbers", () => {
+    const changes = differences(linesOf(summary.failures, merged), listedFailures());
+    const help = `If each change is meant, run ${MERGE_LIST_COMMAND} and explain it in the pull request`;
+    expect(changes, help).toEqual([]);
+  });
+
+  it("gives every athlete a plan, or almost", () => {
+    expect(summary.withoutPlan).toBeLessThan(summary.athletes * 0.01);
   });
 
   it.each(PROMISE_CHECKS.map(({ id }) => id))("really checks %s on many athletes", (id) => {
@@ -112,24 +140,17 @@ describe("today's planner against the promises", () => {
     ["days-without-hard", 0],
     ["flexible-rides-fit", 0],
     ["usable-days", 0],
-    ["hard-day-spacing", 768],
+    ["hard-day-spacing", 769],
   ])("leaves %s undecided for no more athletes than today", (id, undecided) => {
     expect(summary.results.get(id)?.get("not-measurable") ?? 0).toBeLessThanOrEqual(undecided);
   });
-
-  it.each(PROMISE_FINDINGS.map((finding) => [finding.id, finding] as const))(
-    "%s touches no more plans than when it was found",
-    (id, { atMostPlans }) => {
-      expect(summary.plansPerFinding.get(id) ?? 0).toBeLessThanOrEqual(atMostPlans);
-    },
-  );
 
   it.each(PROMISE_FINDINGS.map((finding) => [finding.id, finding] as const))(
     "%s is still true",
     (id, { example }) => {
       const outcome = outcomeFor(example);
       const found = outcome.kind === "scored" ? outcome.broken : [];
-      expect([...new Set(found.map(({ finding }) => finding?.id))]).toEqual([id]);
+      expect([...new Set(found.map(({ finding }) => finding))]).toEqual([id]);
     },
   );
 });
@@ -143,16 +164,74 @@ describe("the named athletes", () => {
   );
 });
 
-describe("the saved athletes", () => {
-  it("break no promise beyond the known findings", () => {
-    for (const { file, input } of savedAthletes()) expect(unexplained(input), file).toEqual([]);
+describe("the list of known failures", () => {
+  const line = "random 7 | weekly-hours | week 3 | measured 2 days, expected at most 1 day | cause";
+
+  it("names each failure once, with its finding", () => {
+    const names = listedFailures().map((each) => each.split(" | ").slice(0, 3).join(" | "));
+    expect(new Set(names).size).toBe(names.length);
+    expect(listedFailures().filter((each) => each.endsWith("NO FINDING"))).toEqual([]);
   });
 
+  it("tells a new failure, a changed value and a failure that is gone apart", () => {
+    const worse = line.replace("measured 2", "measured 3");
+    const elsewhere = line.replace("week 3", "week 4");
+    expect(differences([line], [line])).toEqual([]);
+    expect(differences([worse], [line])).toEqual([`CHANGED ${worse}\n  listed as ${line}`]);
+    expect(differences([line, elsewhere], [line])).toEqual([`NEW ${elsewhere}`]);
+    expect(differences([], [line])).toEqual([`GONE ${line}`]);
+  });
+
+  it("shows a failure that no finding explains", () => {
+    const unexplained = { ...FAILURE, finding: null };
+    expect(linesOf([FAILURE, unexplained], new Map([[FAILURE.input, "random 7"]]))).toEqual([
+      `random 7 | ${FINDING.checkId} | week 3 | measured 2 days, expected at most 1 day | ${FINDING.id}`,
+      `random 7 | ${FINDING.checkId} | week 3 | measured 2 days, expected at most 1 day | NO FINDING`,
+    ]);
+    expect(withoutFinding([FAILURE, unexplained])).toEqual([unexplained]);
+  });
+});
+
+describe("how often a finding may appear", () => {
+  it("is close to its share, with room for chance", () => {
+    expect([2_000, 8_000].map((count) => mostPlansIn(count, 3_000))).toEqual([60, 177]);
+    expect(mostPlansIn(SHARE_RUN.athletes, 3_000)).toBe(3_380);
+    expect([2_000, 8_000].map((count) => mostPlansIn(count, 0))).toEqual([2, 4]);
+  });
+
+  it("is kept by today's planner, and one plan more is too often", () => {
+    const { id, plansInShareRun } = FINDING;
+    const found = plansPerFinding(summary.failures);
+    const atMost = mostPlansIn(summary.athletes, plansInShareRun);
+    expect(findingsTooOften(found, summary.athletes)).toEqual([]);
+    expect(findingsTooOften(new Map([[id, atMost]]), summary.athletes)).toEqual([]);
+    expect(findingsTooOften(new Map([[id, atMost + 1]]), summary.athletes)).toEqual([
+      { finding: id, plans: atMost + 1, atMost },
+    ]);
+  });
+
+  it("counts a plan once, however many of its weeks fail", () => {
+    const elsewhere = { ...FAILURE, input: { ...FAILURE.input } };
+    const counted = plansPerFinding([FAILURE, FAILURE, elsewhere, { ...FAILURE, finding: null }]);
+    expect([...counted]).toEqual([[FINDING.id, 2]]);
+  });
+});
+
+describe("the random sample", () => {
+  it("has the same mix in a long run as in a short one", () => {
+    const long = sampleAthletes(7, 2_003);
+    expect(long).toHaveLength(2_003);
+    expect(long.slice(0, 3)).toEqual(sampleAthletes(7, 3));
+    expect(long.slice(2_000)).toEqual(sampleAthletes(7 + 1_000_003, 3));
+  });
+});
+
+describe("the saved athletes", () => {
   it("come back as they were saved, once each", () => {
     const folder = mkdtempSync(join(tmpdir(), "saved-athletes-"));
     onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
     const [input] = athletes;
-    const failure = (checkId: string) => ({ checkId, text: "", input });
+    const failure = (checkId: string) => ({ checkId, input });
     const files = saveAthletes([failure("weekly-hours"), failure("longest-ride")], folder);
     expect(files).toEqual([expect.stringMatching(/weekly-hours-[0-9a-f]{12}\.json$/u)]);
     expect(savedAthletes(folder).map((saved) => saved.input)).toEqual([input]);
@@ -191,13 +270,20 @@ describe("the sealed athletes", () => {
     const run = sealedRun(secret, 20, (inputs) => ({
       ...runOn([]),
       athletes: inputs.length,
-      unexplained: inputs.map((input) => ({ checkId: "weekly-hours", text: "secret", input })),
+      failures: inputs.flatMap((input) => [
+        { ...FAILURE, input },
+        { ...FAILURE, input, checkId: "weekly-hours", finding: null },
+      ]),
     }));
     expect(run).toEqual({
       kind: "done",
       athletes: 20,
       withoutPlan: 0,
       brokenPromisesByCheck: { "weekly-hours": 20 },
+      plansPerFinding: { [FINDING.id]: 20 },
+      tooOften: [
+        { finding: FINDING.id, plans: 20, atMost: mostPlansIn(20, FINDING.plansInShareRun) },
+      ],
     });
     const crash = sealedRun(secret, 20, () => {
       throw new Error(`failed on seed ${secret}`);
@@ -208,13 +294,16 @@ describe("the sealed athletes", () => {
 
   it("pass only when they were really checked and broke nothing", () => {
     const checked = sealedRun("first made-up seed", 50);
-    expect(checked).toEqual({
+    expect(checked).toMatchObject({
       kind: "done",
       athletes: 50,
       withoutPlan: 0,
       brokenPromisesByCheck: {},
+      tooOften: [],
     });
     expect(everyPromiseKept(checked)).toBe(true);
+    const tooOften = [{ finding: "a finding", plans: 9, atMost: 8 }];
+    expect(checked.kind === "done" && everyPromiseKept({ ...checked, tooOften })).toBe(false);
     expect(everyPromiseKept(sealedRun(undefined))).toBe(false);
     expect(everyPromiseKept(sealedRun("first made-up seed", 0))).toBe(false);
   });

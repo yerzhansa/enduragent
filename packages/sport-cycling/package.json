@@ -21,6 +21,7 @@
     "build": "npm run codegen && tsup",
     "check": "tsc --noEmit",
     "test": "vitest run",
+    "plan-scorecard:merge-list": "tsx tests/plan-scorecard/athletes/merge-list-command.ts",
     "plan-scorecard:random": "tsx tests/plan-scorecard/athletes/random-athletes-command.ts",
     "codegen": "node --import tsx ../../tools/generate-sport-skills.ts"
   },
