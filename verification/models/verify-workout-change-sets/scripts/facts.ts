@@ -86,7 +86,6 @@ export const SERVICE = "packages/core/src/workout-change-sets/service.ts";
 export const EXECUTE = "packages/core/src/workout-change-sets/execute.ts";
 export const WORKOUT_APPROVAL = "packages/core/src/channels/workout-approval.ts";
 export const TELEGRAM = "packages/core/src/channels/telegram.ts";
-export const RUN_BINARY = "packages/core/src/run-binary.ts";
 export const CONFIRMATION_GATE = "packages/core/src/agent/confirmation-gate.ts";
 export const COACH_AGENT = "packages/engine/src/agent/coach-agent.ts";
 
@@ -97,7 +96,6 @@ const RESET_SESSION_SIG =
 const WC_CALLBACK_ANCHOR =
   'bot.on("callback_query:data", async (ctx, next) => {\n    if (!ctx.callbackQuery.data.startsWith("wc:"))';
 const CG_CALLBACK_ANCHOR = 'bot.on("callback_query:data", async (ctx) => {';
-const RL_LINE_ANCHOR = 'rl.on(\n      "line",';
 
 export const MODELS: readonly ModelSpec[] = [
   {
@@ -790,25 +788,6 @@ export const COVERED: readonly Covered[] = [
     kind: "call",
     needle: CG_CALLBACK_ANCHOR,
     models: "channel-approval (SessionResetClearsPendingApprovals)",
-  },
-  {
-    file: RUN_BINARY,
-    kind: "block",
-    needle: "export async function _promptProposalConfirm(",
-    models: "channel-approval (SessionResetClearsPendingApprovals)",
-  },
-  {
-    file: RUN_BINARY,
-    kind: "statement",
-    needle: "const terminalWorkoutApproval =",
-    models: "channel-approval (TerminalApprovalNeverHijacksReply)",
-  },
-  {
-    file: RUN_BINARY,
-    kind: "call",
-    needle: RL_LINE_ANCHOR,
-    models:
-      "channel-approval (BlockedStateDoesNotTrapOrSpamChat, TerminalApprovalNeverHijacksReply)",
   },
   {
     file: CONFIRMATION_GATE,

@@ -1,17 +1,15 @@
 // Source facts, model specifications, rules, witnesses, and covered code anchors
 // for Telegram access control, allowlist resolution, two-phase access fence,
-// PID lockfile, operator capture, and setup.ts secret commit/cleanup.
+// and PID lockfile.
 //
 // Every flag is extracted from live TypeScript code (with comments stripped),
 // never from prose or comments.
 
-export type ModelName = "allowlist-store" | "operator-capture";
+export type ModelName = "allowlist-store";
 
 export type AllowlistStoreFlag =
   | "LockEnoentTriggersUnlink"
   | "LockStaleUnlinkChecksOwner"
-  | "CliAllowlistUsesConfigDataDir"
-  | "SetupCaptureUsesConfigDataDir"
   | "FenceMarksUncertainAfterWrite"
   | "ExternalRecoveryClearsInMemoryFence"
   | "RecoveryToleratesCorruptAndFenced"
@@ -22,13 +20,7 @@ export type AllowlistStoreFlag =
   | "AuthMiddlewareCatchesAndFailsClosed"
   | "AccessFenceReturnsBeforeEnv";
 
-export type OperatorCaptureFlag =
-  | "CaptureAwaitsBotStopCleanly"
-  | "CapturePrintsCodeAfterDropPending"
-  | "SetupClearsCreatedAfterCommit"
-  | "SetupCleansUpOnDeclineOverwrite";
-
-export type FlagName = AllowlistStoreFlag | OperatorCaptureFlag;
+export type FlagName = AllowlistStoreFlag;
 
 export type FlagMap = Record<string, boolean>;
 
@@ -84,23 +76,7 @@ export interface ModelSpec {
 export const ALLOWED_SENDERS = "packages/core/src/channels/allowed-senders.ts";
 export const ALLOWED_SENDERS_FILES = "packages/core/src/channels/allowed-senders-files.ts";
 export const TELEGRAM_ACCESS = "packages/core/src/channels/telegram-access.ts";
-export const OPERATOR_CAPTURE = "packages/core/src/channels/operator-capture.ts";
-export const RUN_BINARY = "packages/core/src/run-binary.ts";
-export const SETUP = "packages/core/src/setup.ts";
-export const CONFIG = "packages/core/src/config.ts";
 export const TELEGRAM = "packages/core/src/channels/telegram.ts";
-
-// The CLI and setup resolve their allowlist directory the way loadConfig resolves the
-// running bot's dataDir: data_dir from config.yaml when set, else CONFIG_DIR.
-function configuredDataDirMatchesRuntime(s: Source): boolean {
-  const helper = s.code(s.block(CONFIG, "export function configuredDataDir("));
-  const loadConfig = s.code(s.block(CONFIG, "export function loadConfigFromYaml("));
-  return (
-    /\btypeof\s+yaml\.data_dir\s*===\s*"string"\s*\?\s*yaml\.data_dir\s*:\s*CONFIG_DIR\b/.test(
-      helper,
-    ) && /\bdataDir\s*:\s*Object\.hasOwn\s*\(\s*yaml\s*,\s*"data_dir"\s*\)/.test(loadConfig)
-  );
-}
 
 const TURN_AUTH_RECHECK_RE =
   /\b(?:host\.access\.(?!middleware\b)\w+|host\.authorization\.\w+|loadAllowedSenders|evaluateAccess|isAllowed|isSenderAllowed|checkAccess)\s*\(/;
@@ -162,35 +138,6 @@ export const MODELS: readonly ModelSpec[] = [
             claimIdx !== -1 &&
             recheckIdx > claimIdx &&
             unlinkIdx > recheckIdx
-          );
-        },
-      },
-      {
-        name: "CliAllowlistUsesConfigDataDir",
-        says: "runAllowlistCommand resolves configuredDataDir() and points every allowlist read and write at it",
-        read: (s) => {
-          const body = s.code(s.block(RUN_BINARY, "async function runAllowlistCommand("));
-          return (
-            /\bconst\s+dataDir\s*=\s*configuredDataDir\s*\(\s*\)/.test(body) &&
-            !/\bCONFIG_DIR\b/.test(body) &&
-            /\bloadAllowedSenders\s*\(\s*dataDir\s*\)/.test(body) &&
-            /\bfn\s*\(\s*dataDir\s*,/.test(body) &&
-            /\blistSenders\s*\(\s*dataDir\s*\)/.test(body) &&
-            configuredDataDirMatchesRuntime(s)
-          );
-        },
-      },
-      {
-        name: "SetupCaptureUsesConfigDataDir",
-        says: "setup.ts runOperatorCaptureStep resolves configuredDataDir() for both the existing-allowlist read and the capture",
-        read: (s) => {
-          const body = s.code(s.block(SETUP, "async function runOperatorCaptureStep("));
-          return (
-            /\bconst\s+dataDir\s*=\s*configuredDataDir\s*\(\s*\)/.test(body) &&
-            !/\bCONFIG_DIR\b/.test(body) &&
-            /\bloadAllowedSenders\s*\(\s*dataDir\s*\)/.test(body) &&
-            /\bcaptureAndPersistOperator\s*\(\s*\{[^}]*\bdataDir\s*[,}]/.test(body) &&
-            configuredDataDirMatchesRuntime(s)
           );
         },
       },
@@ -372,7 +319,7 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "LockfileGuaranteesMutualExclusion",
         says: "Two concurrent processes never enter withAllowedSendersLock's critical section simultaneously.",
-        harm: "Concurrent allowlist mutations (CLI, desktop, capture) destroy each other's live lockfile and corrupt or drop revocations.",
+        harm: "Concurrent allowlist mutations (two processes) destroy each other's live lockfile and corrupt or drop revocations.",
         breaksWhen: [
           {
             when: (f) => f.LockEnoentTriggersUnlink,
@@ -394,33 +341,9 @@ export const MODELS: readonly ModelSpec[] = [
         witness: "WitnessLockContentionReclaim",
       },
       {
-        name: "CliAndRuntimeShareAllowlistDir",
-        says: "CLI add-sender/remove-sender/list-senders and setup operator capture target the same config.dataDir that the running Telegram bot reads.",
-        harm: "When config.yaml sets a custom data_dir, CLI remove-sender writes to CONFIG_DIR and prints success while the running bot still serves the revoked sender.",
-        breaksWhen: [
-          {
-            when: (f) => !f.CliAllowlistUsesConfigDataDir,
-            fixedWith: { CliAllowlistUsesConfigDataDir: true },
-            because:
-              "run-binary.ts runAllowlistCommand hardcodes CONFIG_DIR instead of resolving config.dataDir",
-          },
-          {
-            when: (f) => !f.SetupCaptureUsesConfigDataDir,
-            fixedWith: { SetupCaptureUsesConfigDataDir: true },
-            because:
-              "setup.ts runOperatorCaptureStep hardcodes CONFIG_DIR instead of resolving config.dataDir",
-          },
-        ],
-        breakWith: [
-          { CliAllowlistUsesConfigDataDir: false, SetupCaptureUsesConfigDataDir: true },
-          { CliAllowlistUsesConfigDataDir: true, SetupCaptureUsesConfigDataDir: false },
-        ],
-        witness: "WitnessCliOrSetupMutates",
-      },
-      {
         name: "FenceOnlyActivatesAfterDurableWriteAndRecovers",
         says: "Pre-write failures never poison uncertainAccessFences, external recovery clears the in-memory fence, and reset/recovery works on corrupt or fenced state.",
-        harm: "A transient write error permanently locks out all Telegram senders in memory; external recovery fails to unblock a running bot; corrupt or fenced stores cannot be reset or recovered from CLI.",
+        harm: "A transient write error permanently locks out all Telegram senders in memory; external recovery fails to unblock a running bot; corrupt or fenced stores cannot be reset or recovered.",
         breaksWhen: [
           {
             when: (f) => !f.FenceMarksUncertainAfterWrite,
@@ -438,7 +361,7 @@ export const MODELS: readonly ModelSpec[] = [
             when: (f) => !f.RecoveryToleratesCorruptAndFenced,
             fixedWith: { RecoveryToleratesCorruptAndFenced: true },
             because:
-              "resetDesktopAllowedSenders/bindDesktopTelegramAccess fail on corrupt loadFromFile and CLI addSender refuses to recover a pending fence",
+              "resetDesktopAllowedSenders/bindDesktopTelegramAccess fail on corrupt loadFromFile and addSender refuses to recover a pending fence",
           },
         ],
         breakWith: [
@@ -486,8 +409,8 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "RemoveSenderNeverLocksOutEnvOperator",
-        says: "Running remove-sender with no allowed-senders.json does not write an empty pairing file overriding CYCLING_COACH_OPERATOR_ID, and files omitting optional addedAt do not throw.",
-        harm: "Running remove-sender on an env-configured deployment silently locks out the operator, and removing a sender from a hand-edited file without addedAt crashes with TypeError.",
+        says: "Running removeSender with no allowed-senders.json does not write an empty pairing file overriding CYCLING_COACH_OPERATOR_ID, and files omitting optional addedAt do not throw.",
+        harm: "Running removeSender on an env-configured deployment silently locks out the operator, and removing a sender from a hand-edited file without addedAt crashes with TypeError.",
         breaksWhen: [
           {
             when: (f) => !f.RemoveSenderSkipsWriteWhenNoFile,
@@ -549,10 +472,8 @@ export const MODELS: readonly ModelSpec[] = [
         "reclaimStaleLockfile takes the exclusive reclaim claim for the dead lock and unlinks lockPath only if it still holds that content",
       LockRetryLink: "Process retries linkSync(tempPath, lockPath) (acquireLockfile attempt 1)",
       LockRelease: "Process exits withAllowedSendersLock and calls releaseLockfile",
-      CliMutateAllowlist:
-        "CLI runAllowlistCommand mutates allowlist while config.yaml configures custom data_dir",
-      SetupCaptureAllowlist:
-        "setup.ts runOperatorCaptureStep persists operator while config.yaml configures custom data_dir",
+      MutateAllowlist:
+        "addSender, removeSender or bindDesktopTelegramAccess writes allowed-senders.json",
       PublishFencePreWriteFail:
         "publishAccessFenceLocked fails in writeFileDurably before .telegram-access-reset is written",
       PublishFenceCommitFail:
@@ -563,7 +484,7 @@ export const MODELS: readonly ModelSpec[] = [
         "Running bot calls loadAllowedSendersWithSource -> accessFenceActive after external recovery",
       CorruptAllowlistFile: "allowed-senders.json on disk becomes corrupt",
       AttemptRecoveryOrReset:
-        "Desktop reset/bind runs on corrupt file or CLI addSender runs on fenced directory",
+        "Desktop reset/bind runs on corrupt file or addSender runs on fenced directory",
       EvaluateAccessUnderFence:
         "loadAllowedSendersWithSource runs while access fence and env policy/operator are active",
       BufferChatMessage:
@@ -573,171 +494,12 @@ export const MODELS: readonly ModelSpec[] = [
       DeliverInFlightTurn: "engine.chat settles and runTurn delivers sendLongMessage/ctx.reply",
       InstallLegacyFileWithoutAddedAt:
         "Schema-valid allowed-senders.json omits optional addedAt field",
-      CliRemoveSenderWhenNoFile:
-        "CLI remove-sender runs with no allowed-senders.json while CYCLING_COACH_OPERATOR_ID is set",
-      CliRemoveSenderWithoutAddedAt:
-        "CLI remove-sender runs on an allowlist file omitting optional addedAt",
+      RemoveSenderWhenNoFile:
+        "removeSender runs with no allowed-senders.json while CYCLING_COACH_OPERATOR_ID is set",
+      RemoveSenderWithoutAddedAt:
+        "removeSender runs on an allowlist file omitting optional addedAt",
       AuthMiddlewareLoadThrows:
         "loadAllowedSenders or evaluateAccess throws inside createAuthMiddleware",
-    },
-  },
-  {
-    name: "operator-capture",
-    dir: "operator-capture",
-    module: "OperatorCaptureSetup",
-    flags: [
-      {
-        name: "CaptureAwaitsBotStopCleanly",
-        says: "captureAndPersistOperator awaits bot.stop() and polling settlement (catching errors) instead of fire-and-forget void bot.stop() + raw Promise.race",
-        read: (s) => {
-          const body = s.code(
-            s.block(OPERATOR_CAPTURE, "export async function captureAndPersistOperator("),
-          );
-          const hasFireAndForgetStop = /\bvoid\s+bot\.stop\s*\(\s*\)/.test(body);
-          const stopCatches = /\btry\s*\{\s*await\s+bot\.stop\s*\(\s*\)\s*;?\s*\}\s*catch\b/.test(
-            body,
-          );
-          const startCatches = /\btry\s*\{\s*await\s+bot\.start\s*\([\s\S]*?\}\s*catch\b/.test(
-            body,
-          );
-          const startIdx = body.search(/\bawait\s+bot\.start\s*\(/);
-          const settleIdx = body.search(/\bawait\s+stopPolling\s*\(\s*\)/);
-          const confirmIdx = body.search(/\bopts\.confirm\s*\(/);
-          const racesRawStart = /\bPromise\.race\s*\(/.test(body);
-          return (
-            !hasFireAndForgetStop &&
-            stopCatches &&
-            startCatches &&
-            !racesRawStart &&
-            startIdx !== -1 &&
-            settleIdx > startIdx &&
-            confirmIdx > settleIdx
-          );
-        },
-      },
-      {
-        name: "CapturePrintsCodeAfterDropPending",
-        says: "captureAndPersistOperator prints telegram.capture.code inside bot.start's onStart callback after drop_pending_updates completes",
-        read: (s) => {
-          const body = s.code(
-            s.block(OPERATOR_CAPTURE, "export async function captureAndPersistOperator("),
-          );
-          const onStart = /\bonStart\s*:\s*\(\s*\)\s*=>\s*\{([\s\S]*?)\}\s*,?\s*\}\s*\)/.exec(body);
-          const startIdx = body.search(/\bbot\.start\s*\(/);
-          const codeIdx = body.search(/telegram\.capture\.code/);
-          return (
-            onStart !== null &&
-            /telegram\.capture\.code/.test(onStart[1]!) &&
-            startIdx !== -1 &&
-            codeIdx > startIdx
-          );
-        },
-      },
-      {
-        name: "SetupClearsCreatedAfterCommit",
-        says: "setup.ts _runWizardCore clears ctx.createdThisRun after committing config.yaml and before runOperatorCaptureStep",
-        read: (s) => {
-          const body = s.code(s.block(SETUP, "async function _runWizardCore("));
-          const writeIdx = body.search(/\bwriteFileSync\s*\(\s*CONFIG_FILE\b/);
-          const captureIdx = body.search(/\brunOperatorCaptureStep\s*\(/);
-          if (writeIdx === -1 || captureIdx === -1 || captureIdx <= writeIdx) return false;
-          const between = body.slice(writeIdx, captureIdx);
-          return /\bctx\.createdThisRun\s*(?:\.length\s*=\s*0|=\s*\[\s*\]|\.splice\s*\(\s*0\b)/.test(
-            between,
-          );
-        },
-      },
-      {
-        name: "SetupCleansUpOnDeclineOverwrite",
-        says: "setup.ts _runWizardCore cleans up newly created secrets when the user declines overwriting existing config.yaml",
-        read: (s) => {
-          const body = s.code(s.block(SETUP, "async function _runWizardCore("));
-          const confirmIdx = body.search(/\bif\s*\(\s*existsSync\s*\(\s*CONFIG_FILE\s*\)\s*\)/);
-          if (confirmIdx === -1) return false;
-          const afterConfirm = body.slice(confirmIdx);
-          const declineMatch = /\bif\s*\(\s*!ok\s*\)\s*\{([\s\S]*?)\}/.exec(afterConfirm);
-          if (!declineMatch) return false;
-          return /\b(?:_guardedCleanup|_printOrphanCleanup)\s*\(\s*ctx\b/.test(declineMatch[1]!);
-        },
-      },
-    ],
-    rules: [
-      {
-        name: "CaptureStopsCleanlyBeforeMainBot",
-        says: "captureAndPersistOperator awaits bot.stop() cleanly (catching errors) before returning to runBinary and prints the pairing code only after drop_pending_updates finishes.",
-        harm: "Timeout returns while capture polling is still stopping (triggering a 409 Conflict with the main bot and unhandled rejections), and printing the code early causes drop_pending_updates to discard an eager operator's pairing code.",
-        breaksWhen: [
-          {
-            when: (f) => !f.CaptureAwaitsBotStopCleanly,
-            fixedWith: { CaptureAwaitsBotStopCleanly: true },
-            because:
-              "operator-capture.ts calls fire-and-forget void bot.stop() and resolves Promise.race before polling stops or catches rejections",
-          },
-          {
-            when: (f) => !f.CapturePrintsCodeAfterDropPending,
-            fixedWith: { CapturePrintsCodeAfterDropPending: true },
-            because:
-              "operator-capture.ts prints telegram.capture.code before bot.start({ drop_pending_updates: true }) completes onStart",
-          },
-        ],
-        breakWith: [
-          { CaptureAwaitsBotStopCleanly: false, CapturePrintsCodeAfterDropPending: true },
-          { CaptureAwaitsBotStopCleanly: true, CapturePrintsCodeAfterDropPending: false },
-        ],
-        witness: "WitnessMainBotStartsAfterCapture",
-      },
-      {
-        name: "SetupNeverDeletesCommittedSecrets",
-        says: "Once setup.ts commits config.yaml, ctx.createdThisRun is cleared so an error or cancel during runOperatorCaptureStep never deletes live secrets, and declining overwrite cleans up uncommitted secrets.",
-        harm: "An error or Ctrl+C during operator capture prompts _guardedCleanup to delete live 1Password/Keychain secrets that config.yaml now depends on; declining overwrite leaks newly created backend secrets.",
-        breaksWhen: [
-          {
-            when: (f) => !f.SetupClearsCreatedAfterCommit,
-            fixedWith: { SetupClearsCreatedAfterCommit: true },
-            because:
-              "setup.ts _runWizardCore never clears ctx.createdThisRun after committing config.yaml before calling runOperatorCaptureStep",
-          },
-          {
-            when: (f) => !f.SetupCleansUpOnDeclineOverwrite,
-            fixedWith: { SetupCleansUpOnDeclineOverwrite: true },
-            because:
-              "setup.ts _runWizardCore returns on !ok overwrite confirmation without calling _guardedCleanup or _printOrphanCleanup",
-          },
-        ],
-        breakWith: [
-          { SetupClearsCreatedAfterCommit: false, SetupCleansUpOnDeclineOverwrite: true },
-          { SetupClearsCreatedAfterCommit: true, SetupCleansUpOnDeclineOverwrite: false },
-        ],
-        witness: "WitnessSetupCommitsAndFinishes",
-      },
-    ],
-    steps: {
-      CaptureStartPolling:
-        "captureAndPersistOperator starts bot.start({ drop_pending_updates: true })",
-      UserSendsCodeBeforeDropDone:
-        "Operator sees pairing code printed early and sends it while drop_pending_updates is running",
-      CaptureDropPendingCompletes:
-        "drop_pending_updates completes and capture bot starts long polling (onStart)",
-      CaptureReceivesCode: "Capture middleware matches pairingCode and triggers bot.stop()",
-      CaptureTimeoutFires:
-        "Capture timeout or Ctrl+C skip ends the capture window and calls bot.stop()",
-      CaptureStopSettlesOk: "Capture bot polling settles cleanly",
-      CaptureStopOrStartRejects: "Capture bot.stop() or detached bot.start() rejects with an error",
-      CaptureConfirmOutcome:
-        "Operator confirmation prompt (makeReadlineConfirm / Clack confirm) finishes",
-      MainBotStartsPolling:
-        "run-binary.ts leaves runStartupCapture and immediately starts main Telegram bot polling",
-      SetupCollectSecrets:
-        "setup.ts creates a new 1Password/Keychain secret and pushes it onto ctx.createdThisRun",
-      SetupAbortBeforeCommit:
-        "Setup aborts before writing config.yaml and cleans up uncommitted secrets",
-      SetupDeclineOverwrite:
-        "Operator declines overwriting existing config.yaml (!ok branch in _runWizardCore)",
-      SetupCommitConfig: "setup.ts writes config.yaml and enters runOperatorCaptureStep",
-      SetupCaptureStepCompletes:
-        "runOperatorCaptureStep finishes normally and setup completes outro()",
-      SetupCaptureStepErrorOrCancel:
-        "Cancel/SIGINT or error during runOperatorCaptureStep triggers _guardedCleanup / _printOrphanCleanup",
     },
   },
 ];
@@ -870,76 +632,6 @@ export const COVERED: readonly Covered[] = [
     kind: "block",
     needle: "export function createAuthMiddleware(",
     models: "allowlist-store",
-  },
-  // allowlist-store + operator-capture: run-binary.ts
-  {
-    file: RUN_BINARY,
-    kind: "block",
-    needle: "export function makeReadlineConfirm(",
-    models: "operator-capture",
-  },
-  {
-    file: RUN_BINARY,
-    kind: "block",
-    needle: "async function runStartupCapture(",
-    models: "operator-capture",
-  },
-  {
-    file: RUN_BINARY,
-    kind: "block",
-    needle: "async function runAllowlistCommand(",
-    models: "allowlist-store",
-  },
-  {
-    file: RUN_BINARY,
-    kind: "block",
-    needle: "if (config.telegram.botToken) {",
-    models: "allowlist-store, operator-capture",
-  },
-  // allowlist-store: config.ts
-  {
-    file: CONFIG,
-    kind: "block",
-    needle: "export function configuredDataDir(",
-    models: "allowlist-store",
-  },
-  // allowlist-store + operator-capture: setup.ts
-  {
-    file: SETUP,
-    kind: "block",
-    needle: "async function runSetupWizard(",
-    models: "operator-capture",
-  },
-  {
-    file: SETUP,
-    kind: "block",
-    needle: "async function _runWizardCore(",
-    models: "operator-capture",
-  },
-  {
-    file: SETUP,
-    kind: "block",
-    needle: "async function runOperatorCaptureStep(",
-    models: "allowlist-store, operator-capture",
-  },
-  {
-    file: SETUP,
-    kind: "block",
-    needle: "export async function _guardedCleanup(",
-    models: "operator-capture",
-  },
-  // operator-capture: operator-capture.ts
-  {
-    file: OPERATOR_CAPTURE,
-    kind: "block",
-    needle: "export function skipCaptureOnInterrupt(",
-    models: "operator-capture",
-  },
-  {
-    file: OPERATOR_CAPTURE,
-    kind: "block",
-    needle: "export async function captureAndPersistOperator(",
-    models: "operator-capture",
   },
   // allowlist-store: telegram.ts
   {

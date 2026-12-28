@@ -1,6 +1,5 @@
 ---
 "@enduragent/desktop": patch
-"cycling-coach": patch
 ---
 
 fix(coach): give Claude 5 models their full reply size instead of 4,096 tokens

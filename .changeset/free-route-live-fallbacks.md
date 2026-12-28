@@ -1,6 +1,5 @@
 ---
 "@enduragent/desktop": patch
-"cycling-coach": patch
 ---
 
 fix(core): fall back to free models that are answering when OpenRouter's free router fails

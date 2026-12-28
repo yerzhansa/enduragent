@@ -1,6 +1,5 @@
 ---
 "@enduragent/desktop": patch
-"cycling-coach": patch
 ---
 
 feat(desktop): mark a lap whose missing power readings lower its average in Planned against done

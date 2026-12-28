@@ -1,42 +1,10 @@
 import { createNpmCoachLanguage } from "../src/language-preference.js";
-import { LANGUAGE_OPTIONS, type CoachLanguage } from "@enduragent/i18n";
-import { createPhrasebook } from "@enduragent/i18n/messages";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
 import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
-import { notifyNpmTelegramUpdate } from "../src/channels/npm-telegram-host.js";
 import { GARMIN_DATA_ATTRIBUTION } from "../src/agent/garmin-attribution.js";
-
-const SAMPLE_UPDATE = {
-  current: "2026.5.5",
-  latest: "2026.5.10",
-  updateAvailable: true as const,
-};
-
-function sampleUpdatePorts(knownChatIds: string[]) {
-  return {
-    checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
-    getKnownTelegramChatIds: vi.fn(() => knownChatIds),
-  };
-}
-
-const broadcastPhrasebook = await createPhrasebook({ tag: "en", locale: "en-GB" });
-function broadcastLanguage(): CoachLanguage {
-  return {
-    options: LANGUAGE_OPTIONS,
-    resolveFor: async () => ({ language: "en", source: "default", locale: "en-GB" }),
-    phrasebookFor: async () => broadcastPhrasebook,
-    current: async () => ({
-      value: null,
-      origin: "unset",
-      resolved: { language: "en", source: "default", locale: "en-GB" },
-    }),
-    set: async () => ({ value: null, origin: "unset" }),
-  };
-}
 
 const grammyFake = vi.hoisted(() => ({
   bot: undefined as ((token: string) => unknown) | undefined,
@@ -93,13 +61,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function seedSession(chatId: string): void {
-  writeFileSync(
-    join(dataDir, "sessions", `telegram:${chatId}.jsonl`),
-    JSON.stringify({ role: "user", content: "x", ts: Date.now() }),
-  );
-}
-
 function installTelegramBotMock() {
   const commandHandlers = new Map<string, (ctx: unknown) => Promise<void>>();
   const onHandlers = new Map<string, (ctx: unknown) => Promise<void>>();
@@ -137,9 +98,9 @@ async function createTestTelegramBot(
     readonly onPollingFailure: () => void;
   },
 ) {
-  const [{ createTelegramBot }, { createNpmTelegramHost }] = await Promise.all([
+  const [{ createTelegramBot }, { createTestTelegramHost }] = await Promise.all([
     import("../src/channels/telegram.js"),
-    import("../src/channels/npm-telegram-host.js"),
+    import("./helpers/telegram-test-host.js"),
   ]);
   const confirmations = agent.confirmations ?? {
     peek: vi.fn(),
@@ -151,10 +112,8 @@ async function createTestTelegramBot(
     token: "FAKE_TOKEN",
     webhookPolicy,
     engine: agent as never,
-    host: createNpmTelegramHost({
-      shutdown: vi.fn(async () => undefined),
+    host: createTestTelegramHost({
       language: createNpmCoachLanguage(dataDir),
-      binary: cyclingBinary,
       confirmations: confirmations as never,
       dataDir,
       ...(reference === undefined ? {} : { reference: reference as never }),
@@ -415,233 +374,7 @@ describe("createTelegramBot — Garmin attribution carriage", () => {
   });
 });
 
-describe("notifyUpdate — broadcast filtering (L3)", () => {
-  it("retries a chat whose notice failed on the next check without re-sending to delivered chats", async () => {
-    saveAllowedSenders(dataDir, () => ({
-      ...defaultPairingState(),
-      dmPolicy: "allowlist",
-      allowFrom: ["11111", "22222"],
-      primaryOperator: "11111",
-    }));
-    const ports = {
-      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
-      getKnownTelegramChatIds: vi.fn(() => ["11111", "22222"]),
-    };
-    const sentTo = async (sendMessage: (chatId: string) => Promise<unknown>) => {
-      const sender = { sendMessage: vi.fn(sendMessage) };
-      await notifyNpmTelegramUpdate(sender, dataDir, cyclingBinary, broadcastLanguage(), ports);
-      return sender.sendMessage.mock.calls.map(([chatId]) => chatId);
-    };
-
-    const first = await sentTo(async (chatId) => {
-      if (chatId === "11111") throw new Error("unavailable");
-    });
-    const second = await sentTo(async () => undefined);
-    const third = await sentTo(async () => undefined);
-
-    expect({ first, second, third }).toEqual({
-      first: ["11111", "22222"],
-      second: ["11111"],
-      third: [],
-    });
-  });
-
-  it("retries every chat on the next check when every notice failed", async () => {
-    saveAllowedSenders(dataDir, () => ({
-      ...defaultPairingState(),
-      dmPolicy: "allowlist",
-      allowFrom: ["11111", "22222"],
-      primaryOperator: "11111",
-    }));
-    const ports = {
-      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
-      getKnownTelegramChatIds: vi.fn(() => ["11111", "22222"]),
-    };
-    const sendMessage = vi.fn(async (chatId: string) => {
-      if (sendMessage.mock.calls.length <= 2) throw new Error(`sealed ${chatId}`);
-    });
-
-    await notifyNpmTelegramUpdate(
-      { sendMessage },
-      dataDir,
-      cyclingBinary,
-      broadcastLanguage(),
-      ports,
-    );
-    await notifyNpmTelegramUpdate(
-      { sendMessage },
-      dataDir,
-      cyclingBinary,
-      broadcastLanguage(),
-      ports,
-    );
-
-    expect(sendMessage.mock.calls.map(([chatId]) => chatId)).toEqual([
-      "11111",
-      "22222",
-      "11111",
-      "22222",
-    ]);
-  });
-
-  it("does not re-send a release that an older version already recorded as notified", async () => {
-    saveAllowedSenders(dataDir, () => ({
-      ...defaultPairingState(),
-      dmPolicy: "allowlist",
-      allowFrom: ["11111"],
-      primaryOperator: "11111",
-    }));
-    writeFileSync(join(dataDir, "last-notified-version"), SAMPLE_UPDATE.latest);
-    const sendMessage = vi.fn(async () => undefined);
-
-    await notifyNpmTelegramUpdate({ sendMessage }, dataDir, cyclingBinary, broadcastLanguage(), {
-      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
-      getKnownTelegramChatIds: vi.fn(() => ["11111"]),
-    });
-
-    expect(sendMessage).not.toHaveBeenCalled();
-  });
-
-  it("announces a newer release after an older version recorded the previous one", async () => {
-    saveAllowedSenders(dataDir, () => ({
-      ...defaultPairingState(),
-      dmPolicy: "allowlist",
-      allowFrom: ["11111"],
-      primaryOperator: "11111",
-    }));
-    writeFileSync(join(dataDir, "last-notified-version"), SAMPLE_UPDATE.current);
-    const sendMessage = vi.fn(async () => undefined);
-
-    await notifyNpmTelegramUpdate({ sendMessage }, dataDir, cyclingBinary, broadcastLanguage(), {
-      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
-      getKnownTelegramChatIds: vi.fn(() => ["11111"]),
-    });
-
-    expect(sendMessage).toHaveBeenCalledOnce();
-  });
-
-  it("filters chat-ids to allowFrom subset (allowlist mode)", async () => {
-    seedSession("11111");
-    seedSession("22222");
-    seedSession("99999");
-    saveAllowedSenders(dataDir, () => ({
-      ...defaultPairingState(),
-      dmPolicy: "allowlist",
-      allowFrom: ["11111", "22222"],
-      primaryOperator: "11111",
-    }));
-
-    const sendMessage = vi.fn(async (_chatId: string, _message: string) => undefined);
-    await notifyNpmTelegramUpdate(
-      { sendMessage },
-      dataDir,
-      cyclingBinary,
-      broadcastLanguage(),
-      sampleUpdatePorts(["11111", "22222", "99999"]),
-    );
-
-    const calledIds = sendMessage.mock.calls.map((c: unknown[]) => String(c[0])).sort();
-    expect(calledIds).toEqual(["11111", "22222"]);
-    expect(calledIds).not.toContain("99999");
-  });
-
-  it("does not re-broadcast an already-notified version on a second firing (idempotent)", async () => {
-    seedSession("11111");
-    saveAllowedSenders(dataDir, () => ({
-      ...defaultPairingState(),
-      dmPolicy: "allowlist",
-      allowFrom: ["11111"],
-      primaryOperator: "11111",
-    }));
-
-    const sendMessage = vi.fn(async (_chatId: string, _message: string) => undefined);
-    const sender = { sendMessage };
-    const ports = {
-      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
-      getKnownTelegramChatIds: vi.fn(() => ["11111"]),
-    };
-    await notifyNpmTelegramUpdate(sender, dataDir, cyclingBinary, broadcastLanguage(), ports);
-    expect(sendMessage).toHaveBeenCalledTimes(1);
-
-    await notifyNpmTelegramUpdate(sender, dataDir, cyclingBinary, broadcastLanguage(), ports);
-    expect(sendMessage).toHaveBeenCalledTimes(1);
-  });
-
-  it("broadcasts to all known chats when CYCLING_COACH_DM_POLICY=open (env-var-only escape)", async () => {
-    seedSession("11111");
-    seedSession("99999");
-    saveAllowedSenders(dataDir, () => ({
-      ...defaultPairingState(),
-      dmPolicy: "allowlist",
-      allowFrom: ["11111"],
-      primaryOperator: "11111",
-    }));
-    process.env.CYCLING_COACH_DM_POLICY = "open";
-
-    const sendMessage = vi.fn(async (_chatId: string, _message: string) => undefined);
-    await notifyNpmTelegramUpdate(
-      { sendMessage },
-      dataDir,
-      cyclingBinary,
-      broadcastLanguage(),
-      sampleUpdatePorts(["11111", "99999"]),
-    );
-
-    const calledIds = sendMessage.mock.calls.map((c: unknown[]) => String(c[0])).sort();
-    expect(calledIds).toEqual(["11111", "99999"]);
-  });
-
-  it("does NOT broadcast in default-pairing mode (no allowed senders → empty filter)", async () => {
-    seedSession("99999");
-
-    const sendMessage = vi.fn(async (_chatId: string, _message: string) => undefined);
-    await notifyNpmTelegramUpdate(
-      { sendMessage },
-      dataDir,
-      cyclingBinary,
-      broadcastLanguage(),
-      sampleUpdatePorts(["99999"]),
-    );
-
-    expect(sendMessage).not.toHaveBeenCalled();
-  });
-
-  it("managed deploy broadcast points at image redeploys instead of /update", async () => {
-    seedSession("11111");
-    saveAllowedSenders(dataDir, () => ({
-      ...defaultPairingState(),
-      dmPolicy: "allowlist",
-      allowFrom: ["11111"],
-      primaryOperator: "11111",
-    }));
-    process.env.CYCLING_COACH_MANAGED_DEPLOY = "1";
-
-    const sendMessage = vi.fn(async (_chatId: string, _message: string) => undefined);
-    await notifyNpmTelegramUpdate(
-      { sendMessage },
-      dataDir,
-      cyclingBinary,
-      broadcastLanguage(),
-      sampleUpdatePorts(["11111"]),
-    );
-
-    const message = sendMessage.mock.calls[0]?.[1] ?? "";
-    expect(message).toContain("Update available: 2026.5.5");
-    expect(message).toContain("Send /whatsnew to see what changed.");
-    expect(message).toContain("container image");
-    expect(message).toContain("GHCR image");
-    expect(message).toContain("Railway");
-    expect(message).not.toContain("/update to install");
-    expect(message).not.toContain("Want the bot running");
-    expect(message).not.toContain("railway.com/deploy");
-    expect(message).toContain("Desktop app for macOS is available: https://enduragent.icu");
-    expect(message).not.toContain("https://tally.so/r/b5Dv4g");
-    expect(message).not.toContain("Help shape what Cycling Coach builds next");
-    expect(message).not.toContain("x.com/yerzhansa");
-  });
-});
-
-describe("createTelegramBot — startup diagnostic + no security broadcast", () => {
+describe("createTelegramBot — no security broadcast", () => {
   it("REGRESSION (CRITICAL): startup with no allowed-senders.json does NOT call bot.api.sendMessage", async () => {
     const sendMessage = vi.fn(async () => undefined);
     const middleware: unknown[] = [];
@@ -661,7 +394,6 @@ describe("createTelegramBot — startup diagnostic + no security broadcast", () 
 
     grammyFake.bot = () => bot;
 
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const agent = {
       chat: vi.fn(),
       resetSession: vi.fn(),
@@ -670,14 +402,12 @@ describe("createTelegramBot — startup diagnostic + no security broadcast", () 
       confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn(), clear: vi.fn() },
     };
 
-    const [{ createTelegramBot }, { createNpmTelegramHost }] = await Promise.all([
+    const [{ createTelegramBot }, { createTestTelegramHost }] = await Promise.all([
       import("../src/channels/telegram.js"),
-      import("../src/channels/npm-telegram-host.js"),
+      import("./helpers/telegram-test-host.js"),
     ]);
-    const host = createNpmTelegramHost({
-      shutdown: vi.fn(async () => undefined),
+    const host = createTestTelegramHost({
       language: createNpmCoachLanguage(dataDir),
-      binary: cyclingBinary,
       confirmations: agent.confirmations,
       dataDir,
     });
@@ -693,48 +423,5 @@ describe("createTelegramBot — startup diagnostic + no security broadcast", () 
     expect(middleware[0]).not.toBe(host.access.middleware);
     expect(middleware[1]).toBe(host.access.middleware);
     expect(on).toHaveBeenCalledWith("callback_query:data", expect.any(Function));
-    expect(errSpy).toHaveBeenCalledWith(
-      expect.stringMatching(/\[security\] Telegram allowlist: pairing mode/),
-    );
-    expect(errSpy).toHaveBeenCalledWith(
-      expect.stringMatching(/No allowed senders configured.*cycling-coach add-sender/),
-    );
-    errSpy.mockRestore();
-  });
-
-  it("startup diagnostic logs primary operator id when allowed-senders.json exists", async () => {
-    saveAllowedSenders(dataDir, () => ({
-      ...defaultPairingState(),
-      dmPolicy: "allowlist",
-      allowFrom: ["12345"],
-      primaryOperator: "12345",
-    }));
-
-    const sendMessage = vi.fn(async () => undefined);
-    const bot = {
-      api: { sendMessage, setMyCommands: vi.fn(async () => true), config: { use: vi.fn() } },
-      use: vi.fn(),
-      callbackQuery: vi.fn(),
-      command: vi.fn(),
-      on: vi.fn(),
-      catch: vi.fn(),
-    };
-    grammyFake.bot = () => bot;
-
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const agent = {
-      chat: vi.fn(),
-      resetSession: vi.fn(),
-      hasSession: vi.fn(),
-      getAthleteState: vi.fn(),
-    };
-    await createTestTelegramBot(agent);
-
-    const allLogs = errSpy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(allLogs).toMatch(
-      /\[security\] Telegram allowlist: allowlist mode \(1 allowed senders, primary: 12345\)/,
-    );
-    expect(allLogs).not.toMatch(/No allowed senders configured/);
-    errSpy.mockRestore();
   });
 });

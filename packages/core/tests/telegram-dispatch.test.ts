@@ -4,7 +4,6 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APICallError } from "@ai-sdk/provider";
-import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
 import { startTypingHeartbeat, TYPING_HEARTBEAT_MS } from "../src/channels/telegram-typing.js";
 import { splitWorkoutCardContent } from "../src/channels/telegram-workout-review.js";
 
@@ -19,8 +18,10 @@ import { gateMutatingTool } from "../../engine/src/agent/coach-agent.js";
 import { createTurnContext } from "../../engine/src/agent/turn-context.js";
 import { COACH_EVENT_TAG } from "../src/agent/event-provenance.js";
 import type { IntervalsClient } from "intervals-icu-api";
+import type { TelegramReleaseCapabilities } from "../src/channels/telegram-host.js";
 import type { WorkoutApprovalChannel } from "../src/channels/workout-approval.js";
 import type { WorkoutReviewDocument } from "../src/workout-change-sets/presentation.js";
+import { ownedRelease, selfUpdateRelease } from "./helpers/telegram-test-host.js";
 
 const grammyFake = vi.hoisted(() => ({
   bot: undefined as ((token: string) => unknown) | undefined,
@@ -56,7 +57,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.doUnmock("@grammyjs/auto-retry");
-  vi.doUnmock("../src/updater.js");
   vi.doUnmock("../src/channels/telegram-update-offsets.js");
 });
 
@@ -98,12 +98,12 @@ interface BuildBotResult {
   reference: StubReference | undefined;
   drainPending: () => Promise<void>;
   autoRetry: ReturnType<typeof vi.fn>;
-  shutdown: ReturnType<typeof vi.fn>;
 }
 
 async function buildBot(opts?: {
   workoutApprovals?: WorkoutApprovalChannel;
   reference?: StubReference;
+  release?: TelegramReleaseCapabilities;
   stop?: () => Promise<void>;
   setMyCommands?: () => Promise<unknown>;
 }): Promise<BuildBotResult> {
@@ -138,13 +138,11 @@ async function buildBot(opts?: {
   };
 
   const { createTelegramBot } = await import("../src/channels/telegram.js");
-  const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
-  const shutdown = vi.fn(async () => undefined);
-  const host = createNpmTelegramHost({
-    shutdown,
+  const { createTestTelegramHost } = await import("./helpers/telegram-test-host.js");
+  const host = createTestTelegramHost({
     workoutApprovals: opts?.workoutApprovals,
     language: createNpmCoachLanguage(dataDir),
-    binary: cyclingBinary,
+    release: opts?.release,
     confirmations: agent.confirmations as never,
     dataDir,
     ...(opts?.reference === undefined ? {} : { reference: opts.reference as never }),
@@ -158,7 +156,7 @@ async function buildBot(opts?: {
   });
 
   await drainPending();
-  return { bot, agent, reference: opts?.reference, drainPending, autoRetry, shutdown };
+  return { bot, agent, reference: opts?.reference, drainPending, autoRetry };
 }
 
 function getCommand(bot: FakeBot, name: string) {
@@ -1713,125 +1711,71 @@ describe("/snapshot — arg fallback", () => {
   });
 });
 
-describe("/update — ordering invariant", () => {
-  it("managed deploys reply with image-update guidance and skip npm self-update", async () => {
-    vi.stubEnv("CYCLING_COACH_MANAGED_DEPLOY", "1");
-    const checkForUpdate = vi.fn(async () => ({
-      current: "2026.5.5",
-      latest: "2026.5.10",
-      updateAvailable: true,
-    }));
-    const selfUpdate = vi.fn();
-    vi.doMock("../src/updater.js", async () => {
-      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
-      return {
-        ...real,
-        checkForUpdate,
-        selfUpdate,
-      };
-    });
+const AVAILABLE_UPDATE = { current: "2026.5.5", latest: "2026.5.10", updateAvailable: true };
 
-    const { bot } = await buildBot();
+describe("/update — ordering invariant", () => {
+  it("a host that owns updates replies with its own notice", async () => {
+    const { bot } = await buildBot({ release: ownedRelease("Update from the desktop app.") });
     const ctx = makeCtx();
     await getCommand(bot, "update")(ctx);
 
-    expect(someReply(ctx, "container image")).toBe(true);
-    expect(someReply(ctx, "GHCR image")).toBe(true);
-    expect(checkForUpdate).not.toHaveBeenCalled();
+    expect(someReply(ctx, "Update from the desktop app.")).toBe(true);
     expect(bot.stop).not.toHaveBeenCalled();
-    expect(selfUpdate).not.toHaveBeenCalled();
   });
 
-  it("REGRESSION: /update calls bot.stop() BEFORE selfUpdate (no infinite re-send loop)", async () => {
-    const selfUpdate = vi.fn();
-    vi.doMock("../src/updater.js", async () => {
-      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
-      return {
-        ...real,
-        checkForUpdate: vi.fn(async () => ({
-          current: "2026.5.5",
-          latest: "2026.5.10",
-          updateAvailable: true,
-        })),
-        selfUpdate,
-      };
-    });
-
+  it("REGRESSION: /update calls bot.stop() BEFORE install (no infinite re-send loop)", async () => {
+    const install = vi.fn(async () => undefined);
     let releaseStop!: () => void;
     const stopP = new Promise<void>((r) => {
       releaseStop = r;
     });
-    const { bot } = await buildBot({ stop: () => stopP });
+    const { bot } = await buildBot({
+      stop: () => stopP,
+      release: selfUpdateRelease({ check: async () => AVAILABLE_UPDATE, install }),
+    });
     const ctx = makeCtx();
 
     await getCommand(bot, "update")(ctx);
 
     expect(bot.stop).toHaveBeenCalled();
-    expect(selfUpdate).not.toHaveBeenCalled();
+    expect(install).not.toHaveBeenCalled();
 
     releaseStop();
     for (let i = 0; i < 10; i++) await Promise.resolve();
 
-    expect(selfUpdate).toHaveBeenCalledWith("cycling-coach", "2026.5.10");
-    expect(bot.stop.mock.invocationCallOrder[0]).toBeLessThan(
-      selfUpdate.mock.invocationCallOrder[0],
-    );
+    expect(install).toHaveBeenCalledWith("2026.5.10");
+    expect(bot.stop.mock.invocationCallOrder[0]).toBeLessThan(install.mock.invocationCallOrder[0]);
   });
 
-  it("no update available → 'latest version' reply, no stop/selfUpdate", async () => {
-    const selfUpdate = vi.fn();
-    vi.doMock("../src/updater.js", async () => {
-      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
-      return {
-        ...real,
-        checkForUpdate: vi.fn(async () => ({
-          current: "2026.5.5",
-          latest: "2026.5.5",
-          updateAvailable: false,
-        })),
-        selfUpdate,
-      };
+  it("no update available → 'latest version' reply, no stop/install", async () => {
+    const install = vi.fn(async () => undefined);
+    const { bot } = await buildBot({
+      release: selfUpdateRelease({
+        check: async () => ({ current: "2026.5.5", latest: "2026.5.5", updateAvailable: false }),
+        install,
+      }),
     });
-    const { bot } = await buildBot();
     const ctx = makeCtx();
     await getCommand(bot, "update")(ctx);
     expect(someReply(ctx, "latest version")).toBe(true);
     expect(someReply(ctx, "2026.5.5")).toBe(true);
     expect(bot.stop).not.toHaveBeenCalled();
-    expect(selfUpdate).not.toHaveBeenCalled();
+    expect(install).not.toHaveBeenCalled();
   });
 
-  it("checkForUpdate returns null → 'Could not check' reply", async () => {
-    const selfUpdate = vi.fn();
-    vi.doMock("../src/updater.js", async () => {
-      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
-      return {
-        ...real,
-        checkForUpdate: vi.fn(async () => null),
-        selfUpdate,
-      };
+  it("check returns null → 'Could not check' reply", async () => {
+    const install = vi.fn(async () => undefined);
+    const { bot } = await buildBot({
+      release: selfUpdateRelease({ check: async () => null, install }),
     });
-    const { bot } = await buildBot();
     const ctx = makeCtx();
     await getCommand(bot, "update")(ctx);
     expect(someReply(ctx, "Could not check for updates. Try again later.")).toBe(true);
-    expect(selfUpdate).not.toHaveBeenCalled();
+    expect(install).not.toHaveBeenCalled();
   });
 
-  it("self-update marker write failure → safe retry copy, does NOT stop or self-update", async () => {
-    const selfUpdate = vi.fn();
-    vi.doMock("../src/updater.js", async () => {
-      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
-      return {
-        ...real,
-        checkForUpdate: vi.fn(async () => ({
-          current: "2026.5.5",
-          latest: "2026.5.10",
-          updateAvailable: true,
-        })),
-        selfUpdate,
-      };
-    });
+  it("self-update marker write failure → safe retry copy, does NOT stop or install", async () => {
+    const install = vi.fn(async () => undefined);
     vi.doMock("../src/channels/telegram-update-offsets.js", () => ({
       TelegramUpdateOffsetStore: class {
         shouldDispatch() {
@@ -1843,52 +1787,47 @@ describe("/update — ordering invariant", () => {
       },
     }));
 
-    const { bot } = await buildBot();
+    const { bot } = await buildBot({
+      release: selfUpdateRelease({ check: async () => AVAILABLE_UPDATE, install }),
+    });
     const ctx = makeCtx();
     await getCommand(bot, "update")(ctx);
 
     expect(someReply(ctx, "Couldn't safely prepare the update just now")).toBe(true);
     expect(bot.stop).not.toHaveBeenCalled();
-    expect(selfUpdate).not.toHaveBeenCalled();
+    expect(install).not.toHaveBeenCalled();
   });
 });
 
 describe("/update — owner only, never strands the bot (TG-1)", () => {
-  function mockAvailableUpdate(selfUpdate: ReturnType<typeof vi.fn>): ReturnType<typeof vi.fn> {
-    const checkForUpdate = vi.fn(async () => ({
-      current: "2026.5.5",
-      latest: "2026.5.10",
-      updateAvailable: true,
-    }));
-    vi.doMock("../src/updater.js", async () => {
-      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
-      return { ...real, checkForUpdate, selfUpdate };
-    });
-    return checkForUpdate;
+  function availableUpdate(install = vi.fn(async () => undefined)) {
+    const check = vi.fn(async () => AVAILABLE_UPDATE);
+    const shutdown = vi.fn(async () => undefined);
+    return { check, install, shutdown, release: selfUpdateRelease({ check, install, shutdown }) };
   }
 
   it("refuses /update from an allowed sender who is not the bot owner", async () => {
     configureAllowedSenders(777, [777, 888]);
-    const selfUpdate = vi.fn();
-    const checkForUpdate = mockAvailableUpdate(selfUpdate);
-    const { bot, shutdown } = await buildBot();
+    const { check, install, shutdown, release } = availableUpdate();
+    const { bot } = await buildBot({ release });
     const ctx = makeCtx({ chat: { id: 888 }, from: { id: 888 } });
 
     await getCommand(bot, "update")(ctx);
 
     expect(someReply(ctx, "Only the bot owner can install updates.")).toBe(true);
-    expect(checkForUpdate).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
     expect(bot.stop).not.toHaveBeenCalled();
-    expect(selfUpdate).not.toHaveBeenCalled();
+    expect(install).not.toHaveBeenCalled();
     expect(shutdown).not.toHaveBeenCalled();
   });
 
   it("tells the owner and shuts down cleanly when the install fails", async () => {
-    const selfUpdate = vi.fn(() => {
-      throw new Error("npm install failed");
-    });
-    mockAvailableUpdate(selfUpdate);
-    const { bot, shutdown } = await buildBot();
+    const { shutdown, release } = availableUpdate(
+      vi.fn(async () => {
+        throw new Error("npm install failed");
+      }),
+    );
+    const { bot } = await buildBot({ release });
     const ctx = makeCtx();
 
     await getCommand(bot, "update")(ctx);
@@ -1898,25 +1837,22 @@ describe("/update — owner only, never strands the bot (TG-1)", () => {
       String(call[0]).includes("Update failed. Please run"),
     );
     expect(failureReply).toBeGreaterThanOrEqual(0);
-    expect(someReply(ctx, "cycling-coach@2026.5.10")).toBe(true);
+    expect(someReply(ctx, "test-coach@2026.5.10")).toBe(true);
     expect(ctx.reply.mock.invocationCallOrder[failureReply]).toBeLessThan(
       shutdown.mock.invocationCallOrder[0],
     );
   });
 
   it("shuts down cleanly after a successful install", async () => {
-    const selfUpdate = vi.fn();
-    mockAvailableUpdate(selfUpdate);
-    const { bot, shutdown } = await buildBot();
+    const { install, shutdown, release } = availableUpdate();
+    const { bot } = await buildBot({ release });
     const ctx = makeCtx();
 
     await getCommand(bot, "update")(ctx);
     await vi.waitFor(() => expect(shutdown).toHaveBeenCalledTimes(1));
 
-    expect(selfUpdate).toHaveBeenCalledWith("cycling-coach", "2026.5.10");
-    expect(selfUpdate.mock.invocationCallOrder[0]).toBeLessThan(
-      shutdown.mock.invocationCallOrder[0],
-    );
+    expect(install).toHaveBeenCalledWith("2026.5.10");
+    expect(install.mock.invocationCallOrder[0]).toBeLessThan(shutdown.mock.invocationCallOrder[0]);
     expect(someReply(ctx, "Update failed")).toBe(false);
   });
 });
@@ -2046,33 +1982,18 @@ describe("feedback command", () => {
 });
 
 describe("version / whatsnew / sync", () => {
-  it("/version → displayName + version", async () => {
-    vi.doMock("../src/updater.js", async () => {
-      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
-      return {
-        ...real,
-        getCurrentVersion: vi.fn(() => "2026.5.5"),
-      };
-    });
+  it("/version → the host's version line", async () => {
     const { bot } = await buildBot();
     const ctx = makeCtx();
     await getCommand(bot, "version")(ctx);
-    expect(someReply(ctx, "Cycling Coach")).toBe(true);
-    expect(someReply(ctx, "2026.5.5")).toBe(true);
+    expect(someReply(ctx, "Test Coach v2026.5.5")).toBe(true);
   });
 
-  it("/whatsnew: checkForUpdate null → npm-unreachable reply", async () => {
-    vi.doMock("../src/updater.js", async () => {
-      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
-      return {
-        ...real,
-        checkForUpdate: vi.fn(async () => null),
-      };
-    });
+  it("/whatsnew with no release notes → the host's unavailable reply", async () => {
     const { bot } = await buildBot();
     const ctx = makeCtx();
     await getCommand(bot, "whatsnew")(ctx);
-    expect(someReply(ctx, "Couldn't reach npm")).toBe(true);
+    expect(someReply(ctx, "Release notes are unavailable.")).toBe(true);
   });
 
   it("/sync success → runSync called and reply sent", async () => {
@@ -2090,7 +2011,7 @@ describe("version / whatsnew / sync", () => {
     await drainPending();
     expect(reference.runSync).toHaveBeenCalledWith({ chatId: "telegram:777" });
     expect(someReply(ctx, "Syncing training data from intervals.icu...")).toBe(true);
-    expect(someReply(ctx, "Sync")).toBe(true);
+    expect(someReply(ctx, "Sync finished.")).toBe(true);
   });
 
   it("/sync throw → 'something went wrong syncing' apology", async () => {

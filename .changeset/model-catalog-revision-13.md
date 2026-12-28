@@ -3,7 +3,6 @@
 "@enduragent/engine": patch
 "@enduragent/i18n": patch
 "@enduragent/desktop": patch
-"cycling-coach": patch
 ---
 
 User-facing: You can now pick Claude Sonnet 5.6, Claude Opus 5.6, Gemini Helium, MiniMax M4 and GLM-5.4 in Setup and Settings, and outdated models are gone from the lists.

@@ -8,7 +8,6 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": "./dist/index.js",
-    "./migrate": "./dist/migrate.js",
     "./workout-import": "./dist/workout-import/index.js",
     "./trainer": "./dist/trainer/index.js",
     "./plan-scorecard": "./dist/plan-scorecard/index.js"

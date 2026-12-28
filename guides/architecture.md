@@ -5,12 +5,12 @@
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                          You                            │
-│                    Telegram / CLI                       │
+│                 Desktop app / Telegram                  │
 └────────────────────────────┬────────────────────────────┘
                              │
                              ▼
 ┌─────────────────────────────────────────────────────────┐
-│                  Cycling Coach Agent                    │
+│                    Enduragent coach                     │
 │                                                         │
 │  ┌──────────────┐  ┌─────────────┐  ┌───────────────┐   │
 │  │ Coaching     │  │ Cycling     │  │ Memory        │   │
@@ -31,7 +31,7 @@
 └─────────────────────────────────────────────────────────┘
 ```
 
-1. **You send a message** — via Telegram or the command line ("Build me a 12-week gran fondo plan", "What should I ride today?")
+1. **You send a message** — in the desktop app or Telegram ("Build me a 12-week gran fondo plan", "What should I ride today?")
 2. **The coach reads your history** — goals, past conversations, injury notes, and preferences stored locally on your machine
 3. **It pulls your real data** — current fitness, fatigue, form, recent rides, FTP, and zones from intervals.icu
 4. **It runs cycling logic** — zone calculations, periodization models, feasibility checks, workout structure — all deterministic, no guessing
@@ -56,19 +56,18 @@
 
 ### Memory
 
-File-based at `~/.cycling-coach/`:
+File-based under `~/.enduragent/`:
 - `memory/MEMORY.md` — long-term: goals, injury history, preferences
 - `memory/2026-04-13.md` — daily conversation notes
-- `plans/current-plan.json` — active training plan
 
 The agent reads memory at the start of each conversation and writes to it when significant decisions are made (new goal, plan change, injury).
 
-Conversation transcripts live at `~/.cycling-coach/sessions/<chatId>.jsonl`. A session reset renames the transcript to a timestamped archive (`<chatId>.jsonl.reset.<timestamp>`) rather than deleting it, and archives are kept indefinitely by default. To opt into age-based cleanup, set `session.resetArchiveRetentionDays` in `config.yaml` (or the `SESSION_RESET_ARCHIVE_RETENTION_DAYS` env var) to the number of days to keep archives; `0` — the default — keeps them forever. Archive files are owner-readable only (mode `0600`).
+Conversations with the coach live in the local database under `~/.enduragent/store/`.
 
 ## Repository layout
 
 A monorepo. Sport-agnostic infrastructure lives in `core`; each sport implements the Sport contract
-it publishes; the desktop app and the CLI are front ends over the same engine.
+it publishes; the desktop app and its Telegram bot are front ends over the same engine.
 
 ```
 packages/
@@ -82,13 +81,8 @@ packages/
   coach-client/        # WebSocket client for the coaching contract
   coach-cli/           # Terminal surface
   sport-cycling/       # Cycling: soul, skills, tools, schemas
-  sport-running/       # Running: critical-speed-anchored pace zones, soul, skills, tools
-  sport-duathlon/      # Duathlon coordinator (alpha)
   sync-intervals-icu/  # Archive-first intervals.icu source for the Reference layer
   sync-file-import/    # File source (.fit / .tcx / .gpx) for the Reference layer
-  cycling-coach/       # The published npm package and CLI binary
-  running-coach/       # Running agent package
-  duathlon-coach/      # Duathlon agent package (alpha)
 apps/
   desktop/             # Electron main process
   desktop-renderer/    # Desktop UI
@@ -99,28 +93,10 @@ SOUL.md                # Coaching persona
 ## Development
 
 ```bash
-npm run check       # tsc --noEmit + oxlint
-npm test            # vitest (112 tests)
-npm run test:watch  # vitest watch mode
-npm run lint        # oxlint
-npm run fmt         # oxfmt
-npm run build       # tsc → dist/
+pnpm build   # build every package
+pnpm check   # full workspace verification
+pnpm test    # vitest
 ```
-
-### Separating dev from prod
-
-Set `CYCLING_COACH_HOME` to isolate `npm run dev` from the globally-installed
-`cycling-coach` CLI. Each dir has its own `config.yaml`, `auth-profiles.json`,
-`sessions/`, and `memory/`, so dev and prod never collide:
-
-```bash
-# .env (loaded only by `npm run dev`)
-CYCLING_COACH_HOME=~/.cycling-coach-dev
-```
-
-The global install keeps using `~/.cycling-coach`. For full isolation, run
-`npm run setup` once against the dev home to register a separate Telegram bot
-token and (recommended) a separate intervals.icu athlete.
 
 ## Tech stack
 

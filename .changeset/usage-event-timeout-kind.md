@@ -1,6 +1,5 @@
 ---
 "@enduragent/desktop": patch
-"cycling-coach": patch
 ---
 
 feat(usage-events): report a reply that ran out of time as `timeout`, apart from `network`

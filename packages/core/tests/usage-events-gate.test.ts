@@ -3,8 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { USAGE_EVENTS_ENDPOINT } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it } from "vitest";
-import { createBinaryUsageEvents, dailyVersionCheckOffBy } from "../src/usage-events/binary.js";
-import type { UsageEventRequest } from "../src/usage-events/client.js";
 import {
   CONTINUOUS_INTEGRATION_VARIABLES,
   resolveUsageEventsEndpoint,
@@ -15,7 +13,6 @@ import {
   readOrCreateUsageInstallId,
   USAGE_INSTALL_ID_FILE,
 } from "../src/usage-events/install-id.js";
-import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
 
 const FIXTURE_UUID = "10000000-0000-4000-8000-000000000001";
 const LOOPBACK = "http://127.0.0.1:43210/v1/events";
@@ -164,84 +161,5 @@ describe("usage install id", () => {
     readOrCreateUsageInstallId(dir, { createId: () => "20000000-0000-4000-8000-000000000002" });
     expect(readFileSync(join(dir, USAGE_INSTALL_ID_FILE), "utf8")).not.toContain(FIXTURE_UUID);
     expect(readFileSync(join(dir, "instance-id"), "utf8")).toBe(FIXTURE_UUID);
-  });
-});
-
-describe("binary usage events", () => {
-  function binaryEvents(env: Record<string, string>, mode: "cli" | "telegram" = "cli") {
-    const sent: string[] = [];
-    const request: UsageEventRequest = async (_url, init) => {
-      sent.push(String(init.body));
-      return { status: 202 };
-    };
-    const dataDir = tempDir();
-    const events = createBinaryUsageEvents({
-      binary: cyclingBinary,
-      dataDir,
-      mode,
-      appVersion: "2026.5.10",
-      env: { ENDURAGENT_USAGE_EVENTS_ENDPOINT: LOOPBACK, ...env },
-      platform: "linux",
-      official: false,
-      request,
-    });
-    return { events, sent, dataDir };
-  }
-
-  it.each([
-    [{ CI: "true" }],
-    [{ GITHUB_ACTIONS: "true" }],
-    [{ ENDURAGENT_TELEMETRY: "0" }],
-    [{ DO_NOT_TRACK: "1" }],
-  ])("sends nothing and creates no id when %o", async (env) => {
-    for (const mode of ["cli", "telegram"] as const) {
-      const { events, sent, dataDir } = binaryEvents(env, mode);
-      events.announceCli(() => undefined);
-      events.announceBot(() => undefined);
-      events.client.record({ name: "message_sent" });
-      await events.client.settled();
-      expect(sent).toEqual([]);
-      expect(events.telegram.sharing()).toBe(false);
-      expect(() => statSync(join(dataDir, USAGE_INSTALL_ID_FILE))).toThrow();
-    }
-  });
-
-  it("sends app_opened from the CLI with its OS and the bot without one", async () => {
-    const cli = binaryEvents({});
-    cli.events.announceCli(() => undefined);
-    await cli.events.client.settled();
-    const bot = binaryEvents({}, "telegram");
-    bot.events.announceBot(() => undefined);
-    await bot.events.client.settled();
-    expect(JSON.parse(cli.sent[0] ?? "{}")).toMatchObject({
-      event: "app_opened",
-      surface: "cli",
-      os: "linux",
-      app_version: "2026.5.10",
-    });
-    const botBody = JSON.parse(bot.sent[0] ?? "{}") as Record<string, unknown>;
-    expect(botBody).toMatchObject({ event: "app_opened", surface: "telegram-self-hosted" });
-    expect(botBody).not.toHaveProperty("os");
-  });
-
-  it("tells Telegram chats about usage data only when the build really sends it", () => {
-    expect(binaryEvents({}).events.telegram.sharing()).toBe(true);
-    const source = createBinaryUsageEvents({
-      binary: cyclingBinary,
-      dataDir: tempDir(),
-      mode: "telegram",
-      appVersion: "2026.5.10",
-      env: {},
-      platform: "linux",
-      official: false,
-    });
-    expect(source.telegram.sharing()).toBe(false);
-  });
-
-  it("reads the daily version check switch from the binary's own variable", () => {
-    expect(dailyVersionCheckOffBy("cycling-coach", {})).toBeUndefined();
-    expect(dailyVersionCheckOffBy("cycling-coach", { CYCLING_COACH_NO_UPDATE_CHECK: "1" })).toBe(
-      "CYCLING_COACH_NO_UPDATE_CHECK=1",
-    );
   });
 });
