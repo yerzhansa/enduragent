@@ -328,7 +328,7 @@
     "packages/coach-contract/src/athlete-state.ts": 1031,
     "packages/coach-contract/src/rpc.ts": 1770,
     "packages/coach/src/composition.ts": 1594,
-    "packages/coach/src/daemon/handshake.ts": 837,
+    "packages/coach/src/daemon/handshake.ts": 845,
     "packages/coach/src/daemon/rpc-server.ts": 1527,
     "packages/coach/src/desktop-telegram-controller.ts": 1060,
     "packages/coach/src/enduragent.ts": 2574,

@@ -1,5 +1,8 @@
+import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PROTOCOL_VERSION } from "@enduragent/coach-contract";
 import {
@@ -16,61 +19,89 @@ const OLDER = PROTOCOL_VERSION - 1;
 const NEWER = PROTOCOL_VERSION + 1;
 const OWNER = "app-supervised";
 const TOKEN = "synthetic-token";
-const HOME = {
-  root: "/synthetic",
-  storeDir: "/synthetic/store",
-  archiveDir: "/synthetic/archive",
-  configDir: "/synthetic/config",
-};
+const HOME = homeAt("/synthetic");
 const CAPABILITY = Buffer.alloc(32, 1).toString("base64url");
 
-type Answer = (asked: number) => Record<string, unknown>;
+type Answer = (asked: number) => object | "silence";
+type OpenControl = ResolveSecondStarterDependencies["openUpgradeControl"];
 
 interface RunningProcess {
   readonly port: number;
   readonly requests: Array<{ readonly method: string; readonly params: unknown }>;
+  readonly connectionsClosed: Array<Promise<void>>;
 }
 
-const servers: Server[] = [];
+const servers: Array<{ readonly http: Server; readonly sockets: WebSocketServer }> = [];
+const folders: string[] = [];
 
 afterEach(async () => {
-  for (const server of servers.splice(0)) {
-    server.closeAllConnections();
-    await new Promise((resolve) => server.close(resolve));
+  vi.unstubAllGlobals();
+  for (const { http, sockets } of servers.splice(0)) {
+    for (const socket of sockets.clients) socket.terminate();
+    http.closeAllConnections();
+    await new Promise((resolve) => http.close(resolve));
   }
+  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
 });
 
-function acceptedFrame(clientProtocolVersion: number, serverProtocolVersion: number) {
+function homeAt(root: string) {
+  return {
+    root,
+    storeDir: join(root, "store"),
+    archiveDir: join(root, "archive"),
+    configDir: join(root, "config"),
+  };
+}
+
+function protocol11Frame() {
+  return {
+    type: "handshake",
+    status: "accepted",
+    clientProtocolVersion: 11,
+    serverProtocolVersion: 11,
+    owner: OWNER,
+  };
+}
+
+function acceptedFrame(
+  clientProtocolVersion: number,
+  serverProtocolVersion: number,
+  athleteHome = HOME.root,
+) {
   return {
     type: "handshake",
     status: "accepted",
     clientProtocolVersion,
     serverProtocolVersion,
     owner: OWNER,
-    athleteHome: HOME.root,
+    athleteHome,
     rendererCapability: Buffer.alloc(32, 2).toString("base64url"),
   };
 }
 
-function answersAs(own: number): Answer {
-  return (asked) =>
-    asked === own
-      ? acceptedFrame(asked, own)
-      : {
-          type: "handshake",
-          status: "version-mismatch",
-          clientProtocolVersion: asked,
-          serverProtocolVersion: own,
-          direction: asked < own ? "client-older" : "client-newer",
-          owner: OWNER,
-        };
+function mismatchFrame(asked: number, own: number) {
+  return {
+    type: "handshake",
+    status: "version-mismatch",
+    clientProtocolVersion: asked,
+    serverProtocolVersion: own,
+    direction: asked < own ? "client-older" : "client-newer",
+    owner: OWNER,
+  };
+}
+
+function answersAs(own: number, accepted: object = acceptedFrame(own, own)): Answer {
+  return (asked) => (asked === own ? accepted : mismatchFrame(asked, own));
 }
 
 async function runningProcess(answer: Answer): Promise<RunningProcess> {
   const requests: RunningProcess["requests"] = [];
+  const connectionsClosed: RunningProcess["connectionsClosed"] = [];
   const server = createServer();
-  servers.push(server);
-  new WebSocketServer({ server, path: "/rpc" }).on("connection", (socket) => {
+  const sockets = new WebSocketServer({ server, path: "/rpc" });
+  servers.push({ http: server, sockets });
+  sockets.on("connection", (socket) => {
+    connectionsClosed.push(new Promise((resolve) => socket.once("close", () => resolve())));
     socket.once("message", (first) => {
       const { clientProtocolVersion } = JSON.parse(String(first)) as {
         clientProtocolVersion: number;
@@ -85,27 +116,46 @@ async function runningProcess(answer: Answer): Promise<RunningProcess> {
         const status = method === "daemon.reserveUpgrade" ? "reserved" : "accepted";
         socket.send(JSON.stringify({ jsonrpc: "2.0", id, result: { status } }));
       });
-      socket.send(JSON.stringify(answer(clientProtocolVersion)));
+      const frame = answer(clientProtocolVersion);
+      if (frame !== "silence") socket.send(JSON.stringify(frame));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { port: (server.address() as AddressInfo).port, requests };
+  return { port: (server.address() as AddressInfo).port, requests, connectionsClosed };
 }
 
-function openControl(port: number, incumbentProtocolVersion: number) {
+function openControl(port: number, incumbentProtocolVersion: number, timeoutMs?: number) {
   return openAuthenticatedDaemonControl({
     port,
     token: TOKEN,
     incumbentProtocolVersion,
     expectedOwner: OWNER,
+    timeoutMs,
   });
 }
+
+const openControlThatFailsToClose: OpenControl = async (input) => {
+  const control = await openAuthenticatedDaemonControl(input);
+  return {
+    ...control,
+    async close() {
+      await control.close();
+      throw new Error("synthetic close failure");
+    },
+  };
+};
 
 function observe(port: number, clientProtocolVersion = PROTOCOL_VERSION) {
   return observePeerHandshake({ port, token: TOKEN, clientProtocolVersion });
 }
 
-async function resolveAgainst(running: RunningProcess) {
+async function resolveAgainst(
+  running: RunningProcess,
+  {
+    home = HOME,
+    openUpgradeControl = openAuthenticatedDaemonControl,
+  }: { readonly home?: typeof HOME; readonly openUpgradeControl?: OpenControl } = {},
+) {
   const peer = {
     status: "peer-healthy",
     pid: 7,
@@ -114,16 +164,17 @@ async function resolveAgainst(running: RunningProcess) {
   } as const;
   const startEphemeralSuccessor = vi.fn(async () => {});
   const waitForWriterRelease = vi.fn(async () => ({ status: "released" as const }));
+  const releaseFence = vi.fn(async () => {});
   const dependencies: ResolveSecondStarterDependencies = {
     observePeerHandshake,
-    openUpgradeControl: openAuthenticatedDaemonControl,
+    openUpgradeControl,
     classifyPeerReadOnly: async () => ({ status: "peer-healthy", peer }),
     acquireUpgradeFence: async () => ({
       status: "acquired",
       handle: {
-        socketPath: "/synthetic/config/upgrade.sock",
+        socketPath: join(home.configDir, "upgrade.sock"),
         handoffCapability: CAPABILITY,
-        release: async () => {},
+        release: releaseFence,
       },
     }),
     serviceUpgrade: {
@@ -137,13 +188,13 @@ async function resolveAgainst(running: RunningProcess) {
     waitForCompatiblePeer: async () => ({
       status: "published",
       peer: { status: "peer-healthy", pid: 8, port: 41_002, peerVersion: "own" },
-      handshake: acceptedFrame(PROTOCOL_VERSION, PROTOCOL_VERSION) as never,
+      handshake: acceptedFrame(PROTOCOL_VERSION, PROTOCOL_VERSION, home.root) as never,
     }),
   };
   const resolution = await resolveSecondStarter(
     {
       caller: "desktop",
-      home: HOME,
+      home,
       clientProtocolVersion: PROTOCOL_VERSION,
       clientAppVersion: "own",
       bearerToken: TOKEN,
@@ -151,7 +202,7 @@ async function resolveAgainst(running: RunningProcess) {
     },
     dependencies,
   );
-  return { resolution, startEphemeralSuccessor, waitForWriterRelease };
+  return { resolution, startEphemeralSuccessor, waitForWriterRelease, releaseFence };
 }
 
 describe("a running coach process with another protocol number", () => {
@@ -167,6 +218,41 @@ describe("a running coach process with another protocol number", () => {
       { method: "daemon.shutdownForUpgrade", params: handoff },
     ]);
     expect(startEphemeralSuccessor).toHaveBeenCalledOnce();
+  });
+
+  it("is asked to stop when it speaks protocol 11 and names no data folder", async () => {
+    const running = await runningProcess(answersAs(11, protocol11Frame()));
+
+    const { resolution } = await resolveAgainst(running);
+
+    expect(resolution).toMatchObject({ status: "attach", port: 41_002 });
+    expect(running.requests.map(({ method }) => method)).toEqual([
+      "daemon.reserveUpgrade",
+      "daemon.shutdownForUpgrade",
+    ]);
+  });
+
+  it("is replaced even when closing the connection to it fails", async () => {
+    const running = await runningProcess(answersAs(OLDER));
+
+    const { resolution, releaseFence } = await resolveAgainst(running, {
+      openUpgradeControl: openControlThatFailsToClose,
+    });
+
+    expect(resolution).toMatchObject({ status: "attach", port: 41_002 });
+    expect(releaseFence).toHaveBeenCalledOnce();
+  });
+
+  it("is refused, and the reservation is given back, when it does not accept the control connection", async () => {
+    const running = await runningProcess(
+      answersAs(OLDER, { ...acceptedFrame(OLDER, OLDER), owner: "service-managed" }),
+    );
+
+    const { resolution, releaseFence } = await resolveAgainst(running);
+
+    expect(resolution).toMatchObject({ status: "refuse", stderr: UNTRUSTED_PEER_MESSAGE });
+    expect(running.requests).toEqual([]);
+    expect(releaseFence).toHaveBeenCalledOnce();
   });
 
   it("is left alone when it is one number newer", async () => {
@@ -194,12 +280,91 @@ describe("a running coach process with another protocol number", () => {
   });
 });
 
+describe("an older coach process that serves another data folder", () => {
+  async function servedFolder() {
+    const parent = await realpath(await mkdtemp(join(tmpdir(), "takeover-home-")));
+    folders.push(parent);
+    const served = join(parent, "Athlete");
+    await mkdir(served);
+    await mkdir(join(parent, "copy"));
+    await symlink(served, join(parent, "link"), "junction");
+    return { parent, served };
+  }
+
+  it.each([
+    ["a copy", "copy"],
+    ["a link to the folder", "link"],
+    ["other letter case", "athlete"],
+  ])("is not asked to stop by an app on %s", async (_what, name) => {
+    const { parent, served } = await servedFolder();
+    const home = homeAt(join(parent, name));
+    const older = await runningProcess(answersAs(OLDER, acceptedFrame(OLDER, OLDER, served)));
+    const equal = await runningProcess(() =>
+      acceptedFrame(PROTOCOL_VERSION, PROTOCOL_VERSION, served),
+    );
+
+    const { resolution, waitForWriterRelease, releaseFence } = await resolveAgainst(older, {
+      home,
+    });
+
+    expect(resolution).toMatchObject({ status: "refuse", stderr: UNTRUSTED_PEER_MESSAGE });
+    expect(resolution).toEqual((await resolveAgainst(equal, { home })).resolution);
+    expect(older.requests).toEqual([]);
+    expect(waitForWriterRelease).not.toHaveBeenCalled();
+    expect(releaseFence).toHaveBeenCalledOnce();
+    expect(older.connectionsClosed).toHaveLength(3);
+    await Promise.all(older.connectionsClosed);
+  });
+
+  it("gives the app's reservation back even when closing the connection to it fails", async () => {
+    const { parent, served } = await servedFolder();
+    const running = await runningProcess(answersAs(OLDER, acceptedFrame(OLDER, OLDER, served)));
+
+    const { resolution, releaseFence } = await resolveAgainst(running, {
+      home: homeAt(join(parent, "copy")),
+      openUpgradeControl: openControlThatFailsToClose,
+    });
+
+    expect(resolution).toMatchObject({ status: "refuse", stderr: UNTRUSTED_PEER_MESSAGE });
+    expect(running.requests).toEqual([]);
+    expect(releaseFence).toHaveBeenCalledOnce();
+  });
+});
+
 describe("the normal connection", () => {
   it.each([OLDER, NEWER])("does not accept a process that says %i", async (own) => {
     const running = await runningProcess(answersAs(own));
 
     await expect(observe(running.port)).resolves.toMatchObject({ status: "version-mismatch" });
     await expect(observe(running.port, own)).rejects.toThrow("daemon handshake failed");
+  });
+
+  it.each([
+    ["another process", mismatchFrame(OLDER, NEWER), PROTOCOL_VERSION],
+    ["the app's own number", acceptedFrame(PROTOCOL_VERSION, PROTOCOL_VERSION), OLDER],
+  ])("refuses an answer that was meant for a client with %s", async (_what, frame, asked) => {
+    const running = await runningProcess(() => frame);
+
+    await expect(observe(running.port, asked)).rejects.toThrow("daemon handshake failed");
+  });
+
+  it("fails once and says why when the failed connection cannot be closed", async () => {
+    const closeFailure = new Error("synthetic close failure");
+    class UnclosableSocket extends EventTarget {
+      constructor() {
+        super();
+        queueMicrotask(() => this.dispatchEvent(new Event("error")));
+      }
+
+      close(): void {
+        throw closeFailure;
+      }
+    }
+    vi.stubGlobal("WebSocket", UnclosableSocket);
+
+    const failure = await observe(41_000).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ message: "daemon handshake failed", cause: closeFailure });
   });
 });
 
@@ -220,18 +385,20 @@ describe("the connection that asks an older process to stop", () => {
     ["a number that is older still", acceptedFrame(OLDER - 1, OLDER - 1)],
     [
       "no athlete home",
-      {
-        type: "handshake",
-        status: "accepted",
-        clientProtocolVersion: OLDER,
-        serverProtocolVersion: OLDER,
-        owner: OWNER,
-      },
+      { ...protocol11Frame(), clientProtocolVersion: OLDER, serverProtocolVersion: OLDER },
     ],
+    ["a key that does not belong to it", { ...acceptedFrame(OLDER, OLDER), extra: true }],
     ["another owner", { ...acceptedFrame(OLDER, OLDER), owner: "service-managed" }],
   ])("refuses an answer with %s", async (_what, frame) => {
     const running = await runningProcess(() => frame);
 
     await expect(openControl(running.port, OLDER)).rejects.toThrow(/^daemon /u);
+  });
+
+  it("gives up and closes when the process never answers", async () => {
+    const running = await runningProcess(() => "silence");
+
+    await expect(openControl(running.port, OLDER, 100)).rejects.toThrow("daemon handshake failed");
+    await Promise.all(running.connectionsClosed);
   });
 });

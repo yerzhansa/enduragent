@@ -359,8 +359,13 @@ function openHandshake<TFrame extends HandshakeFrame>(
     };
     const fail = (): void => {
       if (!settle()) return;
-      reject(new Error("daemon handshake failed"));
-      socket.close();
+      const failure = new Error("daemon handshake failed");
+      try {
+        socket.close();
+      } catch (error) {
+        failure.cause = error;
+      }
+      reject(failure);
     };
     const onOpen = (): void => {
       try {
@@ -725,6 +730,9 @@ export async function resolveSecondStarter(
       handoffCapability,
     };
     try {
+      if ("athleteHome" in control.accepted && control.accepted.athleteHome !== input.home.root) {
+        throw new Error("daemon control serves another athlete home");
+      }
       await control.reserveUpgrade({
         targetProtocolVersion: input.clientProtocolVersion,
         handoffCapability,

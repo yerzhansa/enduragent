@@ -65,4 +65,26 @@ describe("the protocol number in an accepted answer", () => {
     };
     expect(daemonControlAcceptedFrameSchema(OLDER).safeParse(withoutHome).success).toBe(false);
   });
+
+  it("comes without any extra key", () => {
+    const own = acceptedFrame(PROTOCOL_VERSION, PROTOCOL_VERSION);
+    const older = acceptedFrame(OLDER, OLDER);
+    const mismatch = {
+      type: "handshake",
+      status: "version-mismatch",
+      clientProtocolVersion: PROTOCOL_VERSION,
+      serverProtocolVersion: OLDER,
+      direction: "client-newer",
+      owner: "app-supervised",
+    };
+    for (const [schema, frame] of [
+      [ServerHandshakeFrameSchema, own],
+      [ServerHandshakeFrameSchema, mismatch],
+      [daemonControlAcceptedFrameSchema(OLDER), older],
+      [daemonControlAcceptedFrameSchema(11), protocol11Frame],
+    ] as const) {
+      expect(schema.safeParse(frame).success).toBe(true);
+      expect(schema.safeParse({ ...frame, extra: true }).success).toBe(false);
+    }
+  });
 });

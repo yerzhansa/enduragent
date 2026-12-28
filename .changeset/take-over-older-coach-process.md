@@ -1,6 +1,5 @@
 ---
 "@enduragent/desktop": patch
-"cycling-coach": patch
 ---
 
 fix(coach): let a new app version take over from a running coach process with an older protocol number
