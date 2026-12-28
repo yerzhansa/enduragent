@@ -1,5 +1,5 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
-import { openCoachApiKeyPanel } from "../helpers/coach-setup.js";
+import { openCoachApiKeyPanel, openSettingsApiKeyPanel } from "../helpers/coach-setup.js";
 import { test as readyTest } from "./fixtures/chat-desktop.js";
 import { expect, test as firstRunTest } from "./fixtures/first-run-desktop.js";
 
@@ -209,6 +209,7 @@ for (const width of WIDTHS) {
         .click();
       const providerTrigger = page.locator("#coach-provider");
       const modelTrigger = page.locator("#coach-model");
+      await openSettingsApiKeyPanel(page);
       await providerTrigger.scrollIntoViewIfNeeded();
       for (const provider of PROVIDERS) {
         await chooseProvider(page, providerTrigger, provider);

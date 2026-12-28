@@ -101,7 +101,7 @@ test("the sidebar Sync label and every Settings heading meet WCAG AA in light an
     const headings = page
       .getByRole("region", { name: "Settings", exact: true })
       .getByRole("heading", { level: 2 });
-    await expect(headings.getByText("Channels", { exact: true })).toBeVisible();
+    await expect(headings.getByText("Setup", { exact: true })).toBeVisible();
     await inEachView(scenario, "settings", async (scheme) => {
       for (const heading of await headings.all()) {
         await heading.scrollIntoViewIfNeeded();
@@ -110,7 +110,7 @@ test("the sidebar Sync label and every Settings heading meet WCAG AA in light an
           heading,
         );
       }
-      await headings.getByText("Channels", { exact: true }).scrollIntoViewIfNeeded();
+      await headings.getByText("Setup", { exact: true }).scrollIntoViewIfNeeded();
     });
   } finally {
     await close(scenario);
