@@ -48,9 +48,7 @@ import {
 import { createDaemonHealthState } from "../src/daemon/healthz-server.js";
 import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 import type { MonotonicTimer, ScheduledMonotonicTimer } from "../src/daemon/upgrade-fence.js";
-import type { LocalCoachLifecycle } from "../src/local-runner.js";
 import { currentRpcMethod } from "../src/rpc-diagnostics.js";
-import { createTestCoachLanguage } from "./language-fixture.js";
 import { planCreationOperationStubs } from "./helpers/plan-creation-operation-stubs.js";
 
 const roots: string[] = [];

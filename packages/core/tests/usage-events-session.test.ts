@@ -47,7 +47,7 @@ describe("usage session id", () => {
     expect(currentUsageSessionId(directory, "desktop", START + USAGE_SESSION_IDLE_MS - 1)).toBe(
       first,
     );
-    expect(currentUsageSessionId(directory, "telegram-desktop", START)).not.toBe(first);
+    expect(currentUsageSessionId(directory, "cli", START)).not.toBe(first);
   });
 
   it("starts a new session after 30 minutes without an event", () => {

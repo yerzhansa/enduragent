@@ -4,19 +4,9 @@ import { LanguageTagSchema } from "./language.js";
 export const USAGE_EVENTS_ENDPOINT = "https://events.enduragent.icu/v1/events" as const;
 export const USAGE_EVENT_MAX_BODY_BYTES = 1024;
 
-export const USAGE_EVENT_SURFACES = [
-  "desktop",
-  "cli",
-  "telegram-self-hosted",
-  "telegram-desktop",
-] as const;
+export const USAGE_EVENT_SURFACES = ["desktop", "cli"] as const;
 export const UsageEventSurfaceSchema = z.enum(USAGE_EVENT_SURFACES);
 export type UsageEventSurface = z.infer<typeof UsageEventSurfaceSchema>;
-
-export const USAGE_EVENT_SURFACES_WITH_OS: ReadonlySet<UsageEventSurface> = new Set([
-  "desktop",
-  "cli",
-]);
 
 export const UsageEventOsSchema = z.enum(["macos", "windows", "linux"]);
 export type UsageEventOs = z.infer<typeof UsageEventOsSchema>;
@@ -24,23 +14,6 @@ export type UsageEventOs = z.infer<typeof UsageEventOsSchema>;
 export const USAGE_EVENT_PAGES = ["chat", "calendar", "activity-review", "settings"] as const;
 export const UsageEventPageSchema = z.enum(USAGE_EVENT_PAGES);
 export type UsageEventPage = z.infer<typeof UsageEventPageSchema>;
-
-export const TELEGRAM_COMMANDS = [
-  "status",
-  "workout",
-  "plan",
-  "review",
-  "sync",
-  "feedback",
-  "start",
-  "language",
-  "version",
-  "whatsnew",
-  "update",
-  "other",
-] as const;
-export const TelegramCommandSchema = z.enum(TELEGRAM_COMMANDS);
-export type TelegramCommand = z.infer<typeof TelegramCommandSchema>;
 
 export const USAGE_EVENT_SIGN_IN_SERVICES = [
   "google",
@@ -93,7 +66,6 @@ export const USAGE_EVENT_ERROR_PLACES = [
   "settings.conversation-failed",
   "settings.spend-failed",
   "settings.credentials-failed",
-  "settings.telegram-attention",
   "settings.preferences-failed",
   "setup.status-failed",
   "setup.sign-in-failed",
@@ -112,7 +84,6 @@ export const USAGE_EVENT_EXTERNAL_LINKS = [
   "strava-help",
   "intervals-calendar",
   "intervals-activity",
-  "botfather",
   "openrouter-credits",
   "openrouter-privacy",
   "openrouter-keys",

@@ -57,14 +57,3 @@ export function platformCredentialEncryptionUnavailable(
         keychain: "Keychain",
       });
 }
-
-export function platformCredentialRecoveryAction(
-  projection: DesktopPlatformProjection = rendererPlatformProjection(),
-): Message {
-  return projection.platform === "win32"
-    ? msg("shell.platform.credentialRecoveryAction.windows", {
-        operatingSystem: projection.copy.operatingSystem,
-        encryption: "DPAPI",
-      })
-    : msg("shell.platform.credentialRecoveryAction.mac");
-}
