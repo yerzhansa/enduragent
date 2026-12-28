@@ -10,6 +10,9 @@ const files = readdirSync(FOLDER, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => relative(FOLDER, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
 
+const MAY_READ_CLAIMS = ["promises/easier-weeks-lighter.ts"];
+const DEFINES_CLAIMS = ["from-creation-draft.ts", "plan.ts"];
+
 const read = (file: string) => readFileSync(join(FOLDER, file), "utf8");
 
 describe("the scorecard works without the planner", () => {
@@ -58,6 +61,11 @@ describe("the scorecard works without the planner", () => {
       [`${file} reads types from ../../creation-draft-builder.js`],
       [`${file} reads threshold values instead of taking them as a parameter`],
     ]);
+  });
+
+  it("lets only the named checks read what a plan claims about itself", () => {
+    const readers = files.filter((file) => /claimed(?:Phase|Easier|Purpose)/u.test(read(file)));
+    expect(readers.sort()).toEqual([...DEFINES_CLAIMS, ...MAY_READ_CLAIMS].sort());
   });
 
   it("does not let the adapter run planner code either", () => {
