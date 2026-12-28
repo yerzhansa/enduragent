@@ -98,13 +98,13 @@ export function pairLines(outcomes: readonly PairOutcome[]): string[] {
 }
 
 export function measuredLines(outcomes: readonly PairOutcome[]): string[] {
-  const groups = Map.groupBy(
-    outcomes.filter(({ rule, pair }) => !rule.blocks && pair.athlete.startsWith(RANDOM)),
-    (each) => {
-      const { mode, baseline } = each.edited.after.week;
-      return [editText(each), each.rule.id, `${mode}, ${baseline}`].join(" | ");
-    },
-  );
+  const groups = new Map<string, PairOutcome[]>();
+  for (const each of outcomes) {
+    if (each.rule.blocks || !each.pair.athlete.startsWith(RANDOM)) continue;
+    const { mode, baseline } = each.edited.after.week;
+    const group = [editText(each), each.rule.id, `${mode}, ${baseline}`].join(" | ");
+    groups.set(group, [...(groups.get(group) ?? []), each]);
+  }
   return [...groups].map(([group, among]) => {
     const athletesWith = (result: (typeof RESULTS)[number]) =>
       among.filter(({ outcome }) => outcome.result === result).map(({ pair }) => pair.athlete);

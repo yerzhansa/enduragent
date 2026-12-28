@@ -35,9 +35,13 @@ describe("the lists that the command writes", () => {
   });
 
   it.each([
-    [PAIR_FAILURES, "NO FINDING", ["relation-findings.ts", "finding-examples.ts"]],
-    [LARGE_JUMPS, "NO SWITCH POINT", ["switch-points.ts"]],
-  ] as const)("are not written while a line of $0.name has no name", (file, nameless, helps) => {
+    {
+      file: PAIR_FAILURES,
+      nameless: "NO FINDING",
+      helps: ["relation-findings.ts", "finding-examples.ts"],
+    },
+    { file: LARGE_JUMPS, nameless: "NO SWITCH POINT", helps: ["switch-points.ts"] },
+  ])("are not written while a line of $file.name has no name", ({ file, nameless, helps }) => {
     const lists = [listOf(MEASURED_PAIRS, [KNOWN]), listOf(file, [`a | b | c | 1 | ${nameless}`])];
     const { isRefused, report } = rewritten(lists, write);
     expect(isRefused).toBe(true);

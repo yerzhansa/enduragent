@@ -39,6 +39,14 @@ beforeAll(() => {
   people = samplePopulation(MERGE_SEED, MERGE_ATHLETES);
 }, TIME_LIMIT_MS);
 
+const populations = new Map<Planner, Population>();
+
+function populationBy(planner: Planner): Population {
+  const population = populations.get(planner) ?? plannedPopulation(people, planner);
+  populations.set(planner, population);
+  return population;
+}
+
 const judge = (population: Population, rule: PopulationRule = plansFollowTheAthlete) =>
   rule.run(population, PROVISIONAL_THRESHOLDS);
 
@@ -87,12 +95,12 @@ const knowsTwoAmountsOfHours: Planner = (input) =>
 
 describe("today's planner over many athletes", () => {
   it.each([
-    [plansFollowTheAthlete, DISTANCE_PARTS],
-    [plansFollowGoalAndRiding, TRAINING_PARTS],
-  ] as const)(
-    "keeps the far pairs at least twice as far apart as near twins: $0.id",
-    (rule, parts) => {
-      const outcome = judge(plannedPopulation(people, todaysPlanner), rule);
+    { rule: plansFollowTheAthlete, parts: DISTANCE_PARTS },
+    { rule: plansFollowGoalAndRiding, parts: TRAINING_PARTS },
+  ])(
+    "keeps the far pairs at least twice as far apart as near twins: $rule.id",
+    ({ rule, parts }) => {
+      const outcome = judge(populationBy(todaysPlanner), rule);
       expect(outcome.result).toBe("pass");
       for (const part of parts)
         expect(measuresOf(outcome)[`${part}: ratio`]).toBeGreaterThanOrEqual(2);
@@ -128,7 +136,7 @@ describe("today's planner over many athletes", () => {
 
 describe("a planner that does not look at the athlete", () => {
   it.each(POPULATION_RULES)("fails in every part when all get the same plan: $id", (rule) => {
-    const outcome = judge(plannedPopulation(people, samePlanForEveryone), rule);
+    const outcome = judge(populationBy(samePlanForEveryone), rule);
     const violations = outcome.result === "fail" ? outcome.violations : [];
     expect(violations.map(({ part, measured }) => [part, measured])).toEqual(
       TRAINING_PARTS.map((part) => [part, 0]),
@@ -136,7 +144,7 @@ describe("a planner that does not look at the athlete", () => {
   });
 
   it("fails when it scales one plan by the hours, although near twins hardly differ", () => {
-    const population = plannedPopulation(people, onePlanScaledByHours);
+    const population = populationBy(onePlanScaledByHours);
     expect(failingParts(judge(population))).toEqual(["intensity-mix", "structure"]);
     expect(failingParts(judge(population, plansFollowGoalAndRiding))).toEqual(TRAINING_PARTS);
   });
@@ -145,12 +153,12 @@ describe("a planner that does not look at the athlete", () => {
     ["riding", ignoresTheRiding, ["load-shape", "session-content"]],
     ["goal", ignoresTheGoal, ["intensity-mix"]],
   ] as const)("fails for goal and riding when it ignores the %s", (_name, planner, parts) => {
-    const population = plannedPopulation(people, planner);
+    const population = populationBy(planner);
     expect(failingParts(judge(population, plansFollowGoalAndRiding))).toEqual(parts);
   });
 
   it("fails for goal and riding when it follows only the hours", () => {
-    const population = plannedPopulation(people, followsOnlyTheHours);
+    const population = populationBy(followsOnlyTheHours);
     expect(failingParts(judge(population, plansFollowGoalAndRiding))).toEqual([
       "load-shape",
       "session-content",
@@ -161,7 +169,7 @@ describe("a planner that does not look at the athlete", () => {
 
 describe("what a pass does not prove, as the rules say", () => {
   const ratioOfTheLoad = (planner: Planner) =>
-    measuresOf(judge(plannedPopulation(people, planner)))["load-shape: ratio"];
+    measuresOf(judge(populationBy(planner)))["load-shape: ratio"];
 
   it.each([
     ["ignores goal and riding", followsOnlyTheHours, [plansFollowTheAthlete]],
@@ -171,7 +179,7 @@ describe("what a pass does not prove, as the rules say", () => {
     ["ignores the focus", ignoresTheFocus, POPULATION_RULES],
     ["knows two amounts of hours", knowsTwoAmountsOfHours, POPULATION_RULES],
   ] as const)("a planner that %s can pass", (_name, planner, rules) => {
-    const population = plannedPopulation(people, planner);
+    const population = populationBy(planner);
     for (const rule of rules) expect(judge(population, rule).result).toBe("pass");
   });
 
@@ -191,7 +199,7 @@ describe("what a pass does not prove, as the rules say", () => {
 
 describe("the order of the athletes", () => {
   it.each(POPULATION_RULES)("changes no measure: $id", (rule) => {
-    const population = plannedPopulation(people, todaysPlanner);
+    const population = populationBy(todaysPlanner);
     const turned = (pairs: readonly ComparedAthletes[]) =>
       [...pairs].reverse().map((pair): ComparedAthletes => {
         const [one, other] = pair.plans;

@@ -290,11 +290,11 @@ describe("a missing input or an empty comparison never passes", () => {
   });
 
   it.each([
-    [hardSessionsNeverFall, {}],
-    [moreHardSessionsAreUsed, twoHard],
-    [climbingHasLongerEfforts, {}],
-    [hardGroupRideIsHard, hardGroupRide],
-  ] as const)("when the effort of a ride is not known: $0.id", (rule, answers) => {
+    { rule: hardSessionsNeverFall, answers: {} },
+    { rule: moreHardSessionsAreUsed, answers: twoHard },
+    { rule: climbingHasLongerEfforts, answers: {} },
+    { rule: hardGroupRideIsHard, answers: hardGroupRide },
+  ])("when the effort of a ride is not known: $rule.id", ({ rule, answers }) => {
     for (const [before, after] of [
       [noStep, SOUND_PLAN],
       [SOUND_PLAN, noStep],
@@ -306,9 +306,9 @@ describe("a missing input or an empty comparison never passes", () => {
   });
 
   it.each([
-    [noHardDaysGiveNoHardRides, noHard],
-    [hardRidesLeaveEasyDays, noHardUntil],
-  ] as const)("but a known hard ride still fails: $0.id", (rule, answers) => {
+    { rule: noHardDaysGiveNoHardRides, answers: noHard },
+    { rule: hardRidesLeaveEasyDays, answers: noHardUntil },
+  ])("but a known hard ride still fails: $rule.id", ({ rule, answers }) => {
     const missing = { result: "not-measurable", missing: EFFORT };
     expect(judge(rule, SOUND_PLAN, noKnownHard, answers)).toEqual(missing);
     expect(judge(rule, noKnownHard, SOUND_PLAN, answers)).toEqual(missing);
@@ -371,11 +371,11 @@ describe("the rules for extreme answers", () => {
 
 describe("the rules that ask for a reaction", () => {
   it.each([
-    [moreHardSessionsAreUsed, "A change of 1 session in the whole plan is enough to pass"],
-    [planStartsLater, "A change of 1 day in the whole plan is enough to pass"],
-    [longerPlanHasMoreWeeks, "A change of 1 week in the whole plan is enough to pass"],
-  ] as const)("say how small a reaction may be: $0.id", ({ because }, limit) => {
-    expect(because).toContain(limit);
+    { rule: moreHardSessionsAreUsed, limit: "1 session" },
+    { rule: planStartsLater, limit: "1 day" },
+    { rule: longerPlanHasMoreWeeks, limit: "1 week" },
+  ])("say how small a reaction may be: $rule.id", ({ rule, limit }) => {
+    expect(rule.because).toContain(`A change of ${limit} in the whole plan is enough to pass`);
     expect(moreHoursGiveMoreRiding.because).not.toContain("enough to pass");
   });
 
