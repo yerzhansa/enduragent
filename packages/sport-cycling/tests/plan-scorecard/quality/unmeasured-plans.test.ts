@@ -7,6 +7,7 @@ import {
   inSessions,
   isEvent,
   isVo2max,
+  longerWeeks,
   planned,
   riddenEasily,
   withPower,
@@ -166,6 +167,13 @@ describe("what the quality checks say when they cannot measure", () => {
       "first-week-fits": "missing: the athlete's weekly minutes before the time off",
       "long-ride-start": "missing: the athlete's longest ride before the time off",
     });
+  });
+
+  it("does not compare the blocks of a rider who may return to an old load", () => {
+    const sameStart = planned(longerWeeks([5], 0.918));
+    const back = { ...sameStart, athlete: { ...sameStart.athlete, weeksOff: 4 } };
+    expect(resultsFor(sameStart)["load-rises"]).toBe("fail");
+    expect(resultsFor(back)["load-rises"]).toBe("pass");
   });
 
   it.each([

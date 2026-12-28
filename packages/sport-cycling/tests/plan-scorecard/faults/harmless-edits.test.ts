@@ -49,6 +49,23 @@ describe.each(HARMLESS_EDITS)("nothing changes when you $name", ({ apply }) => {
 });
 
 describe("the harmless edits are real edits", () => {
+  it("has to move today's date with a plan whose start the athlete did not choose", () => {
+    const later = HARMLESS_EDITS.find(({ name }) => name.startsWith("move the start"));
+    const withoutChosenStart = plansForNamedAthletes()
+      .map(([, written]) => written)
+      .filter(({ athlete }) => athlete.chosenStart === undefined);
+    expect(withoutChosenStart.length).toBeGreaterThan(0);
+    for (const written of withoutChosenStart) {
+      const moved = later?.apply(written) ?? written;
+      const leftBehind = { ...moved, athlete: { ...moved.athlete, today: written.athlete.today } };
+      const startOf = (each: WrittenPlan) =>
+        resultsOf(each).find((result) => result.startsWith("start-as-chosen"));
+      expect(startOf(written)).toContain("pass");
+      expect(startOf(moved)).toContain("pass");
+      expect(startOf(leftBehind)).toContain("fail");
+    }
+  });
+
   it("has plans with two equal easy days to swap", () => {
     const plans = [...WRITTEN.map(([, written]) => written), ...RANDOM];
     const swapped = plans.filter(({ plan }) =>

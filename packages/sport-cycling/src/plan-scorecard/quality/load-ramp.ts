@@ -1,6 +1,7 @@
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { changePercent, exceeds, reaches, shownPercent } from "./amounts.js";
+import { isBackFromTimeOff } from "./first-week-fits.js";
 import { planFactsOf, type WeekFacts } from "./plan-facts.js";
 
 export const loadRamp: PlanCheck = {
@@ -56,14 +57,15 @@ export const loadRises: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "Inside a block no loading week is lighter than the one before it, and each block starts 3 to 10 percent above the start of the block before it, unless the week before already fills the athlete's hours.",
+    "Inside a block no loading week is lighter than the one before it, and each block starts 3 to 10 percent above the start of the block before it, unless the week before already fills the athlete's hours. After time off, only the weeks inside a block are compared.",
   run: (plan, athlete, thresholds) => {
     const { loadGrowthInBlockFrom, blockGrowthFrom, blockGrowthUpTo } = thresholds.quality;
     const { blocks } = planFactsOf(plan, athlete, thresholds);
     const inside = blocks
       .flatMap((block) => block.slice(1).map((after, index) => ({ before: block[index], after })))
       .filter(canGrow);
-    const across = blocks
+    const mayReturnToAnOldLoad = isBackFromTimeOff(athlete);
+    const across = (mayReturnToAnOldLoad ? [] : blocks)
       .slice(1)
       .map((block, index) => ({ before: blocks[index][0], after: block[0] }))
       .filter(canGrow);

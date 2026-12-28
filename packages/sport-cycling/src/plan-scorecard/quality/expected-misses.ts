@@ -204,6 +204,18 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     reason: "The first week is within 85 to 110 percent of this rider's recent weeks too.",
   },
   {
+    fault: "other-athlete",
+    strength: "a rider with half the training",
+    checkId: "easy-rides-stay-easy",
+    reason: "The check takes its range from the hours of the plan, not from the athlete's hours.",
+  },
+  {
+    fault: "other-athlete",
+    strength: "a rider with half the training",
+    checkId: "enough-hard-work",
+    reason: "The check takes its range from the hours of the plan, not from the athlete's hours.",
+  },
+  {
     fault: "goal-out-of-reach",
     strength: "an ultra in 12 weeks",
     checkId: "goal-in-reach",
