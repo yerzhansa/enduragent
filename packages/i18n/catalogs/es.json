@@ -1155,8 +1155,7 @@
         "fastAndCheap": "rápido y económico",
         "faster": "más rápido",
         "manyModels": "una clave, muchos modelos",
-        "mostCapable": "el más capaz",
-        "recommended": "recomendado"
+        "mostCapable": "el más capaz"
       },
       "modelVia": "{{model}} (mediante {{provider}})",
       "otherModel": "Otro modelo…",
@@ -2168,8 +2167,7 @@
         "fastAndCheap": "rápido y económico",
         "faster": "más rápido",
         "manyModels": "una clave, muchos modelos",
-        "mostCapable": "el más capaz",
-        "recommended": "recomendado"
+        "mostCapable": "el más capaz"
       },
       "modelName": "Nombre del modelo",
       "modelNameIsRequired": "El nombre del modelo es obligatorio",

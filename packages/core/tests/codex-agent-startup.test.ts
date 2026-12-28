@@ -19,7 +19,7 @@ function readyReport() {
     account: { type: "chatgpt" as const, email: "rider@example.test", planType: "pro" },
     identityLine: "Signed in as rider@example.test - ChatGPT Pro plan",
     foreignServers: [] as readonly string[],
-    models: ["gpt-5.6-sol"] as readonly string[],
+    models: ["gpt-6.2-sol"] as readonly string[],
     warnings: [] as readonly string[],
   };
 }
@@ -28,7 +28,7 @@ describe("codex-agent startup gate", () => {
   it("refuses on windows before any binary resolution or enablement check", async () => {
     const sink = collector();
     const result = await runCodexAgentStartupGate(
-      { settings: { enabled: true }, model: "gpt-5.6-sol" },
+      { settings: { enabled: true }, model: "gpt-6.2-sol" },
       {
         platform: "win32",
         ensureReady: async () => {
@@ -46,7 +46,7 @@ describe("codex-agent startup gate", () => {
   it("refuses when the lane was never enabled", async () => {
     const sink = collector();
     const result = await runCodexAgentStartupGate(
-      { settings: { enabled: false }, model: "gpt-5.6-sol" },
+      { settings: { enabled: false }, model: "gpt-6.2-sol" },
       {
         platform: "darwin",
         ensureReady: async () => {
@@ -63,7 +63,7 @@ describe("codex-agent startup gate", () => {
   it("refuses when the block is absent entirely", async () => {
     const sink = collector();
     await runCodexAgentStartupGate(
-      { settings: undefined, model: "gpt-5.6-sol" },
+      { settings: undefined, model: "gpt-6.2-sol" },
       {
         platform: "linux",
         ensureReady: async () => {
@@ -81,13 +81,13 @@ describe("codex-agent startup gate", () => {
     const result = await runCodexAgentStartupGate(
       {
         settings: { enabled: true, binaryPath: "/opt/synthetic/bin/codex" },
-        model: "gpt-5.6-sol",
+        model: "gpt-6.2-sol",
       },
       {
         platform: "darwin",
         ensureReady: async (input) => {
           expect(input.binaryPath).toBe("/opt/synthetic/bin/codex");
-          expect(input.model).toBe("gpt-5.6-sol");
+          expect(input.model).toBe("gpt-6.2-sol");
           return readyReport();
         },
         log: (line) => sink.lines.push(line),
@@ -102,7 +102,7 @@ describe("codex-agent startup gate", () => {
   it("refuses with the taxonomy message when the probe returns a refusal", async () => {
     const sink = collector();
     const result = await runCodexAgentStartupGate(
-      { settings: { enabled: true }, model: "gpt-5.6-sol" },
+      { settings: { enabled: true }, model: "gpt-6.2-sol" },
       {
         platform: "darwin",
         ensureReady: async () => ({
@@ -121,7 +121,7 @@ describe("codex-agent startup gate", () => {
   it("refuses on an unexpected probe failure instead of serving", async () => {
     const sink = collector();
     await runCodexAgentStartupGate(
-      { settings: { enabled: true }, model: "gpt-5.6-sol" },
+      { settings: { enabled: true }, model: "gpt-6.2-sol" },
       {
         platform: "darwin",
         ensureReady: async () => {

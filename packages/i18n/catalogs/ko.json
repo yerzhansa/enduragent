@@ -1148,8 +1148,7 @@
         "fastAndCheap": "빠르고 저렴함",
         "faster": "더 빠름",
         "manyModels": "하나의 키로 여러 모델 사용",
-        "mostCapable": "최고 성능",
-        "recommended": "권장"
+        "mostCapable": "최고 성능"
       },
       "modelVia": "{{model}} ({{provider}} 경유)",
       "otherModel": "다른 모델…",
@@ -2113,8 +2112,7 @@
         "fastAndCheap": "빠르고 저렴함",
         "faster": "더 빠름",
         "manyModels": "키 하나로 여러 모델 사용",
-        "mostCapable": "가장 뛰어난 성능",
-        "recommended": "권장"
+        "mostCapable": "가장 뛰어난 성능"
       },
       "modelName": "모델 이름",
       "modelNameIsRequired": "모델 이름을 입력하세요",

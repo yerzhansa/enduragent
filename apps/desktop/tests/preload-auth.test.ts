@@ -2254,7 +2254,7 @@ describe("desktop preload ChatGPT auth", () => {
         provider: "anthropic",
         model: "claude-opus-5",
         kind: "retired",
-        replacedBy: "claude-opus-5-5",
+        replacedBy: "claude-opus-5-6",
       },
       {
         provider: "openrouter",

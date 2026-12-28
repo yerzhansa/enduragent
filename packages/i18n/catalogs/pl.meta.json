@@ -1872,10 +1872,6 @@
       "sourceHash": "503961653922880562a07a9dd60a2d9456a5c66f803a54be4b37b96d83e40fbf",
       "translatedBy": "model"
     },
-    "setup.ai.modelHints.recommended": {
-      "sourceHash": "dd6d876548037ec722252b45795206575e7040eba1ca076cf1732a4a903cadba",
-      "translatedBy": "model"
-    },
     "setup.ai.modelVia": {
       "sourceHash": "cb76a48e2a44142c2da98686c876b7ffff3e87d7b90b1f74a9fc320ec8641201",
       "translatedBy": "model"
@@ -3170,10 +3166,6 @@
     },
     "cli.setup.modelHints.mostCapable": {
       "sourceHash": "503961653922880562a07a9dd60a2d9456a5c66f803a54be4b37b96d83e40fbf",
-      "translatedBy": "model"
-    },
-    "cli.setup.modelHints.recommended": {
-      "sourceHash": "dd6d876548037ec722252b45795206575e7040eba1ca076cf1732a4a903cadba",
       "translatedBy": "model"
     },
     "cli.setup.modelName": {
