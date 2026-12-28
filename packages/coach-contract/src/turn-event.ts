@@ -24,6 +24,7 @@ export const TurnFailureKindSchema = z.enum([
   "model",
   "rate",
   "network",
+  "timeout",
   "data_policy",
   "other",
 ]);

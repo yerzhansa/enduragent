@@ -69,7 +69,7 @@ const PROVIDERS = new Set([
 ]);
 const REPLY_OUTCOMES = new Set(["completed", "stopped", "failed"]);
 // Failed reply kinds from the desktop's ADR-0095.
-const REPLY_ERROR_KINDS = new Set(["auth", "billing", "model", "rate", "network", "data_policy", "other"]);
+const REPLY_ERROR_KINDS = new Set(["auth", "billing", "model", "rate", "network", "timeout", "data_policy", "other"]);
 const CHANGE_SET_DECISIONS = new Set(["approved", "rejected"]);
 // Workout review values from the desktop's packages/coach-contract/src/usage-events.ts.
 const WORKOUT_REVIEW_FAILURE_KINDS = new Set(["partial", "uncertain", "blocked"]);
