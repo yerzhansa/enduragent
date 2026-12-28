@@ -1,43 +1,7 @@
-// changeset-userfacing-lint:skip-file — this gate's own source and its test
-// legitimately embed sample changeset bodies (with `User-facing:` lines) and
-// sample package names as fixtures; without the marker the gate would have no
-// reason to flag itself, but the marker keeps the convention uniform with the
-// sibling gates whose source/tests embed the tokens they scan for.
-/**
- * Changeset user-facing routing lint — `pnpm check:changeset-userfacing`.
- *
- * `User-facing:` lines flow into the release notes for the named product. npm
- * binary notes feed Telegram's `/whatsnew`; desktop notes feed the independent
- * signed desktop GitHub Release. A line filed only against an internal package
- * has no user-facing release destination. This gate blocks that misfiling on
- * PR: every marked changeset MUST name at least one user-facing release target.
- *
- * "Published binary" is computed DYNAMICALLY from the on-disk package manifests
- * (`packages/<dir>/package.json`), never hardcoded:
- *   hasBin  = pkg.bin is a non-empty string OR an object with >= 1 key
- *   isPublic = pkg.private !== true   (a missing `private` field is public)
- *   publishedBinary = hasBin && isPublic
- * The set is keyed by `pkg.name` (npm identity), since the directory basename
- * and the scoped npm name can diverge. This auto-extends: the moment a sibling
- * binary drops `private` (or sets it false) it joins the set with zero code
- * change; marking the one published binary private auto-removes it.
- *
- * The private `@enduragent/desktop` package is an explicit release target: it
- * ships through the independent signed desktop workflow rather than npm.
- *
- * A changeset with NO `User-facing:` line is unaffected (pure-infra changesets
- * legitimately target only the private packages). `.changeset/README.md` and
- * `.changeset/config.json` are not changesets and are ignored.
- *
- * Parsing matches the sibling gates: `.md` is treated as a frontmatter block
- * (the leading `--- ... ---` fence) plus a prose body, both reached by plain
- * string scanning — no YAML or frontmatter library. The `User-facing:` line is
- * matched case-insensitively anywhere in the BODY; the package list is read
- * from the frontmatter's `"<name>": <bump>` lines.
- */
-
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { globSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { parse } from "yaml";
+import { z } from "zod";
 import { ext, collectFiles, makeSkipCheck, nonFlagArgs, runGateCli } from "./lint-fs.js";
 
 export interface ChangesetHit {
@@ -48,9 +12,12 @@ export interface ChangesetHit {
   readonly reason: "missing-release-target" | "empty-user-facing";
 }
 
+export type PackageNameHit =
+  | { readonly file: string; readonly reason: "unknown-package"; readonly packageName: string }
+  | { readonly file: string; readonly reason: "unreadable-package-list"; readonly detail: string };
+
 const MD_EXTS = new Set([".md", ".mdx"]);
 
-// Filenames inside .changeset/ that are NOT changesets.
 const NON_CHANGESET_BASENAMES: ReadonlySet<string> = new Set(["README.md", "config.json"]);
 
 const SKIP_DIRECTIVE = "changeset-userfacing-lint:skip-file";
@@ -58,34 +25,23 @@ const INDEPENDENT_RELEASE_TARGETS: ReadonlySet<string> = new Set(["@enduragent/d
 
 const isSkippedFile = makeSkipCheck(SKIP_DIRECTIVE);
 
-// A `User-facing:` marker anywhere in a body line, case-insensitive and
-// UNANCHORED, matching the literal `User-facing:` token the consumer keys on:
-// `parseUserFacing` in packages/core/src/release-notes.ts (`/User-facing:\s*(.+?)\s*$/i`).
-// Unanchored is what makes the gate sound — a marker written as a markdown
-// bullet (`- User-facing: …`) or otherwise indented still reaches /whatsnew, so
-// the gate MUST see it too; an anchored `^[ \t]*…` regex would miss the bullet
-// form and let a real misfiling through. The colon is required immediately
-// after `facing` (no `[ \t]*` before it) so the gate stays in lockstep with the
-// consumer and does not over-flag a `User-facing :` form the consumer ignores.
 const USER_FACING_RE = /user-facing:/i;
 
-// A frontmatter package entry: `"<name>": <bump>`. The name is double-quoted;
-// the bump (patch/minor/major) follows a colon. Single-quoted or unquoted YAML
-// keys are not produced by `changeset add`, so the double-quoted shape is the
-// one the tool emits and the only one we read.
 const FRONTMATTER_PKG_RE = /^[ \t]*"([^"]+)"[ \t]*:[ \t]*\S/;
+
+const CHANGESETS_README_RE = /^readme\.md$/i;
+const CHANGESETS_FRONTMATTER_RE = /\s*---([^]*?)\n\s*---\s*(?:\n|$)/;
+
+const WORKSPACE_FILE = "pnpm-workspace.yaml";
+const workspaceSchema = z.object({ packages: z.array(z.string()).min(1) });
+const manifestSchema = z.object({ name: z.string().min(1) });
+const packageListSchema = z.record(z.string(), z.unknown()).nullable();
 
 function basenameOf(file: string): string {
   const i = Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\"));
   return i === -1 ? file : file.slice(i + 1);
 }
 
-/**
- * Split a changeset's raw text into its frontmatter block and body. The
- * frontmatter is the content between the first `---` fence and the next `---`
- * fence (the changeset format always opens with `---` on line 1). When no
- * closing fence is found, everything is treated as body (no package list).
- */
 function splitFrontmatter(source: string): {
   frontmatter: string;
   body: string;
@@ -100,7 +56,6 @@ function splitFrontmatter(source: string): {
       return {
         frontmatter: lines.slice(1, i).join("\n"),
         body: lines.slice(i + 1).join("\n"),
-        // 1-based source line of the body's first line (after the closing fence).
         bodyStartLine: i + 2,
       };
     }
@@ -108,7 +63,6 @@ function splitFrontmatter(source: string): {
   return { frontmatter: "", body: source, bodyStartLine: 1 };
 }
 
-/** Package names from a changeset's frontmatter package list. */
 function parseFrontmatterPackages(frontmatter: string): string[] {
   const names: string[] = [];
   for (const line of frontmatter.split("\n")) {
@@ -118,19 +72,13 @@ function parseFrontmatterPackages(frontmatter: string): string[] {
   return names;
 }
 
-/**
- * Discover the set of published-binary package names by scanning
- * `<packagesDir>/<entry>/package.json`. A package qualifies when it declares a
- * non-empty `bin` AND is not `private`. Unparseable manifests are skipped with
- * a warning rather than crashing the gate. Keyed by `pkg.name`.
- */
 export function discoverPublishedBinaries(packagesDir: string): Set<string> {
   const published = new Set<string>();
   let entries: string[];
   try {
     entries = readdirSync(packagesDir);
   } catch {
-    return published; // no packages dir in scope (e.g. a temp tree) — empty set
+    return published;
   }
   for (const entry of entries) {
     const manifestPath = join(packagesDir, entry, "package.json");
@@ -139,7 +87,7 @@ export function discoverPublishedBinaries(packagesDir: string): Set<string> {
       if (!statSync(manifestPath).isFile()) continue;
       raw = readFileSync(manifestPath, "utf-8");
     } catch {
-      continue; // no package.json under this entry
+      continue;
     }
     let pkg: { name?: unknown; bin?: unknown; private?: unknown };
     try {
@@ -203,11 +151,6 @@ function findHitsInChangesetFile(file: string, published: ReadonlySet<string>): 
   return hits;
 }
 
-/**
- * Lint the given files. Non-`.md`/`.mdx` files are skipped silently so the
- * aggregator tolerates `git diff --name-only` output. The published-binary set
- * is computed once from `packagesDir`.
- */
 export function findChangesetHits(
   files: readonly string[],
   packagesDir = "packages",
@@ -220,6 +163,64 @@ export function findChangesetHits(
     }
   }
   return out;
+}
+
+export function discoverWorkspacePackages(rootDir: string): Set<string> {
+  const workspace = workspaceSchema.parse(
+    parse(readFileSync(join(rootDir, WORKSPACE_FILE), "utf-8")),
+  );
+  const manifests = globSync(
+    workspace.packages.map((pattern) => `${pattern}/package.json`),
+    { cwd: rootDir, exclude: ["**/node_modules/**"] },
+  );
+  return new Set(
+    manifests.map(
+      (manifest) =>
+        manifestSchema.parse(JSON.parse(readFileSync(join(rootDir, manifest), "utf-8"))).name,
+    ),
+  );
+}
+
+function findPackageNameHitsInFile(
+  file: string,
+  workspacePackages: ReadonlySet<string>,
+): PackageNameHit[] {
+  const unreadable = (detail: string): PackageNameHit[] => [
+    { file, reason: "unreadable-package-list", detail },
+  ];
+  const packageList = CHANGESETS_FRONTMATTER_RE.exec(readFileSync(file, "utf-8"))?.[1];
+  if (packageList === undefined) return unreadable('no package list between two "---" lines');
+  let parsed: unknown;
+  try {
+    parsed = parse(packageList.trimEnd());
+  } catch (error) {
+    return unreadable(String(error).split("\n")[0].replace(/:$/, ""));
+  }
+  const releases = packageListSchema.safeParse(parsed);
+  if (!releases.success) return unreadable("expected one `package: bump` pair on each line");
+  return Object.keys(releases.data ?? {})
+    .filter((packageName) => !workspacePackages.has(packageName))
+    .map((packageName) => ({ file, reason: "unknown-package", packageName }));
+}
+
+export function findPackageNameHits(
+  files: readonly string[],
+  workspacePackages: ReadonlySet<string>,
+): PackageNameHit[] {
+  return files
+    .filter((file) => ext(file) === ".md" && !CHANGESETS_README_RE.test(basenameOf(file)))
+    .flatMap((file) => findPackageNameHitsInFile(file, workspacePackages));
+}
+
+export function formatPackageNameHit(
+  hit: PackageNameHit,
+  workspacePackages: ReadonlySet<string>,
+): string {
+  const problem =
+    hit.reason === "unknown-package"
+      ? `names "${hit.packageName}", which is not a package in this workspace`
+      : `has a package list that changesets cannot read (${hit.detail})`;
+  return `${hit.file}  ${problem}; allowed packages: ${[...workspacePackages].sort().join(", ")}`;
 }
 
 const DEFAULT_SCAN_PATHS: readonly string[] = [".changeset"];
@@ -239,6 +240,35 @@ function formatHit(hit: ChangesetHit): string {
   );
 }
 
+function reportPackageNameHits(
+  hits: readonly PackageNameHit[],
+  workspacePackages: ReadonlySet<string>,
+): void {
+  if (hits.length === 0) return;
+  console.error(`check-changeset-userfacing: ${hits.length} package name violation(s) found:`);
+  for (const hit of hits) console.error("  " + formatPackageNameHit(hit, workspacePackages));
+  console.error(
+    "\n`changeset version` fails on these, so no Version Packages PR can be opened or updated. " +
+      "Correct the package list at the top of the changeset.",
+  );
+}
+
+function reportUserFacingHits(
+  hits: readonly ChangesetHit[],
+  releaseTargets: ReadonlySet<string>,
+): void {
+  if (hits.length === 0) return;
+  console.error(`check-changeset-userfacing: ${hits.length} User-facing violation(s) found:`);
+  for (const hit of hits) console.error("  " + formatHit(hit));
+  console.error(
+    "\nA `User-facing:` line needs substantive text and a user-facing release target: an npm binary " +
+      "or the independently released @enduragent/desktop app. " +
+      `Currently: ${[...releaseTargets].sort().join(", ") || "none"}. ` +
+      "Add it to the changeset frontmatter, or drop the User-facing line if the change " +
+      "is pure infra. See .changeset/README.md / CLAUDE.local.md (Changesets).",
+  );
+}
+
 export function main(argv: readonly string[]): number {
   const args = nonFlagArgs(argv);
   const inputPaths = args.length > 0 ? args : DEFAULT_SCAN_PATHS;
@@ -252,24 +282,19 @@ export function main(argv: readonly string[]): number {
     return 0;
   }
 
+  const workspacePackages = discoverWorkspacePackages(".");
+  const packageNameHits = findPackageNameHits(changesetFiles, workspacePackages);
   const releaseTargets = discoverUserFacingReleaseTargets(DEFAULT_PACKAGES_DIR);
-  const hits = findChangesetHits(changesetFiles, DEFAULT_PACKAGES_DIR);
-  if (hits.length === 0) {
+  const userFacingHits = findChangesetHits(changesetFiles, DEFAULT_PACKAGES_DIR);
+  if (packageNameHits.length === 0 && userFacingHits.length === 0) {
     console.log(
       `check-changeset-userfacing: ${changesetFiles.length} changeset(s) clean ` +
         `(release targets: ${[...releaseTargets].sort().join(", ") || "none"}).`,
     );
     return 0;
   }
-  console.error(`check-changeset-userfacing: ${hits.length} User-facing violation(s) found:`);
-  for (const hit of hits) console.error("  " + formatHit(hit));
-  console.error(
-    "\nA `User-facing:` line needs substantive text and a user-facing release target: an npm binary " +
-      "or the independently released @enduragent/desktop app. " +
-      `Currently: ${[...releaseTargets].sort().join(", ") || "none"}. ` +
-      "Add it to the changeset frontmatter, or drop the User-facing line if the change " +
-      "is pure infra. See .changeset/README.md / CLAUDE.local.md (Changesets).",
-  );
+  reportPackageNameHits(packageNameHits, workspacePackages);
+  reportUserFacingHits(userFacingHits, releaseTargets);
   return 1;
 }
 

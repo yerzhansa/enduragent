@@ -1,18 +1,21 @@
-// changeset-userfacing-lint:skip-file — this test embeds sample changeset
-// bodies with `User-facing:` lines and sample package names as fixtures; the
-// marker keeps it uniform with the sibling gates' tests.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import {
   findChangesetHits,
+  findPackageNameHits,
+  formatPackageNameHit,
   discoverPublishedBinaries,
   discoverUserFacingReleaseTargets,
+  discoverWorkspacePackages,
   main,
   type ChangesetHit,
 } from "./check-changeset-user-facing.js";
+import { checkReleaseChangesets } from "./check-release-changesets.js";
+import { detectTestScope } from "./ui-verification/desktop-scope.js";
 
 let tempDir: string;
 
@@ -31,13 +34,8 @@ function write(rel: string, contents: string): string {
   return p;
 }
 
-/**
- * Lay down a `packages/` tree mirroring the real repo's published-binary state:
- * `cycling-coach` (bin + public) is the only published binary; the sport and
- * core packages are private. Returns the absolute `packages/` dir path to pass
- * as the gate's `packagesDir`.
- */
 function writeRealisticPackages(): string {
+  write("pnpm-workspace.yaml", `packages:\n  - "packages/*"\n  - "apps/*"\n`);
   write(
     "packages/cycling-coach/package.json",
     JSON.stringify({ name: "cycling-coach", bin: { "cycling-coach": "dist/index.js" } }),
@@ -116,7 +114,6 @@ describe("discoverPublishedBinaries", () => {
 
   it("auto-extends when a private binary drops its private flag", () => {
     const pkgsDir = writeRealisticPackages();
-    // running-coach starts private; rewrite it as public.
     write(
       "packages/running-coach/package.json",
       JSON.stringify({ name: "running-coach", bin: { "running-coach": "dist/index.js" } }),
@@ -256,8 +253,6 @@ describe("findChangesetHits — User-facing routing", () => {
   });
 
   it("does NOT treat a User-facing line in the FRONTMATTER as a body marker", () => {
-    // A `User-facing:` that lands inside the frontmatter fence (malformed, but
-    // possible) is not a body line; with no body marker there is no violation.
     const pkgsDir = writeRealisticPackages();
     const file = write(
       ".changeset/in-frontmatter.md",
@@ -268,11 +263,6 @@ describe("findChangesetHits — User-facing routing", () => {
 });
 
 describe("findChangesetHits — marker forms the consumer renders (escape-hole regression)", () => {
-  // `parseUserFacing` in packages/core/src/release-notes.ts matches `User-facing:`
-  // UNANCHORED, so the published release body /whatsnew reads renders the marker
-  // even when it is written as a markdown bullet or otherwise indented. An
-  // anchored gate regex would miss these and let a misfiling reach athletes;
-  // these pin the gate's detector to the consumer's breadth.
   it("FAIL: bullet `- User-facing:` filed against core only (was an escape hole)", () => {
     const pkgsDir = writeRealisticPackages();
     const file = write(
@@ -281,7 +271,6 @@ describe("findChangesetHits — marker forms the consumer renders (escape-hole r
     );
     const hits = findChangesetHits([file], pkgsDir);
     expect(hits).toHaveLength(1);
-    // Location points at the body line (source line 5), not the frontmatter.
     expect(hits[0].line).toBe(5);
   });
 
@@ -313,9 +302,6 @@ describe("findChangesetHits — marker forms the consumer renders (escape-hole r
   });
 
   it("PASS (not over-flagged): `User-facing :` with a space before the colon — the consumer ignores it, so the gate must too", () => {
-    // parseUserFacing requires the colon immediately after `facing`; a
-    // space-before-colon form is never rendered to athletes, so it is not a
-    // misfiling the gate should flag (avoids a false positive).
     const pkgsDir = writeRealisticPackages();
     const file = write(
       ".changeset/space-before-colon.md",
@@ -396,6 +382,20 @@ describe("main — CLI entrypoint over the default scope", () => {
     expect(output).toContain(join(".changeset", "bad.md"));
   });
 
+  it("returns 1 and names the file, the removed package and the allowed packages", () => {
+    writeRealisticPackages();
+    write(".changeset/removed.md", `---\n"@enduragent/removed": patch\n---\n\nInfra only.\n`);
+    process.chdir(tempDir);
+    expect(main([])).toBe(1);
+    const output = errSpy.mock.calls.map((call: unknown[]) => call.join(" ")).join("\n");
+    expect(output).toContain(join(".changeset", "removed.md"));
+    expect(output).toContain(`"@enduragent/removed"`);
+    expect(output).toContain(
+      "@enduragent/core, @enduragent/sport-cycling, cycling-coach, running-coach",
+    );
+    expect(output).not.toContain("User-facing");
+  });
+
   it("returns 0 when every User-facing changeset names the published binary", () => {
     writeRealisticPackages();
     write(
@@ -411,8 +411,6 @@ describe("main — CLI entrypoint over the default scope", () => {
     write(".changeset/config.json", `{ "x": 1 }`);
     write(".changeset/README.md", `# docs`);
     process.chdir(tempDir);
-    // README.md is collected (it's .md) but ignored as a non-changeset; it is
-    // still in scope as a file, so this exercises the clean-output path.
     expect(main([])).toBe(0);
   });
 });
@@ -431,5 +429,128 @@ describe("hit shape", () => {
       expect(h.column).toBeGreaterThan(0);
       expect(h.namedPackages.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("discoverWorkspacePackages", () => {
+  it("reads every package matched by the workspace globs, and not the workspace root", () => {
+    writeRealisticPackages();
+    write("package.json", JSON.stringify({ name: "workspace-root", private: true }));
+    write("apps/desktop/package.json", JSON.stringify({ name: "@enduragent/desktop" }));
+    write("apps/notes/README.md", "No package here.\n");
+    write("examples/demo/package.json", JSON.stringify({ name: "outside-the-globs" }));
+    expect([...discoverWorkspacePackages(tempDir)].sort()).toEqual([
+      "@enduragent/core",
+      "@enduragent/desktop",
+      "@enduragent/sport-cycling",
+      "cycling-coach",
+      "running-coach",
+    ]);
+  });
+
+  it("fails when the workspace file is missing or lists no packages", () => {
+    expect(() => discoverWorkspacePackages(tempDir)).toThrow("pnpm-workspace.yaml");
+    write("pnpm-workspace.yaml", "injectWorkspacePackages: true\n");
+    expect(() => discoverWorkspacePackages(tempDir)).toThrow();
+  });
+});
+
+describe("findPackageNameHits", () => {
+  const workspacePackages = new Set(["@enduragent/coach", "enduragent-notes"]);
+
+  function hitsFor(contents: string, name = "example.md") {
+    const file = write(`.changeset/${name}`, contents);
+    return findPackageNameHits([file], workspacePackages).map((hit) =>
+      hit.reason === "unknown-package" ? hit.packageName : hit.reason,
+    );
+  }
+
+  it.each([
+    ["double quotes", `---\n"@enduragent/coach": patch\n---\n\nText.\n`],
+    ["single quotes", `---\n'@enduragent/coach': patch\n---\n\nText.\n`],
+    ["no quotes", `---\nenduragent-notes: patch\n---\n\nText.\n`],
+    ["CRLF line ends", `---\r\n"@enduragent/coach": patch\r\n---\r\n\r\nText.\r\n`],
+    ["an empty changeset", "---\n---\n"],
+    ["an empty changeset with text", "---\n---\n\nNo release.\n"],
+    ["an empty changeset with CRLF line ends", "---\r\n---\r\n"],
+  ])("accepts %s", (_label, contents) => {
+    expect(hitsFor(contents)).toEqual([]);
+  });
+
+  it.each([
+    ["double quotes", `---\n"cycling-coach": patch\n---\n\nText.\n`],
+    ["single quotes", `---\n'cycling-coach': patch\n---\n\nText.\n`],
+    ["no quotes", `---\ncycling-coach: patch\n---\n\nText.\n`],
+    ["CRLF line ends", `---\r\n"cycling-coach": patch\r\n---\r\n\r\nText.\r\n`],
+    ["a known package first", `---\n"@enduragent/coach": patch\n"cycling-coach": patch\n---\n`],
+    ["a known package last", `---\ncycling-coach: patch\n"@enduragent/coach": patch\n---\n`],
+    [
+      "the skip marker inside",
+      `---\n"cycling-coach": patch\n---\n\n<!-- changeset-userfacing-lint:skip-file -->\n`,
+    ],
+    [
+      "the skip marker above the package list",
+      `<!-- changeset-userfacing-lint:skip-file -->\n---\n"cycling-coach": patch\n---\n`,
+    ],
+  ])("rejects a removed package written with %s", (_label, contents) => {
+    expect(hitsFor(contents)).toEqual(["cycling-coach"]);
+  });
+
+  it.each([
+    ["a scoped name without quotes", `---\n@enduragent/coach: patch\n---\n\nText.\n`],
+    ["a list instead of a map", `---\n- "@enduragent/coach"\n---\n\nText.\n`],
+    ["no package list", "Text.\n"],
+    ["no contents", ""],
+  ])("rejects a changeset with %s", (_label, contents) => {
+    expect(hitsFor(contents)).toEqual(["unreadable-package-list"]);
+  });
+
+  it("ignores files that changesets does not read", () => {
+    expect(hitsFor("# Changesets\n", "README.md")).toEqual([]);
+    expect(hitsFor("# Changesets\n", "readme.md")).toEqual([]);
+    expect(hitsFor(`---\n"cycling-coach": patch\n---\n`, "notes.txt")).toEqual([]);
+  });
+});
+
+describe("the package rule on this repository", () => {
+  const repositoryRoot = resolve(import.meta.dirname, "..");
+
+  it("finds only workspace packages in every changeset", () => {
+    const workspacePackages = discoverWorkspacePackages(repositoryRoot);
+    const changesets = checkReleaseChangesets({
+      mode: "working-tree",
+      rootDir: repositoryRoot,
+    }).unconsumed.map((file) => join(repositoryRoot, file));
+    expect(
+      findPackageNameHits(changesets, workspacePackages).map((hit) =>
+        formatPackageNameHit(hit, workspacePackages),
+      ),
+    ).toEqual([]);
+  });
+
+  it("runs in CI for a pull request that changes only a changeset", () => {
+    const git = (...args: string[]): string =>
+      execFileSync(
+        "git",
+        [
+          "-c",
+          "user.name=Changeset Test",
+          "-c",
+          "user.email=changeset@example.invalid",
+          "-c",
+          "commit.gpgsign=false",
+          "-c",
+          "core.hooksPath=/dev/null",
+          ...args,
+        ],
+        { cwd: tempDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      ).trim();
+    git("init", "-q", "-b", "main");
+    git("commit", "-q", "--allow-empty", "-m", "base");
+    const base = git("rev-parse", "HEAD");
+    write(".changeset/example.md", `---\n"cycling-coach": patch\n---\n`);
+    git("add", ".");
+    git("commit", "-q", "-m", "changeset only");
+    expect(detectTestScope(tempDir, base, { pullRequestMergeRef: true })).toBe(true);
   });
 });
