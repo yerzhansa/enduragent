@@ -18,7 +18,8 @@ interface Run {
 }
 
 function runsIn(block: readonly WeekFacts[], { structure }: Thresholds): Run[] {
-  const easierWeeks = block.flatMap(({ trainingMinutes }, index) => {
+  const easierWeeks = block.flatMap(({ trainingMinutes, hasOnlyOwnRides }, index) => {
+    if (hasOnlyOwnRides) return [index];
     if (index === 0) return [];
     const cut = -changePercent(block[index - 1].trainingMinutes, trainingMinutes);
     return reaches(cut, structure.lightWeekBelowLoading.value) ? [index] : [];
@@ -47,13 +48,15 @@ export const recoveryWeeksExist: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "An easier week, a taper or a week off comes after at most 3 loading weeks in a row, 4 without key sessions, or 6 for an athlete who rides the same few hours every week. A week at least 30 percent lighter than the week before it is an easier week, also when it starts a lower load.",
+    "An easier week, a taper or a week off comes after at most 3 loading weeks in a row, 4 without key sessions, or 6 for an athlete who rides the same few hours every week. A week at least 30 percent lighter than the week before it is an easier week, also when it starts a lower load. So is a week with nothing but the athlete's own group rides, because the plan cannot make it lighter.",
   run: (plan, athlete, thresholds) => {
     const { blocks } = planFactsOf(plan, athlete, thresholds);
     if (blocks.length === 0) return notApplicable("The plan has no loading week.");
     if (plan.weeks.length <= thresholds.quality.loadingWeeksInARow.value)
       return notApplicable("The plan is too short to need an easier week.");
     const runs = blocks.flatMap((block) => runsIn(block, thresholds));
+    if (runs.length === 0)
+      return notApplicable("The plan has nothing but the athlete's own group rides.");
     const violations = runs.flatMap(({ since, weeks }): Violation[] => {
       const { value, unit, source } = longestRunFor(weeks, athlete, thresholds);
       const tooLate = weeks.at(value);

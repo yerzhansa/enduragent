@@ -1,11 +1,13 @@
 import type { AthleteCard } from "../athlete.js";
-import { holdsDate } from "../civil-date.js";
+import { daysFrom, DAYS_IN_A_WEEK, holdsDate } from "../civil-date.js";
 import { judged, notApplicable, notMeasurable, weekPlace } from "../outcome.js";
+import type { PlanWeek } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, shownOutside } from "./amounts.js";
 import { growsAbove, knownLoad, staysBelow, type Answer, type RideLoad } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type PlanFacts, type WeekFacts } from "./plan-facts.js";
+import { TAPER_KIND_OF } from "./race-weeks.js";
 import { isBackFromTimeOff } from "./recent-riding.js";
 import { roomInAWeek } from "./room.js";
 import { percentThatFits } from "./what-fits.js";
@@ -24,18 +26,35 @@ interface Finding {
   readonly violation: Violation;
 }
 
+function shareLeftByTheTaper(
+  { end }: PlanWeek,
+  eventDate: string | null,
+  { eventType }: AthleteCard,
+  { quality }: Thresholds,
+): number {
+  if (eventDate === null) return 100;
+  const daysLeft = daysFrom(end, eventDate);
+  if (daysLeft < DAYS_IN_A_WEEK) return 100 - quality.taperCutUpTo.value;
+  const mayBeLong = eventType === undefined || TAPER_KIND_OF[eventType] === "long";
+  return mayBeLong && daysLeft < 2 * DAYS_IN_A_WEEK
+    ? 100 - quality.longEventFirstCutUpTo.value
+    : 100;
+}
+
 function leastPercentOfRecent(
   { weeks, loading, eventDate }: PlanFacts,
   athlete: AthleteCard,
-  { quality }: Thresholds,
+  thresholds: Thresholds,
 ): number | null {
+  const { atHoursLimitFrom, firstWeekFrom } = thresholds.quality;
   const [first] = weeks;
   const room = roomInAWeek(first.roomPerDay, athlete);
-  const isFull = reaches(first.trainingMinutes * 100, room * quality.atHoursLimitFrom.value);
+  const isFull = reaches(first.trainingMinutes * 100, room * atHoursLimitFrom.value);
   if (room === 0 || isFull || holdsDate(first.week, eventDate)) return null;
   const next = loading.find(({ week }) => week.number > first.week.number);
   const fits = next === undefined ? 100 : percentThatFits(first.roomPerDay, next);
-  return (quality.firstWeekFrom.value * fits) / 100;
+  const beforeTheEvent = shareLeftByTheTaper(first.week, eventDate, athlete, thresholds);
+  return (firstWeekFrom.value * fits * beforeTheEvent) / 100 ** 2;
 }
 
 function findingsAbout(
@@ -75,7 +94,7 @@ export const firstWeekFits: PlanCheck = {
   tier: "quality",
   safety: true,
   statement:
-    "The first week has 85 to 110 percent of the minutes, and of the load when it is known, that the athlete rode in recent weeks. When days off or limits leave less room than the next loading week needs, the 85 percent count only for the part that still fits. There is no lower limit when the week fills the athlete's time or holds the event.",
+    "The first week has 85 to 110 percent of the minutes, and of the load when it is known, that the athlete rode in recent weeks. When days off or limits leave less room than the next loading week needs, the 85 percent count only for the part that still fits. A first week that already belongs to the last 7 days before the event keeps 40 percent of that, and one in the first taper step of an ultra or a stage race 65 percent. There is no lower limit when the week fills the athlete's time or holds the event.",
   run: (plan, athlete, thresholds) => {
     const { recentWeeklyMinutes, recentWeeklyLoad } = athlete;
     const facts = planFactsOf(plan, athlete, thresholds);

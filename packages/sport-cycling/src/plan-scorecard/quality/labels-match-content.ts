@@ -68,7 +68,8 @@ function phaseWithout(facts: WeekFacts, phase: string, thresholds: Thresholds): 
 
 function labelOf(facts: WeekFacts, thresholds: Thresholds): Label | null {
   const light = lightLabelOf(facts, thresholds);
-  if (light !== null) return lightWeek(facts, light.text, light.lighterFrom);
+  if (light !== null)
+    return facts.hasOnlyOwnRides ? TRUE_LABEL : lightWeek(facts, light.text, light.lighterFrom);
   const phase = facts.week.claimedPhase;
   if (phase === null || facts.kind !== "loading") return null;
   const work = WORK_IN_A_PHASE.get(phase);
@@ -85,7 +86,7 @@ export const labelsMatchContent: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "A week holds what its label says: an easier week is at least 30 percent lighter than the loading week before it, a taper week at least 15 percent, and a loading week of a threshold or VO2max phase has a key session of that kind. Other labels have no rule yet.",
+    "A week holds what its label says: an easier week is at least 30 percent lighter than the loading week before it, a taper week at least 15 percent, and a loading week of a threshold or VO2max phase has a key session of that kind. A week with nothing but the athlete's own group rides may be called easier or taper. Other labels have no rule yet.",
   run: (plan, athlete, thresholds) => {
     const labels = planFactsOf(plan, athlete, thresholds).weeks.flatMap(
       (facts) => labelOf(facts, thresholds) ?? [],

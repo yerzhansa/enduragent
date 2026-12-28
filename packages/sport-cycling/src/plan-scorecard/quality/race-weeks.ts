@@ -3,7 +3,7 @@ import { dateAfter, DAYS_IN_A_WEEK } from "../civil-date.js";
 import { notApplicable, notMeasurable } from "../outcome.js";
 import type { PlanSession, PlanWeek, ScorecardPlan } from "../plan.js";
 import type { CheckResult } from "../result.js";
-import { minutesOf } from "../sessions.js";
+import { isAthletesOwn, minutesOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { changePercent } from "./amounts.js";
 import { placesForHardRides } from "./hard-ride-places.js";
@@ -33,6 +33,7 @@ export interface SevenDays {
   readonly mostRides: number;
   readonly percentThatFits: number;
   readonly percentBeforeTheEvent: number;
+  readonly percentOfOwnRides: number;
   readonly placesForHardRides: number;
 }
 
@@ -86,14 +87,18 @@ function readRaceWeeks(
     const fitsInto = (days: Days) => percentThatFits(roomPerDayIn(days, athlete, thresholds), peak);
     const ridesBeforeIt = roomPerDayIn({ start, end: dateAfter(end, -1) }, athlete, thresholds);
     const lastDayToRide = dateAfter(eventDate, -1 - freeDaysBeforeEvent.value);
+    const upToTheLastDay = { start, end: end < eventDate ? end : lastDayToRide };
     fromTheEventBack.push({
       week,
       sessions,
       percentBelowPeak: -changePercent(peak.trainingMinutes, minutesOf(training)),
       mostRides: ridesBeforeIt.length + 1,
       percentThatFits: fitsInto({ start, end }),
-      percentBeforeTheEvent: fitsInto({ start, end: end < eventDate ? end : lastDayToRide }),
-      placesForHardRides: placesForHardRides({ start, end }, athlete, eventDate, thresholds),
+      percentBeforeTheEvent: fitsInto(upToTheLastDay),
+      percentOfOwnRides:
+        (minutesOf(training.filter((session) => isAthletesOwn(session, athlete))) * 100) /
+        peak.trainingMinutes,
+      placesForHardRides: placesForHardRides(upToTheLastDay, athlete, eventDate, thresholds),
     });
   }
   const [raceWeek, ...earlier] = fromTheEventBack;

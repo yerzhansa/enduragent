@@ -5,7 +5,7 @@ import { changePercent, exceeds, reaches, shownOutside, sum } from "./amounts.js
 import { isBackFromTimeOff } from "./recent-riding.js";
 import { growsAbove, staysBelow, type Answer, type RideLoad } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type WeekFacts } from "./plan-facts.js";
-import { loadsInTheRoom } from "./what-fits.js";
+import { loadsInTheRoom, percentThatFits } from "./what-fits.js";
 
 interface Pair {
   readonly before: WeekFacts;
@@ -49,17 +49,30 @@ function startsTooLow(pair: Pair, percent: number, thresholds: Thresholds): Answ
   return isExcused === "no" ? isBelow : "unclear";
 }
 
+function comesAfterALimitedWeek(
+  start: WeekFacts,
+  weeks: readonly WeekFacts[],
+  { structure }: Thresholds,
+): boolean {
+  const index = weeks.indexOf(start);
+  if (index === 0) return false;
+  const loadingBefore = weeks.slice(0, index).filter(({ kind }) => kind === "loading");
+  const fits = percentThatFits(weeks[index - 1].roomPerDay, loadingBefore.at(-1) ?? start);
+  return reaches(100 - fits, structure.lightWeekBelowLoading.value);
+}
+
 export const loadRises: PlanCheck = {
   id: "load-rises",
   tier: "quality",
   safety: false,
   statement:
-    "Inside a block no loading week is lighter than the one before it, and each block starts 3 to 10 percent above the start of the block before it. A block may start lower when it has fewer minutes and at least as much hard work. When days off or limits leave a week less room than the other one, only the part that fits is compared. The week after one that fills the athlete's time may be up to 5 percent lighter, and is not compared when it fills that time too. After time off only the weeks inside a block are compared.",
+    "Inside a block no loading week is lighter than the one before it, and each block starts 3 to 10 percent above the start of the block before it. A block may start lower when it has fewer minutes and at least as much hard work. When days off or limits leave a week less room than the other one, only the part that fits is compared. The week after one that fills the athlete's time may be up to 5 percent lighter, and is not compared when it fills that time too. A block that starts right after a week that days off or limits made light is not compared, because its first week may be the lost one. A week with nothing but the athlete's own group rides is not compared either. After time off only the weeks inside a block are compared.",
   run: (plan, athlete, thresholds) => {
     const { loadGrowthInBlockFrom, blockGrowthFrom, blockGrowthUpTo } = thresholds.quality;
-    const { blocks } = planFactsOf(plan, athlete, thresholds);
+    const { blocks, weeks } = planFactsOf(plan, athlete, thresholds);
     const isCompared = ({ before, after }: Pair) =>
-      !(before.isAtHoursLimit && after.isAtHoursLimit);
+      !(before.isAtHoursLimit && after.isAtHoursLimit) &&
+      !(before.hasOnlyOwnRides || after.hasOnlyOwnRides);
     const inside = blocks
       .flatMap((block) => block.slice(1).map((after, index) => ({ before: block[index], after })))
       .filter(isCompared);
@@ -67,10 +80,13 @@ export const loadRises: PlanCheck = {
     const across = (mayReturnToAnOldLoad ? [] : blocks)
       .slice(1)
       .map((block, index) => ({ before: blocks[index][0], after: block[0] }))
-      .filter(isCompared);
+      .filter(isCompared)
+      .filter(({ before, after }) =>
+        [before, after].every((start) => !comesAfterALimitedWeek(start, weeks, thresholds)),
+      );
     if (inside.length + across.length === 0)
       return notApplicable(
-        "No week can grow, because the hours are full or the plan is too short.",
+        "No week can be compared, because the hours are full, the plan is too short, or days off or own rides take the weeks.",
       );
     const falls = inside.map((pair) => {
       const { value, unit, source } = loadGrowthInBlockFrom;

@@ -1,8 +1,9 @@
-import { daysFrom, DAYS_IN_A_WEEK } from "../civil-date.js";
+import { dateAfter, daysFrom, DAYS_IN_A_WEEK, holdsDate } from "../civil-date.js";
 import { judged, notApplicable, notMeasurable, sessionPlace } from "../outcome.js";
 import type { AthleteCard } from "../athlete.js";
 import type { CheckResult, PlanCheck, Violation } from "../result.js";
 import { exceeds, reaches, shownOutside } from "./amounts.js";
+import { plannedSessionsIn } from "./key-sessions.js";
 import { longRideIn, needsLongRides } from "./long-ride.js";
 import { planFactsOf } from "./plan-facts.js";
 import { DAY_OF_EACH_RIDE } from "./race-weeks.js";
@@ -64,13 +65,14 @@ export const longRidePeak: PlanCheck = {
   id: "long-ride-peak",
   tier: "quality",
   safety: false,
-  statement: "Before a long event, the longest ride is 14 to 21 days before the event.",
+  statement:
+    "Before a long event, the longest ride is 14 to 21 days before the event. It may be earlier when days off or limits leave too little room in those days and the longest ride there fills that room.",
   run: (plan, athlete, thresholds) => {
     const other = notAboutLongRides(athlete);
     if (other !== null) return other;
     const { eventDate, weeks } = planFactsOf(plan, athlete, thresholds);
     if (eventDate === null) return notApplicable("The plan does not lead to an event.");
-    const { longRidePeakFrom, longRidePeakUpTo } = thresholds.quality;
+    const { longRidePeakFrom, longRidePeakUpTo, atHoursLimitFrom } = thresholds.quality;
     if (weeks.length * DAYS_IN_A_WEEK <= longRidePeakUpTo.value)
       return notApplicable("The plan is too short to place the longest ride.");
     const rides = weeks.flatMap(({ week }) => {
@@ -83,6 +85,21 @@ export const longRidePeak: PlanCheck = {
     if (longest.ride.date === null) return notMeasurable(DAY_OF_EACH_RIDE);
     const measured = daysFrom(longest.ride.date, eventDate);
     if (reaches(measured, longRidePeakFrom.value) && !exceeds(measured, longRidePeakUpTo.value))
+      return judged([], 1);
+    const lastDays = {
+      start: dateAfter(eventDate, -longRidePeakUpTo.value),
+      end: dateAfter(eventDate, -longRidePeakFrom.value),
+    };
+    const room = roomForALongRide(lastDays, athlete, thresholds);
+    const longestThere = Math.max(
+      0,
+      ...weeks
+        .flatMap(({ week }) => plannedSessionsIn(week, athlete))
+        .filter(({ date }) => holdsDate(lastDays, date))
+        .map(({ minutes }) => minutes),
+    );
+    const isFull = reaches(longestThere * 100, room * atHoursLimitFrom.value);
+    if (exceeds(measured, longRidePeakUpTo.value) && exceeds(mostMinutes, room) && isFull)
       return judged([], 1);
     return judged(
       [

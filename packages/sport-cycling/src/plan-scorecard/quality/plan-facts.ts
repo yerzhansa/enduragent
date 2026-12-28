@@ -3,7 +3,7 @@ import { eventDateIn } from "../day-limits.js";
 import { effortOf, loadOf } from "../intensity.js";
 import type { PlanSession, ScorecardPlan } from "../plan.js";
 import { planStructureOf, type WeekStructure } from "../plan-structure.js";
-import { minutesOf } from "../sessions.js";
+import { isAthletesOwn, minutesOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, sum } from "./amounts.js";
 import { placesForHardRides } from "./hard-ride-places.js";
@@ -18,6 +18,7 @@ export interface WeekFacts extends WeekStructure, RidesInTheirRoom {
   readonly keySessions: readonly KeySession[];
   readonly minutesOfUnclearRides: number;
   readonly isAtHoursLimit: boolean;
+  readonly hasOnlyOwnRides: boolean;
   readonly placesForHardRides: number;
 }
 
@@ -55,6 +56,8 @@ function readFacts(plan: ScorecardPlan, athlete: AthleteCard, thresholds: Thresh
         plannedSessionsIn(week, athlete).filter((session) => isUnclear(session, thresholds)),
       ),
       isAtHoursLimit: reaches(trainingMinutes * 100, roomInAWeek(roomPerDay, athlete) * fullFrom),
+      hasOnlyOwnRides:
+        training.length > 0 && training.every((session) => isAthletesOwn(session, athlete)),
       placesForHardRides: placesForHardRides(week, athlete, eventDate, thresholds),
     };
   });

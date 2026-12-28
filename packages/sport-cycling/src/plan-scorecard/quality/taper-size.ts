@@ -24,13 +24,14 @@ function cutViolation(days: SevenDays, { from, upTo }: CutRange, when: string): 
   const cut = days.percentBelowPeak;
   const fewest = ((100 - upTo.value) * days.percentThatFits) / 100;
   const atMost = 100 - Math.min(fewest, days.percentBeforeTheEvent);
-  const isTooSmall = !reaches(cut, from.value);
+  const atLeast = Math.min(from.value, 100 - days.percentOfOwnRides);
+  const isTooSmall = !reaches(cut, atLeast);
   if (!isTooSmall && !exceeds(cut, atMost)) return [];
   return [
     {
       place: weekPlace(days.week),
       problem: `the 7 days ${when} cut too ${isTooSmall ? "few" : "many"} of the heaviest week's minutes`,
-      ...shownOutside(cut, { atLeast: from.value, atMost }),
+      ...shownOutside(cut, { atLeast, atMost }),
       unit: from.unit,
       source: from.source,
     },
@@ -71,7 +72,12 @@ function lightWeeksUpToTheEvent(weeks: RaceWeeks, { structure }: Thresholds): Se
 }
 
 function tooLong(kind: TaperKind, weeks: RaceWeeks, thresholds: Thresholds): Violation[] {
-  const light = lightWeeksUpToTheEvent(weeks, thresholds);
+  const lightWeekKeeps = 100 - thresholds.structure.lightWeekBelowLoading.value;
+  const light = lightWeeksUpToTheEvent(weeks, thresholds).filter(
+    ({ percentBelowPeak, percentThatFits }) =>
+      percentThatFits > 0 &&
+      reaches(percentBelowPeak, 100 - (lightWeekKeeps * percentThatFits) / 100),
+  );
   const { value, unit, source } = longestTaper(kind, thresholds);
   const measured = light.length * DAYS_IN_A_WEEK;
   const first = light.at(-1);
@@ -110,7 +116,7 @@ export const taperCut: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "The 7 days up to the event have 40 to 60 percent fewer minutes than the heaviest week, 30 to 50 percent for a criterium or a time trial. An ultra or a stage race also has a first step of 15 to 35 percent. When days off or limits leave less room, the week may be lighter: it keeps 40 percent of what still fits, 50 for a criterium or a time trial and 65 in the first step, and no ride has to be on the day before the event.",
+    "The 7 days up to the event have 40 to 60 percent fewer minutes than the heaviest week, 30 to 50 percent for a criterium or a time trial. An ultra or a stage race also has a first step of 15 to 35 percent. When days off or limits leave less room, the week may be lighter: it keeps 40 percent of what still fits, 50 for a criterium or a time trial and 65 in the first step, and no ride has to be on the day before the event. The cut may be smaller when the athlete's own group rides leave no more to cut.",
   run: (plan, athlete, thresholds) => forTheEventsKind(plan, athlete, thresholds, wrongCuts),
 };
 
@@ -119,6 +125,6 @@ export const taperLength: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "The easier weeks before the event last at most 7 days for a criterium or a time trial, 14 for a road race, a gran fondo or a century and 21 for an ultra or a stage race.",
+    "The easier weeks before the event last at most 7 days for a criterium or a time trial, 14 for a road race, a gran fondo or a century and 21 for an ultra or a stage race. A week that only days off or limits make light does not count.",
   run: (plan, athlete, thresholds) => forTheEventsKind(plan, athlete, thresholds, tooLong),
 };
