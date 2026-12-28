@@ -17,9 +17,6 @@ import {
   isTimeoutError,
 } from "../../core/src/agent/token-utils.js";
 
-// Test the bridge's error normalization, result mapping, and tool loop. Mocks the
-// in-house codex round-trip (codexResponses) and auth profile access.
-
 let tempHome: string;
 let origHome: string | undefined;
 
@@ -537,9 +534,6 @@ describe("codex-bridge", () => {
   });
 
   it("stops the tool-calling loop at stepLimit", async () => {
-    // Always return a toolCall — the bridge would loop forever if stepLimit
-    // weren't honored. Empty tools set → executeToolCall returns an error result
-    // but the loop still cycles until stepLimit.
     const complete = vi.fn(async () =>
       asstMsg({
         stopReason: "toolUse",
@@ -557,6 +551,28 @@ describe("codex-bridge", () => {
     });
 
     expect(complete).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps calling tools past ten steps when the engine sets no step limit", async () => {
+    let calls = 0;
+    const complete = vi.fn(async () => {
+      calls += 1;
+      return calls < 14
+        ? asstMsg({ stopReason: "toolUse", toolCalls: [{ id: "c1", name: "noop", arguments: {} }] })
+        : asstMsg({ stopReason: "stop", text: "Done." });
+    });
+    const { codexGenerateText } = await loadBridgeWithMocks({ complete });
+
+    const result = await codexGenerateText({
+      messages: [{ role: "user", content: "hi" }],
+      tools: {} as never,
+      modelId: "gpt-5.4",
+      profileName: "openai-codex",
+      stepLimit: Number.POSITIVE_INFINITY,
+    });
+
+    expect(complete).toHaveBeenCalledTimes(14);
+    expect(result.finishReason).toBe("stop");
   });
 
   it("rejects schema-violating tool arguments without executing the tool", async () => {
@@ -806,10 +822,6 @@ describe("codex-bridge", () => {
   });
 });
 
-// normalizeError is the single classifier-feeding entry point. The codex
-// round-trip throws structured errors (httpStatus / retryAfterMs carrier, or a
-// raw fetch throw with an errno cause); these assert each maps to the class the
-// outer retry loop expects, independent of transport.
 describe("codex-bridge normalizeError", () => {
   function httpError(status: number, message = "boom", retryAfterMs?: number): Error {
     const e = new Error(message) as Error & { httpStatus?: number; retryAfterMs?: number };

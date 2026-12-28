@@ -29,7 +29,7 @@ import type { LedgerEventInput } from "./sport/ledger-event.js";
 import type { SourceProvenance } from "./provenance.js";
 import type { ClaudeWorkingAreaPort } from "./agent/claude-cli/working-area.js";
 import type { PlanCreationChange } from "./agent/plan-creation-tool.js";
-import type { TurnBudget } from "./agent/turn-budget.js";
+import type { ToolCallLimit, TurnBudget } from "./agent/turn-budget.js";
 import type { FreeCoachPort } from "./free-coach-port.js";
 
 export type EngineDataSource = "platform" | "store";
@@ -657,6 +657,7 @@ export interface ChatSenderPort {
 export interface EngineHostPorts {
   readonly workoutPreparation?: WorkoutPreparationPort;
   readonly workoutToolPolicy?: WorkoutToolPolicyPort;
+  readonly toolCallLimit?: ToolCallLimit;
   readonly planChangeInReply?: PlanChangeInReplyPort;
   readonly chatSender?: ChatSenderPort;
   readonly freeCoach?: FreeCoachPort;
