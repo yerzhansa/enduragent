@@ -2,7 +2,8 @@ import { posix } from "node:path";
 import * as ts from "typescript";
 
 const ADAPTER = "from-creation-draft.ts";
-const MAY_READ_THRESHOLD_VALUES = new Set(["index.ts"]);
+const ROOT = "index.ts";
+const ROOTS = new Set([".", "./", "index", "index.js", "index.ts"]);
 
 interface FoundImport {
   readonly specifier: string | null;
@@ -54,9 +55,9 @@ function problemWith(file: string, { specifier, typeOnly }: FoundImport): string
   const outside = !specifier.startsWith(".") || target.startsWith("..");
   if (outside && !typeOnly) return `${file} runs code from ${specifier}`;
   if (outside && file !== ADAPTER) return `${file} reads types from ${specifier}`;
-  const readsValues =
-    !typeOnly && target.startsWith("thresholds/") && !file.startsWith("thresholds/");
-  return readsValues && !MAY_READ_THRESHOLD_VALUES.has(file)
+  if (typeOnly || file === ROOT) return null;
+  if (ROOTS.has(target)) return `${file} runs the whole folder through its index`;
+  return target.startsWith("thresholds/") && !file.startsWith("thresholds/")
     ? `${file} reads threshold values instead of taking them as a parameter`
     : null;
 }

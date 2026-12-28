@@ -1,44 +1,39 @@
 {
-  "brokenChecks": [
-    "easier-weeks-lighter"
-  ],
-  "input": {
-    "goal": {
-      "kind": "focus",
-      "focus": "climbing",
-      "weeks": 18
-    },
-    "week": {
-      "mode": "fixed",
-      "weeklyHoursLimit": 26,
-      "longestWorkoutHours": 6.5,
-      "usableWeekdays": [
-        2
-      ],
-      "baseline": "starting-again"
-    },
-    "limits": {
-      "rules": [
-        {
-          "kind": "no-hard-training",
-          "end": "2000-03-10"
-        },
-        {
-          "kind": "hard-weekday",
-          "day": 5
-        }
-      ]
-    },
-    "overrides": {
-      "start": "1999-11-18",
-      "ftp": {
-        "kind": "test-first"
+  "goal": {
+    "kind": "focus",
+    "focus": "climbing",
+    "weeks": 18
+  },
+  "week": {
+    "mode": "fixed",
+    "weeklyHoursLimit": 26,
+    "longestWorkoutHours": 6.5,
+    "usableWeekdays": [
+      2
+    ],
+    "baseline": "starting-again"
+  },
+  "limits": {
+    "rules": [
+      {
+        "kind": "no-hard-training",
+        "end": "2000-03-10"
       },
-      "maxHardSessionsPerWeek": 2
+      {
+        "kind": "hard-weekday",
+        "day": 5
+      }
+    ]
+  },
+  "overrides": {
+    "start": "1999-11-18",
+    "ftp": {
+      "kind": "test-first"
     },
-    "today": "1999-11-06",
-    "ftp": 305,
-    "firstDay": 6,
-    "fingerprintSource": null
-  }
+    "maxHardSessionsPerWeek": 2
+  },
+  "today": "1999-11-06",
+  "ftp": 305,
+  "firstDay": 6,
+  "fingerprintSource": null
 }

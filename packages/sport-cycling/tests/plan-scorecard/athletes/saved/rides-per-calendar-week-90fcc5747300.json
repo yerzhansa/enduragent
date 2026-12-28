@@ -1,63 +1,58 @@
 {
-  "brokenChecks": [
-    "rides-per-calendar-week"
-  ],
-  "input": {
-    "goal": {
-      "kind": "event",
-      "name": "Synthetic Gran Fondo",
-      "date": "1999-06-20"
-    },
-    "week": {
-      "mode": "fixed",
-      "weeklyHoursLimit": 13,
-      "longestWorkoutHours": 1.5,
-      "usableWeekdays": [
-        4,
-        1,
-        7,
-        6,
-        3,
-        2,
-        5
-      ],
-      "baseline": "starting-again"
-    },
-    "limits": {
-      "rules": [
-        {
-          "kind": "time-off",
-          "start": "1999-03-25",
-          "end": "1999-03-27"
-        },
-        {
-          "kind": "hard-weekday",
-          "day": 1
-        },
-        {
-          "kind": "fixed-ride",
-          "day": 6,
-          "minutes": 223,
-          "effort": "easy"
-        },
-        {
-          "kind": "date-duration",
-          "date": "1999-04-17",
-          "minutes": 120
-        },
-        {
-          "kind": "no-training",
-          "start": "1999-09-14",
-          "end": "1999-09-21"
-        }
-      ]
-    },
-    "overrides": {
-      "maxHardSessionsPerWeek": 2
-    },
-    "today": "1999-02-24",
-    "ftp": 85,
-    "firstDay": 6,
-    "fingerprintSource": null
-  }
+  "goal": {
+    "kind": "event",
+    "name": "Synthetic Gran Fondo",
+    "date": "1999-06-20"
+  },
+  "week": {
+    "mode": "fixed",
+    "weeklyHoursLimit": 13,
+    "longestWorkoutHours": 1.5,
+    "usableWeekdays": [
+      4,
+      1,
+      7,
+      6,
+      3,
+      2,
+      5
+    ],
+    "baseline": "starting-again"
+  },
+  "limits": {
+    "rules": [
+      {
+        "kind": "time-off",
+        "start": "1999-03-25",
+        "end": "1999-03-27"
+      },
+      {
+        "kind": "hard-weekday",
+        "day": 1
+      },
+      {
+        "kind": "fixed-ride",
+        "day": 6,
+        "minutes": 223,
+        "effort": "easy"
+      },
+      {
+        "kind": "date-duration",
+        "date": "1999-04-17",
+        "minutes": 120
+      },
+      {
+        "kind": "no-training",
+        "start": "1999-09-14",
+        "end": "1999-09-21"
+      }
+    ]
+  },
+  "overrides": {
+    "maxHardSessionsPerWeek": 2
+  },
+  "today": "1999-02-24",
+  "ftp": 85,
+  "firstDay": 6,
+  "fingerprintSource": null
 }

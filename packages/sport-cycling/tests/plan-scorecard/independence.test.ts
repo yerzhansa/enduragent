@@ -63,6 +63,20 @@ describe("the scorecard works without the planner", () => {
     ]);
   });
 
+  it.each([
+    'import { PROVISIONAL_THRESHOLDS } from "../index.js";',
+    'import * as scorecard from "../index.js";',
+    'export { PROVISIONAL_THRESHOLDS } from "../index.js";',
+    'const load = () => import("../index.js");',
+    'import { PROVISIONAL_THRESHOLDS } from "..";',
+  ])("catches a check that takes values from the folder's own index: %s", (planted) => {
+    const file = "promises/hard-day-spacing.ts";
+    expect(importProblems(file, planted)).toEqual([
+      `${file} runs the whole folder through its index`,
+    ]);
+    expect(importProblems(file, 'import type { PlanCheck } from "../index.js";')).toEqual([]);
+  });
+
   it("lets only the named checks read what a plan claims about itself", () => {
     const readers = files.filter((file) => /claimed(?:Phase|Easier|Purpose)/u.test(read(file)));
     expect(readers.sort()).toEqual([...DEFINES_CLAIMS, ...MAY_READ_CLAIMS].sort());

@@ -1,58 +1,53 @@
 {
-  "brokenChecks": [
-    "easier-weeks-lighter"
-  ],
-  "input": {
-    "goal": {
-      "kind": "event",
-      "name": "Synthetic Gran Fondo",
-      "date": "2005-02-11"
-    },
-    "week": {
-      "mode": "fixed",
-      "weeklyHoursLimit": 10,
-      "longestWorkoutHours": 8,
-      "usableWeekdays": [
-        7,
-        5
-      ],
-      "baseline": "regular"
-    },
-    "limits": {
-      "rules": [
-        {
-          "kind": "max-duration",
-          "minutes": 56,
-          "start": "2005-01-01",
-          "end": "2005-01-14"
-        },
-        {
-          "kind": "no-hard-training",
-          "start": "2004-12-19",
-          "end": "2005-01-13"
-        },
-        {
-          "kind": "max-duration",
-          "minutes": 40,
-          "start": "2005-05-19"
-        },
-        {
-          "kind": "no-training",
-          "start": "2005-07-24",
-          "end": "2005-07-30"
-        }
-      ]
-    },
-    "overrides": {
-      "start": "2005-01-01",
-      "ftp": {
-        "kind": "test-first"
+  "goal": {
+    "kind": "event",
+    "name": "Synthetic Gran Fondo",
+    "date": "2005-02-11"
+  },
+  "week": {
+    "mode": "fixed",
+    "weeklyHoursLimit": 10,
+    "longestWorkoutHours": 8,
+    "usableWeekdays": [
+      7,
+      5
+    ],
+    "baseline": "regular"
+  },
+  "limits": {
+    "rules": [
+      {
+        "kind": "max-duration",
+        "minutes": 56,
+        "start": "2005-01-01",
+        "end": "2005-01-14"
       },
-      "maxHardSessionsPerWeek": 1
+      {
+        "kind": "no-hard-training",
+        "start": "2004-12-19",
+        "end": "2005-01-13"
+      },
+      {
+        "kind": "max-duration",
+        "minutes": 40,
+        "start": "2005-05-19"
+      },
+      {
+        "kind": "no-training",
+        "start": "2005-07-24",
+        "end": "2005-07-30"
+      }
+    ]
+  },
+  "overrides": {
+    "start": "2005-01-01",
+    "ftp": {
+      "kind": "test-first"
     },
-    "today": "2004-12-21",
-    "ftp": 283,
-    "firstDay": 1,
-    "fingerprintSource": null
-  }
+    "maxHardSessionsPerWeek": 1
+  },
+  "today": "2004-12-21",
+  "ftp": 283,
+  "firstDay": 1,
+  "fingerprintSource": null
 }

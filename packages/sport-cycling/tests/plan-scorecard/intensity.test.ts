@@ -87,6 +87,10 @@ describe("how hard a session is", () => {
     expect([of(7.9), of(8)]).toEqual(["not-hard", "hard"]);
   });
 
+  it.each([76, 95, 110, 130])("counts work at %s%% as hard", (percent) => {
+    expect(effortOf(ride(step(8, at(percent))), PROVISIONAL_THRESHOLDS)).toBe("hard");
+  });
+
   it("adds up whole seconds, so short efforts are not lost in fractions", () => {
     const efforts = (count: number) =>
       ride(
@@ -151,6 +155,11 @@ describe("the load estimate", () => {
     expect(load(intervals)).toBeGreaterThan(load(ride(step(60, at(80)))) + 10);
   });
 
+  it("raises power to the fourth before it takes the average", () => {
+    const average = (30 * 110 ** 4 + 30 * 50 ** 4) / 60;
+    expect(load(ride(step(30, at(110)), step(30, at(50))))).toBeCloseTo(average ** 0.5 / 100, 6);
+  });
+
   it("weighs power by the exponent in the thresholds", () => {
     const { weightedPowerExponent } = PROVISIONAL_THRESHOLDS.intensity;
     const thresholds = {
@@ -177,6 +186,7 @@ describe("the load estimate", () => {
     const easy = loadOf(session({ statedEffort: "easy" }), PROVISIONAL_THRESHOLDS);
     expect([hard.estimated, easy.estimated]).toEqual([true, true]);
     expect(hard.load).toBeGreaterThan(easy.load);
+    expect(load(session({ role: "event" }))).toBeGreaterThan(easy.load);
     expect(loadOf(ride(step(60, at(65))), PROVISIONAL_THRESHOLDS).estimated).toBe(false);
   });
 });

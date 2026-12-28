@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CreationLimitRule } from "../../src/creation-limits.js";
 import { athleteCardOf, planOf } from "../../src/plan-scorecard/from-creation-draft.js";
 import type { PlanSession } from "../../src/plan-scorecard/plan.js";
+import type { WorkoutBlock, WorkoutStep } from "../../src/workout-steps.js";
 import { built, v2Input } from "../helpers/creation-build-input.js";
 
 const RULES: readonly CreationLimitRule[] = [
@@ -96,6 +97,58 @@ describe("the plan made from the builder's draft", () => {
     expect(byRole.get("group-ride")).toMatchObject({ steps: null, statedEffort: "hard" });
     expect(byRole.get("event")).toMatchObject({ steps: null, statedEffort: null });
     expect(byRole.get("fitness-test")?.statedEffort).toBeNull();
+  });
+
+  it("copies what the draft says and corrects nothing", () => {
+    const draft = built(v2Input({ overrides: { ftp: { kind: "test-first" } } }));
+    const changed = {
+      ...draft,
+      weeks: draft.weeks.map((week) => ({
+        ...week,
+        workouts: week.workouts.map((workout) => ({
+          ...workout,
+          minutes: workout.minutes + 7,
+          pinned: true,
+        })),
+      })),
+    };
+    const minutes = (from: typeof draft) =>
+      from.weeks.flatMap((week) => week.workouts.map((workout) => workout.minutes));
+    const read = planOf(changed).weeks.flatMap((week) => week.sessions);
+    expect(read.map((session) => session.minutes)).toEqual(minutes(draft).map((each) => each + 7));
+    expect(read.filter(({ role }) => role === "fitness-test")).toHaveLength(1);
+  });
+
+  it("keeps every kind of target, with both ends of a ramp", () => {
+    const draft = built(v2Input());
+    const [week] = draft.weeks;
+    const [workout] = week.workouts;
+    if (workout.content === undefined) throw new Error("The first workout has no steps.");
+    const step = (seconds: number, target: WorkoutStep["target"]): WorkoutBlock => ({
+      kind: "step",
+      step: { part: "main", seconds, target },
+    });
+    const blocks = [
+      step(600, { kind: "ramp", from: 45, to: 75 }),
+      step(90, { kind: "steady", percent: 62 }),
+      step(300, { kind: "range", low: 88, high: 94 }),
+      step(1200, { kind: "max" }),
+    ];
+    const content = { ...workout.content, blocks };
+    const changed = { ...draft, weeks: [{ ...week, workouts: [{ ...workout, content }] }] };
+    expect(planOf(changed).weeks[0].sessions[0].steps).toEqual([
+      { minutes: 10, target: { kind: "ramp", from: 45, to: 75 } },
+      { minutes: 1.5, target: { kind: "steady", percent: 62 } },
+      { minutes: 5, target: { kind: "range", low: 88, high: 94 } },
+      { minutes: 20, target: { kind: "all-out" } },
+    ]);
+  });
+
+  it("keeps the reason the plan gives for a ride", () => {
+    const claims = sessions().map(({ claimedPurpose }) => claimedPurpose);
+    const workouts = built(v2Input()).weeks.flatMap((week) => week.workouts);
+    expect(claims).toEqual(workouts.map(({ content }) => content?.why ?? null));
+    expect(claims.some((claim) => claim !== null)).toBe(true);
   });
 
   it("leaves the day out when the week is flexible", () => {
