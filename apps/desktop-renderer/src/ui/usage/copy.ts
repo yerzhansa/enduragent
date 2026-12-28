@@ -25,7 +25,6 @@ export const PRIVACY_COPY = {
   neverIdentity: msg("settings.privacy.never.identity"),
   ip: msg("settings.privacy.sent.ip"),
   where: msg("settings.privacy.where"),
-  bot: msg("settings.privacy.bot"),
   more: msg("settings.privacy.more"),
 } as const;
 

@@ -784,7 +784,7 @@
       "repairRequired": "O status das credenciais salvas precisa ser recarregado para continuar a configuração.",
       "reset": {
         "confirm": "Remover todas as credenciais",
-        "detail": "Esta ação remove de {{computer}} todas as credenciais de IA salvas, perfis {{chatgpt}}, chaves de {{intervals}} e tokens de {{telegram}}. As contas e os dados importados são mantidos.",
+        "detail": "Esta ação remove de {{computer}} todas as credenciais de IA salvas, perfis {{chatgpt}} e chaves de {{intervals}}. As contas e os dados importados são mantidos.",
         "title": "Remover todas as credenciais?"
       },
       "retry": "Tentar novamente",
@@ -820,7 +820,6 @@
     },
     "preferences": "Preferências",
     "privacy": {
-      "bot": "A opção também vale para o bot do Telegram que este aplicativo executa.",
       "more": "O que enviamos",
       "sent": {
         "ip": "Seu país vem do seu endereço IP. Nosso servidor o lê e depois apaga o IP."
@@ -901,186 +900,6 @@
       "today": "Hoje",
       "todayDate": "Hoje · {{date}}",
       "unavailable": "Dados de gastos indisponíveis."
-    },
-    "telegram": {
-      "attention": {
-        "conflict": "Outro aplicativo já está usando este bot. Interrompa-o lá e selecione Verificar novamente.",
-        "credentialUnavailable": "Não é possível ler o token salvo do bot. Feche e reabra {{product}} e selecione Verificar novamente, ou exclua e reconecte o bot.",
-        "daemonUnavailable": "O serviço local do treinador está indisponível. Mantenha {{product}} aberto e selecione Verificar novamente.",
-        "drainRequired": "Uma resposta no {{telegram}} ainda está sendo concluída. Aguarde um momento e tente novamente.",
-        "encryption": "O armazenamento seguro de tokens está indisponível. Feche e reabra {{product}}, {{recoveryAction}} e selecione Verificar novamente.",
-        "homeMismatch": "O aplicativo de computador está conectado a outro diretório do atleta. Reinicie {{product}} e verifique novamente.",
-        "identityUnknown": "Não foi possível verificar a conexão salva com {{telegram}}. Selecione Verificar novamente antes de tentar outra ação.",
-        "invalidToken": "{{telegram}} rejeitou o token salvo. Exclua esta conexão e conecte um novo bot com um token copiado de {{botFather}}.",
-        "offline": "{{telegram}} está temporariamente offline. {{product}} tentará novamente enquanto {{computer}} estiver ativo e online.",
-        "startFailed": "Não foi possível iniciar {{telegram}}. Mantenha {{product}} aberto, confira a conexão com a internet e selecione Verificar novamente.",
-        "storageFailed": "Não foi possível salvar a credencial criptografada do bot. Verifique o acesso ao disco local e tente novamente.",
-        "storageUncertain": "As configurações de {{telegram}} podem não ter sido salvas completamente. Mantenha {{telegram}} como está e selecione Verificar novamente antes de tentar outra ação.",
-        "transferRequired": "Este bot pertence a outra instalação de {{product}} ou a um serviço hospedado. Exclua a conexão lá e reconecte-o aqui com um token copiado.",
-        "unsafeBackend": "{{product}} não lê o token do bot sem armazenamento seguro. Feche e reabra {{product}} e selecione Verificar novamente."
-      },
-      "availability": "{{telegram}} funciona apenas enquanto {{product}} e seu serviço local do treinador estiverem em execução e {{computer}} estiver ativo e online.",
-      "channel": {
-        "conflict": "Conflito de consulta ao bot",
-        "connecting": "Conectando",
-        "failed": "Precisa de atenção",
-        "off": "Desativado",
-        "online": "Online",
-        "reconnecting": "Reconectando",
-        "suspended": "Pausado durante o repouso",
-        "tokenRejected": "Token rejeitado",
-        "transferRequired": "Transferência necessária",
-        "waitingForCredential": "Precisa do token do bot"
-      },
-      "check": "Verificar novamente",
-      "delete": {
-        "action": "Excluir",
-        "confirm": "Excluir conexão",
-        "detail": "Esta ação desativa o bot e exclui de {{computer}} seu token criptografado e o acesso dos usuários autorizados. O bot de {{telegram}} e sua conversa permanecem em {{telegram}}.",
-        "title": "Excluir @{{botUsername}} de {{computer}}?"
-      },
-      "detail": "O ideal é um bot exclusivo; ele compartilha sua memória de atleta, dados de treinamento e planos. O histórico de conversa de um bot anterior não é transferido.",
-      "disable": "Desativar",
-      "enable": "Ativar",
-      "feedback": {
-        "failure": {
-          "change": "Não foi possível alterar as configurações de {{telegram}}. Tente novamente.",
-          "changeStorageUnverified": "A alteração não foi aplicada porque o armazenamento não pôde ser verificado. Reinicie {{product}} e confira esta configuração antes de tentar novamente.",
-          "changeUncertain": "A alteração de {{telegram}} pode ter começado, mas {{product}} não conseguiu confirmar se foi concluída. Reinicie {{product}} e confira esta configuração antes de tentar novamente.",
-          "clipboardClearFailed": "Não foi possível limpar a área de transferência, então o token copiado não foi usado. O bot atual de {{telegram}} permanece inalterado.",
-          "clipboardUnavailable": "Não foi possível ler a área de transferência. Nenhum token de {{telegram}} foi usado.",
-          "connectUncertain": "{{product}} não conseguiu confirmar a conexão com {{telegram}}. Reinicie {{product}} e verifique {{telegram}} antes de tentar novamente.",
-          "invalidToken": "{{telegram}} rejeitou o token copiado. O bot atual de {{telegram}} permanece inalterado.",
-          "invalidTokenFormat": "A área de transferência não contém um token válido de bot de {{telegram}}. O bot atual de {{telegram}} permanece inalterado.",
-          "pairing": "Não foi possível iniciar o pareamento. Verifique a conexão do bot e tente novamente.",
-          "pairingUncertain": "O usuário principal de {{telegram}} pode ter sido salvo, mas {{product}} não conseguiu verificar o armazenamento. Reinicie {{product}} e verifique {{telegram}} antes de parear novamente.",
-          "pasteToken": "Não foi possível verificar ou salvar o token do bot. Copie um novo token de {{botFather}} e tente novamente.",
-          "removeStorageUnverified": "{{product}} não conseguiu confirmar que a conexão com {{telegram}} foi excluída. Reinicie {{product}} e verifique {{telegram}} antes de tentar novamente.",
-          "removeUncertain": "A exclusão da conexão com {{telegram}} pode não ter sido concluída. Reinicie {{product}} e confira se o bot ainda está conectado antes de tentar novamente.",
-          "senders": "Não foi possível alterar a lista de usuários autorizados. Confira o ID de usuário e tente novamente.",
-          "storageFailed": "Não foi possível armazenar o token copiado. O bot atual de {{telegram}} permanece inalterado.",
-          "tokenNotApplied": "O token copiado não foi aplicado. O bot atual de {{telegram}} permanece inalterado.",
-          "tokenStorageUnverified": "O token copiado não foi salvo; seu bot de {{telegram}} permanece inalterado. Reinicie {{product}} e verifique {{telegram}} antes de tentar novamente.",
-          "unsafeAccess": "{{product}} não lê o token do bot sem armazenamento seguro. Feche e reabra {{product}} e selecione Verificar novamente.",
-          "unsafeToken": "{{product}} não salva o token do bot sem armazenamento seguro. Feche e reabra {{product}}, copie o token novamente e tente outra vez.",
-          "unsafeTokenUnchanged": "Sem armazenamento seguro, o token não foi salvo; seu bot de {{telegram}} permanece inalterado. Feche e reabra {{product}} e copie-o novamente.",
-          "validationUnavailable": "{{telegram}} não conseguiu verificar o token copiado agora. O bot atual de {{telegram}} permanece inalterado.",
-          "webhook": "Não foi possível remover o webhook. Confira a conexão com a internet e tente novamente.",
-          "webhookRemovalRequired": "O bot copiado ainda usa um webhook. Remova o webhook, exclua a conexão atual e conecte este bot."
-        },
-        "health": {
-          "conflict": "Outro serviço está consultando este bot. Interrompa esse serviço e verifique novamente.",
-          "connecting": "{{telegram}} está conectando.",
-          "failed": "{{telegram}} precisa de atenção. Mantenha o aplicativo aberto, confira a conexão e tente novamente.",
-          "gap": "{{telegram}} reconectou após uma longa pausa. Algumas mensagens podem não ter chegado.",
-          "invalidToken": "{{telegram}} rejeitou este token. Exclua a conexão e conecte um novo bot com um novo token de {{botFather}}.",
-          "off": "{{telegram}} está desativado.",
-          "online": "{{telegram}} está online.",
-          "transferRequired": "Este bot ainda pertence a outra instalação do aplicativo de computador. Exclua a conexão lá antes de conectá-lo aqui.",
-          "waitingForToken": "Copie um token de bot de {{botFather}} e cole-o da área de transferência."
-        },
-        "pairing": {
-          "cancelled": "O pareamento de {{telegram}} foi cancelado.",
-          "connected": "{{telegram}} conectado a @{{username}}. É necessário configurar o pareamento.",
-          "expired": "O código de pareamento expirou antes de ser usado. Crie um novo código quando quiser.",
-          "paired": "{{telegram}} está pareado com seu usuário principal.",
-          "ready": "Código de pareamento pronto. Envie-o ao bot no {{telegram}}.",
-          "refused": "O pareamento foi recusado porque este bot já tem um usuário principal.",
-          "replaced": "Um novo código de pareamento de {{telegram}} está pronto. Envie-o ao bot no {{telegram}}.",
-          "storageFailed": "Não foi possível salvar o usuário principal de {{telegram}}. Verifique o acesso ao disco local e tente parear novamente.",
-          "unavailable": "O pareamento está indisponível até que o bot de {{telegram}} consiga se conectar."
-        },
-        "platform": {
-          "encryptionAccess": "O armazenamento seguro de tokens está indisponível. Feche e reabra {{product}}, {{recoveryAction}} e selecione Verificar novamente.",
-          "encryptionSave": "O armazenamento seguro de tokens está indisponível. Feche e reabra {{product}}, {{recoveryAction}}, copie o token do bot novamente e tente outra vez.",
-          "encryptionUnchanged": "O armazenamento seguro está indisponível, então seu bot de {{telegram}} permanece inalterado. Feche e reabra {{product}}, {{recoveryAction}} e copie o token novamente.",
-          "offline": "{{telegram}} está offline. {{product}} continuará tentando enquanto {{computer}} estiver ativo e online.",
-          "removed": "Conexão com {{telegram}} excluída de {{computer}}.",
-          "suspended": "A consulta ao bot de {{telegram}} fica pausada enquanto {{computer}} está em repouso.",
-          "webhookConnect": "O bot copiado ainda usa um webhook. Remova o webhook antes de pareá-lo com {{computer}}.",
-          "webhookVerified": "Bot verificado. Remova seu webhook antes de pareá-lo com {{computer}}."
-        },
-        "sender": {
-          "added": "Usuário de {{telegram}} adicionado.",
-          "daemonUncertain": "A lista de usuários autorizados pode ter mudado, mas {{product}} não conseguiu confirmar. Reinicie {{product}} e confira a lista.",
-          "removed": "Usuário de {{telegram}} removido.",
-          "storageUncertain": "A lista de usuários autorizados pode ter mudado, mas {{product}} não conseguiu verificar o armazenamento. Reinicie {{product}} e confira a lista antes de tentar novamente."
-        },
-        "unavailable": "As configurações de {{telegram}} não estão disponíveis. Mantenha o aplicativo aberto e tente novamente.",
-        "working": {
-          "acknowledgeGap": "Limpando o aviso de entrega de {{telegram}}…",
-          "addSender": "Adicionando um usuário de {{telegram}}…",
-          "beginPairing": "Criando um código de pareamento privado…",
-          "cancelPairing": "Cancelando pareamento…",
-          "disable": "Desativando {{telegram}}…",
-          "enable": "Ativando {{telegram}}…",
-          "pasteToken": "Lendo e verificando o token de {{telegram}}…",
-          "reconcile": "Verificando a conexão com {{telegram}}…",
-          "remove": "Excluindo a conexão com {{telegram}}…",
-          "removeSender": "Removendo o usuário de {{telegram}}…",
-          "removeWebhook": "Removendo o webhook do bot…"
-        }
-      },
-      "gap": {
-        "acknowledge": "Entendi",
-        "detail": "O bot retomou após uma longa pausa, então as mensagens enviadas nesse período podem não ter chegado a {{product}}. Confira a conversa no {{telegram}} antes de limpar este aviso.",
-        "title": "Confira se há mensagens perdidas no {{telegram}}"
-      },
-      "paired": "Pareado com um usuário principal de {{telegram}}",
-      "pairing": {
-        "cancel": "Cancelar pareamento",
-        "code": "Código de pareamento de {{telegram}}",
-        "detail": "Um código válido por um minuto garante que apenas a pessoa com acesso a {{computer}} possa assumir o controle do bot.",
-        "expired": "O código de pareamento expirou antes de ser usado. Crie um novo código quando quiser.",
-        "expires": "Expira {{time}}",
-        "instruction": "Envie este código como mensagem privada para @{{username}}. A primeira conta a enviá-lo se torna o usuário principal e o bot permanece online.",
-        "primary": "Parear o usuário principal",
-        "refused": "O pareamento foi recusado porque este bot já tem um usuário principal.",
-        "restart": "Criar novo código e ativar",
-        "start": "Iniciar pareamento e ativar",
-        "storageFailed": "Não foi possível salvar o usuário principal de {{telegram}}. Verifique o acesso ao disco local e tente parear novamente.",
-        "storageUncertain": "O usuário principal de {{telegram}} pode ter sido salvo, mas {{product}} não conseguiu verificar o armazenamento. Reinicie {{product}} e verifique {{telegram}} antes de parear novamente.",
-        "title": "Pareie sua conta de {{telegram}}",
-        "unavailable": "O pareamento está indisponível até que o bot de {{telegram}} consiga se conectar."
-      },
-      "reloadDetail": "Recarregue o status da conexão salva antes de tentar outra ação.",
-      "retry": "Tentar novamente",
-      "sender": {
-        "add": "Adicionar usuário",
-        "addTitle": "Adicionar um ID de usuário de {{telegram}}",
-        "additional": "Usuário autorizado adicional",
-        "advanced": "Avançado · usuários autorizados",
-        "help": "Adicione apenas pessoas em quem você confia para usar seu treinador e os dados de atleta compartilhados.",
-        "list": "Usuários autorizados de {{telegram}}",
-        "loadFailed": "Não foi possível carregar os usuários autorizados. {{product}} tentará novamente automaticamente.",
-        "loading": "Carregando usuários autorizados…",
-        "primary": "Usuário principal · obrigatório",
-        "remove": "Remover",
-        "removeAria": "Remover usuário {{senderId}} de {{telegram}}",
-        "removeConfirm": "Remover usuário",
-        "removeDetail": "Este usuário perde o acesso ao seu treinador e aos dados de atleta até que você adicione novamente o ID de remetente {{senderId}}.",
-        "removeTitle": "Remover usuário {{senderId}} de {{telegram}}?",
-        "validation": "Insira um ID de usuário numérico de {{telegram}} com pelo menos dois dígitos."
-      },
-      "setup": {
-        "afterBotfather": "um bot, copie seu token e volte aqui. {{product}} lê o token diretamente da área de transferência; não há campo para o token.",
-        "ask": "Peça a",
-        "cancel": "Cancelar",
-        "cancelAria": "Cancelar configuração do bot de {{telegram}}",
-        "connect": "Conectar",
-        "detail": "Conecte um bot de {{telegram}} com um token copiado.",
-        "paste": "Colar token da área de transferência",
-        "title": "Crie um bot com {{botFather}}"
-      },
-      "suspended": "A consulta ao bot de {{telegram}} é retomada quando {{computer}} sai do repouso.",
-      "title": "Canais",
-      "unavailable": "Status de {{telegram}} indisponível",
-      "verified": "Bot verificado; iniciar o pareamento ativa {{telegram}}",
-      "webhook": {
-        "detail": "{{telegram}} não pode entregar a um webhook e a {{computer}} ao mesmo tempo. Esta ação explícita mantém as atualizações pendentes e permite que o aplicativo de computador comece a consultar o bot.",
-        "remove": "Remover webhook",
-        "title": "Remover o webhook existente"
-      }
     },
     "title": "Configurações",
     "units": {
@@ -1204,7 +1023,6 @@
         "checking": "Verificando se {{provider}} responde…"
       }
     },
-    "chatSubtitle": "Conecte o que seu treinador precisa. {{telegram}} é opcional e nunca bloqueia o Chat.",
     "chatgpt": {
       "activationFailure": "Sessão iniciada, mas não foi possível ativar o treinador. Tente novamente sem entrar outra vez.",
       "cancelLabel": "Cancelar configuração de {{chatgpt}}",
@@ -1373,31 +1191,6 @@
     "settingsHeading": "Configuração",
     "startCoaching": "Começar orientação",
     "statusUnavailable": "Não foi possível carregar o status da configuração. Verifique se {{product}} está em execução e tente novamente.",
-    "telegram": {
-      "announcement": "A configuração do bot de {{telegram}} foi aberta abaixo desta linha.",
-      "ask": "Peça a",
-      "availability": "{{telegram}} funciona enquanto {{product}} estiver em execução e {{computer}} estiver ativo e online.",
-      "cancelLabel": "Cancelar configuração do bot de {{telegram}}",
-      "checkAgain": "Verificar novamente",
-      "connecting": "Conectando…",
-      "create": "Criar",
-      "createAfterBotFather": "um bot, copie seu token e volte aqui. {{product}} lê e verifica o token diretamente da área de transferência; o token nunca é exibido.",
-      "createCopy": "Peça a {{botFather}} um bot, copie seu token e volte aqui. {{product}} lê e verifica o token diretamente da área de transferência; o token nunca é exibido.",
-      "createLabel": "Criar bot de {{telegram}}",
-      "createTitle": "Crie um bot com {{botFather}}",
-      "delete": "Excluir",
-      "deleteConnection": "Excluir conexão",
-      "deleteCopy": "Esta ação desativa {{telegram}} e exclui de {{computer}} o token criptografado e o acesso dos usuários autorizados. O bot de {{telegram}} e a conversa permanecem em {{telegram}}.",
-      "deleteLabel": "Excluir a conexão com {{telegram}}",
-      "deleteTitle": "Excluir a conexão com {{telegram}}?",
-      "deleting": "Excluindo…",
-      "notDeleted": "A conexão com {{telegram}} não foi excluída de {{computer}}.",
-      "optional": "Opcional",
-      "unappliedToken": "O token copiado não foi aplicado. O bot atual de {{telegram}} permanece inalterado.",
-      "useToken": "Usar token copiado",
-      "verified": "Bot verificado · @{{username}}",
-      "verifiedPrefix": "Bot verificado"
-    },
     "training": {
       "cancelLabel": "Cancelar configuração de {{intervals}}",
       "cancelSignIn": "Cancelar entrada",
@@ -1459,10 +1252,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "A criptografia de {{operatingSystem}} está indisponível. Verifique se {{keychain}} está disponível e tente novamente.",
         "windows": "A criptografia de credenciais de {{operatingSystem}} ({{encryption}}) está indisponível. Feche e reabra {{product}} e tente novamente."
-      },
-      "credentialRecoveryAction": {
-        "mac": "desbloqueie suas chaves de início de sessão",
-        "windows": "verifique se a criptografia de credenciais de {{operatingSystem}} ({{encryption}}) está disponível"
       }
     }
   },
@@ -2535,10 +2324,8 @@
   },
   "desktop": {
     "credentials": {
-      "macRecovery": "desbloqueie suas Chaves de início de sessão",
       "macUnavailable": "A criptografia de {{operatingSystem}} está indisponível. Confira se as Chaves estão disponíveis e tente novamente.",
       "windowsIdentityFailed": "Falha na vinculação da identidade do aplicativo de computador em {{operatingSystem}}",
-      "windowsRecovery": "confira se a criptografia de credenciais (DPAPI) de {{operatingSystem}} está disponível",
       "windowsUnavailable": "A criptografia de credenciais (DPAPI) de {{operatingSystem}} está indisponível. Encerre e reabra {{product}} e tente novamente.",
       "windowsUserDataFailed": "Falha na vinculação dos dados do usuário em {{operatingSystem}}"
     },
@@ -2579,7 +2366,6 @@
       "restartPc": "reinicie seu PC"
     },
     "tray": {
-      "checkingConnection": "Verificando conexão",
       "closeHint": "Feche a janela sem encerrar o aplicativo. Clique com o botão direito no ícone da barra de menus para ver mais opções.",
       "coach": "Treinador de ciclismo",
       "menuBarStatus": "Status de {{product}} na barra de menus",
@@ -2592,28 +2378,7 @@
       "settings": "Configurações…",
       "startAtLogin": "Iniciar em segundo plano ao entrar",
       "tag": {
-        "active": "ativo",
-        "attention": "atenção",
-        "checking": "verificando",
-        "conflict": "conflito",
-        "off": "desativado",
-        "online": "online",
-        "paused": "pausado",
-        "retrying": "tentando novamente",
-        "starting": "iniciando",
-        "warning": "aviso"
-      },
-      "telegram": {
-        "conflict": "Outro serviço de consulta controla o bot",
-        "connected": "Conectado ao Telegram",
-        "connecting": "Conectando ao Telegram",
-        "missedMessages": "Confira se há mensagens perdidas",
-        "needsAttention": "Telegram precisa de atenção",
-        "off": "Telegram está desativado",
-        "reconnecting": "Telegram está reconectando",
-        "suspended": "Telegram fica pausado enquanto este Mac está em repouso",
-        "tokenRejected": "Token do Telegram rejeitado",
-        "transferRequired": "É necessário transferir o bot"
+        "active": "ativo"
       }
     }
   },

@@ -509,7 +509,6 @@
     },
     "preferences": "환경설정",
     "privacy": {
-      "bot": "이 스위치는 이 앱이 실행하는 Telegram 봇에도 적용됩니다.",
       "more": "보내는 항목",
       "sent": {
         "ip": "국가는 IP 주소로 파악합니다. 저희 서버가 IP 주소를 읽은 후 삭제합니다."
@@ -815,7 +814,7 @@
       "repairRequired": "초기 설정을 계속하려면 저장된 인증 정보 상태를 새로고침해야 합니다.",
       "reset": {
         "confirm": "모든 인증 정보 삭제",
-        "detail": "{{computer}}에서 저장된 모든 AI 인증 정보, {{chatgpt}} 프로필, {{intervals}} 키, {{telegram}} 토큰을 삭제합니다. 계정과 가져온 데이터는 유지됩니다.",
+        "detail": "{{computer}}에서 저장된 모든 AI 인증 정보, {{chatgpt}} 프로필, {{intervals}} 키를 삭제합니다. 계정과 가져온 데이터는 유지됩니다.",
         "title": "모든 인증 정보를 삭제할까요?"
       },
       "retry": "다시 시도",
@@ -904,186 +903,6 @@
       "today": "오늘",
       "todayDate": "오늘 · {{date}}",
       "unavailable": "지출 데이터를 사용할 수 없습니다."
-    },
-    "telegram": {
-      "attention": {
-        "conflict": "다른 앱에서 이미 이 봇을 사용하고 있습니다. 그곳에서 중지한 후 다시 확인을 선택하세요.",
-        "credentialUnavailable": "저장된 봇 토큰을 읽을 수 없습니다. {{product}}을(를) 종료하고 다시 연 후 다시 확인을 선택하거나, 봇을 삭제하고 다시 연결하세요.",
-        "daemonUnavailable": "로컬 코칭 서비스를 사용할 수 없습니다. {{product}}을(를) 열어 둔 상태에서 다시 확인을 선택하세요.",
-        "drainRequired": "{{telegram}} 답변을 아직 마무리하고 있습니다. 잠시 기다린 후 다시 시도하세요.",
-        "encryption": "보안 토큰 저장소를 사용할 수 없습니다. {{product}}을(를) 종료하고 다시 연 후 {{recoveryAction}} 작업을 수행하고 다시 확인을 선택하세요.",
-        "homeMismatch": "데스크톱 앱이 다른 선수의 데이터 폴더에 연결되어 있습니다. {{product}}을(를) 다시 시작한 후 다시 확인하세요.",
-        "identityUnknown": "저장된 {{telegram}} 연결을 확인하지 못했습니다. 다른 작업을 시도하기 전에 다시 확인을 선택하세요.",
-        "invalidToken": "{{telegram}}에서 저장된 토큰을 거부했습니다. 이 연결을 삭제한 후 {{botFather}}에서 복사한 토큰으로 새 봇을 연결하세요.",
-        "offline": "{{telegram}}이(가) 일시적으로 오프라인 상태입니다. {{computer}}이(가) 깨어 있고 온라인인 동안 {{product}}에서 다시 시도합니다.",
-        "startFailed": "{{telegram}}을(를) 시작하지 못했습니다. {{product}}을(를) 열어 두고 인터넷 연결을 확인한 후 다시 확인을 선택하세요.",
-        "storageFailed": "암호화된 봇 인증 정보를 저장하지 못했습니다. 로컬 디스크 접근 권한을 확인하고 다시 시도하세요.",
-        "storageUncertain": "{{telegram}} 설정이 완전히 저장되지 않았을 수 있습니다. {{telegram}}을(를) 변경하지 말고 다른 작업을 시도하기 전에 다시 확인을 선택하세요.",
-        "transferRequired": "이 봇은 다른 {{product}} 설치 또는 호스팅된 배포 환경에 속해 있습니다. 해당 환경에서 연결을 삭제한 후 복사한 토큰으로 여기에서 다시 연결하세요.",
-        "unsafeBackend": "보안 저장소가 없으면 {{product}}에서 봇 토큰을 읽지 않습니다. {{product}}을(를) 종료하고 다시 연 후 다시 확인을 선택하세요."
-      },
-      "availability": "{{product}} 및 로컬 코칭 서비스가 실행 중이고 {{computer}}이(가) 깨어 있고 온라인인 동안에만 {{telegram}}이(가) 작동합니다.",
-      "channel": {
-        "conflict": "폴링 충돌",
-        "connecting": "연결 중",
-        "failed": "확인 필요",
-        "off": "꺼짐",
-        "online": "온라인",
-        "reconnecting": "다시 연결 중",
-        "suspended": "잠자기 중 일시 중지됨",
-        "tokenRejected": "토큰 거부됨",
-        "transferRequired": "이전 필요",
-        "waitingForCredential": "봇 토큰 필요"
-      },
-      "check": "다시 확인",
-      "delete": {
-        "action": "삭제",
-        "confirm": "연결 삭제",
-        "detail": "봇을 끄고 {{computer}}에서 암호화된 토큰과 허용된 사용자의 접근 권한을 삭제합니다. {{telegram}} 봇과 채팅은 {{telegram}}에 유지됩니다.",
-        "title": "{{computer}}에서 @{{botUsername}}을(를) 삭제할까요?"
-      },
-      "detail": "전용 봇을 권장하며, 선수에 대한 기억, 훈련 데이터, 계획을 공유합니다. 이전 봇의 채팅 기록은 옮겨지지 않습니다.",
-      "disable": "끄기",
-      "enable": "켜기",
-      "feedback": {
-        "failure": {
-          "change": "{{telegram}} 설정을 변경하지 못했습니다. 다시 시도하세요.",
-          "changeStorageUnverified": "저장소를 확인하지 못해 변경 사항이 적용되지 않았습니다. {{product}}을(를) 다시 시작하고 이 설정을 확인한 후 다시 시도하세요.",
-          "changeUncertain": "{{telegram}} 변경이 시작되었을 수 있지만 {{product}}에서 완료 여부를 확인하지 못했습니다. {{product}}을(를) 다시 시작하고 이 설정을 확인한 후 다시 시도하세요.",
-          "clipboardClearFailed": "클립보드를 지우지 못해 복사한 토큰을 사용하지 않았습니다. 현재 {{telegram}} 봇은 변경되지 않았습니다.",
-          "clipboardUnavailable": "클립보드를 읽지 못했습니다. {{telegram}} 토큰을 사용하지 않았습니다.",
-          "connectUncertain": "{{product}}에서 {{telegram}} 연결을 확인하지 못했습니다. {{product}}을(를) 다시 시작하고 {{telegram}}을(를) 확인한 후 다시 시도하세요.",
-          "invalidToken": "{{telegram}}에서 복사한 토큰을 거부했습니다. 현재 {{telegram}} 봇은 변경되지 않았습니다.",
-          "invalidTokenFormat": "클립보드에 유효한 {{telegram}} 봇 토큰이 없습니다. 현재 {{telegram}} 봇은 변경되지 않았습니다.",
-          "pairing": "페어링을 시작하지 못했습니다. 봇 연결을 확인하고 다시 시도하세요.",
-          "pairingUncertain": "기본 {{telegram}} 사용자가 저장되었을 수 있지만 {{product}}에서 저장소를 확인하지 못했습니다. {{product}}을(를) 다시 시작하고 {{telegram}}을(를) 확인한 후 다시 페어링하세요.",
-          "pasteToken": "봇 토큰을 확인하거나 저장하지 못했습니다. {{botFather}}에서 새 토큰을 복사하고 다시 시도하세요.",
-          "removeStorageUnverified": "{{product}}에서 {{telegram}} 연결이 삭제되었는지 확인하지 못했습니다. {{product}}을(를) 다시 시작하고 {{telegram}}을(를) 확인한 후 다시 시도하세요.",
-          "removeUncertain": "{{telegram}} 연결 삭제가 완료되지 않았을 수 있습니다. {{product}}을(를) 다시 시작하고 봇이 아직 연결되어 있는지 확인한 후 다시 시도하세요.",
-          "senders": "허용된 사용자 목록을 변경하지 못했습니다. 사용자 ID를 확인하고 다시 시도하세요.",
-          "storageFailed": "복사한 토큰을 저장하지 못했습니다. 현재 {{telegram}} 봇은 변경되지 않았습니다.",
-          "tokenNotApplied": "복사한 토큰이 적용되지 않았습니다. 현재 {{telegram}} 봇은 변경되지 않았습니다.",
-          "tokenStorageUnverified": "복사한 토큰이 저장되지 않았으며 {{telegram}} 봇은 변경되지 않았습니다. {{product}}을(를) 다시 시작하고 {{telegram}}을(를) 확인한 후 다시 시도하세요.",
-          "unsafeAccess": "보안 저장소가 없으면 {{product}}에서 봇 토큰을 읽지 않습니다. {{product}}을(를) 종료하고 다시 연 후 다시 확인을 선택하세요.",
-          "unsafeToken": "보안 저장소가 없으면 {{product}}에서 봇 토큰을 저장하지 않습니다. {{product}}을(를) 종료하고 다시 연 후 토큰을 다시 복사하고 재시도하세요.",
-          "unsafeTokenUnchanged": "보안 저장소가 없어 토큰이 저장되지 않았으며 {{telegram}} 봇은 변경되지 않았습니다. {{product}}을(를) 종료하고 다시 연 후 토큰을 다시 복사하세요.",
-          "validationUnavailable": "지금은 {{telegram}}에서 복사한 토큰을 확인하지 못했습니다. 현재 {{telegram}} 봇은 변경되지 않았습니다.",
-          "webhook": "웹훅을 삭제하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
-          "webhookRemovalRequired": "토큰을 복사한 봇이 아직 웹훅을 사용하고 있습니다. 웹훅을 삭제한 후 현재 연결을 삭제하고 이 봇을 연결하세요."
-        },
-        "health": {
-          "conflict": "다른 서비스에서 이 봇을 폴링하고 있습니다. 해당 배포 환경에서 중지한 후 다시 확인하세요.",
-          "connecting": "{{telegram}} 연결 중입니다.",
-          "failed": "{{telegram}} 확인이 필요합니다. 앱을 열어 두고 연결을 확인한 후 다시 시도하세요.",
-          "gap": "{{telegram}}이(가) 오랜 중단 후 다시 연결되었습니다. 일부 메시지가 도착하지 않았을 수 있습니다.",
-          "invalidToken": "{{telegram}}에서 이 토큰을 거부했습니다. 연결을 삭제한 후 {{botFather}}에서 받은 새 토큰으로 새 봇을 연결하세요.",
-          "off": "{{telegram}}이(가) 꺼져 있습니다.",
-          "online": "{{telegram}}이(가) 온라인 상태입니다.",
-          "transferRequired": "이 봇은 아직 다른 데스크톱 앱 설치에 속해 있습니다. 여기에서 연결하기 전에 해당 설치에서 연결을 삭제하세요.",
-          "waitingForToken": "{{botFather}}에서 봇 토큰을 복사한 후 클립보드에서 붙여넣으세요."
-        },
-        "pairing": {
-          "cancelled": "{{telegram}} 페어링이 취소되었습니다.",
-          "connected": "{{telegram}}이(가) @{{username}}에 연결되었습니다. 페어링을 설정해야 합니다.",
-          "expired": "사용하기 전에 페어링 코드가 만료되었습니다. 준비되면 새 코드를 만드세요.",
-          "paired": "{{telegram}}이(가) 기본 사용자와 페어링되었습니다.",
-          "ready": "페어링 코드가 준비되었습니다. {{telegram}}에서 봇에게 보내세요.",
-          "refused": "이 봇에 이미 기본 사용자가 있어 페어링이 거부되었습니다.",
-          "replaced": "새 {{telegram}} 페어링 코드가 준비되었습니다. {{telegram}}에서 봇에게 보내세요.",
-          "storageFailed": "기본 {{telegram}} 사용자를 저장하지 못했습니다. 로컬 디스크 접근 권한을 확인하고 다시 페어링하세요.",
-          "unavailable": "{{telegram}} 봇이 연결될 때까지 페어링을 사용할 수 없습니다."
-        },
-        "platform": {
-          "encryptionAccess": "보안 토큰 저장소를 사용할 수 없습니다. {{product}}을(를) 종료하고 다시 연 후 {{recoveryAction}} 작업을 수행하고 다시 확인을 선택하세요.",
-          "encryptionSave": "보안 토큰 저장소를 사용할 수 없습니다. {{product}}을(를) 종료하고 다시 연 후 {{recoveryAction}} 작업을 수행하고 봇 토큰을 다시 복사하여 재시도하세요.",
-          "encryptionUnchanged": "보안 저장소를 사용할 수 없어 {{telegram}} 봇은 변경되지 않았습니다. {{product}}을(를) 종료하고 다시 연 후 {{recoveryAction}} 작업을 수행하고 토큰을 다시 복사하세요.",
-          "offline": "{{telegram}}이(가) 오프라인 상태입니다. {{computer}}이(가) 깨어 있고 온라인인 동안 {{product}}에서 계속 다시 시도합니다.",
-          "removed": "{{computer}}에서 {{telegram}} 연결이 삭제되었습니다.",
-          "suspended": "{{computer}}이(가) 잠자기 상태인 동안 {{telegram}} 폴링이 일시 중지됩니다.",
-          "webhookConnect": "토큰을 복사한 봇이 아직 웹훅을 사용하고 있습니다. {{computer}}와(과) 페어링하기 전에 웹훅을 삭제하세요.",
-          "webhookVerified": "봇이 확인되었습니다. {{computer}}와(과) 페어링하기 전에 웹훅을 삭제하세요."
-        },
-        "sender": {
-          "added": "{{telegram}} 사용자가 추가되었습니다.",
-          "daemonUncertain": "허용된 사용자 목록이 변경되었을 수 있지만 {{product}}에서 확인하지 못했습니다. {{product}}을(를) 다시 시작하고 목록을 확인하세요.",
-          "removed": "{{telegram}} 사용자가 삭제되었습니다.",
-          "storageUncertain": "허용된 사용자 목록이 변경되었을 수 있지만 {{product}}에서 저장소를 확인하지 못했습니다. {{product}}을(를) 다시 시작하고 목록을 확인한 후 다시 시도하세요."
-        },
-        "unavailable": "{{telegram}} 설정을 사용할 수 없습니다. 앱을 열어 둔 상태에서 다시 시도하세요.",
-        "working": {
-          "acknowledgeGap": "{{telegram}} 메시지 전달 경고 지우는 중…",
-          "addSender": "{{telegram}} 사용자 추가 중…",
-          "beginPairing": "비공개 페어링 코드 생성 중…",
-          "cancelPairing": "페어링 취소 중…",
-          "disable": "{{telegram}} 끄는 중…",
-          "enable": "{{telegram}} 켜는 중…",
-          "pasteToken": "{{telegram}} 토큰을 읽고 확인하는 중…",
-          "reconcile": "{{telegram}} 연결 확인 중…",
-          "remove": "{{telegram}} 연결 삭제 중…",
-          "removeSender": "{{telegram}} 사용자 삭제 중…",
-          "removeWebhook": "봇의 웹훅 삭제 중…"
-        }
-      },
-      "gap": {
-        "acknowledge": "확인",
-        "detail": "봇이 오랜 중단 후 재개되어 그동안 보낸 메시지가 {{product}}에 도착하지 않았을 수 있습니다. 이 경고를 지우기 전에 {{telegram}} 채팅을 확인하세요.",
-        "title": "{{telegram}}에서 누락된 메시지 확인"
-      },
-      "paired": "기본 {{telegram}} 사용자와 페어링됨",
-      "pairing": {
-        "cancel": "페어링 취소",
-        "code": "{{telegram}} 페어링 코드",
-        "detail": "1분간 유효한 코드를 사용하므로 {{computer}}에 접근할 수 있는 사람만 봇을 등록할 수 있습니다.",
-        "expired": "사용하기 전에 페어링 코드가 만료되었습니다. 준비되면 새 코드를 만드세요.",
-        "expires": "{{time}}에 만료",
-        "instruction": "이 코드를 @{{username}}에게 개인 메시지로 보내세요. 처음 보낸 계정이 기본 사용자가 되며 봇은 온라인 상태를 유지합니다.",
-        "primary": "기본 사용자 페어링",
-        "refused": "이 봇에 이미 기본 사용자가 있어 페어링이 거부되었습니다.",
-        "restart": "새 코드 생성 및 켜기",
-        "start": "페어링 시작 및 켜기",
-        "storageFailed": "기본 {{telegram}} 사용자를 저장하지 못했습니다. 로컬 디스크 접근 권한을 확인하고 다시 페어링하세요.",
-        "storageUncertain": "기본 {{telegram}} 사용자가 저장되었을 수 있지만 {{product}}에서 저장소를 확인하지 못했습니다. {{product}}을(를) 다시 시작하고 {{telegram}}을(를) 확인한 후 다시 페어링하세요.",
-        "title": "{{telegram}} 계정 페어링",
-        "unavailable": "{{telegram}} 봇이 연결될 때까지 페어링을 사용할 수 없습니다."
-      },
-      "reloadDetail": "다른 작업을 시도하기 전에 저장된 연결 상태를 새로고침하세요.",
-      "retry": "다시 시도",
-      "sender": {
-        "add": "사용자 추가",
-        "additional": "추가로 허용된 사용자",
-        "addTitle": "{{telegram}} 사용자 ID 추가",
-        "advanced": "고급 · 허용된 사용자",
-        "help": "코치와 공유 선수 데이터의 사용을 믿고 맡길 수 있는 사람만 추가하세요.",
-        "list": "허용된 {{telegram}} 사용자",
-        "loadFailed": "허용된 사용자를 불러오지 못했습니다. {{product}}에서 자동으로 다시 시도합니다.",
-        "loading": "허용된 사용자 불러오는 중…",
-        "primary": "기본 사용자 · 필수",
-        "remove": "삭제",
-        "removeAria": "{{telegram}} 사용자 {{senderId}} 삭제",
-        "removeConfirm": "사용자 삭제",
-        "removeDetail": "발신자 ID {{senderId}}을(를) 다시 추가할 때까지 이 사용자는 코치와 선수 데이터에 접근할 수 없습니다.",
-        "removeTitle": "{{telegram}} 사용자 {{senderId}}을(를) 삭제할까요?",
-        "validation": "두 자리 이상의 숫자로 된 {{telegram}} 사용자 ID를 입력하세요."
-      },
-      "setup": {
-        "afterBotfather": "에게 봇을 요청하고 토큰을 복사한 후 여기로 돌아오세요. {{product}}에서 클립보드의 토큰을 직접 읽으므로 토큰 입력란은 없습니다.",
-        "ask": "먼저",
-        "cancel": "취소",
-        "cancelAria": "{{telegram}} 봇 설정 취소",
-        "connect": "연결",
-        "detail": "복사한 토큰으로 {{telegram}} 봇을 연결하세요.",
-        "paste": "클립보드에서 토큰 붙여넣기",
-        "title": "{{botFather}}로 봇 만들기"
-      },
-      "suspended": "{{computer}}이(가) 깨어나면 {{telegram}} 폴링이 재개됩니다.",
-      "title": "채널",
-      "unavailable": "{{telegram}} 상태를 사용할 수 없습니다",
-      "verified": "봇이 확인되었습니다. 페어링을 시작하면 {{telegram}}이(가) 켜집니다",
-      "webhook": {
-        "detail": "{{telegram}}은(는) 웹훅과 {{computer}}에 동시에 전달할 수 없습니다. 이 작업을 직접 실행하면 대기 중인 업데이트는 유지되고 데스크톱 앱에서 폴링을 시작할 수 있습니다.",
-        "remove": "웹훅 삭제",
-        "title": "기존 웹훅 삭제"
-      }
     }
   },
   "setup": {
@@ -1222,7 +1041,6 @@
       "retryActivation": "활성화 다시 시도",
       "signIn": "{{chatgpt}}(으)로 로그인"
     },
-    "chatSubtitle": "코치에 필요한 항목을 연결하세요. {{telegram}}은(는) 선택 사항이며 연결하지 않아도 채팅할 수 있습니다.",
     "checking": {
       "heading": "설정 확인 중",
       "rowSubtitle": "이미 연결된 항목 확인 중…",
@@ -1365,31 +1183,6 @@
     "settingsHeading": "초기 설정",
     "startCoaching": "코칭 시작",
     "statusUnavailable": "설정 상태를 불러오지 못했습니다. {{product}}이(가) 실행 중인지 확인한 후 다시 시도하세요.",
-    "telegram": {
-      "announcement": "이 행 아래에 {{telegram}} 봇 설정이 열렸습니다.",
-      "ask": "먼저",
-      "availability": "{{product}}이(가) 실행 중이고 {{computer}}이(가) 깨어 있고 온라인인 동안 {{telegram}}이(가) 작동합니다.",
-      "cancelLabel": "{{telegram}} 봇 설정 취소",
-      "checkAgain": "다시 확인",
-      "connecting": "연결 중…",
-      "create": "만들기",
-      "createAfterBotFather": "에게 봇을 요청하고 토큰을 복사한 후 여기로 돌아오세요. {{product}}에서 클립보드의 토큰을 직접 읽고 확인하며, 토큰은 표시되지 않습니다.",
-      "createCopy": "{{botFather}}에게 봇을 요청하고 토큰을 복사한 후 여기로 돌아오세요. {{product}}에서 클립보드의 토큰을 직접 읽고 확인하며, 토큰은 표시되지 않습니다.",
-      "createLabel": "{{telegram}} 봇 만들기",
-      "createTitle": "{{botFather}}로 봇 만들기",
-      "delete": "삭제",
-      "deleteConnection": "연결 삭제",
-      "deleteCopy": "{{telegram}}을(를) 끄고 {{computer}}에서 암호화된 토큰과 허용된 사용자의 접근 권한을 삭제합니다. {{telegram}} 봇과 채팅은 {{telegram}}에 유지됩니다.",
-      "deleteLabel": "{{telegram}} 연결 삭제",
-      "deleteTitle": "{{telegram}} 연결을 삭제할까요?",
-      "deleting": "삭제 중…",
-      "notDeleted": "{{computer}}에서 {{telegram}} 연결이 삭제되지 않았습니다.",
-      "optional": "선택 사항",
-      "unappliedToken": "복사한 토큰이 적용되지 않았습니다. 현재 {{telegram}} 봇은 변경되지 않았습니다.",
-      "useToken": "복사한 토큰 사용",
-      "verified": "봇 확인됨 · @{{username}}",
-      "verifiedPrefix": "봇 확인됨"
-    },
     "training": {
       "cancelLabel": "{{intervals}} 설정 취소",
       "cancelSignIn": "로그인 취소",
@@ -1451,10 +1244,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "{{operatingSystem}} 암호화를 사용할 수 없습니다. {{keychain}}을(를) 사용할 수 있는지 확인한 후 다시 시도하세요.",
         "windows": "{{operatingSystem}} 인증 정보 암호화({{encryption}})를 사용할 수 없습니다. {{product}}을(를) 종료하고 다시 연 후 재시도하세요."
-      },
-      "credentialRecoveryAction": {
-        "mac": "로그인 키체인 잠금 해제",
-        "windows": "{{operatingSystem}} 인증 정보 암호화({{encryption}}) 사용 가능 여부 확인"
       }
     }
   },
@@ -2469,10 +2258,8 @@
   },
   "desktop": {
     "credentials": {
-      "macRecovery": "로그인 키체인 잠금 해제",
       "macUnavailable": "{{operatingSystem}} 암호화를 사용할 수 없습니다. 키체인을 사용할 수 있는지 확인한 후 다시 시도하세요.",
       "windowsIdentityFailed": "{{operatingSystem}} 데스크톱 앱 식별 정보 연결에 실패했습니다",
-      "windowsRecovery": "{{operatingSystem}} 인증 정보 암호화(DPAPI) 사용 가능 여부 확인",
       "windowsUnavailable": "{{operatingSystem}} 인증 정보 암호화(DPAPI)를 사용할 수 없습니다. {{product}}을(를) 종료하고 다시 연 후 다시 시도하세요.",
       "windowsUserDataFailed": "{{operatingSystem}} 사용자 데이터 연결에 실패했습니다"
     },
@@ -2513,7 +2300,6 @@
       "restartPc": "PC를 다시 시작한"
     },
     "tray": {
-      "checkingConnection": "연결 확인 중",
       "closeHint": "앱을 종료하지 않고 창을 닫습니다. 더 많은 옵션을 보려면 메뉴 막대 아이콘을 마우스 오른쪽 버튼으로 클릭하세요.",
       "coach": "사이클링 코치",
       "menuBarStatus": "{{product}} 메뉴 막대 상태",
@@ -2526,28 +2312,7 @@
       "settings": "설정…",
       "startAtLogin": "로그인 시 백그라운드에서 시작",
       "tag": {
-        "active": "활성",
-        "attention": "확인 필요",
-        "checking": "확인 중",
-        "conflict": "충돌",
-        "off": "꺼짐",
-        "online": "온라인",
-        "paused": "일시 중지됨",
-        "retrying": "다시 시도 중",
-        "starting": "시작 중",
-        "warning": "경고"
-      },
-      "telegram": {
-        "conflict": "다른 폴링 프로세스가 봇을 사용 중입니다",
-        "connected": "Telegram에 연결됨",
-        "connecting": "Telegram에 연결 중",
-        "missedMessages": "놓친 메시지 확인",
-        "needsAttention": "Telegram 확인 필요",
-        "off": "Telegram 꺼짐",
-        "reconnecting": "Telegram에 다시 연결 중",
-        "suspended": "이 Mac이 잠자기 상태인 동안 Telegram이 일시 중지됩니다",
-        "tokenRejected": "Telegram 토큰 거부됨",
-        "transferRequired": "봇 이전 필요"
+        "active": "활성"
       }
     }
   },
