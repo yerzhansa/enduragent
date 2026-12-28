@@ -272,7 +272,7 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-test("Setup saves an API key once the athlete unlocks the Keychain the app started with locked", async ({
+test("Setup saves an API key once the athlete unlocks the Keychain the app started with locked @macos-only", async ({
   desktop,
 }, testInfo) => {
   const { page, fixture } = desktop;
