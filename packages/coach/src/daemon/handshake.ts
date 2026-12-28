@@ -345,39 +345,34 @@ function openHandshake<TFrame extends HandshakeFrame>(
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(`ws://127.0.0.1:${input.port}/rpc`);
     let settled = false;
-    const timer = setTimeout(() => finish(new Error("daemon handshake failed")), input.timeoutMs);
+    const timer = setTimeout(() => fail(), input.timeoutMs);
     timer.unref?.();
-    const cleanup = (): void => {
+    const settle = (): boolean => {
+      if (settled) return false;
+      settled = true;
       clearTimeout(timer);
       socket.removeEventListener("open", onOpen);
       socket.removeEventListener("message", onMessage);
       socket.removeEventListener("error", onError);
       socket.removeEventListener("close", onClose);
+      return true;
     };
-    const finish = (error?: Error, frame?: TFrame): void => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      if (error !== undefined) {
-        try {
-          socket.close();
-        } catch {}
-        reject(error);
-      } else {
-        resolve({ socket, frame: frame! });
-      }
+    const fail = (): void => {
+      if (!settle()) return;
+      reject(new Error("daemon handshake failed"));
+      socket.close();
     };
     const onOpen = (): void => {
       try {
         socket.send(JSON.stringify(firstFrame));
       } catch {
-        finish(new Error("daemon handshake failed"));
+        fail();
       }
     };
     const onMessage = (event: Event): void => {
       const data = (event as Event & { readonly data?: unknown }).data;
       if (typeof data !== "string") {
-        finish(new Error("daemon handshake failed"));
+        fail();
         return;
       }
       try {
@@ -385,13 +380,13 @@ function openHandshake<TFrame extends HandshakeFrame>(
         if (frame.clientProtocolVersion !== input.clientProtocolVersion) {
           throw new Error("invalid echo");
         }
-        finish(undefined, frame);
+        if (settle()) resolve({ socket, frame });
       } catch {
-        finish(new Error("daemon handshake failed"));
+        fail();
       }
     };
-    const onError = (): void => finish(new Error("daemon handshake failed"));
-    const onClose = (): void => finish(new Error("daemon handshake failed"));
+    const onError = (): void => fail();
+    const onClose = (): void => fail();
     socket.addEventListener("open", onOpen);
     socket.addEventListener("message", onMessage);
     socket.addEventListener("error", onError);
@@ -510,10 +505,7 @@ export async function openAuthenticatedDaemonControl(
   socket.addEventListener("close", onTerminal);
 
   const call = (
-    method:
-      | "daemon.reserveUpgrade"
-      | "daemon.shutdownForUpgrade"
-      | "daemon.startInitialRefresh",
+    method: "daemon.reserveUpgrade" | "daemon.shutdownForUpgrade" | "daemon.startInitialRefresh",
     params: unknown,
     expectedStatus: "reserved" | "accepted",
   ): Promise<{ readonly status: "reserved" | "accepted" }> => {
@@ -742,7 +734,7 @@ export async function resolveSecondStarter(
         handoffCapability,
       });
     } catch (error) {
-      await control.close().catch(() => {});
+      await Promise.allSettled([control.close()]);
       await fence.release();
       if (errorCode(error) === -32_003) {
         return refusal(EXIT_DAEMON_UNAVAILABLE, HANDOFF_RESERVED_MESSAGE);
@@ -752,7 +744,7 @@ export async function resolveSecondStarter(
       }
       return refusal(EXIT_DAEMON_UNAVAILABLE, UNTRUSTED_PEER_MESSAGE);
     }
-    await control.close().catch(() => {});
+    await Promise.allSettled([control.close()]);
 
     let releaseOutcome: WriterReleaseWaitOutcome;
     try {
