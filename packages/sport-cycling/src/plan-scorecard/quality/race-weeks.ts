@@ -1,0 +1,97 @@
+import type { AthleteCard, EventType } from "../athlete.js";
+import { dateAfter, datesOf, DAYS_IN_A_WEEK } from "../civil-date.js";
+import { isDatedLimitOn } from "../day-limits.js";
+import { notApplicable, notMeasurable } from "../outcome.js";
+import type { PlanSession, PlanWeek, ScorecardPlan } from "../plan.js";
+import type { CheckResult } from "../result.js";
+import { minutesOf } from "../sessions.js";
+import type { Thresholds } from "../thresholds/index.js";
+import { changePercent } from "./amounts.js";
+import { trainingIn } from "./key-sessions.js";
+import { planFactsOf, type WeekFacts } from "./plan-facts.js";
+
+export type TaperKind = "short" | "day" | "long";
+
+export const TAPER_KINDS: readonly TaperKind[] = ["short", "day", "long"];
+
+export const TAPER_KIND_OF: Readonly<Record<EventType, TaperKind>> = {
+  criterium: "short",
+  "time-trial": "short",
+  "road-race": "day",
+  "gran-fondo": "day",
+  century: "day",
+  "stage-race": "long",
+  ultra: "long",
+};
+
+export interface SevenDays {
+  readonly week: PlanWeek;
+  readonly sessions: readonly PlanSession[];
+  readonly percentBelowPeak: number;
+  readonly isCutByDatedLimit: boolean;
+}
+
+export interface RaceWeeks {
+  readonly loadingBefore: readonly WeekFacts[];
+  readonly raceWeek: SevenDays;
+  readonly earlier: readonly SevenDays[];
+}
+
+export type NoRaceWeeks = "no-event" | "too-short" | "days-missing";
+
+export const DAY_OF_EACH_RIDE = "the day of each ride";
+
+function sessionsBetween(plan: ScorecardPlan, start: string, end: string): PlanSession[] | null {
+  const sessions: PlanSession[] = [];
+  for (const week of plan.weeks.filter((each) => each.start <= end && start <= each.end)) {
+    const isWhole = start <= week.start && week.end <= end;
+    for (const session of week.sessions) {
+      if (session.date === null && !isWhole) return null;
+      if (session.date === null || (start <= session.date && session.date <= end))
+        sessions.push(session);
+    }
+  }
+  return sessions;
+}
+
+export function raceWeeksOf(
+  plan: ScorecardPlan,
+  athlete: AthleteCard,
+  thresholds: Thresholds,
+): RaceWeeks | NoRaceWeeks {
+  const { eventDate, loading } = planFactsOf(plan, athlete, thresholds);
+  if (eventDate === null) return "no-event";
+  const raceWeekStart = dateAfter(eventDate, 1 - DAYS_IN_A_WEEK);
+  const loadingBefore = loading.filter(({ week }) => week.end < raceWeekStart);
+  const peak = Math.max(0, ...loadingBefore.map(({ trainingMinutes }) => trainingMinutes));
+  if (peak === 0) return "too-short";
+  const fromTheEventBack: SevenDays[] = [];
+  for (let weeksBefore = 0; weeksBefore < plan.weeks.length; weeksBefore += 1) {
+    const end = dateAfter(eventDate, -weeksBefore * DAYS_IN_A_WEEK);
+    const start = dateAfter(end, 1 - DAYS_IN_A_WEEK);
+    const week = plan.weeks.find((each) => each.start <= end && end <= each.end);
+    if (week === undefined || start < plan.weeks[0].start) break;
+    const sessions = sessionsBetween(plan, start, end);
+    if (sessions === null) return "days-missing";
+    const training = trainingIn({ ...week, sessions }, athlete);
+    fromTheEventBack.push({
+      week,
+      sessions,
+      percentBelowPeak: -changePercent(peak, minutesOf(training)),
+      isCutByDatedLimit: datesOf({ start, end }).some((date) => isDatedLimitOn(athlete, date)),
+    });
+  }
+  const [raceWeek, ...earlier] = fromTheEventBack;
+  return raceWeek === undefined ? "too-short" : { loadingBefore, raceWeek, earlier };
+}
+
+export function resultWithout(weeks: NoRaceWeeks): CheckResult {
+  switch (weeks) {
+    case "no-event":
+      return notApplicable("The plan does not lead to an event.");
+    case "too-short":
+      return notApplicable("The plan has no loading week before race week.");
+    case "days-missing":
+      return notMeasurable(DAY_OF_EACH_RIDE);
+  }
+}

@@ -54,6 +54,12 @@ export function plannedSessionsIn(week: PlanWeek, athlete: AthleteCard): PlanSes
   return week.sessions.filter((session) => !isAthletesOwn(session, athlete));
 }
 
+export function trainingIn(week: PlanWeek, athlete: AthleteCard): PlanSession[] {
+  return week.sessions.filter(
+    (session) => session.role !== "event" || !isAthletesOwn(session, athlete),
+  );
+}
+
 export function keySessionsIn(
   week: PlanWeek,
   athlete: AthleteCard,
