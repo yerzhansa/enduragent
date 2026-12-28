@@ -10,7 +10,12 @@ import {
 } from "@enduragent/coach-contract";
 import type { RideRowFields } from "@enduragent/kernel/planning";
 import type { CalculatedLapField } from "./ride-row-formulas.js";
-import type { RideRows, RideRowsPart, RideRowsVocabulary } from "./ride-rows.js";
+import type {
+  RideIntervalsSource,
+  RideRows,
+  RideRowsPart,
+  RideRowsVocabulary,
+} from "./ride-rows.js";
 
 type Table = "laps" | "intervals";
 
@@ -19,6 +24,7 @@ interface NumberSource {
   readonly icu?: readonly string[];
   readonly scale?: number;
   readonly icuScale?: number;
+  readonly icuFileScale?: number;
 }
 
 const NUMBERS: Readonly<Record<Exclude<PlanCalendarRideRowNumber, SpecialNumber>, NumberSource>> = {
@@ -58,7 +64,12 @@ const NUMBERS: Readonly<Record<Exclude<PlanCalendarRideRowNumber, SpecialNumber>
   avgAltitudeM: { fit: ["enhanced_avg_altitude", "avg_altitude"] },
   minAltitudeM: { fit: ["enhanced_min_altitude", "min_altitude"], icu: ["min_altitude"] },
   maxAltitudeM: { fit: ["enhanced_max_altitude", "max_altitude"], icu: ["max_altitude"] },
-  avgGradePct: { fit: ["avg_grade"], icu: ["average_gradient"], icuScale: 100 },
+  avgGradePct: {
+    fit: ["avg_grade"],
+    icu: ["average_gradient"],
+    icuScale: 100,
+    icuFileScale: 100,
+  },
   maxUpGradePct: { fit: ["max_pos_grade"] },
   maxDownGradePct: { fit: ["max_neg_grade"] },
   avgTemperatureC: { fit: ["avg_temperature"], icu: ["average_temp"] },
@@ -91,6 +102,7 @@ const CALCULATED: Readonly<Record<CalculatedLapField, PlanCalendarRideRowCalcula
   max_heart_rate: "maxHeartRateBpm",
 };
 
+const INTERVALS_ICU_FILE: RideIntervalsSource = "intervals-icu-file";
 const NAME_MAX = 120;
 const ZONES_MAX = 12;
 
@@ -114,11 +126,15 @@ function timeWithoutStopsOf(
   );
 }
 
-function leftBalanceOf(row: RideRowFields, vocabulary: RideRowsVocabulary): number | null {
+function leftBalanceOf(
+  row: RideRowFields,
+  vocabulary: RideRowsVocabulary,
+  writtenByIntervalsIcu: boolean,
+): number | null {
   const fit = vocabulary === "fit";
   const oneLegShare = numberOf(row, [fit ? "left_right_balance" : "avg_lr_balance"]);
   if (oneLegShare === null || oneLegShare < 0 || oneLegShare > 100) return null;
-  const shareIsRightLegs = fit ? row.left_right_balance_right === true : true;
+  const shareIsRightLegs = writtenByIntervalsIcu || row.left_right_balance_right === true;
   return shareIsRightLegs ? 100 - oneLegShare : oneLegShare;
 }
 
@@ -172,6 +188,7 @@ function rowsOf<Source extends string>(
   rideStartS: number,
 ): PlanCalendarRideRow[] {
   const fit = part.vocabulary === "fit";
+  const icuFile = part.source === INTERVALS_ICU_FILE;
   const shown = part.rows.slice(0, PLAN_CALENDAR_RIDE_ROWS_MAX);
   const powerZones = fit && table === "laps" ? zoneCount(shown, "time_in_power_zone") : 0;
   const heartRateZones = fit && table === "laps" ? zoneCount(shown, "time_in_hr_zone") : 0;
@@ -181,12 +198,13 @@ function rowsOf<Source extends string>(
     if (start !== null) numbers.startS = Math.max(0, fit ? start - rideStartS : start);
     const time = timeWithoutStopsOf(row, part.vocabulary, table);
     if (time !== null) numbers.timeS = time;
-    const left = leftBalanceOf(row, part.vocabulary);
+    const left = leftBalanceOf(row, part.vocabulary, !fit || icuFile);
     if (left !== null) numbers.leftBalancePct = left;
     for (const [key, source] of Object.entries(NUMBERS)) {
       const value = numberOf(row, fit ? source.fit : source.icu);
       if (value === null) continue;
-      const scale = fit ? source.scale : (source.icuScale ?? source.scale);
+      const ownScale = fit ? (icuFile ? source.icuFileScale : undefined) : source.icuScale;
+      const scale = ownScale ?? source.scale;
       numbers[key as keyof typeof NUMBERS] = value * (scale ?? 1);
     }
     return {
