@@ -49,6 +49,7 @@ export interface AthleteCard {
   readonly ftpWatts: number | null;
   readonly today?: string;
   readonly chosenStart?: string;
+  readonly weekStartsOn?: Weekday;
   readonly testFirst?: boolean;
   readonly eventType?: EventType;
   readonly recentWeeklyMinutes?: number;

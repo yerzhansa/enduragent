@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard, AthleteRule } from "../../src/plan-scorecard/athlete.js";
 import { dateAfter } from "../../src/plan-scorecard/civil-date.js";
-import type { PlanSession, ScorecardPlan } from "../../src/plan-scorecard/plan.js";
+import type { PlanSession, ScorecardPlan, Weekday } from "../../src/plan-scorecard/plan.js";
 import { outcomeOf, textsOf, weeksIn } from "./check-outcome.js";
 import {
   hardRide,
@@ -128,16 +128,40 @@ describe("the start of the plan", () => {
     expect(textsOf(start(-1, { today }))).toEqual([
       "The whole plan: the plan starts on 1999-01-03, counted in days after today; measured -1 days, expected at least 0 days (the app's promise in packages/sport-cycling/tests/creation-draft-rules.test.ts).",
     ]);
-    expect(start(0, { today }).result).toBe("pass");
   });
 
-  it("is not measurable without today, and has nothing to start without weeks", () => {
+  it("is not measurable without today or a wanted start, and nothing without weeks", () => {
     expect(start(0, {})).toEqual({ result: "not-measurable", missing: "today's date" });
+    expect(start(0, { today })).toEqual({
+      result: "not-measurable",
+      missing: "the first day of the athlete's week",
+    });
     expect(outcomeOf("start-as-chosen", NO_WEEKS, { today }).result).toBe("not-applicable");
   });
 
-  it("is free when the athlete chose none", () => {
-    expect(start(5, { today }).result).toBe("pass");
+  it("is the next first day of the athlete's week when they chose none", () => {
+    const usual = (weekStartsOn: Weekday, rest: Partial<AthleteCard> = {}) =>
+      [0, 5, 7].map((days) => start(days, { today, weekStartsOn, ...rest }).result);
+    expect(usual(1)).toEqual(["pass", "fail", "fail"]);
+    expect(usual(SATURDAY)).toEqual(["fail", "pass", "fail"]);
+    expect(textsOf(start(7, { today, weekStartsOn: 1 }))).toEqual([
+      "The whole plan: the plan starts on 1999-01-11, counted in days after 1999-01-04; measured 7 days, expected exactly 0 days (the app's promise in packages/sport-cycling/tests/creation-draft-rules.test.ts).",
+    ]);
+    const goal = { kind: "event", date: "1999-01-08" } as const;
+    expect(usual(SATURDAY, { goal })).toEqual(["pass", "fail", "fail"]);
+    const rules: AthleteRule[] = [{ kind: "dates-blocked", from: today, to: "1999-01-10" }];
+    expect(usual(1, { rules })).toEqual(["fail", "fail", "pass"]);
+  });
+
+  it("follows the athlete's choice, not the first day of their week", () => {
+    const choice = chosen("1999-01-09", { weekStartsOn: 1 });
+    expect([0, 5].map((days) => start(days, choice).result)).toEqual(["fail", "pass"]);
+  });
+
+  it("is the event's own day when a passed choice moves exactly there", () => {
+    const goal = { kind: "event", date: "1999-01-08" } as const;
+    const moved = chosen("1999-01-01", { goal });
+    expect([4, 0].map((days) => start(days, moved).result)).toEqual(["pass", "fail"]);
   });
 
   it("moves a passed choice by whole weeks, or to today when the event would come first", () => {

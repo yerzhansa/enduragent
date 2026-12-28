@@ -46,13 +46,15 @@ describe("the athlete card made from the builder's input", () => {
       recentRiding: "regular",
       ftpWatts: 248,
       today: "1998-12-05",
+      weekStartsOn: 1,
       testFirst: false,
     });
   });
 
   it("carries the chosen start and the wish to test first", () => {
     const overrides = { start: "1998-12-07", ftp: { kind: "test-first" } } as const;
-    expect(athleteCardOf(v2Input({ overrides }))).toMatchObject({
+    expect(athleteCardOf(v2Input({ overrides, firstDay: 7 }))).toMatchObject({
+      weekStartsOn: 7,
       chosenStart: "1998-12-07",
       testFirst: true,
       ftpWatts: null,

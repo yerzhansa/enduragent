@@ -17,6 +17,7 @@ import {
   SOUND_ATHLETE,
   SOUND_PLAN,
   startedLater,
+  testedIn,
   weekChanged,
   withoutDates,
   withoutRides,
@@ -110,6 +111,12 @@ const CASES: Readonly<Record<string, PromiseCase>> = {
     broken: startedLater(SOUND_PLAN, 1),
     athlete: { today: "1999-01-02", chosenStart: PLAN_START },
     says: 'The whole plan: the plan starts on 1999-01-05, counted in days after 1999-01-04; measured 1 day, expected exactly 0 days (the athlete\'s answer "start on 1999-01-04").',
+  },
+  "fitness-test-first": {
+    kept: testedIn(1),
+    broken: SOUND_PLAN,
+    athlete: { testFirst: true },
+    says: 'Week 1: the plan holds no fitness test, and 1999-01-05 can hold it; measured 0 sessions, expected exactly 1 session (the athlete\'s answer "a fitness test first").',
   },
   "weekly-hours": {
     broken: rideChanged(SOUND_PLAN, 3, SUNDAY, { minutes: 175 }),
