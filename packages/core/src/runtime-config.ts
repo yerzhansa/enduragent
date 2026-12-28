@@ -251,6 +251,7 @@ export interface RuntimeConfigResolverOptions {
   readonly contextWindowTokens?: number;
   readonly authProfile?: string;
   readonly beforeAstraModel?: string;
+  readonly savedSelection?: boolean;
 }
 
 const ROOT_FIELDS = new Set(["llm", "intervals", "session"]);
@@ -548,16 +549,18 @@ export function resolveRuntimeConfig(
   }
   baseUrl = currentBaseUrl(provider, baseUrl);
 
-  const model = isSpecified(llmPatch, "model")
+  const requestedModel = isSpecified(llmPatch, "model")
     ? currentModelId(provider, requireString(llmPatch.model, "llm.model"), baseUrl)
     : current !== undefined && !providerChanged
       ? current.llm.model
       : DEFAULT_MODELS[provider];
-  if (!isModelEnabledForProvider(provider, model)) {
+  const modelEnabled = isModelEnabledForProvider(provider, requestedModel);
+  if (!modelEnabled && options.savedSelection !== true) {
     throw new TypeError(
       "GPT-6 Astra is not enabled for this connection; use the public OpenAI API.",
     );
   }
+  const model = modelEnabled ? requestedModel : DEFAULT_MODELS[provider];
   const selectionChanged = current === undefined || providerChanged || model !== current.llm.model;
   const keyless = isKeylessProvider(provider);
   const apiKey = keyless
