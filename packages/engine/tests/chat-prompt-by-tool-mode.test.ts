@@ -6,6 +6,7 @@ import {
   CONFIRMATION_GATE_RULES,
   staticRuleBlocks,
   STEP_BUDGET_RULES,
+  UNLIMITED_READ_RULES,
   UNLIMITED_TOOL_CALL_RULES,
   WORKOUT_PREPARATION_RULES,
 } from "../src/agent/system-prompt.js";
@@ -22,6 +23,7 @@ const REPLY_SIZE_RULES = [
   /~500–600 words/u,
   /1–2 sentences/u,
   /One Telegram message/u,
+  /narrow mobile chat/u,
   /### Footer \(mandatory\)/u,
 ];
 
@@ -140,6 +142,13 @@ describe("what the Coach reads in each chat", () => {
     expect((await coachCall(desktopHost, "telegram:73")).system).toContain(
       UNLIMITED_TOOL_CALL_RULES,
     );
+  });
+
+  it("tells a desktop chat that cannot write nothing about calendar writes that ran", async () => {
+    const { system } = await coachCall(desktopHost, "cli");
+    expect(system).toContain(UNLIMITED_READ_RULES);
+    expect(system).not.toContain(UNLIMITED_TOOL_CALL_RULES);
+    expect(system).not.toMatch(/calendar write that has run/u);
   });
 
   it("keeps the 10-call loop and its rule for a host that sets no limit", async () => {

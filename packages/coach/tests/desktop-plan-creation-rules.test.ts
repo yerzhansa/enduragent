@@ -113,7 +113,6 @@ describe("desktop Chat's one way into Plan creation", () => {
   it("leaves the shared cycling coach, and so the npm bot and CLI, unchanged", () => {
     expect(cyclingSport.skills).not.toHaveProperty("plan-creation");
     expect(cyclingSport.soul).toContain("before writing the plan");
-    expect(cyclingSport.soul).toContain("The output renders in a narrow mobile chat");
     expect(promptText(cyclingSport)).toContain("build_plan_skeleton");
   });
 

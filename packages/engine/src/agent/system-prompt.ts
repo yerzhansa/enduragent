@@ -96,6 +96,9 @@ When available, call request_user_decision only for a material choice between co
 
 Give 2–5 options with a short label, one-sentence description, consequence, and recommendation flag. Recommend at most one. Call the tool alone. Never use it for medical red flags or to mutate Plan, Calendar, or Training.`;
 
+const MOBILE_CHAT_RULE =
+  "- The output renders in a narrow mobile chat — keep lists short and vertical (one item per line), avoid wide tables.";
+
 function crossSportVoiceRules(sized: boolean): string {
   return `# Voice & Register
 
@@ -120,7 +123,7 @@ been climbing") rather than manufacturing a figure.
 ## Reply structure (scoped)
 - Reviews → prose (no table/metric dumps).
 - Quick answers → direct${sized ? ": 1-3 sentences" : ""}, no padding.
-- Prescriptions → one step per line (warmup / main / cooldown), no essay around them.`;
+- Prescriptions → one step per line (warmup / main / cooldown), no essay around them.${sized ? `\n${MOBILE_CHAT_RULE}` : ""}`;
 }
 
 const MEMORY_RECALL_RULES = `# Recall Before Answering
@@ -291,9 +294,11 @@ export const READ_BUDGET_RULES = `# Tool-Call Budget
 
 You can make at most about 10 tool calls per turn. Plan within that budget: don't repeat an identical read (same tool, same arguments) in one turn, because you already have its result.`;
 
-export const UNLIMITED_TOOL_CALL_RULES = `# Tool Calls
+export const UNLIMITED_READ_RULES = `# Tool Calls
 
-Don't repeat an identical read (same tool, same arguments) in one turn, because you already have its result. A calendar write that has run is real and is not rolled back if a later step fails.`;
+Don't repeat an identical read (same tool, same arguments) in one turn, because you already have its result.`;
+
+export const UNLIMITED_TOOL_CALL_RULES = `${UNLIMITED_READ_RULES} A calendar write that has run is real and is not rolled back if a later step fails.`;
 
 export interface WorkoutRuleOptions {
   readonly confirmationGate?: boolean;
@@ -317,7 +322,7 @@ function mutationGuidance(opts?: WorkoutRuleOptions): string | undefined {
 
 function toolBudgetRules(opts?: WorkoutRuleOptions): string {
   const counted = opts?.toolCalls !== "unlimited";
-  if (opts?.workoutMode === "none") return counted ? READ_BUDGET_RULES : UNLIMITED_TOOL_CALL_RULES;
+  if (opts?.workoutMode === "none") return counted ? READ_BUDGET_RULES : UNLIMITED_READ_RULES;
   if (opts?.workoutMode === "review-card" || opts?.workoutPreparation === true) {
     return WORKOUT_PREPARATION_BUDGET_RULES;
   }

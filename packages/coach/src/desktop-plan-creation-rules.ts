@@ -31,10 +31,6 @@ const SOUL_REWRITES: readonly Rewrite[] = [
     "- **Training plan** → phased list, one workout per line within each phase. This is the ONE case where longer output is OK.",
     "- **Training plan** → never written in Chat; Plan creation builds it.",
   ],
-  [
-    "- The output renders in a narrow mobile chat — keep lists short and vertical (one item per line), avoid wide tables.\n",
-    "",
-  ],
 ];
 
 const SKILL_REWRITES: Readonly<Record<string, readonly Rewrite[]>> = {

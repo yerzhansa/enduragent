@@ -906,15 +906,11 @@ describe("local coach composition", () => {
     await lifecycle.close();
   });
 
-  it("gives the desktop coach no tool-call limit and no mobile-chat rule", async () => {
+  it("gives the desktop coach no tool-call limit", async () => {
     const home = await freshHome();
     const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
 
     expect(engineInput.ports.toolCallLimit).toBe("none");
-    expect(engineInput.sport.soul).not.toContain("narrow mobile chat");
-    expect(engineInput.sport.soul).toContain(
-      "## Communication\n\n- Format workouts as structured intervals",
-    );
 
     await lifecycle.close();
   });
