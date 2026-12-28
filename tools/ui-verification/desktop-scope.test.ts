@@ -465,6 +465,7 @@ describe("Mac desktop CI scope", () => {
   it.each([
     "apps/desktop/src/main/index.ts",
     "apps/desktop/src/self-test/runner.ts",
+    "apps/desktop/src/utility/daemon.ts",
     "apps/desktop/native/keychain-binding/keychain-binding.mm",
     "apps/desktop/resources/app-icon.png",
     "apps/desktop/smoke/security-smoke-environment.mjs",
@@ -527,6 +528,9 @@ describe("Mac desktop CI scope", () => {
 
   const mainPullRequest = { GITHUB_EVENT_NAME: "pull_request", BASE_REF: "main" };
   const epicPullRequest = { GITHUB_EVENT_NAME: "pull_request", BASE_REF: "epic/chat" };
+  const dispatch = { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/fix/a" };
+  const mainDispatch = { ...dispatch, GITHUB_REF: "refs/heads/main" };
+  const releaseDispatch = { ...dispatch, GITHUB_REF: "refs/heads/changeset-release/main" };
   const macPath = "apps/desktop/src/main/index.ts";
   const rendererPath = "apps/desktop-renderer/src/view.ts";
   it.each([
@@ -536,6 +540,9 @@ describe("Mac desktop CI scope", () => {
       rendererPath,
       true,
     ],
+    ["a dispatch on the release branch", releaseDispatch, rendererPath, true],
+    ["a dispatch on main that changes a Mac path", mainDispatch, macPath, false],
+    ["the merge train's dispatch on main, without a base commit", mainDispatch, undefined, false],
     ["a push that changes a Mac path", { GITHUB_EVENT_NAME: "push" }, macPath, false],
     ["a push with an unreadable diff", { GITHUB_EVENT_NAME: "push" }, undefined, false],
     ["an epic pull request that changes a Mac path", epicPullRequest, macPath, false],
@@ -557,24 +564,9 @@ describe("Mac desktop CI scope", () => {
       undefined,
       true,
     ],
-    [
-      "a dispatch that changes a Mac path",
-      { GITHUB_EVENT_NAME: "workflow_dispatch" },
-      macPath,
-      true,
-    ],
-    [
-      "a dispatch that changes no Mac path",
-      { GITHUB_EVENT_NAME: "workflow_dispatch" },
-      rendererPath,
-      false,
-    ],
-    [
-      "a dispatch with an unreadable diff",
-      { GITHUB_EVENT_NAME: "workflow_dispatch" },
-      undefined,
-      true,
-    ],
+    ["a dispatch that changes a Mac path", dispatch, macPath, true],
+    ["a dispatch that changes no Mac path", dispatch, rendererPath, false],
+    ["a dispatch with an unreadable diff", dispatch, undefined, true],
   ])("decides the Mac job for %s", (_event, env, path, expected) => {
     const root = fixture();
     const base = commit(root);

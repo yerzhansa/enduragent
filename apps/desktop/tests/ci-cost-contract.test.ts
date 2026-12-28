@@ -1,4 +1,6 @@
-import { readdir, readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -132,18 +134,27 @@ describe("CI cost contract", () => {
     expect(ci).not.toContain("desktop-e2e-macos");
   });
 
-  it("counts exactly the spec files with a @macos-only test as Mac paths", async () => {
-    const root = "apps/desktop/tests/e2e";
-    const tagged: string[] = [];
-    for (const name of await readdir(join(repositoryRoot, root), { recursive: true })) {
-      if (!name.endsWith(".spec.ts")) continue;
-      const source = await readFile(join(repositoryRoot, root, name), "utf8");
-      if (source.includes("@macos-only")) tagged.push(`${root}/${name.replaceAll("\\", "/")}`);
-    }
-    expect(tagged).not.toEqual([]);
+  it("counts exactly the spec files with a @macos-only test as Mac paths", () => {
+    const desktopRoot = join(repositoryRoot, "apps/desktop");
+    const cli = createRequire(join(desktopRoot, "package.json")).resolve("@playwright/test/cli");
+    const listed = spawnSync(
+      process.execPath,
+      [cli, "test", "--config=playwright.e2e.config.ts", "--list", "--reporter=json"],
+      {
+        cwd: desktopRoot,
+        encoding: "utf8",
+        env: { ...process.env, ENDURAGENT_E2E_SCOPE: "macos-only" },
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
+    expect(listed.status, listed.stderr).toBe(0);
+    const { suites } = JSON.parse(listed.stdout) as {
+      readonly suites: readonly { readonly file: string }[];
+    };
+    const tagged = [...new Set(suites.map(({ file }) => `apps/desktop/tests/e2e/${file}`))];
     expect(tagged.sort()).toEqual([...macOnlySpecs].sort());
     expect(tagged.filter((path) => !requiresMac(path))).toEqual([]);
-  });
+  }, 60_000);
 
   it("detects native scope before installing workspace dependencies", () => {
     const scope = job(ci, "desktop-scope");

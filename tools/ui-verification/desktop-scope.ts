@@ -44,6 +44,7 @@ const macDirectories = [
   "apps/desktop/smoke/",
   "apps/desktop/src/main/",
   "apps/desktop/src/self-test/",
+  "apps/desktop/src/utility/",
   "packages/core/src/secrets/",
   "packages/core/tests/secrets/",
 ];
@@ -84,7 +85,7 @@ const windowsOnlyScripts = new Set([
   "apps/desktop/scripts/windows-store-package-plan.mjs",
 ]);
 
-const RELEASE_PULL_REQUEST_HEAD = "changeset-release/main";
+const RELEASE_BRANCH = "changeset-release/main";
 
 const nonNativeRootFiles = new Set([
   ".gitignore",
@@ -169,8 +170,17 @@ export function isEpicSubPullRequest(env: NodeJS.ProcessEnv = process.env): bool
   return baseRef.startsWith("epic/");
 }
 
-export function isReleasePullRequest(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.GITHUB_EVENT_NAME === "pull_request" && env.HEAD_REF === RELEASE_PULL_REQUEST_HEAD;
+function isDispatchOn(branch: string, env: NodeJS.ProcessEnv): boolean {
+  return env.GITHUB_EVENT_NAME === "workflow_dispatch" && env.GITHUB_REF === `refs/heads/${branch}`;
+}
+
+function isReleaseRun(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.GITHUB_EVENT_NAME === "pull_request") return env.HEAD_REF === RELEASE_BRANCH;
+  return isDispatchOn(RELEASE_BRANCH, env);
+}
+
+function isMergedRun(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.GITHUB_EVENT_NAME === "push" || isDispatchOn("main", env);
 }
 
 interface ScopeOptions {
@@ -179,8 +189,8 @@ interface ScopeOptions {
 }
 
 interface MacScopeOptions extends ScopeOptions {
-  readonly releasePullRequest?: boolean;
-  readonly push?: boolean;
+  readonly release?: boolean;
+  readonly merged?: boolean;
 }
 
 function changedPaths(
@@ -226,8 +236,8 @@ export function detectMacScope(
   base: string | undefined,
   options?: MacScopeOptions,
 ): boolean {
-  if (options?.releasePullRequest === true) return true;
-  if (options?.push === true || options?.epicSubPullRequest === true) return false;
+  if (options?.release === true) return true;
+  if (options?.merged === true || options?.epicSubPullRequest === true) return false;
   return changedPaths(repository, base, options)?.some(requiresMac) ?? true;
 }
 
@@ -251,8 +261,8 @@ export function scopeOutput(repository: string, env: NodeJS.ProcessEnv = process
   const native = detectNativeScope(repository, base, options);
   const mac = detectMacScope(repository, base, {
     ...options,
-    releasePullRequest: isReleasePullRequest(env),
-    push: env.GITHUB_EVENT_NAME === "push",
+    release: isReleaseRun(env),
+    merged: isMergedRun(env),
   });
   const tests = detectTestScope(repository, base, options);
   return `native=${native}\nmac=${mac}\ntests=${tests}\n`;
