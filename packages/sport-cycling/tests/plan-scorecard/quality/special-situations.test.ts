@@ -3,12 +3,9 @@ import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athle
 import type { PlanSession } from "../../../src/plan-scorecard/plan.js";
 import { inWeeks, lasting, longerWeeks, planned } from "../faults/fault.js";
 import {
-  easyRide,
   eventRide,
-  SATURDAY,
   SUNDAY,
   THURSDAY,
-  TUESDAY,
   type WrittenPlan,
   type WrittenRide,
 } from "../plans/written-plan.js";
