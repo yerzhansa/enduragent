@@ -12,7 +12,7 @@ const TURN_FAILURE_KINDS = {
   model_unavailable: "model",
   rate_limit: "rate",
   network: "network",
-  timeout: "network",
+  timeout: "timeout",
   server_error: "network",
   free_data_policy: "data_policy",
   overflow: "other",
