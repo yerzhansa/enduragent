@@ -108,7 +108,7 @@ describe("the saved model the Coach answers with", () => {
       defaultModel: "claude-sonnet-5-5",
       models: [
         { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
-        { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
+        { value: "claude-opus-5-6", label: "Claude Opus 5.6" },
       ],
     },
     {
@@ -120,9 +120,9 @@ describe("the saved model the Coach answers with", () => {
   ] as const satisfies readonly OnboardingLlmProviderConfiguration[];
 
   it("is listed when the model list offers it", () => {
-    expect(savedModel(providers, "anthropic", "claude-opus-5-5")).toEqual({
+    expect(savedModel(providers, "anthropic", "claude-opus-5-6")).toEqual({
       provider: "anthropic",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       kind: "listed",
     });
   });
@@ -132,7 +132,7 @@ describe("the saved model the Coach answers with", () => {
       provider: "anthropic",
       model: "claude-opus-5",
       kind: "retired",
-      replacedBy: "claude-opus-5-5",
+      replacedBy: "claude-opus-5-6",
     });
     expect(savedModel(providers, "openrouter", "z-ai/glm-5.2")).toEqual({
       provider: "openrouter",
@@ -173,6 +173,6 @@ describe("the saved model the Coach answers with", () => {
       model: "athlete-typed-model",
       kind: "custom",
     });
-    expect(savedModel(providers, "codex-agent", "gpt-5.6-sol")).toMatchObject({ kind: "custom" });
+    expect(savedModel(providers, "codex-agent", "gpt-6.2-sol")).toMatchObject({ kind: "custom" });
   });
 });

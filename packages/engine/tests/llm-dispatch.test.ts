@@ -449,7 +449,7 @@ describe("LLM dispatch uses the resolved profile", () => {
     const llm = new LLM(
       {
         ...selected,
-        llm: { ...selected.llm, provider: "openai", model: "gpt-5.6-sol" },
+        llm: { ...selected.llm, provider: "openai", model: "gpt-6.2-sol" },
       },
       {
         ...llmTestPorts(),
@@ -803,7 +803,7 @@ function codexAgentConfig(): EngineConfig {
     dataSource: "platform",
     llm: {
       provider: "codex-agent",
-      model: "gpt-5.6-sol",
+      model: "gpt-6.2-sol",
       apiKey: "",
       codexAgent: { enabled: true, binaryPath: "/never/spawned/codex", reasoningEffort: "medium" },
     },
@@ -816,7 +816,7 @@ function codexAgentConfig(): EngineConfig {
     },
     models: testModelProfiles({
       provider: "codex-agent",
-      chat: "gpt-5.6-sol",
+      chat: "gpt-6.2-sol",
       chatContextWindowTokens: 1_050_000,
     }),
     contextWindowTokens: 1_050_000,
@@ -843,7 +843,7 @@ describe("LLM dispatch — codex-agent provider gating (AC-3)", () => {
     await llm.generate({ messages: [{ role: "user", content: "hi" }], caller: "chat" });
 
     expect(captured.called).toBe(1);
-    expect(captured.modelId).toBe("gpt-5.6-sol");
+    expect(captured.modelId).toBe("gpt-6.2-sol");
     expect(captured.runtime).toEqual({
       enabled: true,
       binaryPath: "/never/spawned/codex",

@@ -61,8 +61,6 @@ import {
 
 function modelHintMessage(hint: string): Message | undefined {
   switch (hint) {
-    case "recommended":
-      return msg("cli.setup.modelHints.recommended");
     case "fast & cheap":
       return msg("cli.setup.modelHints.fastAndCheap");
     case "most capable":

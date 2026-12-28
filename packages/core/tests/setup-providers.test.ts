@@ -176,7 +176,7 @@ describe("setup — off-catalogue provider guard", () => {
     writeFileSync(
       CONFIG(),
       toYaml({
-        llm: { provider: "codex-agent", model: "gpt-5.6-sol", codex_agent: { enabled: true } },
+        llm: { provider: "codex-agent", model: "gpt-6.2-sol", codex_agent: { enabled: true } },
         intervals: { athlete_id: "i1" },
       }),
     );
@@ -215,7 +215,7 @@ describe("setup — off-catalogue provider guard", () => {
 
     const cfg = parseYaml(readFileSync(CONFIG(), "utf-8")) as WrittenConfig;
     expect(cfg.llm.provider).toBe("codex-agent");
-    expect(cfg.llm.model).toBe("gpt-5.6-sol");
+    expect(cfg.llm.model).toBe("gpt-6.2-sol");
     expect(cfg.llm.codex_agent).toEqual({ enabled: true });
     expect(cfg.intervals.api_key).toBe("sk-intervals-test");
   });

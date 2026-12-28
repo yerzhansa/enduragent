@@ -1169,8 +1169,7 @@
         "fastAndCheap": "高速・低料金",
         "faster": "より高速",
         "manyModels": "1つのキーで多数のモデル",
-        "mostCapable": "最高性能",
-        "recommended": "推奨"
+        "mostCapable": "最高性能"
       },
       "modelVia": "{{model}}（{{provider}}経由）",
       "otherModel": "その他のモデル…",
@@ -2134,8 +2133,7 @@
         "fastAndCheap": "高速・低価格",
         "faster": "より高速",
         "manyModels": "1つのキーで複数モデル",
-        "mostCapable": "最も高性能",
-        "recommended": "推奨"
+        "mostCapable": "最も高性能"
       },
       "modelName": "モデル名",
       "modelNameIsRequired": "モデル名は必須です",

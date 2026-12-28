@@ -67,7 +67,7 @@ const athleteState = {
 class ScriptedCoach {
   readonly llmRequests: LlmRuntimeRequest[] = [];
   readonly unexpected: string[] = [];
-  private llm = { provider: "anthropic", model: "claude-sonnet-5", configured: false };
+  private llm = { provider: "anthropic", model: "claude-sonnet-5-6", configured: false };
   private readonly queue = { schemaVersion: 1 as const, revision: 0, items: [] };
 
   readonly script: DesktopFixtureScript = {

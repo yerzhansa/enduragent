@@ -296,7 +296,7 @@ describe("model runtime generation", () => {
   it("resolves runtime-only provider metadata without exposing provider suggestions", () => {
     const dataDir = temporaryDirectory();
     const catalog = accepted(revision(13));
-    const selected = config(dataDir, "gpt-5.6-sol");
+    const selected = config(dataDir, "gpt-6.2-sol");
     selected.llm.provider = "codex-agent";
     selected.llm.codexAgent = { enabled: true };
 
@@ -311,10 +311,10 @@ describe("model runtime generation", () => {
     expect(projected.models.chat).toMatchObject({
       kind: "catalog",
       provider: "codex-agent",
-      model: "gpt-5.6-sol",
+      model: "gpt-6.2-sol",
       catalogRevision: 13,
-      contextWindowTokens: 1_050_000,
-      pricing: { kind: "token-rates", inputUsdPerMillion: 5 },
+      contextWindowTokens: 272_000,
+      pricing: { kind: "token-rates", inputUsdPerMillion: 4 },
     });
   });
 

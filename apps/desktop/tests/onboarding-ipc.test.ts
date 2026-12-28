@@ -931,7 +931,7 @@ describe("desktop onboarding IPC", () => {
       provider: "anthropic",
       model: "claude-opus-5",
       kind: "retired",
-      replacedBy: "claude-opus-5-5",
+      replacedBy: "claude-opus-5-6",
     });
   });
 
@@ -1071,8 +1071,8 @@ describe("desktop onboarding IPC", () => {
     const next = structuredClone(BUNDLED_MODEL_CATALOG);
     next.revision = CATALOG_REVISION + 1;
     const dropped = new Map([
-      ["anthropic", "claude-opus-5-5"],
-      ["openai-codex", "gpt-5.6-luna"],
+      ["anthropic", "claude-opus-5-6"],
+      ["openai-codex", "gpt-6.2-sol"],
       ["openrouter", "openai/gpt-6.2-sol"],
     ]);
     for (const provider of next.providers) {
@@ -1100,21 +1100,21 @@ describe("desktop onboarding IPC", () => {
       apply: await subject.invoke(
         DESKTOP_LLM_SELECTION_APPLY_CHANNEL,
         subject.trustedEvent,
-        selection("anthropic", "claude-opus-5-5"),
+        selection("anthropic", "claude-opus-5-6"),
       ),
       keyWrite: await subject.invoke(DESKTOP_CREDENTIAL_WRITE_CHANNEL, subject.trustedEvent, {
         slot: "anthropic",
         value: "synthetic",
-        selection: selection("anthropic", "claude-opus-5-5"),
+        selection: selection("anthropic", "claude-opus-5-6"),
       }),
       chatGptLogin: await subject.invoke(DESKTOP_CHATGPT_LOGIN_CHANNEL, subject.trustedEvent, {
         operationId: "login-dropped",
-        selection: selection("openai-codex", "gpt-5.6-luna"),
+        selection: selection("openai-codex", "gpt-6.2-sol"),
       }),
       chatGptActivation: await subject.invoke(
         DESKTOP_LLM_SELECTION_APPLY_CHANNEL,
         subject.trustedEvent,
-        selection("openai-codex", "gpt-5.6-luna"),
+        selection("openai-codex", "gpt-6.2-sol"),
       ),
       openRouterSignIn: await subject.invoke(
         DESKTOP_OPENROUTER_SIGN_IN_CHANNEL,
@@ -1122,18 +1122,18 @@ describe("desktop onboarding IPC", () => {
         { operationId: "or-dropped", selection: selection("openrouter", "openai/gpt-6.2-sol") },
       ),
     }).toEqual({
-      apply: { ...stale, selection: selection("anthropic", "claude-opus-5-5") },
+      apply: { ...stale, selection: selection("anthropic", "claude-opus-5-6") },
       keyWrite: {
         ...stale,
         slot: "anthropic",
-        selection: selection("anthropic", "claude-opus-5-5"),
+        selection: selection("anthropic", "claude-opus-5-6"),
       },
       chatGptLogin: {
         ...stale,
         operationId: "login-dropped",
-        selection: selection("openai-codex", "gpt-5.6-luna"),
+        selection: selection("openai-codex", "gpt-6.2-sol"),
       },
-      chatGptActivation: { ...stale, selection: selection("openai-codex", "gpt-5.6-luna") },
+      chatGptActivation: { ...stale, selection: selection("openai-codex", "gpt-6.2-sol") },
       openRouterSignIn: { status: "refused", operationId: "or-dropped", reason: "invalid-input" },
     });
     expect(subject.applyExistingLlmSelection).not.toHaveBeenCalled();

@@ -1,22 +1,21 @@
 export const GENERATED_MODEL_CATALOG_SEED = {
   schemaVersion: 1,
-  revision: 12,
+  revision: 13,
   provenance: {
     kind: "bundled-seed",
-    establishedAt: "2026-11-27T00:00:00.000Z",
+    establishedAt: "2026-12-27T00:00:00.000Z",
   },
   providers: [
     {
       providerId: "anthropic",
       label: "Anthropic (Claude)",
       order: 0,
-      recommendedModelId: "claude-sonnet-5-5",
+      recommendedModelId: "claude-sonnet-5-6",
       models: [
         {
-          modelId: "claude-sonnet-5-5",
-          label: "Claude Sonnet 5.5",
+          modelId: "claude-sonnet-5-6",
+          label: "Claude Sonnet 5.6",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "anthropic-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -32,28 +31,9 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
-          modelId: "claude-haiku-5-5",
-          label: "Claude Haiku 5.5",
+          modelId: "claude-opus-5-6",
+          label: "Claude Opus 5.6",
           order: 1,
-          hint: "fast & cheap",
-          compatibilityProfile: "anthropic-ai-sdk-v1",
-          contextWindow: {
-            kind: "known",
-            tokens: 1000000,
-          },
-          imageInput: "supported",
-          pricing: {
-            kind: "token-rates",
-            inputUsdPerMillion: 0.5,
-            outputUsdPerMillion: 2.5,
-            cacheReadUsdPerMillion: 0.05,
-            cacheWriteUsdPerMillion: 0.625,
-          },
-        },
-        {
-          modelId: "claude-opus-5-5",
-          label: "Claude Opus 5.5",
-          order: 2,
           hint: "most capable",
           compatibilityProfile: "anthropic-ai-sdk-v1",
           contextWindow: {
@@ -67,6 +47,25 @@ export const GENERATED_MODEL_CATALOG_SEED = {
             outputUsdPerMillion: 20,
             cacheReadUsdPerMillion: 0.2,
             cacheWriteUsdPerMillion: 5,
+          },
+        },
+        {
+          modelId: "claude-haiku-5-5",
+          label: "Claude Haiku 5.5",
+          order: 2,
+          hint: "fast & cheap",
+          compatibilityProfile: "anthropic-ai-sdk-v1",
+          contextWindow: {
+            kind: "known",
+            tokens: 1000000,
+          },
+          imageInput: "supported",
+          pricing: {
+            kind: "token-rates",
+            inputUsdPerMillion: 0.5,
+            outputUsdPerMillion: 2.5,
+            cacheReadUsdPerMillion: 0.05,
+            cacheWriteUsdPerMillion: 0.625,
           },
         },
         {
@@ -88,8 +87,8 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
-          modelId: "claude-sonnet-5",
-          label: "Claude Sonnet 5",
+          modelId: "claude-sonnet-5-5",
+          label: "Claude Sonnet 5.5",
           order: 4,
           compatibilityProfile: "anthropic-ai-sdk-v1",
           contextWindow: {
@@ -101,26 +100,8 @@ export const GENERATED_MODEL_CATALOG_SEED = {
             kind: "token-rates",
             inputUsdPerMillion: 2,
             outputUsdPerMillion: 10,
-            cacheReadUsdPerMillion: 0.2,
-            cacheWriteUsdPerMillion: 2.5,
-          },
-        },
-        {
-          modelId: "claude-haiku-4-5-20251001",
-          label: "Claude Haiku 4.5",
-          order: 5,
-          compatibilityProfile: "anthropic-ai-sdk-v1",
-          contextWindow: {
-            kind: "known",
-            tokens: 200000,
-          },
-          imageInput: "supported",
-          pricing: {
-            kind: "token-rates",
-            inputUsdPerMillion: 1,
-            outputUsdPerMillion: 5,
             cacheReadUsdPerMillion: 0.1,
-            cacheWriteUsdPerMillion: 1.25,
+            cacheWriteUsdPerMillion: 2.5,
           },
         },
       ],
@@ -135,7 +116,6 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           modelId: "gpt-6.2-sol",
           label: "GPT-6.2 Sol",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "openai-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -189,9 +169,27 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
+          modelId: "gpt-6.3-astra",
+          label: "GPT-6.3 Astra",
+          order: 3,
+          compatibilityProfile: "openai-astra-v2",
+          contextWindow: {
+            kind: "known",
+            tokens: 1050000,
+          },
+          imageInput: "supported",
+          pricing: {
+            kind: "token-rates",
+            inputUsdPerMillion: 16,
+            outputUsdPerMillion: 60,
+            cacheReadUsdPerMillion: 0.8,
+            cacheWriteUsdPerMillion: 20,
+          },
+        },
+        {
           modelId: "gpt-6-astra",
           label: "GPT-6 Astra",
-          order: 3,
+          order: 4,
           compatibilityProfile: "openai-astra-v1",
           contextWindow: {
             kind: "known",
@@ -206,24 +204,6 @@ export const GENERATED_MODEL_CATALOG_SEED = {
             cacheWriteUsdPerMillion: 25,
           },
         },
-        {
-          modelId: "gpt-5.6-sol",
-          label: "GPT-5.6 Sol",
-          order: 4,
-          compatibilityProfile: "openai-ai-sdk-v1",
-          contextWindow: {
-            kind: "known",
-            tokens: 1050000,
-          },
-          imageInput: "supported",
-          pricing: {
-            kind: "token-rates",
-            inputUsdPerMillion: 5,
-            outputUsdPerMillion: 30,
-            cacheReadUsdPerMillion: 0.5,
-            cacheWriteUsdPerMillion: 6.25,
-          },
-        },
       ],
     },
     {
@@ -236,7 +216,6 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           modelId: "gemini-4-hydrogen",
           label: "Gemini 4 Hydrogen",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "google-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -271,9 +250,27 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
+          modelId: "gemini-helium",
+          label: "Gemini Helium",
+          order: 2,
+          compatibilityProfile: "google-ai-sdk-v1",
+          contextWindow: {
+            kind: "known",
+            tokens: 1048576,
+          },
+          imageInput: "supported",
+          pricing: {
+            kind: "token-rates",
+            inputUsdPerMillion: 1.5,
+            outputUsdPerMillion: 7.5,
+            cacheReadUsdPerMillion: 0.075,
+            cacheWriteUsdPerMillion: 0,
+          },
+        },
+        {
           modelId: "gemini-3.5-flash-lite",
           label: "Gemini 3.5 Flash Lite",
-          order: 2,
+          order: 3,
           hint: "cheapest",
           compatibilityProfile: "google-ai-sdk-v1",
           contextWindow: {
@@ -292,7 +289,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "gemini-4-carbon",
           label: "Gemini 4 Carbon",
-          order: 3,
+          order: 4,
           compatibilityProfile: "google-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -310,24 +307,6 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "gemini-3.8-flash",
           label: "Gemini 3.8 Flash",
-          order: 4,
-          compatibilityProfile: "google-ai-sdk-v1",
-          contextWindow: {
-            kind: "known",
-            tokens: 1048576,
-          },
-          imageInput: "supported",
-          pricing: {
-            kind: "token-rates",
-            inputUsdPerMillion: 1.5,
-            outputUsdPerMillion: 7.5,
-            cacheReadUsdPerMillion: 0.15,
-            cacheWriteUsdPerMillion: 0,
-          },
-        },
-        {
-          modelId: "gemini-3.6-flash",
-          label: "Gemini 3.6 Flash",
           order: 5,
           compatibilityProfile: "google-ai-sdk-v1",
           contextWindow: {
@@ -350,43 +329,42 @@ export const GENERATED_MODEL_CATALOG_SEED = {
       label: "OpenAI Codex (ChatGPT subscription)",
       order: 3,
       hint: "experimental",
-      recommendedModelId: "gpt-5.6-sol",
+      recommendedModelId: "gpt-6-luna",
       models: [
         {
-          modelId: "gpt-5.6-sol",
-          label: "GPT-5.6 Sol",
+          modelId: "gpt-6-luna",
+          label: "GPT-6 Luna",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "openai-codex-v1",
           contextWindow: {
             kind: "known",
-            tokens: 1050000,
+            tokens: 272000,
           },
           imageInput: "incompatible",
           pricing: {
             kind: "token-rates",
-            inputUsdPerMillion: 5,
-            outputUsdPerMillion: 30,
-            cacheReadUsdPerMillion: 0.5,
+            inputUsdPerMillion: 0.2,
+            outputUsdPerMillion: 0.75,
+            cacheReadUsdPerMillion: 0.02,
             cacheWriteUsdPerMillion: 0,
           },
         },
         {
-          modelId: "gpt-5.6-luna",
-          label: "GPT-5.6 Luna",
+          modelId: "gpt-6.2-sol",
+          label: "GPT-6.2 Sol",
           order: 1,
-          hint: "faster",
+          hint: "most capable",
           compatibilityProfile: "openai-codex-v1",
           contextWindow: {
             kind: "known",
-            tokens: 1050000,
+            tokens: 272000,
           },
           imageInput: "incompatible",
           pricing: {
             kind: "token-rates",
-            inputUsdPerMillion: 1,
-            outputUsdPerMillion: 6,
-            cacheReadUsdPerMillion: 0.1,
+            inputUsdPerMillion: 4,
+            outputUsdPerMillion: 15,
+            cacheReadUsdPerMillion: 0.2,
             cacheWriteUsdPerMillion: 0,
           },
         },
@@ -403,7 +381,6 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           modelId: "sonnet",
           label: "Claude Sonnet",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "claude-cli-v1",
           contextWindow: {
             kind: "known",
@@ -486,7 +463,6 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           modelId: "deepseek-flash",
           label: "DeepSeek V4.1 Flash",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "deepseek-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -550,7 +526,6 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           modelId: "qwen4-max",
           label: "Qwen4 Max",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "alibaba-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -608,13 +583,13 @@ export const GENERATED_MODEL_CATALOG_SEED = {
       providerId: "minimax",
       label: "MiniMax",
       order: 7,
-      recommendedModelId: "MiniMax-M3",
+      recommendedModelId: "MiniMax-M4",
       models: [
         {
-          modelId: "MiniMax-M3",
-          label: "MiniMax M3",
+          modelId: "MiniMax-M4",
+          label: "MiniMax M4",
           order: 0,
-          hint: "recommended",
+          hint: "most capable",
           compatibilityProfile: "openai-compatible-v1",
           contextWindow: {
             kind: "known",
@@ -623,9 +598,9 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           imageInput: "incompatible",
           pricing: {
             kind: "token-rates",
-            inputUsdPerMillion: 0.6,
-            outputUsdPerMillion: 2.4,
-            cacheReadUsdPerMillion: 0.12,
+            inputUsdPerMillion: 0.8,
+            outputUsdPerMillion: 3.1,
+            cacheReadUsdPerMillion: 0.05,
             cacheWriteUsdPerMillion: 0,
           },
         },
@@ -648,6 +623,24 @@ export const GENERATED_MODEL_CATALOG_SEED = {
             cacheWriteUsdPerMillion: 0,
           },
         },
+        {
+          modelId: "MiniMax-M3",
+          label: "MiniMax M3",
+          order: 2,
+          compatibilityProfile: "openai-compatible-v1",
+          contextWindow: {
+            kind: "known",
+            tokens: 1000000,
+          },
+          imageInput: "incompatible",
+          pricing: {
+            kind: "token-rates",
+            inputUsdPerMillion: 0.6,
+            outputUsdPerMillion: 2.4,
+            cacheReadUsdPerMillion: 0.12,
+            cacheWriteUsdPerMillion: 0,
+          },
+        },
       ],
     },
     {
@@ -660,7 +653,6 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           modelId: "kimi-k3.1-pro",
           label: "Kimi K3.1 Pro",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "openai-compatible-v1",
           contextWindow: {
             kind: "known",
@@ -675,37 +667,18 @@ export const GENERATED_MODEL_CATALOG_SEED = {
             cacheWriteUsdPerMillion: 2,
           },
         },
-        {
-          modelId: "kimi-k3",
-          label: "Kimi K3",
-          order: 1,
-          compatibilityProfile: "openai-compatible-v1",
-          contextWindow: {
-            kind: "known",
-            tokens: 1048576,
-          },
-          imageInput: "incompatible",
-          pricing: {
-            kind: "token-rates",
-            inputUsdPerMillion: 3,
-            outputUsdPerMillion: 15,
-            cacheReadUsdPerMillion: 0.3,
-            cacheWriteUsdPerMillion: 3,
-          },
-        },
       ],
     },
     {
       providerId: "zai",
       label: "Z.AI (GLM)",
       order: 9,
-      recommendedModelId: "glm-5.3",
+      recommendedModelId: "glm-5.4",
       models: [
         {
-          modelId: "glm-5.3",
-          label: "GLM-5.3",
+          modelId: "glm-5.4",
+          label: "GLM-5.4",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "openai-compatible-v1",
           contextWindow: {
             kind: "known",
@@ -740,20 +713,20 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
-          modelId: "glm-4.7",
-          label: "GLM-4.7",
+          modelId: "glm-5.3",
+          label: "GLM-5.3",
           order: 2,
           compatibilityProfile: "openai-compatible-v1",
           contextWindow: {
             kind: "known",
-            tokens: 200000,
+            tokens: 1000000,
           },
           imageInput: "incompatible",
           pricing: {
             kind: "token-rates",
-            inputUsdPerMillion: 0.6,
-            outputUsdPerMillion: 2.2,
-            cacheReadUsdPerMillion: 0.11,
+            inputUsdPerMillion: 1.4,
+            outputUsdPerMillion: 4.4,
+            cacheReadUsdPerMillion: 0.26,
             cacheWriteUsdPerMillion: 0,
           },
         },
@@ -770,7 +743,6 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           modelId: "deepseek/deepseek-v4.1-flash-1017",
           label: "DeepSeek V4.1 Flash (via OpenRouter)",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -786,8 +758,8 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
-          modelId: "anthropic/claude-sonnet-5.5",
-          label: "Claude Sonnet 5.5 (via OpenRouter)",
+          modelId: "anthropic/claude-sonnet-5.6",
+          label: "Claude Sonnet 5.6 (via OpenRouter)",
           order: 1,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
@@ -823,10 +795,9 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
-          modelId: "anthropic/claude-opus-5.5",
-          label: "Claude Opus 5.5 (via OpenRouter)",
+          modelId: "anthropic/claude-opus-5.6",
+          label: "Claude Opus 5.6 (via OpenRouter)",
           order: 3,
-          hint: "most capable",
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -896,8 +867,8 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
-          modelId: "z-ai/glm-5.3",
-          label: "GLM-5.3 (via OpenRouter)",
+          modelId: "z-ai/glm-5.4",
+          label: "GLM-5.4 (via OpenRouter)",
           order: 7,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
@@ -907,9 +878,9 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           imageInput: "provider-metadata",
           pricing: {
             kind: "token-rates",
-            inputUsdPerMillion: 0.0699,
-            outputUsdPerMillion: 1.4,
-            cacheReadUsdPerMillion: 0.0689,
+            inputUsdPerMillion: 1.4,
+            outputUsdPerMillion: 4.4,
+            cacheReadUsdPerMillion: 0.26,
             cacheWriteUsdPerMillion: 0,
           },
         },
@@ -932,9 +903,27 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
+          modelId: "minimax/minimax-m4",
+          label: "MiniMax M4 (via OpenRouter)",
+          order: 9,
+          compatibilityProfile: "openrouter-ai-sdk-v1",
+          contextWindow: {
+            kind: "known",
+            tokens: 1048576,
+          },
+          imageInput: "provider-metadata",
+          pricing: {
+            kind: "token-rates",
+            inputUsdPerMillion: 0.8,
+            outputUsdPerMillion: 3.1,
+            cacheReadUsdPerMillion: 0.05,
+            cacheWriteUsdPerMillion: 0,
+          },
+        },
+        {
           modelId: "minimax/minimax-m3.1-flash",
           label: "MiniMax M3.1 Flash (via OpenRouter)",
-          order: 9,
+          order: 10,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -952,7 +941,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "z-ai/glm-5.3-flash",
           label: "GLM-5.3 Flash (via OpenRouter)",
-          order: 10,
+          order: 11,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -970,7 +959,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "qwen/qwen3.7-plus",
           label: "Qwen3.7 Plus (via OpenRouter)",
-          order: 11,
+          order: 12,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -983,24 +972,6 @@ export const GENERATED_MODEL_CATALOG_SEED = {
             outputUsdPerMillion: 1.28,
             cacheReadUsdPerMillion: 0.064,
             cacheWriteUsdPerMillion: 0.4,
-          },
-        },
-        {
-          modelId: "moonshotai/kimi-k3",
-          label: "Kimi K3 (via OpenRouter)",
-          order: 12,
-          compatibilityProfile: "openrouter-ai-sdk-v1",
-          contextWindow: {
-            kind: "known",
-            tokens: 1048576,
-          },
-          imageInput: "provider-metadata",
-          pricing: {
-            kind: "token-rates",
-            inputUsdPerMillion: 0.192,
-            outputUsdPerMillion: 16,
-            cacheReadUsdPerMillion: 0.182,
-            cacheWriteUsdPerMillion: 0,
           },
         },
         {
@@ -1021,6 +992,24 @@ export const GENERATED_MODEL_CATALOG_SEED = {
             cacheWriteUsdPerMillion: 0,
           },
         },
+        {
+          modelId: "z-ai/glm-5.3",
+          label: "GLM-5.3 (via OpenRouter)",
+          order: 14,
+          compatibilityProfile: "openrouter-ai-sdk-v1",
+          contextWindow: {
+            kind: "known",
+            tokens: 1048576,
+          },
+          imageInput: "provider-metadata",
+          pricing: {
+            kind: "token-rates",
+            inputUsdPerMillion: 0.0699,
+            outputUsdPerMillion: 1.4,
+            cacheReadUsdPerMillion: 0.0689,
+            cacheWriteUsdPerMillion: 0,
+          },
+        },
       ],
     },
     {
@@ -1028,24 +1017,42 @@ export const GENERATED_MODEL_CATALOG_SEED = {
       label: "Codex agent (ChatGPT subscription)",
       order: 11,
       hint: "hidden",
-      recommendedModelId: "gpt-5.6-sol",
+      recommendedModelId: "gpt-6-luna",
       models: [
         {
-          modelId: "gpt-5.6-sol",
-          label: "GPT-5.6 Sol",
+          modelId: "gpt-6-luna",
+          label: "GPT-6 Luna",
           order: 0,
-          hint: "recommended",
           compatibilityProfile: "codex-agent-v1",
           contextWindow: {
             kind: "known",
-            tokens: 1050000,
+            tokens: 272000,
           },
           imageInput: "incompatible",
           pricing: {
             kind: "token-rates",
-            inputUsdPerMillion: 5,
-            outputUsdPerMillion: 30,
-            cacheReadUsdPerMillion: 0.5,
+            inputUsdPerMillion: 0.2,
+            outputUsdPerMillion: 0.75,
+            cacheReadUsdPerMillion: 0.02,
+            cacheWriteUsdPerMillion: 0,
+          },
+        },
+        {
+          modelId: "gpt-6.2-sol",
+          label: "GPT-6.2 Sol",
+          order: 1,
+          hint: "most capable",
+          compatibilityProfile: "codex-agent-v1",
+          contextWindow: {
+            kind: "known",
+            tokens: 272000,
+          },
+          imageInput: "incompatible",
+          pricing: {
+            kind: "token-rates",
+            inputUsdPerMillion: 4,
+            outputUsdPerMillion: 15,
+            cacheReadUsdPerMillion: 0.2,
             cacheWriteUsdPerMillion: 0,
           },
         },

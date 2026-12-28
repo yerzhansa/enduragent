@@ -29,7 +29,7 @@ import { withTestModelProfiles } from "../helpers/model-profiles.js";
 import { createFakeCodex, FAIL_VERSION, type FakeCodex } from "./helpers/fake-codex.js";
 
 const TEST_TIMEOUT_MS = 30_000;
-const MODEL = "gpt-5.6-sol";
+const MODEL = "gpt-6.2-sol";
 
 const BEARER_SENTINEL = "bearer-sentinel-do-not-leak-0000";
 const CONFIG_SENTINEL = "cfg-sentinel-do-not-leak-0000";

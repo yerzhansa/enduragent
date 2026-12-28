@@ -85,10 +85,10 @@ describe("codex-agent flag-off registry", () => {
   });
 
   it("keeps the registry deltas minimal", () => {
-    expect(DEFAULT_MODELS["codex-agent"]).toBe("gpt-5.6-sol");
+    expect(DEFAULT_MODELS["codex-agent"]).toBe("gpt-6-luna");
     expect(COMPACT_MODEL_DEFAULTS).not.toHaveProperty("codex-agent");
     expect(PROVIDER_BASE_URLS).not.toHaveProperty("codex-agent");
-    expect(contextWindowForModel("gpt-5.6-sol", "codex-agent")).toBe(1_050_000);
+    expect(contextWindowForModel("gpt-6-luna", "codex-agent")).toBe(272_000);
   });
 
   it("publishes the flag-off refusal messages", () => {
@@ -127,10 +127,10 @@ describe("codex-agent runtime resolution", () => {
     expect(resolved.llm.apiKey).toBe("");
     expect(resolved.llm.baseUrl).toBeUndefined();
     expect(resolved.llm.authProfile).toBeUndefined();
-    expect(resolved.llm.model).toBe("gpt-5.6-sol");
-    expect(resolved.llm.compactModel).toBe("gpt-5.6-sol");
+    expect(resolved.llm.model).toBe("gpt-6-luna");
+    expect(resolved.llm.compactModel).toBe("gpt-6-luna");
     expect(resolved.llm.codexAgent).toEqual({ enabled: false });
-    expect(resolved.contextWindowTokens).toBe(1_050_000);
+    expect(resolved.contextWindowTokens).toBe(272_000);
   });
 
   it("takes an explicit opt-in without inventing other fields", () => {
