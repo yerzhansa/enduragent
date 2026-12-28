@@ -2,7 +2,7 @@ import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { changePercent, exceeds, reaches, shownOutside, sum } from "./amounts.js";
 import { isBackFromTimeOff } from "./first-week-fits.js";
-import { growsAbove, staysBelow } from "./load-range.js";
+import { growsAbove, staysBelow, type Answer } from "./load-range.js";
 import { planFactsOf, STEPS_OF_HARD_RIDES, type WeekFacts } from "./plan-facts.js";
 import { isCutAgainst } from "./room.js";
 
@@ -57,14 +57,20 @@ interface Pair {
 
 const growthOf = ({ before, after }: Pair) => changePercent(before.load, after.load);
 
-function hasLessRidingButNoLessHardWork({ before, after }: Pair): boolean {
-  const hardMinutesIn = ({ keySessions }: WeekFacts) =>
+function hasLessRidingButNoLessHardWork({ before, after }: Pair): Answer {
+  const leastIn = ({ keySessions }: WeekFacts) =>
     sum(keySessions.map(({ hardMinutes }) => hardMinutes));
-  return (
-    exceeds(before.trainingMinutes, after.trainingMinutes) &&
-    hardMinutesIn(after) > 0 &&
-    reaches(hardMinutesIn(after), hardMinutesIn(before))
-  );
+  const mostIn = (week: WeekFacts) => leastIn(week) + week.minutesOfUnclearRides;
+  if (!exceeds(before.trainingMinutes, after.trainingMinutes) || mostIn(after) === 0) return "no";
+  if (leastIn(after) > 0 && reaches(leastIn(after), mostIn(before))) return "yes";
+  return reaches(mostIn(after), leastIn(before)) ? "unclear" : "no";
+}
+
+function startsTooLow(pair: Pair, percent: number): Answer {
+  const isBelow = staysBelow(pair.before.rideLoads, pair.after.rideLoads, percent);
+  const isExcused = hasLessRidingButNoLessHardWork(pair);
+  if (isBelow === "no" || isExcused === "yes") return "no";
+  return isExcused === "no" ? isBelow : "unclear";
 }
 
 export const loadRises: PlanCheck = {
@@ -105,9 +111,7 @@ export const loadRises: PlanCheck = {
     const starts = across.flatMap((pair) => {
       const { before, after } = pair;
       const answers = [
-        hasLessRidingButNoLessHardWork(pair)
-          ? "no"
-          : staysBelow(before.rideLoads, after.rideLoads, blockGrowthFrom.value),
+        startsTooLow(pair, blockGrowthFrom.value),
         growsAbove(before.rideLoads, after.rideLoads, blockGrowthUpTo.value),
       ];
       const violation = {

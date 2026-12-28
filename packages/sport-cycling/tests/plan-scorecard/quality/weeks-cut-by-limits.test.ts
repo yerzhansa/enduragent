@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AthleteRule } from "../../../src/plan-scorecard/athlete.js";
 import { inWeeks, longerWeeks, planned } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
-import { resultOf } from "./run-check.js";
+import { easy, intervals, long, resultOf, riders } from "./run-check.js";
 
 const upTo = (minutes: number, from: string | null, to: string | null): AthleteRule => ({
   kind: "dates-minutes",
@@ -48,5 +48,70 @@ describe("a first week that the athlete's days off cut", () => {
       "pass",
     );
     expect(resultOf("first-week-fits", PROVING_PLAN)).toBe("pass");
+  });
+});
+
+describe("one limit for the whole plan that every long ride reaches", () => {
+  const TWO_AND_A_HALF_HOURS = upTo(150, null, null);
+  const weekOf = (count: number, easyMinutes: number) => [
+    intervals(count, 10, 95),
+    easy(easyMinutes),
+    long(150),
+  ];
+
+  it("does not hide a week that jumps", () => {
+    const plan = riders([weekOf(3, 60), weekOf(3, 70), weekOf(4, 150)], {
+      rules: [TWO_AND_A_HALF_HOURS],
+      longestRideMinutes: 150,
+    });
+    expect(resultOf("load-ramp", plan)).toBe("fail 3");
+  });
+});
+
+describe("a week that days off or a limit really cut", () => {
+  const TWO_DAYS_OFF: AthleteRule = { kind: "dates-blocked", from: "1999-02-09", to: "1999-02-10" };
+  const RACE_WEEK_OFF: AthleteRule = {
+    kind: "dates-blocked",
+    from: "1999-03-23",
+    to: "1999-03-26",
+  };
+  const withoutRidesOn = (week: number, days: RegExp) =>
+    inWeeks([week], (each) => ({
+      ...each,
+      sessions: each.sessions.filter(({ id }) => !days.test(id)),
+    }));
+  const WITHOUT_TUESDAY = withoutRidesOn(6, /-day-2$/u);
+  const WITHOUT_MIDWEEK = withoutRidesOn(12, /-day-[234]$/u);
+
+  it("may fall below the week before it", () => {
+    const rules = [TWO_DAYS_OFF];
+    expect(resultOf("load-rises", planned(WITHOUT_TUESDAY))).toBe("fail 6");
+    expect(resultOf("load-rises", planned(WITHOUT_TUESDAY, { rules }))).toBe("pass");
+  });
+
+  it("may cut an easier week deeper", () => {
+    const rules = [upTo(20, "1999-01-25", "1999-01-31")];
+    expect(resultOf("recovery-week-depth", planned(longerWeeks([4], 0.4)))).toBe("fail 4");
+    expect(resultOf("recovery-week-depth", planned(longerWeeks([4], 0.4), { rules }))).toBe("pass");
+  });
+
+  it("may leave race week with fewer rides and minutes", () => {
+    const rules = [RACE_WEEK_OFF];
+    expect(resultOf("taper-cut", planned(WITHOUT_MIDWEEK))).toBe("fail 12");
+    expect(resultOf("taper-cut", planned(WITHOUT_MIDWEEK, { rules }))).toBe("pass");
+    expect(resultOf("taper-keeps-rides", planned(TOO_FEW_RIDES))).toBe("fail 12");
+    expect(resultOf("taper-keeps-rides", planned(TOO_FEW_RIDES, { rules }))).toBe("pass");
+  });
+
+  it("is not the measure of a longer ride after it", () => {
+    const shortFirstWeeks = riders([[long(60)], [long(60)], [long(150)]]);
+    const limit = upTo(60, "1999-01-04", "1999-01-17");
+    expect(resultOf("long-ride-jump", shortFirstWeeks)).toBe("fail 3");
+    expect(
+      resultOf("long-ride-jump", {
+        ...shortFirstWeeks,
+        athlete: { ...shortFirstWeeks.athlete, rules: [limit] },
+      }),
+    ).toBe("pass");
   });
 });

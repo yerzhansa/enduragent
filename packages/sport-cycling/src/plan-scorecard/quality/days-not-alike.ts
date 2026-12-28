@@ -11,6 +11,8 @@ import { DAY_OF_EACH_RIDE } from "./race-weeks.js";
 
 type LoadOf = (session: PlanSession) => number;
 
+const PARTS_OF_THE_RANGE = [0, 0.25, 0.5, 0.75, 1];
+
 function percentBetweenDays(sessions: readonly PlanSession[], loadOfRide: LoadOf): number {
   const loadPerDay = new Map<string, number>();
   for (const session of sessions) {
@@ -41,10 +43,13 @@ export const daysNotAlike: PlanCheck = {
         percentBetweenDays(trainingIn(week, athlete), loadOfRide);
       const spread = spreadWith((session) => loadOf(session, thresholds).load);
       const isAlike = !reaches(spread, leastSpread);
-      const ends = (["least", "most"] as const).map((end) =>
-        spreadWith((session) => rideLoadOf(session, athlete, thresholds)[end]),
+      const possible = PARTS_OF_THE_RANGE.map((part) =>
+        spreadWith((session) => {
+          const { least, most } = rideLoadOf(session, athlete, thresholds);
+          return least + part * (most - least);
+        }),
       );
-      const isSure = ends.every((each) => !reaches(each, leastSpread) === isAlike);
+      const isSure = possible.every((each) => !reaches(each, leastSpread) === isAlike);
       return { week, spread, isAlike, isSure };
     });
     const alike = weeks.filter(({ isAlike, isSure }) => isAlike && isSure);

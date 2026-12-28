@@ -3,7 +3,12 @@ import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Threshold, Thresholds } from "../thresholds/index.js";
 import { reaches, shownOutside } from "./amounts.js";
-import { planFactsOf, STEPS_OF_HARD_RIDES, type WeekFacts } from "./plan-facts.js";
+import {
+  holdsAnUnclearRide,
+  planFactsOf,
+  STEPS_OF_HARD_RIDES,
+  type WeekFacts,
+} from "./plan-facts.js";
 
 const WORK_IN_A_PHASE: ReadonlyMap<string, readonly WorkTargetType[]> = new Map([
   ["threshold", ["sweet-spot", "threshold", "over-under"]],
@@ -70,7 +75,7 @@ function labelOf(facts: WeekFacts, thresholds: Thresholds): Label | null {
   if (work === undefined)
     return { violation: null, missing: `what a week of the phase "${phase}" holds` };
   if (facts.keySessions.some(({ type }) => work.includes(type))) return TRUE_LABEL;
-  return facts.hasHardRideWithoutSteps
+  return holdsAnUnclearRide([facts])
     ? { violation: null, missing: STEPS_OF_HARD_RIDES }
     : { violation: phaseWithout(facts, phase, thresholds), missing: null };
 }

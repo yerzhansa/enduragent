@@ -54,8 +54,8 @@ function blockGrows(block: readonly WeekFacts[], thresholds: Thresholds): boolea
     .some((weeks) => someSessionGrows(weeks[0], weeks.at(-1) ?? [], thresholds));
 }
 
-const holdsHardWork = ({ keySessions, hasHardRideWithoutSteps }: WeekFacts) =>
-  keySessions.length > 0 || hasHardRideWithoutSteps;
+const holdsHardWork = (week: WeekFacts) =>
+  week.keySessions.length > 0 || holdsAnUnclearRide([week]);
 
 export const keySessionsProgress: PlanCheck = {
   id: "key-sessions-progress",

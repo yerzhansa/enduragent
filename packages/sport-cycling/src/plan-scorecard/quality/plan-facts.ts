@@ -3,6 +3,7 @@ import { eventDateIn } from "../day-limits.js";
 import { effortOf, loadOf } from "../intensity.js";
 import type { PlanSession, ScorecardPlan } from "../plan.js";
 import { planStructureOf, type WeekStructure } from "../plan-structure.js";
+import { minutesOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, sum } from "./amounts.js";
 import { keySessionsIn, plannedSessionsIn, trainingIn, type KeySession } from "./key-sessions.js";
@@ -13,7 +14,7 @@ export interface WeekFacts extends WeekStructure {
   readonly load: number;
   readonly rideLoads: readonly RideLoad[];
   readonly keySessions: readonly KeySession[];
-  readonly hasHardRideWithoutSteps: boolean;
+  readonly minutesOfUnclearRides: number;
   readonly isAtHoursLimit: boolean;
   readonly placesForHardRides: number;
 }
@@ -41,8 +42,8 @@ function readFacts(plan: ScorecardPlan, athlete: AthleteCard, thresholds: Thresh
       load: sum(training.map((session) => loadOf(session, thresholds).load)),
       rideLoads: training.map((session) => rideLoadOf(session, athlete, thresholds)),
       keySessions: keySessionsIn(week, athlete, thresholds),
-      hasHardRideWithoutSteps: plannedSessionsIn(week, athlete).some((session) =>
-        isUnclear(session, thresholds),
+      minutesOfUnclearRides: minutesOf(
+        plannedSessionsIn(week, athlete).filter((session) => isUnclear(session, thresholds)),
       ),
       isAtHoursLimit: reaches(
         trainingMinutes * 100,
@@ -84,7 +85,7 @@ export function planFactsOf(
 export const STEPS_OF_HARD_RIDES = "the steps of a hard ride";
 
 export const holdsAnUnclearRide = (weeks: readonly WeekFacts[]): boolean =>
-  weeks.some(({ hasHardRideWithoutSteps }) => hasHardRideWithoutSteps);
+  weeks.some(({ minutesOfUnclearRides }) => minutesOfUnclearRides > 0);
 
 export const leavesPlacesForHardRides = (weeks: readonly WeekFacts[], fewest = 1): boolean =>
   sum(weeks.map((week) => week.placesForHardRides)) >= fewest;

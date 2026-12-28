@@ -95,3 +95,40 @@ describe("a block whose key sessions grow", () => {
     ).toBe("pass");
   });
 });
+
+describe("a block whose key sessions do not grow", () => {
+  const sweetSpot = intervals(3, 12, 91);
+  const vo2max = intervals(5, 4, 110);
+
+  it.each<[string, readonly (readonly WrittenRide[])[], string]>([
+    [
+      "two kinds in each of three identical weeks",
+      [1, 2, 3].map(() => [intervals(2, 20, 96), intervals(4, 6, 104, THURSDAY)]),
+      "fail 3",
+    ],
+    [
+      "two sizes of one kind that both stay",
+      [1, 2, 3].map(() => [intervals(3, 15, 91), intervals(2, 12, 91, THURSDAY)]),
+      "fail 3",
+    ],
+    [
+      "two sizes of one kind that change days",
+      [
+        [intervals(3, 15, 91), intervals(2, 12, 91, THURSDAY)],
+        [intervals(2, 12, 91), intervals(3, 15, 91, THURSDAY)],
+      ],
+      "fail 2",
+    ],
+    ["two kinds in turn, back at the first", [[sweetSpot], [vo2max], [sweetSpot]], "fail 3"],
+    ["less power in the same minutes", [[intervals(3, 12, 96)], [intervals(3, 12, 91)]], "fail 2"],
+    ["more minutes of an easier kind", [[intervals(4, 5, 112)], [intervals(3, 15, 85)]], "fail 2"],
+  ])("fails: %s", (_name, weeks, result) => {
+    expect(progressIn(...weeks)).toBe(result);
+  });
+
+  it("may turn between two kinds when each comes back bigger", () => {
+    expect(progressIn([sweetSpot], [vo2max], [intervals(3, 14, 91)], [intervals(6, 4, 110)])).toBe(
+      "pass",
+    );
+  });
+});

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteRule } from "../../../src/plan-scorecard/athlete.js";
-import { inSessions, isEasyRide, longer, planned } from "../faults/fault.js";
-import { easyRide, TUESDAY } from "../plans/written-plan.js";
-import { long, resultOf, riders, runCheck } from "./run-check.js";
+import { inSessions, isEasyRide, longer, longerWeeks, planned } from "../faults/fault.js";
+import { easyRide, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
+import { easy, intervals, long, NO_STEPS, resultOf, riders, runCheck } from "./run-check.js";
 
 const easyWeeks = (minutes: readonly number[], rules: readonly AthleteRule[] = []) =>
   riders(
@@ -30,12 +30,56 @@ describe("a full week after low weeks", () => {
   });
 });
 
+describe("a return to a load of the last 4 weeks", () => {
+  it.each([
+    ["one low week", [400, 200, 400]],
+    ["two low weeks", [400, 200, 200, 400]],
+    ["three low weeks", [400, 200, 200, 200, 400]],
+    ["three weeks without rides", [400, 0, 0, 0, 400]],
+  ])("is no jump after %s", (_name, minutes) => {
+    expect(resultOf("load-ramp", easyWeeks(minutes))).toBe("pass");
+  });
+
+  it("is a jump when it goes 15 percent above that load", () => {
+    expect(resultOf("load-ramp", easyWeeks([400, 200, 200, 470]))).toBe("fail 4");
+    expect(resultOf("load-ramp", easyWeeks([400, 0, 0, 0, 470]))).toBe("fail 5");
+  });
+
+  it("cannot be judged after 4 weeks without rides", () => {
+    expect(resultOf("load-ramp", easyWeeks([400, 0, 0, 0, 0, 400]))).toBe(
+      "missing: the load the athlete can carry after weeks without rides",
+    );
+  });
+
+  it("still names a later jump after weeks without rides", () => {
+    expect(resultOf("load-ramp", easyWeeks([400, 0, 0, 0, 0, 200, 400]))).toBe("fail 7");
+  });
+});
+
 describe("a late block with less riding and as much hard work", () => {
   it("may start below the block before it", () => {
     const lessEasyRiding = planned(
       inSessions([9, 10], (session) => (isEasyRide(session) ? longer(session, 0.8) : session)),
     );
     expect(resultOf("load-rises", lessEasyRiding)).toBe("pass");
+  });
+
+  it("may not start below it with less hard work too, or without any", () => {
+    expect(resultOf("load-rises", planned(longerWeeks([9, 10], 0.8)))).toBe("fail 9");
+    expect(resultOf("load-rises", easyWeeks([400, 200, 350]))).toBe("fail 3");
+  });
+
+  it("asks for the steps when a ride without them may hold the hard work", () => {
+    const withoutSteps = (ride: WrittenRide) => ({ ...ride, steps: null });
+    const sweetSpot = intervals(3, 12, 91);
+    const second = withoutSteps(intervals(3, 12, 91, THURSDAY));
+    const rest = [easy(40), long(80)];
+    const more = [sweetSpot, second, long(200)];
+    const less = [sweetSpot, long(200)];
+    expect(resultOf("load-rises", riders([more, rest, less]))).toBe(NO_STEPS);
+    const onlySteps = [sweetSpot, long(260)];
+    const noSteps = [withoutSteps(sweetSpot), long(180)];
+    expect(resultOf("load-rises", riders([onlySteps, rest, noSteps]))).toBe(NO_STEPS);
   });
 });
 

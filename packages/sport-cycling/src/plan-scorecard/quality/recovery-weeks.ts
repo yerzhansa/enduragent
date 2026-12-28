@@ -3,7 +3,12 @@ import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Threshold, Thresholds } from "../thresholds/index.js";
 import { changePercent, exceeds, reaches, shownOutside } from "./amounts.js";
-import { planFactsOf, type WeekFacts } from "./plan-facts.js";
+import {
+  holdsAnUnclearRide,
+  planFactsOf,
+  STEPS_OF_HARD_RIDES,
+  type WeekFacts,
+} from "./plan-facts.js";
 import { isCutAgainst } from "./room.js";
 
 interface Run {
@@ -63,7 +68,14 @@ export const recoveryWeeksExist: PlanCheck = {
         },
       ];
     });
-    return judged(violations, runs.length);
+    const { easyLoadingWeeksInARow, loadingWeeksInARow } = thresholds.quality;
+    const isUnclear = runs.some(
+      ({ weeks }) =>
+        weeks.length > loadingWeeksInARow.value &&
+        holdsAnUnclearRide(weeks) &&
+        longestRunFor(weeks, athlete, thresholds) === easyLoadingWeeksInARow,
+    );
+    return judged(violations, runs.length, isUnclear ? STEPS_OF_HARD_RIDES : null);
   },
 };
 

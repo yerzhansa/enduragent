@@ -29,6 +29,15 @@ describe("a plan that comes back to its first kind of work", () => {
   );
 });
 
+describe("a plan that never changes its work", () => {
+  it.each([[["threshold", "threshold", "threshold"]], [["vo2max", "vo2max", "vo2max"]]] as const)(
+    "has no phases that differ, however much the sessions grow: %s",
+    (kinds) => {
+      expect(resultOf("phases-differ", threePhases(kinds))).toBe("fail 9");
+    },
+  );
+});
+
 describe("an athlete whose own rides or answers leave no room for a planned hard ride", () => {
   const easyWeek = [easyRide(TUESDAY, 60), easy(60), long(100)];
   const easyPlan = (athlete: Partial<AthleteCard>) => {
@@ -60,5 +69,26 @@ describe("an athlete whose own rides or answers leave no room for a planned hard
     ],
   ])("is not asked for key sessions or tests: %s", (_name, athlete) => {
     expect(easyPlan(athlete)).toEqual(NOT_APPLICABLE);
+  });
+
+  const NO_ESTIMATES =
+    "missing: estimates of the athlete's fitness, which can take the place of a test";
+
+  it.each<[string, Partial<AthleteCard>]>([
+    ["no limit on hard sessions", {}],
+    [
+      "two hard sessions a week, one of them the group ride",
+      { maxHardSessionsPerWeek: 2, rules: [groupRide(6)] },
+    ],
+    [
+      "one a week, and an easy group ride",
+      { maxHardSessionsPerWeek: 1, rules: [{ ...groupRide(6), effort: "easy" }] },
+    ],
+    [
+      "no hard riding in the first six weeks",
+      { rules: [{ kind: "dates-without-hard", from: null, to: "1999-02-14" }] },
+    ],
+  ])("is asked for them when there is room: %s", (_name, athlete) => {
+    expect(easyPlan(athlete)).toEqual(["fail plan", "not-applicable", "fail plan", NO_ESTIMATES]);
   });
 });

@@ -15,4 +15,14 @@ describe("a long ride that reaches the most the athlete can ride", () => {
   ])("has grown enough at %i, %i and %i minutes", (...minutes) => {
     expect(resultOf("long-ride-grows", longRides(minutes, 180))).toBe("pass");
   });
+
+  it("has to come within 95 percent of it", () => {
+    expect(resultOf("long-ride-grows", longRides([150, 160, 171], 180))).toBe("pass");
+    expect(resultOf("long-ride-grows", longRides([150, 160, 170], 180))).toBe("fail 3");
+  });
+
+  it("has to grow as far as the rule asks when the room is larger", () => {
+    expect(resultOf("long-ride-grows", longRides([150, 165, 180], 240))).toBe("pass");
+    expect(resultOf("long-ride-grows", longRides([150, 160, 170], 240))).toBe("fail 3");
+  });
 });
