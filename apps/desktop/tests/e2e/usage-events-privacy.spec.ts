@@ -8,7 +8,8 @@ import { expect, test as chatTest } from "./fixtures/chat-desktop.js";
 import { test as firstRunTest } from "./fixtures/first-run-desktop.js";
 
 const QUIET_MS = 1_500;
-const EXPECTED_OS = process.platform === "win32" ? "windows" : "macos";
+const EXPECTED_OS =
+  process.platform === "win32" ? "windows" : process.platform === "darwin" ? "macos" : "linux";
 const SETUP_USAGE_LINE_TEXT =
   "Enduragent shares anonymous usage data, never your messages, Plan, rides or keys. What we send · Turn off in Settings";
 const PRIVACY_HREF = "https://enduragent.icu/privacy.html";
@@ -40,7 +41,7 @@ const BODY_KEYS = [
   "event",
   "install_id",
   "os",
-  "os_version",
+  ...(EXPECTED_OS === "linux" ? [] : ["os_version"]),
   "properties",
   "session_id",
   "surface",
