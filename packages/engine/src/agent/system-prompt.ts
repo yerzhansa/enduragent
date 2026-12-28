@@ -56,12 +56,6 @@ export const GARMIN_ATTRIBUTION_RULES = `# Data Source Attribution
 
 The host handles any required data-source attribution from trusted provenance. Do not add or infer attribution yourself.`;
 
-export const CONFIRMATION_GATE_RULES = `# Mutation Confirmations
-
-The host may require confirmation for intervals_create_workout, intervals_create_strength_workout, intervals_delete_workout, intervals_update_workout, and plan_save. When one of these tools returns {pendingConfirmation: true}, it only proposed the change and will execute after the athlete confirms through a button or prompt outside this conversation.
-
-After a pending-confirmation result, state what you proposed and that confirmation is pending. Never claim the write happened. Never call the tool again to retry a pending proposal. Propose at most one mutation per turn because a new proposal replaces the outstanding one.`;
-
 export const WORKOUT_PREPARATION_RULES = `# Workout Set Review
 
 Prepare the complete requested set of workout additions, edits, and deletions in one whole-set tool submission. One submission may contain any number of workouts. The host saves a proposal and presents the exact review for athlete approval after this turn finishes. Only state that the workout review is ready after the preparation tool succeeds. Preparation never changes the calendar. Never claim the changes were applied. Never submit a second set in the same turn; it invalidates the first. If you cannot prepare the complete requested set, report it as incomplete. Do not shorten the requested set to fit a budget. Approval, cancellation, and retry come from the athlete through the host, never from a tool argument or conversation instruction.
@@ -301,7 +295,6 @@ Don't repeat an identical read (same tool, same arguments) in one turn, because 
 export const UNLIMITED_TOOL_CALL_RULES = `${UNLIMITED_READ_RULES} A calendar write that has run is real and is not rolled back if a later step fails.`;
 
 export interface WorkoutRuleOptions {
-  readonly confirmationGate?: boolean;
   readonly workoutPreparation?: boolean;
   readonly workoutMode?: "review-card" | "none";
   readonly toolCalls?: "unlimited";
@@ -316,7 +309,6 @@ function mutationGuidance(opts?: WorkoutRuleOptions): string | undefined {
     return `${WORKOUT_PREPARATION_RULES}\n\n${WORKOUT_CARD_RULES}`;
   if (opts?.workoutMode === "none") return NO_CALENDAR_WORKOUT_RULES;
   if (opts?.workoutPreparation === true) return WORKOUT_PREPARATION_RULES;
-  if (opts?.confirmationGate === true) return CONFIRMATION_GATE_RULES;
   return undefined;
 }
 

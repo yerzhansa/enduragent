@@ -113,14 +113,6 @@ export type { IntervalsClient } from "./intervals.js";
 export { CoachAgent } from "./agent/coach-agent.js";
 export { createCoachEngine } from "./agent/coach-engine.js";
 export type { LegacyEngineOverrides, LocalCoachEngine } from "./agent/coach-engine.js";
-export {
-  ConfirmationGate,
-  GATED_TOOL_NAMES,
-  PROPOSAL_TTL_MS,
-  createProposalSummarizers,
-  createToolConfirmationPort,
-} from "./agent/confirmation-gate.js";
-export type { ConfirmOutcome, ProposalSummarizer, Summarized } from "./agent/confirmation-gate.js";
 export { ChatStore } from "./agent/chat-store.js";
 export {
   ConversationRecoveryError,

@@ -15,22 +15,10 @@ const emptyMemory = { getContext: () => "" } as unknown as Memory;
 // growth, not unbounded drift.
 const STATIC_PREFIX_TOKEN_CEILING = 13_200;
 
-const GATED_PREFIX_TOKEN_CEILING = 13_600;
-
 describe("static system-prompt prefix token ceiling", () => {
   it("keeps the real cycling static prefix under the ceiling", () => {
     const prompt = buildSystemPrompt(cyclingSport, emptyMemory, "UTC");
     expect(estimateTokens(prompt)).toBeLessThan(STATIC_PREFIX_TOKEN_CEILING);
-  });
-
-  it("keeps the confirmation-gated cycling prefix under its own ceiling", () => {
-    const prompt = buildSystemPrompt(cyclingSport, emptyMemory, "UTC", undefined, {
-      confirmationGate: true,
-    });
-    expect(estimateTokens(prompt)).toBeGreaterThan(
-      estimateTokens(buildSystemPrompt(cyclingSport, emptyMemory, "UTC")),
-    );
-    expect(estimateTokens(prompt)).toBeLessThan(GATED_PREFIX_TOKEN_CEILING);
   });
 
   it("measures a non-trivial prefix (reads the full corpus)", () => {

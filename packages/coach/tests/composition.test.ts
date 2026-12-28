@@ -7,8 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
-import type { CatalogKey, Message } from "@enduragent/i18n";
-import { createPhrasebook } from "@enduragent/i18n/messages";
 import {
   EMPTY_DROPPED_ACTIVITIES,
   type AthleteState,
@@ -883,29 +881,6 @@ describe("local coach composition", () => {
     await expect(lifecycle.close()).resolves.toBeUndefined();
   });
 
-  it("uses trusted channel identity to require Telegram confirmation without changing Desktop execution", async () => {
-    const home = await freshHome();
-    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
-    const policy = engineInput.ports.toolConfirmations;
-
-    expect(policy).toBeDefined();
-    expect(policy!.requiresConfirmation({ chatId: "telegram:73", toolName: "plan_save" })).toBe(
-      true,
-    );
-    expect(policy!.requiresConfirmation({ chatId: "desktop", toolName: "plan_save" })).toBe(false);
-    expect(policy!.requiresConfirmation({ chatId: "cli", toolName: "plan_save" })).toBe(false);
-    expect(policy!.requiresConfirmation({ chatId: "cli:default", toolName: "plan_save" })).toBe(
-      false,
-    );
-    expect(
-      policy!.requiresConfirmation({ chatId: "cli:fresh:synthetic", toolName: "plan_save" }),
-    ).toBe(false);
-    expect(policy!.requiresConfirmation({ chatId: "unknown", toolName: "plan_save" })).toBe(true);
-    expect(lifecycle.confirmations.peek("telegram:73")).toBeUndefined();
-
-    await lifecycle.close();
-  });
-
   it("gives the desktop coach no tool-call limit", async () => {
     const home = await freshHome();
     const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
@@ -935,83 +910,6 @@ describe("local coach composition", () => {
       "- FTP 250W (athlete, 1998-08-19)\n- Max HR 188 bpm",
     );
 
-    await lifecycle.close();
-  });
-
-  it("uses the per-update phrasebook for lifecycle confirmation summaries", async () => {
-    const home = await freshHome();
-    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
-    const phrasebook = await createPhrasebook({ tag: "en", locale: "it-IT" });
-    const originalSay = phrasebook.say;
-    const say: typeof phrasebook.say = (message: Message | CatalogKey, vars?: Message["vars"]) =>
-      `IT:${typeof message === "string" ? originalSay(message, vars) : originalSay(message)}`;
-    const saySpy = vi.spyOn(phrasebook, "say").mockImplementation(say);
-    const run = vi.fn(async () => ({ saved: true }));
-    const confirmations = engineInput.ports.toolConfirmations;
-    expect(confirmations).toBeDefined();
-    if (confirmations === undefined) throw new Error("Missing confirmation policy");
-
-    await confirmations.propose({
-      chatId: "telegram:73",
-      toolName: "plan_save",
-      toolInput: { plan: { name: "Build" } },
-      run,
-    });
-    expect(lifecycle.confirmations.peek("telegram:73")?.summary).toBe(
-      "Save the training plan — replaces the current saved plan — Build",
-    );
-    const pending = lifecycle.confirmations.peek("telegram:73", phrasebook);
-    expect(pending?.summary).toBe(
-      "IT:Save the training plan — replaces the current saved plan — Build",
-    );
-    expect(saySpy).toHaveBeenCalledTimes(1);
-    if (pending === undefined) throw new Error("Missing pending confirmation");
-
-    await expect(
-      lifecycle.confirmations.confirm("telegram:73", pending.nonce, phrasebook),
-    ).resolves.toEqual({ status: "executed", summary: pending.summary, result: { saved: true } });
-    expect(saySpy).toHaveBeenCalledTimes(2);
-    expect(run).toHaveBeenCalledTimes(1);
-    await lifecycle.close();
-  });
-
-  it("composes guarded workout updates with the confirmation policy", async () => {
-    const home = await freshHome();
-    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
-
-    expect(engineInput.ports.platform.calendarMutations.updateEvent).toBeTypeOf("function");
-    expect(
-      engineInput.ports.toolConfirmations!.gatedToolNames.has("intervals_update_workout"),
-    ).toBe(true);
-
-    await lifecycle.close();
-  });
-
-  it("invalidates executable confirmation closures when the runtime bundle is replaced", async () => {
-    const home = await freshHome();
-    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
-    const run = vi.fn(async () => ({ saved: true }));
-
-    await engineInput.ports.toolConfirmations!.propose({
-      chatId: "telegram:73",
-      toolName: "plan_save",
-      toolInput: { plan: { name: "Build" } },
-      run,
-    });
-    const pending = lifecycle.confirmations.peek("telegram:73");
-    expect(pending).toBeDefined();
-
-    const replacement = lifecycle.operations.configureRuntime({
-      llm: { model: "replacement-model", api_key: "obviously-fake-replacement-key" },
-    });
-    await vi.waitFor(() => expect(lifecycle.confirmations.peek("telegram:73")).toBeUndefined());
-    expect(lifecycle.confirmations.cancel("telegram:73", pending!.nonce)).toBe("none");
-    await replacement;
-
-    await expect(lifecycle.confirmations.confirm("telegram:73", pending!.nonce)).resolves.toEqual({
-      status: "none",
-    });
-    expect(run).not.toHaveBeenCalled();
     await lifecycle.close();
   });
 
@@ -1142,7 +1040,6 @@ describe("local coach composition", () => {
       "secrets",
       "stateReader",
       "toolCallLimit",
-      "toolConfirmations",
       "transcriptWriter",
       "usage",
       "workoutPreparation",

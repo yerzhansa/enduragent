@@ -27,20 +27,9 @@ const base: PromptLineageInput = {
 };
 
 describe("computePromptLineage", () => {
-  it("pins lineage for the ungated (immediate-execute) host rule-block set", () => {
+  it("pins lineage for the default rule-block set", () => {
     const lineage = computePromptLineage({ ...base, ruleBlocks: staticRuleBlocks() });
     expect(lineage.templateHash).toBe("a8660c8f2324d5f0");
-  });
-
-  it("pins a distinct lineage for the confirmation-gated host rule-block set", () => {
-    const gated = computePromptLineage({
-      ...base,
-      ruleBlocks: staticRuleBlocks(30, { confirmationGate: true }),
-    });
-    expect(gated.templateHash).toBe("116b3c27e1ebbb79");
-    expect(gated.templateHash).not.toBe(
-      computePromptLineage({ ...base, ruleBlocks: staticRuleBlocks() }).templateHash,
-    );
   });
 
   it("is deterministic and produces sha256-16 hashes", () => {

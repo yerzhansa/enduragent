@@ -254,8 +254,6 @@ export {
   buildCoachExternalId,
   isCoachOwnedEvent,
 } from "./sport/event-provenance.js";
-export { guardDeletableEvent, guardUpdatableEvent, toTypedError } from "./sport/event-guards.js";
-export type { IntervalsEventRuntime } from "./sport/event-guards.js";
 export type { SourceProvenance } from "./provenance.js";
 export {
   createCoreToolsWithSportConfig,
