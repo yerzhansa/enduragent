@@ -88,6 +88,8 @@ describe("a kind of session that seems to grow before a ride without steps", () 
       [intervals(3, 14, 91), long(120)],
     ]);
     expect(resultOf("key-sessions-progress", withoutSteps([2], plan))).toBe("pass");
+    expect(resultOf("key-sessions-progress", withoutSteps([1], plan))).toBe(NO_STEPS);
+    expect(resultOf("key-sessions-progress", withoutSteps([3], plan))).toBe(NO_STEPS);
   });
 });
 
