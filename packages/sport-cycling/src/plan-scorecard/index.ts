@@ -33,6 +33,17 @@ export {
   type SessionLoad,
   type ZoneMinutes,
 } from "./intensity.js";
+export {
+  hardSessionTypeOf,
+  type HardSessionType,
+  type WorkTargetType,
+} from "./hard-session-type.js";
+export {
+  planStructureOf,
+  type PlanStructure,
+  type WeekKind,
+  type WeekStructure,
+} from "./plan-structure.js";
 export { sourceText, violationText, WHOLE_PLAN } from "./outcome.js";
 export { PLAN_CHECKS, scorePlan, type ScoredCheck } from "./scorecard.js";
 export {

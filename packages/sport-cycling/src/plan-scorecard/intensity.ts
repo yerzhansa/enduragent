@@ -21,12 +21,12 @@ export interface SessionLoad {
   readonly estimated: boolean;
 }
 
-interface PowerSpan {
+export interface PowerSpan {
   readonly from: number;
   readonly to: number;
 }
 
-function spanOf(target: StepTarget, { intensity }: Thresholds): PowerSpan {
+export function spanOf(target: StepTarget, { intensity }: Thresholds): PowerSpan {
   switch (target.kind) {
     case "steady":
       return { from: target.percent, to: target.percent };
@@ -59,16 +59,24 @@ function shareBetween(span: PowerSpan, bottom: number, top: number): number {
   return Math.max(0, Math.min(high, top) - Math.max(low, bottom)) / (high - low);
 }
 
+export function minutesBetween(
+  steps: readonly PlanStep[],
+  bottom: number,
+  top: number,
+  thresholds: Thresholds,
+): number {
+  return steps.reduce(
+    (sum, step) => sum + step.minutes * shareBetween(spanOf(step.target, thresholds), bottom, top),
+    0,
+  );
+}
+
 export function zoneMinutesOf(steps: readonly PlanStep[], thresholds: Thresholds): ZoneMinutes {
   const tops = zoneTops(thresholds);
   const minutesIn = (zone: PowerZone) => {
     const index = POWER_ZONES.indexOf(zone);
     const bottom = index === 0 ? Number.NEGATIVE_INFINITY : tops[index - 1];
-    return steps.reduce(
-      (sum, step) =>
-        sum + step.minutes * shareBetween(spanOf(step.target, thresholds), bottom, tops[index]),
-      0,
-    );
+    return minutesBetween(steps, bottom, tops[index], thresholds);
   };
   return {
     recovery: minutesIn("recovery"),
