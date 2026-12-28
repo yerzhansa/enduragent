@@ -53,4 +53,10 @@ export const RULE_CONFLICTS: readonly RuleConflict[] = [
     reason:
       "The app promises the test on the first possible day up to 7 days before the event. The check wants 10 days without a test.",
   },
+  {
+    checkId: "first-week-fits",
+    when: "The athlete wants a fitness test first, has one riding day in the first week, and rode clearly more than an hour a week before.",
+    reason:
+      "The app promises the test on the first possible day, so the test is the only ride of the week. It lasts about an hour, which is below 85 percent of what the athlete rode.",
+  },
 ];

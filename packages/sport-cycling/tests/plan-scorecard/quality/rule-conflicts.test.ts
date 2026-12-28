@@ -4,6 +4,7 @@ import { PROMISE_CHECKS } from "../../../src/plan-scorecard/promises/index.js";
 import { RULE_CONFLICTS } from "../../../src/plan-scorecard/quality/rule-conflicts.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { inSessions, isEvent, lasting, planned } from "../faults/fault.js";
+import { ftpTest } from "../faults/proving-plan.js";
 import {
   at,
   easyRide,
@@ -133,6 +134,14 @@ const testEightDaysBefore = (): WrittenPlan => {
   );
 };
 
+const testOnTheOnlyDay = (): WrittenPlan =>
+  riders([[ftpTest(SUNDAY)], ...[145, 150, 155].map((minutes) => [easyRide(SUNDAY, minutes)])], {
+    testFirst: true,
+    rideDays: { kind: "chosen", weekdays: [SUNDAY] },
+    recentWeeklyMinutes: 144,
+    goal: focusFor(4),
+  });
+
 const PLANS: Readonly<Record<string, WrittenPlan>> = {
   "hard-days-a-week": weekWithABlock(),
   "enough-hard-work": oneShortHardRide(),
@@ -146,6 +155,7 @@ const PLANS: Readonly<Record<string, WrittenPlan>> = {
   "recovery-weeks-exist": withGroupRides([], {}),
   "weeks-not-copied": sameShortDays(),
   "no-test-before-event": testEightDaysBefore(),
+  "first-week-fits": testOnTheOnlyDay(),
 };
 
 const brokenPromisesOf = ({ plan, athlete }: WrittenPlan) =>
