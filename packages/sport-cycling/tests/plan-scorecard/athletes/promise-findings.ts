@@ -117,7 +117,7 @@ function input(
 }
 
 export const WHAT_STILL_HIDES =
-  "A random run cannot tell a new fault from a known finding when the athlete's limits touch the week before an easier week and fewer than about 2 in 100 plans get worse. The merge list catches such a fault only when one of its own athletes meets it, so a fault in fewer than about 1 in 1,000 plans can pass both.";
+  "A random run cannot tell a new fault from a known finding when a known cause also fits the week. It can miss such a fault until about 3 in 100 plans get worse in a run of 2,000 athletes, or 2 in 100 in a run of 8,000. A plan that already has the finding does not count again. The merge list catches the fault only when one of its own athletes meets it, so a fault in fewer than about 1 in 1,000 plans can pass both.";
 
 export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
   {
