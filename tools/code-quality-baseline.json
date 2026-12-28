@@ -253,8 +253,6 @@
     "tools/check-kernel-discipline.test.ts": 1,
     "tools/check-kernel-discipline.ts": 3,
     "tools/check-metric-parity.ts": 107,
-    "tools/check-package-deps.ts": 1,
-    "tools/check-registry-isolation.test.ts": 5,
     "tools/check-registry-isolation.ts": 10,
     "tools/check-trademarks.test.ts": 9,
     "tools/check-trademarks.ts": 30,
