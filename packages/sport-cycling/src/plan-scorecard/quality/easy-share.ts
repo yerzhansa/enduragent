@@ -96,7 +96,8 @@ export const enoughHardWork: PlanCheck = {
   run: (plan, athlete, thresholds) => {
     const loading = loadingWeeks(plan, athlete, thresholds);
     if (loading.length === 0) return notApplicable("The plan has no loading week.");
-    if (!leavesPlacesForHardRides(loading)) return notApplicable(NO_PLACE_FOR_HARD_RIDES);
+    if (!leavesPlacesForHardRides(loading, thresholds))
+      return notApplicable(NO_PLACE_FOR_HARD_RIDES);
     const { value, unit, source } = rangeFor(loading, thresholds).upTo;
     const share = easyShareOf(loading, athlete, thresholds);
     if (!exceeds(share.least, value))

@@ -37,7 +37,7 @@ export const testsOftenEnough: PlanCheck = {
     const length = plan.weeks.length;
     if (length <= weeksBetweenTestsUpTo.value && tested.length < 2)
       return notApplicable(`The plan is not longer than ${weeksBetweenTestsUpTo.value} weeks.`);
-    if (!leavesPlacesForHardRides(planFactsOf(plan, athlete, thresholds).weeks))
+    if (!leavesPlacesForHardRides(planFactsOf(plan, athlete, thresholds).weeks, thresholds))
       return notApplicable(NO_PLACE_FOR_HARD_RIDES);
     const points = [0, ...tested.map((week) => plan.weeks.indexOf(week) + 1), length];
     const gaps = points.slice(1).map((week, index) => week - points[index]);

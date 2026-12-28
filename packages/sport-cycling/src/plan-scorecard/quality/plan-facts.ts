@@ -6,7 +6,7 @@ import { planStructureOf, type WeekStructure } from "../plan-structure.js";
 import { isAthletesOwn, minutesOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, sum } from "./amounts.js";
-import { placesForHardRides } from "./hard-ride-places.js";
+import { hardRidePlacesIn, hardRidesThatFit, type HardRidePlaces } from "./hard-ride-places.js";
 import { keySessionsIn, plannedSessionsIn, trainingIn, type KeySession } from "./key-sessions.js";
 import { rideLoadOf, type RideLoad } from "./load-range.js";
 import { roomInAWeek, roomPerDayIn } from "./room.js";
@@ -19,7 +19,7 @@ export interface WeekFacts extends WeekStructure, RidesInTheirRoom {
   readonly minutesOfUnclearRides: number;
   readonly isAtHoursLimit: boolean;
   readonly hasOnlyOwnRides: boolean;
-  readonly placesForHardRides: number;
+  readonly hardRidePlaces: HardRidePlaces;
 }
 
 export interface PlanFacts {
@@ -58,7 +58,7 @@ function readFacts(plan: ScorecardPlan, athlete: AthleteCard, thresholds: Thresh
       isAtHoursLimit: reaches(trainingMinutes * 100, roomInAWeek(roomPerDay, athlete) * fullFrom),
       hasOnlyOwnRides:
         training.length > 0 && training.every((session) => isAthletesOwn(session, athlete)),
-      placesForHardRides: placesForHardRides(week, athlete, eventDate, thresholds),
+      hardRidePlaces: hardRidePlacesIn(week, plan, athlete, thresholds),
     };
   });
   const loading = weeks.filter(({ kind }) => kind === "loading");
@@ -97,8 +97,15 @@ export const STEPS_OF_EACH_RIDE = "the steps of each ride";
 export const holdsAnUnclearRide = (weeks: readonly WeekFacts[]): boolean =>
   weeks.some(({ minutesOfUnclearRides }) => minutesOfUnclearRides > 0);
 
-export const leavesPlacesForHardRides = (weeks: readonly WeekFacts[], fewest = 1): boolean =>
-  sum(weeks.map((week) => week.placesForHardRides)) >= fewest;
+export const leavesPlacesForHardRides = (
+  weeks: readonly WeekFacts[],
+  thresholds: Thresholds,
+  fewest = 1,
+): boolean =>
+  hardRidesThatFit(
+    weeks.map((week) => week.hardRidePlaces),
+    thresholds,
+  ) >= fewest;
 
 export const NO_PLACE_FOR_HARD_RIDES =
   "The athlete's answers and own hard rides leave no place for a planned hard ride.";

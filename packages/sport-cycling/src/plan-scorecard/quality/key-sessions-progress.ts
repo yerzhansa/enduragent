@@ -1,11 +1,11 @@
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
+import { hardRidesThatFit } from "./hard-ride-places.js";
 import type { Answer } from "./load-range.js";
 import { growsFrom, isSameDose, type KeySession } from "./key-sessions.js";
 import {
   holdsAnUnclearRide,
-  leavesPlacesForHardRides,
   planFactsOf,
   STEPS_OF_HARD_RIDES,
   type WeekFacts,
@@ -52,6 +52,13 @@ function growsFromFirstToLast(weeks: readonly Sessions[], thresholds: Thresholds
 const holdsHardWork = (week: WeekFacts) =>
   week.keySessions.length > 0 || holdsAnUnclearRide([week]);
 
+const weeksThatHoldAKeySession = (block: readonly WeekFacts[], thresholds: Thresholds) =>
+  hardRidesThatFit(
+    block.map(({ hardRidePlaces }) => hardRidePlaces),
+    thresholds,
+    1,
+  );
+
 function growthIn(block: readonly WeekFacts[], thresholds: Thresholds): Answer {
   const sessions = block.map(({ keySessions }) => keySessions);
   const hardWeeks = block.filter(holdsHardWork);
@@ -79,8 +86,7 @@ export const keySessionsProgress: PlanCheck = {
     const comparable = judgedBlocks.filter(
       ({ block, growth }) =>
         growth !== "no" ||
-        (block.slice(0, -1).some(holdsHardWork) &&
-          block.filter((week) => leavesPlacesForHardRides([week])).length > 1),
+        (block.slice(0, -1).some(holdsHardWork) && weeksThatHoldAKeySession(block, thresholds) > 1),
     );
     if (comparable.length === 0)
       return notApplicable("No block has two loading weeks with key sessions to compare.");

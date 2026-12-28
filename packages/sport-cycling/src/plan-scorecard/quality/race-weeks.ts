@@ -6,7 +6,7 @@ import type { CheckResult } from "../result.js";
 import { isAthletesOwn, minutesOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { changePercent } from "./amounts.js";
-import { placesForHardRides } from "./hard-ride-places.js";
+import { hardRidePlacesIn, hardRidesThatFit } from "./hard-ride-places.js";
 import { trainingIn } from "./key-sessions.js";
 import { planFactsOf, type PlanFacts, type WeekFacts } from "./plan-facts.js";
 import { roomPerDayIn, type Days } from "./room.js";
@@ -98,7 +98,10 @@ function readRaceWeeks(
       percentOfOwnRides:
         (minutesOf(training.filter((session) => isAthletesOwn(session, athlete))) * 100) /
         peak.trainingMinutes,
-      placesForHardRides: placesForHardRides(upToTheLastDay, athlete, eventDate, thresholds),
+      placesForHardRides: hardRidesThatFit(
+        [hardRidePlacesIn(upToTheLastDay, plan, athlete, thresholds)],
+        thresholds,
+      ),
     });
   }
   const [raceWeek, ...earlier] = fromTheEventBack;

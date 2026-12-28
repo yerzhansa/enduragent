@@ -24,7 +24,8 @@ export const hardSessionTypes: PlanCheck = {
     ];
     const { value, unit, source } = fewestHardTypes;
     if (types.length >= value) return judged([], weeks.length);
-    if (!leavesPlacesForHardRides(weeks, value)) return notApplicable(NO_PLACE_FOR_HARD_RIDES);
+    if (!leavesPlacesForHardRides(weeks, thresholds, value))
+      return notApplicable(NO_PLACE_FOR_HARD_RIDES);
     if (holdsAnUnclearRide(weeks)) return notMeasurable(STEPS_OF_HARD_RIDES);
     return judged(
       [

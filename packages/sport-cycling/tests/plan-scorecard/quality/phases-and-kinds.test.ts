@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
-import { easyRide, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
+import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import { dateAfter } from "../../../src/plan-scorecard/civil-date.js";
+import type { Weekday } from "../../../src/plan-scorecard/plan.js";
+import { hardRidesThatFit } from "../../../src/plan-scorecard/quality/hard-ride-places.js";
+import { planFactsOf } from "../../../src/plan-scorecard/quality/plan-facts.js";
+import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
+import { easyRide, SUNDAY, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
 import { easy, intervals, long, NO_STEPS, resultOf, riders } from "./run-check.js";
 
 type Kind = "threshold" | "vo2max";
@@ -73,7 +78,7 @@ describe("an athlete whose own rides or answers leave no room for a planned hard
     );
   };
   const NOT_APPLICABLE = Array.from({ length: 4 }, () => "not-applicable");
-  const groupRide = (weekday: 1 | 3 | 6 | 7) =>
+  const groupRide = (weekday: 3 | 6) =>
     ({ kind: "group-ride", weekday, minutes: 120, effort: "hard" }) as const;
 
   it.each<[string, Partial<AthleteCard>]>([
@@ -85,14 +90,6 @@ describe("an athlete whose own rides or answers leave no room for a planned hard
         rideDays: { kind: "chosen", weekdays: [TUESDAY, THURSDAY] },
         rules: [groupRide(3)],
       },
-    ],
-    [
-      "a hard group ride on Monday, and Sunday as the only ride day",
-      { rideDays: { kind: "chosen", weekdays: [7] }, rules: [groupRide(1)] },
-    ],
-    [
-      "a hard group ride on Sunday, and Monday as the only ride day",
-      { rideDays: { kind: "chosen", weekdays: [1] }, rules: [groupRide(7)] },
     ],
     ["rides of at most 7 minutes", { longestRideMinutes: 7 }],
     [
@@ -124,4 +121,51 @@ describe("an athlete whose own rides or answers leave no room for a planned hard
   ])("is asked for them when there is room: %s", (_name, athlete) => {
     expect(easyPlan(athlete)).toEqual(["fail plan", "not-applicable", "fail plan", NO_ESTIMATES]);
   });
+});
+
+describe("days for a hard ride at the border of a week or of the plan", () => {
+  const easyWeek = [easyRide(TUESDAY, 60), easy(60), long(100)];
+  const easyWeeks = (athlete: Partial<AthleteCard>) =>
+    riders(
+      Array.from({ length: 10 }, () => easyWeek),
+      athlete,
+    );
+  const hardOnlyFrom = (from: string, to: string): readonly AthleteRule[] => [
+    { kind: "dates-without-hard", from: null, to: dateAfter(from, -1) },
+    { kind: "dates-without-hard", from: dateAfter(to, 1), to: null },
+  ];
+  const SUNDAY_AND_MONDAY = hardOnlyFrom("1999-01-10", "1999-01-11");
+  const SUNDAY_TO_TUESDAY = hardOnlyFrom("1999-01-10", "1999-01-12");
+
+  it("hold one hard ride and not two when they are a Sunday and the Monday after it", () => {
+    const kindsWith = (rules: readonly AthleteRule[]) =>
+      resultOf("hard-session-types", easyWeeks({ rules }));
+    expect(kindsWith(SUNDAY_AND_MONDAY)).toBe("not-applicable");
+    expect(kindsWith(SUNDAY_TO_TUESDAY)).toBe("fail plan");
+  });
+
+  it("do not ask two weeks for a key session when only one of them can have it", () => {
+    const progressWith = (rules: readonly AthleteRule[]) =>
+      resultOf("key-sessions-progress", riders([[intervals(3, 12, 91)], easyWeek], { rules }));
+    expect(progressWith(SUNDAY_AND_MONDAY)).toBe("not-applicable");
+    expect(progressWith(SUNDAY_TO_TUESDAY)).toBe("fail 2");
+  });
+
+  const clubOn = (weekday: Weekday, onlyRideDay: Weekday): Partial<AthleteCard> => ({
+    rideDays: { kind: "chosen", weekdays: [onlyRideDay] },
+    rules: [{ kind: "group-ride", weekday, minutes: 120, effort: "hard" }],
+  });
+
+  it.each<[string, Weekday, Weekday]>([
+    ["Monday", 1, SUNDAY],
+    ["Sunday", SUNDAY, 1],
+  ])(
+    "are lost next to an own hard ride on %s, except at the edge of the plan",
+    (_day, own, free) => {
+      const { plan, athlete } = easyWeeks(clubOn(own, free));
+      const facts = planFactsOf(plan, athlete, PROVISIONAL_THRESHOLDS);
+      const places = facts.weeks.map(({ hardRidePlaces }) => hardRidePlaces);
+      expect(hardRidesThatFit(places, PROVISIONAL_THRESHOLDS)).toBe(1);
+    },
+  );
 });
