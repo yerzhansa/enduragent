@@ -5,6 +5,7 @@ import {
   fires,
   inSessions,
   inWeeks,
+  isEasyRide,
   isKeySession,
   isLongRide,
   lasting,
@@ -55,6 +56,13 @@ const FIRST_LONG_RIDE: Readonly<Record<number, number>> = {
 const WITHOUT_KEY_SESSIONS = inSessions(ALL_WEEKS, (session) =>
   isKeySession(session) ? riddenEasily(session) : session,
 );
+
+const moreEasyRiding = (keySessionsFrom: Readonly<Record<number, number>>): ScorecardPlan =>
+  inSessions(
+    Object.keys(keySessionsFrom).map(Number),
+    (session) => (isEasyRide(session) ? longer(session, 1.1) : session),
+    withSessionsOf(keySessionsFrom, isKeySession),
+  );
 
 const COPYING: readonly Fault[] = [
   {
@@ -125,12 +133,49 @@ const COPYING: readonly Fault[] = [
       {
         strength: "one block",
         broken: planned(withSessionsOf({ 5: 1, 6: 2, 7: 3 }, isKeySession)),
-        mustFire: fires("later-blocks-bring-new-work", 5),
+        mustFire: [
+          ...fires("later-blocks-bring-new-work", 5),
+          ...fires("weeks-not-copied", 5, 6, 7),
+        ],
       },
       {
         strength: "every block",
         broken: planned(withSessionsOf({ 5: 1, 6: 2, 7: 3, 9: 1, 10: 2 }, isKeySession)),
-        mustFire: [...fires("later-blocks-bring-new-work", 5, 9), ...fires("phases-differ", 9)],
+        mustFire: [
+          ...fires("later-blocks-bring-new-work", 5, 9),
+          ...fires("weeks-not-copied", 5, 6, 7, 9, 10),
+          ...fires("phases-differ", 9),
+        ],
+      },
+    ],
+  },
+  {
+    id: "old-key-sessions-more-easy-riding",
+    breaks:
+      "Later weeks repeat the key sessions of the first block, and only their easy rides grow.",
+    mayFire: ["load-rises", "long-ride-peak"],
+    cases: [
+      {
+        strength: "the first two weeks of the next block",
+        broken: planned(moreEasyRiding({ 5: 1, 6: 2 })),
+        mustFire: fires("weeks-not-copied", 5, 6),
+      },
+      {
+        strength: "every week of the next block",
+        broken: planned(moreEasyRiding({ 5: 1, 6: 2, 7: 3 })),
+        mustFire: [
+          ...fires("weeks-not-copied", 5, 6, 7),
+          ...fires("later-blocks-bring-new-work", 5),
+        ],
+      },
+      {
+        strength: "every later week",
+        broken: planned(moreEasyRiding({ 5: 1, 6: 2, 7: 3, 9: 1, 10: 2 })),
+        mustFire: [
+          ...fires("weeks-not-copied", 5, 6, 7, 9, 10),
+          ...fires("later-blocks-bring-new-work", 5, 9),
+          ...fires("phases-differ", 9),
+        ],
       },
     ],
   },

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { at, effort, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
-import { easy, intervals, long, resultOf, riders, runCheck } from "./run-check.js";
+import type { AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import { ftpTest } from "../faults/proving-plan.js";
+import {
+  at,
+  easyRide,
+  effort,
+  SATURDAY,
+  THURSDAY,
+  TUESDAY,
+  type WrittenRide,
+} from "../plans/written-plan.js";
+import { easy, groupRideRule, intervals, long, resultOf, riders, runCheck } from "./run-check.js";
 
 const SWEET_SPOT_AND_VO2MAX = [intervals(2, 15, 90), intervals(4, 3, 112, THURSDAY)];
 const REST = [easy(50), long(70)];
@@ -23,6 +33,64 @@ describe("a week that comes back in a later block", () => {
     const third = [intervals(3, 15, 90), intervals(6, 3, 112, THURSDAY), easy(60), long(120)];
     const plan = riders([first, second, third, REST, first, second, REST, first, second, REST]);
     expect(resultOf("weeks-not-copied", plan)).toBe("fail 5 6 8 9");
+  });
+});
+
+describe("key sessions that come back in a later block", () => {
+  const [sweetSpot, vo2max] = SWEET_SPOT_AND_VO2MAX;
+  const firstBlock = [[...SWEET_SPOT_AND_VO2MAX, easy(60), long(90)], REST];
+  const nextWeek = (...week: readonly WrittenRide[]) =>
+    resultOf("weeks-not-copied", riders([...firstBlock, week]));
+
+  it("are a repeat, whatever the easy riding does", () => {
+    expect(nextWeek(sweetSpot, vo2max, easy(66), long(99))).toBe("fail 3");
+    expect(nextWeek(sweetSpot, vo2max, easy(90), long(150))).toBe("fail 3");
+    expect(nextWeek(sweetSpot, vo2max, long(75))).toBe("fail 3");
+  });
+
+  it("are a repeat, also when one of them is left out or a test is added", () => {
+    expect(nextWeek(sweetSpot, easy(80), long(120))).toBe("fail 3");
+    expect(nextWeek(sweetSpot, ftpTest(THURSDAY), easy(80), long(120))).toBe("fail 3");
+  });
+
+  it("are no repeat when one of them is new", () => {
+    expect(nextWeek(sweetSpot, intervals(5, 3, 112, THURSDAY), easy(60), long(90))).toBe("pass");
+    expect(nextWeek(sweetSpot, intervals(2, 15, 90, THURSDAY), easy(60), long(90))).toBe("pass");
+  });
+
+  it("are no repeat when they come from two different weeks", () => {
+    const apart = [[sweetSpot, easy(60), long(90)], [vo2max, easy(60), long(110)], REST];
+    const plan = riders([...apart, [sweetSpot, vo2max, easy(60), long(100)]]);
+    expect(resultOf("weeks-not-copied", plan)).toBe("pass");
+  });
+
+  it("do not stop growing inside a block when only the easy riding grows", () => {
+    const plan = riders([
+      [sweetSpot, long(90)],
+      [sweetSpot, long(100)],
+    ]);
+    expect(resultOf("weeks-not-copied", plan)).toBe("pass");
+  });
+});
+
+describe("weeks of later blocks without a planned key session", () => {
+  const again = (week: readonly WrittenRide[], rules: readonly AthleteRule[] = []) => {
+    const more = week.map((ride) => (ride.name === "Long ride" ? long(120) : ride));
+    return resultOf("weeks-not-copied", riders([week, REST, more], { rules }));
+  };
+
+  it("are not compared when all of their rides are easy", () => {
+    expect(again([easy(80), long(110)])).toBe("not-applicable");
+  });
+
+  it("are not compared when the only hard ride is a fitness test", () => {
+    expect(again([ftpTest(TUESDAY), easy(60), long(100)])).toBe("not-applicable");
+  });
+
+  it("are not compared when the only hard ride is an own group ride", () => {
+    const club = { ...intervals(3, 12, 91, SATURDAY), role: "group-ride" } as const;
+    const rules = [groupRideRule(SATURDAY, 120, "hard")];
+    expect(again([easyRide(TUESDAY, 60), club, long(100)], rules)).toBe("not-applicable");
   });
 });
 
