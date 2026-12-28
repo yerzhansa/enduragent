@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildCreationDraft } from "../../../src/creation-draft-builder.js";
-import { athleteCardOf, planOf } from "../../../src/plan-scorecard/from-creation-draft.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
 import { scorePlan } from "../../../src/plan-scorecard/scorecard.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
+import { plansForNamedAthletes } from "../athletes/todays-plans.js";
 import { weeksIn } from "../check-outcome.js";
 import { PLAN_A } from "../plans/plan-a.js";
 import { PLAN_B } from "../plans/plan-b.js";
@@ -57,9 +56,12 @@ describe("the plans with the known fault", () => {
     expect(idsFailedIn({ plan: PLAN_C.plan, athlete })).toContain("taper-cut");
   });
 
-  it.each(NAMED_ATHLETES)("today's planner copies weeks for the $name", ({ input, known }) => {
-    const plan = planOf(buildCreationDraft(input));
-    const failed = idsFailedIn({ plan, athlete: { ...athleteCardOf(input), ...known } });
+  it("today's planner has a plan for every named athlete", () => {
+    expect(plansForNamedAthletes()).toHaveLength(NAMED_ATHLETES.length);
+  });
+
+  it.each(plansForNamedAthletes())("today's planner copies weeks for the %s", (_name, written) => {
+    const failed = idsFailedIn(written);
     expect(failed).toContain("weeks-not-copied");
     expect(failed).toContain("hard-session-types");
   });

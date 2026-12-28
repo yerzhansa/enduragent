@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildCreationDraft } from "../../../src/creation-draft-builder.js";
-import { athleteCardOf, planOf } from "../../../src/plan-scorecard/from-creation-draft.js";
 import { PLAN_CHECKS } from "../../../src/plan-scorecard/scorecard.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
-import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
-import { sampleAthletes } from "../athletes/random-athletes.js";
+import { plansForNamedAthletes, plansForRandomAthletes } from "../athletes/todays-plans.js";
 import { weeksIn } from "../check-outcome.js";
 import { PLAN_A } from "../plans/plan-a.js";
 import { PLAN_B } from "../plans/plan-b.js";
@@ -30,19 +27,12 @@ const WRITTEN: readonly (readonly [string, WrittenPlan])[] = [
   ["Plan B", PLAN_B],
   ["Plan C", PLAN_C],
   ["the 12-week example", TWELVE_WEEK_EXAMPLE],
-  ...NAMED_ATHLETES.map(({ name, input, known }) => {
-    const athlete = { ...athleteCardOf(input), ...known };
-    return [
-      `today's plan for the ${name}`,
-      { plan: planOf(buildCreationDraft(input)), athlete },
-    ] as const;
-  }),
+  ...plansForNamedAthletes().map(
+    ([name, written]) => [`today's plan for the ${name}`, written] as const,
+  ),
 ];
 
-const RANDOM: readonly WrittenPlan[] = sampleAthletes(SEED, ATHLETES).flatMap((input) => {
-  const draft = buildCreationDraft(input);
-  return draft.kind === "draft" ? [{ plan: planOf(draft), athlete: athleteCardOf(input) }] : [];
-});
+const RANDOM = plansForRandomAthletes(SEED, ATHLETES);
 
 describe.each(HARMLESS_EDITS)("nothing changes when you $name", ({ apply }) => {
   it.each(WRITTEN)("in %s", (_name, written) => {

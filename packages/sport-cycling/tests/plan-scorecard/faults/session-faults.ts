@@ -227,7 +227,7 @@ const evenedOut = (share: number): ScorecardPlan =>
     const loadOnDay = [0, 93, 0, 75, 0, 56, 116];
     const mean = loadOnDay.reduce((sum, load) => sum + load, 0) / 7;
     const wanted = loadOnDay.map((load) => load + (mean - load) * share);
-    const ridden = {
+    const ridden: PlanWeek = {
       ...week,
       sessions: week.sessions.map((session) => {
         const day = Number(session.id.slice(-1)) - 1;
@@ -236,7 +236,7 @@ const evenedOut = (share: number): ScorecardPlan =>
         return { ...session, steps: steps ?? null, minutes: session.minutes * factor };
       }),
     };
-    return ([MONDAY, WEDNESDAY, FRIDAY] as const).reduce(
+    return ([MONDAY, WEDNESDAY, FRIDAY] as const).reduce<PlanWeek>(
       (filled, day) => withRide(filled, easyRide(day, wanted[day - 1] / EASY_LOAD_A_MINUTE)),
       ridden,
     );
