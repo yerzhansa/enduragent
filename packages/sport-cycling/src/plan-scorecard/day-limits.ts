@@ -45,6 +45,13 @@ export function hardBlockedBy(athlete: AthleteCard, date: string): EvidenceSourc
   return null;
 }
 
+export function isDatedLimitOn(athlete: AthleteCard, date: string): boolean {
+  return athlete.rules.some(
+    (rule) =>
+      (rule.kind === "dates-blocked" || rule.kind === "dates-minutes") && covers(rule, date),
+  );
+}
+
 export function minutesLimitOn(athlete: AthleteCard, date: string): MinutesLimit | null {
   let limit: MinutesLimit | null = null;
   for (const rule of athlete.rules) {

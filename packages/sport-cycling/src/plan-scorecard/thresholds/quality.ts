@@ -13,6 +13,15 @@ const TRAINING_PLAN_GUIDE: Published = {
   supports: "value",
 };
 
+const CONSTANT_TRAINING: Published = {
+  kind: "published",
+  author: "Hickson and others",
+  year: 1981,
+  title: "Time course of the adaptive responses of aerobic power and heart rate to training",
+  url: "https://pubmed.ncbi.nlm.nih.gov/7219130/",
+  supports: "method",
+};
+
 const TAPER_REVIEW: Published = {
   kind: "published",
   author: "Bosquet and others",
@@ -167,6 +176,7 @@ const sessions = (value: number, source: ThresholdSource): Threshold => ({
 });
 
 export const QUALITY_THRESHOLDS = thresholdGroup({
+  copiesUpTo: weeks(0, CONSTANT_TRAINING),
   stepUpFrom: percent(5, STEP_UP),
   stepDownAbove: percent(10, STEP_DOWN),
   targetMovesAbove: percent(2, SAME_POWER),
@@ -175,6 +185,7 @@ export const QUALITY_THRESHOLDS = thresholdGroup({
   fewestHardTypes: { value: 2, unit: "types", source: HARD_TYPES, status: "provisional" },
   phaseMixShiftFrom: percent(25, PHASE_MIX),
   loadRampUpTo: percent(15, LOAD_RAMP),
+  loadGrowthInBlockFrom: percent(0, LOAD_RAMP),
   blockGrowthFrom: percent(3, BLOCK_GROWTH),
   blockGrowthUpTo: percent(10, BLOCK_GROWTH),
   atHoursLimitFrom: percent(95, HOURS_AT_THE_LIMIT),
@@ -198,6 +209,7 @@ export const QUALITY_THRESHOLDS = thresholdGroup({
   longRideStartUpTo: percent(110, LONGEST_RUN_AND_INJURY),
   longRideGrowthFrom: percent(10, LONG_RIDE_GROWTH),
   longRideGrowthUpTo: percent(15, LONG_RIDE_GROWTH),
+  longRideStepFrom: minutes(15, LONG_RIDE_GROWTH),
   longRideStepUpTo: minutes(30, LONG_RIDE_GROWTH),
   longRidePeakFrom: days(14, LONG_RIDE_PEAK),
   longRidePeakUpTo: days(21, LONG_RIDE_PEAK),

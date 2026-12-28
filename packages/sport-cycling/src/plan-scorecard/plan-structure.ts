@@ -1,10 +1,6 @@
 import type { AthleteCard } from "./athlete.js";
 import { eventDateIn } from "./day-limits.js";
-import {
-  hardSessionTypeOf,
-  type HardSessionType,
-  type WorkTargetType,
-} from "./hard-session-type.js";
+import { hardSessionTypeOf, isWorkType, type HardSessionType } from "./hard-session-type.js";
 import type { PlanSession, PlanWeek, ScorecardPlan } from "./plan.js";
 import { isAthletesOwn, minutesOf } from "./sessions.js";
 import type { Thresholds } from "./thresholds/index.js";
@@ -98,9 +94,6 @@ function withTaper(weeks: readonly MeasuredWeek[], eventDate: string | null): Me
       : week,
   );
 }
-
-const isWorkType = (type: HardSessionType): type is WorkTargetType =>
-  type !== "test" && type !== "not-stated";
 
 export function planStructureOf(
   plan: ScorecardPlan,
