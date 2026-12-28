@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { at, effort, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
-import { easy, intervals, long, resultOf, riders } from "./run-check.js";
+import { easy, intervals, long, resultOf, riders, runCheck } from "./run-check.js";
 
 const SWEET_SPOT_AND_VO2MAX = [intervals(2, 15, 90), intervals(4, 3, 112, THURSDAY)];
 const REST = [easy(50), long(70)];
@@ -23,6 +23,23 @@ describe("a week that comes back in a later block", () => {
     const third = [intervals(3, 15, 90), intervals(6, 3, 112, THURSDAY), easy(60), long(120)];
     const plan = riders([first, second, third, REST, first, second, REST, first, second, REST]);
     expect(resultOf("weeks-not-copied", plan)).toBe("fail 5 6 8 9");
+  });
+});
+
+describe("the number of weeks that copy the week before them", () => {
+  it("leaves out copies of an older week and of a week in an earlier block", () => {
+    const week = (minutes: number) => [intervals(3, 12, 90), easy(60), long(minutes)];
+    const copies = (...minutes: readonly number[]) =>
+      runCheck("weeks-not-copied", riders(minutes.map((each) => (each === 0 ? REST : week(each)))));
+    expect(copies(100, 100, 100)).toMatchObject({ measures: { copiesOfTheWeekBefore: 2 } });
+    expect(copies(100, 120, 100)).toMatchObject({
+      result: "fail",
+      measures: { copiesOfTheWeekBefore: 0 },
+    });
+    expect(copies(200, 0, 200)).toMatchObject({
+      result: "fail",
+      measures: { copiesOfTheWeekBefore: 0 },
+    });
   });
 });
 
