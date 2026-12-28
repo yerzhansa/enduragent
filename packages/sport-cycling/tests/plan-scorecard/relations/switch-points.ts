@@ -18,6 +18,7 @@ export interface SwitchPoint {
 }
 
 const LONGEST_EVENT_PLAN = 24;
+const BASE_PLAN = 12;
 const PLAN_WHERE_A_WEEK_IS_MUCH = 10;
 const EVENT_PLAN_WHERE_A_DAY_IS_MUCH = 4;
 const MINUTES_OF_A_SMALL_WEEK = 360;
@@ -81,6 +82,15 @@ const isALargePart = ({ input, from, to }: SweptStep) =>
   INPUT_SWEEPS[input].hasAmounts &&
   (to - from) / to >= PROVISIONAL_THRESHOLDS.relations.largestSmallStep.value;
 
+const keepsItsRides = (step: SweptStep) => ridesMovedAWeek(step) <= 1;
+const minutesAWeek = (plan: ScorecardPlan) =>
+  sessionsOf(plan).reduce((total, { session }) => total + session.minutes, 0) / plan.weeks.length;
+const keepsHalfItsHours = ({ before, after }: SweptStep) => {
+  const minutes = [minutesAWeek(before), minutesAWeek(after)];
+  return 2 * Math.min(...minutes) >= Math.max(...minutes);
+};
+const isForAnEvent = ({ pair }: SweptStep) => pair.before.card.goal.kind === "event";
+
 export const SWITCH_POINTS: readonly SwitchPoint[] = [
   {
     id: "the-step-is-a-large-part-of-the-answer",
@@ -88,7 +98,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     place: "Up from 1 and 1.5 hours, from 5, 10 and 15 minutes, and from 1, 2 and 3 ride days.",
     reason:
       "The step itself is a quarter of the new answer or more, so a plan that follows it changes as much.",
-    explains: isALargePart,
+    explains: (step) => isALargePart(step) && keepsItsRides(step),
   },
   {
     id: "event-too-far-away",
@@ -98,7 +108,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
       "The planner makes no event plan of more than 24 weeks. One day later the athlete gets a 12-week base plan without the event.",
     explains: (step) => {
       const { shorter, longer } = planLengths(step);
-      return longer === LONGEST_EVENT_PLAN && shorter < longer - 1;
+      return longer === LONGEST_EVENT_PLAN && shorter === BASE_PLAN;
     },
   },
   {
@@ -109,7 +119,9 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
       "One more week is a large part of a short plan, and its week kinds are dealt out again.",
     explains: (step) => {
       const { shorter, longer } = planLengths(step);
-      return longer === shorter + 1 && longer <= PLAN_WHERE_A_WEEK_IS_MUCH;
+      return (
+        keepsHalfItsHours(step) && longer === shorter + 1 && longer <= PLAN_WHERE_A_WEEK_IS_MUCH
+      );
     },
   },
   {
@@ -120,7 +132,12 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
       "Rides in the last six days before the event take at most 45 minutes. In a short plan each day decides whether a long ride keeps its full length.",
     explains: (step) => {
       const { shorter, longer } = planLengths(step);
-      return longer === shorter && longer <= EVENT_PLAN_WHERE_A_DAY_IS_MUCH;
+      return (
+        isForAnEvent(step) &&
+        keepsHalfItsHours(step) &&
+        longer === shorter &&
+        longer <= EVENT_PLAN_WHERE_A_DAY_IS_MUCH
+      );
     },
   },
   {
@@ -130,7 +147,10 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     reason:
       "The weeks move against the event and the calendar, so a long ride becomes a hard ride or an easier week moves. With so few rides, that one ride is a large part of its week.",
     explains: (step) =>
-      hasFewRideDays(step) && changes(step, ridesByWeek, longRides, hardRides, longestRide),
+      hasFewRideDays(step) &&
+      keepsHalfItsHours(step) &&
+      Math.abs(step.before.weeks.length - step.after.weeks.length) <= 1 &&
+      changes(step, ridesByWeek, longRides, hardRides, longestRide),
   },
   {
     id: "flexible-week-gets-one-more-ride",
@@ -138,7 +158,8 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     place: "6 to 6.5 hours and 8 to 8.5 hours, in flexible weeks.",
     reason:
       "A flexible week has 3 rides up to 6 hours, 4 rides up to 8 hours and 5 rides above that.",
-    explains: (step) => isFlexible(step) && (isStep(step, 6, 6.5) || isStep(step, 8, 8.5)),
+    explains: (step) =>
+      isFlexible(step) && keepsItsRides(step) && (isStep(step, 6, 6.5) || isStep(step, 8, 8.5)),
   },
   {
     id: "few-hours-hold-one-more-ride",
@@ -152,7 +173,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
       "Every planned ride needs 30 minutes and the long ride needs 60. When few hours are left, a longer week, long ride or group ride adds a ride, takes one away or turns one into a long ride.",
     explains: (step) =>
       step.pair.before.card.weeklyMinutesLimit <= MINUTES_OF_A_SMALL_WEEK &&
-      ridesMovedAWeek(step) <= 1 &&
+      keepsItsRides(step) &&
       changes(step, ridesByWeek, longRides),
   },
   {
@@ -162,7 +183,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     reason:
       "The planner fills every ride day up to five, and splits the same hours over one more ride.",
     explains: (step) =>
-      step.to <= MOST_RIDES_A_WEEK && ridesMovedAWeek(step) <= 1 && changes(step, ridesByWeek),
+      step.to <= MOST_RIDES_A_WEEK && keepsItsRides(step) && changes(step, ridesByWeek),
   },
   {
     id: "hard-ride-gets-its-hard-part",
@@ -170,7 +191,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     place: "A limit of 20 to 25 minutes.",
     reason:
       "A hard ride of less than 25 minutes has no hard part: it keeps its name, and its content is an endurance ride.",
-    explains: (step) => isStep(step, 20, 25) && changes(step, hardRides),
+    explains: (step) => isStep(step, 20, 25) && keepsItsRides(step) && changes(step, hardRides),
   },
   {
     id: "limit-leaves-only-short-rides",
@@ -178,14 +199,15 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     place: "Limits of up to 40 minutes.",
     reason:
       "Five minutes are a large part of such a ride, and in a hard ride all of them go into the hard part.",
-    explains: ({ to }) => to <= LIMIT_THAT_LEAVES_SHORT_RIDES,
+    explains: (step) => step.to <= LIMIT_THAT_LEAVES_SHORT_RIDES && keepsItsRides(step),
   },
   {
     id: "an-hour-holds-the-test-and-the-long-ride",
     inputs: LIMITS_THE_MINUTES,
     place: "A limit of 55 to 60 minutes.",
     reason: "The fitness test and the long ride both need 60 minutes.",
-    explains: (step) => isStep(step, 55, 60) && changes(step, longRides, fitnessTests),
+    explains: (step) =>
+      isStep(step, 55, 60) && keepsItsRides(step) && changes(step, longRides, fitnessTests),
   },
   {
     id: "one-weekday-decides-the-whole-flexible-week",
@@ -193,7 +215,8 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     place: "Any weekday with a minute limit or without hard rides, in flexible weeks.",
     reason:
       "The rides of a flexible week have no day, so the planner applies the strictest weekday to all of them. One short weekday makes every ride short, and one weekday without hard rides takes every hard ride away, while six other days are free.",
-    explains: (step) => isFlexible(step) && changes(step, longestRide, hardRides),
+    explains: (step) =>
+      isFlexible(step) && keepsItsRides(step) && changes(step, longestRide, hardRides),
   },
   {
     id: "weekday-takes-or-gives-a-ride",
@@ -201,8 +224,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     place: "A ride day that becomes blocked or free, and any day that gets a group ride.",
     reason:
       "A week has at most five rides, so one ride is a fifth of the week or more. The other rides share its time, and without it a second hard ride can lose its day.",
-    explains: (step) =>
-      ridesMovedAWeek(step) <= 1 && changes(step, ridesByWeek, longRides, hardRides),
+    explains: (step) => keepsItsRides(step) && changes(step, ridesByWeek, longRides, hardRides),
   },
   {
     id: "group-ride-takes-half-of-a-small-week",
@@ -221,7 +243,7 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     place: "A ride day that held one of the hard rides.",
     reason:
       "The planner picks another day only when it is not next to a long or hard ride. Otherwise the week has one hard ride less.",
-    explains: (step) => changes(step, hardRides),
+    explains: (step) => keepsItsRides(step) && changes(step, hardRides),
   },
   {
     id: "short-weekday-gives-its-time-to-the-other-rides",
@@ -229,7 +251,10 @@ export const SWITCH_POINTS: readonly SwitchPoint[] = [
     place: "A ride day that allows only 30 minutes.",
     reason:
       "One ride of the week becomes short and the others share its time. When the day held the long ride, that ride moves to another day. When it held a hard ride, the hard ride becomes short.",
-    explains: (step) => !isFlexible(step) && changes(step, shortRides, longRides, hardRideMinutes),
+    explains: (step) =>
+      !isFlexible(step) &&
+      keepsItsRides(step) &&
+      changes(step, shortRides, longRides, hardRideMinutes),
   },
 ];
 

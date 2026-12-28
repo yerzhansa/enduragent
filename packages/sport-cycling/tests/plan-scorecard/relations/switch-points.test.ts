@@ -52,7 +52,7 @@ describe("one small step in one answer", () => {
   it("makes an unnamed jump when the planner reacts too much to one more minute", () => {
     const nervous: Planner = (input) =>
       input.limits.rules.some((rule) => rule.kind === "fixed-ride" && rule.minutes > 120)
-        ? writtenPlan("One ride", [{ rides: [easyRide(TUESDAY, 30)] }])
+        ? ONE_RIDE
         : todaysPlanner(input);
     const input = "limits.rules[fixed-ride].minutes";
     const found = jumpsIn(stepsOf(input, INPUT_SWEEPS[input], nervous)).filter(
@@ -60,6 +60,26 @@ describe("one small step in one answer", () => {
     );
     expect(found).toHaveLength(Object.keys(SWEPT_ATHLETES).length);
     expect(found.map(({ step }) => switchPointFor(step))).toEqual(found.map(() => null));
+  });
+});
+
+const ONE_RIDE = writtenPlan("One ride", [{ rides: [easyRide(TUESDAY, 5)] }]);
+
+const lostInTheStep = (step: SweptStep): SweptStep => ({
+  ...step,
+  after: ONE_RIDE,
+  pair: { ...step.pair, after: { ...step.pair.after, plan: ONE_RIDE } },
+});
+
+describe("a step that loses almost the whole plan", () => {
+  it.each(Object.keys(INPUT_SWEEPS))("has no name for %s", (input) => {
+    const lost = steps.filter((step) => step.input === input).map(lostInTheStep);
+    const stepsWith = (kind: "chosen" | "flexible") =>
+      lost.filter(({ pair }) => pair.before.card.rideDays.kind === kind).length;
+    expect(stepsWith("chosen")).toBeGreaterThan(0);
+    expect(stepsWith("flexible") > 0).toBe(input !== "week[fixed].usableWeekdays");
+    expect(jumpsIn(lost)).toHaveLength(lost.length);
+    expect(lost.flatMap((step) => switchPointFor(step)?.id ?? [])).toEqual([]);
   });
 });
 
