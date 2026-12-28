@@ -25,11 +25,15 @@ export function sessionPlace(week: PlanWeek, session: PlanSession): PlanPlace {
   return { week: week.number, session: { id, name, date } };
 }
 
-export function notApplicable(reason: string): CheckResult {
+export function notApplicable(
+  reason: string,
+): Extract<CheckResult, { readonly result: "not-applicable" }> {
   return { result: "not-applicable", reason };
 }
 
-export function notMeasurable(missing: string): CheckResult {
+export function notMeasurable(
+  missing: string,
+): Extract<CheckResult, { readonly result: "not-measurable" }> {
   return { result: "not-measurable", missing };
 }
 
@@ -77,8 +81,12 @@ function placeText({ week, session }: PlanPlace): string {
   return `Week ${week}, ${session.name} ${session.date === null ? "on any day" : `on ${session.date}`}`;
 }
 
+export function measureText(measured: number, expected: ExpectedRange, unit: MeasureUnit): string {
+  return `measured ${plural(measured, unit)}, expected ${rangeText(expected, unit)}`;
+}
+
 export function violationText(violation: Violation): string {
   const { place, problem, measured, expected, unit, source } = violation;
-  const found = `measured ${plural(measured, unit)}, expected ${rangeText(expected, unit)}`;
+  const found = measureText(measured, expected, unit);
   return `${placeText(place)}: ${problem}; ${found} (${sourceText(source)}).`;
 }
