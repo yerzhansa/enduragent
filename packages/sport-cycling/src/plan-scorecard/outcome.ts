@@ -1,0 +1,89 @@
+import type { PlanSession, PlanWeek } from "./plan.js";
+import type {
+  CheckResult,
+  EvidenceSource,
+  ExpectedRange,
+  MeasureUnit,
+  PlanPlace,
+  Violation,
+} from "./result.js";
+
+const TESTS = "packages/sport-cycling/tests";
+
+export function appPromise(testFile: string): EvidenceSource {
+  return { kind: "app-promise", statedIn: `${TESTS}/${testFile}` };
+}
+
+export const WHOLE_PLAN: PlanPlace = { week: null };
+
+export function weekPlace(week: PlanWeek): PlanPlace {
+  return { week: week.number };
+}
+
+export function sessionPlace(week: PlanWeek, session: PlanSession): PlanPlace {
+  const { id, name, date } = session;
+  return { week: week.number, session: { id, name, date } };
+}
+
+export function notApplicable(reason: string): CheckResult {
+  return { result: "not-applicable", reason };
+}
+
+export function notMeasurable(missing: string): CheckResult {
+  return { result: "not-measurable", missing };
+}
+
+export function judged(
+  violations: readonly Violation[],
+  compared: number,
+  missing: string | null = null,
+): CheckResult {
+  const [first, ...rest] = violations;
+  const measures = { compared };
+  if (first !== undefined) return { result: "fail", measures, violations: [first, ...rest] };
+  return missing === null ? { result: "pass", measures } : notMeasurable(missing);
+}
+
+function plural(value: number, unit: MeasureUnit): string {
+  if (unit === "percent") return `${value}%`;
+  if (unit === "load") return `load ${value}`;
+  if (unit === "ratio") return `${value}`;
+  return `${value} ${value === 1 ? unit.slice(0, -1) : unit}`;
+}
+
+function rangeText({ atLeast, atMost, below }: ExpectedRange, unit: MeasureUnit): string {
+  if (atLeast !== undefined && atLeast === atMost) return `exactly ${plural(atLeast, unit)}`;
+  return [
+    ...(atLeast === undefined ? [] : [`at least ${plural(atLeast, unit)}`]),
+    ...(atMost === undefined ? [] : [`at most ${plural(atMost, unit)}`]),
+    ...(below === undefined ? [] : [`less than ${plural(below, unit)}`]),
+  ].join(" and ");
+}
+
+export function sourceText(source: EvidenceSource): string {
+  switch (source.kind) {
+    case "published":
+      return `${source.author} ${source.year}, ${source.url}`;
+    case "app-promise":
+      return `the app's promise in ${source.statedIn}`;
+    case "researcher-draft":
+      return `a researcher's draft: ${source.reason}`;
+    case "athlete-answer":
+      return `the athlete's answer "${source.answer}"`;
+  }
+}
+
+function placeText({ week, session }: PlanPlace): string {
+  if (week === null) return "The whole plan";
+  if (session === undefined) return `Week ${week}`;
+  return `Week ${week}, ${session.name} ${session.date === null ? "on any day" : `on ${session.date}`}`;
+}
+
+export function measuredText({ measured, expected, unit }: Violation): string {
+  return `measured ${plural(measured, unit)}, expected ${rangeText(expected, unit)}`;
+}
+
+export function violationText(violation: Violation): string {
+  const { place, problem, source } = violation;
+  return `${placeText(place)}: ${problem}; ${measuredText(violation)} (${sourceText(source)}).`;
+}
