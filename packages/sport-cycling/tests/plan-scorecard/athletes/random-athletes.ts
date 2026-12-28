@@ -1,7 +1,12 @@
 import * as fc from "fast-check";
 import type { CreationBuildInput, CreationFocus } from "../../../src/creation-build-input.js";
 import type { CreationLimitRule } from "../../../src/creation-limits.js";
-import { civilDate, dateAfter, dayNumber } from "../../../src/plan-scorecard/civil-date.js";
+import {
+  civilDate,
+  dateAfter,
+  dayNumber,
+  daysFrom,
+} from "../../../src/plan-scorecard/civil-date.js";
 
 export interface AthleteMix {
   readonly mode: "fixed" | "flexible" | "either";
@@ -17,6 +22,7 @@ type Overrides = CreationBuildInput["overrides"];
 const FIRST_TODAY = dayNumber("1996-01-01");
 const LAST_TODAY = dayNumber("2004-12-31");
 const LONGEST_HORIZON_DAYS = 215;
+const LATEST_START_DAYS = 28;
 const FOCUSES: readonly CreationFocus[] = ["raise-ftp", "endurance", "climbing", "general"];
 const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -176,10 +182,14 @@ const ftpChoice = fc.oneof(
   }),
 );
 
-function overridesFrom(today: string): fc.Arbitrary<Overrides> {
+function overridesFrom(today: string, goal: Goal): fc.Arbitrary<Overrides> {
+  const latestStart =
+    goal.kind === "event"
+      ? Math.min(LATEST_START_DAYS, daysFrom(today, goal.date))
+      : LATEST_START_DAYS;
   return fc.record(
     {
-      start: fc.integer({ min: -10, max: 28 }).map((days) => dateAfter(today, days)),
+      start: fc.integer({ min: 0, max: latestStart }).map((days) => dateAfter(today, days)),
       ftp: ftpChoice,
       maxHardSessionsPerWeek: fc.constantFrom(1 as const, 2 as const, 3 as const),
     },
@@ -187,20 +197,25 @@ function overridesFrom(today: string): fc.Arbitrary<Overrides> {
   );
 }
 
-export function randomAthletes(mix: AthleteMix = EVERY_KIND): fc.Arbitrary<CreationBuildInput> {
-  return fc.integer({ min: FIRST_TODAY, max: LAST_TODAY }).chain((day) => {
-    const today = civilDate(day);
-    return fc.record({
-      goal: goalFrom(today),
+function athletesOn(today: string, mix: AthleteMix): fc.Arbitrary<CreationBuildInput> {
+  return goalFrom(today).chain((goal) =>
+    fc.record({
+      goal: fc.constant(goal),
       week: weekOf(mix.mode),
       limits: rulesFrom(today, mix.rules).map((rules) => ({ rules })),
-      overrides: overridesFrom(today),
+      overrides: overridesFrom(today, goal),
       today: fc.constant(today),
       ftp: fc.option(watts, { nil: null }),
       firstDay: fc.constantFrom(1, 6, 7),
       fingerprintSource: fc.constant(null),
-    });
-  });
+    }),
+  );
+}
+
+export function randomAthletes(mix: AthleteMix = EVERY_KIND): fc.Arbitrary<CreationBuildInput> {
+  return fc
+    .integer({ min: FIRST_TODAY, max: LAST_TODAY })
+    .chain((day) => athletesOn(civilDate(day), mix));
 }
 
 export function sampleAthletes(

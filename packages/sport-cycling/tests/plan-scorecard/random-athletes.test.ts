@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import {
-  PlanCreationLimitRuleSchema,
+  PlanCreationInputGoalSchema,
+  PlanCreationLimitsSchema,
+  PlanCreationOverridesSchema,
   PlanCreationWeekSchema,
 } from "../../../coach-contract/src/plan-creation-input.js";
 import type { CreationBuildInput } from "../../src/creation-build-input.js";
@@ -14,7 +16,7 @@ import { NAMED_ATHLETES } from "./athletes/named-athletes.js";
 import { PROMISE_FINDINGS } from "./athletes/promise-findings.js";
 import { sampleAthletes } from "./athletes/random-athletes.js";
 import { saveAthletes, savedAthletes } from "./athletes/saved-athletes.js";
-import { sealedRun, seedFrom } from "./athletes/sealed-run.js";
+import { everyPromiseKept, sealedRun, seedFrom } from "./athletes/sealed-run.js";
 
 const MERGE_SEED = 20261228;
 const MERGE_ATHLETES = 2000;
@@ -29,12 +31,24 @@ function unexplained(input: CreationBuildInput) {
 }
 
 describe("the random athletes", () => {
-  it("are answers the app accepts", () => {
-    for (const { week, limits } of athletes) {
-      const source = { kind: "athlete" };
-      expect(PlanCreationWeekSchema.safeParse({ ...week, source }).error).toBeUndefined();
-      for (const rule of limits.rules)
-        expect(PlanCreationLimitRuleSchema.safeParse(rule).error).toBeUndefined();
+  it.each<[string, readonly CreationBuildInput[]]>([
+    ["random athletes", athletes],
+    ["named athletes", NAMED_ATHLETES.map(({ input }) => input)],
+    ["examples of findings", PROMISE_FINDINGS.map(({ example }) => example)],
+    ["saved athletes", savedAthletes().map(({ saved }) => saved.input)],
+  ])("give only answers the app accepts: %s", (_name, inputs) => {
+    expect(inputs.length).toBeGreaterThan(0);
+    for (const { goal, week, limits, overrides, today } of inputs) {
+      const typedGoal =
+        goal.kind === "event" ? { kind: "event-manual", name: goal.name, date: goal.date } : goal;
+      const typedWeek = { ...week, source: { kind: "athlete" } };
+      expect(PlanCreationInputGoalSchema.safeParse(typedGoal).error).toBeUndefined();
+      expect(PlanCreationWeekSchema.safeParse(typedWeek).error).toBeUndefined();
+      expect(PlanCreationLimitsSchema.safeParse(limits).error).toBeUndefined();
+      expect(PlanCreationOverridesSchema.safeParse(overrides).error).toBeUndefined();
+      const { start = today } = overrides;
+      const latest = goal.kind === "event" ? goal.date : start;
+      expect(today <= start && start <= latest, `a start on ${start}, made on ${today}`).toBe(true);
     }
   });
 
@@ -84,7 +98,7 @@ describe("today's planner against the promises", () => {
 
   it("breaks no promise beyond the known findings", () => {
     expect(summary.unexplained.map(({ text }) => text)).toEqual([]);
-    expect(summary.withoutPlan).toBeLessThan(MERGE_ATHLETES * 0.05);
+    expect(summary.withoutPlan).toBeLessThan(MERGE_ATHLETES * 0.01);
   });
 
   it.each(PROMISE_CHECKS.map(({ id }) => id))("really checks %s on many athletes", (id) => {
@@ -92,10 +106,9 @@ describe("today's planner against the promises", () => {
   });
 
   it.each(PROMISE_FINDINGS.map((finding) => [finding.id, finding] as const))(
-    "%s stays rare",
-    (id, { atMostPlansInAHundred }) => {
-      const plans = summary.plansPerFinding.get(id) ?? 0;
-      expect((100 * plans) / MERGE_ATHLETES).toBeLessThanOrEqual(atMostPlansInAHundred);
+    "%s touches no more plans than when it was found",
+    (id, { atMostPlans }) => {
+      expect(summary.plansPerFinding.get(id) ?? 0).toBeLessThanOrEqual(atMostPlans);
     },
   );
 
@@ -146,7 +159,7 @@ describe("the sealed athletes", () => {
         console.info(run.note);
         context.skip(run.note);
       }
-      expect(run).toMatchObject({ kind: "done", brokenPromisesByCheck: {} });
+      expect(everyPromiseKept(run), JSON.stringify(run)).toBe(true);
     },
     TIME_LIMIT_MS,
   );
@@ -180,5 +193,14 @@ describe("the sealed athletes", () => {
       throw new Error(`failed on seed ${secret}`);
     });
     expect(crash).toEqual({ kind: "crashed" });
+    expect([run, crash].map(everyPromiseKept)).toEqual([false, false]);
+  });
+
+  it("pass only when they were really checked and broke nothing", () => {
+    const checked = sealedRun("first made-up seed", 50);
+    expect(checked).toEqual({ kind: "done", athletes: 50, brokenPromisesByCheck: {} });
+    expect(everyPromiseKept(checked)).toBe(true);
+    expect(everyPromiseKept(sealedRun(undefined))).toBe(false);
+    expect(everyPromiseKept(sealedRun("first made-up seed", 0))).toBe(false);
   });
 });

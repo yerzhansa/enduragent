@@ -22,7 +22,7 @@ export interface PromiseFinding {
   readonly id: string;
   readonly checkId: string;
   readonly reason: string;
-  readonly atMostPlansInAHundred: number;
+  readonly atMostPlans: number;
   readonly explains: (violation: Violation, failed: FailedPlan) => boolean;
   readonly example: CreationBuildInput;
 }
@@ -107,7 +107,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "The planner caps a hard ride at 90 minutes and leaves the rest of the week's hours unused. The easier week has no hard ride, so its rides fill all of its hours and it can end up longer.",
-    atMostPlansInAHundred: 6,
+    atMostPlans: 40,
     explains: ({ place }, failed) =>
       hasACappedHardSlot(weekAt(failed, place.week - 1)) &&
       weekAt(failed, place.week)?.sessions.some(isHard) === false,
@@ -127,7 +127,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "With one ride a week the planner gives a long ride half of the week's hours. In the easier week half is under 60 minutes, so it plans an endurance ride instead, which has no such limit.",
-    atMostPlansInAHundred: 2,
+    atMostPlans: 11,
     explains: ({ place }, failed) =>
       [place.week - 1, place.week].every(
         (number) => weekAt(failed, number)?.sessions.filter(isTraining).length === 1,
@@ -144,15 +144,13 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     }),
   },
   {
-    id: "easier-week-after-a-week-with-only-the-fitness-test",
+    id: "easier-week-after-the-fitness-test",
     checkId: "easier-weeks-lighter",
     reason:
-      "The 60-minute fitness test takes the place of the only ride of a week, so that week is shorter than the easier week after it.",
-    atMostPlansInAHundred: 1,
-    explains: ({ place }, failed) => {
-      const before = weekAt(failed, place.week - 1)?.sessions ?? [];
-      return before.length === 1 && before[0].role === "fitness-test";
-    },
+      "The 60-minute fitness test takes the place of a longer ride, so that week can be shorter than the easier week after it.",
+    atMostPlans: 1,
+    explains: ({ place }, failed) =>
+      weekAt(failed, place.week - 1)?.sessions.some(({ role }) => role === "fitness-test") === true,
     example: input({
       goal: { kind: "focus", focus: "climbing", weeks: 18 },
       week: {
@@ -168,11 +166,30 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     }),
   },
   {
+    id: "easier-week-after-a-week-with-no-rides",
+    checkId: "easier-weeks-lighter",
+    reason:
+      "The athlete's limits leave the week before without any ride. The planner still calls the next week easier, although it cannot be lighter than an empty week.",
+    atMostPlans: 60,
+    explains: ({ place }, failed) => weekAt(failed, place.week - 1)?.sessions.length === 0,
+    example: input({
+      goal: { kind: "focus", focus: "general", weeks: 8 },
+      week: {
+        mode: "fixed",
+        weeklyHoursLimit: 6,
+        longestWorkoutHours: 2,
+        usableWeekdays: [2, 4, 6],
+        baseline: "regular",
+      },
+      limits: { rules: [{ kind: "time-off", start: "1999-01-18", end: "1999-01-24" }] },
+    }),
+  },
+  {
     id: "easier-week-next-to-a-limited-week",
     checkId: "easier-weeks-lighter",
     reason:
       "The planner sizes each week from its share of the weekly hours and never compares two weeks. Days off, minute limits and group rides shorten the week before, and the easier week stays as long.",
-    atMostPlansInAHundred: 16,
+    atMostPlans: 134,
     explains: ({ place }, failed) =>
       [place.week - 1, place.week].some((number) =>
         hasALimitedDay(weekAt(failed, number), failed.athlete),
@@ -194,7 +211,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "hard-day-spacing",
     reason:
       "The athlete confirmed hard group rides on two days in a row. The planner keeps both and says nothing.",
-    atMostPlansInAHundred: 1,
+    atMostPlans: 3,
     explains: (violation, failed) => {
       const earlier = hardSessionBefore(violation, failed);
       const later = sessionNamed(violation.place, failed);
@@ -222,7 +239,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "hard-day-spacing",
     reason:
       "The planner looks back at the hard days of the week before, never ahead. When time off removes one group ride, the hard ride that replaces it can land on the last day of the week, next to the group ride that opens the next week.",
-    atMostPlansInAHundred: 1,
+    atMostPlans: 0,
     explains: (violation, failed) => {
       const earlier = hardSessionBefore(violation, failed);
       const later = sessionNamed(violation.place, failed);
@@ -257,7 +274,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "rides-per-calendar-week",
     reason:
       "When plan weeks do not start on a Monday, the planner fills the end of one week without looking at the group ride and event that open the next, so Monday to Sunday can hold six rides.",
-    atMostPlansInAHundred: 1,
+    atMostPlans: 0,
     explains: (violation, failed) =>
       violation.measured - fixedRidesOpeningTheNextWeek(violation, failed) <=
       (violation.expected.atMost ?? 0),
@@ -285,7 +302,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "hard-sessions-per-week",
     reason:
       "The athlete confirmed more hard group rides than their own limit on hard sessions. The planner keeps them all and says nothing.",
-    atMostPlansInAHundred: 1,
+    atMostPlans: 7,
     explains: ({ place }, failed) =>
       (weekAt(failed, place.week)?.sessions.filter(isHardGroupRide).length ?? 0) >
       (failed.athlete.maxHardSessionsPerWeek ?? Number.POSITIVE_INFINITY),
@@ -312,7 +329,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "hard-sessions-per-week",
     reason:
       "The planner adds the fitness test to a week that already holds a hard group ride and does not count the test as a hard session.",
-    atMostPlansInAHundred: 2,
+    atMostPlans: 1,
     explains: ({ place }, failed) => {
       const hard = weekAt(failed, place.week)?.sessions.filter(isHard) ?? [];
       return (

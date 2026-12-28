@@ -6,15 +6,13 @@ export const easierWeeksLighter: PlanCheck = {
   id: "easier-weeks-lighter",
   tier: "promise",
   safety: true,
-  statement:
-    "A week the plan calls easier holds fewer minutes than the week before it, unless that week has no rides.",
+  statement: "A week the plan calls easier holds fewer minutes than the week before it.",
   run: ({ weeks }) => {
     const pairs = weeks
       .slice(1)
       .map((week, index) => ({ week, before: weeks[index] }))
-      .filter(({ week, before }) => week.claimedEasier === true && minutesInWeek(before) > 0);
-    if (pairs.length === 0)
-      return notApplicable("The plan calls no week easier that follows a week with rides.");
+      .filter(({ week }) => week.claimedEasier === true);
+    if (pairs.length === 0) return notApplicable("The plan calls no later week easier.");
     const violations = pairs.flatMap(({ week, before }): Violation[] => {
       const measured = minutesInWeek(week);
       const below = minutesInWeek(before);

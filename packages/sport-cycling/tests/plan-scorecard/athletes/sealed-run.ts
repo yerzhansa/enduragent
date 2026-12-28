@@ -39,3 +39,11 @@ export function sealedRun(
     return { kind: "crashed" };
   }
 }
+
+export function everyPromiseKept(run: SealedRun): boolean {
+  return (
+    run.kind === "done" &&
+    run.athletes > 0 &&
+    Object.values(run.brokenPromisesByCheck).every((count) => count === 0)
+  );
+}
