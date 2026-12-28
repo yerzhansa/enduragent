@@ -3547,7 +3547,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Chiudi",
-    "detail": "Arriva agli autori di {{product}}, non al tuo coach.",
     "failed": "Impossibile inviare quella nota. Resta nel riquadro: riprova.",
     "label": "La tua nota",
     "placeholder": "Cosa è andato storto, o cosa ti aiuterebbe?",

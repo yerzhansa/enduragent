@@ -3547,7 +3547,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Sluiten",
-    "detail": "Gaat naar de makers van {{product}}, niet naar je coach.",
     "failed": "Dat bericht kon niet worden verzonden. Het blijft in het vak — probeer het opnieuw.",
     "label": "Je notitie",
     "placeholder": "Wat ging er mis, of wat zou helpen?",

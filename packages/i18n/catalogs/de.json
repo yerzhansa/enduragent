@@ -3547,7 +3547,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Schließen",
-    "detail": "Geht an die Macher von {{product}}, nicht an deinen Coach.",
     "failed": "Die Notiz konnte nicht gesendet werden. Sie bleibt im Feld — versuch es noch einmal.",
     "label": "Deine Notiz",
     "placeholder": "Was lief schief, oder was würde helfen?",

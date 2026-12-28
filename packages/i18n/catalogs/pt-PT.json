@@ -3547,7 +3547,6 @@
   "feedback": {
     "button": "Comentários",
     "close": "Fechar",
-    "detail": "Vai para os criadores do {{product}}, não para o teu treinador.",
     "failed": "Não foi possível enviar essa nota. Continua na caixa — tenta novamente.",
     "label": "A tua nota",
     "placeholder": "O que correu mal, ou o que ajudaria?",

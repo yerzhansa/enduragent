@@ -3547,7 +3547,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Luk",
-    "detail": "Går til dem, der laver {{product}}, ikke til din træner.",
     "failed": "Noten kunne ikke sendes. Den bliver i feltet — prøv igen.",
     "label": "Din note",
     "placeholder": "Hvad gik galt, eller hvad ville hjælpe?",

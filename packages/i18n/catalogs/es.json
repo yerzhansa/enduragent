@@ -3547,7 +3547,6 @@
   "feedback": {
     "button": "Comentarios",
     "close": "Cerrar",
-    "detail": "Llega a los creadores de {{product}}, no a tu entrenador.",
     "failed": "No se pudo enviar esa nota. Sigue en el recuadro; inténtalo de nuevo.",
     "label": "Tu nota",
     "placeholder": "¿Qué salió mal o qué te ayudaría?",

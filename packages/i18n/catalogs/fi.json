@@ -3547,7 +3547,6 @@
   "feedback": {
     "button": "Palaute",
     "close": "Sulje",
-    "detail": "Menee {{product}}-sovelluksen tekijöille, ei valmentajallesi.",
     "failed": "Viestiä ei voitu lähettää. Se on yhä kentässä — yritä uudelleen.",
     "label": "Muistiinpanosi",
     "placeholder": "Mikä meni pieleen, tai mikä auttaisi?",

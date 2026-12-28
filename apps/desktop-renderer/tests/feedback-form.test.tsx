@@ -200,6 +200,16 @@ describe("the Feedback form and usage data", () => {
   });
 });
 
+it("shows only the title, the note box and the buttons, and still names the box for screen readers", async () => {
+  render(<Sidebar />);
+  const form = await openForm();
+
+  expect(form).not.toHaveTextContent("Goes to the Enduragent authors");
+  expect(form.querySelector("label")).toBeNull();
+  expect(note(form)).toHaveAccessibleName("Your note");
+  expect(note(form)).toHaveAttribute("placeholder", "What went wrong, or what would help?");
+});
+
 it("the guide describes the Feedback form for desktop", async () => {
   const guide = await readFile(resolve(import.meta.dirname, "../../../guides/privacy.md"), "utf8");
   const section = guide.split("### Feedback\n\n")[1]?.split("\n\n")[0]?.replaceAll("\n", " ");

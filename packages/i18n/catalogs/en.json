@@ -1682,7 +1682,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Close",
-    "detail": "Goes to the {{product}} authors, not to your coach.",
     "failed": "Couldn't send that note. It's still in the box — try again.",
     "label": "Your note",
     "placeholder": "What went wrong, or what would help?",

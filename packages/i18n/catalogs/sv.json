@@ -3547,7 +3547,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Stäng",
-    "detail": "Går till dem som gör {{product}}, inte till din tränare.",
     "failed": "Anteckningen kunde inte skickas. Den ligger kvar i fältet — försök igen.",
     "label": "Din anteckning",
     "placeholder": "Vad gick fel, eller vad skulle hjälpa?",

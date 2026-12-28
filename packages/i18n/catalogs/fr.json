@@ -3547,7 +3547,6 @@
   "feedback": {
     "button": "Avis",
     "close": "Fermer",
-    "detail": "Va aux créateurs de {{product}}, pas à ton coach.",
     "failed": "Impossible d’envoyer cette note. Elle reste dans le champ — réessaie.",
     "label": "Ta note",
     "placeholder": "Qu’est-ce qui n’a pas marché, ou qu’est-ce qui t’aiderait ?",

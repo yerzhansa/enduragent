@@ -3547,7 +3547,6 @@
   "feedback": {
     "button": "Tilbakemelding",
     "close": "Lukk",
-    "detail": "Går til dem som lager {{product}}, ikke til treneren din.",
     "failed": "Notatet kunne ikke sendes. Det ligger fortsatt i feltet — prøv igjen.",
     "label": "Notatet ditt",
     "placeholder": "Hva gikk galt, eller hva ville hjulpet?",

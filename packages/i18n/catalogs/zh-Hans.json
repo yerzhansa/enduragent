@@ -3451,7 +3451,6 @@
   "feedback": {
     "button": "反馈",
     "close": "关闭",
-    "detail": "发送给 {{product}} 的开发者，而不是你的教练。",
     "failed": "未能发送该备注。内容仍在输入框中，请再试一次。",
     "label": "备注",
     "placeholder": "哪里出了问题，或者什么会有帮助？",

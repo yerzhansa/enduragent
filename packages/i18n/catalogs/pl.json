@@ -3739,7 +3739,6 @@
   "feedback": {
     "button": "Opinia",
     "close": "Zamknij",
-    "detail": "Trafia do twórców {{product}}, nie do twojego trenera.",
     "failed": "Nie udało się wysłać tej notatki. Zostaje w polu — spróbuj ponownie.",
     "label": "Twoja notatka",
     "placeholder": "Co poszło nie tak albo co by pomogło?",

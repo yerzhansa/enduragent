@@ -1479,7 +1479,6 @@ export type CatalogKey =
   | "desktop.tray.telegram.transferRequired"
   | "feedback.button"
   | "feedback.close"
-  | "feedback.detail"
   | "feedback.failed"
   | "feedback.label"
   | "feedback.placeholder"
