@@ -105,6 +105,12 @@ Closing the main window hides it while Enduragent keeps running in the tray; qui
 from the tray menu. Uninstalling removes the app's settings and keys; your athlete data in
 `%USERPROFILE%\.enduragent` stays until you delete that folder.
 
+### Terminal app and always-on Telegram bot
+
+The terminal app and the self-hosted Telegram bot that answers around the clock are the
+[`cycling-coach`](https://www.npmjs.com/package/cycling-coach) npm package. It has its own
+repository and its own releases.
+
 ## Bring your own model
 
 Enduragent does not resell tokens. You point it at an account you already have and your provider
