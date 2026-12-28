@@ -9,6 +9,7 @@ import {
   hoursTo,
   longestRideTo,
   oneMoreWeek,
+  withWeek,
   type Edit,
   type Input,
 } from "../relations/input-edits.js";
@@ -80,6 +81,18 @@ function veryDifferentPairs(people: readonly NamedInput[]): InputPair[] {
   return pairs;
 }
 
+function withGoalAndRidingOf(one: NamedInput, other: NamedInput): InputPair {
+  const { goal, week } = other.input;
+  return {
+    one,
+    other: {
+      name: `${one.name} with the goal and riding of ${other.name}`,
+      input: withWeek({ ...one.input, goal }, { baseline: week.baseline }),
+    },
+    inputs: ["goal", "usual riding"],
+  };
+}
+
 function almostTheSamePairs(people: readonly NamedInput[]): InputPair[] {
   return people.flatMap(({ name, input }, index) => {
     const [step, edit] = SMALLEST_STEPS[index % SMALLEST_STEPS.length];
@@ -98,6 +111,7 @@ function almostTheSamePairs(people: readonly NamedInput[]): InputPair[] {
 
 export interface InputPopulation {
   readonly veryDifferent: readonly InputPair[];
+  readonly sameHours: readonly InputPair[];
   readonly almostTheSame: readonly InputPair[];
 }
 
@@ -107,8 +121,10 @@ export function samplePopulation(seed: number, count: number): InputPopulation {
     name: `Athlete ${index + 1}`,
     input: withoutLimits(input, 12, first.today),
   }));
+  const veryDifferent = veryDifferentPairs(people);
   return {
-    veryDifferent: veryDifferentPairs(people),
+    veryDifferent,
+    sameHours: veryDifferent.map(({ one, other }) => withGoalAndRidingOf(one, other)),
     almostTheSame: almostTheSamePairs(people),
   };
 }
@@ -131,6 +147,7 @@ export function plannedPopulation(population: InputPopulation, planner: Planner)
     });
   return {
     veryDifferent: planned(population.veryDifferent),
+    sameHours: planned(population.sameHours),
     almostTheSame: planned(population.almostTheSame),
   };
 }

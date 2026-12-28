@@ -9,10 +9,11 @@ import {
   populationViolationText,
   type ComparedAthletes,
   type Population,
+  type PopulationRule,
 } from "../../../src/plan-scorecard/population/population-rule.js";
 import {
+  plansFollowGoalAndRiding,
   plansFollowTheAthlete,
-  varietyRatio,
 } from "../../../src/plan-scorecard/population/variety.js";
 import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
@@ -24,6 +25,7 @@ import {
   withoutDates,
 } from "../plans/sound-plan.js";
 import { SUNDAY, TUESDAY, writtenPlan } from "../plans/written-plan.js";
+import { withWeek, type Input } from "../relations/input-edits.js";
 import { todaysPlanner, type Planner } from "../relations/pair-run.js";
 import { plannedPopulation, samplePopulation, type InputPopulation } from "./athlete-pairs.js";
 
@@ -37,47 +39,177 @@ beforeAll(() => {
   people = samplePopulation(MERGE_SEED, MERGE_ATHLETES);
 }, TIME_LIMIT_MS);
 
-const judge = (population: Population) =>
-  plansFollowTheAthlete.run(population, PROVISIONAL_THRESHOLDS);
+const judge = (population: Population, rule: PopulationRule = plansFollowTheAthlete) =>
+  rule.run(population, PROVISIONAL_THRESHOLDS);
+
+const measuresOf = (outcome: ReturnType<typeof judge>) =>
+  "measures" in outcome ? outcome.measures : {};
+
+const failingParts = (outcome: ReturnType<typeof judge>) =>
+  outcome.result === "fail" ? outcome.violations.map(({ part }) => part) : [];
+
+const withWeekOf = (week: Partial<Input["week"]>): Planner => {
+  return (input) => todaysPlanner(withWeek(input, week));
+};
 
 const samePlanForEveryone: Planner = () => SOUND_PLAN;
+const followsOnlyTheHours: Planner = (input) =>
+  todaysPlanner({
+    ...withWeek(input, { baseline: "regular" }),
+    goal: { kind: "focus", focus: "general", weeks: 12 },
+  });
+const onePlanScaledByHours: Planner = ({ week }) => {
+  const scaled = (minutes: number) => (minutes * week.weeklyHoursLimit) / 5;
+  return {
+    ...SOUND_PLAN,
+    weeks: SOUND_PLAN.weeks.map((each) => ({
+      ...each,
+      sessions: each.sessions.map((session) => ({
+        ...session,
+        minutes: scaled(session.minutes),
+        steps: session.steps?.map((step) => ({ ...step, minutes: scaled(step.minutes) })) ?? null,
+      })),
+    })),
+  };
+};
+const ignoresTheHours = withWeekOf({ weeklyHoursLimit: 8, longestWorkoutHours: 3 });
+const ignoresTheRiding = withWeekOf({ baseline: "regular" });
+const ignoresTheGoal: Planner = (input) =>
+  todaysPlanner({ ...input, goal: { kind: "focus", focus: "general", weeks: 12 } });
+const ignoresTheFocus: Planner = (input) =>
+  input.goal.kind === "focus" ? ignoresTheGoal(input) : todaysPlanner(input);
+const knowsTwoAmountsOfHours: Planner = (input) =>
+  withWeekOf(
+    input.week.weeklyHoursLimit < 8
+      ? { weeklyHoursLimit: 5, longestWorkoutHours: 2 }
+      : { weeklyHoursLimit: 12, longestWorkoutHours: 4 },
+  )(input);
 
 describe("today's planner over many athletes", () => {
-  it(
-    "keeps very different athletes at least twice as far apart as near twins, in every part",
-    () => {
-      const outcome = judge(plannedPopulation(people, todaysPlanner));
+  it.each([
+    [plansFollowTheAthlete, DISTANCE_PARTS],
+    [plansFollowGoalAndRiding, TRAINING_PARTS],
+  ] as const)(
+    "keeps the far pairs at least twice as far apart as near twins: $0.id",
+    (rule, parts) => {
+      const outcome = judge(plannedPopulation(people, todaysPlanner), rule);
       expect(outcome.result).toBe("pass");
-      const measures = "measures" in outcome ? outcome.measures : {};
-      for (const part of DISTANCE_PARTS)
-        expect(measures[`${part}: ratio`]).toBeGreaterThanOrEqual(2);
+      for (const part of parts)
+        expect(measuresOf(outcome)[`${part}: ratio`]).toBeGreaterThanOrEqual(2);
     },
     TIME_LIMIT_MS,
   );
 
   it("is compared on enough athletes, who each stand in one far pair at most", () => {
     expect(people.veryDifferent.length).toBeGreaterThanOrEqual(30);
+    expect(people.sameHours).toHaveLength(people.veryDifferent.length);
     expect(people.almostTheSame.length).toBeGreaterThanOrEqual(90);
     const names = people.veryDifferent.flatMap(({ one, other }) => [one.name, other.name]);
     expect(new Set(names).size).toBe(names.length);
   });
 
   it("compares athletes with plans of the same length and the same kind of week", () => {
-    for (const { one, other } of people.veryDifferent) {
+    for (const { one, other } of [...people.veryDifferent, ...people.sameHours]) {
       const [left, right] = [one, other].map(({ input }) => todaysPlanner(input)?.weeks.length);
       expect(left).toBe(right);
       expect(one.input.week.mode).toBe(other.input.week.mode);
     }
   });
+
+  it("changes only the goal and the usual riding in the pairs with the same hours", () => {
+    for (const { one, other } of people.sameHours) {
+      const { goal, week } = one.input;
+      expect(withWeek({ ...other.input, goal }, { baseline: week.baseline })).toEqual(one.input);
+      expect(other.input.goal).not.toEqual(goal);
+      expect(other.input.week.baseline).not.toBe(week.baseline);
+    }
+  });
 });
 
-describe("a planner that gives everyone the same plan", () => {
-  it("fails in every training part, with a ratio of zero", () => {
-    const outcome = judge(plannedPopulation(people, samePlanForEveryone));
+describe("a planner that does not look at the athlete", () => {
+  it.each(POPULATION_RULES)("fails in every part when all get the same plan: $id", (rule) => {
+    const outcome = judge(plannedPopulation(people, samePlanForEveryone), rule);
     const violations = outcome.result === "fail" ? outcome.violations : [];
     expect(violations.map(({ part, measured }) => [part, measured])).toEqual(
       TRAINING_PARTS.map((part) => [part, 0]),
     );
+  });
+
+  it("fails when it scales one plan by the hours, although near twins hardly differ", () => {
+    const population = plannedPopulation(people, onePlanScaledByHours);
+    expect(failingParts(judge(population))).toEqual(["intensity-mix", "structure"]);
+    expect(failingParts(judge(population, plansFollowGoalAndRiding))).toEqual(TRAINING_PARTS);
+  });
+
+  it.each([
+    ["riding", ignoresTheRiding, ["load-shape", "session-content"]],
+    ["goal", ignoresTheGoal, ["intensity-mix"]],
+  ] as const)("fails for goal and riding when it ignores the %s", (_name, planner, parts) => {
+    const population = plannedPopulation(people, planner);
+    expect(failingParts(judge(population, plansFollowGoalAndRiding))).toEqual(parts);
+  });
+
+  it("fails for goal and riding when it follows only the hours", () => {
+    const population = plannedPopulation(people, followsOnlyTheHours);
+    expect(failingParts(judge(population, plansFollowGoalAndRiding))).toEqual([
+      "load-shape",
+      "session-content",
+      "intensity-mix",
+    ]);
+  });
+});
+
+describe("what a pass does not prove, as the rules say", () => {
+  const ratioOfTheLoad = (planner: Planner) =>
+    measuresOf(judge(plannedPopulation(people, planner)))["load-shape: ratio"];
+
+  it.each([
+    ["ignores goal and riding", followsOnlyTheHours, [plansFollowTheAthlete]],
+    ["ignores the riding", ignoresTheRiding, [plansFollowTheAthlete]],
+    ["ignores the goal", ignoresTheGoal, [plansFollowTheAthlete]],
+    ["ignores the hours", ignoresTheHours, POPULATION_RULES],
+    ["ignores the focus", ignoresTheFocus, POPULATION_RULES],
+    ["knows two amounts of hours", knowsTwoAmountsOfHours, POPULATION_RULES],
+  ] as const)("a planner that %s can pass", (_name, planner, rules) => {
+    const population = plannedPopulation(people, planner);
+    for (const rule of rules) expect(judge(population, rule).result).toBe("pass");
+  });
+
+  it("a planner that ignores the hours has a higher ratio than today's", () => {
+    expect(ratioOfTheLoad(ignoresTheHours)).toBeGreaterThan(ratioOfTheLoad(todaysPlanner));
+  });
+
+  it("is written in the reason of each rule, and none of them blocks", () => {
+    for (const { blocks, because } of POPULATION_RULES) {
+      expect(blocks).toBe(false);
+      expect(because).toMatch(/^Measured: .+\.$/u);
+      expect(because).toContain("can still pass");
+      expect(because).toContain("a higher ratio is not always better");
+    }
+  });
+});
+
+describe("the order of the athletes", () => {
+  it.each(POPULATION_RULES)("changes no measure: $id", (rule) => {
+    const population = plannedPopulation(people, todaysPlanner);
+    const turned = (pairs: readonly ComparedAthletes[]) =>
+      [...pairs].reverse().map((pair): ComparedAthletes => {
+        const [one, other] = pair.plans;
+        return { ...pair, plans: [other, one] };
+      });
+    const before = measuresOf(judge(population, rule));
+    const after = measuresOf(
+      judge(
+        {
+          veryDifferent: turned(population.veryDifferent),
+          sameHours: turned(population.sameHours),
+          almostTheSame: turned(population.almostTheSame),
+        },
+        rule,
+      ),
+    );
+    expect(Object.keys(after)).toEqual(Object.keys(before));
+    for (const [name, value] of Object.entries(before)) expect(after[name]).toBeCloseTo(value, 9);
   });
 });
 
@@ -94,12 +226,16 @@ const HARD = writtenPlan("Hard", [{ rides: [hardRide(TUESDAY)] }]);
 const twins = pairOf("Twin", SOUND_PLAN, SOUND_PLAN);
 const strangers = pairOf("Stranger", SOUND_PLAN, HARD);
 
+const populationOf = (
+  far: readonly ComparedAthletes[],
+  almostTheSame: readonly ComparedAthletes[],
+): Population => ({ veryDifferent: far, sameHours: [], almostTheSame });
+
 describe("the variety rule", () => {
   it("names the closest far pair, its inputs, both numbers and the source", () => {
-    const outcome = judge({
-      veryDifferent: [strangers, pairOf("Neighbour", SOUND_PLAN, LONGER)],
-      almostTheSame: [strangers],
-    });
+    const outcome = judge(
+      populationOf([strangers, pairOf("Neighbour", SOUND_PLAN, LONGER)], [strangers]),
+    );
     const texts = outcome.result === "fail" ? outcome.violations.map(populationViolationText) : [];
     expect(texts).toHaveLength(TRAINING_PARTS.length);
     expect(texts[0]).toMatch(
@@ -107,43 +243,42 @@ describe("the variety rule", () => {
     );
   });
 
-  it("has no ratio when near twins get the same plan and others do not", () => {
-    const outcome = judge({ veryDifferent: [strangers], almostTheSame: [twins] });
-    expect(outcome.result).toBe("pass");
-    expect("measures" in outcome ? Object.keys(outcome.measures) : []).not.toContain(
-      "load-shape: ratio",
+  it("is not measurable when near twins get the same plan and others do not", () => {
+    expect(judge(populationOf([strangers], [twins]))).toEqual({
+      result: "not-measurable",
+      missing:
+        "a difference between the plans of almost identical athletes in load-shape, session-content, intensity-mix, structure",
+    });
+  });
+
+  it("fails when far pairs hardly differ, even if near twins get the same plan", () => {
+    const outcome = judge(populationOf([twins], [twins]));
+    const texts = outcome.result === "fail" ? outcome.violations.map(populationViolationText) : [];
+    expect(texts).toHaveLength(TRAINING_PARTS.length);
+    expect(texts[0]).toContain(
+      "the plans of different athletes are almost the same in load-shape; measured 0, expected at least 0.05",
     );
-    expect([
-      varietyRatio(0, 0),
-      varietyRatio(0, 1),
-      varietyRatio(1, 0),
-      varietyRatio(1, 0.25),
-    ]).toEqual([0, 0, null, 4]);
   });
 
   it("leaves the calendar out when the rides have no day", () => {
     const flexible = pairOf("Flexible", withoutDates(SOUND_PLAN), withoutDates(HARD));
-    const outcome = judge({ veryDifferent: [flexible], almostTheSame: [flexible] });
-    const names = "measures" in outcome ? Object.keys(outcome.measures) : [];
+    const names = Object.keys(measuresOf(judge(populationOf([flexible], [flexible]))));
     expect(names.some((name) => name.startsWith("structure"))).toBe(true);
     expect(names.some((name) => name.startsWith("calendar"))).toBe(false);
   });
 
   it("is not measurable without both kinds of pairs", () => {
-    expect(judge({ veryDifferent: [], almostTheSame: [twins] })).toEqual({
+    expect(judge(populationOf([], [twins]))).toEqual({
       result: "not-measurable",
       missing: "pairs of very different athletes",
     });
-    expect(judge({ veryDifferent: [strangers], almostTheSame: [] })).toEqual({
+    expect(judge(populationOf([], [twins]), plansFollowGoalAndRiding)).toEqual({
+      result: "not-measurable",
+      missing: "pairs of athletes with the same hours and another goal and riding",
+    });
+    expect(judge(populationOf([strangers], []))).toEqual({
       result: "not-measurable",
       missing: "pairs of almost identical athletes",
     });
-  });
-
-  it("never blocks, and says why", () => {
-    for (const { blocks, because } of POPULATION_RULES) {
-      expect(blocks).toBe(false);
-      expect(because).toMatch(/^Measured: .+\.$/u);
-    }
   });
 });

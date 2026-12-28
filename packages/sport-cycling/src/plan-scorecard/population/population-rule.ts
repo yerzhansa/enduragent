@@ -13,8 +13,11 @@ export interface ComparedAthletes {
 
 export interface Population {
   readonly veryDifferent: readonly ComparedAthletes[];
+  readonly sameHours: readonly ComparedAthletes[];
   readonly almostTheSame: readonly ComparedAthletes[];
 }
+
+export type FarPairs = Exclude<keyof Population, "almostTheSame">;
 
 export interface PopulationViolation extends Omit<Violation, "place"> {
   readonly part: DistancePart;
@@ -27,6 +30,7 @@ export interface PopulationRule {
   readonly blocks: false;
   readonly because: string;
   readonly statement: string;
+  readonly farPairs: FarPairs;
   readonly run: (
     population: Population,
     thresholds: Thresholds,
