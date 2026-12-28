@@ -576,6 +576,7 @@ describe("plan.calendar ride-plan-detail", () => {
         kind: "done",
         seconds: 360,
         averagePowerW: 228,
+        powerReadingsMissing: false,
         averageHeartRateBpm: 151,
         length: { kind: "as-planned" },
         power: { kind: "in-band" },
@@ -629,6 +630,7 @@ describe("plan.calendar ride-plan-detail", () => {
         kind: "done",
         seconds: 660,
         averagePowerW: 116,
+        powerReadingsMissing: false,
         averageHeartRateBpm: 125,
         length: { kind: "as-planned" },
         power: { kind: "not-judged" },
@@ -926,6 +928,7 @@ describe("plan.calendar ride-plan-detail", () => {
     expect(read.alignedBy.chart).toEqual({ kind: "none", reason: "no-power" });
     expect(read.alignedBy.slots[1]?.done).toMatchObject({
       averagePowerW: null,
+      powerReadingsMissing: false,
       averageHeartRateBpm: 151,
     });
   });
@@ -974,6 +977,7 @@ describe("plan.calendar ride-plan-detail", () => {
       kind: "done",
       seconds: 1_080,
       averagePowerW: 291,
+      powerReadingsMissing: false,
       averageHeartRateBpm: 172,
       length: { kind: "short", seconds: 120 },
       power: { kind: "not-judged" },

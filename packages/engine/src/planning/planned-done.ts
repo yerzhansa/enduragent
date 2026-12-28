@@ -19,6 +19,7 @@ import {
   type PlanWorkoutTarget,
 } from "@enduragent/coach-contract";
 import { SAMPLE_SECONDS } from "./ftp-history.js";
+import { lapNumbers, samplesIn } from "./lap-numbers.js";
 import { racePower } from "./race-power.js";
 
 export interface RideLap {
@@ -199,22 +200,6 @@ function powerDifference(
   return { kind: "in-band" };
 }
 
-function firstAtOrAfter(samples: readonly RideSample[], offsetS: number): number {
-  let low = 0;
-  let high = samples.length;
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    const sample = samples[middle];
-    if (sample !== undefined && sample.offsetS < offsetS) low = middle + 1;
-    else high = middle;
-  }
-  return low;
-}
-
-function samplesIn(samples: readonly RideSample[], fromS: number, toS: number): RideSample[] {
-  return samples.slice(firstAtOrAfter(samples, fromS), firstAtOrAfter(samples, toS));
-}
-
 function rounded(value: number | null, max: number): number | null {
   return value === null ? null : Math.min(max, Math.max(0, Math.round(value)));
 }
@@ -223,7 +208,7 @@ function sum(values: readonly number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
 
-function mean(values: readonly (number | null)[]): number | null {
+function meanOfReadings(values: readonly (number | null)[]): number | null {
   const known = values.filter((value): value is number => value !== null && Number.isFinite(value));
   return known.length === 0 ? null : sum(known) / known.length;
 }
@@ -357,18 +342,24 @@ interface Placed {
 function placedOf(window: LapWindow, samples: readonly RideSample[] | null): Placed {
   const seconds = lapSeconds(window.lap);
   if (seconds <= 0) return { window, done: { kind: "not-done" } };
-  const inLap =
-    samples === null
-      ? []
-      : samplesIn(samples, window.lap.startS, window.lap.startS + window.lap.elapsedS);
-  const averagePowerW = rounded(mean(inLap.map((sample) => sample.power)), MAX_WATTS);
+  const numbers = lapNumbers(
+    samples ?? [],
+    window.lap.startS,
+    window.lap.startS + window.lap.elapsedS,
+  );
+  const averagePowerW = rounded(numbers.averagePowerW, MAX_WATTS);
+  const readingsAveragePowerW = rounded(numbers.readingsAveragePowerW, MAX_WATTS);
   return {
     window,
     done: {
       kind: "done",
       seconds,
       averagePowerW,
-      averageHeartRateBpm: rounded(mean(inLap.map((sample) => sample.heartRate)), MAX_BPM),
+      powerReadingsMissing:
+        averagePowerW !== null &&
+        readingsAveragePowerW !== null &&
+        readingsAveragePowerW > averagePowerW,
+      averageHeartRateBpm: rounded(numbers.averageHeartRateBpm, MAX_BPM),
       length: lengthDifference(window.plannedS, seconds),
       power: powerDifference(window.label.step, averagePowerW),
     },
@@ -468,7 +459,8 @@ function chartOf(
       for (let offset = 0; offset < window.seconds; offset += width) {
         const end = Math.min(offset + width, window.seconds);
         const bucket = samplesIn(window.samples, offset, end);
-        points.push([offset, rounded(mean(bucket.map((sample) => sample.power)), MAX_WATTS)]);
+        const watts = meanOfReadings(bucket.map((sample) => sample.power));
+        points.push([offset, rounded(watts, MAX_WATTS)]);
       }
       return { firstStep: window.firstStep, lastStep: window.lastStep, points };
     }),

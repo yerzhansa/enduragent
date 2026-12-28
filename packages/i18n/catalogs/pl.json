@@ -128,7 +128,11 @@
           "repsTwo": "Powtórzenia {{first}} i {{second}}",
           "whole": "Cały przejazd"
         },
-        "title": "Zaplanowane a wykonane"
+        "title": "Zaplanowane a wykonane",
+        "missingPower": "brakuje części odczytów mocy",
+        "missingPowerLine": "* Niektóre sekundy nie mają odczytu mocy.",
+        "missingPowerInfoLabel": "Brakujące odczyty mocy",
+        "missingPowerInfo": "Sekundy bez odczytu mocy liczą się jako 0 W, więc ta średnia jest niższa niż twoja rzeczywista moc."
       },
       "refreshFailed": "Nie udało się odświeżyć przejazdów. Widzisz to, co odczytano wcześniej.",
       "retry": "Spróbuj ponownie",

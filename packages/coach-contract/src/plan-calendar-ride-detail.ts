@@ -45,6 +45,7 @@ export const PlanCalendarSlotDoneSchema = z.discriminatedUnion("kind", [
       kind: z.literal("done"),
       seconds: SecondsSchema,
       averagePowerW: WattsSchema.nullable(),
+      powerReadingsMissing: z.boolean(),
       averageHeartRateBpm: BpmSchema.nullable(),
       length: PlanCalendarLengthDifferenceSchema,
       power: PlanCalendarPowerDifferenceSchema,

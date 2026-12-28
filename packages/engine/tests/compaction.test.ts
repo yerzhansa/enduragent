@@ -16,8 +16,6 @@ import { getMessageProvenance, setMessageProvenance } from "../src/provenance.js
 const GARMIN = { garmin: true, nonGarmin: false, unknown: false };
 const UNKNOWN = { garmin: false, nonGarmin: false, unknown: true };
 
-// ─── Test helpers ─────────────────────────────────────────────────────
-
 const REPRESENTATIVE_CONVERSATION: ModelMessage[] = [
   { role: "user", content: "My FTP is 247W and I weigh 72kg." },
   { role: "assistant", content: "Got it. Logging FTP=247W, weight=72kg." },
@@ -50,7 +48,7 @@ const EMPTY_SNAPSHOT: MemorySnapshot = {
   read: () => null,
   has: () => false,
   listSections: () => [],
-    provenanceOf: () => ({ garmin: false, nonGarmin: false, unknown: true }),
+  provenanceOf: () => ({ garmin: false, nonGarmin: false, unknown: true }),
 };
 
 const REQUIRED_HEADINGS = [
@@ -60,12 +58,6 @@ const REQUIRED_HEADINGS = [
   "## Discussion Context",
   "## Pending Questions",
 ];
-
-// ─── Compaction smoke test ────────────────────────────────────────────
-//
-// Compaction calls carry a cacheable system + one user message: the
-// static instruction block (MUST-PRESERVE + sport tokens + section guide)
-// rides `opts.system`, and the per-chunk transcript rides the user message.
 
 describe("compaction (sport-parameterized)", () => {
   it("every summarization call carries the 120s deadline for the provider to enforce", async () => {
@@ -96,16 +88,12 @@ describe("compaction (sport-parameterized)", () => {
     const system = spy.capturedOpts[0].system ?? "";
     const userContent = String(spy.capturedMessages[0][0].content);
 
-    // Hard contract: every compaction system carries the MUST-PRESERVE
-    // instruction.
     expect(system).toContain("MUST PRESERVE");
 
-    // Sport-vocabulary tokens flow through.
     expect(system).toContain("FTP");
     expect(system).toContain("W/kg");
     expect(system).toContain("Coggan");
 
-    // Transcript data is included verbatim in the user message.
     expect(userContent).toContain("247W");
     expect(userContent).toContain("72kg");
 
@@ -190,8 +178,6 @@ describe("compaction (sport-parameterized)", () => {
     expect(audit.missing).toEqual(["## Coach Stance"]);
   });
 });
-
-// ─── Cacheable system+messages call shape ─────────────────────────────
 
 describe("compaction call shape", () => {
   it("every compaction call carries the pinned system, one user message, no prompt, and the compact caller", async () => {
@@ -509,7 +495,7 @@ describe("shared audit post-step (cap-before-audit)", () => {
       "Restructure the following summary",
     );
     for (const opts of spy.capturedOpts) {
-      expect(opts.maxOutputTokens).toBe(1000);
+      expect(opts.maxOutputTokens).toBeUndefined();
     }
     expect(result.messages[0].content).toContain("## Coach Stance");
     expect(result.messages[0].content).toContain("## Pending Questions");
@@ -553,7 +539,7 @@ describe("shared audit post-step (cap-before-audit)", () => {
     expect(unsummarized).toEqual([]);
   });
 
-  it("every summarization call carries the 1000-token generation bound", async () => {
+  it("no summarization call caps the model's output", async () => {
     const spy = createFakeLLM(["sectionless", "still sectionless"]);
 
     await summarizeDroppedMessages({
@@ -565,7 +551,7 @@ describe("shared audit post-step (cap-before-audit)", () => {
 
     expect(spy.capturedOpts.length).toBeGreaterThanOrEqual(2);
     for (const opts of spy.capturedOpts) {
-      expect(opts.maxOutputTokens).toBe(1000);
+      expect(opts.maxOutputTokens).toBeUndefined();
     }
   });
 

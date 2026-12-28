@@ -128,7 +128,11 @@
           "repsTwo": "Repeticiones {{first}} y {{second}}",
           "whole": "Toda la salida"
         },
-        "title": "Planificado frente a realizado"
+        "title": "Planificado frente a realizado",
+        "missingPower": "faltan algunas lecturas de potencia",
+        "missingPowerLine": "* Algunos segundos no tienen lectura de potencia.",
+        "missingPowerInfoLabel": "Lecturas de potencia que faltan",
+        "missingPowerInfo": "Los segundos sin lectura de potencia cuentan como 0 W, así que esta media es más baja de lo que rodaste."
       },
       "refreshFailed": "No se pudieron actualizar las salidas. Se muestra lo que se leyó antes.",
       "retry": "Reintentar",
