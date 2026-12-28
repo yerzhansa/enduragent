@@ -500,34 +500,9 @@
     "preferences": "Inställningar",
     "privacy": {
       "bot": "Reglaget gäller även Telegram-boten som den här appen kör.",
-      "more": "Hela listan på integritetssidan",
-      "never": {
-        "keys": "API-nycklar, inloggningstoken eller lösenord",
-        "messages": "Det du eller tränaren skriver",
-        "name": "Ditt namn eller din e-postadress. Det finns inget {{product}}-konto.",
-        "plan": "Din plan",
-        "title": "Skickas aldrig",
-        "training": "Dina cykelturer, effekt, puls eller andra träningsdata"
-      },
+      "more": "Vad vi skickar",
       "sent": {
-        "checkIn": "En gång om dagen, även när det här reglaget är av: en signal med appversionen, ditt OS och ett slumpmässigt ID",
-        "fields": "Med var och en av dessa: slumpmässiga installations- och sessions-ID:n, appens och OS:ets version, din chiptyp och ditt land",
-        "freeModel": "När en gratis modell erbjuds och när den används",
-        "ip": "Ditt land tas fram ur din IP-adress. Vår server läser den och raderar sedan IP-adressen.",
-        "messages": "Hur många meddelanden du skickar, aldrig vad de innehåller",
-        "pages": "När appen öppnas eller uppdateras och vilka sidor du öppnar",
-        "planSteps": "Vilket steg du kom till när du skapade en ny plan: mål, vecka, gränser eller utkast",
-        "planWeek": "Att du godkände din vanliga vecka, och var den kom ifrån: historik, sparad inställning, förval eller inställd av dig",
-        "replies": "För varje svar från tränaren: leverantör och modell, längden i token, hur lång tid det tog och om det blev klart",
-        "steps": "När konfigurationskortet visas, när du startar en inloggning eller ansluter en AI-leverantör eller intervals.icu, skapar en plan, godkänner eller avvisar träningsändringar eller öppnar Aktivitetsgranskning",
-        "telegram": "När du ansluter, parkopplar eller tar bort en Telegram-bot, när en chatt med den startar, och vilka botkommandon du använder, aldrig vad du skriver efter dem",
-        "title": "Vad vi skickar",
-        "lifeHappened": "När du använder ”Något kom emellan” på dagens träningspass (bara 45 min, kan inte cykla, eller trött eller sjuk), ångrar det eller startar eller avslutar ”Ta det lugnt” i förtid; aldrig själva träningspasset eller dess längd",
-        "buttons": "Vilka knappar, länkar och reglage du trycker på, aldrig deras text eller vad du skriver",
-        "outcomes": "Vad det leder till, till exempel en slutförd inloggning, synkronisering eller export, eller en ändrad inställning",
-        "errors": "Vilket fel eller meddelande appen visar, aldrig dess text",
-        "feedback": "När du öppnar eller skickar feedback, med ett ID som kopplar din anteckning till dessa användningsdata",
-        "state": "En gång om dagen: dina inställningar, till exempel språk och enheter, och om du har en plan eller cykelturer"
+        "ip": "Ditt land tas fram ur din IP-adress. Vår server läser den och raderar sedan IP-adressen."
       },
       "title": "Integritet",
       "usage": {
@@ -538,7 +513,11 @@
         "on": "Anonym statistik som visar oss vad vi kan förbättra.",
         "title": "Dela användningsdata"
       },
-      "where": "Datan går via vår server till PostHog i USA."
+      "where": "Datan går via vår server till PostHog i USA.",
+      "never": {
+        "content": "Användningsdata innehåller aldrig det du eller tränaren skriver, din plan, dina cykelturer, effekt, puls eller andra träningsdata.",
+        "identity": "De innehåller aldrig API-nycklar, inloggningstoken, lösenord, ditt namn eller din e-postadress."
+      }
     },
     "units": {
       "detail": "Distans och kroppsvikt följer den här inställningen. Förhållandet mellan effekt och vikt vid cykling visas fortfarande i W/kg.",
@@ -3566,7 +3545,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Stäng",
-    "detail": "Går till dem som gör {{product}}, inte till din tränare.",
     "failed": "Anteckningen kunde inte skickas. Den ligger kvar i fältet — försök igen.",
     "label": "Din anteckning",
     "placeholder": "Vad gick fel, eller vad skulle hjälpa?",
@@ -3574,9 +3552,7 @@
     "sending": "Skickar…",
     "sent": "Tack — vi har tagit emot din anteckning.",
     "title": "Skicka feedback",
-    "tooLong": "Håll anteckningen till {{limit}} tecken eller färre. Inget skickades.",
-    "usageInfoLabel": "Så kopplas din anteckning till användningsdata",
-    "usageInfo": "När Dela användningsdata är på kopplas din anteckning till den här sessionens anonyma användningsdata."
+    "tooLong": "Håll anteckningen till {{limit}} tecken eller färre. Inget skickades."
   },
   "freeCoach": {
     "accountTitle": "{{product}}-konto",
@@ -3632,8 +3608,6 @@
     "pausedSubtitle": "Gratis krediter är pausade den här månaden",
     "privacyAccount": "Du har använt Free Coach på {{computer}} tidigare.",
     "privacyDeleted": "Ditt {{product}}-konto har raderats.",
-    "privacyNeverName": "Ditt namn, din e-postadress eller ditt Google-konto",
-    "privacySent": "När gratis krediter börjar ta slut, tar slut eller pausas, när du klickar på Köp krediter och när du raderar ditt {{product}}-konto",
     "receiptNotEnough": "Tränar-AI: {{provider}}, inte tillräckligt med gratis krediter för ett svar",
     "receiptOtherDevice": "Tränar-AI: {{provider}} inloggad på en annan enhet",
     "signInAgain": "Logga in igen",

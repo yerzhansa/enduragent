@@ -64,8 +64,6 @@ export const FREE_COACH_COPY = {
   deleteGoogleWait: msg("freeCoach.deleteGoogleWait"),
   privacyAccount: msg("freeCoach.privacyAccount", COMPUTER),
   privacyDeleted: msg("freeCoach.privacyDeleted", PRODUCT),
-  privacySent: msg("freeCoach.privacySent", PRODUCT),
-  privacyNeverName: msg("freeCoach.privacyNeverName"),
   aiSubtitle: msg("freeCoach.aiSubtitle"),
   aiTooltipLead: msg("freeCoach.aiTooltipLead"),
   aiTooltipBody: msg("freeCoach.aiTooltipBody", {
