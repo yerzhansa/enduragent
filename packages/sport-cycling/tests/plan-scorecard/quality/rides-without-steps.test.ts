@@ -9,11 +9,21 @@ import { PLAN_A } from "../plans/plan-a.js";
 import { PLAN_B } from "../plans/plan-b.js";
 import { PLAN_C } from "../plans/plan-c.js";
 import { TWELVE_WEEK_EXAMPLE } from "../plans/twelve-week-example.js";
-import { at, easyRide, effort, SATURDAY, type WrittenPlan } from "../plans/written-plan.js";
+import {
+  at,
+  easyRide,
+  effort,
+  keyRide,
+  SATURDAY,
+  sets,
+  TUESDAY,
+  type WrittenPlan,
+  type WrittenRide,
+} from "../plans/written-plan.js";
 import { easy, intervals, long, NO_STEPS, resultOf, riders } from "./run-check.js";
 
 const isHard = (session: PlanSession) =>
-  isKeySession(session) || isTest(session) || session.name.startsWith("4 x");
+  isKeySession(session) || isTest(session) || /^\d+ x /u.test(session.name);
 
 const withoutSteps = (weeks: readonly number[], { plan, athlete }: WrittenPlan): WrittenPlan => ({
   plan: inSessions(
@@ -37,6 +47,47 @@ describe("a block of copies whose steps are missing", () => {
   it("does not hide that the block does not grow", () => {
     expect(resultOf("key-sessions-progress", copies)).toBe("fail 7");
     expect(resultOf("key-sessions-progress", withoutSteps([5, 6, 7], copies))).toBe(NO_STEPS);
+  });
+});
+
+describe("a week that copies the week before it but for one ride without steps", () => {
+  it("cannot be cleared by the length of that ride", () => {
+    const work = sets(3, [effort(12, at(91))], 4);
+    const ride = (warmUp: number) => keyRide(TUESDAY, "3 x 12", work, { warmUp, coolDown: 10 });
+    const plan = riders([
+      [ride(10), long(100)],
+      [ride(30), long(100)],
+    ]);
+    expect(resultOf("weeks-not-copied", plan)).toBe("fail 2");
+    expect(resultOf("weeks-not-copied", withoutSteps([2], plan))).toBe(NO_STEPS);
+  });
+
+  it("cannot be cleared by 3 easy minutes", () => {
+    const plan = (first: WrittenRide) => riders([[first], [easy(33)]]);
+    expect(resultOf("weeks-not-copied", plan(easy(30)))).toBe("fail 2");
+    expect(resultOf("weeks-not-copied", plan({ ...easy(30), steps: null }))).toBe(NO_STEPS);
+  });
+});
+
+describe("a kind of session that seems to grow before a ride without steps", () => {
+  it("may have come back to its old dose in that ride", () => {
+    const plan = riders([
+      [intervals(3, 12, 91), long(100)],
+      [intervals(3, 14, 91), long(110)],
+      [intervals(3, 12, 91), long(120)],
+      [intervals(4, 4, 110), long(130)],
+    ]);
+    expect(resultOf("key-sessions-progress", plan)).toBe("fail 4");
+    expect(resultOf("key-sessions-progress", withoutSteps([3], plan))).toBe(NO_STEPS);
+  });
+
+  it("has grown for certain when the first and the last week are known", () => {
+    const plan = riders([
+      [intervals(3, 12, 91), long(100)],
+      [intervals(3, 13, 91), long(110)],
+      [intervals(3, 14, 91), long(120)],
+    ]);
+    expect(resultOf("key-sessions-progress", withoutSteps([2], plan))).toBe("pass");
   });
 });
 

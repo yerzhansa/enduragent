@@ -80,13 +80,12 @@ function isCopy(
     same(earlier, later) ||
     !exceeds(Math.abs(later - earlier), thresholds.quality.smallEasyChangeUpTo.value);
   const sameHard = (earlier: HardRide, later: HardRide) => {
-    if (earlier.isUnclear || later.isUnclear) return same(earlier.minutes, later.minutes);
+    if (earlier.isUnclear || later.isUnclear) return true;
     if (earlier.keySession !== null && later.keySession !== null)
       return isSameSession(earlier.keySession, later.keySession, thresholds);
     return earlier.keySession === later.keySession && same(earlier.minutes, later.minutes);
   };
-  if (before.mayHideEasyRides || after.mayHideEasyRides)
-    return same(before.minutes, after.minutes) ? "unclear" : "no";
+  if (before.mayHideEasyRides || after.mayHideEasyRides) return "unclear";
   const isSame =
     sameEasy(before.easyMinutes, after.easyMinutes) &&
     sameEasy(before.longestEasyRide, after.longestEasyRide) &&

@@ -1,6 +1,7 @@
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
+import type { Answer } from "./load-range.js";
 import { growsFrom, isSameDose, type KeySession } from "./key-sessions.js";
 import {
   holdsAnUnclearRide,
@@ -43,19 +44,26 @@ function someSessionGrows(first: Sessions, last: Sessions, thresholds: Threshold
   );
 }
 
-function blockGrows(block: readonly WeekFacts[], thresholds: Thresholds): boolean {
-  const types = new Set(block.flatMap(({ keySessions }) => keySessions.map(({ type }) => type)));
-  const weeksOf = (isCounted: (session: KeySession) => boolean) =>
-    block
-      .map(({ keySessions }) => keySessions.filter(isCounted))
-      .filter(({ length }) => length > 0);
-  return [weeksOf(() => true), ...[...types].map((type) => weeksOf((each) => each.type === type))]
-    .filter(({ length }) => length > 1)
-    .some((weeks) => someSessionGrows(weeks[0], weeks.at(-1) ?? [], thresholds));
+function growsFromFirstToLast(weeks: readonly Sessions[], thresholds: Thresholds): boolean {
+  const hard = weeks.filter(({ length }) => length > 0);
+  return hard.length > 1 && someSessionGrows(hard[0], hard.at(-1) ?? [], thresholds);
 }
 
 const holdsHardWork = (week: WeekFacts) =>
   week.keySessions.length > 0 || holdsAnUnclearRide([week]);
+
+function growthIn(block: readonly WeekFacts[], thresholds: Thresholds): Answer {
+  const sessions = block.map(({ keySessions }) => keySessions);
+  const hardWeeks = block.filter(holdsHardWork);
+  const endsAreKnown = !holdsAnUnclearRide([hardWeeks[0], ...hardWeeks.slice(-1)]);
+  if (endsAreKnown && growsFromFirstToLast(sessions, thresholds)) return "yes";
+  if (holdsAnUnclearRide(block)) return "unclear";
+  const types = new Set(sessions.flat().map(({ type }) => type));
+  const ofOneType = [...types].map((type) =>
+    sessions.map((each) => each.filter((session) => session.type === type)),
+  );
+  return ofOneType.some((weeks) => growsFromFirstToLast(weeks, thresholds)) ? "yes" : "no";
+}
 
 export const keySessionsProgress: PlanCheck = {
   id: "key-sessions-progress",
@@ -67,25 +75,19 @@ export const keySessionsProgress: PlanCheck = {
     const blocks = planFactsOf(plan, athlete, thresholds).blocks.filter(
       (block) => block.length > 1 && block.some(holdsHardWork),
     );
-    const judgedBlocks = blocks.map((block) => {
-      const hardWeeks = block.filter(holdsHardWork);
-      const grows = blockGrows(block, thresholds);
-      const restsOn = grows ? [hardWeeks[0], ...hardWeeks.slice(-1)] : block;
-      const last = block[block.length - 1];
-      return { first: block[0], last, block, grows, isUnclear: holdsAnUnclearRide(restsOn) };
-    });
+    const judgedBlocks = blocks.map((block) => ({ block, growth: growthIn(block, thresholds) }));
     const comparable = judgedBlocks.filter(
-      ({ block, grows, isUnclear }) =>
-        grows || isUnclear || block.filter((week) => leavesPlacesForHardRides([week])).length > 1,
+      ({ block, growth }) =>
+        growth !== "no" || block.filter((week) => leavesPlacesForHardRides([week])).length > 1,
     );
     if (comparable.length === 0)
       return notApplicable("No block has two loading weeks with key sessions to compare.");
-    const violations = comparable.flatMap(({ first, last, grows, isUnclear }): Violation[] => {
-      if (grows || isUnclear) return [];
+    const violations = comparable.flatMap(({ block, growth }): Violation[] => {
+      if (growth !== "no") return [];
       return [
         {
-          place: weekPlace(last.week),
-          problem: `no key session has grown since week ${first.week.number}, the first week of the block`,
+          place: weekPlace(block[block.length - 1].week),
+          problem: `no key session has grown since week ${block[0].week.number}, the first week of the block`,
           measured: 0,
           expected: { atLeast: 1 },
           unit: "sessions",
@@ -93,7 +95,7 @@ export const keySessionsProgress: PlanCheck = {
         },
       ];
     });
-    const isOpen = comparable.some(({ isUnclear }) => isUnclear);
+    const isOpen = comparable.some(({ growth }) => growth === "unclear");
     return judged(violations, comparable.length, isOpen ? STEPS_OF_HARD_RIDES : null);
   },
 };
