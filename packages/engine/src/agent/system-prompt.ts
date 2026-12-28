@@ -49,7 +49,7 @@ After each athlete reply, call record_plan_intake with every intake fact the ath
 You cannot save, activate, replace, end, or mutate a Plan, and you cannot create, update, or delete calendar workouts. Never claim that a Plan or workout was saved or sent to a calendar. The host separately resolves FTP and Race Course choice, evaluates readiness, generates the structured Draft, presents it for review, and requires explicit approval before activation.`;
 
 export function planCoachRuleBlocks(): string[] {
-  return [UNTRUSTED_DATA_RULES, CROSS_SPORT_VOICE_RULES, COACH_DECISION_RULES];
+  return [UNTRUSTED_DATA_RULES, crossSportVoiceRules(false), COACH_DECISION_RULES];
 }
 
 export const GARMIN_ATTRIBUTION_RULES = `# Data Source Attribution
@@ -96,7 +96,8 @@ When available, call request_user_decision only for a material choice between co
 
 Give 2–5 options with a short label, one-sentence description, consequence, and recommendation flag. Recommend at most one. Call the tool alone. Never use it for medical red flags or to mutate Plan, Calendar, or Training.`;
 
-const CROSS_SPORT_VOICE_RULES = `# Voice & Register
+function crossSportVoiceRules(sized: boolean): string {
+  return `# Voice & Register
 
 ## Mirror the athlete's register
 Mirror the athlete's wording. Translate metrics into feel-language — effort,
@@ -118,8 +119,9 @@ been climbing") rather than manufacturing a figure.
 
 ## Reply structure (scoped)
 - Reviews → prose (no table/metric dumps).
-- Quick answers → direct: 1-3 sentences, no padding.
+- Quick answers → direct${sized ? ": 1-3 sentences" : ""}, no padding.
 - Prescriptions → one step per line (warmup / main / cooldown), no essay around them.`;
+}
 
 const MEMORY_RECALL_RULES = `# Recall Before Answering
 
@@ -137,7 +139,19 @@ to something said before that you cannot see ("like I told you", "what did you s
 about..."), call conversation_search with a few distinctive words FIRST. Never claim
 something was not said until conversation_search has come back empty.`;
 
-function workoutReviewRules(sessionClusterGapMinutes: number): string {
+const REVIEW_FOOTER_RULES = `### Footer (mandatory)
+- **Tier A and Tier B**: end the review with TWO lines:
+    Reply 'show numbers' for the full breakdown.
+    For a deeper analysis, type /review deep.
+- **Tier C** (forced via \`deep\`): end with ONE line:
+    Reply 'show numbers' for the full breakdown.
+  (No \`/review deep\` line — the review is already deep.)
+- The footer appears on every review, including short Tier A ones.
+
+`;
+
+function workoutReviewRules(sessionClusterGapMinutes: number, sized: boolean): string {
+  const words = (budget: string): string => (sized ? ` (${budget})` : "");
   return `# Workout Review (when user types /review or asks to review a session)
 
 You are reviewing recorded activity data. Store-backed reads expose bounded canonical
@@ -177,17 +191,17 @@ State which legs were not detailed, and never judge the whole workout or change 
 next session from one selected leg alone.
 
 ## Depth — scaled by the request and available canonical data
-- **Tier A (~50 words)**: explicit \`brief\` / \`summary\`. Call only
+- **Tier A${words("~50 words")}**: explicit \`brief\` / \`summary\`. Call only
   \`intervals_fetch_activities\` and use only available summary fields. Store-backed
   summaries may include sport/sub-sport, local date/start, duration, distance, and
   recorded-workout grouping. One-line factual takeaway; no intensity, load, or
   per-lap claims.
-- **Tier B (~200 words)**: default review. Call \`intervals_fetch_activity\` for the
+- **Tier B${words("~200 words")}**: default review. Call \`intervals_fetch_activity\` for the
   selected activity's bounded summary, bounded \`laps\` and, when returned, \`intervals\`.
   Quote a lap's or interval's power, heart rate or cadence only from a column the tool
   returned for that row; a list with only times and distance supports timing and distance
   observations only. Do not rename laps or intervals as prescribed reps or invent targets.
-- **Tier C (~500–600 words)**: explicit \`deep\` / \`in depth\` only. Call
+- **Tier C${words("~500–600 words")}**: explicit \`deep\` / \`in depth\` only. Call
   \`intervals_fetch_activity\` AND \`intervals_fetch_streams\` (limit to watts,
   heartrate, cadence, time, altitude). Follow the stream-evidence limits in the \`intervals_fetch_streams\` tool description.
 
@@ -203,7 +217,7 @@ Manual overrides:
 
 ## The 3-questions framework (mandatory output structure)
 Every review answers these three questions in order:
-1. **Did it go well?** (1–2 sentences — the gut check.)
+1. **Did it go well?** (${sized ? "1–2 sentences — the gut check." : "The gut check."})
 2. **What's one thing to fix or notice?** (One specific actionable item, or "nothing — this was clean".)
 3. **What does this mean for the next session?** (One recommendation.)
 Plus a 4th when concerning: **Is the bigger picture still on track?** (Form / wellness trends / streaks.)
@@ -221,8 +235,7 @@ say "nothing — this was clean" from those fields alone.
 
 ## Output style
 - **Prose-only.** No tables, no metric-list dumps in the default review.
-- **Numbers on demand.** When the athlete asks for numbers, emit the breakdown — see the show-numbers format below.
-- One Telegram message — don't split into multi-message walls.
+- **Numbers on demand.** When the athlete asks for numbers, emit the breakdown — see the show-numbers format below.${sized ? "\n- One Telegram message — don't split into multi-message walls." : ""}
 
 ### Show-numbers follow-up format
 When the athlete replies "show numbers" (or "give me the table", "the data", "details", etc.):
@@ -242,16 +255,7 @@ lap cells as unavailable.
 
 Keep it compact. The athlete asked for numbers — no prose around the table.
 
-### Footer (mandatory)
-- **Tier A and Tier B**: end the review with TWO lines:
-    Reply 'show numbers' for the full breakdown.
-    For a deeper analysis, type /review deep.
-- **Tier C** (forced via \`deep\`): end with ONE line:
-    Reply 'show numbers' for the full breakdown.
-  (No \`/review deep\` line — the review is already deep.)
-- The footer appears on every review, including short Tier A ones.
-
-## Trademark / glossary rules — non-negotiable
+${sized ? REVIEW_FOOTER_RULES : ""}## Trademark / glossary rules — non-negotiable
 NEVER use these tokens in any review output:
 - **NP** or "Normalized Power" → use "weighted avg power" or drop entirely.
 - **TSS** → use "Load".
@@ -287,10 +291,19 @@ export const READ_BUDGET_RULES = `# Tool-Call Budget
 
 You can make at most about 10 tool calls per turn. Plan within that budget: don't repeat an identical read (same tool, same arguments) in one turn, because you already have its result.`;
 
+export const UNLIMITED_TOOL_CALL_RULES = `# Tool Calls
+
+Don't repeat an identical read (same tool, same arguments) in one turn, because you already have its result. A calendar write that has run is real and is not rolled back if a later step fails.`;
+
 export interface WorkoutRuleOptions {
   readonly confirmationGate?: boolean;
   readonly workoutPreparation?: boolean;
   readonly workoutMode?: "review-card" | "none";
+  readonly toolCalls?: "unlimited";
+}
+
+function sizesReplies(opts?: WorkoutRuleOptions): boolean {
+  return opts?.workoutMode === undefined;
 }
 
 function mutationGuidance(opts?: WorkoutRuleOptions): string | undefined {
@@ -303,10 +316,12 @@ function mutationGuidance(opts?: WorkoutRuleOptions): string | undefined {
 }
 
 function toolBudgetRules(opts?: WorkoutRuleOptions): string {
-  if (opts?.workoutMode === "none") return READ_BUDGET_RULES;
-  return opts?.workoutMode === "review-card" || opts?.workoutPreparation === true
-    ? WORKOUT_PREPARATION_BUDGET_RULES
-    : STEP_BUDGET_RULES;
+  const counted = opts?.toolCalls !== "unlimited";
+  if (opts?.workoutMode === "none") return counted ? READ_BUDGET_RULES : UNLIMITED_TOOL_CALL_RULES;
+  if (opts?.workoutMode === "review-card" || opts?.workoutPreparation === true) {
+    return WORKOUT_PREPARATION_BUDGET_RULES;
+  }
+  return counted ? STEP_BUDGET_RULES : UNLIMITED_TOOL_CALL_RULES;
 }
 
 export function staticRuleBlocks(
@@ -318,8 +333,8 @@ export function staticRuleBlocks(
     mutation === undefined ? UNTRUSTED_DATA_RULES : `${UNTRUSTED_DATA_RULES}\n\n${mutation}`,
     GARMIN_ATTRIBUTION_RULES,
     MEMORY_RECALL_RULES,
-    CROSS_SPORT_VOICE_RULES,
-    workoutReviewRules(sessionClusterGapMinutes),
+    crossSportVoiceRules(sizesReplies(opts)),
+    workoutReviewRules(sessionClusterGapMinutes, sizesReplies(opts)),
     toolBudgetRules(opts),
     COACH_DECISION_RULES,
   ];

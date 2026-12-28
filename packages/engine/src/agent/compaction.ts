@@ -27,7 +27,6 @@ type GenerateCallCharger = Pick<TurnBudget, "chargeGenerateCall">;
 
 const MAX_SUMMARY_CHARS = 4_000;
 const SUMMARY_TRUNCATED_MARKER = "\n\n[Summary truncated]";
-const MAX_SUMMARY_TOKENS = 1000;
 const SUMMARIZATION_TIMEOUT_MS = 120_000;
 const BASE_CHUNK_RATIO = 0.4;
 const MIN_CHUNK_RATIO = 0.15;
@@ -325,7 +324,6 @@ async function generateSummaryWithTimeout(
   opts: {
     system: string;
     userContent: string;
-    maxOutputTokens: number;
     caller?: GenerateOptions["caller"];
     turnId?: string;
     budget?: GenerateCallCharger;
@@ -432,7 +430,6 @@ async function finalizeSummary(params: {
       const text = await generateSummaryWithTimeout(llm, {
         system,
         userContent: buildRestructureUserMessage(audit.missing, best),
-        maxOutputTokens: MAX_SUMMARY_TOKENS,
         caller,
         turnId,
         budget,
@@ -503,7 +500,6 @@ export async function summarizeDroppedMessages(params: {
       const text = await generateSummaryWithTimeout(llm, {
         system,
         userContent: buildDroppedUserMessage(carriedSummary, transcript),
-        maxOutputTokens: MAX_SUMMARY_TOKENS,
         caller,
         turnId,
         budget,
@@ -595,7 +591,6 @@ export async function summarizeInStages(params: {
       const text = await generateSummaryWithTimeout(llm, {
         system,
         userContent: buildStagesUserMessage(summary, transcript),
-        maxOutputTokens: MAX_SUMMARY_TOKENS,
         caller,
         turnId,
         budget,
