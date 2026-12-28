@@ -187,6 +187,13 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     reason: "One key session that grows is enough, whatever the others do.",
   },
   {
+    fault: "mixed-progress",
+    strength: "two kinds in turn, and neither grows",
+    checkId: "key-sessions-progress",
+    reason:
+      "The first week has sweet spot work and the last one has VO2max work of the same minutes. A higher target with no fewer minutes is growth, also when the kind changes.",
+  },
+  {
     fault: "longer-but-softer",
     strength: "from 16 minutes at 119 percent to 24 at 106",
     checkId: "key-sessions-progress",

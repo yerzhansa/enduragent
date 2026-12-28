@@ -1,7 +1,15 @@
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import { dateAfter } from "../../../src/plan-scorecard/civil-date.js";
 import type { PlanSession, PlanWeek, ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
-import { easyRide, SATURDAY, THURSDAY, WEDNESDAY } from "../plans/written-plan.js";
+import {
+  easyRide,
+  SATURDAY,
+  SUNDAY,
+  THURSDAY,
+  TUESDAY,
+  WEDNESDAY,
+  writtenPlan,
+} from "../plans/written-plan.js";
 import {
   ALL_WEEKS,
   fires,
@@ -222,6 +230,14 @@ const KINDS: readonly Fault[] = [
   },
 ];
 
+const twoKindsInTurn = (sweetSpotMinutes: number, vo2maxMinutes: number) =>
+  writtenPlan("Two kinds in turn", [
+    { rides: [sweetSpot(14), easyRide(SUNDAY, 150)] },
+    { rides: [vo2max(7, 6, TUESDAY), easyRide(SUNDAY, 165)] },
+    { rides: [sweetSpot(sweetSpotMinutes), easyRide(SUNDAY, 180)] },
+    { rides: [vo2max(7, vo2maxMinutes, TUESDAY), easyRide(SUNDAY, 195)] },
+  ]);
+
 const PROGRESS: readonly Fault[] = [
   {
     id: "mixed-progress",
@@ -231,6 +247,12 @@ const PROGRESS: readonly Fault[] = [
       {
         strength: "threshold from 54 to 42 minutes",
         broken: planned(withSessionsOf({ 5: 7, 7: 5 }, isPhaseWork)),
+        mustFire: [],
+      },
+      {
+        strength: "two kinds in turn, and neither grows",
+        base: planned(twoKindsInTurn(16, 7)),
+        broken: planned(twoKindsInTurn(14, 6)),
         mustFire: [],
       },
     ],
