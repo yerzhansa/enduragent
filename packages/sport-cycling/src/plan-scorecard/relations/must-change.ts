@@ -1,7 +1,7 @@
 import type { AthleteCard } from "../athlete.js";
 import { DAYS_IN_A_WEEK } from "../civil-date.js";
 import { blockedBy, hardBlockedBy, minutesLimitOn } from "../day-limits.js";
-import { planDistance, TRAINING_PARTS } from "../distance/plan-distance.js";
+import { planDistance, SMOOTH_PARTS } from "../distance/plan-distance.js";
 import { effortOf } from "../intensity.js";
 import { notApplicable, notMeasurable, sessionPlace, WHOLE_PLAN } from "../outcome.js";
 import type { PlanSession, ScorecardPlan } from "../plan.js";
@@ -192,21 +192,17 @@ export const timeOffGivesLessRiding = mustMove(RIDING_TIME, "falls", {
   statement: "Two weeks without training give less riding time.",
 });
 
-function largestTrainingChange(
-  before: ScorecardPlan,
-  after: ScorecardPlan,
-  thresholds: Thresholds,
-): number {
+function largestTrainingChange({ before, after }: ComparedPlans, thresholds: Thresholds): number {
   const distance = planDistance(before, after, thresholds);
-  return Math.max(...TRAINING_PARTS.map((part) => distance[part]));
+  return Math.max(...SMOOTH_PARTS.map((part) => distance[part]));
 }
 
 function trainingChangeFound(
-  { before, after }: ComparedPlans,
+  plans: ComparedPlans,
   pair: PlanPair,
   thresholds: Thresholds,
 ): PairResult {
-  const measured = largestTrainingChange(before.plan, after.plan, thresholds);
+  const measured = largestTrainingChange(plans, thresholds);
   const { value, unit, source } = thresholds.relations.leastTrainingChange;
   const violation = foundIn(pair, {
     place: WHOLE_PLAN,

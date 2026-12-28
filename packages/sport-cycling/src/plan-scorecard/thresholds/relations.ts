@@ -1,55 +1,38 @@
 import { thresholdGroup, type ThresholdSource } from "./threshold.js";
 
-const CHANGE_ONE_INPUT: ThresholdSource = {
-  kind: "published",
-  author: "Chen and others",
-  year: 2018,
-  title: "Metamorphic testing: a review of challenges and opportunities",
-  url: "https://doi.org/10.1145/3143561",
-  supports: "method",
-};
-
-const PLAN_STABILITY: ThresholdSource = {
-  kind: "published",
-  author: "Fox, Gerevini, Long and Serina",
-  year: 2006,
-  title: "Plan stability: replanning versus plan repair",
-  url: "https://aaai.org/papers/icaps-06-022-plan-stability-replanning-versus-plan-repair/",
-  supports: "method",
-};
-
-const EXPRESSIVE_RANGE: ThresholdSource = {
-  kind: "published",
-  author: "Smith and Whitehead",
-  year: 2010,
-  title: "Analyzing the expressive range of a level generator",
-  url: "https://www.pcgworkshop.com/archive/smith2010analyzing.pdf",
-  supports: "method",
-};
+const draft = (reason: string): ThresholdSource => ({ kind: "researcher-draft", reason });
 
 export const RELATION_THRESHOLDS = thresholdGroup({
   leastReaction: {
     value: 5,
     unit: "percent",
-    source: CHANGE_ONE_INPUT,
+    source: draft(
+      "a changed answer must show in the plan, as in metamorphic testing (Chen and others 2018, https://doi.org/10.1145/3143561), and 5 percent is our own guess at the least change that counts as a reaction",
+    ),
     status: "provisional",
   },
   leastTrainingChange: {
     value: 0.05,
     unit: "ratio",
-    source: CHANGE_ONE_INPUT,
+    source: draft(
+      "a changed answer must show in the plan, as in metamorphic testing (Chen and others 2018, https://doi.org/10.1145/3143561), and a distance of 0.05 is our own guess at the least change that counts as a reaction",
+    ),
     status: "provisional",
   },
   largestSmallStep: {
     value: 0.25,
     unit: "ratio",
-    source: PLAN_STABILITY,
+    source: draft(
+      "a plan should stay close to the old one when little changed (Fox and others 2006, https://aaai.org/papers/icaps-06-022-plan-stability-replanning-versus-plan-repair/), and a quarter is our own guess at the most that still counts as a small change",
+    ),
     status: "provisional",
   },
   farOverNear: {
     value: 2,
     unit: "ratio",
-    source: EXPRESSIVE_RANGE,
+    source: draft(
+      "a generator is judged by how far its results spread (Smith and Whitehead 2010, https://www.pcgworkshop.com/archive/smith2010analyzing.pdf), and twice the distance of near twins is our own guess at the least for athletes who differ in everything",
+    ),
     status: "provisional",
   },
 });

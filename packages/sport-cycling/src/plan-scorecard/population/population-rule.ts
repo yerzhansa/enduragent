@@ -1,6 +1,6 @@
 import type { DistancePart } from "../distance/plan-distance.js";
+import type { AthletePlan } from "../distance/structure-apart.js";
 import { measuredText, sourceText } from "../outcome.js";
-import type { ScorecardPlan } from "../plan.js";
 import type { RelationResult } from "../relations/relation-result.js";
 import type { Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
@@ -8,7 +8,7 @@ import type { Thresholds } from "../thresholds/index.js";
 export interface ComparedAthletes {
   readonly athletes: readonly [string, string];
   readonly inputs: readonly string[];
-  readonly plans: readonly [ScorecardPlan, ScorecardPlan];
+  readonly plans: readonly [AthletePlan, AthletePlan];
 }
 
 export interface Population {

@@ -2,7 +2,6 @@ import type { CreationLimitRule } from "../../../src/creation-limits.js";
 import { dateAfter } from "../../../src/plan-scorecard/civil-date.js";
 import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import type { PlanPair } from "../../../src/plan-scorecard/relations/pair-rule.js";
-import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
 import { dateInPlan, rideDayOf, withRules, withWeek, type Input } from "./input-edits.js";
 import { pairOf, type Planner } from "./pair-run.js";
@@ -24,9 +23,9 @@ export interface SweptStep {
   readonly pair: PlanPair;
 }
 
-const LARGEST_SMALL_STEP = PROVISIONAL_THRESHOLDS.relations.largestSmallStep.value;
 const DATED_LIMIT_MINUTES = 30;
 const LONGEST_PLAN_DAYS = 24 * 7;
+const HARD_SESSIONS_A_WEEK = [1, 2, 3] as const;
 
 const between = (first: number, last: number, step = 1): readonly number[] =>
   Array.from({ length: Math.floor((last - first) / step) + 1 }, (_, index) => first + index * step);
@@ -162,6 +161,17 @@ export const INPUT_SWEEPS: Readonly<Record<string, Sweep>> = {
     MINUTES,
     withRule((_, minutes) => ({ kind: "max-duration", minutes })),
   ),
+  "overrides.maxHardSessionsPerWeek": amounts(
+    "hard sessions",
+    HARD_SESSIONS_A_WEEK,
+    (athlete, value) => ({
+      ...athlete,
+      overrides: {
+        ...athlete.overrides,
+        maxHardSessionsPerWeek: HARD_SESSIONS_A_WEEK.find((each) => each === value),
+      },
+    }),
+  ),
   "overrides.start": days(14, (athlete, day) => ({
     ...athlete,
     overrides: { ...athlete.overrides, start: dateAfter(athlete.today, day) },
@@ -188,8 +198,6 @@ export const NOT_SWEPT: Readonly<Record<string, string>> = {
   "limits.rules[fixed-ride].effort": NO_ORDER,
   "overrides.ftp.kind": NO_ORDER,
   "overrides.ftp[eftp|typed].watts": CHANGES_NOTHING,
-  "overrides.maxHardSessionsPerWeek":
-    "One more hard ride is not a small step: it is up to twice the hard rides.",
   ftp: CHANGES_NOTHING,
   firstDay: NO_NEIGHBOUR,
   fingerprintSource: CHANGES_NOTHING,
@@ -229,9 +237,6 @@ export const SWEPT_ATHLETES: Readonly<Record<string, Input>> = {
   }),
 };
 
-const isSmallStep = ({ hasAmounts }: Sweep, from: number, to: number): boolean =>
-  !hasAmounts || (to - from) / to <= LARGEST_SMALL_STEP;
-
 export function stepsOf(
   input: string,
   sweep: Sweep,
@@ -245,7 +250,6 @@ export function stepsOf(
     });
     return swept.slice(1).flatMap(({ value: to, at: after }, index) => {
       const { value: from, at: before } = swept[index];
-      if (!isSmallStep(sweep, from, to)) return [];
       const words = { from: `${from} ${sweep.unit}`, to: `${to} ${sweep.unit}` };
       const pair = pairOf(planner, { before, after, ...words }, input, name);
       if (pair.before.plan === null || pair.after.plan === null) return [];

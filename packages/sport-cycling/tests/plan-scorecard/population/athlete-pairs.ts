@@ -1,4 +1,5 @@
 import { dateAfter, DAYS_IN_A_WEEK } from "../../../src/plan-scorecard/civil-date.js";
+import { athleteCardOf } from "../../../src/plan-scorecard/from-creation-draft.js";
 import type {
   ComparedAthletes,
   Population,
@@ -117,7 +118,16 @@ export function plannedPopulation(population: InputPopulation, planner: Planner)
     pairs.flatMap(({ one, other, inputs }): ComparedAthletes[] => {
       const [left, right] = [planner(one.input), planner(other.input)];
       if (left === null || right === null) return [];
-      return [{ athletes: [one.name, other.name], inputs, plans: [left, right] }];
+      return [
+        {
+          athletes: [one.name, other.name],
+          inputs,
+          plans: [
+            { card: athleteCardOf(one.input), plan: left },
+            { card: athleteCardOf(other.input), plan: right },
+          ],
+        },
+      ];
     });
   return {
     veryDifferent: planned(population.veryDifferent),

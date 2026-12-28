@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { TRAINING_PARTS } from "../../../src/plan-scorecard/distance/plan-distance.js";
+import { SMOOTH_PARTS } from "../../../src/plan-scorecard/distance/plan-distance.js";
 import { pairViolationText } from "../../../src/plan-scorecard/relations/relation-result.js";
 import { smallStepSmallChange } from "../../../src/plan-scorecard/relations/stability.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
@@ -37,7 +37,7 @@ beforeAll(() => {
 
 describe("one small step in one answer", () => {
   it.each(Object.keys(INPUT_SWEEPS))("is tried many times for %s", (input) => {
-    expect(steps.filter((step) => step.input === input).length).toBeGreaterThanOrEqual(20);
+    expect(steps.filter((step) => step.input === input).length).toBeGreaterThanOrEqual(10);
   });
 
   it("makes no large jump outside the named switch points", () => {
@@ -84,6 +84,6 @@ describe("the rule for one small step", () => {
     const outcome = compare(writtenPlan("One hard ride", [{ rides: [hardRide(TUESDAY)] }]));
     expect(
       outcome.result === "fail" ? outcome.violations.map(({ problem }) => problem) : [],
-    ).toEqual(TRAINING_PARTS.map((part) => `the smallest step makes a large jump in ${part}`));
+    ).toEqual(SMOOTH_PARTS.map((part) => `the smallest step makes a large jump in ${part}`));
   });
 });

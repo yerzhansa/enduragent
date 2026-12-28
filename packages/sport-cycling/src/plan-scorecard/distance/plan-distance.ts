@@ -2,6 +2,7 @@ import { loadOf, POWER_ZONES } from "../intensity.js";
 import type { PlanWeek, ScorecardPlan } from "../plan.js";
 import { sessionsOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
+import { structureApart, type AthletePlan } from "./structure-apart.js";
 import {
   matchedSessions,
   onAnotherWeekday,
@@ -11,7 +12,8 @@ import {
   type MatchedSessions,
 } from "./session-matching.js";
 
-export const TRAINING_PARTS = ["load-shape", "session-content", "intensity-mix"] as const;
+export const SMOOTH_PARTS = ["load-shape", "session-content", "intensity-mix"] as const;
+export const TRAINING_PARTS = [...SMOOTH_PARTS, "structure"] as const;
 export const DISTANCE_PARTS = [...TRAINING_PARTS, "calendar"] as const;
 
 export type TrainingPart = (typeof TRAINING_PARTS)[number];
@@ -93,15 +95,16 @@ function calendarApart({ pairs }: MatchedSessions): PartDistance {
 }
 
 export function planDistance(
-  left: ScorecardPlan,
-  right: ScorecardPlan,
+  left: AthletePlan,
+  right: AthletePlan,
   thresholds: Thresholds,
 ): PlanDistance {
-  const matched = matchedSessions(left, right, thresholds);
+  const matched = matchedSessions(left.plan, right.plan, thresholds);
   return {
-    "load-shape": loadShapeApart(left, right, thresholds),
+    "load-shape": loadShapeApart(left.plan, right.plan, thresholds),
     "session-content": sessionContentApart(matched),
-    "intensity-mix": intensityMixApart(left, right, thresholds),
+    "intensity-mix": intensityMixApart(left.plan, right.plan, thresholds),
+    structure: structureApart(left, right, thresholds),
     calendar: calendarApart(matched),
   };
 }

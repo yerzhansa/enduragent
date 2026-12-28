@@ -30,7 +30,6 @@ export interface RelationFinding {
   readonly about: "one-week" | "whole-plan";
   readonly ruleIds: readonly string[];
   readonly reason: string;
-  readonly atMostPairs: number;
   readonly explains: (weeks: ComparedWeeks, outcome: PairOutcome) => boolean;
 }
 
@@ -94,7 +93,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls", "hard-sessions-never-fall"],
     reason:
       "A plan starts in the first week with an open day. An opened day can move the start a week or more earlier. Then other weeks fall under the athlete's limits, or the event is suddenly more than 24 weeks away and the plan becomes a 12-week base plan.",
-    atMostPairs: 1,
     explains: ({ before, after }) => before.start !== after.start,
   },
   {
@@ -103,7 +101,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls", "training-load-never-falls"],
     reason:
       "When half of the week's hours reach 60 minutes, one ride becomes a long ride. A long ride gets only half of the hours, and it is easy. In a week with one ride, or with one ride and very short ones, more hours then give less training.",
-    atMostPairs: 0,
     explains: ({ before, after }) =>
       !before.sessions.some(isLongRide) && after.sessions.some(isLongRide),
   },
@@ -113,7 +110,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls"],
     reason:
       "The fitness test always takes 60 minutes. When a longer group ride leaves less than that, the planner moves the test to a later week and leaves the time unused.",
-    atMostPairs: 0,
     explains: (weeks) =>
       tests(weeks.before).length > tests(weeks.after).length &&
       lostMinutes(weeks) <= minutesInWeek({ ...weeks.before, sessions: tests(weeks.before) }),
@@ -124,7 +120,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls"],
     reason:
       "The planner wants 30 minutes for each ride. When a group ride grows, less can be left, and the planner drops a ride instead of making another one longer. The ride that stays can even be the one on a day with a low limit.",
-    atMostPairs: 1,
     explains: (weeks, { pair }) => {
       const isOnAShortDay = planned(weeks.after).some(
         ({ date }) =>
@@ -142,7 +137,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls"],
     reason:
       "In a flexible week the lowest minute limit of any open day caps every ride. When a day with a low limit opens, all rides of the week get shorter.",
-    atMostPairs: 0,
     explains: (weeks, outcome) =>
       ridesToPlace(weeks.before).length > 0 &&
       lowestLimitOfAnOpenedDay(weeks, outcome) < longest(ridesToPlace(weeks.before)),
@@ -153,7 +147,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls"],
     reason:
       "The planner spreads the rides over the days without looking at how long each day may be. A new day with a low limit, or a day in the last week before the event, can take the place of a day that could hold more.",
-    atMostPairs: 0,
     explains: (weeks, { pair }) =>
       newDays(weeks, () => true).some(
         ({ date }) => minutesThatFitOn(date, pair.after.card) < longest(planned(weeks.before)),
@@ -165,7 +158,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls"],
     reason:
       "A hard ride lasts at most 90 minutes. When the opened day brings one more hard ride, or moves one to a day that held a longer easy ride, the week gets shorter and harder.",
-    atMostPairs: 0,
     explains: (weeks) => {
       const atTheCap = (week: PlanWeek) =>
         planned(week).filter(({ minutes }) => minutes === LONGEST_HARD_RIDE).length;
@@ -181,7 +173,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls"],
     reason:
       "A flexible week becomes a race week, with rides of at most 45 minutes, when half of its open days are in the last week before the event. One more open day can tip that balance and halve the week.",
-    atMostPairs: 0,
     explains: ({ before, after }, { pair }) =>
       isNearTheEvent(after.end, pair.after.card) &&
       longest(ridesToPlace(before)) > LONGEST_RIDE_BEFORE_THE_EVENT &&
@@ -194,7 +185,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls", "hard-sessions-never-fall"],
     reason:
       "The planner fills its weeks in order and allows five rides from Monday to Sunday, the event included. A new ride at the end of one plan week can take the last place of the calendar week, so the next plan week loses a ride.",
-    atMostPairs: 0,
     explains: ({ before, after }, { pair }) => {
       const ridden = after.sessions.map(({ date }) => date);
       const lost = planned(before).flatMap(({ date }) =>
@@ -221,7 +211,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls"],
     reason:
       "A group ride counts as one of the week's rides, however short it is. When the opened day brings a group ride of a few minutes, a planned ride goes away.",
-    atMostPairs: 0,
     explains: ({ before, after }) =>
       groupRides(after).length > groupRides(before).length &&
       planned(after).length <= planned(before).length,
@@ -232,7 +221,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["riding-time-never-falls"],
     reason:
       "The planner rounds each ride down to five minutes, so a week can lose up to four minutes per ride when the split changes.",
-    atMostPairs: 1,
     explains: (weeks) =>
       planned(weeks.after).length >= planned(weeks.before).length &&
       lostMinutes(weeks) < ROUNDING_STEP * planned(weeks.after).length,
@@ -243,7 +231,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["hard-sessions-never-fall"],
     reason:
       "The planner picks the ride days first and then the hard days, one after another, and never looks ahead. After the change the days leave no room for the second hard ride, or sit next to the hard ride of the week before. That ride counts even when it is too short to be hard.",
-    atMostPairs: 1,
     explains: ({ before, after, earlierWeek }) => {
       const lastHard = earlierWeek?.sessions.filter(isHardForThePlanner).at(-1)?.date ?? null;
       const first = planned(after).at(0)?.date ?? null;
@@ -258,7 +245,6 @@ export const RELATION_FINDINGS: readonly RelationFinding[] = [
     ruleIds: ["same-plan"],
     reason:
       "When the group rides together need more than the weekly hours, the first answer in the list gets its full time and the next one gets the rest. The order of the answers decides, and the athlete does not see that.",
-    atMostPairs: 0,
     explains: ({ before }, { pair }) => {
       const { card } = pair.before;
       const asked = datesOf(before).flatMap((date) => groupRidesOn(card, weekdayOf(date)));

@@ -1,5 +1,6 @@
 import type { AthleteCard } from "../athlete.js";
 import { DAYS_IN_A_WEEK, daysFrom } from "../civil-date.js";
+import type { AthletePlan } from "../distance/structure-apart.js";
 import { notApplicable, WHOLE_PLAN } from "../outcome.js";
 import type { ScorecardPlan } from "../plan.js";
 import type { EvidenceSource, Violation } from "../result.js";
@@ -24,8 +25,8 @@ export interface PlanPair {
 }
 
 export interface ComparedPlans {
-  readonly before: { readonly card: AthleteCard; readonly plan: ScorecardPlan };
-  readonly after: { readonly card: AthleteCard; readonly plan: ScorecardPlan };
+  readonly before: AthletePlan;
+  readonly after: AthletePlan;
 }
 
 export type PairRuleKind =

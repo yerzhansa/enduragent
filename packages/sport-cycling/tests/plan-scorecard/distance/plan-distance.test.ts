@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import {
   planDistance,
   TRAINING_PARTS,
@@ -11,6 +12,7 @@ import { sampleAthletes } from "../athletes/random-athletes.js";
 import {
   hardRide,
   rideChanged,
+  SOUND_ATHLETE,
   SOUND_PLAN,
   startedLater,
   weekChanged,
@@ -32,13 +34,20 @@ import {
 } from "../plans/written-plan.js";
 import { todaysPlanner } from "../relations/pair-run.js";
 
-const apart = (left: ScorecardPlan, right: ScorecardPlan) =>
-  planDistance(left, right, PROVISIONAL_THRESHOLDS);
+const FOR_A_FOCUS: AthleteCard = SOUND_ATHLETE;
+
+const apart = (left: ScorecardPlan, right: ScorecardPlan, card = FOR_A_FOCUS) =>
+  planDistance({ card, plan: left }, { card, plan: right }, PROVISIONAL_THRESHOLDS);
 
 const calendarOf = ({ calendar }: PlanDistance) =>
   calendar.result === "measured" ? calendar.value : calendar.missing;
 
-const SAME_TRAINING = { "load-shape": 0, "session-content": 0, "intensity-mix": 0 };
+const SAME_TRAINING = {
+  "load-shape": 0,
+  "session-content": 0,
+  "intensity-mix": 0,
+  structure: 0,
+};
 const NO_WEEKS: ScorecardPlan = { title: "Nothing", weeks: [] };
 
 const RANDOM_PLANS = sampleAthletes(20261228, 60).flatMap((input) => todaysPlanner(input) ?? []);
@@ -90,7 +99,12 @@ describe("the distance between two plans", () => {
   });
 
   it("is one in every part between a plan and nothing, and zero between two empty plans", () => {
-    const everything = { "load-shape": 1, "session-content": 1, "intensity-mix": 1 };
+    const everything = {
+      "load-shape": 1,
+      "session-content": 1,
+      "intensity-mix": 1,
+      structure: 1,
+    };
     expect(apart(SOUND_PLAN, NO_WEEKS)).toMatchObject(everything);
     expect(apart(SOUND_PLAN, withoutRides(SOUND_PLAN))).toMatchObject(everything);
     expect(apart(NO_WEEKS, NO_WEEKS)).toMatchObject(SAME_TRAINING);
@@ -181,6 +195,54 @@ describe("the calendar part", () => {
       "load-shape": apart(SOUND_PLAN, longerSundays(180))["load-shape"],
       "session-content": apart(SOUND_PLAN, longerSundays(180))["session-content"],
     });
+  });
+});
+
+describe("the structure part", () => {
+  const week = (kind: string, percent = 95) => ({
+    rides:
+      kind === "L"
+        ? [intervals(percent), easyRide(SUNDAY, 180)]
+        : [easyRide(TUESDAY, 60), easyRide(SUNDAY, 60)],
+  });
+  const block = (kinds: string, percent = 95) =>
+    writtenPlan(
+      kinds,
+      [...kinds].map((kind) => week(kind, percent)),
+    );
+
+  it("counts the weeks that are of another kind", () => {
+    const start = block("LLLRLLLR");
+    expect(["LLLRLLRL", "LLRLLLRL"].map((kinds) => apart(start, block(kinds)).structure)).toEqual([
+      2 / 8,
+      4 / 8,
+    ]);
+  });
+
+  it("counts a missing week in full", () => {
+    expect(apart(block("LLLR"), block("LLLRL")).structure).toBe(1 / 5);
+  });
+
+  it("tells phases with other hard work apart, although the week kinds are the same", () => {
+    expect(apart(block("LLLR"), block("LLLR", 118)).structure).toBe(1);
+    expect(apart(block("LLLR"), block("LLLR", 96)).structure).toBe(0);
+  });
+
+  it("knows a taper by the event", () => {
+    const raceWeek = { rides: [easyRide(TUESDAY, 60), eventRide(SUNDAY, "Event", 60)] };
+    const plan = writtenPlan("Taper", [..."LLLR"].map((kind) => week(kind)).concat(raceWeek));
+    const forTheEvent: AthleteCard = {
+      ...FOR_A_FOCUS,
+      goal: { kind: "event", date: plan.weeks[4].end },
+    };
+    expect(apart(plan, plan, forTheEvent).structure).toBe(0);
+    expect(
+      planDistance(
+        { card: forTheEvent, plan },
+        { card: FOR_A_FOCUS, plan: block("LLLRR") },
+        PROVISIONAL_THRESHOLDS,
+      ).structure,
+    ).toBe(2 / 5);
   });
 });
 

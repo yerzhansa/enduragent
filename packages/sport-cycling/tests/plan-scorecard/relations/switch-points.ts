@@ -2,7 +2,7 @@ import { effortOf } from "../../../src/plan-scorecard/intensity.js";
 import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { datedSessionsOf, sessionsOf } from "../../../src/plan-scorecard/sessions.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
-import type { SweptStep } from "./input-sweeps.js";
+import { INPUT_SWEEPS, type SweptStep } from "./input-sweeps.js";
 
 export interface SwitchPoint {
   readonly id: string;
@@ -28,7 +28,20 @@ const fitnessTests = (plan: ScorecardPlan) =>
 const isFlexible = (plan: ScorecardPlan) => datedSessionsOf(plan).length < sessionsOf(plan).length;
 const isStep = ({ from, to }: SweptStep, low: number, high: number) => from === low && to === high;
 
+const isALargePart = ({ input, from, to }: SweptStep) =>
+  INPUT_SWEEPS[input].hasAmounts &&
+  (to - from) / to > PROVISIONAL_THRESHOLDS.relations.largestSmallStep.value;
+
 export const SWITCH_POINTS: readonly SwitchPoint[] = [
+  {
+    id: "the-step-is-a-large-part-of-the-answer",
+    inputs: Object.keys(INPUT_SWEEPS),
+    place:
+      "Up from 1 hour, from 5 and 10 minutes, from 1 and 2 ride days, and from 1 and 2 hard sessions.",
+    reason:
+      "The step itself is more than a quarter of the new answer, so a plan that follows it changes as much.",
+    explains: isALargePart,
+  },
   {
     id: "event-too-far-away",
     inputs: ["goal[event].date"],
