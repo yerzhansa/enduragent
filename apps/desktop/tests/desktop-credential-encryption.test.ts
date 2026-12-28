@@ -1330,6 +1330,21 @@ describe("desktop credential encryption startup", () => {
 });
 
 describe("desktop startup wiring", () => {
+  it("waits for the Telegram cleanup, under the shared lock, before it selects the backend", async () => {
+    const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
+
+    const ownHome = source.indexOf("requireDesktopDaemonHome(selectedAthleteHome,");
+    const cleanup = source.indexOf("    await removeLegacyTelegramFiles({");
+    const selection = source.indexOf("await prepareDesktopCredentialEncryption({");
+    expect(ownHome).toBeGreaterThan(0);
+    expect(cleanup).toBeGreaterThan(ownHome);
+    expect(selection).toBeGreaterThan(cleanup);
+    expect(source.split("removeLegacyTelegramFiles(")).toHaveLength(2);
+    expect(source.slice(cleanup, source.indexOf("});", cleanup))).toContain(
+      "serializeEnvelopeMutation: serializeCredentialEnvelopeMutation",
+    );
+  });
+
   it("selects the credential backend once, before either vault is constructed", async () => {
     const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
 

@@ -35,6 +35,7 @@ test("traces hidden desktop startup through its first navigation", async ({}, te
       "adopt-device-timezone",
       "resolve-daemon",
       "resolve-athlete-home",
+      "remove-legacy-telegram-files",
       "prepare-credential-encryption",
       "reapply-credentials",
       "start-telegram",

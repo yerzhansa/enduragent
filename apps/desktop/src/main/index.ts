@@ -175,6 +175,7 @@ import { createDesktopUpdateVersionFloor } from "./update-version-floor.js";
 import { createDesktopHeartbeat, type DesktopRelease } from "./desktop-heartbeat.js";
 import { createDesktopUsage } from "./desktop-usage.js";
 import { followDesktopUsage, type DesktopUsageFollow } from "./desktop-usage-follow.js";
+import { removeLegacyTelegramFiles } from "./legacy-telegram-cleanup.js";
 import { LEGACY_TELEGRAM_DIRECTORY_NAME } from "./legacy-telegram-files.js";
 import {
   createTelegramControlCoordinator,
@@ -499,6 +500,12 @@ async function runDesktop(): Promise<void> {
     const telegramCredentialRoot = join(app.getPath("userData"), LEGACY_TELEGRAM_DIRECTORY_NAME);
     const serializeCredentialMutation = createCredentialMutationLock();
     const serializeCredentialEnvelopeMutation = createCredentialEnvelopeMutationLock();
+    traceDesktopStartupStage("remove-legacy-telegram-files");
+    await removeLegacyTelegramFiles({
+      telegramRoot: telegramCredentialRoot,
+      athleteHome: selectedAthleteHome,
+      serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
+    });
     const acceptanceCredentialBackend = acceptanceCredentialBackendForApp({
       app,
       hidden: desktopAcceptanceHidden,
