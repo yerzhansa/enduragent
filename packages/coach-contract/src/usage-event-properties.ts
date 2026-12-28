@@ -99,7 +99,6 @@ export const UsageEventPropertySchemas = {
   page_opened: z.strictObject({ page: UsageEventPageSchema }),
   provider_connected: z.strictObject({ provider: LlmProviderSchema }),
   intervals_connected: NoProperties,
-  conversation_started: NoProperties,
   message_sent: NoProperties,
   coach_reply_finished: z
     .strictObject({

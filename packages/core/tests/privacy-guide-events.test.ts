@@ -119,6 +119,16 @@ describe("privacy guide: Desktop usage events", () => {
     expect(missingFrom(DESKTOP_EVENTS, desktopEvents)).toEqual([]);
   });
 
+  it("lists no event that Desktop cannot send", () => {
+    const listed = DESKTOP_EVENTS.split("\n")
+      .filter((line) => line.startsWith("| ") && line.includes("`"))
+      .flatMap((line) => (line.split("|")[2] ?? "").trim().split("; "))
+      .flatMap((item) => /^`([a-z_]+)`/u.exec(item)?.[1] ?? []);
+
+    expect(listed).toContain("app_opened");
+    expect(listed.filter((name) => !USAGE_EVENT_NAMES.some((event) => event === name))).toEqual([]);
+  });
+
   it.each(Object.entries(PAGE_ROWS) as [UsageEventPage, string][])(
     "lists every %s page event in the %s row",
     (page, label) => {

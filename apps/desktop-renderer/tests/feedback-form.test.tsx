@@ -214,6 +214,6 @@ it("the guide describes the Feedback form for desktop", async () => {
   const guide = await readFile(resolve(import.meta.dirname, "../../../guides/privacy.md"), "utf8");
   const section = guide.split("### Feedback\n\n")[1]?.split("\n\n")[0]?.replaceAll("\n", " ");
   expect(section).toContain("choose **Feedback** in the sidebar");
-  expect(section).toContain("On Telegram, send `/feedback` with a note");
-  expect(section).toContain("the channel (`telegram` or `desktop`)");
+  expect(section).toContain("The app sends the note to `feedback.enduragent.icu`");
+  expect(section).toContain("the channel (`desktop`)");
 });

@@ -159,7 +159,7 @@ describe("desktop usage events", () => {
 
   it("drops every unsent event the moment sharing is turned off and resumes when turned back on", async () => {
     const { events, sent } = desktop(home());
-    events.record({ name: "conversation_started" });
+    events.record({ name: "intervals_connected" });
     events.setSharing(false);
     events.record({ name: "message_sent" });
     events.setSharing(true);

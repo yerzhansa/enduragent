@@ -435,6 +435,7 @@ describe("usage events wire contract against the merged Worker", () => {
   const botBody = { ...wireBody("cli"), surface: "telegram-desktop", os: undefined };
   const olderVersions: ReadonlyArray<readonly [string, unknown]> = [
     ["a message to the bot", { ...botBody, event: "message_sent" }],
+    ["a new chat with the bot", { ...botBody, event: "conversation_started" }],
     [
       "a bot command",
       { ...botBody, event: "telegram_command_used", properties: { command: "plan" } },

@@ -426,7 +426,6 @@ describe("desktop usage events contract", () => {
       "calendar_custom_opened",
       "calendar_custom_removed",
       "coach_reply_finished",
-      "conversation_started",
       "enduragent_account_erased",
       "feedback_sent",
       "free_credits_exhausted",

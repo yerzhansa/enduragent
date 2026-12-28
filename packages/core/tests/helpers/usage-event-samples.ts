@@ -63,7 +63,6 @@ export function sampleEvents(): UsageEvent[] {
       properties: { provider },
     })),
     { name: "intervals_connected" },
-    { name: "conversation_started" },
     { name: "message_sent" },
     {
       name: "coach_reply_finished",
