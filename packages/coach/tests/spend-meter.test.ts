@@ -977,7 +977,7 @@ describe("codex-agent notional usage", () => {
   function codexAgentLine(overrides: Partial<UsageLedgerLine> = {}): UsageLedgerLine {
     return line({
       provider: "codex-agent",
-      model: "gpt-5.6-sol",
+      model: "gpt-6.2-sol",
       inputTokens: 1_000_000,
       outputTokens: 100_000,
       cacheReadTokens: 0,
@@ -1005,7 +1005,7 @@ describe("codex-agent notional usage", () => {
 
   it("prices a delegated generation without accruing it against the cap", async () => {
     await ledger("usage-ledger.jsonl", [codexAgentLine()]);
-    const expected = priceCodexAgentInclusiveUsage("gpt-5.6-sol", notionalUsage);
+    const expected = priceCodexAgentInclusiveUsage("gpt-6.2-sol", notionalUsage);
 
     const summary = await summarize();
 
@@ -1022,7 +1022,7 @@ describe("codex-agent notional usage", () => {
     });
     expect(summary.routes[0]).toMatchObject({
       provider: "codex-agent",
-      model: "gpt-5.6-sol",
+      model: "gpt-6.2-sol",
       knownSpendUsd: 0,
       notionalSpendUsd: expected?.total,
       providerReportedGenerationCount: 0,
@@ -1050,7 +1050,7 @@ describe("codex-agent notional usage", () => {
     await ledger("usage-ledger.jsonl", [
       codexAgentLine({ inputTokens: 1_000_000, cacheReadTokens: 800_000 }),
     ]);
-    const expected = codexAgentCacheReadSavingsUsd("gpt-5.6-sol", 800_000);
+    const expected = codexAgentCacheReadSavingsUsd("gpt-6.2-sol", 800_000);
 
     const summary = await summarize();
 
@@ -1072,7 +1072,7 @@ describe("codex-agent notional usage", () => {
       codexAgentLine(),
       line({ providerReportedCostUsd: 0.2, cacheReadTokens: 0, cacheWriteTokens: 0 }),
     ]);
-    const expected = priceCodexAgentInclusiveUsage("gpt-5.6-sol", notionalUsage);
+    const expected = priceCodexAgentInclusiveUsage("gpt-6.2-sol", notionalUsage);
 
     const summary = await summarize();
 
@@ -1096,7 +1096,7 @@ describe("codex-agent notional usage", () => {
         totalTokens: 1_600,
       }),
     ]);
-    const expected = priceCodexAgentInclusiveUsage("gpt-5.6-sol", {
+    const expected = priceCodexAgentInclusiveUsage("gpt-6.2-sol", {
       inputTokens: 1_000,
       outputTokens: 100,
       cacheReadTokens: 400,

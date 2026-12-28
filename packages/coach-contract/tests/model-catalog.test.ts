@@ -133,7 +133,7 @@ describe("ResolvedModelProfileSchema", () => {
       kind: "catalog",
       catalogRevision: 1,
       provider: "openai",
-      model: "gpt-5.6-sol",
+      model: "gpt-6.2-sol",
       compatibilityProfile: "openai-ai-sdk-v1",
       contextWindowTokens: 1_050_000,
       imageInput: "supported",

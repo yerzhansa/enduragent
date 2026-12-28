@@ -443,7 +443,18 @@
           "wbalStart": "W′-balanse ved start",
           "wbalEnd": "W′-balanse ved slutt",
           "powerZoneTime": "Wattsone {{zone}}",
-          "heartRateZoneTime": "Pulssone {{zone}}"
+          "heartRateZoneTime": "Pulssone {{zone}}",
+          "avgStepLength": "Snittsteglengde",
+          "avgStride": "Snittsteg",
+          "decoupling": "Frakobling",
+          "maxPowerToWeight": "Maks watt per kilo",
+          "powerVariability": "5 s wattvariasjon",
+          "powerZoneFrom": "Wattsone fra",
+          "powerZoneTo": "Wattsone til",
+          "strainFromCp": "Strain fra CP",
+          "strainFromPMax": "Strain fra Pmax",
+          "strainFromWPrime": "Strain fra W′",
+          "strainScore": "Strain-score"
         },
         "unit": {
           "watts": "W",
@@ -500,34 +511,9 @@
     "preferences": "Innstillinger",
     "privacy": {
       "bot": "Bryteren gjelder også Telegram-boten som denne appen kjører.",
-      "more": "Hele listen på personvernsiden",
-      "never": {
-        "keys": "API-nøkler, påloggingstokener eller passord",
-        "messages": "Det du eller treneren skriver",
-        "name": "Navnet ditt eller e-postadressen din. Det finnes ingen {{product}}-konto.",
-        "plan": "Planen din",
-        "title": "Sendes aldri",
-        "training": "Turene dine, watt, puls eller andre treningsdata"
-      },
+      "more": "Hva vi sender",
       "sent": {
-        "checkIn": "Én gang om dagen, også når denne bryteren er av: et signal med appversjonen, ditt OS og en tilfeldig ID",
-        "fields": "Med hver av disse: tilfeldige installasjons- og økt-ID-er, app- og OS-versjonen, brikketypen din og landet ditt",
-        "freeModel": "Når en gratis modell tilbys, og når den brukes",
-        "ip": "Landet ditt hentes fra IP-adressen din. Serveren vår leser den og sletter deretter IP-adressen.",
-        "messages": "Hvor mange meldinger du sender, aldri hva de sier",
-        "pages": "Når appen åpnes eller oppdateres, og hvilke sider du åpner",
-        "planSteps": "Hvilket trinn du kom til da du lagde en ny plan: mål, uke, grenser eller utkast",
-        "planWeek": "Når du godtar den vanlige uken din, og hvor den kommer fra: historikk, innstilling, forhåndsvalg eller utøver",
-        "replies": "For hvert svar fra treneren: leverandør og modell, lengden i tokener, hvor lang tid det tok, og om det ble fullført",
-        "steps": "Når oppsettkortet vises, når du starter en pålogging eller kobler til en KI-leverandør eller intervals.icu, lager en plan, godkjenner eller avviser treningsendringer eller åpner Aktivitetsgjennomgang",
-        "telegram": "Når du kobler til, kobler sammen eller fjerner en Telegram-bot, når en chat med den starter, og hvilke botkommandoer du bruker, aldri hva du skriver etter dem",
-        "title": "Hva vi sender",
-        "lifeHappened": "Når du bruker «Noe kom i veien» på dagens treningsøkt (bare 45 min, kan ikke sykle, eller sliten eller syk), angrer det, eller starter eller avslutter «Ta det rolig» tidlig; aldri selve treningsøkten eller varigheten",
-        "buttons": "Hvilke knapper, lenker og brytere du trykker på, aldri teksten deres eller hva du skriver",
-        "outcomes": "Hva som kommer ut av det, for eksempel en fullført pålogging, synkronisering eller eksport, eller en endret innstilling",
-        "errors": "Hvilken feil eller melding appen viser, aldri teksten",
-        "feedback": "Når du åpner eller sender tilbakemelding, med en ID som knytter notatet ditt til disse bruksdataene",
-        "state": "Én gang om dagen: innstillingene dine, for eksempel språk og enheter, og om du har en plan eller turer"
+        "ip": "Landet ditt hentes fra IP-adressen din. Serveren vår leser den og sletter deretter IP-adressen."
       },
       "title": "Personvern",
       "usage": {
@@ -538,7 +524,11 @@
         "on": "Anonyme tellinger som viser oss hva vi kan forbedre.",
         "title": "Del bruksdata"
       },
-      "where": "Dataene går via serveren vår til PostHog i USA."
+      "where": "Dataene går via serveren vår til PostHog i USA.",
+      "never": {
+        "content": "Bruksdata inneholder aldri det du eller treneren skriver, planen din, turene dine, watt, puls eller andre treningsdata.",
+        "identity": "De inneholder aldri API-nøkler, påloggingstokener, passord, navnet ditt eller e-postadressen din."
+      }
     },
     "units": {
       "detail": "Distanse og kroppsvekt følger denne innstillingen. Forholdet mellom effekt og vekt i sykling vises fortsatt i W/kg.",
@@ -1176,8 +1166,7 @@
         "fastAndCheap": "rask og billig",
         "faster": "raskere",
         "manyModels": "én nøkkel, mange modeller",
-        "mostCapable": "mest kapabel",
-        "recommended": "anbefalt"
+        "mostCapable": "mest kapabel"
       },
       "modelVia": "{{model}} (via {{provider}})",
       "otherModel": "Annen modell…",
@@ -2426,8 +2415,7 @@
         "fastAndCheap": "rask og rimelig",
         "faster": "raskere",
         "manyModels": "én nøkkel, mange modeller",
-        "mostCapable": "mest kapabel",
-        "recommended": "anbefalt"
+        "mostCapable": "mest kapabel"
       },
       "modelName": "Modellnavn",
       "modelNameIsRequired": "Modellnavn er påkrevd",
@@ -3568,7 +3556,6 @@
   "feedback": {
     "button": "Tilbakemelding",
     "close": "Lukk",
-    "detail": "Går til dem som lager {{product}}, ikke til treneren din.",
     "failed": "Notatet kunne ikke sendes. Det ligger fortsatt i feltet — prøv igjen.",
     "label": "Notatet ditt",
     "placeholder": "Hva gikk galt, eller hva ville hjulpet?",
@@ -3576,9 +3563,7 @@
     "sending": "Sender…",
     "sent": "Takk — vi har mottatt notatet ditt.",
     "title": "Send tilbakemelding",
-    "tooLong": "Hold notatet på {{limit}} tegn eller færre. Ingenting ble sendt.",
-    "usageInfoLabel": "Slik knyttes notatet ditt til bruksdata",
-    "usageInfo": "Mens Del bruksdata er på, knyttes notatet ditt til de anonyme bruksdataene fra denne økten."
+    "tooLong": "Hold notatet på {{limit}} tegn eller færre. Ingenting ble sendt."
   },
   "freeCoach": {
     "accountTitle": "{{product}}-konto",
@@ -3634,8 +3619,6 @@
     "pausedSubtitle": "Gratis kreditter er satt på pause denne måneden",
     "privacyAccount": "Du har brukt Free Coach på {{computer}} før.",
     "privacyDeleted": "{{product}}-kontoen din ble slettet.",
-    "privacyNeverName": "Navnet ditt, e-postadressen din eller Google-kontoen din",
-    "privacySent": "Når gratis kreditter begynner å gå tom, er brukt opp eller satt på pause, når du klikker på Kjøp kreditter, og når du sletter {{product}}-kontoen din",
     "receiptNotEnough": "Trener-KI: {{provider}}, ikke nok gratis kreditter til et svar",
     "receiptOtherDevice": "Trener-KI: {{provider}} pålogget på en annen enhet",
     "signInAgain": "Logg på igjen",

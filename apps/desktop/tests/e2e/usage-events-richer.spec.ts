@@ -85,17 +85,8 @@ test.describe("Richer usage events", () => {
     await page.getByRole("button", { name: "Feedback", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Send feedback" });
     await expect(form).toBeVisible();
-    const info = form.getByRole("button", { name: "How your note links to usage data" });
-    await expect(async () => {
-      await page.mouse.move(0, 0);
-      await info.hover();
-      await expect(
-        page.getByText(
-          "While Share usage data is on, your note is linked to this session’s anonymous usage data.",
-        ),
-      ).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
-    await openOnCoach.shot("feedback-info-open");
+    await expect(form.getByRole("button", { name: /usage data/iu })).toHaveCount(0);
+    await openOnCoach.shot("feedback-form");
     await form.getByRole("textbox", { name: "Your note" }).fill(NOTE);
     await form.getByRole("button", { name: "Send", exact: true }).click();
     await expect(form.getByRole("status")).toHaveText("Thanks — we received your note.");

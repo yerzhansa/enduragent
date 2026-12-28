@@ -30,7 +30,7 @@ export interface PricedCost {
 // float artifacts (e.g. 0.8899999999999999) are intentional and byte-identical
 // to the source — do not normalize them, or ledger output drifts. Regenerate by
 // extracting the cost slice for these six providers from the upstream catalog.
-// Refreshed: 2026-07-28.
+// Refreshed: 2026-07-28. The gpt-6 rows are from model catalog revision 13.
 export const PRICE_TABLE: Record<string, Record<string, ModelCost>> = {
   "anthropic": {
     "claude-3-5-haiku-20241022": { input: 0.8, output: 4, cacheRead: 0.08, cacheWrite: 1 },
@@ -98,8 +98,9 @@ export const PRICE_TABLE: Record<string, Record<string, ModelCost>> = {
     "gpt-5.5": { input: 5, output: 30, cacheRead: 0.5, cacheWrite: 0 },
     "gpt-5.6": { input: 5, output: 30, cacheRead: 0.5, cacheWrite: 0 },
     "gpt-5.6-luna": { input: 1, output: 6, cacheRead: 0.1, cacheWrite: 0 },
-    "gpt-5.6-sol": { input: 5, output: 30, cacheRead: 0.5, cacheWrite: 0 },
     "gpt-5.6-terra": { input: 2.5, output: 15, cacheRead: 0.25, cacheWrite: 0 },
+    "gpt-6-luna": { input: 0.2, output: 0.75, cacheRead: 0.02, cacheWrite: 0.25 },
+    "gpt-6.2-sol": { input: 4, output: 15, cacheRead: 0.2, cacheWrite: 5 },
     "o1": { input: 15, output: 60, cacheRead: 7.5, cacheWrite: 0 },
     "o1-pro": { input: 150, output: 600, cacheRead: 0, cacheWrite: 0 },
     "o3": { input: 2, output: 8, cacheRead: 0.5, cacheWrite: 0 },
@@ -301,7 +302,7 @@ export const PRICE_TABLE: Record<string, Record<string, ModelCost>> = {
     "openai/gpt-5.4-mini": { input: 0.75, output: 4.5, cacheRead: 0.075, cacheWrite: 0 },
     "openai/gpt-5.4-nano": { input: 0.19999999999999998, output: 1.25, cacheRead: 0.02, cacheWrite: 0 },
     "openai/gpt-5.4-pro": { input: 30, output: 180, cacheRead: 0, cacheWrite: 0 },
-    "openai/gpt-5.6-sol": { input: 5, output: 30, cacheRead: 0, cacheWrite: 0 },
+    "openai/gpt-6.2-sol": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
     "openai/gpt-audio": { input: 2.5, output: 10, cacheRead: 0, cacheWrite: 0 },
     "openai/gpt-audio-mini": { input: 0.6, output: 2.4, cacheRead: 0, cacheWrite: 0 },
     "openai/gpt-oss-120b": { input: 0.039, output: 0.19, cacheRead: 0, cacheWrite: 0 },
@@ -431,8 +432,9 @@ export const PRICE_TABLE: Record<string, Record<string, ModelCost>> = {
     "gpt-5.4-mini": { input: 0.75, output: 4.5, cacheRead: 0.075, cacheWrite: 0 },
     "gpt-5.5": { input: 5, output: 30, cacheRead: 0.5, cacheWrite: 0 },
     "gpt-5.6-luna": { input: 1, output: 6, cacheRead: 0.1, cacheWrite: 0 },
-    "gpt-5.6-sol": { input: 5, output: 30, cacheRead: 0.5, cacheWrite: 0 },
     "gpt-5.6-terra": { input: 2.5, output: 15, cacheRead: 0.25, cacheWrite: 0 },
+    "gpt-6-luna": { input: 0.2, output: 0.75, cacheRead: 0.02, cacheWrite: 0 },
+    "gpt-6.2-sol": { input: 4, output: 15, cacheRead: 0.2, cacheWrite: 0 },
   },
 };
 

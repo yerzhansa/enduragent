@@ -593,7 +593,7 @@ describe("turn line — winning generation usage and cost", () => {
       cyclingSport as unknown as Sport,
       {
         ...config,
-        llm: { ...config.llm, model: "gpt-5.6-sol" },
+        llm: { ...config.llm, model: "gpt-6.2-sol" },
       },
       {
         catalog: bundledAcceptedCatalog(),
@@ -645,7 +645,7 @@ describe("turn line — winning generation usage and cost", () => {
     expect(turnLine?.inputTokens).toBe(50);
     expect(turnLine?.outputTokens).toBe(20);
     expect(turnLine?.totalTokens).toBe(70);
-    expect(turnLine?.cost?.total).toBeCloseTo(0.00085, 12);
+    expect(turnLine?.cost?.total).toBeCloseTo(0.0005, 12);
     expect(turnLine?.cost?.total).toBeCloseTo(
       chatCalls.reduce((sum, l) => sum + (l.cost?.total ?? 0), 0),
       12,

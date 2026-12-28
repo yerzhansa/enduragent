@@ -253,9 +253,9 @@ describe("free route runtime resolution", () => {
     const dataDir = temporaryDirectory();
     const projected = engineConfigFromConfig(
       openRouterConfig(dataDir, {
-        fallbackModels: ["anthropic/claude-sonnet-5.5"],
+        fallbackModels: ["anthropic/claude-sonnet-5.6"],
         compactModel: "deepseek/deepseek-v4.1-flash-1017",
-        flushModel: "anthropic/claude-sonnet-5.5",
+        flushModel: "anthropic/claude-sonnet-5.6",
       }),
       { catalog: acceptedHostedCatalog(), profileStorageDirectory: join(dataDir, "profiles") },
     );
@@ -273,12 +273,12 @@ describe("free route runtime resolution", () => {
     const projected = engineConfigFromConfig(
       openRouterConfig(dataDir, {
         model: "deepseek/deepseek-v4.1-flash-1017",
-        fallbackModels: ["anthropic/claude-sonnet-5.5"],
+        fallbackModels: ["anthropic/claude-sonnet-5.6"],
       }),
       { catalog: acceptedHostedCatalog(), profileStorageDirectory: join(dataDir, "profiles") },
     );
 
-    expect(projected.llm.fallbackModels).toEqual(["anthropic/claude-sonnet-5.5"]);
+    expect(projected.llm.fallbackModels).toEqual(["anthropic/claude-sonnet-5.6"]);
     expect(projected.models.chat.pricing).toMatchObject({ inputUsdPerMillion: 0.15 });
   });
 

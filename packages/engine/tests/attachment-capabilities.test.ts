@@ -33,9 +33,9 @@ function active(
 
 describe("attachment capability resolution", () => {
   it.each([
-    ["openai", "gpt-5.6-sol"],
-    ["anthropic", "claude-sonnet-5"],
-    ["google", "gemini-3.6-flash"],
+    ["openai", "gpt-6.2-sol"],
+    ["anthropic", "claude-sonnet-5-6"],
+    ["google", "gemini-4-hydrogen"],
   ] as const)("enables maintained %s image input", (provider, model) => {
     expect(
       resolveAttachmentCapabilities({

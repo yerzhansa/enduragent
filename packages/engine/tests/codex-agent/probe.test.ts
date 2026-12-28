@@ -13,7 +13,7 @@ import {
 import { createFakeCodex, type FakeCodex } from "./helpers/fake-codex.js";
 
 const TEST_TIMEOUT_MS = 30_000;
-const MODEL = "gpt-5.6-sol";
+const MODEL = "gpt-6.2-sol";
 
 let fake: FakeCodex | null = null;
 let warnings: string[] = [];
@@ -83,7 +83,7 @@ describe("ensureCodexAgentReady census", () => {
       });
       expect(result.identityLine).toBe("Signed in as athlete@example.test - ChatGPT Pro plan");
       expect(result.foreignServers).toEqual(["alpha", "beta"]);
-      expect(result.models).toEqual(["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"]);
+      expect(result.models).toEqual(["gpt-6.2-sol", "gpt-5.6-terra", "gpt-5.6-luna"]);
       expect(result.warnings).toEqual([]);
       expect(warnings).toEqual([]);
 

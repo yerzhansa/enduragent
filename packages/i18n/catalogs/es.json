@@ -443,7 +443,18 @@
           "wbalStart": "Balance de W′ al inicio",
           "wbalEnd": "Balance de W′ al final",
           "powerZoneTime": "Zona de potencia {{zone}}",
-          "heartRateZoneTime": "Zona de FC {{zone}}"
+          "heartRateZoneTime": "Zona de FC {{zone}}",
+          "avgStepLength": "Longitud de paso media",
+          "avgStride": "Zancada media",
+          "decoupling": "Desacoplamiento",
+          "maxPowerToWeight": "Potencia-peso máx.",
+          "powerVariability": "Variabilidad de potencia 5 s",
+          "powerZoneFrom": "Zona de potencia mín.",
+          "powerZoneTo": "Zona de potencia máx.",
+          "strainFromCp": "Strain de CP",
+          "strainFromPMax": "Strain de Pmax",
+          "strainFromWPrime": "Strain de W′",
+          "strainScore": "Puntuación de strain"
         },
         "unit": {
           "watts": "W",
@@ -500,34 +511,9 @@
     "preferences": "Preferencias",
     "privacy": {
       "bot": "El interruptor también se aplica al bot de Telegram que ejecuta esta aplicación.",
-      "more": "Lista completa en la página de privacidad",
-      "never": {
-        "keys": "Claves de API, tokens de inicio de sesión o contraseñas",
-        "messages": "Lo que tú o el entrenador escribís",
-        "name": "Tu nombre o tu correo electrónico. No existe ninguna cuenta de {{product}}.",
-        "plan": "Tu plan",
-        "title": "Nunca se envía",
-        "training": "Tus salidas, potencia, frecuencia cardiaca u otros datos de entrenamiento"
-      },
+      "more": "Qué enviamos",
       "sent": {
-        "checkIn": "Una vez al día, incluso con este interruptor desactivado: una señal con la versión de la aplicación, tu OS y un ID aleatorio",
-        "fields": "Con cada uno de estos datos: ID aleatorios de instalación y de sesión, las versiones de la aplicación y del OS, tu tipo de chip y tu país",
-        "freeModel": "Cuándo se ofrece un modelo gratuito y cuándo se usa",
-        "ip": "Tu país se obtiene de tu dirección IP. Nuestro servidor la lee y luego borra la IP.",
-        "messages": "Cuántos mensajes envías, nunca lo que dicen",
-        "pages": "Cuándo se abre o se actualiza la aplicación y qué páginas abres",
-        "planSteps": "Hasta qué paso llegas al crear un plan nuevo: objetivo, semana, límites o borrador",
-        "planWeek": "Cuándo aceptas tu semana habitual y de dónde viene: historial, preferencia, predefinida o deportista",
-        "replies": "Por cada respuesta del entrenador: el proveedor y el modelo, su longitud en tokens, cuánto tardó y si terminó",
-        "steps": "Cuándo se muestra la tarjeta de configuración, cuándo empiezas un inicio de sesión o conectas un proveedor de IA o intervals.icu, creas un plan, apruebas o rechazas cambios de entrenamientos, o abres Revisión de actividades",
-        "telegram": "Cuando conectas, vinculas o quitas un bot de Telegram, cuando empieza un chat con él, y qué comandos del bot usas, nunca lo que escribes después",
-        "title": "Qué enviamos",
-        "lifeHappened": "Cuándo usas «Imprevisto» en el entrenamiento de hoy (solo 45 min, hoy no puedo rodar, o cansancio o enfermedad), lo deshaces, o inicias o terminas antes «Rodar suave»; nunca el entrenamiento ni su duración",
-        "buttons": "Qué botones, enlaces e interruptores pulsas, nunca su texto ni lo que escribes",
-        "outcomes": "Qué resulta de ello, como un inicio de sesión, una sincronización o una exportación terminados, o un ajuste cambiado",
-        "errors": "Qué error o aviso muestra la aplicación, nunca su texto",
-        "feedback": "Cuándo abres o envías comentarios, con un ID que vincula tu nota a estos datos de uso",
-        "state": "Una vez al día: tus ajustes, como el idioma y las unidades, y si tienes un plan o salidas"
+        "ip": "Tu país se obtiene de tu dirección IP. Nuestro servidor la lee y luego borra la IP."
       },
       "title": "Privacidad",
       "usage": {
@@ -538,7 +524,11 @@
         "on": "Recuentos anónimos que nos muestran qué mejorar.",
         "title": "Compartir datos de uso"
       },
-      "where": "Los datos pasan por nuestro servidor hasta PostHog, en EE. UU."
+      "where": "Los datos pasan por nuestro servidor hasta PostHog, en EE. UU.",
+      "never": {
+        "content": "Los datos de uso nunca incluyen lo que tú o el entrenador escribís, tu plan, tus salidas, potencia, frecuencia cardiaca ni otros datos de entrenamiento.",
+        "identity": "Nunca incluyen claves de API, tokens de inicio de sesión, contraseñas, tu nombre ni tu correo electrónico."
+      }
     },
     "units": {
       "detail": "La distancia y la masa corporal siguen este ajuste. La relación potencia-peso en ciclismo se mantiene en W/kg.",
@@ -1176,8 +1166,7 @@
         "fastAndCheap": "rápido y económico",
         "faster": "más rápido",
         "manyModels": "una clave, muchos modelos",
-        "mostCapable": "el más capaz",
-        "recommended": "recomendado"
+        "mostCapable": "el más capaz"
       },
       "modelVia": "{{model}} (mediante {{provider}})",
       "otherModel": "Otro modelo…",
@@ -2189,8 +2178,7 @@
         "fastAndCheap": "rápido y económico",
         "faster": "más rápido",
         "manyModels": "una clave, muchos modelos",
-        "mostCapable": "el más capaz",
-        "recommended": "recomendado"
+        "mostCapable": "el más capaz"
       },
       "modelName": "Nombre del modelo",
       "modelNameIsRequired": "El nombre del modelo es obligatorio",
@@ -3568,7 +3556,6 @@
   "feedback": {
     "button": "Comentarios",
     "close": "Cerrar",
-    "detail": "Llega a los creadores de {{product}}, no a tu entrenador.",
     "failed": "No se pudo enviar esa nota. Sigue en el recuadro; inténtalo de nuevo.",
     "label": "Tu nota",
     "placeholder": "¿Qué salió mal o qué te ayudaría?",
@@ -3576,9 +3563,7 @@
     "sending": "Enviando…",
     "sent": "Gracias: hemos recibido tu nota.",
     "title": "Enviar comentarios",
-    "tooLong": "Deja tu nota en {{limit}} caracteres o menos. No se ha enviado nada.",
-    "usageInfoLabel": "Cómo se vincula tu nota a los datos de uso",
-    "usageInfo": "Mientras Compartir datos de uso está activado, tu nota se vincula a los datos de uso anónimos de esta sesión."
+    "tooLong": "Deja tu nota en {{limit}} caracteres o menos. No se ha enviado nada."
   },
   "freeCoach": {
     "accountTitle": "Cuenta de {{product}}",
@@ -3634,8 +3619,6 @@
     "pausedSubtitle": "Los créditos gratuitos están en pausa este mes",
     "privacyAccount": "Ya usaste Free Coach en {{computer}}.",
     "privacyDeleted": "Tu cuenta de {{product}} se eliminó.",
-    "privacyNeverName": "Tu nombre, tu correo electrónico o tu cuenta de Google",
-    "privacySent": "Cuándo quedan pocos créditos gratuitos, se agotan o se pausan, cuándo pulsas Comprar créditos y cuándo eliminas tu cuenta de {{product}}",
     "receiptNotEnough": "IA del entrenador: {{provider}}, no hay suficientes créditos gratuitos para una respuesta",
     "receiptOtherDevice": "IA del entrenador: {{provider}} con la sesión iniciada en otro dispositivo",
     "signInAgain": "Volver a iniciar sesión",
