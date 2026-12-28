@@ -167,9 +167,7 @@ describe("the named athletes", () => {
 describe("the list of known failures", () => {
   const line = "random 7 | weekly-hours | week 3 | measured 2 days, expected at most 1 day | cause";
 
-  it("names each failure once, with its finding", () => {
-    const names = listedFailures().map((each) => each.split(" | ").slice(0, 3).join(" | "));
-    expect(new Set(names).size).toBe(names.length);
+  it("names a finding for each failure", () => {
     expect(listedFailures().filter((each) => each.endsWith("NO FINDING"))).toEqual([]);
   });
 
@@ -180,6 +178,15 @@ describe("the list of known failures", () => {
     expect(differences([worse], [line])).toEqual([`CHANGED ${worse}\n  listed as ${line}`]);
     expect(differences([line, elsewhere], [line])).toEqual([`NEW ${elsewhere}`]);
     expect(differences([], [line])).toEqual([`GONE ${line}`]);
+  });
+
+  it("counts two failures at one place as two", () => {
+    const second = line.replace("measured 2", "measured 5");
+    expect(differences([second, line], [line])).toEqual([
+      `CHANGED ${second}\n  listed as ${line}`,
+      `NEW ${line}`,
+    ]);
+    expect(differences([line], [line, second])).toEqual([`GONE ${second}`]);
   });
 
   it("shows a failure that no finding explains", () => {

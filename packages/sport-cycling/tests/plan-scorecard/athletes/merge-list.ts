@@ -46,12 +46,20 @@ export function linesOf(failures: readonly Failure[], athletes: MergeSet): strin
   );
 }
 
-const nameOf = (line: string) =>
-  line.split(COLUMN).slice(0, COLUMNS_THAT_NAME_A_FAILURE).join(COLUMN);
+function byName(lines: readonly string[]): ReadonlyMap<string, string> {
+  const named = new Map<string, string>();
+  for (const line of lines) {
+    const name = line.split(COLUMN).slice(0, COLUMNS_THAT_NAME_A_FAILURE).join(COLUMN);
+    let place = 1;
+    while (named.has(`${name} ${place}`)) place += 1;
+    named.set(`${name} ${place}`, line);
+  }
+  return named;
+}
 
 export function differences(today: readonly string[], listed: readonly string[]): string[] {
-  const now = new Map(today.map((line) => [nameOf(line), line]));
-  const before = new Map(listed.map((line) => [nameOf(line), line]));
+  const now = byName(today);
+  const before = byName(listed);
   return [
     ...[...now].flatMap(([name, line]) => {
       const old = before.get(name);
