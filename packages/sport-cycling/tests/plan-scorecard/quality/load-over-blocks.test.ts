@@ -51,6 +51,11 @@ describe("a return to a load of the last 4 weeks", () => {
     );
   });
 
+  it("is not asked of the first week with rides", () => {
+    expect(resultOf("load-ramp", easyWeeks([0, 200, 210]))).toBe("pass");
+    expect(resultOf("load-ramp", easyWeeks([0, 200, 240]))).toBe("fail 3");
+  });
+
   it("still names a later jump after weeks without rides", () => {
     expect(resultOf("load-ramp", easyWeeks([400, 0, 0, 0, 0, 200, 400]))).toBe("fail 7");
   });
@@ -100,6 +105,15 @@ describe("a week after one that fills the hours", () => {
   });
 });
 
+describe("a week in a block whose hard ride has no steps", () => {
+  it("asks for them, because the load may have fallen", () => {
+    const sweetSpot = intervals(3, 12, 91);
+    const known = [sweetSpot, long(150)];
+    const unknown = [{ ...sweetSpot, steps: null }, long(150)];
+    expect(resultOf("load-rises", riders([known, unknown]))).toBe(NO_LOAD);
+  });
+});
+
 describe("a later block whose only hard ride has no steps", () => {
   it("asks for them, because the block before it had no hard work", () => {
     const unknown = { ...intervals(3, 12, 91), minutes: 60, steps: null };
@@ -115,6 +129,16 @@ describe("a week that is much lighter than the week before it", () => {
       easyWeeks([400, 400, 400, 120, 120, 120, 120, 80]),
     );
     expect(outcome.result).toBe("pass");
+  });
+});
+
+describe("too many loading weeks after an easier week inside a block", () => {
+  it("are counted from that week", () => {
+    const weeks = easyWeeks([400, 400, 400, 275, 275, 275, 275, 275, 275]);
+    const outcome = runCheck("recovery-weeks-exist", weeks);
+    expect(outcome.result === "fail" && outcome.violations.map(({ problem }) => problem)).toEqual([
+      "too many loading weeks in a row, with no easier week since week 4",
+    ]);
   });
 });
 

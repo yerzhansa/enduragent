@@ -73,7 +73,7 @@ describe("an athlete whose own rides or answers leave no room for a planned hard
     );
   };
   const NOT_APPLICABLE = Array.from({ length: 4 }, () => "not-applicable");
-  const groupRide = (weekday: 3 | 6) =>
+  const groupRide = (weekday: 1 | 3 | 6 | 7) =>
     ({ kind: "group-ride", weekday, minutes: 120, effort: "hard" }) as const;
 
   it.each<[string, Partial<AthleteCard>]>([
@@ -87,6 +87,15 @@ describe("an athlete whose own rides or answers leave no room for a planned hard
       },
     ],
     [
+      "a hard group ride on Monday, and Sunday as the only ride day",
+      { rideDays: { kind: "chosen", weekdays: [7] }, rules: [groupRide(1)] },
+    ],
+    [
+      "a hard group ride on Sunday, and Monday as the only ride day",
+      { rideDays: { kind: "chosen", weekdays: [1] }, rules: [groupRide(7)] },
+    ],
+    ["rides of at most 7 minutes", { longestRideMinutes: 7 }],
+    [
       "no hard riding at any time",
       { rules: [{ kind: "dates-without-hard", from: null, to: null }] },
     ],
@@ -99,6 +108,7 @@ describe("an athlete whose own rides or answers leave no room for a planned hard
 
   it.each<[string, Partial<AthleteCard>]>([
     ["no limit on hard sessions", {}],
+    ["rides of at most 8 minutes", { longestRideMinutes: 8 }],
     [
       "two hard sessions a week, one of them the group ride",
       { maxHardSessionsPerWeek: 2, rules: [groupRide(6)] },

@@ -3,9 +3,16 @@ import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import { loadOf } from "../../../src/plan-scorecard/intensity.js";
 import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
-import { inWeeks, longerWeeks, planned, weekOf } from "../faults/fault.js";
+import {
+  inSessions,
+  inWeeks,
+  isKeySession,
+  longerWeeks,
+  planned,
+  weekOf,
+} from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
-import { resultOf, runCheck } from "./run-check.js";
+import { NO_LOAD, resultOf, runCheck } from "./run-check.js";
 
 const LOAD_OF_WEEK_ONE = weekOf(1).sessions.reduce(
   (sum, session) => sum + loadOf(session, PROVISIONAL_THRESHOLDS).load,
@@ -25,6 +32,14 @@ describe("the load of the first week", () => {
     expect(sharesOfRecent(111, 360)).toBe("fail 1");
     expect(sharesOfRecent(85, 360)).toBe("pass");
     expect(sharesOfRecent(84, 360)).toBe("fail 1");
+  });
+
+  it("is not judged when a hard ride has no steps", () => {
+    const withoutSteps = inSessions([1], (session) =>
+      isKeySession(session) ? { ...session, steps: null } : session,
+    );
+    const athlete = { recentWeeklyMinutes: 360, recentWeeklyLoad: (LOAD_OF_WEEK_ONE * 100) / 84 };
+    expect(resultFor(athlete, withoutSteps)).toBe(NO_LOAD);
   });
 
   it("fails at three times the recent load, also when the recent minutes are missing", () => {

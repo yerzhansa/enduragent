@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ftpTest } from "../faults/proving-plan.js";
 import { keyRide, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
-import { easy, intervals, long, resultOf, riders } from "./run-check.js";
+import { easy, intervals, long, NO_STEPS, resultOf, riders } from "./run-check.js";
 
 const REST = [easy(50), long(70)];
 
@@ -42,6 +42,22 @@ describe("sessions that are matched one to one", () => {
   });
 });
 
+describe("sessions of other sizes", () => {
+  const small = intervals(2, 12, 91);
+  const big = intervals(3, 15, 91, THURSDAY);
+
+  it("are matched from the biggest to the smallest, whatever their day", () => {
+    expect(progressOf([intervals(3, 12, 91)], [small, big])).toBe("pass");
+    expect(progressOf([small, big], [intervals(3, 12, 91)])).toBe("fail 2");
+  });
+
+  it("are matched with their own kind before another one", () => {
+    const first = [intervals(3, 10, 96), intervals(7, 4, 112, THURSDAY)];
+    const last = [intervals(2, 10, 96), intervals(7, 4, 109, THURSDAY)];
+    expect(progressOf(first, last)).toBe("fail 2");
+  });
+});
+
 describe("a hard ride that is no key session", () => {
   const testAfter = (warmUp: number): WrittenRide => {
     const { name, steps } = ftpTest(THURSDAY);
@@ -61,6 +77,13 @@ describe("work of the first block that comes back in the third", () => {
     const id = "later-blocks-bring-new-work";
     expect(inTurn(id, sweetSpot, REST, vo2max, REST, sweetSpot)).toBe("fail 5");
     expect(inTurn(id, sweetSpot, REST, vo2max, REST, [intervals(3, 15, 91)])).toBe("pass");
+  });
+
+  it("may have been in an earlier block whose hard ride has no steps", () => {
+    const unknown = [{ ...intervals(3, 12, 91), steps: null }];
+    expect(inTurn("later-blocks-bring-new-work", unknown, REST, [intervals(3, 15, 91)])).toBe(
+      NO_STEPS,
+    );
   });
 });
 

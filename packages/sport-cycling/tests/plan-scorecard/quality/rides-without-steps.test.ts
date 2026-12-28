@@ -150,6 +150,15 @@ describe("the athlete's own hard ride without steps", () => {
   });
 });
 
+describe("an easy ride without steps", () => {
+  it("has no known load, because easy riding has a range of power", () => {
+    const { plan, athlete } = riders([[long(200)], [long(210)]]);
+    const steps = inSessions([2], (each) => ({ ...each, steps: null, statedEffort: "easy" }), plan);
+    expect(resultOf("load-ramp", { plan, athlete })).toBe("pass");
+    expect(resultOf("load-ramp", { plan: steps, athlete })).toBe(NO_LOAD);
+  });
+});
+
 describe("the athlete's own ride of unknown effort in race week", () => {
   it("may be the hard ride that race week needs", () => {
     const usual = [intervals(3, 12, 91), long(150)];

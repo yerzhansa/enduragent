@@ -73,6 +73,26 @@ describe("key sessions that come back in a later block", () => {
   });
 });
 
+describe("a week of the same block with other hard work", () => {
+  const [sweetSpot, vo2max] = SWEET_SPOT_AND_VO2MAX;
+  const next = (first: readonly WrittenRide[], second: readonly WrittenRide[]) =>
+    resultOf(
+      "weeks-not-copied",
+      riders([first, second].map((hard) => [...hard, easy(60), long(90)])),
+    );
+
+  it("is no copy when a hard ride is added or left out", () => {
+    expect(next([sweetSpot], [sweetSpot, vo2max])).toBe("pass");
+    expect(next([sweetSpot, vo2max], [sweetSpot])).toBe("pass");
+  });
+
+  it("is no copy when the power moves by more than 2 points, up or down", () => {
+    expect(next([intervals(3, 12, 93)], [intervals(3, 12, 89)])).toBe("pass");
+    expect(next([intervals(3, 12, 89)], [intervals(3, 12, 93)])).toBe("pass");
+    expect(next([intervals(3, 12, 91)], [intervals(3, 12, 89)])).toBe("fail 2");
+  });
+});
+
 describe("weeks of later blocks without a planned key session", () => {
   const again = (week: readonly WrittenRide[], rules: readonly AthleteRule[] = []) => {
     const more = week.map((ride) => (ride.name === "Long ride" ? long(120) : ride));
