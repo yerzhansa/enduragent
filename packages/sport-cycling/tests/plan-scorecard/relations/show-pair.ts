@@ -23,6 +23,7 @@ export const HOW_TO_NAME_A_PAIR = [
   `  "random 53 | week[fixed].usableWeekdays: one more day"`,
   `  "week.weeklyHoursLimit | event rider with flexible days | 6 hours to 6.5 hours"`,
   "For a line of measured-pairs.txt you see its first athlete who fails, or one of its athletes when none fails. For another, take the number from its last column.",
+  `The "steps with two plans" lines of large-jumps.txt count steps and name no pair.`,
 ];
 
 function sweptPair(input: string, athlete: string, step: string): FoundPair | null {

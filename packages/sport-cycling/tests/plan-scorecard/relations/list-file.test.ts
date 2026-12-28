@@ -60,6 +60,7 @@ describe("the lists that the command writes", () => {
   it("skip the headings, which say what the list covers", () => {
     expect(LARGE_JUMPS.headings.join(" ")).toContain("ten athletes only");
     expect(LARGE_JUMPS.headings.join(" ")).toContain("348 of 6,116 jumps (5.7%) had no name");
+    expect(LARGE_JUMPS.headings.join(" ")).toContain("or to a combination of answers");
     expect(linesIn(`# What the list covers\n# Columns\n${KNOWN}\n${NEW}\n`)).toEqual([KNOWN, NEW]);
     expect(linesIn("# An empty list\n")).toEqual([]);
   });

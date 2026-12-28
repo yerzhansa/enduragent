@@ -200,6 +200,12 @@ const CASES: readonly (readonly [string, PairRule, Answers, Answers])[] = [
     both({ rideDays: chosen(MONDAY, SUNDAY) }, ...oneMoreHard),
   ],
   [
+    "a second hard session: the only ride day is beside the hard group ride",
+    moreHardSessionsAreUsed,
+    both({ rideDays: chosen(MONDAY), rules: [hardTuesday] }, ...oneMoreHard),
+    both({ rideDays: chosen(THURSDAY), rules: [hardTuesday] }, ...oneMoreHard),
+  ],
+  [
     "a second hard session: hard group rides already use up the new limit",
     moreHardSessionsAreUsed,
     both({ rules: [hardTuesday, groupRide(SUNDAY, 60, "hard")] }, ...oneMoreHard),
@@ -264,6 +270,18 @@ const CASES: readonly (readonly [string, PairRule, Answers, Answers])[] = [
     moreHoursGiveMoreRiding,
     both({ rideDays: chosen(TUESDAY, SUNDAY), rules: [easyTuesday] }, ...hoursFrom(230)),
     both({ rideDays: chosen(THURSDAY, SUNDAY), rules: [easyTuesday] }, ...hoursFrom(230)),
+  ],
+  [
+    "more hours: the group ride and the ride day already hold almost all of the new time",
+    moreHoursGiveMoreRiding,
+    both({ rideDays: chosen(SUNDAY), rules: [easyTuesday] }, ...hoursFrom(229)),
+    both({ rideDays: chosen(SUNDAY), rules: [easyTuesday] }, ...hoursFrom(228)),
+  ],
+  [
+    "more hours: the ride day is full, and no event on another day takes more time",
+    moreHoursGiveMoreRiding,
+    both({ rideDays: chosen(TUESDAY) }, ...hoursFrom(180)),
+    both({ rideDays: chosen(TUESDAY), ...eventOn(LAST_DAY) }, ...hoursFrom(180)),
   ],
   [
     "more hours: five short group rides take every ride of the week",

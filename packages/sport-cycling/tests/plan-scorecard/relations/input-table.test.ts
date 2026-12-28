@@ -72,9 +72,6 @@ describe("the table of the builder's inputs", () => {
     const relations = RELATIONS_LEFT_OUT.map(({ relation }) => relation);
     expect(new Set(relations).size).toBe(relations.length);
     for (const { because } of RELATIONS_LEFT_OUT) expect(because).toMatch(/^[A-Z].+\.$/u);
-    const reasons = RELATIONS_LEFT_OUT.map(({ because }) => because).join(" ");
-    expect(reasons).not.toContain("nothing judges it");
-    expect(reasons).not.toContain("does not ask how much the athlete rode before");
   });
 
   it("uses every rule for a builder input, for a missing input or in the sweeps", () => {

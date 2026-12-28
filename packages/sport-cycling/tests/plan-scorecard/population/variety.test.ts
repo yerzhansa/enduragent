@@ -206,6 +206,14 @@ describe("what a pass does not prove, as the rules say", () => {
     for (const rule of rules) expect(judge(population, rule).result).toBe("pass");
   });
 
+  it("no compared athlete has a limit on days or dates or a group ride", () => {
+    const { veryDifferent, sameHours, almostTheSame } = populationBy(todaysPlanner);
+    const compared = [...veryDifferent, ...sameHours, ...almostTheSame].flatMap(({ plans }) =>
+      plans.flatMap(({ card }) => card.rules),
+    );
+    expect(compared).toEqual([]);
+  });
+
   it("a planner that ignores the hours has a higher ratio than today's", () => {
     expect(ratioOfTheLoad(ignoresTheHours)).toBeGreaterThan(ratioOfTheLoad(todaysPlanner));
   });
@@ -218,6 +226,7 @@ describe("what a pass does not prove, as the rules say", () => {
       expect(because).toContain("a higher ratio is not always better");
       expect(because).toContain("the wrong way round");
       expect(because).toContain("only for athletes with an event");
+      expect(because).toContain("no limits on days or dates and no group rides");
     }
     expect(plansFollowTheAthlete.because).toContain("both goal and usual riding");
     expect(plansFollowGoalAndRiding.because).toContain("gives every focus the same plan");

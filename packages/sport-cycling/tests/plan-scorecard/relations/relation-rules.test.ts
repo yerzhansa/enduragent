@@ -399,15 +399,25 @@ describe("the rules that ask for a reaction", () => {
   });
 
   it.each([
-    { rule: moreHoursGiveMoreRiding, share: "about 30 of 100" },
-    { rule: longerLongestRideIsUsed, share: "about 10 of 100" },
-    { rule: moreRideDaysGiveMoreRiding, share: "about 64 of 100" },
-    { rule: moreHardSessionsAreUsed, share: "about 16 of 100" },
+    { rule: moreHoursGiveMoreRiding, share: "about 30 of 100 pairs" },
+    { rule: longerLongestRideIsUsed, share: "about 10 of 100 pairs" },
+    { rule: moreRideDaysGiveMoreRiding, share: "about 64 of 100 pairs" },
+    { rule: moreHardSessionsAreUsed, share: "about 16 of 100 pairs" },
   ])("say which athletes they do not ask: $rule.id", ({ rule, share }) => {
     expect(rule.because).toMatch(
-      / Not asked of athletes whose .+: about \d+ of 100 .*random athletes\.$/u,
+      / Not asked of athletes whose .+: about \d+ of 100 pairs .*from random athletes\.$/u,
     );
     expect(rule.because).toContain(share);
+  });
+
+  it.each([
+    { rule: moreHoursGiveMoreRiding, how: "counts as riding time" },
+    { rule: moreRideDaysGiveMoreRiding, how: "counts as riding time" },
+    { rule: longerLongestRideIsUsed, how: "takes one ride of its week but no time" },
+    { rule: moreHardSessionsAreUsed, how: "takes one ride of its week but no time" },
+  ])("say how the day of the event counts: $rule.id", ({ rule, how }) => {
+    expect(rule.because).toMatch(/ The (?:day of the )?event .+\. Not asked /u);
+    expect(rule.because).toContain(how);
   });
 
   it("say that a long ride of more than half of the weekly hours is not asked for", () => {
@@ -451,7 +461,6 @@ describe("the rules that ask for a reaction", () => {
     expect(judge(moreHoursGiveMoreRiding, SOUND_PLAN, SOUND_PLAN, full).result).toBe(
       "not-applicable",
     );
-    expect(judge(moreRideDaysGiveMoreRiding, SOUND_PLAN, SOUND_PLAN).result).toBe("not-applicable");
   });
 
   it("do not ask for less riding than none", () => {

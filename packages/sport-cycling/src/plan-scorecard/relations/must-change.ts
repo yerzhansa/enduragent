@@ -116,10 +116,10 @@ export const moreHoursGiveMoreRiding = mustMove(
   {
     id: "more-hours-give-more-riding",
     statement: "Many more weekly hours give more riding time when the ride days can hold it.",
-    limits: notAsked(
+    limits: `The day of the event counts as riding time, with all the minutes that the athlete's limits allow on it. ${notAsked(
       "days, limits and hours can hold less than 5 percent more riding",
-      "about 30 of 100",
-    ),
+      "about 30 of 100 pairs from",
+    )}`,
   },
   noRoomForMoreRiding,
 );
@@ -131,9 +131,9 @@ export const longerLongestRideIsUsed = mustMove(
     id: "longer-longest-ride-is-used",
     statement:
       "A longer longest ride gives a longer long ride when the weekly hours leave room for it.",
-    limits: `The rule counts a long ride as at most half of the weekly hours, which is a judgement too. ${notAsked(
+    limits: `The rule counts a long ride as at most half of the weekly hours, which is a judgement too. The event takes one ride of its week but no time, because no promise sets its length. ${notAsked(
       "days, limits and hours can hold a ride that is less than 5 percent longer",
-      "about 10 of 100",
+      "about 10 of 100 pairs from",
     )}`,
   },
   noRoomForALongerRide,
@@ -145,10 +145,10 @@ export const moreRideDaysGiveMoreRiding = mustMove(
   {
     id: "more-ride-days-give-more-riding",
     statement: "One more ride day gives more riding time when the days hold the week back.",
-    limits: notAsked(
+    limits: `The day of the event counts as riding time, with all the minutes that the athlete's limits allow on it. ${notAsked(
       "days, limits and hours can hold less than 5 percent more riding",
-      "about 64 of 100",
-    ),
+      "about 64 of 100 pairs from",
+    )}`,
   },
   noRoomForMoreRiding,
 );
@@ -159,10 +159,10 @@ export const moreHardSessionsAreUsed = mustMove(
   {
     id: "more-hard-sessions-are-used",
     statement: "A higher limit on hard sessions gives more hard sessions.",
-    limits: notAsked(
+    limits: `The event takes one ride of its week but no time, because no promise sets its length. ${notAsked(
       "days can hold no more hard sessions than under the old limit",
-      "about 16 of 100 for a second hard session a week and 30 of 100 for a third, among",
-    ),
+      "about 16 of 100 pairs for a second hard session a week and 30 of 100 for a third, from",
+    )}`,
   },
   noRoomForMoreHardSessions,
 );
