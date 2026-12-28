@@ -282,6 +282,7 @@ export function TrainingRow(props: {
             ref={triggerRef}
             type="button"
             data-setup-trigger="training"
+            data-usage="setup.intervals.open-sign-in"
             variant="default"
             size="sm"
             disabled={controlsDisabled}
@@ -300,6 +301,7 @@ export function TrainingRow(props: {
             ref={triggerRef}
             type="button"
             data-setup-trigger="training"
+            data-usage="setup.intervals.connect"
             variant="outline"
             size="sm"
             disabled={controlsDisabled}
@@ -320,6 +322,7 @@ export function TrainingRow(props: {
     rowActions.push(
       <Button
         key="import"
+        data-usage="setup.rides.import"
         type="button"
         variant="ghost"
         size="sm"
@@ -386,6 +389,7 @@ export function TrainingRow(props: {
                   variant="ghost"
                   size="sm"
                   disabled={controlsDisabled}
+                  data-usage="setup.intervals.close-panel"
                   aria-label={say(TRAINING_CANCEL_LABEL)}
                   onClick={() => {
                     closePanel();
@@ -401,6 +405,7 @@ export function TrainingRow(props: {
                   type="button"
                   variant="ghost"
                   size="sm"
+                  data-usage="setup.intervals.cancel-sign-in"
                   disabled={actions === null}
                   onClick={() => actions?.cancelIntervalsSignIn()}
                 >
@@ -411,6 +416,7 @@ export function TrainingRow(props: {
                 type="button"
                 variant="default"
                 size="sm"
+                data-usage="setup.intervals.sign-in"
                 disabled={controlsDisabled}
                 onClick={connect}
               >
@@ -424,6 +430,7 @@ export function TrainingRow(props: {
               variant="link"
               size="sm"
               className={SETUP_LINK_BUTTON}
+              data-usage="setup.rides.import"
               disabled={controlsDisabled}
               onClick={() => {
                 actions?.chooseImportFiles();
@@ -438,6 +445,7 @@ export function TrainingRow(props: {
               variant="link"
               size="sm"
               className={SETUP_LINK_BUTTON}
+              data-usage="setup.intervals.reopen-sign-in"
               disabled={actions === null}
               onClick={() => actions?.reopenIntervalsSignIn()}
             >
@@ -452,6 +460,7 @@ export function TrainingRow(props: {
           {retryable ? (
             <Button
               ref={retryRef}
+              data-usage="setup.intervals.retry-saved"
               type="button"
               variant="link"
               size="sm"

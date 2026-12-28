@@ -234,6 +234,7 @@ export function WorkoutContentDetail(props: {
             type="button"
             variant="outline"
             size="sm"
+            data-usage="calendar.workout.open-ftp"
             onClick={props.onOpenFtp}
           >
             {say("activity.review.ftp.open")}

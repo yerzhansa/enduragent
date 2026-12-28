@@ -1,3 +1,4 @@
+import { syncAskedFrom } from "./sync-asked-from";
 import type {
   TrainingSyncCoordinator,
   TrainingSyncDroppedActivities,
@@ -176,7 +177,7 @@ export function createManualSyncController(input: {
         return Promise.resolve();
       }
       const selectedActivation = ++activation;
-      const task = input.coordinator.request();
+      const task = input.coordinator.request({ trigger: syncAskedFrom() });
       const selectedState = input.coordinator.getState();
       const selectedOperation =
         selectedState.status === "idle" ? undefined : selectedState.operation;

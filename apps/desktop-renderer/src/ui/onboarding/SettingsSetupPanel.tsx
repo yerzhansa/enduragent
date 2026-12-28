@@ -123,6 +123,7 @@ export function SettingsSetupPanel(): ReactElement {
             type="button"
             variant="default"
             size="lg"
+            data-usage="setup.status.retry"
             disabled={surface.loading}
             onClick={() => {
               void actions?.refresh();

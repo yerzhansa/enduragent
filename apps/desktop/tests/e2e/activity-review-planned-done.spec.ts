@@ -607,7 +607,7 @@ for (const theme of ["light", "dark"] as const) {
         "Weighted average power",
         "Average heart rate",
         "Perceived exertion",
-        "Laps and best efforts",
+        "Best efforts",
       ]);
       await expect(facts.locator("dd").nth(4)).toHaveText("229 W");
       await expect(facts.getByRole("link", { name: "Open in intervals.icu" })).toHaveAttribute(

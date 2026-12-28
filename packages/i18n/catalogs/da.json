@@ -141,7 +141,6 @@
         "heartRate": "Gennemsnitspuls",
         "kilometres": "{{kilometres}} km",
         "label": "Turdata",
-        "laps": "Omgange og bedste præstationer",
         "load": "Træningsbelastning",
         "notGiven": "Ikke angivet",
         "notRecorded": "Ikke registreret",
@@ -149,7 +148,8 @@
         "power": "Gennemsnitlig effekt",
         "time": "Køretid",
         "watts": "{{watts}} W",
-        "weightedPower": "Vægtet gennemsnitlig effekt"
+        "weightedPower": "Vægtet gennemsnitlig effekt",
+        "bestEfforts": "Bedste præstationer"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen træningsplan",
@@ -337,7 +337,7 @@
       "race": {
         "chart": {
           "captionHour": "Gennemsnitlig effekt i hver time af konkurrencen.",
-          "captionIntervals": "Omgange og bedste præstationer finder du i intervals.icu.",
+          "captionIntervals": "Bedste præstationer finder du i intervals.icu.",
           "captionTwenty": "Gennemsnitlig effekt i hver periode på 20 minutter af konkurrencen.",
           "hours": "{{from}}–{{to}} t",
           "hoursEnd": "{{from}} t–slut",
@@ -362,6 +362,104 @@
       "legacyKey": {
         "body": "Indsatte API-nøgler virker ikke længere. Log ind med {{intervals}} for at blive ved med at synkronisere; dine ture og gennemgange bliver her.",
         "signIn": "Log ind"
+      },
+      "rows": {
+        "number": "#",
+        "calculated": "beregnet",
+        "calculatedLine": "* Beregnet ud fra optagelsen af denne tur.",
+        "calculatedInfoLabel": "Sådan beregnes de",
+        "calculatedInfo": "Gennemsnitlig effekt medregner hvert sekund af omgangen, også nuller. Gennemsnitspuls medregner kun de sekunder, din sensor registrerede.",
+        "showFirst": "Vis de første {{rows}}",
+        "laps": {
+          "title": "Omgange",
+          "rowLabel": "Omgang",
+          "source": "Fra turens fil, optaget af din enhed",
+          "loading": "Indlæser omgange…",
+          "failed": "Omgangene kunne ikke indlæses fra turens fil.",
+          "noFile": "Denne tur har ingen fil fra en enhed, så den har ingen omgange.",
+          "notRecorded": "Din enhed registrerede ingen omgange på denne tur.",
+          "waiting": "Omgangene vises, når denne turs fil ankommer.",
+          "showAll_one": "Vis {{count}} omgang",
+          "showAll_other": "Vis alle {{count}} omgange"
+        },
+        "intervals": {
+          "title": "Intervaller",
+          "rowLabel": "Interval",
+          "source": "Fra intervals.icu",
+          "sourceSynced": "Fra intervals.icu ved seneste synkronisering",
+          "loading": "Indlæser intervaller…",
+          "failed": "Intervallerne kunne ikke indlæses fra intervals.icu.",
+          "notRecorded": "intervals.icu har ingen intervaller for denne tur.",
+          "showAll_one": "Vis {{count}} interval",
+          "showAll_other": "Vis alle {{count}} intervaller"
+        },
+        "type": {
+          "work": "Arbejde",
+          "recovery": "Restitution",
+          "warmUp": "Opvarmning",
+          "coolDown": "Nedkøling"
+        },
+        "column": {
+          "time": "Tid",
+          "avgPower": "Gns. effekt",
+          "avgHeartRate": "Gns. puls",
+          "type": "Type",
+          "name": "Navn",
+          "distance": "Distance",
+          "start": "Start",
+          "maxPower": "Maks. effekt",
+          "maxHeartRate": "Maks. puls",
+          "weightedPower": "Vægtet effekt",
+          "elapsed": "Forløbet tid",
+          "minPower": "Laveste effekt",
+          "intensity": "Intensitet",
+          "powerToWeight": "Effekt pr. kilo",
+          "powerZone": "Effektzone",
+          "minHeartRate": "Laveste puls",
+          "avgCadence": "Gns. kadence",
+          "maxCadence": "Maks. kadence",
+          "minCadence": "Laveste kadence",
+          "avgSpeed": "Gns. fart",
+          "maxSpeed": "Maks. fart",
+          "minSpeed": "Laveste fart",
+          "work": "Arbejde",
+          "workAboveFtp": "Arbejde over FTP",
+          "calories": "Kalorier",
+          "load": "Træningsbelastning",
+          "ascent": "Stigning",
+          "descent": "Nedstigning",
+          "avgAltitude": "Gns. højde",
+          "minAltitude": "Laveste højde",
+          "maxAltitude": "Maks. højde",
+          "avgGrade": "Gns. hældning",
+          "maxUpGrade": "Stejleste stigning",
+          "maxDownGrade": "Stejleste nedkørsel",
+          "leftBalance": "Venstre ben",
+          "avgTemperature": "Gns. temperatur",
+          "maxTemperature": "Maks. temperatur",
+          "avgTorque": "Gns. drejningsmoment",
+          "maxTorque": "Maks. drejningsmoment",
+          "minTorque": "Laveste drejningsmoment",
+          "wbalStart": "W′-balance ved start",
+          "wbalEnd": "W′-balance ved slut",
+          "powerZoneTime": "Effektzone {{zone}}",
+          "heartRateZoneTime": "Pulszone {{zone}}"
+        },
+        "unit": {
+          "watts": "W",
+          "bpm": "slag/min",
+          "kilometres": "km",
+          "rpm": "rpm",
+          "kmh": "km/h",
+          "kilojoules": "kJ",
+          "kilocalories": "kcal",
+          "metres": "m",
+          "percent": "%",
+          "percentFtp": "% af FTP",
+          "celsius": "°C",
+          "wattsPerKilo": "W/kg",
+          "newtonMetres": "N·m"
+        }
       }
     }
   },
@@ -413,18 +511,23 @@
       },
       "sent": {
         "checkIn": "Én gang om dagen, også når denne kontakt er slået fra: et signal med appversionen, dit OS og et tilfældigt ID",
-        "fields": "Med hver af dem: et tilfældigt installations-ID, appversionen, dit OS og dit land",
+        "fields": "Med hver af dem: tilfældige installations- og sessions-ID’er, appens og OS’ets version, din chiptype og dit land",
         "freeModel": "Når en gratis model tilbydes, og når den bruges",
         "ip": "Dit land udledes af din IP-adresse. Vores server læser den og sletter derefter IP-adressen.",
         "messages": "Hvor mange beskeder du sender, aldrig hvad der står i dem",
-        "pages": "Når appen åbner, og hvilke sider du åbner",
+        "pages": "Når appen åbner eller opdateres, og hvilke sider du åbner",
         "planSteps": "Hvilket trin du nåede, da du lavede en ny træningsplan: mål, uge, grænser eller kladde",
         "planWeek": "At du accepterede din normale uge, og hvor den kom fra: historik, præference, skabelon eller selv indstillet",
         "replies": "For hvert svar fra træneren: udbyder og model, længden i tokens, hvor lang tid det tog, og om det blev færdigt",
         "steps": "Når opsætningskortet vises, når du starter et login eller forbinder en AI-udbyder eller intervals.icu, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
         "telegram": "Når du forbinder, parrer eller fjerner en Telegram-bot, når en chat med den starter, og hvilke botkommandoer du bruger, aldrig hvad du skriver efter dem",
         "title": "Hvad vi sender",
-        "lifeHappened": "Når du bruger »Noget kom i vejen« på dagens træning (kun 45 min, kan ikke cykle, eller træt eller syg), fortryder det eller starter eller afslutter »Tag det roligt« tidligt; aldrig selve træningen eller dens varighed"
+        "lifeHappened": "Når du bruger »Noget kom i vejen« på dagens træning (kun 45 min, kan ikke cykle, eller træt eller syg), fortryder det eller starter eller afslutter »Tag det roligt« tidligt; aldrig selve træningen eller dens varighed",
+        "buttons": "Hvilke knapper, links og kontakter du trykker på, aldrig deres tekst eller hvad du skriver",
+        "outcomes": "Hvad der kommer ud af det, f.eks. et gennemført login, en synkronisering eller eksport eller en ændret indstilling",
+        "errors": "Hvilken fejl eller besked appen viser, aldrig dens tekst",
+        "feedback": "Når du åbner eller sender feedback, med et ID, der knytter din note til disse brugsdata",
+        "state": "En gang om dagen: dine indstillinger, f.eks. sprog og enheder, og om du har en træningsplan eller ture"
       },
       "title": "Privatliv",
       "usage": {
@@ -3097,6 +3200,11 @@
       },
       "newPlan": "Ny træningsplan",
       "noWorkouts": "Ingen træninger denne uge.",
+      "notice": {
+        "changed": "Din kladde er ændret. Gennemse den, før du aktiverer.",
+        "ready": "Din kladde er klar.",
+        "showDraft": "Vis kladde"
+      },
       "phases": {
         "base": "Basis",
         "build": "Opbygning",
@@ -3466,7 +3574,9 @@
     "sending": "Sender…",
     "sent": "Tak — vi har modtaget din note.",
     "title": "Send feedback",
-    "tooLong": "Hold din note på {{limit}} tegn eller færre. Der blev ikke sendt noget."
+    "tooLong": "Hold din note på {{limit}} tegn eller færre. Der blev ikke sendt noget.",
+    "usageInfoLabel": "Sådan knyttes din note til brugsdata",
+    "usageInfo": "Mens Del brugsdata er slået til, knyttes din note til denne sessions anonyme brugsdata."
   },
   "freeCoach": {
     "accountTitle": "{{product}}-konto",

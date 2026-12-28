@@ -77,7 +77,13 @@ export function WorkoutNote(props: {
           {status === "failed" ? (
             <>
               <span className="text-danger">{say("plan.calendar.workout.note.failed")}</span>
-              <Button type="button" variant="outline" size="xs" onClick={() => actions?.retry()}>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                data-usage="calendar.workout.note-retry"
+                onClick={() => actions?.retry()}
+              >
                 {say("plan.calendar.workout.note.tryAgain")}
               </Button>
             </>

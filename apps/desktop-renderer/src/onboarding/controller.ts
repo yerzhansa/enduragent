@@ -26,6 +26,7 @@ import {
 import type { SetupCommit } from "./lanes";
 import { createLlmChoice } from "./llm-choice";
 import { setupOperationRunning, type SetupOperation } from "./setup-operation";
+import { chatGptLogin, signInWithIntervals } from "./sign-in-usage";
 import {
   chatGptOperationActive,
   chatGptSignedIn,
@@ -539,7 +540,7 @@ export function createOnboardingController(
     publish();
     let result: IntervalsCredentialMutationResult;
     try {
-      result = await options.bridge.signInWithIntervals();
+      result = await signInWithIntervals(options.bridge);
     } catch {
       intervalsSignIn = { ...intervalsSignIn, phase: "idle" };
       if (disposed) return;
@@ -886,7 +887,7 @@ export function createOnboardingController(
         publish();
       }, CHATGPT_PROGRESS_DETAIL_DELAY_MS);
       publish();
-      void options.bridge.chatGptLogin({ operationId, selection: parsedSelection.selection }).then(
+      void chatGptLogin(options.bridge, { operationId, selection: parsedSelection.selection }).then(
         (result) => {
           if (
             disposed ||
@@ -908,9 +909,8 @@ export function createOnboardingController(
           focusTitle();
           publish();
           if (result.status === "stale-draft") void followCatalog(loginVisit);
-          if (result.status === "stored") {
+          if (result.status === "stored")
             scheduleChatGptActivation(parsedSelection.selection, loginVisit);
-          }
         },
         () => {
           if (

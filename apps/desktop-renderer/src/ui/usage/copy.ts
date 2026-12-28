@@ -48,7 +48,9 @@ export function privacyUsageOffNoCheckIn(variable: string): Message {
 
 export const PRIVACY_SENT: readonly Message[] = [
   msg("settings.privacy.sent.pages"),
+  msg("settings.privacy.sent.buttons"),
   msg("settings.privacy.sent.steps"),
+  msg("settings.privacy.sent.outcomes"),
   msg("settings.privacy.sent.planSteps"),
   msg("settings.privacy.sent.planWeek"),
   msg("settings.privacy.sent.lifeHappened"),
@@ -56,6 +58,9 @@ export const PRIVACY_SENT: readonly Message[] = [
   msg("settings.privacy.sent.messages"),
   msg("settings.privacy.sent.replies"),
   msg("settings.privacy.sent.freeModel"),
+  msg("settings.privacy.sent.errors"),
+  msg("settings.privacy.sent.feedback"),
+  msg("settings.privacy.sent.state"),
   msg("settings.privacy.sent.fields"),
   msg("settings.privacy.sent.checkIn"),
 ];

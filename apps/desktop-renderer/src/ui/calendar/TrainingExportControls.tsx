@@ -68,7 +68,11 @@ export function WorkoutArchiveExportControl(props: {
             if (value !== null) setFormat(value as WorkoutArchiveFormat);
           }}
         >
-          <SelectTrigger id={`${id}-format`} className="min-w-[86px]">
+          <SelectTrigger
+            data-usage="calendar.export.format"
+            id={`${id}-format`}
+            className="min-w-[86px]"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="start">
@@ -83,6 +87,7 @@ export function WorkoutArchiveExportControl(props: {
           type="button"
           variant="outline"
           disabled={actions === null || busy}
+          data-usage="calendar.export.save"
           aria-busy={busy ? "true" : undefined}
           onClick={() => {
             void actions?.exportWorkoutArchive({ ...props, format });

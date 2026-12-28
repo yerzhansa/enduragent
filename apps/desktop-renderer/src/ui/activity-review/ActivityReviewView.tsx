@@ -2,6 +2,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import { TriangleAlert } from "lucide-react";
 import type { ReactElement } from "react";
+import { askCoachFrom } from "../../activity-review/ask-and-open";
 import { rideShowsInCalendar, selectedRide } from "../../activity-review/rides";
 import { rendererPlatformProjection } from "../../platform-copy";
 import { useEnduragentStore } from "../../state/store";
@@ -22,7 +23,13 @@ function RefreshFailed(props: { readonly onRetry: () => void }): ReactElement {
     >
       <TriangleAlert className="size-4 text-warn" aria-hidden="true" />
       <span>{say("activity.review.refreshFailed")}</span>
-      <Button type="button" variant="outline" size="sm" onClick={props.onRetry}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-usage="review.refresh.retry"
+        onClick={props.onRetry}
+      >
         {say("activity.review.retry")}
       </Button>
     </div>
@@ -58,6 +65,7 @@ export function ActivityReviewView(): ReactElement {
               <Button
                 type="button"
                 variant="outline"
+                data-usage="review.ride.show-in-calendar"
                 onClick={() => actions?.showInCalendar(ride.dateKey)}
               >
                 {say("activity.review.showInCalendar")}
@@ -67,7 +75,10 @@ export function ActivityReviewView(): ReactElement {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => actions?.askCoach(say("activity.review.askDraft", facts))}
+                data-usage="review.ride.ask-coach"
+                onClick={() =>
+                  askCoachFrom("ride", actions, say("activity.review.askDraft", facts))
+                }
               >
                 {say("activity.review.ask")}
               </Button>
@@ -81,7 +92,12 @@ export function ActivityReviewView(): ReactElement {
       {state.kind === "unavailable" ? (
         <section className="flex flex-col items-start gap-3 px-5 py-6" role="alert">
           <p className="m-0 text-sm text-ink-2">{say("activity.review.unavailable")}</p>
-          <Button type="button" variant="outline" onClick={() => actions?.refresh()}>
+          <Button
+            type="button"
+            variant="outline"
+            data-usage="review.load.retry"
+            onClick={() => actions?.refresh()}
+          >
             {say("activity.review.retry")}
           </Button>
         </section>

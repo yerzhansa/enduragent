@@ -904,7 +904,7 @@ export async function createLocalCoachComposition(
       logger,
     });
     const intervalsClient = () => chatClientFor(approvedConfig().intervals);
-    const withRideRows = rideRowsFor({
+    const rideRows = rideRowsFor({
       archiveDir: input.home.archiveDir,
       store: input.context.store,
       client: intervalsClient,
@@ -970,7 +970,7 @@ export async function createLocalCoachComposition(
         secrets: { resolve: resolveSecretRef },
         platform: {
           legacyClient,
-          athleteData: withRideRows(runtime.athleteData),
+          athleteData: rideRows.wrap(runtime.athleteData),
           calendarMutations:
             legacyClient === null
               ? createMissingPlatformCalendarMutations()
@@ -1466,7 +1466,7 @@ export async function createLocalCoachComposition(
     };
     const drain = createPlanCalendarDrain(calendarDeps);
     const kickAfter = kickDrainAfter(drain, () => closing);
-    const calendarOperations = createPlanCalendarOperations(calendarDeps);
+    const calendarOperations = createPlanCalendarOperations({ ...calendarDeps, rideRows });
     const proactive = createProactiveCards({
       ...calendarDeps,
       timezone: () => planningTimezone,

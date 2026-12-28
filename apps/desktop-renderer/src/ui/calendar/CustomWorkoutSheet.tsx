@@ -141,6 +141,7 @@ function ChangedChoice(props: {
           type="button"
           variant="outline"
           disabled={working !== null}
+          data-usage="calendar.custom.keep"
           onClick={() => actions?.keep()}
         >
           {working === "keep" ? (
@@ -153,6 +154,7 @@ function ChangedChoice(props: {
           type="button"
           variant="outline"
           disabled={working !== null}
+          data-usage="calendar.custom.restore"
           onClick={() => actions?.restore()}
         >
           {working === "restore" ? (
@@ -210,6 +212,7 @@ function RemoveConfirm(props: {
           type="button"
           className="border-danger bg-danger text-surface hover:bg-danger/90"
           disabled={removing}
+          data-usage="calendar.custom.remove-confirm"
           onClick={() => props.actions?.confirmRemove()}
         >
           {removing ? (
@@ -222,6 +225,7 @@ function RemoveConfirm(props: {
           type="button"
           variant="outline"
           disabled={removing}
+          data-usage="calendar.custom.remove-cancel"
           onClick={() => props.actions?.cancelRemove()}
         >
           {say("plan.calendar.custom.cancel")}
@@ -291,6 +295,7 @@ export function CustomWorkoutSheet(props: {
           {props.offWeek ? (
             <button
               type="button"
+              data-usage="calendar.custom.show-week"
               aria-label={say("plan.calendar.custom.showWeekOf", { date })}
               className="m-0 cursor-pointer border-0 bg-transparent p-0 font-sans text-xs text-brand underline underline-offset-2"
               onClick={() => {
@@ -305,7 +310,13 @@ export function CustomWorkoutSheet(props: {
           )}
           {rest.map((part) => separator + part).join("")}
         </span>
-        <Button type="button" variant="outline" disabled={customBusy(state)} onClick={close}>
+        <Button
+          type="button"
+          variant="outline"
+          data-usage="calendar.custom.close"
+          disabled={customBusy(state)}
+          onClick={close}
+        >
           {say("plan.calendar.workout.close")}
         </Button>
       </div>
@@ -345,6 +356,7 @@ export function CustomWorkoutSheet(props: {
           <Button
             type="button"
             variant="outline"
+            data-usage="calendar.custom.ask-coach"
             onClick={() =>
               actions?.askCoach(
                 say("plan.calendar.custom.askDraft", {
@@ -360,6 +372,7 @@ export function CustomWorkoutSheet(props: {
             ref={removeButton}
             type="button"
             variant="outline"
+            data-usage="calendar.custom.remove"
             onClick={() => actions?.startRemove()}
           >
             {say("plan.calendar.custom.remove")}

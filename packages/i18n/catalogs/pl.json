@@ -141,7 +141,6 @@
         "heartRate": "Średnie tętno",
         "kilometres": "{{kilometres}} km",
         "label": "Dane przejazdu",
-        "laps": "Okrążenia i najlepsze wysiłki",
         "load": "Obciążenie treningowe",
         "notGiven": "Nie podano",
         "notRecorded": "Nie zarejestrowano",
@@ -149,7 +148,8 @@
         "power": "Średnia moc",
         "time": "Czas jazdy",
         "watts": "{{watts}} W",
-        "weightedPower": "Średnia moc ważona"
+        "weightedPower": "Średnia moc ważona",
+        "bestEfforts": "Najlepsze wysiłki"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · brak planu",
@@ -339,7 +339,7 @@
       "race": {
         "chart": {
           "captionHour": "Średnia moc w każdej godzinie wyścigu.",
-          "captionIntervals": "Okrążenia i najlepsze wysiłki znajdziesz w intervals.icu.",
+          "captionIntervals": "Najlepsze wysiłki znajdziesz w intervals.icu.",
           "captionTwenty": "Średnia moc w każdych 20 minutach wyścigu.",
           "hours": "{{from}}–{{to}} godz.",
           "hoursEnd": "{{from}} godz.–koniec",
@@ -368,6 +368,108 @@
       "legacyKey": {
         "body": "Wklejone klucze API już nie działają. Zaloguj się przez {{intervals}}, aby dalej synchronizować; twoje przejazdy i przeglądy zostają tutaj.",
         "signIn": "Zaloguj się"
+      },
+      "rows": {
+        "number": "#",
+        "calculated": "obliczono",
+        "calculatedLine": "* Obliczono na podstawie zapisu tego przejazdu.",
+        "calculatedInfoLabel": "Jak są obliczane te wartości",
+        "calculatedInfo": "Średnia moc uwzględnia każdą sekundę okrążenia, także zera. Średnie tętno uwzględnia tylko sekundy zarejestrowane przez twój czujnik.",
+        "showFirst": "Pokaż pierwsze {{rows}}",
+        "laps": {
+          "title": "Okrążenia",
+          "rowLabel": "Okrążenie",
+          "source": "Z pliku przejazdu z twojego urządzenia",
+          "loading": "Wczytywanie okrążeń…",
+          "failed": "Nie udało się wczytać okrążeń z pliku przejazdu.",
+          "noFile": "Ten przejazd nie ma pliku z urządzenia, więc nie ma okrążeń.",
+          "notRecorded": "Twoje urządzenie nie zarejestrowało okrążeń podczas tego przejazdu.",
+          "waiting": "Okrążenia pojawią się, gdy dotrze plik tego przejazdu.",
+          "showAll_one": "Pokaż {{count}} okrążenie",
+          "showAll_few": "Pokaż wszystkie {{count}} okrążenia",
+          "showAll_many": "Pokaż wszystkie {{count}} okrążeń",
+          "showAll_other": "Pokaż wszystkie {{count}} okrążenia"
+        },
+        "intervals": {
+          "title": "Interwały",
+          "rowLabel": "Interwał",
+          "source": "Z intervals.icu",
+          "sourceSynced": "Z intervals.icu, według ostatniej synchronizacji",
+          "loading": "Wczytywanie interwałów…",
+          "failed": "Nie udało się wczytać interwałów z intervals.icu.",
+          "notRecorded": "intervals.icu nie ma interwałów dla tego przejazdu.",
+          "showAll_one": "Pokaż {{count}} interwał",
+          "showAll_few": "Pokaż wszystkie {{count}} interwały",
+          "showAll_many": "Pokaż wszystkie {{count}} interwałów",
+          "showAll_other": "Pokaż wszystkie {{count}} interwału"
+        },
+        "type": {
+          "work": "Wysiłek",
+          "recovery": "Regeneracja",
+          "warmUp": "Rozgrzewka",
+          "coolDown": "Schłodzenie"
+        },
+        "column": {
+          "time": "Czas",
+          "avgPower": "Śr. moc",
+          "avgHeartRate": "Śr. tętno",
+          "type": "Typ",
+          "name": "Nazwa",
+          "distance": "Dystans",
+          "start": "Początek",
+          "maxPower": "Maks. moc",
+          "maxHeartRate": "Maks. tętno",
+          "weightedPower": "Moc ważona",
+          "elapsed": "Czas całkowity",
+          "minPower": "Min. moc",
+          "intensity": "Intensywność",
+          "powerToWeight": "Moc do masy",
+          "powerZone": "Strefa mocy",
+          "minHeartRate": "Min. tętno",
+          "avgCadence": "Śr. kadencja",
+          "maxCadence": "Maks. kadencja",
+          "minCadence": "Min. kadencja",
+          "avgSpeed": "Śr. prędkość",
+          "maxSpeed": "Maks. prędkość",
+          "minSpeed": "Min. prędkość",
+          "work": "Praca",
+          "workAboveFtp": "Praca powyżej FTP",
+          "calories": "Kalorie",
+          "load": "Obciążenie treningowe",
+          "ascent": "Suma podjazdów",
+          "descent": "Suma zjazdów",
+          "avgAltitude": "Śr. wysokość",
+          "minAltitude": "Min. wysokość",
+          "maxAltitude": "Maks. wysokość",
+          "avgGrade": "Śr. nachylenie",
+          "maxUpGrade": "Najstromszy podjazd",
+          "maxDownGrade": "Najstromszy zjazd",
+          "leftBalance": "Lewa noga",
+          "avgTemperature": "Śr. temperatura",
+          "maxTemperature": "Maks. temperatura",
+          "avgTorque": "Śr. moment obrotowy",
+          "maxTorque": "Maks. moment obrotowy",
+          "minTorque": "Min. moment obrotowy",
+          "wbalStart": "Bilans W′ na początku",
+          "wbalEnd": "Bilans W′ na końcu",
+          "powerZoneTime": "Strefa mocy {{zone}}",
+          "heartRateZoneTime": "Strefa tętna {{zone}}"
+        },
+        "unit": {
+          "watts": "W",
+          "bpm": "bpm",
+          "kilometres": "km",
+          "rpm": "obr./min",
+          "kmh": "km/h",
+          "kilojoules": "kJ",
+          "kilocalories": "kcal",
+          "metres": "m",
+          "percent": "%",
+          "percentFtp": "% FTP",
+          "celsius": "°C",
+          "wattsPerKilo": "W/kg",
+          "newtonMetres": "N·m"
+        }
       }
     }
   },
@@ -419,18 +521,23 @@
       },
       "sent": {
         "checkIn": "Raz dziennie, nawet gdy ten przełącznik jest wyłączony: sygnał z wersją aplikacji, twoim OS i losowym ID",
-        "fields": "Z każdym z nich: losowe ID instalacji, wersja aplikacji, twój OS i twój kraj",
+        "fields": "Z każdym z nich: losowe ID instalacji i sesji, wersje aplikacji i OS, twój typ procesora i twój kraj",
         "freeModel": "Kiedy proponowany jest darmowy model i kiedy jest używany",
         "ip": "Twój kraj jest ustalany na podstawie adresu IP. Nasz serwer go odczytuje, a potem usuwa IP.",
         "messages": "Ile wiadomości wysyłasz, nigdy ich treść",
-        "pages": "Kiedy aplikacja się otwiera i które strony otwierasz",
+        "pages": "Kiedy aplikacja się otwiera lub aktualizuje i które strony otwierasz",
         "planSteps": "Do którego etapu tworzenia nowego planu dochodzisz: cel, tydzień, limity lub wersja robocza",
         "planWeek": "Kiedy akceptujesz swój typowy tydzień i skąd on pochodzi: historia, preferencja, gotowy wzorzec lub sportowiec",
         "replies": "Dla każdej odpowiedzi trenera: dostawca i model, jej długość w tokenach, ile trwała i czy się zakończyła",
         "steps": "Kiedy wyświetla się karta konfiguracji, kiedy zaczynasz logowanie lub łączysz dostawcę AI lub intervals.icu, tworzysz plan, zatwierdzasz lub odrzucasz zmiany treningów albo otwierasz Przegląd aktywności",
         "telegram": "Gdy łączysz, parujesz lub usuwasz bota Telegram, gdy zaczyna się czat z botem, i których poleceń bota używasz, nigdy tego, co wpisujesz po nich",
         "title": "Co wysyłamy",
-        "lifeHappened": "Kiedy używasz „Coś wypadło” przy dzisiejszym treningu (tylko 45 min, nie mogę jechać albo zmęczenie lub choroba), cofasz to albo włączasz lub wcześniej kończysz „Na spokojnie”; nigdy sam trening ani jego czas trwania"
+        "lifeHappened": "Kiedy używasz „Coś wypadło” przy dzisiejszym treningu (tylko 45 min, nie mogę jechać albo zmęczenie lub choroba), cofasz to albo włączasz lub wcześniej kończysz „Na spokojnie”; nigdy sam trening ani jego czas trwania",
+        "buttons": "Które przyciski, linki i przełączniki naciskasz, nigdy ich tekst ani to, co wpisujesz",
+        "outcomes": "Co z tego wynika, na przykład ukończone logowanie, synchronizacja lub eksport albo zmienione ustawienie",
+        "errors": "Jaki błąd lub komunikat pokazuje aplikacja, nigdy jego treść",
+        "feedback": "Kiedy otwierasz lub wysyłasz opinię, z ID, które łączy twoją notatkę z tymi danymi o użytkowaniu",
+        "state": "Raz dziennie: twoje ustawienia, takie jak język i jednostki, oraz to, czy masz plan lub przejazdy"
       },
       "title": "Prywatność",
       "usage": {
@@ -3255,6 +3362,11 @@
       },
       "newPlan": "Nowy plan",
       "noWorkouts": "Brak treningów w tym tygodniu.",
+      "notice": {
+        "changed": "Twoja wersja robocza się zmieniła. Sprawdź ją przed aktywacją.",
+        "ready": "Twoja wersja robocza jest gotowa.",
+        "showDraft": "Pokaż wersję roboczą"
+      },
       "phases": {
         "base": "Baza",
         "build": "Budowa",
@@ -3654,7 +3766,9 @@
     "sending": "Wysyłanie…",
     "sent": "Dzięki — otrzymaliśmy twoją notatkę.",
     "title": "Wyślij opinię",
-    "tooLong": "Zmniejsz notatkę do {{limit}} znaków lub mniej. Nic nie zostało wysłane."
+    "tooLong": "Zmniejsz notatkę do {{limit}} znaków lub mniej. Nic nie zostało wysłane.",
+    "usageInfoLabel": "Jak twoja notatka łączy się z danymi o użytkowaniu",
+    "usageInfo": "Gdy opcja Udostępniaj dane o użytkowaniu jest włączona, twoja notatka jest łączona z anonimowymi danymi o użytkowaniu z tej sesji."
   },
   "freeCoach": {
     "accountTitle": "Konto {{product}}",

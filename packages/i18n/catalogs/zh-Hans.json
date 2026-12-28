@@ -141,7 +141,6 @@
         "heartRate": "平均心率",
         "kilometres": "{{kilometres}} km",
         "label": "骑行数据",
-        "laps": "计圈和最佳表现",
         "load": "训练负荷",
         "notGiven": "未填写",
         "notRecorded": "未记录",
@@ -149,7 +148,8 @@
         "power": "平均功率",
         "time": "骑行时间",
         "watts": "{{watts}} W",
-        "weightedPower": "加权平均功率"
+        "weightedPower": "加权平均功率",
+        "bestEfforts": "最佳表现"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 无计划",
@@ -336,7 +336,7 @@
       "race": {
         "chart": {
           "captionHour": "比赛中每小时的平均功率。",
-          "captionIntervals": "计圈和最佳表现可在 intervals.icu 中查看。",
+          "captionIntervals": "最佳表现可在 intervals.icu 中查看。",
           "captionTwenty": "比赛中每 20 分钟的平均功率。",
           "hours": "{{from}}–{{to}} 小时",
           "hoursEnd": "{{from}} 小时–结束",
@@ -359,6 +359,102 @@
       "legacyKey": {
         "body": "粘贴的 API 密钥已无法使用。请使用 {{intervals}} 登录以继续同步；你的骑行和回顾仍保留在此处。",
         "signIn": "登录"
+      },
+      "rows": {
+        "number": "#",
+        "calculated": "计算得出",
+        "calculatedLine": "* 根据此骑行的记录计算得出。",
+        "calculatedInfoLabel": "计算方式说明",
+        "calculatedInfo": "平均功率会计入该圈的每一秒，包括零值。平均心率只计入传感器有记录的秒数。",
+        "showFirst": "显示前 {{rows}} 项",
+        "laps": {
+          "title": "计圈",
+          "rowLabel": "计圈",
+          "source": "来自设备的骑行文件",
+          "loading": "正在加载计圈…",
+          "failed": "无法从骑行文件加载计圈。",
+          "noFile": "此骑行没有设备文件，因此没有计圈。",
+          "notRecorded": "设备在此骑行中没有记录计圈。",
+          "waiting": "此骑行的文件送达后，会显示计圈。",
+          "showAll_other": "显示全部 {{count}} 个计圈"
+        },
+        "intervals": {
+          "title": "间歇",
+          "rowLabel": "间歇",
+          "source": "来自 intervals.icu",
+          "sourceSynced": "来自 intervals.icu（上次同步时）",
+          "loading": "正在加载间歇…",
+          "failed": "无法从 intervals.icu 加载间歇。",
+          "notRecorded": "intervals.icu 中没有此骑行的间歇。",
+          "showAll_other": "显示全部 {{count}} 个间歇"
+        },
+        "type": {
+          "work": "训练",
+          "recovery": "恢复",
+          "warmUp": "热身",
+          "coolDown": "放松"
+        },
+        "column": {
+          "time": "时间",
+          "avgPower": "平均功率",
+          "avgHeartRate": "平均心率",
+          "type": "类型",
+          "name": "名称",
+          "distance": "距离",
+          "start": "开始",
+          "maxPower": "最大功率",
+          "maxHeartRate": "最大心率",
+          "weightedPower": "加权功率",
+          "elapsed": "总用时",
+          "minPower": "最小功率",
+          "intensity": "强度",
+          "powerToWeight": "功率体重比",
+          "powerZone": "功率区间",
+          "minHeartRate": "最低心率",
+          "avgCadence": "平均踏频",
+          "maxCadence": "最大踏频",
+          "minCadence": "最小踏频",
+          "avgSpeed": "平均速度",
+          "maxSpeed": "最高速度",
+          "minSpeed": "最低速度",
+          "work": "做功",
+          "workAboveFtp": "高于 FTP 的做功",
+          "calories": "卡路里",
+          "load": "训练负荷",
+          "ascent": "爬升",
+          "descent": "下降",
+          "avgAltitude": "平均海拔",
+          "minAltitude": "最低海拔",
+          "maxAltitude": "最高海拔",
+          "avgGrade": "平均坡度",
+          "maxUpGrade": "最陡上坡",
+          "maxDownGrade": "最陡下坡",
+          "leftBalance": "左腿",
+          "avgTemperature": "平均温度",
+          "maxTemperature": "最高温度",
+          "avgTorque": "平均扭矩",
+          "maxTorque": "最大扭矩",
+          "minTorque": "最小扭矩",
+          "wbalStart": "开始时 W′ 余量",
+          "wbalEnd": "结束时 W′ 余量",
+          "powerZoneTime": "功率区间 {{zone}}",
+          "heartRateZoneTime": "心率区间 {{zone}}"
+        },
+        "unit": {
+          "watts": "W",
+          "bpm": "bpm",
+          "kilometres": "km",
+          "rpm": "rpm",
+          "kmh": "km/h",
+          "kilojoules": "kJ",
+          "kilocalories": "kcal",
+          "metres": "m",
+          "percent": "%",
+          "percentFtp": "% FTP",
+          "celsius": "°C",
+          "wattsPerKilo": "W/kg",
+          "newtonMetres": "N·m"
+        }
       }
     }
   },
@@ -410,18 +506,23 @@
       },
       "sent": {
         "checkIn": "每天一次，即使此开关已关闭：包含应用版本、OS 和随机 ID 的状态信号",
-        "fields": "每项都附带：随机安装 ID、应用版本、OS 和所在国家/地区",
+        "fields": "每项都附带：随机的安装 ID 和会话 ID、应用版本和 OS 版本、芯片类型和所在国家/地区",
         "freeModel": "何时提供免费模型，以及何时使用免费模型",
         "ip": "所在国家/地区根据 IP 地址确定。我们的服务器读取后会删除该 IP。",
         "messages": "发送了多少条消息，绝不包括消息内容",
-        "pages": "应用何时打开，以及打开了哪些页面",
+        "pages": "应用何时打开或更新，以及打开了哪些页面",
         "planSteps": "创建新计划时到达的步骤：目标、训练周、限制或草稿",
         "planWeek": "确认了平时的训练周，以及其来源：历史记录、之前保存的安排、基准周或自行设置",
         "replies": "每条教练回复的服务商和模型、以 token 计的长度、耗时，以及是否完成",
         "steps": "何时显示设置卡片、何时开始登录或连接 AI 服务商或 intervals.icu、制定计划、批准或拒绝训练更改，或打开活动回顾",
         "telegram": "连接、配对或移除 Telegram 机器人时，开始与机器人聊天时，以及你使用了哪些机器人命令，绝不包括命令后输入的内容",
         "title": "我们发送的内容",
-        "lifeHappened": "何时在今天的训练课程上使用“临时有事”（只有 45 分钟、今天骑不了、疲劳或生病）、撤销它，或开始或提前结束“轻松骑”；绝不包括训练课程或其时长"
+        "lifeHappened": "何时在今天的训练课程上使用“临时有事”（只有 45 分钟、今天骑不了、疲劳或生病）、撤销它，或开始或提前结束“轻松骑”；绝不包括训练课程或其时长",
+        "buttons": "按了哪些按钮、链接和开关，绝不包括它们的文字或输入的内容",
+        "outcomes": "随后的结果，例如登录、同步或导出已完成，或某项设置已更改",
+        "errors": "应用显示了哪种错误或提示，绝不包括其文字",
+        "feedback": "何时打开或发送反馈，并附带一个将备注与这些使用数据关联的 ID",
+        "state": "每天一次：语言和单位等设置，以及是否有计划或骑行"
       },
       "title": "隐私",
       "usage": {
@@ -3018,6 +3119,11 @@
       },
       "newPlan": "新计划",
       "noWorkouts": "本周没有训练课程。",
+      "notice": {
+        "changed": "你的草稿已更改。请在启用前检查。",
+        "ready": "你的草稿已准备好。",
+        "showDraft": "显示草稿"
+      },
       "phases": {
         "base": "基础期",
         "build": "强化期",
@@ -3372,7 +3478,9 @@
     "sending": "正在发送…",
     "sent": "谢谢，我们已收到你的备注。",
     "title": "发送反馈",
-    "tooLong": "请将备注控制在 {{limit}} 个字符以内。未发送任何内容。"
+    "tooLong": "请将备注控制在 {{limit}} 个字符以内。未发送任何内容。",
+    "usageInfoLabel": "备注如何与使用数据关联",
+    "usageInfo": "“共享使用数据”开启期间，备注会与本次会话的匿名使用数据关联。"
   },
   "freeCoach": {
     "accountTitle": "{{product}} 账号",

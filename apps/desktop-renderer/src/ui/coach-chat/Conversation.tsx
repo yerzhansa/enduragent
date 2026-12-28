@@ -34,7 +34,9 @@ import { FloatingPillButton, TimelineDivider, TimelineStatus } from "../kit-next
 import { CoachSetupReceipt } from "../onboarding/CoachSetupTimeline";
 import { usePlanDate } from "../plan-date";
 import { Entry, Exchange, savedExchange } from "./Messages";
+import { DraftNotice } from "./plan-creation/DraftNotice";
 import { FlowCard } from "./plan-creation/FlowCard";
+import { LogViewContext } from "./plan-creation/parts";
 import { PlanChangeCard } from "./plan-change/PlanChangeCard";
 import { keepScroll, type ConversationScroll } from "./scroll";
 import { SetupCard } from "./SetupCard";
@@ -205,7 +207,12 @@ function NotOpen(): ReactElement {
       {link === "failed" ? (
         <>
           <span>{say("coachChat.history.failure")}</span>
-          <Button variant="outline" size="xs" onClick={() => actions?.open()}>
+          <Button
+            variant="outline"
+            size="xs"
+            data-usage="chat.retry-open"
+            onClick={() => actions?.open()}
+          >
             {say("coachChat.history.retry")}
           </Button>
         </>
@@ -264,6 +271,14 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
     return () => kept.stop();
   }, []);
 
+  const logView = useMemo(
+    () => ({
+      jumpShown: jump,
+      bringIntoView: (element: Element) => scroll.current?.bringIntoView(element),
+    }),
+    [jump],
+  );
+
   const rowNamed = (name: string): Element | null =>
     content.current?.querySelector(`[data-row="${CSS.escape(name)}"]`) ?? null;
 
@@ -315,7 +330,7 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
   );
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="group/conversation relative flex min-h-0 flex-1 flex-col">
       <div
         ref={view}
         role="log"
@@ -323,7 +338,7 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
         aria-label={say("coachChat.conversation")}
         aria-live={source === null || !following ? "off" : "polite"}
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto px-6 outline-none [overflow-anchor:none] [scrollbar-width:none] focus-visible:inset-ring-2 focus-visible:inset-ring-ring/50 data-focus-hold:focus-visible:inset-ring-0 max-md:px-4",
+          "min-h-0 flex-1 overflow-y-auto px-6 outline-none [overflow-anchor:none] [scrollbar-width:none] focus-visible:inset-ring-2 focus-visible:inset-ring-ring/50 group-has-data-[chat-notice=draft]/conversation:scroll-pb-36 data-focus-hold:focus-visible:inset-ring-0 max-md:px-4",
           jump &&
             "[mask-image:linear-gradient(to_bottom,var(--ink)_calc(100%-72px),transparent_calc(100%-48px))]",
         )}
@@ -340,7 +355,9 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
                 <Top firstDay={source.items[0]?.localDay} />
                 <Rows {...shown} />
                 <div data-row={PLAN_CREATION_ROW} className={ROW}>
-                  <FlowCard />
+                  <LogViewContext value={logView}>
+                    <FlowCard />
+                  </LogViewContext>
                 </div>
                 <div className={ROW}>
                   <SetupCard />
@@ -353,16 +370,20 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
           </div>
         </div>
       </div>
-      {jump ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
-          <FloatingPillButton
-            className="pointer-events-auto"
-            onClick={() => scroll.current?.follow()}
-          >
-            {say("coachChat.jumpToLatest")}
-          </FloatingPillButton>
-        </div>
-      ) : null}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col">
+        {jump ? (
+          <div className="flex h-18 items-end justify-center pb-2 group-has-data-[chat-notice=draft]/conversation:bg-[linear-gradient(to_bottom,transparent,var(--bg)_24px)]">
+            <FloatingPillButton
+              className="pointer-events-auto"
+              data-usage="chat.jump-to-latest"
+              onClick={() => scroll.current?.follow()}
+            >
+              {say("coachChat.jumpToLatest")}
+            </FloatingPillButton>
+          </div>
+        ) : null}
+        <DraftNotice log={view} />
+      </div>
     </div>
   );
 }

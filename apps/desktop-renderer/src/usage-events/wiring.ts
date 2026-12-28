@@ -8,7 +8,16 @@ import type { ViewId } from "../app/views";
 import { languageDone } from "../language";
 import { coachSetup, coachSignIn } from "../state/onboarding-slice";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
+import { followControlUse } from "./controls";
 import { createUsageEventsController, type UsageEventsController } from "./controller";
+import { followCoachUsageEvents } from "./followers/coach";
+import { followSettingsUsageEvents } from "./followers/settings";
+import { followTrainingUsageEvents } from "./followers/training";
+import { bindUsageRecorder } from "./record";
+import { createCoachTap } from "./taps/coach";
+import { createSettingsTap } from "./taps/settings";
+import { createTrainingTap } from "./taps/training";
+import type { CoachCallObserver } from "./taps/types";
 import type { UsageEventRecorder, UsageEventsBridge } from "./types";
 
 interface ConnectionSnapshot {
@@ -120,19 +129,36 @@ export function followUsageEvents(
 export function startUsageEvents(
   store: typeof useEnduragentStore,
   bridge: UsageEventsBridge,
-): { readonly controller: UsageEventsController; dispose(): void } {
+): {
+  readonly controller: UsageEventsController;
+  readonly observers: readonly CoachCallObserver[];
+  dispose(): void;
+} {
   const controller = createUsageEventsController({
     bridge,
     publish: (next) => store.getState().setUsage(next),
   });
   store.getState().bindUsageActions(controller.actions);
+  bindUsageRecorder(controller);
   void controller.start();
-  const unfollow = followUsageEvents(store, controller);
+  const unfollow = [
+    followUsageEvents(store, controller),
+    followCoachUsageEvents(store, controller),
+    followTrainingUsageEvents(store, controller),
+    followSettingsUsageEvents(store, controller),
+    followControlUse(document, controller),
+  ];
   return {
     controller,
+    observers: [
+      createCoachTap(controller),
+      createTrainingTap(controller),
+      createSettingsTap(controller),
+    ],
     dispose() {
       store.getState().bindUsageActions(null);
-      unfollow();
+      bindUsageRecorder(null);
+      for (const stop of unfollow) stop();
       controller.dispose();
     },
   };

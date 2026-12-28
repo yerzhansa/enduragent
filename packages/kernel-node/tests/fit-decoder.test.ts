@@ -69,6 +69,19 @@ describe("patched FIT decoder", () => {
       developerFields: [],
     });
   });
+  it("reads a lap's balance as percent, whether the device wrote hundredths or whole percent", async () => {
+    const decoded = await decodeRoot({
+      laps: [
+        { left_right_balance: { 0: false, value: 5046, right: true } },
+        { left_right_balance: { 0: false, value: 53, right: false } },
+      ],
+    });
+
+    expect(decoded.laps.map((lap) => lap.fields)).toEqual([
+      { left_right_balance: 50.46, left_right_balance_right: true },
+      { left_right_balance: 53, left_right_balance_right: false },
+    ]);
+  });
   it("uses the literal parser options and adapts real fixtures without undefined", async () => {
     expect(FIT_PARSER_OPTIONS).toEqual({ force: false, mode: "list" });
     expect(Object.isFrozen(FIT_PARSER_OPTIONS)).toBe(true);

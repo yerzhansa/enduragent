@@ -1,3 +1,4 @@
+import { startRideRows } from "./activity-review/ride-rows-wiring";
 import { startActivityReview } from "./activity-review/wiring";
 import type { DesktopCoachClientProvider } from "./coach-client";
 import type { useEnduragentStore } from "./state/store";
@@ -9,7 +10,9 @@ export function startCalendarPages(
 ): () => void {
   const disposeCalendar = startCalendar(store, clients);
   const disposeReview = startActivityReview(store, clients);
+  const disposeRideRows = startRideRows(store, clients);
   return () => {
+    disposeRideRows();
     disposeReview();
     disposeCalendar();
   };

@@ -32,6 +32,7 @@ export function installDesktopAthleteFeedbackIpc(input: {
   readonly isTrusted: (event: Pick<IpcMainInvokeEvent, "sender" | "senderFrame">) => boolean;
   readonly request: DesktopAthleteFeedbackRequest;
   readonly randomUUID?: () => string;
+  readonly onSent?: (id: string) => void;
 }): () => void {
   const mintId = input.randomUUID ?? (() => globalThis.crypto.randomUUID());
   const handler = async (
@@ -41,9 +42,10 @@ export function installDesktopAthleteFeedbackIpc(input: {
     if (!input.isTrusted(event)) throw new Error("untrusted desktop athlete feedback request");
     if (args.length !== 1) throw new TypeError("invalid desktop athlete feedback request");
     const text = parseFeedbackText(args[0]);
-    return submitFeedback({
+    const id = mintId().toLowerCase();
+    const result = await submitFeedback({
       channel: "desktop",
-      id: mintId().toLowerCase(),
+      id,
       text,
       request: async (url, init) => {
         if (url !== ATHLETE_FEEDBACK_ENDPOINT) {
@@ -52,6 +54,8 @@ export function installDesktopAthleteFeedbackIpc(input: {
         return input.request(url, init);
       },
     });
+    if (result.ok) input.onSent?.(id);
+    return result;
   };
   input.ipcMain.handle(DESKTOP_ATHLETE_FEEDBACK_CHANNEL, handler);
   return () => {

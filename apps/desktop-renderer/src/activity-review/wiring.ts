@@ -4,6 +4,8 @@ import { localTodayDateKey } from "../calendar/dates";
 import { setManualSyncFocusTarget } from "../state/manual-sync-focus";
 import { setupReady } from "../state/onboarding-slice";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
+import { askSyncFrom } from "../training-context/sync-asked-from";
+import { recordUsage } from "../usage-events/record";
 import { createActivityReviewController } from "./controller";
 import { createFtpController, ftpHistorySignature } from "./ftp-controller";
 import { createRideDetailController, readingLaps } from "./ride-detail-controller";
@@ -13,7 +15,7 @@ import { selectedRide } from "./rides";
 const POLL_MS = 1_500;
 const WAITING_READ_MS = 60_000;
 
-function shownRideId(state: EnduragentState): string | null {
+export function shownRideId(state: EnduragentState): string | null {
   if (state.activeView !== "activity-review" || state.activityReview.kind !== "ready") return null;
   return (
     selectedRide(state.activityReview.read, state.activityReview.selectedId)?.activityId ?? null
@@ -113,6 +115,7 @@ export function startActivityReview(
     answer: (answer) => void ftp.answer(answer),
     planTest: (request) => {
       ftp.close();
+      recordUsage({ name: "ask_coach_opened", properties: { from: "ftp-test" } });
       askCoach(store, request);
     },
   });
@@ -155,7 +158,7 @@ export function startActivityReview(
     askCoach: (draft) => askCoach(store, draft),
     checkNow: () => {
       setManualSyncFocusTarget(null);
-      store.getState().syncActions?.request("pointer");
+      askSyncFrom("activity-review", () => store.getState().syncActions?.request("pointer"));
       void review.check();
     },
   });

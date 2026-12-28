@@ -128,6 +128,7 @@ export function ConversationSection(): ReactElement {
         {retryVisible ? (
           <div className={styles.actions}>
             <Button
+              data-usage="settings.conversation.reload"
               type="button"
               variant="outline"
               size="sm"

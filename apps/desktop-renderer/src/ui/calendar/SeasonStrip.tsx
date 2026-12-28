@@ -66,6 +66,7 @@ export function SeasonStrip(props: {
               range: text.weekRange(entry.week.startDateKey, entry.week.endDateKey),
             })}
             aria-current={entry.current ? "date" : undefined}
+            data-usage="calendar.season.week"
             onClick={() => props.onWeek(entry.week.startDateKey)}
           >
             {entry.bars.map((bar) => (

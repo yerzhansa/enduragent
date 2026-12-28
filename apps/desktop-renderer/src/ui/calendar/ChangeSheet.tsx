@@ -4,6 +4,7 @@ import { Button, cn } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement } from "react";
 import type { ChangeDetail, ChangeSheetState } from "../../calendar/change-controller";
 import type { PlanCalendarRead } from "../../calendar/grid";
+import type { UsageControlId } from "../../usage-events/control-ids";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { SHEET_FRAME } from "./sheet-frame";
 import { moveFocus } from "../focus-landing";
@@ -106,6 +107,7 @@ function Comparison(props: {
 function Choice(props: {
   readonly choice: ChoiceText;
   readonly primary: boolean;
+  readonly usage: UsageControlId;
   readonly disabled: boolean;
   readonly onChoose: () => void;
 }): ReactElement {
@@ -117,6 +119,7 @@ function Choice(props: {
         type="button"
         variant={props.primary ? "default" : "outline"}
         disabled={props.disabled}
+        data-usage={props.usage}
         onClick={props.onChoose}
       >
         {props.choice.action}
@@ -273,7 +276,12 @@ export function ChangeSheet(props: {
             ? say("plan.calendar.change.loading")
             : say("plan.calendar.change.unavailable")}
         </p>
-        <Button type="button" variant="outline" onClick={props.onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          data-usage="calendar.change.close"
+          onClick={props.onClose}
+        >
           {say("plan.calendar.change.close")}
         </Button>
       </aside>
@@ -319,9 +327,27 @@ export function ChangeSheet(props: {
             : say("plan.calendar.change.failed")}
         </p>
       ) : null}
-      <Choice choice={options.keep} primary disabled={busy} onChoose={props.onKeep} />
-      <Choice choice={options.putBack} primary={false} disabled={busy} onChoose={props.onPutBack} />
-      <KeepFocusButton type="button" variant="ghost" disabled={busy} onClick={props.onClose}>
+      <Choice
+        usage="calendar.change.keep"
+        choice={options.keep}
+        primary
+        disabled={busy}
+        onChoose={props.onKeep}
+      />
+      <Choice
+        usage="calendar.change.put-back"
+        choice={options.putBack}
+        primary={false}
+        disabled={busy}
+        onChoose={props.onPutBack}
+      />
+      <KeepFocusButton
+        type="button"
+        variant="ghost"
+        disabled={busy}
+        data-usage="calendar.change.close"
+        onClick={props.onClose}
+      >
         {say("plan.calendar.change.close")}
       </KeepFocusButton>
     </aside>

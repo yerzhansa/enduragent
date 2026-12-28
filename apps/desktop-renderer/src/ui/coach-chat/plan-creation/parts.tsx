@@ -17,10 +17,117 @@ import type {
   PlanCreationScreen,
 } from "../../../coach-chat/plan-creation";
 import { followFocus } from "../../focus-landing";
+import { useEnduragentStore } from "../../../state/store";
+import { PILL_HEIGHT } from "../scroll";
 
 export const ENDED_LINE = "plan-creation:ended";
 
 export const PlanCreationContext = createContext<PlanCreation | null>(null);
+
+export const ActivateOpenerContext = createContext<RefObject<HTMLElement | null> | null>(null);
+
+export interface LogView {
+  readonly jumpShown: boolean;
+  readonly bringIntoView: (element: Element) => void;
+}
+
+export const LogViewContext = createContext<LogView | null>(null);
+
+const FULLY_SHOWN = 0.99;
+
+function fullyShown(node: Element, log: Element, covered: number): boolean {
+  const { top, bottom, height } = node.getBoundingClientRect();
+  const view = log.getBoundingClientRect();
+  const shown = Math.min(bottom, view.bottom - covered) - Math.max(top, view.top);
+  return height > 0 && shown / height >= FULLY_SHOWN;
+}
+
+export function useReportInView(
+  element: RefObject<HTMLElement | null>,
+  creationId: string,
+  shown: string | null,
+): () => void {
+  const { reportButton } = usePlanCreation();
+  const covered = useContext(LogViewContext)?.jumpShown === true ? PILL_HEIGHT : 0;
+  const chatShown = useEnduragentStore((state) => state.activeView === "chat");
+  useEffect(() => {
+    const node = element.current;
+    const log = node?.closest('[role="log"]') ?? null;
+    if (
+      node === null ||
+      log === null ||
+      shown === null ||
+      !chatShown ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (log.clientHeight === 0) return;
+        const inView = (entries.at(-1)?.intersectionRatio ?? 0) >= FULLY_SHOWN;
+        reportButton(inView, { creationId, shown });
+      },
+      {
+        root: log,
+        rootMargin: `0px 0px -${covered}px 0px`,
+        threshold: [0, FULLY_SHOWN, 1],
+      },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [element, reportButton, creationId, shown, covered, chatShown]);
+  const mounted = shown !== null;
+  useEffect(() => (mounted ? () => reportButton(null, null) : undefined), [reportButton, mounted]);
+  return () => {
+    const node = element.current;
+    const log = node?.closest('[role="log"]') ?? null;
+    if (node === null || log === null || shown === null || log.clientHeight === 0) return;
+    const left = log.scrollHeight - log.scrollTop - log.clientHeight;
+    const faded = left > PILL_HEIGHT ? covered : 0;
+    reportButton(fullyShown(node, log, faded), { creationId, shown });
+  };
+}
+
+export function useBringActivate(button: RefObject<HTMLElement | null>): void {
+  const bringIntoView = useContext(LogViewContext)?.bringIntoView;
+  const chatShown = useEnduragentStore((state) => state.activeView === "chat");
+  const focus = useScreen((screen) => screen.focus);
+  const handled = useRef(focus);
+  const waited = useRef(false);
+  useEffect(() => {
+    if (focus === handled.current) return;
+    if (focus?.target === "activate" && !chatShown) {
+      waited.current = true;
+      return;
+    }
+    const late = waited.current;
+    waited.current = false;
+    handled.current = focus;
+    if (focus?.target !== "activate") return;
+    queueMicrotask(() => {
+      if (button.current === null) return;
+      bringIntoView?.(button.current);
+      if (!late) {
+        followFocus(button.current, null, { preventScroll: bringIntoView !== undefined });
+      }
+    });
+  }, [button, focus, chatShown, bringIntoView]);
+}
+
+export function openerOnPage(opener: RefObject<HTMLElement | null> | null) {
+  const button = opener?.current ?? null;
+  return button?.isConnected === true && !button.matches(":disabled") ? button : null;
+}
+
+export function useFocusBackOnOpener(fallback: RefObject<HTMLElement | null>): void {
+  const opener = useContext(ActivateOpenerContext);
+  const focus = useScreen((screen) => screen.focus);
+  useEffect(() => {
+    if (focus?.target !== "activate-opener") return;
+    queueMicrotask(() => followFocus(openerOnPage(opener) ?? fallback.current));
+  }, [focus, opener, fallback]);
+}
 
 export function usePlanCreation(): PlanCreation {
   const flow = useContext(PlanCreationContext);
@@ -128,6 +235,7 @@ export function AnswerRow(props: {
         size="xs"
         variant={inDraft ? "ghost" : "outline"}
         className={inDraft ? "text-brand" : "border-line-2 bg-surface"}
+        data-usage="plan-creation.answer.change"
         disabled={props.disabled}
         onClick={props.onChange}
       >
@@ -169,6 +277,7 @@ function DiscardButton(): ReactElement {
       className="border-line-2 bg-surface"
       aria-haspopup="dialog"
       data-opens-confirm="discard"
+      data-usage="plan-creation.discard"
       disabled={disabled}
       onClick={flow.openDiscard}
     >

@@ -156,7 +156,8 @@ export class WorkoutCalendarFake {
       request.method === "GET" ? this.served.find((entry) => entry.path.test(path)) : undefined;
     if (served !== undefined) {
       this.asked.push(path);
-      const body = served.answer(url);
+      const body = await served.answer(url);
+      if (body === undefined) return json(response, 404, { error: "not found" });
       if (!(body instanceof Uint8Array)) return json(response, 200, body);
       response.writeHead(200, { "content-type": "application/octet-stream" });
       response.end(body);

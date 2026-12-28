@@ -1,3 +1,5 @@
+import { recordUsage } from "../usage-events/record";
+
 export type WorkoutCardState =
   | { readonly kind: "closed" }
   | { readonly kind: "open"; readonly planId: string; readonly workoutId: string };
@@ -34,6 +36,7 @@ export function createWorkoutCardController(deps: {
     askCoach(draft) {
       if (state.kind !== "open") return;
       publish(WORKOUT_CARD_CLOSED);
+      recordUsage({ name: "ask_coach_opened", properties: { from: "workout" } });
       deps.prefillComposer(draft);
       deps.openChangeInChat();
     },

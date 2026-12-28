@@ -141,7 +141,6 @@
         "heartRate": "Gemiddelde hartslag",
         "kilometres": "{{kilometres}} km",
         "label": "Ritgegevens",
-        "laps": "Rondes en beste inspanningen",
         "load": "Trainingsbelasting",
         "notGiven": "Niet opgegeven",
         "notRecorded": "Niet geregistreerd",
@@ -149,7 +148,8 @@
         "power": "Gemiddeld vermogen",
         "time": "Rijtijd",
         "watts": "{{watts}} W",
-        "weightedPower": "Gewogen gemiddeld vermogen"
+        "weightedPower": "Gewogen gemiddeld vermogen",
+        "bestEfforts": "Beste inspanningen"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · geen trainingsschema",
@@ -337,7 +337,7 @@
       "race": {
         "chart": {
           "captionHour": "Gemiddeld vermogen in elk uur van de wedstrijd.",
-          "captionIntervals": "Rondes en beste inspanningen staan in intervals.icu.",
+          "captionIntervals": "Beste inspanningen staan in intervals.icu.",
           "captionTwenty": "Gemiddeld vermogen in elk blok van 20 minuten van de wedstrijd.",
           "hours": "{{from}}–{{to}} u",
           "hoursEnd": "{{from}} u–einde",
@@ -362,6 +362,104 @@
       "legacyKey": {
         "body": "Geplakte API-sleutels werken niet meer. Meld je aan met {{intervals}} om te blijven synchroniseren; je ritten en controles blijven hier.",
         "signIn": "Aanmelden"
+      },
+      "rows": {
+        "number": "#",
+        "calculated": "berekend",
+        "calculatedLine": "* Berekend uit de opname van deze rit.",
+        "calculatedInfoLabel": "Zo worden deze berekend",
+        "calculatedInfo": "Gemiddeld vermogen telt elke seconde van de ronde mee, ook nullen. Gemiddelde hartslag telt alleen de seconden mee die je sensor registreerde.",
+        "showFirst": "Eerste {{rows}} tonen",
+        "laps": {
+          "title": "Rondes",
+          "rowLabel": "Ronde",
+          "source": "Uit het ritbestand van je apparaat",
+          "loading": "Rondes laden…",
+          "failed": "De rondes konden niet uit het bestand van je rit worden geladen.",
+          "noFile": "Deze rit heeft geen bestand van een apparaat, dus ook geen rondes.",
+          "notRecorded": "Je apparaat heeft tijdens deze rit geen rondes geregistreerd.",
+          "waiting": "Rondes verschijnen zodra het bestand van deze rit binnen is.",
+          "showAll_one": "{{count}} ronde tonen",
+          "showAll_other": "Alle {{count}} rondes tonen"
+        },
+        "intervals": {
+          "title": "Intervallen",
+          "rowLabel": "Interval",
+          "source": "Uit intervals.icu",
+          "sourceSynced": "Uit intervals.icu, bij de laatste synchronisatie",
+          "loading": "Intervallen laden…",
+          "failed": "De intervallen konden niet uit intervals.icu worden geladen.",
+          "notRecorded": "intervals.icu heeft geen intervallen voor deze rit.",
+          "showAll_one": "{{count}} interval tonen",
+          "showAll_other": "Alle {{count}} intervallen tonen"
+        },
+        "type": {
+          "work": "Inspanning",
+          "recovery": "Herstel",
+          "warmUp": "Warming-up",
+          "coolDown": "Cooling-down"
+        },
+        "column": {
+          "time": "Tijd",
+          "avgPower": "Gem. vermogen",
+          "avgHeartRate": "Gem. hartslag",
+          "type": "Type",
+          "name": "Naam",
+          "distance": "Afstand",
+          "start": "Start",
+          "maxPower": "Max. vermogen",
+          "maxHeartRate": "Max. hartslag",
+          "weightedPower": "Gewogen vermogen",
+          "elapsed": "Verstreken tijd",
+          "minPower": "Min. vermogen",
+          "intensity": "Intensiteit",
+          "powerToWeight": "Vermogen per kilo",
+          "powerZone": "Vermogenszone",
+          "minHeartRate": "Min. hartslag",
+          "avgCadence": "Gem. cadans",
+          "maxCadence": "Max. cadans",
+          "minCadence": "Min. cadans",
+          "avgSpeed": "Gem. snelheid",
+          "maxSpeed": "Max. snelheid",
+          "minSpeed": "Min. snelheid",
+          "work": "Arbeid",
+          "workAboveFtp": "Arbeid boven FTP",
+          "calories": "Calorieën",
+          "load": "Trainingsbelasting",
+          "ascent": "Stijging",
+          "descent": "Daling",
+          "avgAltitude": "Gem. hoogte",
+          "minAltitude": "Min. hoogte",
+          "maxAltitude": "Max. hoogte",
+          "avgGrade": "Gem. helling",
+          "maxUpGrade": "Steilste klim",
+          "maxDownGrade": "Steilste afdaling",
+          "leftBalance": "Linkerbeen",
+          "avgTemperature": "Gem. temperatuur",
+          "maxTemperature": "Max. temperatuur",
+          "avgTorque": "Gem. koppel",
+          "maxTorque": "Max. koppel",
+          "minTorque": "Min. koppel",
+          "wbalStart": "W′-balans aan het begin",
+          "wbalEnd": "W′-balans aan het einde",
+          "powerZoneTime": "Vermogenszone {{zone}}",
+          "heartRateZoneTime": "Hartslagzone {{zone}}"
+        },
+        "unit": {
+          "watts": "W",
+          "bpm": "bpm",
+          "kilometres": "km",
+          "rpm": "rpm",
+          "kmh": "km/h",
+          "kilojoules": "kJ",
+          "kilocalories": "kcal",
+          "metres": "m",
+          "percent": "%",
+          "percentFtp": "% van FTP",
+          "celsius": "°C",
+          "wattsPerKilo": "W/kg",
+          "newtonMetres": "N·m"
+        }
       }
     }
   },
@@ -413,18 +511,23 @@
       },
       "sent": {
         "checkIn": "Eén keer per dag, ook als deze schakelaar uit staat: een signaal met de appversie, je OS en een willekeurige ID",
-        "fields": "Bij elk hiervan: een willekeurige installatie-ID, de appversie, je OS en je land",
+        "fields": "Bij elk hiervan: willekeurige installatie- en sessie-ID's, de app- en OS-versie, je chiptype en je land",
         "freeModel": "Wanneer een gratis model wordt aangeboden en wanneer het wordt gebruikt",
         "ip": "Je land wordt afgeleid van je IP-adres. Onze server leest het en verwijdert daarna het IP-adres.",
         "messages": "Hoeveel berichten je verstuurt, nooit wat erin staat",
-        "pages": "Wanneer de app opent en welke pagina's je opent",
+        "pages": "Wanneer de app opent of wordt bijgewerkt en welke pagina's je opent",
         "planSteps": "Welke stap je bereikte bij het maken van een nieuw trainingsschema: doel, week, limieten of concept",
         "planWeek": "Dat je je gebruikelijke week hebt geaccepteerd, en waar die vandaan kwam: geschiedenis, voorkeur, voorinstelling of zelf ingesteld",
         "replies": "Voor elk antwoord van de coach: de aanbieder en het model, de lengte in tokens, hoe lang het duurde en of het werd voltooid",
         "steps": "Wanneer de installatiekaart wordt getoond, wanneer je een aanmelding start of een AI-aanbieder of intervals.icu koppelt, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
         "telegram": "Wanneer je een Telegram-bot verbindt, koppelt of verwijdert, wanneer een chat met de bot begint, en welke botopdrachten je gebruikt, nooit wat je erachter typt",
         "title": "Wat we versturen",
-        "lifeHappened": "Wanneer je 'Iets tussengekomen' gebruikt voor de training van vandaag (maar 45 min, kan niet fietsen, of moe of ziek), het ongedaan maakt, of 'Rustig aan' start of eerder beëindigt; nooit de training of de duur ervan"
+        "lifeHappened": "Wanneer je 'Iets tussengekomen' gebruikt voor de training van vandaag (maar 45 min, kan niet fietsen, of moe of ziek), het ongedaan maakt, of 'Rustig aan' start of eerder beëindigt; nooit de training of de duur ervan",
+        "buttons": "Op welke knoppen, links en schakelaars je drukt, nooit hun tekst of wat je typt",
+        "outcomes": "Wat ervan komt, zoals een voltooide aanmelding, synchronisatie of export, of een gewijzigde instelling",
+        "errors": "Welke fout of melding de app toont, nooit de tekst ervan",
+        "feedback": "Wanneer je feedback opent of verstuurt, met een ID die je notitie aan deze gebruiksgegevens koppelt",
+        "state": "Eén keer per dag: je instellingen, zoals taal en eenheden, en of je een trainingsschema of ritten hebt"
       },
       "title": "Privacy",
       "usage": {
@@ -3097,6 +3200,11 @@
       },
       "newPlan": "Nieuw trainingsschema",
       "noWorkouts": "Geen trainingen deze week.",
+      "notice": {
+        "changed": "Je concept is gewijzigd. Controleer het voordat je activeert.",
+        "ready": "Je concept is klaar.",
+        "showDraft": "Concept tonen"
+      },
       "phases": {
         "base": "Basis",
         "build": "Opbouw",
@@ -3466,7 +3574,9 @@
     "sending": "Versturen…",
     "sent": "Dank je — we hebben je bericht ontvangen.",
     "title": "Feedback sturen",
-    "tooLong": "Houd je bericht op {{limit}} tekens of minder. Er is niets verzonden."
+    "tooLong": "Houd je bericht op {{limit}} tekens of minder. Er is niets verzonden.",
+    "usageInfoLabel": "Hoe je notitie aan gebruiksgegevens wordt gekoppeld",
+    "usageInfo": "Zolang Gebruiksgegevens delen aanstaat, wordt je notitie gekoppeld aan de anonieme gebruiksgegevens van deze sessie."
   },
   "freeCoach": {
     "accountTitle": "{{product}}-account",

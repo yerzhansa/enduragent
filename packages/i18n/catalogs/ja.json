@@ -141,7 +141,6 @@
         "heartRate": "平均心拍数",
         "kilometres": "{{kilometres}} km",
         "label": "ライドのデータ",
-        "laps": "ラップとベスト記録",
         "load": "負荷",
         "notGiven": "未入力",
         "notRecorded": "記録なし",
@@ -149,7 +148,8 @@
         "power": "平均パワー",
         "time": "ライド時間",
         "watts": "{{watts}} W",
-        "weightedPower": "加重平均パワー"
+        "weightedPower": "加重平均パワー",
+        "bestEfforts": "ベスト記録"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · プランなし",
@@ -336,7 +336,7 @@
       "race": {
         "chart": {
           "captionHour": "レース中の1時間ごとの平均パワーです。",
-          "captionIntervals": "ラップとベスト記録はintervals.icuで確認できます。",
+          "captionIntervals": "ベスト記録はintervals.icuで確認できます。",
           "captionTwenty": "レース中の20分ごとの平均パワーです。",
           "hours": "{{from}}〜{{to}}時間",
           "hoursEnd": "{{from}}時間〜終了",
@@ -359,6 +359,102 @@
       "legacyKey": {
         "body": "貼り付けたAPIキーは使えなくなりました。ライドと確認はここに残るので、{{intervals}}でサインインして同期を続けてください。",
         "signIn": "サインイン"
+      },
+      "rows": {
+        "number": "#",
+        "calculated": "計算値",
+        "calculatedLine": "* このライドの記録から計算した値です。",
+        "calculatedInfoLabel": "計算方法について",
+        "calculatedInfo": "平均パワーは、ゼロを含むラップの全秒数で計算します。平均心拍数は、センサーが記録した秒数だけで計算します。",
+        "showFirst": "最初の{{rows}}件を表示",
+        "laps": {
+          "title": "ラップ",
+          "rowLabel": "ラップ",
+          "source": "デバイスのライドファイルから取得",
+          "loading": "ラップを読み込み中…",
+          "failed": "ライドファイルからラップを読み込めませんでした。",
+          "noFile": "このライドにはデバイスのファイルがないため、ラップもありません。",
+          "notRecorded": "このライドでは、デバイスにラップが記録されていません。",
+          "waiting": "このライドのファイルが届くと、ラップが表示されます。",
+          "showAll_other": "全{{count}}ラップを表示"
+        },
+        "intervals": {
+          "title": "インターバル",
+          "rowLabel": "インターバル",
+          "source": "intervals.icuから取得",
+          "sourceSynced": "intervals.icuから取得（前回の同期時点）",
+          "loading": "インターバルを読み込み中…",
+          "failed": "intervals.icuからインターバルを読み込めませんでした。",
+          "notRecorded": "intervals.icuにこのライドのインターバルはありません。",
+          "showAll_other": "全{{count}}インターバルを表示"
+        },
+        "type": {
+          "work": "ワーク",
+          "recovery": "リカバリー",
+          "warmUp": "ウォームアップ",
+          "coolDown": "クールダウン"
+        },
+        "column": {
+          "time": "時間",
+          "avgPower": "平均パワー",
+          "avgHeartRate": "平均心拍数",
+          "type": "種類",
+          "name": "名前",
+          "distance": "距離",
+          "start": "開始",
+          "maxPower": "最大パワー",
+          "maxHeartRate": "最大心拍数",
+          "weightedPower": "加重パワー",
+          "elapsed": "経過時間",
+          "minPower": "最小パワー",
+          "intensity": "強度",
+          "powerToWeight": "パワーウェイトレシオ",
+          "powerZone": "パワーゾーン",
+          "minHeartRate": "最小心拍数",
+          "avgCadence": "平均ケイデンス",
+          "maxCadence": "最大ケイデンス",
+          "minCadence": "最小ケイデンス",
+          "avgSpeed": "平均速度",
+          "maxSpeed": "最高速度",
+          "minSpeed": "最低速度",
+          "work": "仕事量",
+          "workAboveFtp": "FTP超の仕事量",
+          "calories": "カロリー",
+          "load": "負荷",
+          "ascent": "獲得標高",
+          "descent": "下降量",
+          "avgAltitude": "平均標高",
+          "minAltitude": "最低標高",
+          "maxAltitude": "最高標高",
+          "avgGrade": "平均勾配",
+          "maxUpGrade": "最大上り勾配",
+          "maxDownGrade": "最大下り勾配",
+          "leftBalance": "左脚",
+          "avgTemperature": "平均温度",
+          "maxTemperature": "最高温度",
+          "avgTorque": "平均トルク",
+          "maxTorque": "最大トルク",
+          "minTorque": "最小トルク",
+          "wbalStart": "開始時のW′バランス",
+          "wbalEnd": "終了時のW′バランス",
+          "powerZoneTime": "パワーゾーン{{zone}}",
+          "heartRateZoneTime": "心拍ゾーン{{zone}}"
+        },
+        "unit": {
+          "watts": "W",
+          "bpm": "bpm",
+          "kilometres": "km",
+          "rpm": "rpm",
+          "kmh": "km/h",
+          "kilojoules": "kJ",
+          "kilocalories": "kcal",
+          "metres": "m",
+          "percent": "%",
+          "percentFtp": "FTPに対する%",
+          "celsius": "°C",
+          "wattsPerKilo": "W/kg",
+          "newtonMetres": "N·m"
+        }
       }
     }
   },
@@ -410,18 +506,23 @@
       },
       "sent": {
         "checkIn": "1日1回、このスイッチがオフでも送信されるもの: アプリのバージョン、OS、ランダムなIDを含む確認信号",
-        "fields": "それぞれに、ランダムなインストールID、アプリのバージョン、OS、国が付きます",
+        "fields": "それぞれに、ランダムなインストールIDとセッションID、アプリとOSのバージョン、チップの種類、国が付きます",
         "freeModel": "無料モデルが提示されたときと、それが使われたとき",
         "ip": "国はIPアドレスから判定します。当社のサーバーはIPアドレスを読み取った後、削除します。",
         "messages": "送信したメッセージの数（内容は送信しません）",
-        "pages": "アプリを開いたタイミングと、開いたページ",
+        "pages": "アプリを開いたタイミングやアップデートされたタイミングと、開いたページ",
         "planSteps": "新しいプランの作成で到達したステップ：目標、いつもの週、制限、下書きのいずれか",
         "planWeek": "いつもの週を確定したことと、その出どころ：履歴、保存済みの週、基準の週、本人の設定のいずれか",
         "replies": "コーチの返信ごとに、プロバイダーとモデル、トークン数での長さ、かかった時間、最後まで完了したかどうか",
         "steps": "セットアップカードが表示されたとき、サインインを開始したとき、AIプロバイダーやintervals.icuを接続したとき、プランを作成したとき、ワークアウトの変更を承認または却下したとき、アクティビティの確認を開いたとき",
         "telegram": "Telegramボットを接続、ペアリング、削除したとき、ボットとのチャットが始まったとき、および使用したボットコマンドの種類（コマンドの後に入力した内容は送信しません）",
         "title": "送信する内容",
-        "lifeHappened": "今日のワークアウトで「予定変更」（45分だけ、乗れない、疲れている・体調不良）を使ったとき、それを元に戻したとき、「軽めに」を開始したときや早めに終了したとき（ワークアウトの内容や時間は送信しません）"
+        "lifeHappened": "今日のワークアウトで「予定変更」（45分だけ、乗れない、疲れている・体調不良）を使ったとき、それを元に戻したとき、「軽めに」を開始したときや早めに終了したとき（ワークアウトの内容や時間は送信しません）",
+        "buttons": "押したボタン、リンク、スイッチの種類（その文字や入力内容は送信しません）",
+        "outcomes": "その結果（サインイン、同期、書き出しの完了や、設定の変更など）",
+        "errors": "アプリが表示したエラーやお知らせの種類（その文章は送信しません）",
+        "feedback": "フィードバックを開いたときや送信したとき（メモをこの利用データに結び付けるIDが付きます）",
+        "state": "1日1回：言語や単位などの設定と、プランやライドがあるかどうか"
       },
       "title": "プライバシー",
       "usage": {
@@ -3018,6 +3119,11 @@
       },
       "newPlan": "新しいプラン",
       "noWorkouts": "今週のワークアウトはありません。",
+      "notice": {
+        "changed": "下書きが変更されました。有効にする前に確認してください。",
+        "ready": "下書きの準備ができました。",
+        "showDraft": "下書きを表示"
+      },
       "phases": {
         "base": "ベース",
         "build": "ビルド",
@@ -3372,7 +3478,9 @@
     "sending": "送信中…",
     "sent": "ありがとうございます。メモを受け取りました。",
     "title": "フィードバックを送信",
-    "tooLong": "メモは{{limit}}文字以内にしてください。送信されていません。"
+    "tooLong": "メモは{{limit}}文字以内にしてください。送信されていません。",
+    "usageInfoLabel": "メモと利用データの結び付きについて",
+    "usageInfo": "「利用データを共有」がオンの間、メモはこのセッションの匿名の利用データに結び付けられます。"
   },
   "freeCoach": {
     "accountTitle": "{{product}}アカウント",
