@@ -128,7 +128,11 @@
           "repsTwo": "Gentagelser {{first}} og {{second}}",
           "whole": "Hele turen"
         },
-        "title": "Planlagt over for gennemført"
+        "title": "Planlagt over for gennemført",
+        "missingPower": "nogle effektmålinger mangler",
+        "missingPowerLine": "* Nogle sekunder har ingen effektmåling.",
+        "missingPowerInfoLabel": "Manglende effektmålinger",
+        "missingPowerInfo": "Sekunder uden effektmåling tæller som 0 W, så dette gennemsnit er lavere, end du kørte."
       },
       "refreshFailed": "Turene kunne ikke opdateres. Her vises det, der blev læst før.",
       "retry": "Prøv igen",

@@ -128,7 +128,11 @@
           "repsTwo": "Herhalingen {{first}} en {{second}}",
           "whole": "Hele rit"
         },
-        "title": "Gepland tegenover gedaan"
+        "title": "Gepland tegenover gedaan",
+        "missingPower": "enkele vermogensmetingen ontbreken",
+        "missingPowerLine": "* Sommige seconden hebben geen vermogensmeting.",
+        "missingPowerInfoLabel": "Ontbrekende vermogensmetingen",
+        "missingPowerInfo": "Seconden zonder vermogensmeting tellen als 0 W, dus dit gemiddelde is lager dan je reed."
       },
       "refreshFailed": "De ritten konden niet worden vernieuwd. Dit is wat eerder is gelezen.",
       "retry": "Opnieuw proberen",

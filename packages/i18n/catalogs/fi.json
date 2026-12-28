@@ -128,7 +128,11 @@
           "repsTwo": "Toistot {{first}} ja {{second}}",
           "whole": "Koko lenkki"
         },
-        "title": "Suunniteltu ja tehty rinnakkain"
+        "title": "Suunniteltu ja tehty rinnakkain",
+        "missingPower": "osa tehomittauksista puuttuu",
+        "missingPowerLine": "* Joiltakin sekunneilta puuttuu tehomittaus.",
+        "missingPowerInfoLabel": "Puuttuvat tehomittaukset",
+        "missingPowerInfo": "Sekunnit ilman tehomittausta lasketaan 0 W:ksi, joten tämä keskiarvo on pienempi kuin ajoit."
       },
       "refreshFailed": "Lenkkejä ei voitu päivittää. Tässä näkyy aiemmin luettu tilanne.",
       "retry": "Yritä uudelleen",

@@ -128,7 +128,11 @@
           "repsTwo": "Drag {{first}} og {{second}}",
           "whole": "Hele turen"
         },
-        "title": "Planlagt mot gjennomført"
+        "title": "Planlagt mot gjennomført",
+        "missingPower": "noen wattmålinger mangler",
+        "missingPowerLine": "* Noen sekunder har ingen wattmåling.",
+        "missingPowerInfoLabel": "Manglende wattmålinger",
+        "missingPowerInfo": "Sekunder uten wattmåling teller som 0 W, så dette snittet er lavere enn du syklet."
       },
       "refreshFailed": "Turene kunne ikke oppdateres. Dette viser det som ble lest tidligere.",
       "retry": "Prøv igjen",
