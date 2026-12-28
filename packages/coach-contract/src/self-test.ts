@@ -92,6 +92,13 @@ const RunnerErrorSchema = z
   })
   .strict();
 
+const WorkoutStoreFailedSchema = z
+  .object({
+    code: z.literal("WORKOUT_STORE_FAILED"),
+    message: z.literal("packaged self-test could not use the workout store"),
+  })
+  .strict();
+
 const DaemonUnavailableSchema = z
   .object({
     code: z.literal("DAEMON_UNAVAILABLE"),
@@ -122,6 +129,7 @@ export const SelfTestRpcResultSchema = z.union([
   failureSchema(ChecksumMismatchSchema),
   failureSchema(ComparisonMismatchSchema),
   failureSchema(RunnerErrorSchema),
+  failureSchema(WorkoutStoreFailedSchema),
 ]);
 export type SelfTestRpcResult = z.infer<typeof SelfTestRpcResultSchema>;
 

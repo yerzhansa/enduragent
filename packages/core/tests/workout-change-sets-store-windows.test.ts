@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecordInput } from "../src/workout-change-sets/record.js";
 import { DESKTOP_CHAT_ID, openDesktopStore, openStore } from "../src/workout-change-sets/store.js";
+import { checkWorkoutStore } from "../src/workout-change-sets/store-check.js";
 
 const refused = vi.hoisted(() => ({ kinds: new Set<"directory" | "file">() }));
 
@@ -82,6 +83,10 @@ describe("on Windows, which refuses to sync a folder", () => {
 
     const reopened = await openDesktopStore(dataDir);
     expect([...reopened.records.values()]).toEqual([record(DESKTOP_CHAT_ID, 2)]);
+  });
+
+  it("passes the packaged self-test's store check", async () => {
+    await expect(checkWorkoutStore()).resolves.toBeUndefined();
   });
 
   it("still fails a save whose record file cannot be synced", async () => {

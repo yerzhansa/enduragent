@@ -516,6 +516,7 @@ export type {
 export * from "./usage-events/index.js";
 
 export { openDesktopWorkoutSet } from "./workout-change-sets/desktop.js";
+export { checkWorkoutStore } from "./workout-change-sets/store-check.js";
 export type {
   CardWorkout,
   DesktopWorkoutSet,

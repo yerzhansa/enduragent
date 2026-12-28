@@ -412,7 +412,6 @@
     "apps/desktop/scripts/support/packaged-telegram/process-safety.ts": 3,
     "apps/desktop/scripts/test-packaged-telegram.ts": 1,
     "apps/desktop/scripts/test-safe-storage-packaged.mjs": 1,
-    "apps/desktop/scripts/verify-windows-packaged-self-test.mjs": 1,
     "apps/desktop/src/main/appearance-ipc.ts": 1,
     "apps/desktop/src/main/crash-telemetry.ts": 1,
     "apps/desktop/src/main/desktop-usage-ping.ts": 4,
@@ -449,7 +448,6 @@
   "no-empty-function": {
     "apps/desktop-renderer/src/initial-setup-status.ts": 1,
     "apps/desktop-renderer/src/state/adapters/settings.ts": 1,
-    "apps/desktop/scripts/verify-windows-packaged-self-test.mjs": 1,
     "apps/desktop/src/main/daemon-lifecycle.ts": 7,
     "apps/desktop/src/main/external-link-ipc.ts": 1,
     "apps/desktop/src/main/initial-refresh.ts": 1,
