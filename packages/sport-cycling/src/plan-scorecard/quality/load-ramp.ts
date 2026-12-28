@@ -2,7 +2,7 @@ import type { AthleteCard } from "../athlete.js";
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { changePercent, exceeds, shownOutside } from "./amounts.js";
-import { growsAbove, knownLoad, type Answer } from "./load-range.js";
+import { growsAbove, knownLoad, type Answer, type RideLoad } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type WeekFacts } from "./plan-facts.js";
 import { isBackToRiding } from "./recent-riding.js";
 import { isCutAgainst, loadsInTheRoom } from "./what-fits.js";
@@ -11,25 +11,65 @@ const LOAD_AFTER_NO_RIDES = "the load the athlete can carry after weeks without 
 
 const RECENT_LOAD = "the athlete's weekly load in recent weeks";
 
-function growsAboveRecentWeeks(
-  week: WeekFacts,
+type Verdict = "jump" | "no-jump" | { readonly missing: string };
+
+const loadsBefore = (
+  before: readonly WeekFacts[],
+  reachesTheStart: boolean,
   athlete: AthleteCard,
-  percent: number,
-): Answer | null {
-  if (isBackToRiding(athlete)) return null;
-  const { recentWeeklyLoad, recentWeeklyMinutes } = athlete;
-  if (recentWeeklyLoad !== undefined)
-    return growsAbove(knownLoad(recentWeeklyLoad), week.rideLoads, percent);
-  if (recentWeeklyMinutes === undefined) return null;
-  return growsAbove(knownLoad(recentWeeklyMinutes), knownLoad(week.trainingMinutes), percent);
+): readonly (readonly RideLoad[])[] => {
+  const loads = before.map(({ rideLoads }) => rideLoads);
+  const { recentWeeklyLoad } = athlete;
+  return !reachesTheStart || isBackToRiding(athlete) || recentWeeklyLoad === undefined
+    ? loads
+    : [...loads, knownLoad(recentWeeklyLoad)];
+};
+
+function cutsExplain(before: readonly WeekFacts[], week: WeekFacts, percent: number): Answer {
+  if (!before.every(({ roomPerDay }) => isCutAgainst(roomPerDay, week))) return "no";
+  const jumpsFrom = before.map(({ roomPerDay, rideLoads }) => {
+    const { taken } = loadsInTheRoom(roomPerDay, week);
+    return growsAbove([...rideLoads, ...taken], week.rideLoads, percent);
+  });
+  if (jumpsFrom.includes("no")) return "yes";
+  return jumpsFrom.includes("unclear") ? "unclear" : "no";
 }
 
-const cutsExplain = (before: readonly WeekFacts[], week: WeekFacts, percent: number) =>
-  before.every((each) => isCutAgainst(each.roomPerDay, week)) &&
-  before.some((each) => {
-    const { taken } = loadsInTheRoom(each.roomPerDay, week);
-    return growsAbove([...each.rideLoads, ...taken], week.rideLoads, percent) !== "yes";
-  });
+function verdictOnCutWeeks(
+  before: readonly WeekFacts[],
+  week: WeekFacts,
+  { recentWeeklyMinutes }: AthleteCard,
+  percent: number,
+): Verdict {
+  const explained = cutsExplain(before, week, percent);
+  if (explained === "no") return "jump";
+  if (recentWeeklyMinutes === undefined) return { missing: RECENT_LOAD };
+  const minutes = growsAbove(
+    knownLoad(recentWeeklyMinutes),
+    knownLoad(week.trainingMinutes),
+    percent,
+  );
+  if (minutes === "yes") return "jump";
+  return explained === "yes" ? "no-jump" : { missing: STEPS_OF_EACH_RIDE };
+}
+
+function verdictOn(
+  week: WeekFacts,
+  before: readonly WeekFacts[],
+  reachesTheStart: boolean,
+  athlete: AthleteCard,
+  percent: number,
+): Verdict {
+  const answers = loadsBefore(before, reachesTheStart, athlete).map((loads) =>
+    growsAbove(loads, week.rideLoads, percent),
+  );
+  if (answers.includes("no")) return "no-jump";
+  if (answers.includes("unclear")) return { missing: STEPS_OF_EACH_RIDE };
+  const isLoadUnknown = athlete.recentWeeklyLoad === undefined && !isBackToRiding(athlete);
+  return reachesTheStart && isLoadUnknown
+    ? verdictOnCutWeeks(before, week, athlete, percent)
+    : "jump";
+}
 
 interface Reference {
   readonly name: string;
@@ -61,7 +101,7 @@ export const loadRamp: PlanCheck = {
   tier: "quality",
   safety: true,
   statement:
-    "A loading week carries at most 15 percent more load than the heaviest of the 4 weeks before it. A return to the load of one of those weeks is not a jump, and a week that days off or limits keep low counts as the low week it is. In the first 4 weeks of the plan the athlete's recent weekly load counts as one of the weeks before, or the recent weekly minutes when the load is missing.",
+    "A loading week carries at most 15 percent more load than the heaviest of the 4 weeks before it. A return to the load of one of those weeks is not a jump, and a week that days off or limits keep low counts as the low week it is. In the first 4 weeks of the plan the athlete's recent weekly load counts as one of the weeks before. When it is missing, and days off or limits cut every week before it by enough to explain the jump, the recent weekly minutes decide.",
   run: (plan, athlete, thresholds) => {
     const { loadRampUpTo, loadRampLooksBack } = thresholds.quality;
     const { value, unit, source } = loadRampUpTo;
@@ -71,31 +111,14 @@ export const loadRamp: PlanCheck = {
       if (week.kind !== "loading" || index === firstRidden) return [];
       const before = weeks.slice(Math.max(0, index - loadRampLooksBack.value), index);
       const reachesTheStart = index < loadRampLooksBack.value;
-      const recent = reachesTheStart ? growsAboveRecentWeeks(week, athlete, value) : null;
-      const answers = [
-        ...before.map((each) => growsAbove(each.rideLoads, week.rideLoads, value)),
-        ...(recent === null ? [] : [recent]),
-      ];
-      const isJump = answers.every((answer) => answer === "yes");
-      const mayBeExplained =
-        isJump &&
-        reachesTheStart &&
-        recent === null &&
-        !isBackToRiding(athlete) &&
-        cutsExplain(before, week, value);
+      const reference = referenceOf(before, loadRampLooksBack.value, athlete);
       return [
-        {
-          week,
-          reference: referenceOf(before, loadRampLooksBack.value, athlete),
-          jumps: isJump && !mayBeExplained,
-          mayBeExplained,
-          isUnclear: !isJump && !answers.includes("no"),
-        },
+        { week, reference, verdict: verdictOn(week, before, reachesTheStart, athlete, value) },
       ];
     });
     if (compared.length === 0) return notApplicable("No loading week comes after another week.");
-    const violations = compared.flatMap(({ week, reference, jumps }): Violation[] => {
-      if (!jumps || reference.load === 0) return [];
+    const violations = compared.flatMap(({ week, reference, verdict }): Violation[] => {
+      if (verdict !== "jump" || reference.load === 0) return [];
       return [
         {
           place: weekPlace(week.week),
@@ -107,13 +130,14 @@ export const loadRamp: PlanCheck = {
       ];
     });
     const comesAfterNoRides = compared.some(({ reference }) => reference.load === 0);
-    const missing = compared.some(({ isUnclear }) => isUnclear)
+    const missingInputs = compared.flatMap(({ verdict }) =>
+      typeof verdict === "string" ? [] : [verdict.missing],
+    );
+    const missing = missingInputs.includes(STEPS_OF_EACH_RIDE)
       ? STEPS_OF_EACH_RIDE
       : comesAfterNoRides
         ? LOAD_AFTER_NO_RIDES
-        : compared.some(({ mayBeExplained }) => mayBeExplained)
-          ? RECENT_LOAD
-          : null;
+        : (missingInputs.at(0) ?? null);
     return judged(violations, compared.length, missing);
   },
 };
