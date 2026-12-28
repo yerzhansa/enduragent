@@ -304,33 +304,6 @@ export {
   recordIntervalsCredentialResponse,
 } from "./intervals-credential-health.js";
 
-export { createTelegramBot } from "./channels/telegram.js";
-export type {
-  CreateTelegramChannelInput,
-  TelegramChannelRuntime,
-  TelegramDrainSnapshot,
-} from "./channels/telegram.js";
-export { deleteTelegramWebhook, inspectTelegramCredential } from "./channels/telegram-setup.js";
-export type {
-  TelegramCredentialInspectionResult,
-  TelegramSetupApi,
-  TelegramSetupDependencies,
-} from "./channels/telegram-setup.js";
-export type {
-  TelegramAccessCapabilities,
-  TelegramAuthorizationCapabilities,
-  TelegramConfirmationCapabilities,
-  TelegramDiagnosticsCapabilities,
-  TelegramHostCapabilities,
-  TelegramInvocationCapabilities,
-  TelegramInvocationReservation,
-  TelegramOperationsCapabilities,
-  TelegramReleaseBase,
-  TelegramReleaseCapabilities,
-  TelegramUsageCapabilities,
-} from "./channels/telegram-host.js";
-export { senderIsAllowed } from "./channels/telegram-host.js";
-
 export {
   CONFIG_DIR,
   CONFIG_FILE,
@@ -424,30 +397,6 @@ export type {
   PlatformCalendarMutations,
   StoredDataFreshness,
 } from "./athlete-data.js";
-export {
-  addSecondarySender,
-  AllowedSendersCommitUncertainError,
-  claimPrimaryOperator,
-  listDesktopAllowedSenders,
-  loadAllowedSendersFromFile,
-  loadAllowedSendersWithSource,
-  MAX_ALLOWED_SENDERS_FILE_BYTES,
-  removeSecondarySender,
-  resetDesktopAllowedSenders,
-  bindDesktopTelegramAccess,
-  SENDER_ID_RE,
-} from "./channels/allowed-senders.js";
-export type {
-  AddSecondarySenderResult,
-  AllowedSendersStorageOptions,
-  ClaimPrimaryOperatorResult,
-  DesktopAllowedSender,
-  RemoveSecondarySenderResult,
-} from "./channels/allowed-senders.js";
-export { createAuthMiddleware } from "./channels/telegram-access.js";
-export { escapeHtmlText } from "./channels/html-escape.js";
-export type { CreateAuthMiddlewareOpts } from "./channels/telegram-access.js";
-
 export * from "./usage-events/index.js";
 
 export { openDesktopWorkoutSet } from "./workout-change-sets/desktop.js";
