@@ -29,7 +29,7 @@ describe("coach_reply_finished error_kind", () => {
     ["model_unavailable", "model"],
     ["rate_limit", "rate"],
     ["network", "network"],
-    ["timeout", "network"],
+    ["timeout", "timeout"],
     ["server_error", "network"],
     ["free_data_policy", "data_policy"],
     ["overflow", "other"],
