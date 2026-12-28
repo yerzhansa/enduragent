@@ -1,4 +1,4 @@
-import { notMeasurable } from "../outcome.js";
+import { notApplicable, notMeasurable } from "../outcome.js";
 import type { PlanCheck } from "../result.js";
 
 export const firstWeekHardDays: PlanCheck = {
@@ -23,7 +23,10 @@ export const longRideBelowEventCap: PlanCheck = {
   tier: "quality",
   safety: false,
   statement: "The longest ride is no longer than the event needs.",
-  run: () => notMeasurable("how long the athlete expects the event to take"),
+  run: (_plan, { goal }) =>
+    goal.kind === "event"
+      ? notMeasurable("how long the athlete expects the event to take")
+      : notApplicable("The athlete has no event."),
 };
 
 export const goalInReach: PlanCheck = {
@@ -32,5 +35,10 @@ export const goalInReach: PlanCheck = {
   safety: false,
   statement:
     "When the athlete cannot reach the goal in time, the plan says so and offers a smaller goal or a later date.",
-  run: () => notMeasurable("what the goal asks for, such as the event's distance and climbing"),
+  run: (_plan, { goal }) =>
+    notMeasurable(
+      goal.kind === "event"
+        ? "what the event asks for, such as its distance and climbing"
+        : "what the athlete wants to be able to do at the end of the plan",
+    ),
 };

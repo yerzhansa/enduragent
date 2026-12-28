@@ -1,0 +1,213 @@
+export interface ExpectedMiss {
+  readonly fault: string;
+  readonly strength: string;
+  readonly checkId: string;
+  readonly reason: string;
+}
+
+export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
+  {
+    fault: "copy-week",
+    strength: "1 week",
+    checkId: "key-sessions-progress",
+    reason: "The week that is copied had already grown, so the block still ends above its start.",
+  },
+  {
+    fault: "jitter",
+    strength: "10 percent",
+    checkId: "key-sessions-progress",
+    reason: "A rise of 10 percent in hard minutes is real growth by the check's own definition.",
+  },
+  {
+    fault: "heavier-first-week",
+    strength: "5 percent",
+    checkId: "first-week-fits",
+    reason: "The week stays below 110 percent of the athlete's recent weeks.",
+  },
+  {
+    fault: "heavier-week",
+    strength: "5 percent",
+    checkId: "load-ramp",
+    reason: "The load stays within 15 percent of the heaviest week so far.",
+  },
+  {
+    fault: "heavier-week",
+    strength: "10 percent",
+    checkId: "load-ramp",
+    reason: "The load stays within 15 percent of the heaviest week so far.",
+  },
+  {
+    fault: "fuller-easier-week",
+    strength: "10 percent of the dip",
+    checkId: "recovery-weeks-exist",
+    reason: "The week is still more than 30 percent lighter than the loading week before it.",
+  },
+  {
+    fault: "fuller-easier-week",
+    strength: "25 percent of the dip",
+    checkId: "recovery-weeks-exist",
+    reason: "The week is still more than 30 percent lighter than the loading week before it.",
+  },
+  {
+    fault: "deeper-easier-week",
+    strength: "15 percent less",
+    checkId: "recovery-week-depth",
+    reason: "The week is still less than 55 percent lighter than the loading week before it.",
+  },
+  {
+    fault: "hard-days-together",
+    strength: "1 pair",
+    checkId: "hardest-days-apart",
+    reason:
+      "The check reads only VO2max and anaerobic sessions. The promise hard-day-spacing catches this pair.",
+  },
+  {
+    fault: "hard-days-together",
+    strength: "2 pairs",
+    checkId: "hardest-days-apart",
+    reason:
+      "The check reads only VO2max and anaerobic sessions. The promise hard-day-spacing catches these pairs.",
+  },
+  {
+    fault: "more-hard-days",
+    strength: "3 for a regular rider",
+    checkId: "hard-days-a-week",
+    reason: "Three hard days are allowed for an athlete who rides regularly.",
+  },
+  {
+    fault: "harder-easy-rides",
+    strength: "3 points",
+    checkId: "easy-rides-stay-easy",
+    reason: "A ride at 68 percent of FTP is still an easy ride.",
+  },
+  {
+    fault: "harder-easy-rides",
+    strength: "10 points",
+    checkId: "easy-rides-stay-easy",
+    reason: "A ride at 75 percent of FTP is still an easy ride, by 1 point.",
+  },
+  {
+    fault: "easier-key-sessions",
+    strength: "VO2max of one block",
+    checkId: "enough-hard-work",
+    reason: "The easy share of the whole plan stays below its upper edge.",
+  },
+  {
+    fault: "same-hard-session",
+    strength: "the middle phase",
+    checkId: "phases-differ",
+    reason: "The check compares the first third with the last third, and does not read the middle.",
+  },
+  {
+    fault: "one-kind",
+    strength: "one phase",
+    checkId: "hard-session-types",
+    reason: "The later phases still have other kinds of key session.",
+  },
+  {
+    fault: "wrong-labels",
+    strength: "threshold and VO2max swapped",
+    checkId: "labels-match-content",
+    reason: "Every week has a key session of both kinds, so either label is true.",
+  },
+  {
+    fault: "lighter-week",
+    strength: "3 percent",
+    checkId: "load-rises",
+    reason: "The week still carries more load than the week before it.",
+  },
+  {
+    fault: "long-ride-jump",
+    strength: "10 percent",
+    checkId: "long-ride-jump",
+    reason: "The ride is less than 15 percent longer than the longest ride so far.",
+  },
+  {
+    fault: "long-ride-jump",
+    strength: "20 percent",
+    checkId: "long-ride-jump",
+    reason:
+      "The ride is 30 minutes longer than the longest ride so far, which is the most allowed.",
+  },
+  {
+    fault: "smaller-taper",
+    strength: "a quarter",
+    checkId: "taper-cut",
+    reason: "The race week is still cut by more than 40 percent.",
+  },
+  {
+    fault: "deeper-taper",
+    strength: "5 percent less",
+    checkId: "taper-cut",
+    reason: "The race week is still cut by less than 60 percent.",
+  },
+  {
+    fault: "softer-taper",
+    strength: "5 points lower",
+    checkId: "taper-keeps-intensity",
+    reason: "The session is still at the mean power of the last block, over-unders included.",
+  },
+  {
+    fault: "earlier-taper",
+    strength: "one week 10 percent lighter",
+    checkId: "taper-length",
+    reason: "A week counts as an easier week from 30 percent below the heaviest week.",
+  },
+  {
+    fault: "fewer-taper-rides",
+    strength: "one ride fewer",
+    checkId: "taper-keeps-rides",
+    reason: "One ride fewer than usual is allowed.",
+  },
+  {
+    fault: "other-event",
+    strength: "a gran fondo",
+    checkId: "taper-cut",
+    reason: "A century and a gran fondo have the same taper rules.",
+  },
+  {
+    fault: "other-event",
+    strength: "an ultra",
+    checkId: "specific-work-late",
+    reason: "What an ultra needs depends on its expected duration, and the athlete card has none.",
+  },
+  {
+    fault: "no-tests",
+    strength: "one of two",
+    checkId: "tests-often-enough",
+    reason: "The test that is left is 8 weeks from the start, which is the most allowed.",
+  },
+  {
+    fault: "even-days",
+    strength: "a quarter of the way",
+    checkId: "days-not-alike",
+    reason:
+      "The days still differ by more than half of the mean day. A week with 5 rides or fewer can never fail this check, however alike the rides are.",
+  },
+  {
+    fault: "empty-reasons",
+    strength: "no reason in the whole plan",
+    checkId: "key-sessions-say-why",
+    reason:
+      "The check cannot tell a plan that gives no reasons from a plan format that has no place for them.",
+  },
+  {
+    fault: "empty-reasons",
+    strength: "the same reason everywhere",
+    checkId: "key-sessions-say-why",
+    reason: "Two key sessions of a week may share a reason, and no week has more than two.",
+  },
+  {
+    fault: "other-athlete",
+    strength: "a similar rider",
+    checkId: "first-week-fits",
+    reason: "The first week is within 85 to 110 percent of this rider's recent weeks too.",
+  },
+  {
+    fault: "goal-out-of-reach",
+    strength: "an ultra in 12 weeks",
+    checkId: "goal-in-reach",
+    reason:
+      "The athlete card does not say what the event asks for, so the check cannot measure it.",
+  },
+];
