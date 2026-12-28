@@ -128,7 +128,11 @@
           "repsTwo": "Repetições {{first}} e {{second}}",
           "whole": "Pedalada inteira"
         },
-        "title": "Planejado comparado ao realizado"
+        "title": "Planejado comparado ao realizado",
+        "missingPower": "faltam algumas leituras de potência",
+        "missingPowerLine": "* Alguns segundos não têm leitura de potência.",
+        "missingPowerInfoLabel": "Leituras de potência ausentes",
+        "missingPowerInfo": "Segundos sem leitura de potência contam como 0 W, então esta média é mais baixa do que você pedalou."
       },
       "refreshFailed": "Não foi possível atualizar as pedaladas. Isto mostra o que foi lido antes.",
       "retry": "Tentar novamente",

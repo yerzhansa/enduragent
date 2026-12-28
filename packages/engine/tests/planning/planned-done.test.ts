@@ -362,6 +362,7 @@ describe("planned against done for one ride", () => {
         kind: "done",
         seconds: 370,
         averagePowerW: 268,
+        powerReadingsMissing: false,
         averageHeartRateBpm: 150,
         length: { kind: "short", seconds: 110 },
         power: { kind: "in-band" },
@@ -375,6 +376,7 @@ describe("planned against done for one ride", () => {
         kind: "done",
         seconds: 660,
         averagePowerW: 140,
+        powerReadingsMissing: false,
         averageHeartRateBpm: 150,
         length: { kind: "short", seconds: 300 },
         power: { kind: "not-judged" },
@@ -444,15 +446,32 @@ describe("planned against done for one ride", () => {
     expect(laps.slots[3]?.done).toMatchObject({
       seconds: 480,
       averagePowerW: 207,
+      powerReadingsMissing: true,
       power: { kind: "below", watts: 58 },
     });
-    expect(laps.slots[1]?.done).toMatchObject({ averagePowerW: 274, power: { kind: "in-band" } });
+    expect(laps.slots[1]?.done).toMatchObject({
+      averagePowerW: 274,
+      powerReadingsMissing: false,
+      power: { kind: "in-band" },
+    });
     expect(laps.rows.filter((row) => row.kind === "repeat" && row.role === "work")).toEqual([
       { kind: "repeat", role: "work", reps: [{ rep: 1, slot: 1 }], averagePowerW: 274 },
       { kind: "repeat", role: "work", reps: [{ rep: 2, slot: 3 }], averagePowerW: 207 },
       { kind: "repeat", role: "work", reps: [{ rep: 3, slot: 5 }], averagePowerW: 279 },
       { kind: "repeat", role: "work", reps: [{ rep: 4, slot: 7 }], averagePowerW: 268 },
     ]);
+  });
+
+  it("says a lap's power readings are missing only when they lower its average", () => {
+    const ride = recordedRide(BOARD_PARTS, {
+      written: () => true,
+      powered: (offset, lap) => (lap !== 3 && lap !== 8) || offset !== 100,
+    });
+    const laps = byLaps(detail({ laps: ride.laps, samples: ride.samples }));
+
+    expect(laps.slots[3]?.done).toMatchObject({ averagePowerW: 275, powerReadingsMissing: true });
+    expect(laps.slots[8]?.done).toMatchObject({ averagePowerW: 140, powerReadingsMissing: false });
+    expect(laps.slots[5]?.done).toMatchObject({ averagePowerW: 279, powerReadingsMissing: false });
   });
 
   it("counts coasting at 0 W in a lap's average power", () => {
@@ -487,6 +506,7 @@ describe("planned against done for one ride", () => {
     expect(laps.slots[3]?.done).toMatchObject({
       seconds: 480,
       averagePowerW: null,
+      powerReadingsMissing: false,
       averageHeartRateBpm: 150,
       power: { kind: "not-judged" },
     });
@@ -1087,6 +1107,7 @@ describe("planned against done for one ride", () => {
       kind: "done",
       seconds: 1_080,
       averagePowerW: 291,
+      powerReadingsMissing: false,
       averageHeartRateBpm: 150,
       length: { kind: "short", seconds: 120 },
       power: { kind: "not-judged" },

@@ -128,7 +128,11 @@
           "repsTwo": "Repetitioner {{first}} och {{second}}",
           "whole": "Hela cykelturen"
         },
-        "title": "Planerat mot genomfört"
+        "title": "Planerat mot genomfört",
+        "missingPower": "vissa effektvärden saknas",
+        "missingPowerLine": "* Vissa sekunder saknar effektvärde.",
+        "missingPowerInfoLabel": "Saknade effektvärden",
+        "missingPowerInfo": "Sekunder utan effektvärde räknas som 0 W, så det här medelvärdet är lägre än du cyklade."
       },
       "refreshFailed": "Cykelturerna kunde inte uppdateras. Det här visar det som lästes in tidigare.",
       "retry": "Försök igen",

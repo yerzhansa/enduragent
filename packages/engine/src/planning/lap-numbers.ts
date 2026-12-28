@@ -2,6 +2,7 @@ import type { RideSample } from "./planned-done.js";
 
 export interface LapNumbers {
   readonly averagePowerW: number | null;
+  readonly readingsAveragePowerW: number | null;
   readonly maxPowerW: number | null;
   readonly averageHeartRateBpm: number | null;
   readonly maxHeartRateBpm: number | null;
@@ -45,6 +46,7 @@ export function lapNumbers(samples: readonly RideSample[], fromS: number, toS: n
   const heartRate = known(inLap.map((sample) => sample.heartRate));
   return {
     averagePowerW: power.length === 0 ? null : Math.round(total(power) / inLap.length),
+    readingsAveragePowerW: power.length === 0 ? null : Math.round(total(power) / power.length),
     maxPowerW: power.length === 0 ? null : highest(power),
     averageHeartRateBpm:
       heartRate.length === 0 ? null : Math.round(total(heartRate) / heartRate.length),

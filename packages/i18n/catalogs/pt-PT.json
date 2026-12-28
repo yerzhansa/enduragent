@@ -128,7 +128,11 @@
           "repsTwo": "Repetições {{first}} e {{second}}",
           "whole": "Atividade completa"
         },
-        "title": "Planeado face ao realizado"
+        "title": "Planeado face ao realizado",
+        "missingPower": "faltam algumas leituras de potência",
+        "missingPowerLine": "* Alguns segundos não têm leitura de potência.",
+        "missingPowerInfoLabel": "Leituras de potência em falta",
+        "missingPowerInfo": "Os segundos sem leitura de potência contam como 0 W, por isso esta média é mais baixa do que pedalaste."
       },
       "refreshFailed": "Não foi possível atualizar as voltas. Isto mostra o que foi lido antes.",
       "retry": "Tentar novamente",
