@@ -234,7 +234,13 @@ test(SYNCED_COPY, async ({ app }) => {
     "The laps did not load from your ride file.",
   );
   await expect(laps.getByRole("button", { name: "Retry" })).toBeEnabled();
-  expect(await shownTable(intervals)).toEqual(SYNCED_INTERVAL_TABLE);
+  await intervals.scrollIntoViewIfNeeded();
+  await intervals.locator('th[data-column="leftBalancePct"]').scrollIntoViewIfNeeded();
+  await app.page.waitForTimeout(700);
+  expect(
+    await shownTable(intervals),
+    "the synced intervals show grade in percent and the left leg's share",
+  ).toEqual(SYNCED_INTERVAL_TABLE);
   await expect(intervals.locator("[data-ride-rows-source]")).toHaveText(
     "From intervals.icu, as last synced",
   );

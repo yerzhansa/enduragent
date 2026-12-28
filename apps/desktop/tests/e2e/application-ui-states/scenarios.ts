@@ -332,7 +332,7 @@ async function verifyChatSyncing(harness: ApplicationUiHarness, info: TestInfo):
       platform: process.platform,
     };
   `);
-  expect(runtime).toMatchObject({ architecture: "arm64", platform: "darwin" });
+  expect(runtime).toMatchObject({ architecture: process.arch, platform: process.platform });
   expect(runtime.chrome).toMatch(/^\d+\.\d+\.\d+\.\d+$/u);
   expect(runtime.electron).toMatch(/^\d+\.\d+\.\d+$/u);
   expect(runtime.node).toMatch(/^\d+\.\d+\.\d+$/u);

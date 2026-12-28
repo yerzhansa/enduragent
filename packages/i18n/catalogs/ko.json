@@ -128,7 +128,11 @@
           "repsTwo": "{{first}}회차와 {{second}}회차",
           "whole": "전체 라이딩"
         },
-        "title": "계획과 실제 비교"
+        "title": "계획과 실제 비교",
+        "missingPower": "일부 파워 기록 없음",
+        "missingPowerLine": "* 파워 기록이 없는 초가 있습니다.",
+        "missingPowerInfoLabel": "파워 기록이 없는 초 안내",
+        "missingPowerInfo": "파워 기록이 없는 초는 0 W로 계산하므로, 이 평균은 실제로 탄 것보다 낮습니다."
       },
       "refreshFailed": "라이딩을 새로 고칠 수 없습니다. 이전에 읽은 내용을 표시합니다.",
       "retry": "다시 시도",
