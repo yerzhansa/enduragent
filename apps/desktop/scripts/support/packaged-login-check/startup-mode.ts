@@ -18,7 +18,7 @@ function installSingleLoginLaunchObservation(
   const restore = (): void => {
     if (ownDescriptor === undefined) {
       if (!Reflect.deleteProperty(app, key)) {
-        throw new TypeError("Telegram acceptance startup port could not be restored");
+        throw new TypeError("login check startup port could not be restored");
       }
       return;
     }
@@ -28,7 +28,7 @@ function installSingleLoginLaunchObservation(
     configurable: true,
     writable: true,
     value(...args: unknown[]): LoginItemSettings {
-      if (!pending) throw new TypeError("Telegram acceptance startup marker was reused");
+      if (!pending) throw new TypeError("login check startup marker was reused");
       pending = false;
       restore();
       return { ...original.apply(app, args), wasOpenedAtLogin };
@@ -47,7 +47,7 @@ export function consumeAcceptanceStartupMarker(
     return "manual";
   }
   if (marker !== ACCEPTANCE_OS_LOGIN_MARKER_VALUE) {
-    throw new TypeError("Telegram acceptance startup marker is invalid");
+    throw new TypeError("login check startup marker is invalid");
   }
   installSingleLoginLaunchObservation(app, true);
   return "os-login";
