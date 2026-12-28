@@ -122,7 +122,7 @@ function varietyRule(
 export const plansFollowTheAthlete = varietyRule(
   {
     id: "plans-follow-the-athlete",
-    because: `Measured: no trusted plans show how large the ratio should be. A pass proves only that weekly hours, goal and usual riding together move the plan more than one small step does. A planner that ignores one of the three can still pass. ${HOW_TO_READ_A_PASS}`,
+    because: `Measured: no trusted plans show how large the ratio should be. A pass proves only that weekly hours, goal and usual riding together move the plan more than one small step does. A planner that ignores one of the three, or both goal and usual riding, can still pass. ${HOW_TO_READ_A_PASS}`,
     statement:
       "Plans of very different athletes are much further apart than plans of almost identical athletes.",
   },

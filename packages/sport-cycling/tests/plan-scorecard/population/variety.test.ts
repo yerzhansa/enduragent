@@ -194,6 +194,8 @@ describe("what a pass does not prove, as the rules say", () => {
       expect(because).toContain("can still pass");
       expect(because).toContain("a higher ratio is not always better");
     }
+    expect(plansFollowTheAthlete.because).toContain("both goal and usual riding");
+    expect(plansFollowGoalAndRiding.because).toContain("gives every focus the same plan");
   });
 });
 

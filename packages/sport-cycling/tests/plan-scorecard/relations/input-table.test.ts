@@ -131,7 +131,8 @@ describe("every rule of the table can fail", () => {
         const edited = edit.edit(athlete);
         return edited !== null && isCaught(edited);
       });
-      expect(caught).toBe(true);
+      const help = `${rule.id} fails for none of ${MERGE_ATHLETES} athletes, even with a planner that is wrong on purpose, so it guards nothing here. If the planner got better or the edit no longer fits, change the edit or remove this rule from the row in input-table.ts. Otherwise the rule itself is broken.`;
+      expect(caught, help).toBe(true);
     },
     TIME_LIMIT_MS,
   );
