@@ -46,6 +46,7 @@ export interface Edge {
   readonly week: number | null;
   readonly inside: WrittenPlan;
   readonly outside: WrittenPlan;
+  readonly outsideIsUnknown?: true;
 }
 
 const FRIDAY = 5;
@@ -115,9 +116,19 @@ const VO2MAX = 110;
 
 const oneKind = (weeks: number) => simple(times(weeks, [steady(40, SWEET_SPOT)]));
 
-const kindInWeek = (week: number) =>
+const otherKindInWeekFive = () =>
+  simple([
+    ...times(4, [steady(40, SWEET_SPOT)]),
+    [steady(40, VO2MAX)],
+    ...times(4, [steady(40, SWEET_SPOT)]),
+  ]);
+
+const mostlyVo2maxFrom = (week: number) =>
   simple(
-    Array.from({ length: 9 }, (_, index) => [steady(40, index + 1 === week ? VO2MAX : SWEET_SPOT)]),
+    Array.from({ length: 9 }, (_, index) => {
+      const vo2maxMinutes = index + 1 < week ? 10 : 30;
+      return [steady(40 - vo2maxMinutes, SWEET_SPOT), steady(vo2maxMinutes, VO2MAX, THURSDAY)];
+    }),
   );
 
 const lateShareOfVo2max = (minutes: number) =>
@@ -127,6 +138,13 @@ const lateShareOfVo2max = (minutes: number) =>
   ]);
 
 const COPIES = copiedOnto(1, [2, 3]);
+
+const withEasyRide = (minutes: number) => [steady(40, SWEET_SPOT), easyRide(SATURDAY, minutes)];
+
+const startingAfter = (minutes: number): WrittenRide => ({
+  ...steady(85, SWEET_SPOT),
+  steps: [effort(minutes, at(65)), effort(40, at(SWEET_SPOT)), effort(45 - minutes, at(65))],
+});
 
 const COPYING: readonly Edge[] = [
   {
@@ -157,6 +175,20 @@ const COPYING: readonly Edge[] = [
     inside: planned(inSessions([3], (session) => harder(session, 2.1), COPIES)),
     outside: planned(inSessions([3], (session) => harder(session, 2), COPIES)),
   },
+  {
+    threshold: "smallEasyChangeUpTo",
+    checkId: "weeks-not-copied",
+    week: 2,
+    inside: simple([withEasyRide(40), withEasyRide(43.1)]),
+    outside: simple([withEasyRide(40), withEasyRide(43)]),
+  },
+  {
+    threshold: "laterInTheRideFrom",
+    checkId: "weeks-not-copied",
+    week: 3,
+    inside: simple([[startingAfter(10)], [easyRide(TUESDAY, 40)], [startingAfter(40)]]),
+    outside: simple([[startingAfter(10)], [easyRide(TUESDAY, 40)], [startingAfter(39.9)]]),
+  },
 ];
 
 function harder(session: PlanSession, points: number): PlanSession {
@@ -177,15 +209,15 @@ const KINDS: readonly Edge[] = [
     threshold: "fewestHardTypes",
     checkId: "hard-session-types",
     week: null,
-    inside: kindInWeek(5),
+    inside: otherKindInWeekFive(),
     outside: oneKind(9),
   },
   {
     threshold: "partsOfAPlan",
     checkId: "phases-differ",
     week: 7,
-    inside: kindInWeek(7),
-    outside: kindInWeek(6),
+    inside: mostlyVo2maxFrom(7),
+    outside: mostlyVo2maxFrom(9),
   },
   {
     threshold: "phaseMixShiftFrom",
@@ -201,6 +233,8 @@ const easyWeeks = (count: number, minutes: number, weeklyMinutesLimit: number) =
   simple([...times(count, [easyRide(TUESDAY, minutes)]), [easyRide(TUESDAY, minutes / 2)]], {
     weeklyMinutesLimit,
   });
+const easyWeeksOf = (...minutes: readonly number[]) =>
+  simple(minutes.map((each) => [easyRide(TUESDAY, each)]));
 const hardWeeks = (count: number) =>
   simple([...times(count, [steady(40, SWEET_SPOT)]), [easyRide(TUESDAY, 20)]]);
 
@@ -213,6 +247,13 @@ const LOAD: readonly Edge[] = [
     outside: loadAgainst(10, 7, 15.1),
   },
   {
+    threshold: "loadRampLooksBack",
+    checkId: "load-ramp",
+    week: 6,
+    inside: easyWeeksOf(400, 400, 300, 300, 300, 400),
+    outside: easyWeeksOf(400, 300, 300, 300, 300, 400),
+  },
+  {
     threshold: "loadGrowthInBlockFrom",
     checkId: "load-rises",
     week: 6,
@@ -222,9 +263,9 @@ const LOAD: readonly Edge[] = [
   {
     threshold: "blockGrowthFrom",
     checkId: "load-rises",
-    week: 5,
-    inside: loadAgainst(5, 1, 3.1),
-    outside: loadAgainst(5, 1, 2.9),
+    week: 3,
+    inside: easyWeeksOf(300, 150, 300 * 1.031),
+    outside: easyWeeksOf(300, 150, 300 * 1.029),
   },
   {
     threshold: "blockGrowthUpTo",
@@ -547,9 +588,10 @@ const DAYS: readonly Edge[] = [
   {
     threshold: "weeksBetweenTestsUpTo",
     checkId: "tests-often-enough",
-    week: 9,
+    week: null,
     inside: planned(testsInWeeks([8])),
     outside: planned(testsInWeeks([9])),
+    outsideIsUnknown: true,
   },
   {
     threshold: "daysWithoutTestBeforeEvent",

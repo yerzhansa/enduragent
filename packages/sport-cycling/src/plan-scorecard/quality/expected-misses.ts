@@ -41,13 +41,13 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     fault: "heavier-week",
     strength: "5 percent",
     checkId: "load-ramp",
-    reason: "The load stays within 15 percent of the heaviest week so far.",
+    reason: "The load stays within 15 percent of the heaviest of the 4 weeks before it.",
   },
   {
     fault: "heavier-week",
     strength: "10 percent",
     checkId: "load-ramp",
-    reason: "The load stays within 15 percent of the heaviest week so far.",
+    reason: "The load stays within 15 percent of the heaviest of the 4 weeks before it.",
   },
   {
     fault: "low-spell",

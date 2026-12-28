@@ -8,10 +8,13 @@ import { weeksIn } from "../check-outcome.js";
 import type { WrittenPlan } from "../plans/written-plan.js";
 import { EDGES, type Edge } from "./edge-plans.js";
 
-function failsAt(edge: Edge, { plan, athlete }: WrittenPlan, thresholds: Thresholds): boolean {
+function isCaught(edge: Edge, { plan, athlete }: WrittenPlan, thresholds: Thresholds): boolean {
   const check = QUALITY_CHECKS.find(({ id }) => id === edge.checkId);
   if (check === undefined) throw new Error(`No quality check is called ${edge.checkId}.`);
-  return weeksIn(check.run(plan, athlete, thresholds)).includes(edge.week);
+  const outcome = check.run(plan, athlete, thresholds);
+  return edge.outsideIsUnknown === true
+    ? outcome.result === "not-measurable"
+    : weeksIn(outcome).includes(edge.week);
 }
 
 function withValue({ threshold }: Edge, value: number): Thresholds {
@@ -24,8 +27,8 @@ function withValue({ threshold }: Edge, value: number): Thresholds {
 
 describe("one plan on each side of every quality threshold", () => {
   it.each(EDGES)("$threshold, read by $checkId", (edge) => {
-    expect(failsAt(edge, edge.inside, PROVISIONAL_THRESHOLDS)).toBe(false);
-    expect(failsAt(edge, edge.outside, PROVISIONAL_THRESHOLDS)).toBe(true);
+    expect(isCaught(edge, edge.inside, PROVISIONAL_THRESHOLDS)).toBe(false);
+    expect(isCaught(edge, edge.outside, PROVISIONAL_THRESHOLDS)).toBe(true);
   });
 
   it.each(EDGES)("$threshold is the number that divides the two plans", (edge) => {
@@ -34,7 +37,7 @@ describe("one plan on each side of every quality threshold", () => {
       withValue(edge, other),
     );
     const treatsBothAlike = (thresholds: Thresholds) =>
-      failsAt(edge, edge.inside, thresholds) === failsAt(edge, edge.outside, thresholds);
+      isCaught(edge, edge.inside, thresholds) === isCaught(edge, edge.outside, thresholds);
     expect(nearby.some(treatsBothAlike)).toBe(true);
   });
 

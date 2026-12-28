@@ -98,11 +98,14 @@ describe("what the quality checks say when they cannot measure", () => {
 
   it("asks for the steps of hard rides that have none", () => {
     expect(changesIn(planned(stepsUnknown))).toEqual({
+      "weeks-not-copied": NO_STEPS,
       "later-blocks-bring-new-work": NO_STEPS,
       "key-sessions-progress": NO_STEPS,
       "hard-session-types": NO_STEPS,
       "phases-differ": NO_STEPS,
       "labels-match-content": NO_STEPS,
+      "load-ramp": NO_STEPS,
+      "load-rises": NO_STEPS,
       "taper-keeps-intensity": NO_STEPS,
       "easy-rides-stay-easy": NO_STEPS,
       "enough-hard-work": NO_STEPS,
@@ -137,7 +140,8 @@ describe("what the quality checks say when they cannot measure", () => {
       "labels-match-content": "fail",
       "taper-keeps-intensity": "not-applicable",
       "enough-hard-work": "fail",
-      "tests-often-enough": "fail",
+      "tests-often-enough":
+        "missing: estimates of the athlete's fitness, which can take the place of a test",
       "no-test-before-event": "not-applicable",
       "hard-days-a-week": "not-applicable",
       "hardest-days-apart": "not-applicable",
