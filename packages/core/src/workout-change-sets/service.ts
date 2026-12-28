@@ -1,94 +1,19 @@
-import { randomBytes, randomUUID } from "node:crypto";
-import { workoutPhrasebook, workoutProblemKind } from "./copy.js";
-import { WorkoutChangeError } from "./error.js";
-import { createExecution, rollback } from "./execute.js";
+import { randomUUID } from "node:crypto";
 import type {
   PendingWorkoutItem,
   PreparationResult,
   WorkoutPreparationPort,
 } from "@enduragent/engine";
-import {
-  accountIdentity,
-  desired,
-  eligible,
-  readDay,
-  readEvent,
-  sameSnapshot,
-  snapshot,
-  today,
-  type CalendarClient,
-} from "./calendar.js";
+import { readDay, snapshot, type CalendarClient } from "./calendar.js";
+import { preparePending } from "./preparation.js";
 import {
   preparationSchema,
   type Change,
   type DecidedSet,
-  type Notice,
   type Payload,
   type Record,
   type Snapshot,
 } from "./record.js";
-import {
-  renderNotice,
-  renderReview,
-  renderReviewDocument,
-  reviewCounts,
-  successes,
-} from "./review.js";
-import type { WorkoutReviewPresentation } from "./presentation.js";
-import { digest, openStore } from "./store.js";
-import { preparePending } from "./preparation.js";
-
-export interface ReviewDelivery {
-  readonly handle: string | null;
-  readonly text: string;
-  readonly presentation: WorkoutReviewPresentation;
-}
-export interface ArmedControl {
-  readonly token: string;
-  readonly kind: "approval" | "retry" | "dismiss";
-  readonly prompt: string;
-}
-export type Action = {
-  readonly kind: "approve" | "retry-remaining" | "cancel";
-  readonly token: string;
-};
-export type Outcome = {
-  readonly kind:
-    | "completed"
-    | "partial"
-    | "refresh-required"
-    | "uncertain"
-    | "blocked"
-    | "canceled"
-    | "invalid-action";
-  readonly text: string;
-};
-export interface WorkoutChangeSets {
-  readonly preparation: WorkoutPreparationPort;
-  review(input: {
-    readonly chatId: string;
-    readonly language: string;
-    readonly redisplay?: boolean;
-  }): Promise<ReviewDelivery | null>;
-  acknowledgeDelivery(input: {
-    readonly chatId: string;
-    readonly delivery: string;
-    readonly language?: string;
-  }): Promise<ArmedControl | null>;
-  resolve(input: {
-    readonly chatId: string;
-    readonly action: Action;
-    readonly language: string;
-  }): Promise<Outcome>;
-  discard(input: { readonly chatId: string }): Promise<void>;
-  recover(): Promise<void>;
-  close(): Promise<void>;
-}
-
-export interface WorkoutChangeSetDecision {
-  readonly decision: "approved" | "rejected";
-  readonly workoutCount: number;
-}
 
 export function dayOf(change: Change): string {
   if (change.kind === "add") return change.prepared.date;
@@ -145,6 +70,20 @@ function unpostedOf({ setId, card, state, unposted }: Record): DecidedSet[] | un
       : [];
   const all = [...(unposted ?? []), ...decided];
   return all.length === 0 ? undefined : all;
+}
+
+export function rollback(
+  record: Record,
+  state: Extract<Record["state"], { kind: "staged" | "incomplete" }>,
+): Record {
+  const settledTurns = [...record.settledTurns, state.turnId];
+  return state.prior === undefined
+    ? {
+        ...record,
+        settledTurns,
+        state: { kind: "abandoned", finished: state.finished, delivery: randomUUID() },
+      }
+    : { ...record, settledTurns, revision: state.prior.revision, state: state.prior.state };
 }
 
 export function createPreparation(host: PreparationHost): WorkoutPreparationPort {
@@ -350,321 +289,4 @@ export function createPreparation(host: PreparationHost): WorkoutPreparationPort
         }
       }),
   };
-}
-
-export async function openWorkoutChangeSets(input: {
-  readonly dataDir: string;
-  readonly client: CalendarClient;
-  readonly timezone: string;
-  readonly onDecision?: (decision: WorkoutChangeSetDecision) => void;
-}): Promise<WorkoutChangeSets> {
-  const account = await accountIdentity(input.client);
-  const store = await openStore(input.dataDir, account);
-  let queue: Promise<unknown> = Promise.resolve();
-  let closed = false;
-  function serial<T>(action: () => Promise<T>): Promise<T> {
-    const next = queue.then(() => {
-      if (closed) throw new Error("Workout approval service is closed.");
-      return action();
-    });
-    queue = next.catch((error: unknown) => error);
-    return next;
-  }
-  async function verifyAccount(): Promise<void> {
-    if ((await accountIdentity(input.client)) !== account)
-      throw new WorkoutChangeError(
-        "accountChanged",
-        "The calendar account changed; this approval cannot be used.",
-      );
-  }
-  async function save(record: Record, state: Record["state"]): Promise<Record> {
-    const next = { ...record, state };
-    await store.save(next);
-    return next;
-  }
-  function future(date: string): void {
-    if (date < today(input.timezone))
-      throw new WorkoutChangeError("pastProtected", "Past workout dates are protected.");
-  }
-  async function preflight(payload: Payload): Promise<{ payload: Payload; changed: boolean }> {
-    await verifyAccount();
-    const pending: Change[] = [];
-    const differences: { before: Snapshot; after: Snapshot }[] = [];
-    for (const change of payload.pending) {
-      if (change.kind === "add") {
-        future(change.prepared.date);
-        pending.push(change);
-        continue;
-      }
-      const event = await readEvent(input.client, change.reviewed.eventId);
-      eligible(event, today(input.timezone));
-      const current = snapshot(event);
-      if (!sameSnapshot(change.reviewed, current))
-        differences.push({ before: change.reviewed, after: current });
-      if (change.kind === "edit") {
-        const next = desired(change, current);
-        future(next.date);
-        pending.push({ ...change, reviewed: current, desired: next });
-      } else pending.push({ ...change, reviewed: current });
-    }
-    return {
-      changed: differences.length > 0,
-      payload: {
-        ...payload,
-        pending,
-        context: await contextFor(input.client, pending),
-        notice: differences.length
-          ? { kind: "changed", differences, additional: payload.finished.length > 0 }
-          : payload.notice,
-      },
-    };
-  }
-  const { execute, recoverRecords } = createExecution({
-    client: input.client,
-    store,
-    save,
-    verifyAccount,
-  });
-  const service: WorkoutChangeSets = {
-    preparation: createPreparation({
-      records: store.records,
-      save,
-      serial,
-      today: () => today(input.timezone),
-      connect: async () => {
-        await verifyAccount();
-        return { account, client: input.client };
-      },
-      turnKey: (request) => request.turnId,
-      beforeRead: async () => {
-        await verifyAccount();
-        return undefined;
-      },
-      beforePrepare: async () => undefined,
-      committed: () => ({}),
-      contextFor: async (changes) => ({ context: await contextFor(input.client, changes) }),
-    }),
-    review: (request) =>
-      serial(async () => {
-        const book = await workoutPhrasebook(request.language);
-        const record = store.records.get(request.chatId);
-        if (!record) return null;
-        const state = record.state;
-        if (request.redisplay && (state.kind === "completed" || state.kind === "canceled"))
-          return {
-            handle: null,
-            text: `${successes(state.finished, book)}${book.say(state.kind === "completed" ? "workouts.outcome.complete" : "workouts.outcome.canceled")}`,
-            presentation: { kind: "text" },
-          };
-        if (state.kind === "uncertain" || state.kind === "blocked") {
-          if (state.delivery === null && !request.redisplay) return null;
-          const delivery = state.delivery ?? randomUUID();
-          if (state.delivery === null)
-            await save(record, { ...state, delivery, tokenDigest: null });
-          return {
-            handle: delivery,
-            text: `${successes(state.finished, book)}${renderNotice(state.notice, book)}`,
-            presentation: { kind: "text" },
-          };
-        }
-        if (state.kind === "abandoned") {
-          if (state.delivery === null && !request.redisplay) return null;
-          return {
-            handle: state.delivery,
-            text: `${successes(state.finished, book)}${book.say("workouts.outcome.incomplete")}`,
-            presentation: { kind: "text" },
-          };
-        }
-        if (state.kind === "awaiting-approval" && request.redisplay) {
-          const delivery = randomUUID();
-          await save(record, {
-            kind: state.mode === "retry" ? "retry-ready" : "review-ready",
-            pending: state.pending,
-            finished: state.finished,
-            context: state.context,
-            notice: state.notice,
-            delivery,
-          });
-          return {
-            handle: delivery,
-            text: renderReview(state, book),
-            presentation: { kind: "cards", document: renderReviewDocument(state, book) },
-          };
-        }
-        if (state.kind !== "review-ready" && state.kind !== "retry-ready") return null;
-        return {
-          handle: state.delivery,
-          text: renderReview(state, book),
-          presentation: { kind: "cards", document: renderReviewDocument(state, book) },
-        };
-      }),
-    acknowledgeDelivery: (request) =>
-      serial(async () => {
-        const book = await workoutPhrasebook(request.language ?? "en");
-        const record = store.records.get(request.chatId);
-        if (record?.state.kind === "abandoned" && record.state.delivery === request.delivery) {
-          await save(record, { ...record.state, delivery: null });
-          return null;
-        }
-        if (
-          (record?.state.kind === "blocked" || record?.state.kind === "uncertain") &&
-          record.state.delivery === request.delivery
-        ) {
-          const token = randomBytes(24).toString("base64url");
-          await save(record, { ...record.state, delivery: null, tokenDigest: digest(token) });
-          return { token, kind: "dismiss", prompt: book.say("workouts.approval.dismissPrompt") };
-        }
-        if (
-          !record ||
-          (record.state.kind !== "review-ready" && record.state.kind !== "retry-ready") ||
-          record.state.delivery !== request.delivery
-        )
-          return null;
-        await verifyAccount();
-        const state = record.state;
-        const token = randomBytes(24).toString("base64url");
-        const kind = state.kind === "retry-ready" ? "retry" : "approval";
-        await save(record, {
-          kind: "awaiting-approval",
-          pending: state.pending,
-          finished: state.finished,
-          context: state.context,
-          notice: state.notice,
-          mode: kind,
-          tokenDigest: digest(token),
-        });
-        return {
-          token,
-          kind,
-          prompt: `${reviewCounts(state, book)}\n${book.say(
-            kind === "retry" ? "workouts.approval.retryPrompt" : "workouts.approval.applyPrompt",
-          )}`,
-        };
-      }),
-    resolve: (request) =>
-      serial(async () => {
-        const book = await workoutPhrasebook(request.language);
-        const record = store.records.get(request.chatId);
-        if (
-          (record?.state.kind === "blocked" || record?.state.kind === "uncertain") &&
-          record.state.tokenDigest === digest(request.action.token) &&
-          request.action.kind === "cancel"
-        ) {
-          await save(record, { kind: "canceled", finished: record.state.finished });
-          return {
-            kind: "canceled",
-            text: `${successes(record.state.finished, book)}${book.say("workouts.outcome.canceled")}`,
-          };
-        }
-        if (
-          !record ||
-          record.state.kind !== "awaiting-approval" ||
-          record.state.tokenDigest !== digest(request.action.token)
-        ) {
-          const currentProposal =
-            record?.state.kind === "review-ready" ||
-            record?.state.kind === "retry-ready" ||
-            record?.state.kind === "awaiting-approval";
-          return {
-            kind: "invalid-action",
-            text: book.say(
-              currentProposal
-                ? "workouts.outcome.supersededApproval"
-                : "workouts.outcome.invalidAction",
-            ),
-          };
-        }
-        const state = record.state;
-        if (request.action.kind === "cancel") {
-          await save(record, { kind: "canceled", finished: state.finished });
-          if (state.mode === "approval")
-            input.onDecision?.({ decision: "rejected", workoutCount: state.pending.length });
-          return {
-            kind: "canceled",
-            text: `${successes(state.finished, book)}${book.say("workouts.outcome.canceled")}`,
-          };
-        }
-        if (
-          (state.mode === "approval" && request.action.kind !== "approve") ||
-          (state.mode === "retry" && request.action.kind !== "retry-remaining")
-        )
-          return { kind: "invalid-action", text: book.say("workouts.outcome.wrongAction") };
-        const claimed = await save(
-          { ...record, revision: record.revision + 1 },
-          {
-            kind: "preflighting",
-            pending: state.pending,
-            finished: state.finished,
-            context: state.context,
-            notice: state.notice,
-          },
-        );
-        if (state.mode === "approval")
-          input.onDecision?.({ decision: "approved", workoutCount: state.pending.length });
-        let checked: Awaited<ReturnType<typeof preflight>>;
-        try {
-          checked = await preflight({
-            pending: state.pending,
-            finished: state.finished,
-            context: state.context,
-            notice: state.notice,
-          });
-        } catch (error) {
-          const notice: Notice = { kind: "blocked", reason: workoutProblemKind(error) };
-          await save(claimed, {
-            kind: "blocked",
-            pending: state.pending,
-            finished: state.finished,
-            context: state.context,
-            notice,
-            delivery: randomUUID(),
-            tokenDigest: null,
-          });
-          return {
-            kind: "blocked",
-            text: `${successes(state.finished, book)}${renderNotice(notice, book)} ${book.say(state.finished.length ? "workouts.outcome.noAdditional" : "workouts.outcome.noChanges")}`,
-          };
-        }
-        if (checked.changed) {
-          await save(
-            { ...claimed, revision: claimed.revision + 1 },
-            {
-              kind: state.mode === "retry" ? "retry-ready" : "review-ready",
-              ...checked.payload,
-              delivery: randomUUID(),
-            },
-          );
-          return {
-            kind: "refresh-required",
-            text: `${successes(state.finished, book)}${renderNotice(checked.payload.notice, book)} ${book.say("workouts.outcome.refresh")}`,
-          };
-        }
-        return execute(claimed, checked.payload, book);
-      }),
-    discard: (request) =>
-      serial(async () => {
-        const record = store.records.get(request.chatId);
-        if (
-          record !== undefined &&
-          (record.state.kind === "review-ready" ||
-            record.state.kind === "retry-ready" ||
-            record.state.kind === "awaiting-approval" ||
-            record.state.kind === "blocked")
-        )
-          await save(record, { kind: "canceled", finished: record.state.finished });
-      }),
-    recover: () => serial(recoverRecords),
-    async close() {
-      await queue;
-      closed = true;
-      store.close();
-    },
-  };
-  try {
-    await service.recover();
-  } catch (error) {
-    await service.close();
-    throw error;
-  }
-  return service;
 }
