@@ -98,6 +98,8 @@ interface ScriptRequest {
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS = 45_000;
 const DESKTOP_FIXTURE_CDP_CLOSE_TIMEOUT_MS = 2_000;
+const SCRATCH_REMOVAL_TIMEOUT_MS = 2_000;
+const SCRATCH_REMOVAL_RETRY_MS = 50;
 
 interface ActiveFixtureCleanup {
   readonly getChild: () => ChildProcess | undefined;
@@ -113,6 +115,21 @@ const TRANSIENT_CLEANUP_ERROR_CODES = new Set(["ENOENT", "EBUSY", "EPERM", "ENOT
 function hasErrnoCode(error: unknown, codes: ReadonlySet<string>): boolean {
   const code = (error as NodeJS.ErrnoException | null | undefined)?.code;
   return typeof code === "string" && codes.has(code);
+}
+
+// rmSync's own retryDelay barely waits on POSIX, so child processes that outlive the killed app win.
+function removeScratchSync(scratch: string): void {
+  const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
+  const deadline = Date.now() + SCRATCH_REMOVAL_TIMEOUT_MS;
+  while (existsSync(scratch)) {
+    try {
+      rmSync(scratch, { recursive: true, force: true });
+    } catch (error) {
+      if (!hasErrnoCode(error, TRANSIENT_CLEANUP_ERROR_CODES)) throw error;
+      if (Date.now() >= deadline) return;
+      Atomics.wait(pause, 0, 0, SCRATCH_REMOVAL_RETRY_MS);
+    }
+  }
 }
 
 function cleanupActiveFixturesSync(): void {
@@ -132,13 +149,7 @@ function cleanupActiveFixturesSync(): void {
       }
     }
   }
-  for (const entry of entries) {
-    try {
-      rmSync(entry.scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-    } catch (error) {
-      if (!hasErrnoCode(error, TRANSIENT_CLEANUP_ERROR_CODES)) throw error;
-    }
-  }
+  for (const entry of entries) removeScratchSync(entry.scratch);
 }
 
 function installFixtureProcessCleanup(): void {
