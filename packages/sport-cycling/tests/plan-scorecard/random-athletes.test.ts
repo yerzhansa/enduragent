@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import {
   PlanCreationLimitRuleSchema,
   PlanCreationWeekSchema,
@@ -9,7 +9,7 @@ import {
 import type { CreationBuildInput } from "../../src/creation-build-input.js";
 import { daysFrom } from "../../src/plan-scorecard/civil-date.js";
 import { PROMISE_CHECKS } from "../../src/plan-scorecard/promises/index.js";
-import { outcomeFor, runOn } from "./athletes/athlete-run.js";
+import { outcomeFor, runOn, type RunSummary } from "./athletes/athlete-run.js";
 import { NAMED_ATHLETES } from "./athletes/named-athletes.js";
 import { PROMISE_FINDINGS } from "./athletes/promise-findings.js";
 import { sampleAthletes } from "./athletes/random-athletes.js";
@@ -77,16 +77,15 @@ describe("the random athletes", () => {
 });
 
 describe("today's planner against the promises", () => {
-  const summary = runOn(athletes);
+  let summary: RunSummary;
+  beforeAll(() => {
+    summary = runOn(athletes);
+  }, TIME_LIMIT_MS);
 
-  it(
-    "breaks no promise beyond the known findings",
-    () => {
-      expect(summary.unexplained.map(({ text }) => text)).toEqual([]);
-      expect(summary.withoutPlan).toBeLessThan(MERGE_ATHLETES * 0.05);
-    },
-    TIME_LIMIT_MS,
-  );
+  it("breaks no promise beyond the known findings", () => {
+    expect(summary.unexplained.map(({ text }) => text)).toEqual([]);
+    expect(summary.withoutPlan).toBeLessThan(MERGE_ATHLETES * 0.05);
+  });
 
   it.each(PROMISE_CHECKS.map(({ id }) => id))("really checks %s on many athletes", (id) => {
     expect(summary.results.get(id)?.get("pass") ?? 0).toBeGreaterThanOrEqual(200);
