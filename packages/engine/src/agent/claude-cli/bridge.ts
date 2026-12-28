@@ -66,10 +66,12 @@ export type ClaudeCliGenerateOpts = GenerateOpts & {
   stepLimit?: number;
 };
 
+export type CoachToolInputSchema = Record<string, unknown> | z.ZodType;
+
 export interface CoachToolDefinition {
   name: string;
   description: string;
-  inputSchema: Record<string, unknown>;
+  inputSchema: CoachToolInputSchema;
   handler: (args: Record<string, unknown>, extra: unknown) => Promise<CoachToolResult>;
 }
 
@@ -84,11 +86,11 @@ export interface CoachToolContext {
   readonly context?: unknown;
 }
 
-function passthroughSchema(): Record<string, unknown> {
-  return z.looseObject({}) as unknown as Record<string, unknown>;
+function passthroughSchema(): CoachToolInputSchema {
+  return z.looseObject({});
 }
 
-function toolInputSchema(tool: ToolSet[string]): Record<string, unknown> {
+function toolInputSchema(tool: ToolSet[string]): CoachToolInputSchema {
   try {
     const jsonSchema = asSchema(tool.inputSchema).jsonSchema;
     const converted = z.fromJSONSchema(jsonSchema as never, { defaultTarget: "draft-7" });
@@ -290,11 +292,10 @@ export function mapUsage(totals: TokenTotals): LanguageModelUsage {
       cacheWriteTokens: validToken(totals.cacheWrite) ? totals.cacheWrite : undefined,
     },
     outputTokenDetails: {
+      textTokens: undefined,
       reasoningTokens: undefined,
-      acceptedPredictionTokens: undefined,
-      rejectedPredictionTokens: undefined,
     },
-  } as unknown as LanguageModelUsage;
+  };
 }
 
 export function mapFinishReason(result: SDKResultMessage): FinishReason {
@@ -363,28 +364,24 @@ function collectFrame(frame: SDKMessage, collector: FrameCollector, hooks: Frame
   const sessionId = (frame as { session_id?: unknown }).session_id;
   if (typeof sessionId === "string" && sessionId !== "" && collector.sessionId !== sessionId) {
     collector.sessionId = sessionId;
-    try {
-      hooks.onSessionId?.(sessionId);
-    } catch {}
+    notifySessionId(hooks, sessionId);
   }
 
   if (frame.type === "system" && (frame as { subtype?: unknown }).subtype === "compact_boundary") {
     collector.compactBoundary = true;
     try {
       hooks.onCompactBoundary?.();
-    } catch {}
+    } catch {
+      return;
+    }
     return;
   }
 
   if (frame.type === "stream_event") {
-    const event = (frame as unknown as { event?: Record<string, unknown> }).event;
-    const delta = event?.delta as { type?: string; text?: string } | undefined;
-    if (event?.type === "content_block_delta" && delta?.type === "text_delta") {
-      const text = delta.text ?? "";
-      if (text !== "") {
-        collector.streamed = true;
-        notify(onTextDelta, text);
-      }
+    const text = streamedTextDelta(frame);
+    if (text !== "") {
+      collector.streamed = true;
+      notify(onTextDelta, text);
     }
     return;
   }
@@ -433,10 +430,27 @@ function collectFrame(frame: SDKMessage, collector: FrameCollector, hooks: Frame
   }
 }
 
+function streamedTextDelta(frame: SDKMessage): string {
+  const event = (frame as { event?: { type?: unknown; delta?: unknown } }).event;
+  if (event?.type !== "content_block_delta") return "";
+  const delta = event.delta as { type?: unknown; text?: unknown } | undefined;
+  return delta?.type === "text_delta" && typeof delta.text === "string" ? delta.text : "";
+}
+
+function notifySessionId(hooks: FrameHooks, sessionId: string): void {
+  try {
+    hooks.onSessionId?.(sessionId);
+  } catch {
+    return;
+  }
+}
+
 function notify(observer: ((delta: string) => void) | undefined, delta: string): void {
   try {
     observer?.(delta);
-  } catch {}
+  } catch {
+    return;
+  }
 }
 
 function notifyActivity(
@@ -445,7 +459,9 @@ function notifyActivity(
 ): void {
   try {
     observer?.(activity);
-  } catch {}
+  } catch {
+    return;
+  }
 }
 
 function stalledError(stallMs: number): Error {
@@ -533,7 +549,10 @@ export function buildGenerationOptions(
     tools: toolNames,
     allowedTools: toolNames,
     canUseTool: buildCanUseTool(toolNames),
-    maxTurns: opts.stepLimit ?? DEFAULT_STEP_LIMIT,
+    maxTurns:
+      opts.stepLimit === Number.POSITIVE_INFINITY
+        ? undefined
+        : (opts.stepLimit ?? DEFAULT_STEP_LIMIT),
     includePartialMessages: true,
     abortController,
     resume: plan.resume,

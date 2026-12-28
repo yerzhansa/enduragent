@@ -59,9 +59,11 @@ function interval(
   syncedAs: NonNullable<LapDetail["intensity"]>,
   values: readonly number[],
   onlyOnIntervals: readonly number[],
+  derived: readonly number[],
 ): IntervalStretch {
   const at = reader(values);
   const icu = reader(onlyOnIntervals);
+  const more = reader(derived);
   return {
     type,
     label,
@@ -96,6 +98,19 @@ function interval(
       min_torque: icu(12),
       wbal_start: icu(13),
       wbal_end: icu(14),
+      max_watts_kg: more(0),
+      zone_min_watts: more(1),
+      zone_max_watts: more(2),
+      w5s_variability: more(3),
+      decoupling: more(4),
+      strain_score: more(5),
+      ss_cp: more(6),
+      ss_w_prime: more(7),
+      ss_p_max: more(8),
+      average_gradient: more(9),
+      avg_lr_balance: more(10),
+      average_stride: more(11),
+      average_step_length: more(12),
     },
     detail: {
       intensity: syncedAs,
@@ -181,6 +196,7 @@ export const EVERY_FIELD_INTERVALS: readonly IntervalStretch[] = [
     "warmup",
     [592, 592, 4950, 151, 312, 118, 134, 157, 92, 86, 104, 30.1, 41.2, 89, 22],
     [0, 56, 2.1, 2, 0, 0, 0, 5, 326, 338, 16.8, 41, 0, 20000, 19600],
+    [4.33, 147, 199, 0.0183, -3.2147, 9.812, 9.603, 0.204, 0.005, 0.0041, 49, 2.918, 2921.4],
   ),
   interval(
     "WORK",
@@ -188,6 +204,7 @@ export const EVERY_FIELD_INTERVALS: readonly IntervalStretch[] = [
     "active",
     [310, 310, 3000, 242, 281, 149, 156, 244, 131, 91, 99, 34.8, 38, 75, 6],
     [196, 90, 3.4, 4, 78, 8.388889, 1000, 7, 330, 336, 25.4, 32.1, 19, 19600, 17900],
+    [3.9, 240, 279, 0.0061, 2.094, 8.613, 8.107, 0.502, 0.004, 0.0019, 50, 3.187, 3189.6],
   ),
   interval(
     "RECOVERY",
@@ -195,6 +212,7 @@ export const EVERY_FIELD_INTERVALS: readonly IntervalStretch[] = [
     "recovery",
     [176, 176, 1280, 127, 196, 136, 152, 130, 124, 82, 93, 26.2, 31.5, 22, 2],
     [64, 47, 1.8, 1, 51, 5.111111, 0, 1, 328, 334, 14.8, 24, 7.2, 17900, 19400],
+    [2.72, 0, 146, 0.0238, -6.4302, 2.104, 2.102, 0.002, 0, 0.0011, 48, 2.663, 2665.2],
   ),
   interval(
     "WORK",
@@ -202,6 +220,7 @@ export const EVERY_FIELD_INTERVALS: readonly IntervalStretch[] = [
     "active",
     [304, 304, 2980, 245, 290, 153, 159, 246, 137, 91, 98, 35.3, 38.4, 74, 5],
     [201, 91, 3.4, 4, 80, 8.611111, 1000, 7, 327, 334, 25.7, 33, 19.8, 19400, 17600],
+    [4.03, 240, 279, 0.0069, 2.806, 8.731, 8.214, 0.512, 0.005, 0.0017, 50, 3.233, 3234.1],
   ),
   interval(
     "RECOVERY",
@@ -209,6 +228,7 @@ export const EVERY_FIELD_INTERVALS: readonly IntervalStretch[] = [
     "recovery",
     [176, 196, 1260, 126, 188, 139, 155, 129, 127, 81, 92, 25.6, 30.9, 22, 3],
     [0, 47, 1.8, 1, 0, 0, 0, 1, 327, 332, 14.9, 23.1, 0, 17600, 19200],
+    [2.61, 0, 146, 0.0262, -5.871, 2.011, 2.009, 0.002, 0, 0.0008, 48, 2.633, 2636.8],
   ),
   interval(
     "WORK",
@@ -216,6 +236,7 @@ export const EVERY_FIELD_INTERVALS: readonly IntervalStretch[] = [
     "active",
     [304, 304, 2970, 246, 296, 156, 162, 247, 141, 90, 99, 35.2, 38.9, 75, 6],
     [204, 92, 3.4, 4, 79, 8.555556, 1000, 7, 328, 335, 26.1, 34.2, 20.1, 19200, 17300],
+    [4.11, 240, 279, 0.0058, 3.418, 8.902, 8.287, 0.609, 0.006, 0.0021, 51, 3.259, 3261.3],
   ),
   interval(
     "RECOVERY",
@@ -223,6 +244,7 @@ export const EVERY_FIELD_INTERVALS: readonly IntervalStretch[] = [
     "cooldown",
     [538, 538, 4030, 139, 232, 128, 150, 144, 112, 84, 97, 27, 36.8, 75, 14],
     [38, 52, 1.9, 1, 44, 3.472222, 0, 4, 325, 336, 15.8, 30.4, 4.1, 17300, 19800],
+    [3.22, 0, 146, 0.0187, -4.063, 7.412, 7.304, 0.107, 0.001, -0.0031, 49, 2.679, 2680.9],
   ),
 ];
 
@@ -238,14 +260,14 @@ export const EVERY_FIELD_LAP_TABLE: ShownTable = shown(
 );
 
 export const EVERY_FIELD_INTERVAL_TABLE: ShownTable = shown(
-  "timeS avgPowerW avgHeartRateBpm type name distanceM startS maxPowerW maxHeartRateBpm weightedPowerW elapsedS minPowerW intensityPct powerToWeightWkg powerZone minHeartRateBpm avgCadenceRpm maxCadenceRpm minCadenceRpm avgSpeedMps maxSpeedMps minSpeedMps workKj workAboveFtpKj load ascentM minAltitudeM maxAltitudeM avgTorqueNm maxTorqueNm minTorqueNm wbalStartKj wbalEndKj",
-  "9:52|151|118|Recovery|Warm-up|4.95|0:00:00|312|134|157|9:52|0|56|2.1|2|92|86|104|0|30.1|41.2|0.0|89|0|5|22|326|338|16.8|41.0|0.0|20.0|19.6",
-  "5:10|242|149|Work|Sweet spot 1|3.00|0:09:52|281|156|244|5:10|196|90|3.4|4|131|91|99|78|34.8|38.0|30.2|75|1|7|6|330|336|25.4|32.1|19.0|19.6|17.9",
-  "2:56|127|136|Recovery|Recovery|1.28|0:15:02|196|152|130|2:56|64|47|1.8|1|124|82|93|51|26.2|31.5|18.4|22|0|1|2|328|334|14.8|24.0|7.2|17.9|19.4",
-  "5:04|245|153|Work|Sweet spot 2|2.98|0:17:58|290|159|246|5:04|201|91|3.4|4|137|91|98|80|35.3|38.4|31.0|74|1|7|5|327|334|25.7|33.0|19.8|19.4|17.6",
-  "2:56|126|139|Recovery|Recovery|1.26|0:23:02|188|155|129|3:16|0|47|1.8|1|127|81|92|0|25.6|30.9|0.0|22|0|1|3|327|332|14.9|23.1|0.0|17.6|19.2",
-  "5:04|246|156|Work|Sweet spot 3|2.97|0:26:18|296|162|247|5:04|204|92|3.4|4|141|90|99|79|35.2|38.9|30.8|75|1|7|6|328|335|26.1|34.2|20.1|19.2|17.3",
-  "8:58|139|128|Recovery|Cool-down|4.03|0:31:22|232|150|144|8:58|38|52|1.9|1|112|84|97|44|27.0|36.8|12.5|75|0|4|14|325|336|15.8|30.4|4.1|17.3|19.8",
+  "timeS avgPowerW avgHeartRateBpm type name distanceM startS maxPowerW maxHeartRateBpm weightedPowerW elapsedS minPowerW intensityPct powerToWeightWkg maxPowerToWeightWkg powerZone powerZoneFromW powerZoneToW powerVariabilityPct minHeartRateBpm decouplingPct avgCadenceRpm maxCadenceRpm minCadenceRpm avgSpeedMps maxSpeedMps minSpeedMps workKj workAboveFtpKj load strainScore strainFromCp strainFromWPrime strainFromPMax ascentM minAltitudeM maxAltitudeM avgGradePct leftBalancePct avgTorqueNm maxTorqueNm minTorqueNm wbalStartKj wbalEndKj avgStrideM avgStepLengthM",
+  "9:52|151|118|Recovery|Warm-up|4.95|0:00:00|312|134|157|9:52|0|56|2.1|4.3|2|147|199|1.8|92|-3.2|86|104|0|30.1|41.2|0.0|89|0|5|9.8|9.6|0.2|0.0|22|326|338|0.4|51|16.8|41.0|0.0|20.0|19.6|2.92|2.92",
+  "5:10|242|149|Work|Sweet spot 1|3.00|0:09:52|281|156|244|5:10|196|90|3.4|3.9|4|240|279|0.6|131|2.1|91|99|78|34.8|38.0|30.2|75|1|7|8.6|8.1|0.5|0.0|6|330|336|0.2|50|25.4|32.1|19.0|19.6|17.9|3.19|3.19",
+  "2:56|127|136|Recovery|Recovery|1.28|0:15:02|196|152|130|2:56|64|47|1.8|2.7|1|0|146|2.4|124|-6.4|82|93|51|26.2|31.5|18.4|22|0|1|2.1|2.1|0.0|0.0|2|328|334|0.1|52|14.8|24.0|7.2|17.9|19.4|2.66|2.67",
+  "5:04|245|153|Work|Sweet spot 2|2.98|0:17:58|290|159|246|5:04|201|91|3.4|4.0|4|240|279|0.7|137|2.8|91|98|80|35.3|38.4|31.0|74|1|7|8.7|8.2|0.5|0.0|5|327|334|0.2|50|25.7|33.0|19.8|19.4|17.6|3.23|3.23",
+  "2:56|126|139|Recovery|Recovery|1.26|0:23:02|188|155|129|3:16|0|47|1.8|2.6|1|0|146|2.6|127|-5.9|81|92|0|25.6|30.9|0.0|22|0|1|2.0|2.0|0.0|0.0|3|327|332|0.1|52|14.9|23.1|0.0|17.6|19.2|2.63|2.64",
+  "5:04|246|156|Work|Sweet spot 3|2.97|0:26:18|296|162|247|5:04|204|92|3.4|4.1|4|240|279|0.6|141|3.4|90|99|79|35.2|38.9|30.8|75|1|7|8.9|8.3|0.6|0.0|6|328|335|0.2|49|26.1|34.2|20.1|19.2|17.3|3.26|3.26",
+  "8:58|139|128|Recovery|Cool-down|4.03|0:31:22|232|150|144|8:58|38|52|1.9|3.2|1|0|146|1.9|112|-4.1|84|97|44|27.0|36.8|12.5|75|0|4|7.4|7.3|0.1|0.0|14|325|336|-0.3|51|15.8|30.4|4.1|17.3|19.8|2.68|2.68",
 );
 
 export const SYNCED_INTERVAL_TABLE: ShownTable = shown(

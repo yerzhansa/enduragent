@@ -299,9 +299,12 @@
           "avgHeartRate": "Avg heart rate",
           "avgPower": "Avg power",
           "avgSpeed": "Avg speed",
+          "avgStepLength": "Avg step length",
+          "avgStride": "Avg stride",
           "avgTemperature": "Avg temperature",
           "avgTorque": "Avg torque",
           "calories": "Calories",
+          "decoupling": "Decoupling",
           "descent": "Descent",
           "distance": "Distance",
           "elapsed": "Elapsed",
@@ -314,6 +317,7 @@
           "maxDownGrade": "Steepest descent",
           "maxHeartRate": "Max heart rate",
           "maxPower": "Max power",
+          "maxPowerToWeight": "Max power to weight",
           "maxSpeed": "Max speed",
           "maxTemperature": "Max temperature",
           "maxTorque": "Max torque",
@@ -326,9 +330,16 @@
           "minTorque": "Min torque",
           "name": "Name",
           "powerToWeight": "Power to weight",
+          "powerVariability": "5 s power variability",
           "powerZone": "Power zone",
+          "powerZoneFrom": "Power zone from",
           "powerZoneTime": "Power zone {{zone}}",
+          "powerZoneTo": "Power zone to",
           "start": "Start",
+          "strainFromCp": "Strain from CP",
+          "strainFromPMax": "Strain from Pmax",
+          "strainFromWPrime": "Strain from W′",
+          "strainScore": "Strain score",
           "time": "Time",
           "type": "Type",
           "wbalEnd": "W′ balance at end",
@@ -535,8 +546,7 @@
         "fastAndCheap": "fast & cheap",
         "faster": "faster",
         "manyModels": "one key, many models",
-        "mostCapable": "most capable",
-        "recommended": "recommended"
+        "mostCapable": "most capable"
       },
       "modelName": "Model name",
       "modelNameIsRequired": "Model name is required",
@@ -1682,7 +1692,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Close",
-    "detail": "Goes to the {{product}} authors, not to your coach.",
     "failed": "Couldn't send that note. It's still in the box — try again.",
     "label": "Your note",
     "placeholder": "What went wrong, or what would help?",
@@ -1690,9 +1699,7 @@
     "sending": "Sending…",
     "sent": "Thanks — we received your note.",
     "title": "Send feedback",
-    "tooLong": "Keep your note to {{limit}} characters or fewer. Nothing was sent.",
-    "usageInfo": "While Share usage data is on, your note is linked to this session’s anonymous usage data.",
-    "usageInfoLabel": "How your note links to usage data"
+    "tooLong": "Keep your note to {{limit}} characters or fewer. Nothing was sent."
   },
   "freeCoach": {
     "accountTitle": "{{product}} account",
@@ -1750,8 +1757,6 @@
     "pausedSubtitle": "Free credits are paused this month",
     "privacyAccount": "You used Free Coach on {{computer}} before.",
     "privacyDeleted": "Your {{product}} account was deleted.",
-    "privacyNeverName": "Your name, email or Google account",
-    "privacySent": "When free credits run low, run out or are paused, when you press Buy credits, and when you delete your {{product}} account",
     "receiptNotEnough": "Coach AI: {{provider}}, not enough free credits for a reply",
     "receiptOtherDevice": "Coach AI: {{provider}} signed in on another device",
     "signInAgain": "Sign in again",
@@ -2646,34 +2651,13 @@
     "preferences": "Preferences",
     "privacy": {
       "bot": "The switch also covers the Telegram bot this app runs.",
-      "more": "Full list on the privacy page",
+      "more": "What we send",
       "never": {
-        "keys": "API keys, sign-in tokens or passwords",
-        "messages": "What you or the coach write",
-        "name": "Your name or email. There is no {{product}} account.",
-        "plan": "Your Plan",
-        "title": "Never sent",
-        "training": "Your rides, power, heart rate or other training data"
+        "content": "Usage data never includes what you or the coach write, your Plan, your rides, power, heart rate or other training data.",
+        "identity": "It never includes API keys, sign-in tokens, passwords, your name or your email."
       },
       "sent": {
-        "buttons": "Which buttons, links and switches you press, never their text or what you type",
-        "checkIn": "Once a day, even with this switch off: a check-in with the app version, your OS and a random ID",
-        "errors": "Which error or notice the app shows, never its text",
-        "feedback": "When you open or send feedback, with an ID that links your note to this usage data",
-        "fields": "With each one: random install and session IDs, the app and OS versions, your chip type and country",
-        "freeModel": "When a free model is offered, and when it is used",
-        "ip": "Your country comes from your IP address. Our server reads it, then deletes the IP.",
-        "lifeHappened": "When you use Life happened on today's workout (only 45 min, can't ride, or tired or sick), undo it, or start or end Keep it easy early; never the workout or its duration",
-        "messages": "How many messages you send, never what they say",
-        "outcomes": "What comes of it, such as a finished sign-in, sync or export, or a changed setting",
-        "pages": "When the app opens or updates, and which pages you open",
-        "planSteps": "The step of making a new Plan you reached: goal, week, limits, or draft",
-        "planWeek": "You accepted your usual week, and where it came from: history, preference, preset, or athlete",
-        "replies": "For each coach reply: the provider and model, its length in tokens, how long it took, and whether it finished",
-        "state": "Once a day: your settings, such as language and units, and whether you have a Plan or rides",
-        "steps": "When the Setup card is shown, when you start a sign-in or connect an AI provider or intervals.icu, make a Plan, approve or reject workout changes, or open an Activity review",
-        "telegram": "When you connect, pair or remove a Telegram bot, when a chat with it starts, and which bot commands you use, never what you type after them",
-        "title": "What we send"
+        "ip": "Your country comes from your IP address. Our server reads it, then deletes the IP."
       },
       "title": "Privacy",
       "usage": {
@@ -3019,8 +3003,7 @@
         "fastAndCheap": "fast & cheap",
         "faster": "faster",
         "manyModels": "one key, many models",
-        "mostCapable": "most capable",
-        "recommended": "recommended"
+        "mostCapable": "most capable"
       },
       "modelVia": "{{model}} (via {{provider}})",
       "otherModel": "Other model…",

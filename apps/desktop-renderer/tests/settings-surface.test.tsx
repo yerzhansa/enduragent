@@ -2902,7 +2902,7 @@ describe("coach route", () => {
           defaultModel: "claude-sonnet-5-5",
           models: [
             { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
-            { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
+            { value: "claude-opus-5-6", label: "Claude Opus 5.6" },
           ],
         },
         ...llmConfiguration().providers.slice(1),
@@ -2914,7 +2914,7 @@ describe("coach route", () => {
   it("names a retired saved model, keeps it, and switches only when asked", async () => {
     const user = userEvent.setup();
     const subject = await renderSettings({
-      llm: savedOn("claude-opus-5", { kind: "retired", replacedBy: "claude-opus-5-5" }),
+      llm: savedOn("claude-opus-5", { kind: "retired", replacedBy: "claude-opus-5-6" }),
     });
     const coach = within(screen.getByRole("region", { name: "Coach" }));
 
@@ -2934,17 +2934,17 @@ describe("coach route", () => {
     ).toBeInTheDocument();
     expect(subject.applyLlmSelection).not.toHaveBeenCalled();
 
-    await user.click(coach.getByRole("button", { name: "Switch to Claude Opus 5.5" }));
+    await user.click(coach.getByRole("button", { name: "Switch to Claude Opus 5.6" }));
 
     await waitFor(() => {
       expect(subject.applyLlmSelection).toHaveBeenCalledExactlyOnceWith({
         catalogRevision: 7,
         provider: "anthropic",
-        model: "claude-opus-5-5",
+        model: "claude-opus-5-6",
         endpoint: { mode: "automatic" },
       });
     });
-    expect(await coach.findByText("Anthropic → Claude Opus 5.5")).toBeInTheDocument();
+    expect(await coach.findByText("Anthropic → Claude Opus 5.6")).toBeInTheDocument();
     expect(coach.queryByText(/is no longer on the model list/u)).toBeNull();
     expect(coach.queryByRole("button", { name: /^Switch to/u })).toBeNull();
   });
@@ -2970,17 +2970,17 @@ describe("coach route", () => {
     const options = (await screen.findAllByRole("option")).map((option) => option.textContent);
     expect(options).toEqual([
       "Claude Sonnet 5.5",
-      "Claude Opus 5.5",
+      "Claude Opus 5.6",
       "claude-fable-5-1 (no longer listed)",
       "Other model…",
     ]);
   });
 
   it("shows a listed saved model without the retired note", async () => {
-    await renderSettings({ llm: savedOn("claude-opus-5-5", { kind: "listed" }) });
+    await renderSettings({ llm: savedOn("claude-opus-5-6", { kind: "listed" }) });
     const coach = within(screen.getByRole("region", { name: "Coach" }));
 
-    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveTextContent("Claude Opus 5.5");
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveTextContent("Claude Opus 5.6");
     expect(coach.getByRole("combobox", { name: /^Model$/u })).not.toHaveAccessibleDescription();
     expect(coach.queryByText(/no longer/u)).toBeNull();
   });

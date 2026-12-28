@@ -1,17 +1,12 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import type { Message } from "@enduragent/i18n";
 import { cn } from "@enduragent/ui";
-import { Ban, Send, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactElement } from "react";
-import { freeCoachOffered } from "../../state/free-coach-slice";
 import { useEnduragentStore } from "../../state/store";
 import { recordUsage } from "../../usage-events/record";
 import { SettingSwitch } from "../calendar/SettingSwitch";
 import { PrivacyAccountRow } from "../free-coach/PrivacyAccountRow";
 import {
   PRIVACY_COPY,
-  privacyNeverItems,
-  privacySentItems,
   privacyUsageManaged,
   privacyUsageManagedNoCheckIn,
   privacyUsageOffNoCheckIn,
@@ -22,37 +17,11 @@ import { VariableText } from "../usage/VariableText";
 import { settingsStyles as styles } from "./styles";
 import { followFocus } from "../focus-landing";
 
-function PrivacyList(props: {
-  readonly title: Message;
-  readonly items: readonly Message[];
-  readonly icon: LucideIcon;
-  readonly iconClass: string;
-}): ReactElement {
-  const { say } = usePhrasebook();
-  const Icon = props.icon;
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-card border border-line bg-surface-2 px-3 py-2.5">
-      <h3 className="m-0 flex items-center gap-1.5 text-xs leading-normal font-semibold text-ink">
-        <Icon className={cn("size-4 flex-none", props.iconClass)} aria-hidden="true" />
-        {say(props.title)}
-      </h3>
-      <ul className="m-0 flex list-disc flex-col gap-1 pl-4">
-        {props.items.map((item) => (
-          <li key={item.key} className="text-xs leading-normal text-ink-2">
-            {say(item)}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 export function PrivacySection(): ReactElement {
   const { say } = usePhrasebook();
   const view = useEnduragentStore((state) => state.usage.view);
   const busy = useEnduragentStore((state) => state.usage.busy);
   const actions = useEnduragentStore((state) => state.usageActions);
-  const freeCoachShown = useEnduragentStore(freeCoachOffered);
   const privacyFocusRequested = useEnduragentStore((state) => state.privacyFocusRequested);
   const consumePrivacyFocusRequest = useEnduragentStore(
     (state) => state.consumePrivacyFocusRequest,
@@ -115,20 +84,9 @@ export function PrivacySection(): ReactElement {
               onChange={(checked) => actions?.setSharing(checked)}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3 max-[720px]:grid-cols-1">
-            <PrivacyList
-              title={PRIVACY_COPY.sentTitle}
-              items={privacySentItems(freeCoachShown, checkInOffBy === null)}
-              icon={Send}
-              iconClass="text-brand"
-            />
-            <PrivacyList
-              title={PRIVACY_COPY.neverTitle}
-              items={privacyNeverItems(freeCoachShown)}
-              icon={Ban}
-              iconClass="text-ink-2"
-            />
-          </div>
+          <p className="m-0 text-xs leading-normal text-ink-2" data-privacy-never="">
+            {say(PRIVACY_COPY.neverContent)} {say(PRIVACY_COPY.neverIdentity)}
+          </p>
           <p className="m-0 text-xs leading-normal text-ink-2">
             {say(PRIVACY_COPY.ip)} {say(PRIVACY_COPY.where)} {say(PRIVACY_COPY.bot)}{" "}
             <a

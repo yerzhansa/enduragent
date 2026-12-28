@@ -18,8 +18,13 @@ export const PLAN_CALENDAR_RIDE_ROW_NUMBERS = [
   "minPowerW",
   "intensityPct",
   "powerToWeightWkg",
+  "maxPowerToWeightWkg",
   "powerZone",
+  "powerZoneFromW",
+  "powerZoneToW",
+  "powerVariabilityPct",
   "minHeartRateBpm",
+  "decouplingPct",
   "avgCadenceRpm",
   "maxCadenceRpm",
   "minCadenceRpm",
@@ -30,6 +35,10 @@ export const PLAN_CALENDAR_RIDE_ROW_NUMBERS = [
   "workAboveFtpKj",
   "calories",
   "load",
+  "strainScore",
+  "strainFromCp",
+  "strainFromWPrime",
+  "strainFromPMax",
   "ascentM",
   "descentM",
   "avgAltitudeM",
@@ -46,6 +55,8 @@ export const PLAN_CALENDAR_RIDE_ROW_NUMBERS = [
   "minTorqueNm",
   "wbalStartKj",
   "wbalEndKj",
+  "avgStrideM",
+  "avgStepLengthM",
 ] as const;
 export const PlanCalendarRideRowNumberSchema = z.enum(PLAN_CALENDAR_RIDE_ROW_NUMBERS);
 export type PlanCalendarRideRowNumber = z.infer<typeof PlanCalendarRideRowNumberSchema>;

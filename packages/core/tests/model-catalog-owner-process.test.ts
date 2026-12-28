@@ -569,7 +569,7 @@ describe("model catalog interprocess request boundary", () => {
       providers: expect.arrayContaining([
         expect.objectContaining({
           provider: "anthropic",
-          models: expect.arrayContaining(["claude-sonnet-5"]),
+          models: expect.arrayContaining(["claude-sonnet-5-6"]),
         }),
       ]),
     });

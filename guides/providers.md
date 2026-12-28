@@ -16,7 +16,7 @@ the common ones interactively.
 - **Kimi** — API key from [Moonshot AI](https://platform.moonshot.ai/).
 - **Z.AI (GLM)** — API key from [Z.AI](https://z.ai/).
 - **OpenRouter** — API key from [OpenRouter](https://openrouter.ai/).
-- **OpenAI Codex (ChatGPT subscription) — experimental** — browser OAuth sign-in with your ChatGPT Plus / Pro / Business / Edu / Enterprise account. No API key needed; the bot uses your subscription quota. Minimum tier: ChatGPT Plus ($20/mo). Select it in `cycling-coach setup` to start the OAuth flow. Models offered in the wizard: `gpt-5.4` (balanced, recommended) and `gpt-5.4-mini` (faster, smaller context). Cost is covered by the subscription regardless of which model you pick — the choice is speed vs capability, not price. On hard rate-limit failures the bot retries up to 4× with backoff (~35s total) before reporting the error to the chat.
+- **OpenAI Codex (ChatGPT subscription) — experimental** — browser OAuth sign-in with your ChatGPT Plus / Pro / Business / Edu / Enterprise account. No API key needed; the bot uses your subscription quota. Minimum tier: ChatGPT Plus ($20/mo). Select it in `cycling-coach setup` to start the OAuth flow. Models offered in the wizard: `gpt-6-luna` (default) and `gpt-6.2-sol` (most capable). Cost is covered by the subscription regardless of which model you pick — the choice is speed vs capability, not price. On hard rate-limit failures the bot retries up to 4× with backoff (~35s total) before reporting the error to the chat.
 - **Claude subscription (Claude Code CLI) — experimental** — drives the [Claude Code CLI](https://claude.com/claude-code) installed on your own machine, so your Claude subscription covers the usage and no API key is involved. Sign in once yourself: run `claude` in your terminal and complete the sign-in there. The app never signs you in, never reads or stores your tokens. Select it in `cycling-coach setup`; the wizard checks the CLI and prints `Signed in as <email> - Claude <plan> subscription`. Models offered in the wizard: `sonnet` (default), `opus`, and `haiku`. **macOS and Linux only this wave — Windows is not supported for this lane.** Because it needs a locally installed, signed-in CLI, it does not work in containers or on Railway (see below).
 
 - **Codex agent (ChatGPT subscription, config-file only) — experimental, off by default** — delegates the whole coaching turn to the [Codex CLI](https://developers.openai.com/codex/cli) installed on your own machine, so your ChatGPT subscription covers the usage. Unlike every other option this one is **not offered in the setup wizard** and cannot be selected from the desktop app; you enable it by editing `config.yaml` (see below). Install `codex` (≥ 0.46.0) and sign in once yourself with `codex login` — the app never signs you in, never reads or stores your tokens. **macOS and Linux only; Windows is refused.** Because it needs a locally installed, signed-in CLI, it does not work in containers or on Railway.
@@ -36,7 +36,7 @@ For the Codex OAuth path, the config has no `api_key` — tokens live in `~/.cyc
 ```yaml
 llm:
   provider: openai-codex
-  model: gpt-5.4
+  model: gpt-6-luna
   auth_profile: openai-codex
 ```
 
@@ -64,7 +64,7 @@ This lane is config-file only — the setup wizard does not offer it, and it sta
 ```yaml
 llm:
   provider: codex-agent
-  model: gpt-5.6-sol
+  model: gpt-6-luna
   codex_agent:
     enabled: true                          # required — the lane refuses without it
     binary_path: /opt/homebrew/bin/codex   # optional; resolved automatically when omitted

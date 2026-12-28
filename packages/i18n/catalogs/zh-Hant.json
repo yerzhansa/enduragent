@@ -438,7 +438,18 @@
           "wbalStart": "開始時 W′ 餘量",
           "wbalEnd": "結束時 W′ 餘量",
           "powerZoneTime": "第 {{zone}} 功率區間",
-          "heartRateZoneTime": "第 {{zone}} 心率區間"
+          "heartRateZoneTime": "第 {{zone}} 心率區間",
+          "avgStepLength": "平均步長",
+          "avgStride": "平均步幅",
+          "decoupling": "解耦",
+          "maxPowerToWeight": "最大功率體重比",
+          "powerVariability": "5 秒功率波動",
+          "powerZoneFrom": "功率區間下限",
+          "powerZoneTo": "功率區間上限",
+          "strainFromCp": "CP 應變",
+          "strainFromPMax": "Pmax 應變",
+          "strainFromWPrime": "W′ 應變",
+          "strainScore": "應變分數"
         },
         "unit": {
           "watts": "W",
@@ -495,34 +506,9 @@
     "preferences": "偏好設定",
     "privacy": {
       "bot": "此開關也適用於此應用程式執行的 Telegram 機器人。",
-      "more": "完整清單請見隱私權頁面",
-      "never": {
-        "keys": "API 金鑰、登入權杖或密碼",
-        "messages": "你或教練寫的內容",
-        "name": "你的姓名或電子郵件。沒有 {{product}} 帳號。",
-        "plan": "你的計畫",
-        "title": "絕不傳送",
-        "training": "你的騎乘、功率、心率或其他訓練資料"
-      },
+      "more": "我們傳送的內容",
       "sent": {
-        "checkIn": "每天一次，即使此開關已關閉：包含應用程式版本、OS 和隨機 ID 的狀態訊號",
-        "fields": "每項都附帶：隨機的安裝 ID 和工作階段 ID、應用程式版本和 OS 版本、晶片類型和所在國家/地區",
-        "freeModel": "何時提供免費模型，以及何時使用免費模型",
-        "ip": "所在國家/地區是根據 IP 位址判斷。我們的伺服器讀取後會刪除該 IP。",
-        "messages": "傳送了多少則訊息，絕不包括訊息內容",
-        "pages": "應用程式何時開啟或更新，以及開啟了哪些頁面",
-        "planSteps": "建立新計畫時到達的步驟：目標、訓練週、限制或草稿",
-        "planWeek": "確認了平時的訓練週，以及其來源：歷史記錄、先前儲存的安排、基準週或自行設定",
-        "replies": "每則教練回覆的服務供應商和模型、以 token 計的長度、花費的時間，以及是否完成",
-        "steps": "何時顯示設定卡片、何時開始登入或連接 AI 服務供應商或 intervals.icu、建立計畫、核准或拒絕訓練變更，或開啟活動回顧",
-        "telegram": "連接、配對或移除 Telegram 機器人時，開始與機器人聊天時，以及你使用了哪些機器人指令，絕不包括指令後輸入的內容",
-        "title": "我們傳送的內容",
-        "lifeHappened": "何時在今天的訓練課表上使用「臨時有事」（只有 45 分鐘、今天沒辦法騎、疲勞或生病）、復原它，或開始或提前結束「輕鬆騎」；絕不包括訓練課表或其時長",
-        "buttons": "按了哪些按鈕、連結和開關，絕不包括它們的文字或輸入的內容",
-        "outcomes": "隨後的結果，例如登入、同步或匯出已完成，或某項設定已變更",
-        "errors": "應用程式顯示了哪種錯誤或提示，絕不包括其文字",
-        "feedback": "何時開啟或傳送意見回饋，並附帶一個將備註與這些使用資料連結的 ID",
-        "state": "每天一次：語言和單位等設定，以及是否有計畫或騎乘"
+        "ip": "所在國家/地區是根據 IP 位址判斷。我們的伺服器讀取後會刪除該 IP。"
       },
       "title": "隱私權",
       "usage": {
@@ -533,7 +519,11 @@
         "on": "匿名統計，幫助我們了解需要改進的地方。",
         "title": "分享使用資料"
       },
-      "where": "資料會經由我們的伺服器傳送到位於美國的 PostHog。"
+      "where": "資料會經由我們的伺服器傳送到位於美國的 PostHog。",
+      "never": {
+        "content": "使用資料絕不包含你或教練寫的內容、你的計畫、你的騎乘、功率、心率或其他訓練資料。",
+        "identity": "也絕不包含 API 金鑰、登入權杖、密碼、你的姓名或電子郵件。"
+      }
     },
     "units": {
       "detail": "距離和體重會遵循此設定。自行車功率體重比仍使用W/kg。",
@@ -1169,8 +1159,7 @@
         "fastAndCheap": "快速且低價",
         "faster": "更快",
         "manyModels": "一組金鑰，多種模型",
-        "mostCapable": "能力最強",
-        "recommended": "建議"
+        "mostCapable": "能力最強"
       },
       "modelVia": "{{model}}（透過 {{provider}}）",
       "otherModel": "其他模型…",
@@ -2134,8 +2123,7 @@
         "fastAndCheap": "快速且低價",
         "faster": "更快",
         "manyModels": "一個金鑰，多個模型",
-        "mostCapable": "能力最強",
-        "recommended": "推薦"
+        "mostCapable": "能力最強"
       },
       "modelName": "模型名稱",
       "modelNameIsRequired": "請輸入模型名稱",
@@ -3472,7 +3460,6 @@
   "feedback": {
     "button": "意見回饋",
     "close": "關閉",
-    "detail": "會傳給 {{product}} 的開發者，而不是你的教練。",
     "failed": "未能傳送該備註。內容仍在輸入框中，請再試一次。",
     "label": "備註",
     "placeholder": "哪裡出了問題，或什麼會有幫助？",
@@ -3480,9 +3467,7 @@
     "sending": "正在傳送…",
     "sent": "謝謝，我們已收到你的備註。",
     "title": "傳送意見回饋",
-    "tooLong": "請將備註控制在 {{limit}} 個字元以內。未傳送任何內容。",
-    "usageInfoLabel": "備註如何與使用資料連結",
-    "usageInfo": "「分享使用資料」開啟期間，備註會與本次工作階段的匿名使用資料連結。"
+    "tooLong": "請將備註控制在 {{limit}} 個字元以內。未傳送任何內容。"
   },
   "freeCoach": {
     "accountTitle": "{{product}} 帳號",
@@ -3533,8 +3518,6 @@
     "pausedSubtitle": "本月已暫停發放免費點數",
     "privacyAccount": "你先前曾在 {{computer}} 使用 Free Coach。",
     "privacyDeleted": "你的 {{product}} 帳號已刪除。",
-    "privacyNeverName": "你的姓名、電子郵件或 Google 帳號",
-    "privacySent": "免費點數何時不足、用完或暫停發放，何時點選「購買點數」，以及何時刪除 {{product}} 帳號",
     "receiptNotEnough": "教練 AI：{{provider}}，免費點數不足以產生回覆",
     "receiptOtherDevice": "教練 AI：{{provider}} 已在另一部裝置上登入",
     "signInAgain": "重新登入",

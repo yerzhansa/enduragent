@@ -187,10 +187,10 @@ function chatGptConfig(home: AthleteHome): Config {
     dataSource: "store",
     llm: {
       provider: "openai-codex",
-      model: "gpt-5.6-sol",
+      model: "gpt-6-luna",
       apiKey: "",
       authProfile: "openai-codex",
-      compactModel: "gpt-5.6-sol",
+      compactModel: "gpt-6-luna",
     },
     intervals: { apiKey: "", athleteId: "synthetic" },
     telegram: { botToken: "" },
@@ -224,7 +224,7 @@ describe("llm-picker bug 2: revoked ChatGPT sign-in", () => {
       toYaml({
         data_source: "store",
         data_dir: home.root,
-        llm: { provider: "openai-codex", model: "gpt-5.6-sol", auth_profile: "openai-codex" },
+        llm: { provider: "openai-codex", model: "gpt-6-luna", auth_profile: "openai-codex" },
       }),
       { mode: 0o600 },
     );

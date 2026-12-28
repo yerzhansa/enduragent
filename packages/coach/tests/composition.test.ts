@@ -211,7 +211,7 @@ async function writeAcceptedModelCatalog(
   snapshot.provenance = { kind: "published", publishedAt: "1998-07-18T00:00:00.000Z" };
   const anthropic = snapshot.providers.find((provider) => provider.providerId === "anthropic");
   if (anthropic === undefined) throw new Error("Bundled catalog is missing Anthropic");
-  const overlay = ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"] as const;
+  const overlay = ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-6"] as const;
   for (const [order, modelId] of overlay.entries()) {
     const model = anthropic.models.find((entry) => entry.modelId === modelId);
     if (model === undefined) throw new Error(`Bundled catalog is missing ${modelId}`);
@@ -906,6 +906,15 @@ describe("local coach composition", () => {
     await lifecycle.close();
   });
 
+  it("gives the desktop coach no tool-call limit", async () => {
+    const home = await freshHome();
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+
+    expect(engineInput.ports.toolCallLimit).toBe("none");
+
+    await lifecycle.close();
+  });
+
   it("gives the desktop coach the one-FTP rules instead of the shared FTP memory save", async () => {
     const home = await freshHome();
     const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
@@ -1132,6 +1141,7 @@ describe("local coach composition", () => {
       "readReferenceState",
       "secrets",
       "stateReader",
+      "toolCallLimit",
       "toolConfirmations",
       "transcriptWriter",
       "usage",
@@ -3674,7 +3684,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         provider: "anthropic" as const,
         model: "claude-sonnet-5-5",
         compactModel: "claude-haiku-5-5",
-        flushModel: "claude-opus-5-5",
+        flushModel: "claude-opus-5-6",
         apiKey: "",
       },
     };
@@ -3787,7 +3797,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         provider: "anthropic" as const,
         model: "claude-sonnet-5-5",
         compactModel: "claude-haiku-5-5",
-        flushModel: "claude-opus-5-5",
+        flushModel: "claude-opus-5-6",
         apiKey: "",
       },
     };
@@ -3816,7 +3826,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     await lifecycle.operations.configureRuntime({
       llm: {
         provider: "anthropic",
-        model: "claude-opus-5-5",
+        model: "claude-opus-5-6",
         api_key: "replacement",
         catalog_snapshot: pinnedSnapshot,
       },
@@ -3826,7 +3836,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     expect(received[1]?.ports.config.models).toMatchObject({
       catalogRevision: 17,
       chat: {
-        model: "claude-opus-5-5",
+        model: "claude-opus-5-6",
         contextWindowTokens: 312_000,
         pricing: { kind: "token-rates", inputUsdPerMillion: 19 },
       },
@@ -3843,7 +3853,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         provider: "anthropic" as const,
         model: "claude-sonnet-5-5",
         compactModel: "claude-haiku-5-5",
-        flushModel: "claude-opus-5-5",
+        flushModel: "claude-opus-5-6",
         apiKey: "synthetic",
       },
     };
@@ -3890,7 +3900,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     await oldEntered;
     await expect(
       lifecycle.operations.configureRuntime({
-        llm: { model: "claude-opus-5-5", catalog_snapshot: pinnedSnapshot },
+        llm: { model: "claude-opus-5-6", catalog_snapshot: pinnedSnapshot },
       }),
     ).resolves.toEqual({ schemaVersion: 3, status: "refused", reason: "busy-replying" });
     expect(received).toHaveLength(1);
@@ -4115,7 +4125,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         provider: "anthropic" as const,
         model: "claude-sonnet-5",
         compactModel: "claude-haiku-4-5-20251001",
-        flushModel: "claude-opus-5-5",
+        flushModel: "claude-opus-5-6",
       },
     },
   ])("waits for the turn when the stored key is re-applied unchanged on $name", async ({ llm }) => {

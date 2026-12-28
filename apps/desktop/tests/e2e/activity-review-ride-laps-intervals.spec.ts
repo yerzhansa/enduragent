@@ -55,6 +55,8 @@ const USUAL: Scenario = {
 
 const SHOWS_EVERY_FIELD =
   "the ride page shows every field of each lap and each interval, power and heart rate first";
+const SHOWS_WORKED_OUT =
+  "the ride page shows what intervals.icu works out for each interval, from zone range to strain score";
 const SYNCED_COPY =
   "without intervals.icu the ride page shows the intervals it synced and offers a retry for the laps";
 const RETRIES = "laps that did not load can be read again from the ride page";
@@ -180,6 +182,44 @@ test(SHOWS_EVERY_FIELD, async ({ app }) => {
       (heartRate?.x ?? 0) + (heartRate?.width ?? Infinity),
       "power and heart rate show without scrolling in a narrow window",
     ).toBeLessThanOrEqual((card?.x ?? 0) + (card?.width ?? 0));
+  }
+});
+
+const WORKED_OUT: readonly (readonly [column: string, heading: string, firstInterval: string])[] = [
+  ["maxPowerToWeightWkg", "Max power to weightW/kg", "4.3"],
+  ["powerZoneFromW", "Power zone fromW", "147"],
+  ["powerZoneToW", "Power zone toW", "199"],
+  ["powerVariabilityPct", "5 s power variability%", "1.8"],
+  ["decouplingPct", "Decoupling%", "-3.2"],
+  ["strainScore", "Strain score", "9.8"],
+  ["strainFromCp", "Strain from CP", "9.6"],
+  ["strainFromWPrime", "Strain from W′", "0.2"],
+  ["strainFromPMax", "Strain from Pmax", "0.0"],
+  ["avgGradePct", "Avg grade%", "0.4"],
+  ["leftBalancePct", "Left leg%", "51"],
+  ["avgStrideM", "Avg stridem", "2.92"],
+  ["avgStepLengthM", "Avg step lengthm", "2.92"],
+];
+
+test(SHOWS_WORKED_OUT, async ({ app }) => {
+  await app.onboard();
+  await signInToIntervals(app.page, calendar);
+
+  const detail = await openRide(app.page);
+  const intervals = detail.locator('[data-ride-rows="intervals"]');
+  const table = await shownTable(intervals);
+  await intervals.scrollIntoViewIfNeeded();
+
+  for (const [column, heading, firstInterval] of WORKED_OUT) {
+    const head = intervals.locator(`th[data-column="${column}"]`);
+    await expect(head, `the ${column} column is on the page`).toHaveCount(1);
+    await head.scrollIntoViewIfNeeded();
+    await expect(head, `${column} is named with its unit`).toHaveText(heading);
+    await expect(head).toBeInViewport();
+    expect(table.rows[0]?.[table.columns.indexOf(column)], `${column} of the first interval`).toBe(
+      firstInterval,
+    );
+    await app.page.waitForTimeout(350);
   }
 });
 

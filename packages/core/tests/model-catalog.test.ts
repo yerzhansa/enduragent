@@ -179,7 +179,7 @@ describe("model catalog compatibility filtering", () => {
     const effectiveCodex = accepted?.effective.providers.find(
       (provider) => provider.provider === "openai-codex",
     );
-    expect(effectiveCodex).toMatchObject({ kind: "suggested", initialModel: "gpt-5.6-sol" });
+    expect(effectiveCodex).toMatchObject({ kind: "suggested", initialModel: "gpt-6-luna" });
     if (effectiveCodex?.kind !== "suggested") {
       throw new Error("OpenAI Codex is not suggested");
     }

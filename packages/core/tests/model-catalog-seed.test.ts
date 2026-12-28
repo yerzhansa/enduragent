@@ -5,6 +5,7 @@ import {
   ModelCatalogSnapshotSchema,
   type CatalogPricing,
 } from "@enduragent/coach-contract/model-catalog";
+import { bundledAcceptedCatalog } from "../src/model-catalog.js";
 import { BUNDLED_MODEL_CATALOG } from "../src/model-catalog-seed.js";
 import {
   COMPACT_MODEL_DEFAULTS,
@@ -40,15 +41,15 @@ function seedModel(provider: string, model: string) {
 }
 
 const MEASURED_DEFAULT_PRICES = {
-  "anthropic/claude-sonnet-5-5": [2, 10, 0.1, 2.5],
+  "anthropic/claude-sonnet-5-6": [2, 10, 0.1, 2.5],
   "anthropic/claude-haiku-5-5": [0.5, 2.5, 0.05, 0.625],
   "openai/gpt-6.2-sol": [4, 15, 0.2, 5],
   "google/gemini-4-hydrogen": [1.5, 7.5, 0.075, 0],
   "deepseek/deepseek-flash": [0.3, 1.2, 0.006, 0],
   "qwen/qwen4-max": [1.5, 4.5, 0.3, 1.5],
-  "minimax/MiniMax-M3": [0.6, 2.4, 0.12, 0],
+  "minimax/MiniMax-M4": [0.8, 3.1, 0.05, 0],
   "kimi/kimi-k3.1-pro": [2, 10, 0.2, 2],
-  "zai/glm-5.3": [1.4, 4.4, 0.26, 0],
+  "zai/glm-5.4": [1.4, 4.4, 0.26, 0],
   "openrouter/deepseek/deepseek-v4.1-flash-1017": [0.15, 0.6, 0.003, 0],
 } as const;
 
@@ -148,16 +149,27 @@ describe("bundled model catalog seed", () => {
     }
   });
 
-  it("handles every id the revision 2 seed listed and revision 12 dropped", () => {
+  it("handles every id the revision 2 seed listed and revision 13 dropped", () => {
     const droppedSinceRevision2 = {
-      anthropic: ["claude-opus-5", "claude-fable-5-1"],
-      openai: ["gpt-5.6-terra", "gpt-5.6-luna"],
-      google: ["gemini-3.1-pro-preview", "gemini-3.7-flash"],
+      anthropic: [
+        "claude-opus-5",
+        "claude-opus-5-5",
+        "claude-fable-5-1",
+        "claude-sonnet-5",
+        "claude-haiku-4-5-20251001",
+      ],
+      openai: ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"],
+      google: ["gemini-3.1-pro-preview", "gemini-3.6-flash", "gemini-3.7-flash"],
+      "openai-codex": ["gpt-5.6-sol", "gpt-5.6-luna"],
+      "codex-agent": ["gpt-5.6-sol"],
       qwen: ["qwen3.7-max", "qwen3.8-max"],
       minimax: ["MiniMax-M2.7", "MiniMax-M2.7-highspeed"],
-      kimi: ["kimi-k2.6", "kimi-k2.7-code"],
-      zai: ["glm-5.2", "glm-4.7-flashx"],
+      kimi: ["kimi-k2.6", "kimi-k2.7-code", "kimi-k3"],
+      zai: ["glm-5.2", "glm-4.7", "glm-4.7-flashx"],
       openrouter: [
+        "anthropic/claude-sonnet-5.5",
+        "anthropic/claude-opus-5.5",
+        "moonshotai/kimi-k3",
         "z-ai/glm-5.2",
         "openai/gpt-6-astra",
         "anthropic/claude-fable-5.1",
@@ -183,14 +195,36 @@ describe("bundled model catalog seed", () => {
 
   it("keeps the old DeepSeek name released builds default to, priced like its replacement", () => {
     const replacement = seedModel("deepseek", "deepseek-flash");
-    expect(replacement?.hint).toBe("recommended");
     expect(seedModel("deepseek", "deepseek-v4-flash")).toEqual({
       ...replacement,
       modelId: "deepseek-v4-flash",
       label: "DeepSeek V4.1 Flash (old name)",
       order: 2,
-      hint: undefined,
     });
+  });
+
+  it("marks no model as recommended", () => {
+    const hints = BUNDLED_MODEL_CATALOG.providers.flatMap((provider) =>
+      provider.models.map((model) => model.hint),
+    );
+    expect(hints).not.toContain("recommended");
+  });
+
+  it("lists each provider's default model first", () => {
+    for (const provider of BUNDLED_MODEL_CATALOG.providers) {
+      expect(provider.models[0]?.modelId, provider.providerId).toBe(provider.recommendedModelId);
+    }
+  });
+
+  it("keeps GPT-6.3 Astra out of the choices this app offers", () => {
+    expect(seedModel("openai", "gpt-6.3-astra")?.compatibilityProfile).toBe("openai-astra-v2");
+    const openai = bundledAcceptedCatalog().effective.providers.find(
+      (provider) => provider.provider === "openai",
+    );
+    if (openai?.kind !== "suggested") throw new Error("OpenAI is not suggested");
+    const offered = openai.models.map((model) => model.modelId);
+    expect(offered).toContain("gpt-6-astra");
+    expect(offered).not.toContain("gpt-6.3-astra");
   });
 
   it("contains metadata only", () => {
@@ -200,8 +234,8 @@ describe("bundled model catalog seed", () => {
     );
   });
 
-  it("includes the revision-12 model ids and drops the retired ones", () => {
-    expect(BUNDLED_MODEL_CATALOG.revision).toBe(12);
+  it("includes the revision-13 model ids and drops the retired ones", () => {
+    expect(BUNDLED_MODEL_CATALOG.revision).toBe(13);
     const ids = Object.fromEntries(
       BUNDLED_MODEL_CATALOG.providers.map((provider) => [
         provider.providerId,
@@ -216,24 +250,25 @@ describe("bundled model catalog seed", () => {
         ]),
       ),
     ).toEqual({
-      anthropic: "claude-sonnet-5-5",
+      anthropic: "claude-sonnet-5-6",
       openai: "gpt-6.2-sol",
       google: "gemini-4-hydrogen",
-      "openai-codex": "gpt-5.6-sol",
+      "openai-codex": "gpt-6-luna",
       "claude-cli": "sonnet",
-      "codex-agent": "gpt-5.6-sol",
+      "codex-agent": "gpt-6-luna",
       deepseek: "deepseek-flash",
       qwen: "qwen4-max",
-      minimax: "MiniMax-M3",
+      minimax: "MiniMax-M4",
       kimi: "kimi-k3.1-pro",
-      zai: "glm-5.3",
+      zai: "glm-5.4",
       openrouter: "deepseek/deepseek-v4.1-flash-1017",
     });
     expect(ids.anthropic).toEqual(
       expect.arrayContaining([
-        "claude-sonnet-5-5",
+        "claude-sonnet-5-6",
+        "claude-opus-5-6",
         "claude-haiku-5-5",
-        "claude-opus-5-5",
+        "claude-sonnet-5-5",
         "claude-fable-5-2",
       ]),
     );
@@ -241,25 +276,34 @@ describe("bundled model catalog seed", () => {
       expect.arrayContaining(["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-6-astra"]),
     );
     expect(ids.google).toEqual(
-      expect.arrayContaining(["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"]),
+      expect.arrayContaining([
+        "gemini-4-hydrogen",
+        "gemini-4-neon",
+        "gemini-helium",
+        "gemini-4-carbon",
+      ]),
     );
     expect(ids.deepseek).toEqual(["deepseek-flash", "deepseek-v4-pro", "deepseek-v4-flash"]);
     expect(ids.qwen).toEqual(expect.arrayContaining(["qwen4-max", "qwen3.8-flash"]));
-    expect(ids.minimax).toContain("MiniMax-M3.1-Flash");
+    expect(ids.minimax).toEqual(["MiniMax-M4", "MiniMax-M3.1-Flash", "MiniMax-M3"]);
+    expect(ids["openai-codex"]).toEqual(["gpt-6-luna", "gpt-6.2-sol"]);
+    expect(ids["codex-agent"]).toEqual(["gpt-6-luna", "gpt-6.2-sol"]);
     expect(ids.kimi).toContain("kimi-k3.1-pro");
-    expect(ids.zai).toEqual(expect.arrayContaining(["glm-5.3", "glm-5.3-flash"]));
+    expect(ids.zai).toEqual(expect.arrayContaining(["glm-5.4", "glm-5.3", "glm-5.3-flash"]));
     expect(ids["claude-cli"]).toContain("fable");
     expect(ids.openrouter).toEqual(
       expect.arrayContaining([
         "deepseek/deepseek-v4.1-flash-1017",
-        "anthropic/claude-sonnet-5.5",
+        "anthropic/claude-sonnet-5.6",
         "anthropic/claude-haiku-5.5",
-        "anthropic/claude-opus-5.5",
+        "anthropic/claude-opus-5.6",
         "openai/gpt-6.2-sol",
         "google/gemini-4-hydrogen",
         "qwen/qwen4-max",
         "z-ai/glm-5.3",
         "moonshotai/kimi-k3.1-pro",
+        "z-ai/glm-5.4",
+        "minimax/minimax-m4",
         "minimax/minimax-m3.1-flash",
         "deepseek/deepseek-v4-flash",
       ]),
@@ -284,8 +328,9 @@ describe("bundled model catalog seed", () => {
     for (const [lane, models] of Object.entries(retired)) {
       for (const model of models) expect(ids[lane], `${lane} ${model}`).not.toContain(model);
     }
-    expect(ids.openai?.filter((model) => model.startsWith("gpt-5.6-"))).toEqual(["gpt-5.6-sol"]);
-    expect(ids.anthropic).toContain("claude-haiku-4-5-20251001");
+    expect(Object.values(ids).flat()).not.toEqual(
+      expect.arrayContaining([expect.stringContaining("gpt-5.6-")]),
+    );
 
     expect(ids["openai-codex"]).not.toContain("gpt-6-astra");
     expect(ids["codex-agent"]).not.toContain("gpt-6-astra");

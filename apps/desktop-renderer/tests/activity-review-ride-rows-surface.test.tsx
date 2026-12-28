@@ -147,6 +147,82 @@ describe("laps and intervals on the ride page", () => {
     expect(intervals).not.toHaveTextContent("as last synced");
   });
 
+  it("shows the values intervals.icu works out for an interval, each beside its group", () => {
+    const row = rideRow({
+      numbers: {
+        timeS: 310,
+        powerToWeightWkg: 3.4,
+        maxPowerToWeightWkg: 3.94,
+        powerZone: 4,
+        powerZoneFromW: 240,
+        powerZoneToW: 279,
+        powerVariabilityPct: 0.61,
+        minHeartRateBpm: 131,
+        decouplingPct: -3.2147,
+        load: 7,
+        strainScore: 8.613,
+        strainFromCp: 8.107,
+        strainFromWPrime: 0.502,
+        strainFromPMax: 0.004,
+        avgGradePct: 0.19,
+        leftBalancePct: 49,
+        wbalEndKj: 17.9,
+        avgStrideM: 3.187,
+        avgStepLengthM: 3.1896,
+      },
+    });
+    show(ready(LAPS, { kind: "rows", source: "intervals-icu", rows: [row] }));
+    const [head, first] = within(section("Intervals")).getAllByRole("row");
+
+    expect(
+      within(head as HTMLElement)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      "#Interval",
+      "Time",
+      "Power to weightW/kg",
+      "Max power to weightW/kg",
+      "Power zone",
+      "Power zone fromW",
+      "Power zone toW",
+      "5 s power variability%",
+      "Min heart ratebpm",
+      "Decoupling%",
+      "Load",
+      "Strain score",
+      "Strain from CP",
+      "Strain from W′",
+      "Strain from Pmax",
+      "Avg grade%",
+      "Left leg%",
+      "W′ balance at endkJ",
+      "Avg stridem",
+      "Avg step lengthm",
+    ]);
+    expect(cells(first as HTMLElement)).toEqual([
+      "5:10",
+      "3.4",
+      "3.9",
+      "4",
+      "240",
+      "279",
+      "0.6",
+      "131",
+      "-3.2",
+      "7",
+      "8.6",
+      "8.1",
+      "0.5",
+      "0.0",
+      "0.2",
+      "49",
+      "17.9",
+      "3.19",
+      "3.19",
+    ]);
+  });
+
   it("says when the intervals are the copy from the last sync", () => {
     show(
       ready(LAPS, {

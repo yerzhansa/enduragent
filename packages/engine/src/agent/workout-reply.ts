@@ -1,4 +1,3 @@
-import { stepCountIs } from "ai";
 import type { FinishReason, ModelMessage, ToolSet } from "ai";
 import type { Message } from "@enduragent/i18n";
 import { createPhrasebook, type Phrasebook } from "@enduragent/i18n/messages";
@@ -243,8 +242,7 @@ async function verifyWorkoutReply(input: {
       system: input.system,
       messages,
       tools,
-      stopWhen: stepCountIs(10),
-      maxSteps: 10,
+      ...input.budget.toolLoop,
       caller: "chat",
       turnId: input.context.turnId,
       context: input.context,

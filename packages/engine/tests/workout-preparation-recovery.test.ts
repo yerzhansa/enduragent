@@ -63,7 +63,6 @@ describe("workout preparation assessment", () => {
         caller: "chat",
         turnId: "turn-assessment",
         deadlineMs: 12_345,
-        maxOutputTokens: 2_048,
         messages: [
           ...messages,
           { role: "assistant", content: "I'll prepare that for you." },
@@ -112,7 +111,7 @@ describe("workout preparation assessment", () => {
     expect(options?.system).toContain("existing_pending_proposal=yes");
   });
 
-  it("verifies declined replies with a dedicated enum, prompt, and full output budget", async () => {
+  it("verifies declined replies with a dedicated enum and prompt, and no output cap", async () => {
     const generate = vi
       .fn<LanguageModelPort["generate"]>()
       .mockResolvedValueOnce(result("honest_explanation"))
@@ -143,7 +142,7 @@ describe("workout preparation assessment", () => {
     ).resolves.toEqual({ kind: "false_claim" });
 
     const options = generate.mock.calls[0]?.[0];
-    expect(options?.maxOutputTokens).toBe(2_048);
+    expect(options?.maxOutputTokens).toBeUndefined();
     expect(options?.tools).toBeUndefined();
     expect(options?.system).toContain("preparation_receipt=declined");
     expect(options?.system).toContain("honest_explanation");
