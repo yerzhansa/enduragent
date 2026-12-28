@@ -121,6 +121,14 @@ describe("a ride the plan calls a group ride", () => {
     expect(outcome(week(61, 39), 100)).toBe("fail");
   });
 
+  it("is still missing when a group ride the athlete did not name fills the week", () => {
+    const plan = oneWeek({ ...easyRide(THURSDAY, 100), role: "group-ride" });
+    expect(textsOf(kept(plan, { ...named, weeklyMinutesLimit: 100 }))).toEqual([
+      expect.stringContaining("Week 1: the athlete's group ride is not on 1999-01-09"),
+      expect.stringContaining("the athlete named none for this day"),
+    ]);
+  });
+
   it("must be easy on a day the athlete keeps free of hard riding", () => {
     const rules = [
       asked(SATURDAY, 60, "hard"),
@@ -247,6 +255,14 @@ describe("the allowance for the athlete's own rides", () => {
     ]);
   });
 
+  it("counts a day the athlete named once, however many group rides it holds", () => {
+    const five = { rules: rules.slice(0, 5) };
+    const plan = rideAdded(week(5), 1, TUESDAY, group(40));
+    expect(textsOf(outcomeOf("rides-per-week", plan, five))).toEqual([
+      expect.stringContaining("measured 6 sessions, expected at most 5 sessions"),
+    ]);
+  });
+
   it("does not add the athlete's own rides on top of five", () => {
     const plan = rideAdded(rideAdded(SOUND_PLAN, 2, WEDNESDAY), 2, FRIDAY);
     const oneNamed = rideChanged(plan, 2, SATURDAY, group(60));
@@ -283,5 +299,6 @@ describe("the allowance for the athlete's own rides", () => {
     const goal = { kind: "event", date: "1999-01-29" } as const;
     expect(usable(eventOnFriday, { goal })).toBe("pass");
     expect(usable(eventOnFriday, {})).toBe("fail");
+    expect(usable(eventOnFriday, EVENT_GOAL)).toBe("fail");
   });
 });

@@ -36,6 +36,19 @@ describe("a flexible week that no choice of days can save", () => {
     ]);
   });
 
+  it("compares the longest rides with the longest days, one by one", () => {
+    const plan = undatedPlan({ rides: [easyRide(TUESDAY, 90), easyRide(SUNDAY, 90)] });
+    const limits = (tuesday: number): AthleteRule[] => [
+      ...openOnly(MONDAY, TUESDAY),
+      { kind: "weekday-minutes", weekday: MONDAY, minutes: 90 },
+      { kind: "weekday-minutes", weekday: TUESDAY, minutes: tuesday },
+    ];
+    const outcome = (tuesday: number) =>
+      textsOf(outcomeOf("day-minutes", plan, { ...FLEXIBLE, rules: limits(tuesday) }));
+    expect(outcome(89)).toEqual([expect.stringContaining("expected at most 89 minutes")]);
+    expect(outcome(90)).toEqual(["pass"]);
+  });
+
   it("fails the no-hard days when two hard rides share one day that allows them", () => {
     const plan = undatedPlan({ rides: [hardRide(TUESDAY), hardRide(SUNDAY)] });
     const rules: AthleteRule[] = [
@@ -242,7 +255,12 @@ function everyRideHasADay(plan: ScorecardPlan, athlete: AthleteCard): boolean {
 
 const smallPlan = fc.record({
   weeks: fc.array(smallWeek, { minLength: 1, maxLength: 2 }),
-  rules: fc.array(rule, { maxLength: 7 }),
+  rules: fc
+    .record({
+      open: fc.subarray([1, 2, 3, 4, 5, 6, 7], { minLength: 2 }),
+      some: fc.array(rule, { maxLength: 7 }),
+    })
+    .map(({ open, some }) => [...openOnly(...open), ...some]),
 });
 
 describe("the search for days", () => {
