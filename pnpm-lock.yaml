@@ -402,9 +402,6 @@ importers:
       '@ai-sdk/provider':
         specifier: ^3.0.9
         version: 3.0.10
-      '@clack/prompts':
-        specifier: ^1.9.0
-        version: 1.9.0
       '@enduragent/coach-contract':
         specifier: workspace:*
         version: link:../coach-contract
@@ -457,89 +454,6 @@ importers:
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@opentelemetry/api@1.10.0)(@types/node@25.6.0)(@vitest/coverage-v8@4.1.11)(jsdom@30.0.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.3))(vite@8.0.10(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-
-  packages/cycling-coach:
-    dependencies:
-      '@ai-sdk/anthropic':
-        specifier: ^3.0.69
-        version: 3.0.72(zod@4.6.7)
-      '@ai-sdk/google':
-        specifier: ^3.0.63
-        version: 3.0.65(zod@4.6.7)
-      '@ai-sdk/openai':
-        specifier: ^3.0.52
-        version: 3.0.54(zod@4.6.7)
-      '@ai-sdk/provider':
-        specifier: ^3.0.9
-        version: 3.0.10
-      '@ai-sdk/provider-utils':
-        specifier: ^4.0.69
-        version: 4.0.69(zod@4.6.7)
-      '@anthropic-ai/claude-agent-sdk':
-        specifier: 0.3.332
-        version: 0.3.332(@anthropic-ai/sdk@0.115.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
-      '@clack/prompts':
-        specifier: ^1.9.0
-        version: 1.9.0
-      '@modelcontextprotocol/sdk':
-        specifier: 1.32.2
-        version: 1.32.2(supports-color@7.2.0)(zod@4.6.7)
-      '@resvg/resvg-js':
-        specifier: 2.6.2
-        version: 2.6.2
-      ai:
-        specifier: ^6.0.158
-        version: 6.0.170(zod@4.6.7)
-      grammy:
-        specifier: ^1.48.0
-        version: 1.48.0(supports-color@7.2.0)
-      intervals-icu-api:
-        specifier: ^0.4.0
-        version: 0.4.0(typescript@6.0.3)
-      yaml:
-        specifier: ^2.9.1
-        version: 2.9.1
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@enduragent/core':
-        specifier: workspace:*
-        version: link:../core
-      '@enduragent/sport-cycling':
-        specifier: workspace:*
-        version: link:../sport-cycling
-      '@fontpkg/noto-sans-cjk-sc':
-        specifier: 2.4.0
-        version: 2.4.0
-      '@types/node':
-        specifier: ^25.6.0
-        version: 25.6.0
-      tsup:
-        specifier: ^8.4.0
-        version: 8.5.1(jiti@2.7.0)(postcss@8.5.12)(supports-color@7.2.0)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
-      typescript:
-        specifier: ^6.0.2
-        version: 6.0.3
-      vitest:
-        specifier: ^4.1.11
-        version: 4.1.11(@opentelemetry/api@1.10.0)(@types/node@25.6.0)(@vitest/coverage-v8@4.1.11)(jsdom@30.0.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.3))(vite@8.0.10(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-
-  packages/duathlon-coach:
-    dependencies:
-      '@enduragent/sport-duathlon':
-        specifier: workspace:*
-        version: link:../sport-duathlon
-    devDependencies:
-      '@types/node':
-        specifier: ^25.6.0
-        version: 25.6.0
-      tsup:
-        specifier: ^8.4.0
-        version: 8.5.1(jiti@2.7.0)(postcss@8.5.12)(supports-color@7.2.0)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
-      typescript:
-        specifier: ^6.0.2
-        version: 6.0.3
 
   packages/engine:
     dependencies:
@@ -722,82 +636,7 @@ importers:
         specifier: ^4.1.11
         version: 4.1.11(@opentelemetry/api@1.10.0)(@types/node@25.6.0)(@vitest/coverage-v8@4.1.11)(jsdom@30.0.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.3))(vite@8.0.10(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
-  packages/running-coach:
-    dependencies:
-      '@enduragent/core':
-        specifier: workspace:*
-        version: link:../core
-      '@enduragent/sport-running':
-        specifier: workspace:*
-        version: link:../sport-running
-    devDependencies:
-      '@enduragent/engine':
-        specifier: workspace:*
-        version: link:../engine
-      '@types/node':
-        specifier: ^25.6.0
-        version: 25.6.0
-      tsup:
-        specifier: ^8.4.0
-        version: 8.5.1(jiti@2.7.0)(postcss@8.5.12)(supports-color@7.2.0)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
-      typescript:
-        specifier: ^6.0.2
-        version: 6.0.3
-      vitest:
-        specifier: ^4.1.11
-        version: 4.1.11(@opentelemetry/api@1.10.0)(@types/node@25.6.0)(@vitest/coverage-v8@4.1.11)(jsdom@30.0.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.3))(vite@8.0.10(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-
   packages/sport-cycling:
-    dependencies:
-      '@enduragent/engine':
-        specifier: workspace:*
-        version: link:../engine
-      '@enduragent/kernel':
-        specifier: workspace:*
-        version: link:../kernel
-      ai:
-        specifier: ^6.0.158
-        version: 6.0.170(zod@4.6.7)
-      intervals-icu-api:
-        specifier: ^0.4.0
-        version: 0.4.0(typescript@6.0.3)
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/node':
-        specifier: ^25.6.0
-        version: 25.6.0
-      tsup:
-        specifier: ^8.4.0
-        version: 8.5.1(jiti@2.7.0)(postcss@8.5.12)(supports-color@7.2.0)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
-      typescript:
-        specifier: ^6.0.2
-        version: 6.0.3
-      vitest:
-        specifier: ^4.1.11
-        version: 4.1.11(@opentelemetry/api@1.10.0)(@types/node@25.6.0)(@vitest/coverage-v8@4.1.11)(jsdom@30.0.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.3))(vite@8.0.10(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-
-  packages/sport-duathlon:
-    dependencies:
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/node':
-        specifier: ^25.6.0
-        version: 25.6.0
-      tsup:
-        specifier: ^8.4.0
-        version: 8.5.1(jiti@2.7.0)(postcss@8.5.12)(supports-color@7.2.0)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
-      typescript:
-        specifier: ^6.0.2
-        version: 6.0.3
-
-  packages/sport-running:
     dependencies:
       '@enduragent/engine':
         specifier: workspace:*
@@ -7505,6 +7344,7 @@ snapshots:
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.0
       sisteransi: 2.0.0
+    optional: true
 
   '@clack/prompts@1.9.0':
     dependencies:
@@ -7512,6 +7352,7 @@ snapshots:
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.0
       sisteransi: 2.0.0
+    optional: true
 
   '@csstools/color-helpers@6.1.0': {}
 
@@ -9140,7 +8981,7 @@ snapshots:
       obug: 2.1.1
       std-env: 4.1.0
       tinyrainbow: 3.1.0
-      vitest: 4.1.11(@opentelemetry/api@1.9.0)(@types/node@25.6.0)(@vitest/coverage-v8@4.1.11)(jsdom@30.0.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.3))(vite@8.0.10(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 4.1.11(@opentelemetry/api@1.10.0)(@types/node@25.6.0)(@vitest/coverage-v8@4.1.11)(jsdom@30.0.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.3))(vite@8.0.10(@types/node@25.6.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   '@vitest/expect@4.1.11':
     dependencies:
@@ -11901,7 +11742,8 @@ snapshots:
     dependencies:
       semver: 7.7.4
 
-  sisteransi@2.0.0: {}
+  sisteransi@2.0.0:
+    optional: true
 
   slash@3.0.0: {}
 

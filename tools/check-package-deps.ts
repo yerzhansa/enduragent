@@ -75,8 +75,6 @@ const DESKTOP_APP_ALLOWED: readonly string[] = [
   "@enduragent/i18n",
 ];
 
-const LEGACY_BINARY_ALLOWED: readonly string[] = ["@enduragent/core", "@enduragent/sport-*"];
-
 /**
  * The end-state package graph. Absent rows ship dormant (skipped with a note);
  * `srcOnly: true` scans `<dir>/src` only so sibling test trees can carry
@@ -192,30 +190,6 @@ export const RULES: readonly PackageDepRule[] = [
     dir: "apps/desktop",
     srcOnly: true,
     allowedWorkspace: DESKTOP_APP_ALLOWED,
-    transitionalWorkspace: [],
-    forbidNode: false,
-  },
-  {
-    ruleId: "R-BIN",
-    dir: "packages/cycling-coach",
-    srcOnly: true,
-    allowedWorkspace: LEGACY_BINARY_ALLOWED,
-    transitionalWorkspace: [],
-    forbidNode: false,
-  },
-  {
-    ruleId: "R-BIN",
-    dir: "packages/running-coach",
-    srcOnly: true,
-    allowedWorkspace: LEGACY_BINARY_ALLOWED,
-    transitionalWorkspace: [],
-    forbidNode: false,
-  },
-  {
-    ruleId: "R-BIN",
-    dir: "packages/duathlon-coach",
-    srcOnly: true,
-    allowedWorkspace: LEGACY_BINARY_ALLOWED,
     transitionalWorkspace: [],
     forbidNode: false,
   },

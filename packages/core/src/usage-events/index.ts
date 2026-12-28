@@ -86,12 +86,3 @@ export {
   USAGE_NOTICE_MARKER_FILE,
 } from "./notices.js";
 export type { BotUsageLineInput, CliUsageNoticeOutcome } from "./notices.js";
-export {
-  createBinaryUsageEvents,
-  dailyVersionCheckOffBy,
-  isOfficialBinaryBuild,
-  recordSelfHostedPairing,
-  USAGE_EVENTS_BUILD_VARIABLE,
-  USAGE_EVENTS_OFFICIAL_BUILD,
-} from "./binary.js";
-export type { BinaryUsageEvents } from "./binary.js";

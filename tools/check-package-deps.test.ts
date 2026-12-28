@@ -56,7 +56,6 @@ const rCoachClient = ruleForDir("packages/coach-client");
 const rRenderer = ruleForDir("apps/desktop-renderer");
 const rDesktop = ruleForDir("apps/desktop");
 const rCoach = ruleForDir("packages/coach");
-const rBin = ruleForDir("packages/cycling-coach");
 
 describe("relative workspace imports", () => {
   it.each([
@@ -756,32 +755,6 @@ describe("R8 composition root", () => {
       `import { a } from "@enduragent/kernel-node";\nimport { b } from "@enduragent/engine";\nimport { c } from "@enduragent/sync-intervals-icu";\nimport { d } from "@enduragent/sport-cycling";\nexport const y = a ?? b ?? c ?? d;\n`,
     );
     expect(violationsFor(rCoach)).toBe(0);
-  });
-});
-
-describe("R-BIN legacy binaries", () => {
-  it("R-BIN passes importing @enduragent/core + @enduragent/sport-cycling", () => {
-    write(
-      "packages/cycling-coach/src/ok.ts",
-      `import { c } from "@enduragent/core";\nimport { s } from "@enduragent/sport-cycling";\nexport const y = c ?? s;\n`,
-    );
-    expect(violationsFor(rBin)).toBe(0);
-  });
-
-  it("R-BIN flags importing @enduragent/kernel-node (the new graph is walled off)", () => {
-    write(
-      "packages/cycling-coach/src/bad.ts",
-      `import { x } from "@enduragent/kernel-node";\nexport const y = x;\n`,
-    );
-    expect(violationsFor(rBin)).toBe(1);
-  });
-
-  it("R-BIN flags importing @enduragent/engine", () => {
-    write(
-      "packages/cycling-coach/src/bad.ts",
-      `import { e } from "@enduragent/engine";\nexport const y = e;\n`,
-    );
-    expect(violationsFor(rBin)).toBe(1);
   });
 });
 

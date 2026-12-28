@@ -109,7 +109,7 @@ describe("findBundledMarkdown", () => {
     expect(errors.join("\n")).toContain("packages/prompts/tsup.config.ts loads Markdown as text");
   });
 
-  it("finds this repository's sport souls and every cycling and running skill", () => {
+  it("finds this repository's sport soul and every cycling skill", () => {
     const { files, loaderConfigsWithoutFiles } = findBundledMarkdown(REPO_ROOT);
     const trackedSkills = git(
       "-C",
@@ -117,7 +117,6 @@ describe("findBundledMarkdown", () => {
       "ls-files",
       "--",
       "packages/sport-cycling/skills/*.md",
-      "packages/sport-running/skills/*.md",
     )
       .split("\n")
       .filter((file) => file !== "");
@@ -126,7 +125,6 @@ describe("findBundledMarkdown", () => {
     expect(files).toEqual(
       expect.arrayContaining([
         "packages/sport-cycling/SOUL.md",
-        "packages/sport-running/SOUL.md",
         ...trackedSkills,
       ]),
     );
