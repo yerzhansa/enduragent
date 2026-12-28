@@ -247,6 +247,10 @@
           "oneLap": "Your file has one lap for the whole ride, so only the whole ride is compared.",
           "reading": "Reading the laps in your file…"
         },
+        "missingPower": "some power readings missing",
+        "missingPowerInfo": "Seconds with no power reading count as 0 W, so this average is lower than you rode.",
+        "missingPowerInfoLabel": "Missing power readings",
+        "missingPowerLine": "* Some seconds have no power reading.",
         "notDone": "Not done",
         "planned": "Planned",
         "step": {

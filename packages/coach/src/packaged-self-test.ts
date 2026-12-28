@@ -9,10 +9,12 @@ import {
   type CoachSelfTestOperations,
   type SelfTestRpcResult,
 } from "@enduragent/coach-contract";
+import { checkWorkoutStore } from "@enduragent/core";
 
 export interface PackagedSelfTestDependencies {
   readonly resourcesPath: () => unknown;
   readonly loadCommonJsModule: (absolutePath: string) => unknown;
+  readonly checkWorkoutStore: () => Promise<void>;
 }
 
 const loadModule = createRequire(import.meta.url);
@@ -21,6 +23,7 @@ const defaultDependencies: PackagedSelfTestDependencies = {
   resourcesPath: () =>
     (process as NodeJS.Process & { readonly resourcesPath?: unknown }).resourcesPath,
   loadCommonJsModule: (absolutePath) => loadModule(absolutePath),
+  checkWorkoutStore,
 };
 
 function runnerError(): SelfTestRpcResult {
@@ -32,12 +35,24 @@ function runnerError(): SelfTestRpcResult {
   };
 }
 
+function workoutStoreFailed(): SelfTestRpcResult {
+  return {
+    schemaVersion: SELF_TEST_SCHEMA_VERSION,
+    type: SELF_TEST_TERMINAL_TYPE,
+    ok: false,
+    error: {
+      code: "WORKOUT_STORE_FAILED",
+      message: "packaged self-test could not use the workout store",
+    },
+  };
+}
+
 function contained(root: string, target: string): boolean {
   const path = relative(root, target);
   return path === "" || (!path.startsWith(`..${sep}`) && path !== ".." && !isAbsolute(path));
 }
 
-async function execute(dependencies: PackagedSelfTestDependencies): Promise<SelfTestRpcResult> {
+async function runMatrix(dependencies: PackagedSelfTestDependencies): Promise<SelfTestRpcResult> {
   try {
     const resourcesPath = dependencies.resourcesPath();
     if (typeof resourcesPath !== "string" || !isAbsolute(resourcesPath)) return runnerError();
@@ -65,6 +80,17 @@ async function execute(dependencies: PackagedSelfTestDependencies): Promise<Self
   } catch {
     return runnerError();
   }
+}
+
+async function execute(dependencies: PackagedSelfTestDependencies): Promise<SelfTestRpcResult> {
+  const result = await runMatrix(dependencies);
+  if (!result.ok) return result;
+  try {
+    await dependencies.checkWorkoutStore();
+  } catch {
+    return workoutStoreFailed();
+  }
+  return result;
 }
 
 export function createPackagedSelfTestOperation(

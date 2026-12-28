@@ -56,6 +56,7 @@ export interface PlannedDoneRow {
   readonly label: RowLabel;
   readonly planned: PlannedCell;
   readonly done: DoneCell;
+  readonly missingPower: boolean;
   readonly difference: DifferenceCell;
 }
 
@@ -100,6 +101,10 @@ function doneOf(done: SlotDone, step: PlanCalendarPlannedStep): DoneCell {
   };
 }
 
+function missingPower(done: SlotDone): boolean {
+  return done.kind === "done" && done.powerReadingsMissing;
+}
+
 function wholeRow(whole: PlanCalendarWholeRide): PlannedDoneRow {
   const length = whole.length;
   return {
@@ -107,6 +112,7 @@ function wholeRow(whole: PlanCalendarWholeRide): PlannedDoneRow {
     label: { kind: "whole" },
     planned: { kind: "whole", seconds: whole.plannedS, load: whole.plannedLoad },
     done: { kind: "whole", seconds: whole.doneS, load: whole.doneLoad },
+    missingPower: false,
     difference:
       length === null
         ? { kind: "unknown" }
@@ -133,6 +139,7 @@ function singleRepRow(key: string, rep: Rep, role: "work" | "rest"): PlannedDone
       role === "work" ? { kind: "reps", reps: [rep.rep] } : { kind: "recoveries", reps: [rep.rep] },
     planned: { kind: "step", step: rep.step, seconds: rep.slot.plannedS },
     done: doneOf(rep.slot.done, rep.step),
+    missingPower: missingPower(rep.slot.done),
     difference: differenceOf(rep.slot.done),
   };
 }
@@ -162,6 +169,7 @@ function repeatRow(
         watts: watts.length === dones.length ? watts : [],
         work: true,
       },
+      missingPower: watts.length === dones.length && dones.some(missingPower),
       difference: { kind: "as-planned" },
     };
   }
@@ -175,6 +183,7 @@ function repeatRow(
       seconds: averageSeconds(dones),
       watts: row.averagePowerW,
     },
+    missingPower: row.averagePowerW !== null && dones.some(missingPower),
     difference: { kind: "as-planned" },
   };
 }
@@ -210,6 +219,7 @@ export function plannedDoneRows(detail: ComparedDetail): readonly PlannedDoneRow
         label: { kind: "step", step },
         planned: { kind: "step", step, seconds: slot.plannedS },
         done: doneOf(slot.done, step),
+        missingPower: missingPower(slot.done),
         difference: differenceOf(slot.done),
       },
     ];

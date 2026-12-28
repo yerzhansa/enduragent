@@ -34,7 +34,7 @@ function capturingFetch() {
 }
 
 describe("card lines in the model request", () => {
-  it("reach Anthropic as user text between turns, where system lines are refused", async () => {
+  it("reach Anthropic as user text between turns, where system lines are passed on as they are", async () => {
     const user = capturingFetch();
     const anthropic = createAnthropic({ apiKey: "test-key", fetch: user.fetcher });
     await expect(
@@ -54,16 +54,19 @@ describe("card lines in the model request", () => {
     ]);
 
     const system = capturingFetch();
-    const refused = createAnthropic({ apiKey: "test-key", fetch: system.fetcher });
+    const passedOn = createAnthropic({ apiKey: "test-key", fetch: system.fetcher });
     await expect(
       generateText({
-        model: refused("claude-sonnet-4-6"),
+        model: passedOn("claude-sonnet-4-6"),
         system: "You are the coach.",
         messages: timeline("system"),
         maxRetries: 0,
       }),
-    ).rejects.toThrow("Multiple system messages that are separated by user/assistant messages");
-    expect(system.fetcher).not.toHaveBeenCalled();
+    ).rejects.toThrow("stub");
+    const roles = (system.bodies[0] as { messages: { role: string }[] }).messages.map(
+      (message) => message.role,
+    );
+    expect(roles).toEqual(["user", "assistant", "system", "system", "user"]);
   });
 
   it("reach OpenAI as user input in order", async () => {

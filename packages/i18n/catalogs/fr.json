@@ -128,7 +128,11 @@
           "repsTwo": "Répétitions {{first}} et {{second}}",
           "whole": "Sortie entière"
         },
-        "title": "Prévu face au réalisé"
+        "title": "Prévu face au réalisé",
+        "missingPower": "certaines mesures de puissance manquent",
+        "missingPowerLine": "* Certaines secondes n’ont pas de mesure de puissance.",
+        "missingPowerInfoLabel": "Mesures de puissance manquantes",
+        "missingPowerInfo": "Les secondes sans mesure de puissance comptent pour 0 W, donc cette moyenne est plus basse que ce que tu as roulé."
       },
       "refreshFailed": "Les sorties n’ont pas pu être actualisées. Voici ce qui a été lu auparavant.",
       "retry": "Réessayer",

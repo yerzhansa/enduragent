@@ -88,6 +88,7 @@ export function done(
     kind: "done",
     seconds,
     averagePowerW,
+    powerReadingsMissing: false,
     averageHeartRateBpm: null,
     length: { kind: "as-planned" },
     power: { kind: "not-judged" },
