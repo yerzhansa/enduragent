@@ -23,9 +23,7 @@ describe("createCoachEngine data source", () => {
     const dataDir = mkdtempSync(join(tmpdir(), "coach-engine-data-source-"));
     try {
       const config = { ...baseAgentConfig(dataDir), dataSource: "store" as const };
-      expect(() =>
-        createCoachEngine(sport, config, { catalog: bundledAcceptedCatalog() }),
-      ).toThrow(
+      expect(() => createCoachEngine(sport, config, { catalog: bundledAcceptedCatalog() })).toThrow(
         "Store data source requires an athlete data reader.",
       );
     } finally {

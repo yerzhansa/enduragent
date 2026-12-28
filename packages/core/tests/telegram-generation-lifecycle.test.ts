@@ -5,7 +5,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAuthMiddleware } from "../src/channels/telegram-access.js";
-import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
 import type { CreateTelegramChannelInput } from "../src/channels/telegram.js";
 
 const grammyFake = vi.hoisted(() => ({

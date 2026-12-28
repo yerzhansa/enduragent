@@ -1,6 +1,6 @@
 import { createNpmCoachLanguage } from "../src/language-preference.js";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
@@ -60,13 +60,6 @@ afterEach(() => {
   rmSync(dataDir, { recursive: true, force: true });
   vi.restoreAllMocks();
 });
-
-function seedSession(chatId: string): void {
-  writeFileSync(
-    join(dataDir, "sessions", `telegram:${chatId}.jsonl`),
-    JSON.stringify({ role: "user", content: "x", ts: Date.now() }),
-  );
-}
 
 function installTelegramBotMock() {
   const commandHandlers = new Map<string, (ctx: unknown) => Promise<void>>();
