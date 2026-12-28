@@ -12,6 +12,7 @@ export type {
 export type {
   CheckResult,
   CheckTier,
+  DisputedCheck,
   EvidenceSource,
   ExpectedRange,
   Measures,
@@ -32,7 +33,7 @@ export {
   type SessionLoad,
   type ZoneMinutes,
 } from "./intensity.js";
-export { sourceText, violationText } from "./outcome.js";
+export { sourceText, violationText, WHOLE_PLAN } from "./outcome.js";
 export { PLAN_CHECKS, scorePlan, type ScoredCheck } from "./scorecard.js";
 export {
   PROVISIONAL_THRESHOLDS,

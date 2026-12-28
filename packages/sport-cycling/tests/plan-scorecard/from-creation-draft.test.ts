@@ -44,6 +44,17 @@ describe("the athlete card made from the builder's input", () => {
       goal: { kind: "focus", focus: "general", weeks: 8 },
       recentRiding: "regular",
       ftpWatts: 248,
+      today: "1998-12-05",
+      testFirst: false,
+    });
+  });
+
+  it("carries the chosen start and the wish to test first", () => {
+    const overrides = { start: "1998-12-07", ftp: { kind: "test-first" } } as const;
+    expect(athleteCardOf(v2Input({ overrides }))).toMatchObject({
+      chosenStart: "1998-12-07",
+      testFirst: true,
+      ftpWatts: null,
     });
   });
 

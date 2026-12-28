@@ -19,6 +19,24 @@ export const PROMISE_THRESHOLDS = thresholdGroup({
     },
     status: "provisional",
   },
+  mostRidesPerDay: {
+    value: 1,
+    unit: "sessions",
+    source: {
+      kind: "app-promise",
+      statedIn: "packages/sport-cycling/tests/creation-draft-rules.test.ts",
+    },
+    status: "provisional",
+  },
+  basePlanBeforeAFarEvent: {
+    value: 12,
+    unit: "weeks",
+    source: {
+      kind: "app-promise",
+      statedIn: "packages/sport-cycling/tests/creation-draft-builder.test.ts",
+    },
+    status: "provisional",
+  },
   longestEventPlan: {
     value: 24,
     unit: "weeks",

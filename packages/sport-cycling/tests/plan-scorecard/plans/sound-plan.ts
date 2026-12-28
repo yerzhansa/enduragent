@@ -110,6 +110,10 @@ export function withoutDates(plan: ScorecardPlan): ScorecardPlan {
   };
 }
 
+export function withoutRides(plan: ScorecardPlan): ScorecardPlan {
+  return { ...plan, weeks: plan.weeks.map((week) => ({ ...week, sessions: [] })) };
+}
+
 export function startedLater(plan: ScorecardPlan, days: number): ScorecardPlan {
   return {
     ...plan,

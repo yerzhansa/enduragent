@@ -1,8 +1,7 @@
 import { weekdayName, weekdayOf } from "../civil-date.js";
-import { groupRidesOn } from "../day-limits.js";
 import { judged, notApplicable, sessionPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
-import { datedSessionsOf, undatedIn } from "../sessions.js";
+import { datedSessionsOf, isAthletesOwn, undatedIn } from "../sessions.js";
 
 export const usableDays: PlanCheck = {
   id: "usable-days",
@@ -13,15 +12,16 @@ export const usableDays: PlanCheck = {
   run: (plan, athlete) => {
     const { rideDays } = athlete;
     if (rideDays.kind === "flexible") return notApplicable("The athlete's ride days are flexible.");
-    const placed = datedSessionsOf(plan).filter(({ session }) => session.role !== "event");
+    const placed = datedSessionsOf(plan).filter(
+      ({ session }) => session.role !== "event" || !isAthletesOwn(session, athlete),
+    );
     const answer = `ride days are ${[...rideDays.weekdays]
       .sort((left, right) => left - right)
       .map(weekdayName)
       .join(", ")}`;
     const violations = placed.flatMap(({ week, session, date }): Violation[] => {
       const weekday = weekdayOf(date);
-      const ownDay = session.role === "group-ride" && groupRidesOn(athlete, weekday).length > 0;
-      if (ownDay || rideDays.weekdays.includes(weekday)) return [];
+      if (isAthletesOwn(session, athlete) || rideDays.weekdays.includes(weekday)) return [];
       return [
         {
           place: sessionPlace(week, session),

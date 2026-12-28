@@ -6,7 +6,8 @@ import { violationText } from "../../../src/plan-scorecard/outcome.js";
 import type { CheckResult, Violation } from "../../../src/plan-scorecard/result.js";
 import { scorePlan, type ScoredCheck } from "../../../src/plan-scorecard/scorecard.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
-import { PROMISE_FINDINGS, type FailedPlan, type PromiseFinding } from "./promise-findings.js";
+import type { FailedPlan } from "./easier-week-causes.js";
+import { PROMISE_FINDINGS, type PromiseFinding } from "./promise-findings.js";
 
 export interface BrokenPromise {
   readonly checkId: string;
@@ -68,7 +69,7 @@ export function outcomeFor(
   const plan = planOf(draft);
   const athlete = { ...athleteCardOf(input), ...known };
   const scores = scorePlan(plan, athlete, PROVISIONAL_THRESHOLDS);
-  return { kind: "scored", scores, broken: brokenPromises(scores, { plan, athlete }) };
+  return { kind: "scored", scores, broken: brokenPromises(scores, { plan, athlete, input }) };
 }
 
 function countOne<Key>(counts: Map<Key, number>, key: Key): void {

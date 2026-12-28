@@ -87,6 +87,17 @@ describe("how hard a session is", () => {
     expect([of(7.9), of(8)]).toEqual(["not-hard", "hard"]);
   });
 
+  it("adds up whole seconds, so short efforts are not lost in fractions", () => {
+    const efforts = (count: number) =>
+      ride(
+        ...Array.from({ length: count }, () => [step(20 / 60, at(110)), step(1, at(50))]).flat(),
+      );
+    expect([24, 23].map((count) => effortOf(efforts(count), PROVISIONAL_THRESHOLDS))).toEqual([
+      "hard",
+      "not-hard",
+    ]);
+  });
+
   it("follows the steps, whatever the name says", () => {
     const named = { ...ride(step(60, at(65))), name: "Threshold intervals" };
     expect(effortOf(named, PROVISIONAL_THRESHOLDS)).toBe("not-hard");
@@ -138,6 +149,19 @@ describe("the load estimate", () => {
   it("counts intervals above the same average power ridden steadily", () => {
     const intervals = ride(step(30, at(110)), step(30, at(50)));
     expect(load(intervals)).toBeGreaterThan(load(ride(step(60, at(80)))) + 10);
+  });
+
+  it("weighs power by the exponent in the thresholds", () => {
+    const { weightedPowerExponent } = PROVISIONAL_THRESHOLDS.intensity;
+    const thresholds = {
+      ...PROVISIONAL_THRESHOLDS,
+      intensity: {
+        ...PROVISIONAL_THRESHOLDS.intensity,
+        weightedPowerExponent: { ...weightedPowerExponent, value: 1 },
+      },
+    };
+    const intervals = ride(step(30, at(110)), step(30, at(50)));
+    expect(loadOf(intervals, thresholds).load).toBeCloseTo(64, 6);
   });
 
   it("treats a ramp like the small steady steps it is made of", () => {

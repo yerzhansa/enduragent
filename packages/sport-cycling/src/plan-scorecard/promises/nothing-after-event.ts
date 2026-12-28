@@ -12,7 +12,9 @@ export const nothingAfterEvent: PlanCheck = {
   run: (plan, athlete) => {
     const eventDate = eventDateIn(plan, athlete);
     if (eventDate === null) return notApplicable("The athlete has no event inside this plan.");
-    const others = datedSessionsOf(plan).filter(({ session }) => session.role !== "event");
+    const others = datedSessionsOf(plan).filter(
+      ({ session, date }) => session.role !== "event" || date !== eventDate,
+    );
     const violations = others.flatMap(({ week, session, date }): Violation[] => {
       const measured = daysFrom(date, eventDate);
       if (measured >= 1) return [];

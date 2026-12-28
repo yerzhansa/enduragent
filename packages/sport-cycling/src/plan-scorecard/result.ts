@@ -14,7 +14,7 @@ export type EvidenceSource =
   | { readonly kind: "app-promise"; readonly statedIn: string }
   | { readonly kind: "athlete-answer"; readonly answer: string };
 
-export type MeasureUnit = "minutes" | "days" | "weeks" | "sessions" | "percent" | "load";
+export type MeasureUnit = "minutes" | "days" | "weeks" | "sessions" | "percent" | "load" | "ratio";
 
 export interface ExpectedRange {
   readonly atLeast?: number;
@@ -22,10 +22,16 @@ export interface ExpectedRange {
   readonly below?: number;
 }
 
-export interface PlanPlace {
-  readonly week: number;
-  readonly session?: { readonly id: string; readonly name: string; readonly date: string | null };
-}
+export type PlanPlace =
+  | { readonly week: null; readonly session?: undefined }
+  | {
+      readonly week: number;
+      readonly session?: {
+        readonly id: string;
+        readonly name: string;
+        readonly date: string | null;
+      };
+    };
 
 export interface Violation {
   readonly place: PlanPlace;
@@ -49,6 +55,12 @@ export type CheckResult =
   | { readonly result: "not-measurable"; readonly missing: string };
 
 export type CheckTier = "promise" | "quality";
+
+export interface DisputedCheck {
+  readonly plan: string;
+  readonly checkId: string;
+  readonly reason: string;
+}
 
 export interface PlanCheck {
   readonly id: string;

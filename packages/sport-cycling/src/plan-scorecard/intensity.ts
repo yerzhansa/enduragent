@@ -26,8 +26,6 @@ interface PowerSpan {
   readonly to: number;
 }
 
-const WEIGHTED_POWER_EXPONENT = 4;
-
 function spanOf(target: StepTarget, { intensity }: Thresholds): PowerSpan {
   switch (target.kind) {
     case "steady":
@@ -84,7 +82,7 @@ export function zoneMinutesOf(steps: readonly PlanStep[], thresholds: Thresholds
 
 export function hardMinutesOf(steps: readonly PlanStep[], thresholds: Thresholds): number {
   const { tempo, threshold, vo2max, anaerobic } = zoneMinutesOf(steps, thresholds);
-  return tempo + threshold + vo2max + anaerobic;
+  return Math.round((tempo + threshold + vo2max + anaerobic) * 60) / 60;
 }
 
 export function effortOf(session: PlanSession, thresholds: Thresholds): SessionEffort {
@@ -97,8 +95,7 @@ export function effortOf(session: PlanSession, thresholds: Thresholds): SessionE
   return session.statedEffort === "hard" ? "hard" : "not-hard";
 }
 
-function meanWeightedPower({ from, to }: PowerSpan): number {
-  const power = WEIGHTED_POWER_EXPONENT;
+function meanWeightedPower({ from, to }: PowerSpan, power: number): number {
   return from === to
     ? from ** power
     : (to ** (power + 1) - from ** (power + 1)) / ((power + 1) * (to - from));
@@ -127,10 +124,11 @@ export function loadOf(session: PlanSession, thresholds: Thresholds): SessionLoa
   }
   const minutes = session.steps.reduce((sum, step) => sum + step.minutes, 0);
   if (minutes === 0) return { load: 0, estimated: false };
+  const power = thresholds.intensity.weightedPowerExponent.value;
   const weighted = session.steps.reduce(
-    (sum, step) => sum + step.minutes * meanWeightedPower(spanOf(step.target, thresholds)),
+    (sum, step) => sum + step.minutes * meanWeightedPower(spanOf(step.target, thresholds), power),
     0,
   );
-  const percent = (weighted / minutes) ** (1 / WEIGHTED_POWER_EXPONENT);
+  const percent = (weighted / minutes) ** (1 / power);
   return { load: loadAt(percent, minutes), estimated: false };
 }

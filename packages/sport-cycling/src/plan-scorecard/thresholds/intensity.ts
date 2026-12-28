@@ -30,6 +30,15 @@ const TWENTY_MINUTE_TEST: ThresholdSource = {
   supports: "method",
 };
 
+const VARYING_POWER: ThresholdSource = {
+  kind: "published",
+  author: "Coggan, Allen and McGregor",
+  year: 2021,
+  title: "Training and Racing with a Power Meter, excerpt on rides with changing power",
+  url: "https://velo.outsideonline.com/road/road-training/normalized-power-for-cycling-explained/",
+  supports: "value",
+};
+
 export const INTENSITY_THRESHOLDS = thresholdGroup({
   recoveryUpTo: { value: 55, unit: "percent", source: POWER_LEVELS, status: "provisional" },
   enduranceUpTo: { value: 75, unit: "percent", source: POWER_LEVELS, status: "provisional" },
@@ -46,6 +55,12 @@ export const INTENSITY_THRESHOLDS = thresholdGroup({
     value: 8,
     unit: "minutes",
     source: SESSION_BY_ITS_HARD_PART,
+    status: "provisional",
+  },
+  weightedPowerExponent: {
+    value: 4,
+    unit: "ratio",
+    source: VARYING_POWER,
     status: "provisional",
   },
   easyRideWithoutSteps: {

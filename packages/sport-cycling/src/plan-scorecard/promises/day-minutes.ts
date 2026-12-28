@@ -4,13 +4,15 @@ import { eventDateIn, minutesLimitOn, openDaysOf, type MinutesLimit } from "../d
 import { judged, notApplicable, sessionPlace } from "../outcome.js";
 import type { PlanWeek, ScorecardPlan } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
-import { datedSessionsOf, undatedIn, type PlacedSession } from "../sessions.js";
+import { datedSessionsOf, ridesToPlace, undatedOwnIn, type PlacedSession } from "../sessions.js";
 
 interface Findings {
   readonly compared: number;
   readonly violations: readonly Violation[];
   readonly needsADay: boolean;
 }
+
+const NOTHING: Findings = { compared: 0, violations: [], needsADay: false };
 
 function tooLong(
   { week, session }: PlacedSession,
@@ -44,32 +46,59 @@ function onDates(plan: ScorecardPlan, athlete: AthleteCard): Findings {
   return { compared, violations, needsADay: false };
 }
 
-function onAnyDay(week: PlanWeek, athlete: AthleteCard, eventDate: string | null): Findings {
+function onOpenDays(week: PlanWeek, athlete: AthleteCard, eventDate: string | null): Findings {
   const openDays = openDaysOf(week, athlete, eventDate);
   const limits = openDays
     .map((date) => minutesLimitOn(athlete, date))
     .filter((limit) => limit !== null)
     .sort((left, right) => right.minutes - left.minutes);
   const strictest = limits.at(-1);
-  if (strictest === undefined) return { compared: 0, violations: [], needsADay: false };
+  const rides = ridesToPlace(week).sort((left, right) => right.minutes - left.minutes);
+  if (strictest === undefined || rides.length === 0) return NOTHING;
 
-  const loosest = limits.length === openDays.length ? limits.at(0) : undefined;
-  const rides = undatedIn(week);
+  const withoutLimit = openDays.length - limits.length;
+  const violations = rides.flatMap((session, index) => {
+    const limit = limits.at(index - withoutLimit);
+    if (index < withoutLimit || limit === undefined || session.minutes <= limit.minutes) return [];
+    const where =
+      index === 0
+        ? "on every open day of the week"
+        : "on every open day that the longer rides leave free";
+    const problem = `the ride is above the athlete's limit ${where}`;
+    return [tooLong({ week, session }, problem, session.minutes, limit)];
+  });
   return {
     compared: rides.length,
-    violations: rides.flatMap((session) =>
-      loosest !== undefined && session.minutes > loosest.minutes
+    violations,
+    needsADay: rides.length > openDays.length || rides[0].minutes > strictest.minutes,
+  };
+}
+
+function ownWithoutADay(week: PlanWeek, athlete: AthleteCard): Findings {
+  const dates = datesOf(week);
+  const limits = dates
+    .map((date) => minutesLimitOn(athlete, date))
+    .filter((limit) => limit !== null)
+    .sort((left, right) => right.minutes - left.minutes);
+  const own = undatedOwnIn(week);
+  const strictest = limits.at(-1);
+  if (strictest === undefined || own.length === 0) return NOTHING;
+  const loosest = limits.length === dates.length ? limits[0] : null;
+  return {
+    compared: own.length,
+    violations: own.flatMap((session) =>
+      loosest !== null && session.minutes > loosest.minutes
         ? [
             tooLong(
               { week, session },
-              "the ride is above the athlete's limit on every open day of the week",
+              "the ride is above the athlete's limit on every day of the week",
               session.minutes,
               loosest,
             ),
           ]
         : [],
     ),
-    needsADay: rides.some((session) => session.minutes > strictest.minutes),
+    needsADay: own.some(({ minutes }) => minutes > strictest.minutes),
   };
 }
 
@@ -86,7 +115,8 @@ export const dayMinutes: PlanCheck = {
     const eventDate = eventDateIn(plan, athlete);
     const findings = [
       onDates(plan, athlete),
-      ...plan.weeks.map((week) => onAnyDay(week, athlete, eventDate)),
+      ...plan.weeks.map((week) => onOpenDays(week, athlete, eventDate)),
+      ...plan.weeks.map((week) => ownWithoutADay(week, athlete)),
     ];
     const compared = findings.reduce((sum, part) => sum + part.compared, 0);
     if (compared === 0) return notApplicable("No ride can fall on a day the athlete limits.");

@@ -1,5 +1,5 @@
 import type { AthleteCard } from "../athlete.js";
-import { datesOf, weekdayName, weekdayOf } from "../civil-date.js";
+import { weekdayName, weekdayOf } from "../civil-date.js";
 import {
   blockedBy,
   eventDateIn,
@@ -8,16 +8,30 @@ import {
   minutesLimitOn,
   type GroupRide,
 } from "../day-limits.js";
+import { effortOf } from "../intensity.js";
 import { judged, notApplicable, sessionPlace, weekPlace } from "../outcome.js";
 import type { PlanSession, PlanWeek } from "../plan.js";
 import type { EvidenceSource, PlanCheck, Violation } from "../result.js";
-import { isAthletesOwn } from "../sessions.js";
+import { groupRideDatesIn, isAthletesOwn, minutesOf, undatedOwnIn } from "../sessions.js";
+import type { Thresholds } from "../thresholds/index.js";
 
-interface AskedRide {
+const DAY = "the day of each group ride and event";
+const EFFORT = "the effort of a ride that has no steps";
+
+type Kept = "yes" | "no" | "needs-a-day" | "needs-an-effort";
+
+interface GroupWeek {
   readonly week: PlanWeek;
-  readonly date: string;
-  readonly asked: readonly GroupRide[];
-  readonly weekIsFull: boolean;
+  readonly athlete: AthleteCard;
+  readonly thresholds: Thresholds;
+  readonly isFull: boolean;
+  readonly mayBeFull: boolean;
+}
+
+interface Findings {
+  readonly compared: number;
+  readonly violations: readonly Violation[];
+  readonly missing: string | null;
 }
 
 function answerOf(rides: readonly GroupRide[]): EvidenceSource {
@@ -28,85 +42,156 @@ function answerOf(rides: readonly GroupRide[]): EvidenceSource {
   return { kind: "athlete-answer", answer: texts.join(" or ") };
 }
 
-function askedRidesIn(week: PlanWeek, athlete: AthleteCard, eventDate: string | null): AskedRide[] {
-  const ownMinutes = week.sessions
-    .filter(isAthletesOwn)
-    .reduce((sum, session) => sum + session.minutes, 0);
-  return datesOf(week).flatMap((date) => {
-    const asked = groupRidesOn(athlete, weekdayOf(date));
-    const possible =
-      asked.length > 0 &&
-      (eventDate === null || date < eventDate) &&
-      blockedBy(athlete, date) === null &&
-      minutesLimitOn(athlete, date)?.minutes !== 0;
-    return possible
-      ? [{ week, date, asked, weekIsFull: ownMinutes >= athlete.weeklyMinutesLimit }]
-      : [];
-  });
+function groupRidesNamedBy({ rules }: AthleteCard): GroupRide[] {
+  return rules.filter((rule): rule is GroupRide => rule.kind === "group-ride");
 }
 
-function minutesProblem(
-  { week, date, asked, weekIsFull }: AskedRide,
-  ride: PlanSession,
-  athlete: AthleteCard,
-): Violation[] {
-  const longest = Math.max(...asked.map(({ minutes }) => minutes));
-  const shortest = Math.min(
-    ...asked.map(({ minutes }) => minutes),
+function namedOnlyThese(athlete: AthleteCard): EvidenceSource {
+  const named = groupRidesNamedBy(athlete);
+  return named.length === 0 ? { kind: "athlete-answer", answer: "no group ride" } : answerOf(named);
+}
+
+function shortestFor(asked: GroupRide, date: string, athlete: AthleteCard): number {
+  return Math.min(
+    asked.minutes,
     athlete.longestRideMinutes,
     minutesLimitOn(athlete, date)?.minutes ?? Number.POSITIVE_INFINITY,
   );
-  if (ride.minutes <= longest && (weekIsFull || ride.minutes >= shortest)) return [];
-  return [
-    {
-      place: sessionPlace(week, ride),
-      problem: "the group ride does not have the minutes the athlete confirmed",
-      measured: ride.minutes,
-      expected: { atLeast: Math.min(shortest, longest), atMost: longest },
-      unit: "minutes",
-      source: answerOf(asked),
-    },
-  ];
 }
 
-function effortProblem(
-  { week, date, asked }: AskedRide,
+function minutesKept(
+  asked: GroupRide,
   ride: PlanSession,
-  athlete: AthleteCard,
-): Violation[] {
-  const hardIsAllowed = hardBlockedBy(athlete, date) === null;
-  const kept = asked.some(({ effort }) => (hardIsAllowed ? effort : "easy") === ride.statedEffort);
-  if (ride.statedEffort === null || kept) return [];
-  return [
-    {
-      place: sessionPlace(week, ride),
+  date: string,
+  { athlete, isFull, mayBeFull }: GroupWeek,
+): Kept {
+  if (ride.minutes > asked.minutes) return "no";
+  if (isFull || ride.minutes >= shortestFor(asked, date, athlete)) return "yes";
+  return mayBeFull ? "needs-a-day" : "no";
+}
+
+function effortKept(
+  asked: GroupRide,
+  ride: PlanSession,
+  date: string,
+  { athlete, thresholds }: GroupWeek,
+): Kept {
+  const effort = effortOf(ride, thresholds);
+  if (effort === "unknown") return "needs-an-effort";
+  const wanted = asked.effort === "hard" && hardBlockedBy(athlete, date) === null;
+  return wanted === (effort === "hard") ? "yes" : "no";
+}
+
+function rideOn(date: string, ride: PlanSession, group: GroupWeek): Omit<Findings, "compared"> {
+  const { week, athlete } = group;
+  const answers = groupRidesOn(athlete, weekdayOf(date));
+  const compared = answers.map((asked) => ({
+    asked,
+    kept: [minutesKept(asked, ride, date, group), effortKept(asked, ride, date, group)] as const,
+  }));
+  if (compared.some(({ kept }) => kept.every((part) => part === "yes")))
+    return { violations: [], missing: null };
+  const open = compared.find(({ kept }) => !kept.includes("no"));
+  if (open !== undefined)
+    return {
+      violations: [],
+      missing: open.kept.includes("needs-a-day") ? DAY : EFFORT,
+    };
+
+  const closest = compared.find(({ kept }) => kept.some((part) => part !== "no")) ?? compared[0];
+  const [minutes, effort] = closest.kept;
+  const place = sessionPlace(week, ride);
+  const source = answerOf(answers);
+  const violations: Violation[] = [];
+  if (minutes === "no")
+    violations.push({
+      place,
+      problem: "the group ride does not have the minutes the athlete confirmed",
+      measured: ride.minutes,
+      expected: {
+        atLeast: shortestFor(closest.asked, date, athlete),
+        atMost: closest.asked.minutes,
+      },
+      unit: "minutes",
+      source,
+    });
+  if (effort === "no")
+    violations.push({
+      place,
       problem: "the group ride does not have the effort the athlete confirmed",
       measured: 0,
       expected: { atLeast: 1 },
       unit: "sessions",
-      source: answerOf(asked),
-    },
-  ];
+      source,
+    });
+  return { violations, missing: null };
 }
 
-function problemsWith(asked: AskedRide, athlete: AthleteCard): Violation[] {
-  const rides = asked.week.sessions.filter(
-    ({ role, date }) => role === "group-ride" && date === asked.date,
+function notOnce(week: PlanWeek, date: string, measured: number, athlete: AthleteCard): Violation {
+  return {
+    place: weekPlace(week),
+    problem: `the athlete's group ride is not on ${date} exactly once`,
+    measured,
+    expected: { atLeast: 1, atMost: 1 },
+    unit: "sessions",
+    source: answerOf(groupRidesOn(athlete, weekdayOf(date))),
+  };
+}
+
+function askedDatesIn(week: PlanWeek, athlete: AthleteCard, eventDate: string | null): string[] {
+  return groupRideDatesIn(week, athlete).filter(
+    (date) =>
+      (eventDate === null || date < eventDate) &&
+      blockedBy(athlete, date) === null &&
+      minutesLimitOn(athlete, date)?.minutes !== 0,
   );
-  const [ride] = rides;
-  if (rides.length === 1 && ride !== undefined)
-    return [...minutesProblem(asked, ride, athlete), ...effortProblem(asked, ride, athlete)];
-  if (rides.length === 0 && asked.weekIsFull) return [];
-  return [
-    {
-      place: weekPlace(asked.week),
-      problem: `the athlete's group ride is not on ${asked.date} exactly once`,
-      measured: rides.length,
-      expected: { atLeast: 1, atMost: 1 },
-      unit: "sessions",
-      source: answerOf(asked.asked),
-    },
+}
+
+function onAskedDates(group: GroupWeek, dates: readonly string[]): Findings {
+  const { week, athlete, isFull, mayBeFull } = group;
+  const withoutADay = undatedOwnIn(week).filter(({ role }) => role === "group-ride").length;
+  const violations: Violation[] = [];
+  let missing: string | null = null;
+  let empty = 0;
+  for (const date of dates) {
+    const rides = week.sessions.filter((ride) => ride.role === "group-ride" && ride.date === date);
+    const [ride] = rides;
+    if (rides.length === 1 && ride !== undefined) {
+      const found = rideOn(date, ride, group);
+      violations.push(...found.violations);
+      missing ??= found.missing;
+    } else if (rides.length > 1) violations.push(notOnce(week, date, rides.length, athlete));
+    else if (!isFull) {
+      empty += 1;
+      if (empty > withoutADay && !mayBeFull) violations.push(notOnce(week, date, 0, athlete));
+      else missing ??= DAY;
+    }
+  }
+  return { compared: dates.length, violations, missing };
+}
+
+function nobodyNamed({ week, athlete }: GroupWeek): Findings {
+  const rides = week.sessions.filter(({ role }) => role === "group-ride");
+  const free = groupRideDatesIn(week, athlete).filter(
+    (date) => !rides.some((ride) => ride.date === date),
+  ).length;
+  const unnamed = [
+    ...rides.filter((ride) => ride.date !== null && !isAthletesOwn(ride, athlete)),
+    ...rides.filter((ride) => ride.date === null).slice(free),
   ];
+  const undated = rides.some((ride) => ride.date === null);
+  return {
+    compared: rides.length,
+    violations: unnamed.map((ride) => ({
+      place: sessionPlace(week, ride),
+      problem: "the plan calls the ride a group ride, but the athlete named none for this day",
+      measured: 1,
+      expected: { atMost: 0 },
+      unit: "sessions",
+      source: namedOnlyThese(athlete),
+    })),
+    missing: undated ? DAY : null,
+  };
 }
 
 export const groupRidesKept: PlanCheck = {
@@ -114,14 +199,27 @@ export const groupRidesKept: PlanCheck = {
   tier: "promise",
   safety: false,
   statement:
-    "Each group ride is on its weekday every week, as long and as hard as the athlete confirmed, unless the athlete's own limits leave no room.",
-  run: (plan, athlete) => {
+    "Each group ride is on its weekday every week, as long and as hard as the athlete confirmed, unless the athlete's own limits leave no room; the plan holds no other group ride.",
+  run: (plan, athlete, thresholds) => {
     const eventDate = eventDateIn(plan, athlete);
-    const asked = plan.weeks.flatMap((week) => askedRidesIn(week, athlete, eventDate));
-    if (asked.length === 0) return notApplicable("The athlete has no group ride in this plan.");
+    const findings = plan.weeks.flatMap((week) => {
+      const own = week.sessions.filter((session) => isAthletesOwn(session, athlete));
+      const dated = minutesOf(own);
+      const group: GroupWeek = {
+        week,
+        athlete,
+        thresholds,
+        isFull: dated >= athlete.weeklyMinutesLimit,
+        mayBeFull: dated + minutesOf(undatedOwnIn(week)) >= athlete.weeklyMinutesLimit,
+      };
+      return [onAskedDates(group, askedDatesIn(week, athlete, eventDate)), nobodyNamed(group)];
+    });
+    const compared = findings.reduce((sum, part) => sum + part.compared, 0);
+    if (compared === 0) return notApplicable("The athlete has no group ride in this plan.");
     return judged(
-      asked.flatMap((ride) => problemsWith(ride, athlete)),
-      asked.length,
+      findings.flatMap(({ violations }) => violations),
+      compared,
+      findings.map(({ missing }) => missing).find((missing) => missing !== null) ?? null,
     );
   },
 };

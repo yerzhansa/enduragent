@@ -1,20 +1,24 @@
 import { daysFrom, DAYS_IN_A_WEEK } from "../civil-date.js";
-import { appPromise, judged, notApplicable, weekPlace } from "../outcome.js";
+import { appPromise, judged, WHOLE_PLAN } from "../outcome.js";
 import type { ScorecardPlan } from "../plan.js";
-import type { CheckResult, EvidenceSource, PlanCheck } from "../result.js";
+import type { CheckResult, EvidenceSource, ExpectedRange, PlanCheck } from "../result.js";
 
-function lengthIs(plan: ScorecardPlan, expected: number, source: EvidenceSource): CheckResult {
-  const last = plan.weeks.at(-1);
+const exactly = (weeks: number): ExpectedRange => ({ atLeast: weeks, atMost: weeks });
+
+function lengthIs(
+  plan: ScorecardPlan,
+  expected: ExpectedRange,
+  source: EvidenceSource,
+): CheckResult {
   const measured = plan.weeks.length;
-  if (last === undefined) return notApplicable("The plan has no weeks.");
-  if (measured === expected) return judged([], 1);
+  if (measured === expected.atLeast) return judged([], 1);
   return judged(
     [
       {
-        place: weekPlace(last),
-        problem: "the plan ends in the wrong week",
+        place: WHOLE_PLAN,
+        problem: "the plan does not have the length it should",
         measured,
-        expected: { atLeast: expected, atMost: expected },
+        expected,
         unit: "weeks",
         source,
       },
@@ -28,18 +32,20 @@ export const lengthAsAsked: PlanCheck = {
   tier: "promise",
   safety: false,
   statement:
-    "The plan lasts the weeks the athlete chose, or ends in the week of an event that is close enough.",
+    "The plan lasts the weeks the athlete chose, ends in the week of an event that is close enough, or is a base plan of 12 weeks when the event is far away.",
   run: (plan, { goal }, thresholds) => {
     if (goal.kind === "focus")
-      return lengthIs(plan, goal.weeks, {
+      return lengthIs(plan, exactly(goal.weeks), {
         kind: "athlete-answer",
         answer: `a plan of ${goal.weeks} weeks`,
       });
+    const { longestEventPlan, basePlanBeforeAFarEvent } = thresholds.promises;
     const first = plan.weeks.at(0);
-    if (first === undefined) return notApplicable("The plan has no weeks.");
+    if (first === undefined)
+      return lengthIs(plan, { atLeast: 1 }, appPromise("creation-draft-builder.test.ts"));
     const weeksToEvent = Math.floor(daysFrom(first.start, goal.date) / DAYS_IN_A_WEEK) + 1;
-    return weeksToEvent > thresholds.promises.longestEventPlan.value
-      ? notApplicable("The event is too far away for a plan that ends with it.")
-      : lengthIs(plan, weeksToEvent, appPromise("creation-draft-builder.test.ts"));
+    return weeksToEvent > longestEventPlan.value
+      ? lengthIs(plan, exactly(basePlanBeforeAFarEvent.value), basePlanBeforeAFarEvent.source)
+      : lengthIs(plan, exactly(weeksToEvent), longestEventPlan.source);
   },
 };

@@ -1,8 +1,7 @@
-export interface KnownBreak {
-  readonly plan: string;
-  readonly checkId: string;
+import type { DisputedCheck } from "../../../src/plan-scorecard/result.js";
+
+export interface KnownBreak extends DisputedCheck {
   readonly weeks: readonly number[];
-  readonly reason: string;
 }
 
 export const KNOWN_BREAKS: readonly KnownBreak[] = [
@@ -14,7 +13,3 @@ export const KNOWN_BREAKS: readonly KnownBreak[] = [
       "The plan's author calls its rider an 8-hour rider but lists weeks of 8.5 and 9 hours, so it is unclear whether 8 hours is a limit or a usual week. Week 12 is over because the app counts the event's own minutes too.",
   },
 ];
-
-export function knownBreaksOf(plan: string): readonly KnownBreak[] {
-  return KNOWN_BREAKS.filter((known) => known.plan === plan);
-}

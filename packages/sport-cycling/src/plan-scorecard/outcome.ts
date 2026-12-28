@@ -14,6 +14,8 @@ export function appPromise(testFile: string): EvidenceSource {
   return { kind: "app-promise", statedIn: `${TESTS}/${testFile}` };
 }
 
+export const WHOLE_PLAN: PlanPlace = { week: null };
+
 export function weekPlace(week: PlanWeek): PlanPlace {
   return { week: week.number };
 }
@@ -45,6 +47,7 @@ export function judged(
 function plural(value: number, unit: MeasureUnit): string {
   if (unit === "percent") return `${value}%`;
   if (unit === "load") return `load ${value}`;
+  if (unit === "ratio") return `${value}`;
   return `${value} ${value === 1 ? unit.slice(0, -1) : unit}`;
 }
 
@@ -69,6 +72,7 @@ export function sourceText(source: EvidenceSource): string {
 }
 
 function placeText({ week, session }: PlanPlace): string {
+  if (week === null) return "The whole plan";
   if (session === undefined) return `Week ${week}`;
   return `Week ${week}, ${session.name} ${session.date === null ? "on any day" : `on ${session.date}`}`;
 }

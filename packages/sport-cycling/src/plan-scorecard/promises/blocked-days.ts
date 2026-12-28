@@ -29,10 +29,9 @@ export const blockedDays: PlanCheck = {
       ];
     });
     const needsADay = blockedWeeks.some((week) => undatedIn(week).length > 0);
-    return judged(
-      violations,
-      blockedWeeks.reduce((sum, week) => sum + week.sessions.length, 0),
-      needsADay ? "the day of each ride" : null,
-    );
+    const compared = blockedWeeks.reduce((sum, week) => sum + week.sessions.length, 0);
+    if (compared === 0 && violations.length === 0)
+      return notApplicable("No ride is in a week with a blocked day.");
+    return judged(violations, compared, needsADay ? "the day of each ride" : null);
   },
 };

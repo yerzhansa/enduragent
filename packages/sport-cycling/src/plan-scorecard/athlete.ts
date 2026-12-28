@@ -47,6 +47,9 @@ export interface AthleteCard {
   readonly goal: AthleteGoal;
   readonly recentRiding: "regular" | "occasional" | "starting-again";
   readonly ftpWatts: number | null;
+  readonly today?: string;
+  readonly chosenStart?: string;
+  readonly testFirst?: boolean;
   readonly eventType?: EventType;
   readonly recentWeeklyMinutes?: number;
   readonly recentWeeklyLoad?: number;

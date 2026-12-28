@@ -1,3 +1,6 @@
+import type { AthleteCard } from "./athlete.js";
+import { datesOf, weekdayOf } from "./civil-date.js";
+import { groupRidesOn } from "./day-limits.js";
 import type { PlanSession, PlanWeek, ScorecardPlan } from "./plan.js";
 
 export interface PlacedSession {
@@ -25,14 +28,35 @@ export function undatedIn(week: PlanWeek): PlanSession[] {
   return week.sessions.filter((session) => session.date === null);
 }
 
+export function minutesOf(sessions: readonly PlanSession[]): number {
+  return sessions.reduce((sum, session) => sum + session.minutes, 0);
+}
+
 export function minutesInWeek(week: PlanWeek): number {
-  return week.sessions.reduce((sum, session) => sum + session.minutes, 0);
+  return minutesOf(week.sessions);
 }
 
-export function isAthletesOwn({ role }: PlanSession): boolean {
-  return role === "event" || role === "group-ride";
+const saysItIsTheAthletesOwn = ({ role }: PlanSession) => role === "event" || role === "group-ride";
+
+export function ridesToPlace(week: PlanWeek): PlanSession[] {
+  return undatedIn(week).filter((session) => !saysItIsTheAthletesOwn(session));
 }
 
-export function athletesOwnIn(week: PlanWeek): number {
-  return week.sessions.filter(isAthletesOwn).length;
+export function undatedOwnIn(week: PlanWeek): PlanSession[] {
+  return undatedIn(week).filter(saysItIsTheAthletesOwn);
+}
+
+export function isAthletesOwn({ role, date }: PlanSession, athlete: AthleteCard): boolean {
+  if (date === null) return false;
+  if (role === "event") return athlete.goal.kind === "event" && athlete.goal.date === date;
+  return role === "group-ride" && groupRidesOn(athlete, weekdayOf(date)).length > 0;
+}
+
+export function countAthletesOwn(sessions: readonly PlanSession[], athlete: AthleteCard): number {
+  const own = sessions.filter((session) => isAthletesOwn(session, athlete));
+  return new Set(own.map(({ role, date }) => `${role} ${date}`)).size;
+}
+
+export function groupRideDatesIn(week: PlanWeek, athlete: AthleteCard): string[] {
+  return datesOf(week).filter((date) => groupRidesOn(athlete, weekdayOf(date)).length > 0);
 }

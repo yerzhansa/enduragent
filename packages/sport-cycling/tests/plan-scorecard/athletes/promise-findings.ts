@@ -1,22 +1,16 @@
 import type { CreationBuildInput } from "../../../src/creation-build-input.js";
-import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
-import {
-  datesOf,
-  dateAfter,
-  DAYS_IN_A_WEEK,
-  weekdayOf,
-} from "../../../src/plan-scorecard/civil-date.js";
-import { blockedBy, groupRidesOn, minutesLimitOn } from "../../../src/plan-scorecard/day-limits.js";
+import { dateAfter, DAYS_IN_A_WEEK, weekdayOf } from "../../../src/plan-scorecard/civil-date.js";
 import { effortOf } from "../../../src/plan-scorecard/intensity.js";
-import type { PlanSession, PlanWeek, ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
+import type { PlanSession, PlanWeek } from "../../../src/plan-scorecard/plan.js";
+import { hardDaySpacing } from "../../../src/plan-scorecard/promises/hard-day-spacing.js";
 import type { Violation } from "../../../src/plan-scorecard/result.js";
 import { isAthletesOwn } from "../../../src/plan-scorecard/sessions.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
-
-export interface FailedPlan {
-  readonly plan: ScorecardPlan;
-  readonly athlete: AthleteCard;
-}
+import {
+  causeOfAnEasierWeek,
+  type EasierWeekCause,
+  type FailedPlan,
+} from "./easier-week-causes.js";
 
 export interface PromiseFinding {
   readonly id: string;
@@ -27,15 +21,14 @@ export interface PromiseFinding {
   readonly example: CreationBuildInput;
 }
 
-const PLANNER_HARD_RIDE_MINUTES = 90;
-
-function weekAt({ plan }: FailedPlan, number: number): PlanWeek | undefined {
+function weekAt({ plan }: FailedPlan, number: number | null): PlanWeek | undefined {
   return plan.weeks.find((week) => week.number === number);
 }
 
 const isHard = (session: PlanSession) => effortOf(session, PROVISIONAL_THRESHOLDS) === "hard";
-const isHardGroupRide = (session: PlanSession) => session.role === "group-ride" && isHard(session);
-const isTraining = (session: PlanSession) => session.role === "training";
+
+const isHardGroupRide = (session: PlanSession, { athlete }: FailedPlan) =>
+  session.role === "group-ride" && isHard(session) && isAthletesOwn(session, athlete);
 
 function sessionNamed({ week, session }: Violation["place"], failed: FailedPlan) {
   return weekAt(failed, week)?.sessions.find(({ id }) => id === session?.id);
@@ -59,31 +52,40 @@ function fixedRidesOpeningTheNextWeek(violation: Violation, failed: FailedPlan):
   const sunday = dateAfter(monday, DAYS_IN_A_WEEK - 1);
   const nextWeek = failed.plan.weeks.find(({ start }) => monday < start && start <= sunday);
   return (nextWeek?.sessions ?? []).filter(
-    (session) => isAthletesOwn(session) && session.date !== null && session.date <= sunday,
+    (session) =>
+      isAthletesOwn(session, failed.athlete) && session.date !== null && session.date <= sunday,
   ).length;
 }
 
-function hasALimitedDay(week: PlanWeek | undefined, athlete: AthleteCard): boolean {
-  return (
-    week !== undefined &&
-    datesOf(week).some(
-      (date) =>
-        blockedBy(athlete, date) !== null ||
-        minutesLimitOn(athlete, date) !== null ||
-        groupRidesOn(athlete, weekdayOf(date)).length > 0,
-    )
-  );
+function hardSessionsIn(week: PlanWeek | undefined, failed: FailedPlan) {
+  const hard = week?.sessions.filter(isHard) ?? [];
+  return {
+    groupRides: hard.filter((session) => isHardGroupRide(session, failed)).length,
+    tests: hard.filter(({ role }) => role === "fitness-test").length,
+  };
 }
 
-function hasACappedHardSlot(week: PlanWeek | undefined): boolean {
+const mostHardSessions = ({ athlete }: FailedPlan) =>
+  athlete.maxHardSessionsPerWeek ?? Number.POSITIVE_INFINITY;
+
+const causedBy =
+  (cause: EasierWeekCause) =>
+  ({ place }: Violation, failed: FailedPlan) =>
+    place.week !== null && causeOfAnEasierWeek(place.week, failed) === cause;
+
+function hasRoomWithoutDatedHardSessions({ place }: Violation, failed: FailedPlan): boolean {
+  const weeks = failed.plan.weeks.map((week) => ({
+    ...week,
+    sessions: week.sessions.filter((session) => session.date === null || !isHard(session)),
+  }));
+  const outcome = hardDaySpacing.run(
+    { ...failed.plan, weeks },
+    failed.athlete,
+    PROVISIONAL_THRESHOLDS,
+  );
   return (
-    week !== undefined &&
-    week.sessions.some(
-      (session) =>
-        isTraining(session) &&
-        session.minutes === PLANNER_HARD_RIDE_MINUTES &&
-        week.sessions.some((other) => other.minutes > session.minutes),
-    )
+    outcome.result !== "fail" ||
+    outcome.violations.every((violation) => violation.place.week !== place.week)
   );
 }
 
@@ -107,10 +109,8 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "The planner caps a hard ride at 90 minutes and leaves the rest of the week's hours unused. The easier week has no hard ride, so its rides fill all of its hours and it can end up longer.",
-    atMostPlans: 40,
-    explains: ({ place }, failed) =>
-      hasACappedHardSlot(weekAt(failed, place.week - 1)) &&
-      weekAt(failed, place.week)?.sessions.some(isHard) === false,
+    atMostPlans: 20,
+    explains: causedBy("hard-ride-cap"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
@@ -126,12 +126,9 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     id: "easier-week-of-one-ride-loses-the-long-ride-cap",
     checkId: "easier-weeks-lighter",
     reason:
-      "With one ride a week the planner gives a long ride half of the week's hours. In the easier week half is under 60 minutes, so it plans an endurance ride instead, which has no such limit.",
-    atMostPlans: 11,
-    explains: ({ place }, failed) =>
-      [place.week - 1, place.week].every(
-        (number) => weekAt(failed, number)?.sessions.filter(isTraining).length === 1,
-      ),
+      "When the planner has one ride a week to plan, it gives a long ride half of the hours that are left. In the easier week half is under 60 minutes, so it plans an endurance ride instead, which has no such limit.",
+    atMostPlans: 4,
+    explains: causedBy("long-ride-cap"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
@@ -149,8 +146,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     reason:
       "The 60-minute fitness test takes the place of a longer ride, so that week can be shorter than the easier week after it.",
     atMostPlans: 1,
-    explains: ({ place }, failed) =>
-      weekAt(failed, place.week - 1)?.sessions.some(({ role }) => role === "fitness-test") === true,
+    explains: causedBy("fitness-test"),
     example: input({
       goal: { kind: "focus", focus: "climbing", weeks: 18 },
       week: {
@@ -170,8 +166,8 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "The athlete's limits leave the week before without any ride. The planner still calls the next week easier, although it cannot be lighter than an empty week.",
-    atMostPlans: 60,
-    explains: ({ place }, failed) => weekAt(failed, place.week - 1)?.sessions.length === 0,
+    atMostPlans: 59,
+    explains: causedBy("empty-week-before"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
@@ -189,11 +185,8 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     checkId: "easier-weeks-lighter",
     reason:
       "The planner sizes each week from its share of the weekly hours and never compares two weeks. Days off, minute limits and group rides shorten the week before, and the easier week stays as long.",
-    atMostPlans: 134,
-    explains: ({ place }, failed) =>
-      [place.week - 1, place.week].some((number) =>
-        hasALimitedDay(weekAt(failed, number), failed.athlete),
-      ),
+    atMostPlans: 161,
+    explains: causedBy("athlete-limits"),
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
@@ -210,12 +203,14 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     id: "group-rides-on-neighbouring-days",
     checkId: "hard-day-spacing",
     reason:
-      "The athlete confirmed hard group rides on two days in a row. The planner keeps both and says nothing.",
+      "The athlete's own answers conflict: they confirmed hard group rides on two days in a row. The planner keeps both and says nothing.",
     atMostPlans: 3,
     explains: (violation, failed) => {
       const earlier = hardSessionBefore(violation, failed);
       const later = sessionNamed(violation.place, failed);
-      return [earlier, later].every((session) => session !== undefined && isHardGroupRide(session));
+      return [earlier, later].every(
+        (session) => session !== undefined && isHardGroupRide(session, failed),
+      );
     },
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
@@ -244,10 +239,10 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       const earlier = hardSessionBefore(violation, failed);
       const later = sessionNamed(violation.place, failed);
       if (earlier === undefined || later === undefined) return false;
-      const weekBefore = weekAt(failed, violation.place.week - 1);
+      const weekBefore = weekAt(failed, (violation.place.week ?? 0) - 1);
       return (
-        isHardGroupRide(later) &&
-        !isHardGroupRide(earlier) &&
+        isHardGroupRide(later, failed) &&
+        !isHardGroupRide(earlier, failed) &&
         weekBefore?.sessions.includes(earlier) === true
       );
     },
@@ -267,6 +262,33 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
         ],
       },
       overrides: { start: "1999-01-05" },
+    }),
+  },
+  {
+    id: "flexible-hard-ride-with-no-day-away-from-a-group-ride",
+    checkId: "hard-day-spacing",
+    reason:
+      "In a flexible week the planner counts hard rides but never looks at which days are open. When the athlete's hard group ride and blocked days leave only the days next to that ride, the week's own hard ride has no day.",
+    atMostPlans: 1,
+    explains: (violation, failed) =>
+      violation.place.session === undefined && hasRoomWithoutDatedHardSessions(violation, failed),
+    example: input({
+      goal: { kind: "focus", focus: "raise-ftp", weeks: 12 },
+      week: {
+        mode: "flexible",
+        weeklyHoursLimit: 3,
+        longestWorkoutHours: 2,
+        baseline: "regular",
+      },
+      limits: {
+        rules: [
+          { kind: "fixed-ride", day: 3, minutes: 75, effort: "hard" },
+          { kind: "weekday-unavailable", day: 5 },
+          { kind: "weekday-unavailable", day: 6 },
+          { kind: "weekday-unavailable", day: 7 },
+          { kind: "weekday-unavailable", day: 1 },
+        ],
+      },
     }),
   },
   {
@@ -301,11 +323,12 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     id: "more-hard-group-rides-than-the-athlete-allows",
     checkId: "hard-sessions-per-week",
     reason:
-      "The athlete confirmed more hard group rides than their own limit on hard sessions. The planner keeps them all and says nothing.",
+      "The athlete's own answers conflict: they confirmed more hard group rides than their own limit on hard sessions. The planner keeps them all, plus a fitness test when it is due, and says nothing.",
     atMostPlans: 7,
-    explains: ({ place }, failed) =>
-      (weekAt(failed, place.week)?.sessions.filter(isHardGroupRide).length ?? 0) >
-      (failed.athlete.maxHardSessionsPerWeek ?? Number.POSITIVE_INFINITY),
+    explains: ({ place, measured }, failed) => {
+      const { groupRides, tests } = hardSessionsIn(weekAt(failed, place.week), failed);
+      return groupRides > mostHardSessions(failed) && groupRides + tests === measured;
+    },
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
@@ -330,13 +353,9 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     reason:
       "The planner adds the fitness test to a week that already holds a hard group ride and does not count the test as a hard session.",
     atMostPlans: 1,
-    explains: ({ place }, failed) => {
-      const hard = weekAt(failed, place.week)?.sessions.filter(isHard) ?? [];
-      return (
-        hard.some(({ role }) => role === "fitness-test") &&
-        hard.some(isHardGroupRide) &&
-        hard.length - 1 <= (failed.athlete.maxHardSessionsPerWeek ?? Number.POSITIVE_INFINITY)
-      );
+    explains: ({ place, measured }, failed) => {
+      const { groupRides, tests } = hardSessionsIn(weekAt(failed, place.week), failed);
+      return tests === 1 && groupRides === mostHardSessions(failed) && groupRides + 1 === measured;
     },
     example: input({
       goal: { kind: "focus", focus: "general", weeks: 8 },

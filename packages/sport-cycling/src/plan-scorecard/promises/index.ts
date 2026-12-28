@@ -9,12 +9,15 @@ import { flexibleRidesFit } from "./flexible-rides-fit.js";
 import { groupRidesKept } from "./group-rides-kept.js";
 import { hardDaySpacing } from "./hard-day-spacing.js";
 import { hardSessionsPerWeek } from "./hard-sessions-per-week.js";
+import { holdsARide } from "./holds-a-ride.js";
 import { lengthAsAsked } from "./length-as-asked.js";
 import { longestRide } from "./longest-ride.js";
 import { minutesMatchSteps } from "./minutes-match-steps.js";
 import { nothingAfterEvent } from "./nothing-after-event.js";
+import { oneRideADay } from "./one-ride-a-day.js";
 import { ridesPerCalendarWeek } from "./rides-per-calendar-week.js";
 import { ridesPerWeek } from "./rides-per-week.js";
+import { startAsChosen } from "./start-as-chosen.js";
 import { usableDays } from "./usable-days.js";
 import { weeklyHours } from "./weekly-hours.js";
 import { weeksInOrder } from "./weeks-in-order.js";
@@ -23,7 +26,9 @@ export const PROMISE_CHECKS: readonly PlanCheck[] = [
   weeksInOrder,
   datesInsideWeek,
   minutesMatchSteps,
+  holdsARide,
   lengthAsAsked,
+  startAsChosen,
   weeklyHours,
   longestRide,
   dayMinutes,
@@ -33,6 +38,7 @@ export const PROMISE_CHECKS: readonly PlanCheck[] = [
   daysWithoutHard,
   hardDaySpacing,
   hardSessionsPerWeek,
+  oneRideADay,
   ridesPerWeek,
   ridesPerCalendarWeek,
   easierWeeksLighter,

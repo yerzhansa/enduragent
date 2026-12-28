@@ -3,10 +3,10 @@ import type { AthleteCard } from "../../src/plan-scorecard/athlete.js";
 import { violationText } from "../../src/plan-scorecard/outcome.js";
 import type { PlanSession, ScorecardPlan } from "../../src/plan-scorecard/plan.js";
 import { PROMISE_CHECKS } from "../../src/plan-scorecard/promises/index.js";
-import type { CheckResult } from "../../src/plan-scorecard/result.js";
 import { PLAN_CHECKS, scorePlan } from "../../src/plan-scorecard/scorecard.js";
 import { PROVISIONAL_THRESHOLDS } from "../../src/plan-scorecard/thresholds/index.js";
-import { knownBreaksOf } from "./plans/known-breaks.js";
+import { outcomeOf, textsOf, weeksIn } from "./check-outcome.js";
+import { KNOWN_BREAKS } from "./plans/known-breaks.js";
 import { PLAN_A } from "./plans/plan-a.js";
 import { PLAN_B } from "./plans/plan-b.js";
 import { PLAN_C } from "./plans/plan-c.js";
@@ -19,11 +19,13 @@ import {
   startedLater,
   weekChanged,
   withoutDates,
+  withoutRides,
 } from "./plans/sound-plan.js";
 import { TWELVE_WEEK_EXAMPLE } from "./plans/twelve-week-example.js";
 import {
   easyRide,
   eventRide,
+  PLAN_START,
   SATURDAY,
   SUNDAY,
   THURSDAY,
@@ -94,7 +96,20 @@ const CASES: Readonly<Record<string, PromiseCase>> = {
   },
   "length-as-asked": {
     broken: { ...SOUND_PLAN, weeks: SOUND_PLAN.weeks.slice(0, 3) },
-    says: 'Week 3: the plan ends in the wrong week; measured 3 weeks, expected exactly 4 weeks (the athlete\'s answer "a plan of 4 weeks").',
+    says: 'The whole plan: the plan does not have the length it should; measured 3 weeks, expected exactly 4 weeks (the athlete\'s answer "a plan of 4 weeks").',
+  },
+  "holds-a-ride": {
+    broken: withoutRides(SOUND_PLAN),
+    says: "The whole plan: the plan holds no ride; measured 0 sessions, expected at least 1 session (the app's promise in packages/sport-cycling/tests/creation-draft-builder.test.ts).",
+  },
+  "one-ride-a-day": {
+    broken: rideAdded(SOUND_PLAN, 2, SATURDAY),
+    says: "Week 2, Added ride on 1999-01-16: the day already holds a ride; measured 2 sessions, expected at most 1 session (the app's promise in packages/sport-cycling/tests/creation-draft-rules.test.ts).",
+  },
+  "start-as-chosen": {
+    broken: startedLater(SOUND_PLAN, 1),
+    athlete: { today: "1999-01-02", chosenStart: PLAN_START },
+    says: 'The whole plan: the plan starts on 1999-01-05, counted in days after 1999-01-04; measured 1 day, expected exactly 0 days (the athlete\'s answer "start on 1999-01-04").',
   },
   "weekly-hours": {
     broken: rideChanged(SOUND_PLAN, 3, SUNDAY, { minutes: 175 }),
@@ -169,19 +184,6 @@ const CASES: Readonly<Record<string, PromiseCase>> = {
     says: `Week 4, Added ride on ${EVENT_DATE}: the ride is not before the event, counted in days before it; measured 0 days, expected at least 1 day (the app's promise in packages/sport-cycling/tests/creation-draft-body.test.ts).`,
   },
 };
-
-function outcomeOf(
-  id: string,
-  plan: ScorecardPlan,
-  athlete: Partial<AthleteCard> = {},
-): CheckResult {
-  const check = PROMISE_CHECKS.find((candidate) => candidate.id === id);
-  if (check === undefined) throw new Error(`No promise check is called ${id}.`);
-  return check.run(plan, { ...SOUND_ATHLETE, ...athlete }, PROVISIONAL_THRESHOLDS);
-}
-
-const textsOf = (outcome: CheckResult) =>
-  outcome.result === "fail" ? outcome.violations.map(violationText) : [outcome.result];
 
 function brokenBy({ plan, athlete }: WrittenPlan) {
   return scorePlan(plan, athlete, PROVISIONAL_THRESHOLDS).flatMap(({ check, outcome }) =>
@@ -332,11 +334,22 @@ describe("the hand-written plans against the promises", () => {
     ["Plan C", PLAN_C],
     ["the 12-week example", TWELVE_WEEK_EXAMPLE],
   ] as const)("%s keeps every promise except its known breaks", (name, { plan, athlete }) => {
-    const broken = scorePlan(plan, athlete, PROVISIONAL_THRESHOLDS).flatMap(({ check, outcome }) =>
-      check.tier === "promise" && outcome.result === "fail"
-        ? [{ checkId: check.id, weeks: outcome.violations.map(({ place }) => place.week) }]
-        : [],
+    const broken = scorePlan(plan, athlete, PROVISIONAL_THRESHOLDS, KNOWN_BREAKS).flatMap(
+      ({ check, outcome, disputed }) =>
+        check.tier === "promise" && outcome.result === "fail"
+          ? [{ checkId: check.id, weeks: weeksIn(outcome), reason: disputed }]
+          : [],
     );
-    expect(broken).toEqual(knownBreaksOf(name).map(({ checkId, weeks }) => ({ checkId, weeks })));
+    const known = KNOWN_BREAKS.filter((each) => each.plan === name.replace("the ", ""));
+    expect(broken).toEqual(known.map(({ checkId, weeks, reason }) => ({ checkId, weeks, reason })));
+  });
+
+  it("marks a check as disputed only for the plan and the rule that are named", () => {
+    const disputedIn = (plan: ScorecardPlan) =>
+      scorePlan(plan, PLAN_A.athlete, PROVISIONAL_THRESHOLDS, KNOWN_BREAKS)
+        .filter(({ disputed }) => disputed !== null)
+        .map(({ check }) => check.id);
+    expect(disputedIn(PLAN_A.plan)).toEqual(["weekly-hours"]);
+    expect(disputedIn({ ...PLAN_A.plan, title: "Another plan" })).toEqual([]);
   });
 });
