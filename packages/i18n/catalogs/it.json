@@ -128,7 +128,11 @@
           "repsTwo": "Ripetute {{first}} e {{second}}",
           "whole": "Intera uscita"
         },
-        "title": "Programmato e svolto a confronto"
+        "title": "Programmato e svolto a confronto",
+        "missingPower": "mancano alcune letture di potenza",
+        "missingPowerLine": "* Alcuni secondi non hanno una lettura di potenza.",
+        "missingPowerInfoLabel": "Letture di potenza mancanti",
+        "missingPowerInfo": "I secondi senza lettura di potenza contano come 0 W, quindi questa media è più bassa di quanto hai pedalato."
       },
       "refreshFailed": "Impossibile aggiornare le uscite. Viene mostrato ciò che era stato letto prima.",
       "retry": "Riprova",
