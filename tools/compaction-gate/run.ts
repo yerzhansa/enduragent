@@ -71,7 +71,6 @@ function makeConfig(model: string, apiKey: string, dataDir: string): Config {
     dataSource: "platform",
     llm: { provider: "anthropic", model, apiKey },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

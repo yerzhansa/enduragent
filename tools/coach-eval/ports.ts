@@ -329,7 +329,6 @@ export function createEvalPorts(input: EvalPortsInput): EvalPorts {
     dataSource: input.data.kind === "store" || input.data.kind === "reads-failing" ? "store" : "platform",
     llm: { provider: "openrouter", model: input.model, apiKey: input.apiKey },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

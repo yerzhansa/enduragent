@@ -15,7 +15,6 @@ const ENVIRONMENT_KEYS = [
   "LLM_PROVIDER",
   "LLM_MODEL",
   "INTERVALS_API_KEY",
-  "TELEGRAM_BOT_TOKEN",
 ];
 const heading = (section: string): string => section.split("\n", 1)[0] ?? "";
 const MESSAGE = "Plan an easy ride for Thursday.";

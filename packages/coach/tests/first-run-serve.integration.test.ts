@@ -98,7 +98,10 @@ async function expectPreservedFile(
 }
 
 describe.skipIf(!hasSockets)("first-run serve process", () => {
-  it("publishes /healthz from a blank OpenAI Codex config without clobbering existing files", async () => {
+  const servesFrom = async (old: {
+    readonly oldConfig?: boolean;
+    readonly oldToken?: string;
+  }): Promise<void> => {
     const scratchRoot = process.platform === "darwin" ? "/private/tmp" : await realpath(tmpdir());
     const scratch = await mkdtemp(join(scratchRoot, "ea-serve-"));
     roots.push(scratch);
@@ -120,6 +123,7 @@ describe.skipIf(!hasSockets)("first-run serve process", () => {
         "  auth_profile: synthetic-absent",
         "session:",
         "  timezone: UTC",
+        ...(old.oldConfig === true ? ["telegram:", "  bot_token:", "    source: exec"] : []),
         "",
       ].join("\n"),
     );
@@ -155,7 +159,7 @@ describe.skipIf(!hasSockets)("first-run serve process", () => {
         ZAI_API_KEY: undefined,
         OPENROUTER_API_KEY: undefined,
         INTERVALS_API_KEY: undefined,
-        TELEGRAM_BOT_TOKEN: undefined,
+        TELEGRAM_BOT_TOKEN: old.oldToken,
         FORCE_COLOR: undefined,
         CLICOLOR_FORCE: undefined,
       },
@@ -219,5 +223,11 @@ describe.skipIf(!hasSockets)("first-run serve process", () => {
     await expect(readFile(join(configDir, LOCKFILE_NAME), "utf8")).rejects.toMatchObject({
       code: "ENOENT",
     });
-  }, 25_000);
+  };
+
+  it.each([
+    { from: "a blank OpenAI Codex config" },
+    { from: "an old config with an incomplete Telegram token", oldConfig: true },
+    { from: "an old environment with a Telegram token", oldToken: "123456:made-up" },
+  ])("publishes /healthz from $from without clobbering existing files", servesFrom, 25_000);
 });

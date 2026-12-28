@@ -86,7 +86,6 @@ const runtimeEnvironmentKeys = [
   "CONTEXT_WINDOW_TOKENS",
   "INTERVALS_API_KEY",
   "INTERVALS_ATHLETE_ID",
-  "TELEGRAM_BOT_TOKEN",
   "HISTORY_TOKEN_BUDGET_RATIO",
   "SESSION_IDLE_MINUTES",
   "SESSION_DAILY_RESET_HOUR",
@@ -185,7 +184,6 @@ function config(
     dataSource: "store",
     llm: { provider: "anthropic", model: "synthetic", apiKey: "" },
     intervals,
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,
@@ -4422,6 +4420,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         data_source: "store",
         data_dir: home.root,
         retained_top_level: { future: true },
+        telegram: { bot_token: { source: "env", var: "OLD_BOT_TOKEN" } },
         session: {
           historyTokenBudgetRatio: 0.3,
           idleMinutes: 0,
@@ -4468,6 +4467,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       data_source: "store",
       data_dir: home.root,
       retained_top_level: { future: true },
+      telegram: { bot_token: { source: "env", var: "OLD_BOT_TOKEN" } },
       session: {
         historyTokenBudgetRatio: 0.3,
         idleMinutes: 12,

@@ -248,7 +248,6 @@ function copyConfig(config: Config): Config {
     ...config,
     llm: { ...config.llm },
     intervals: { ...config.intervals },
-    telegram: { ...config.telegram },
     session: { ...config.session },
   };
 }

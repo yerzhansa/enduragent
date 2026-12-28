@@ -91,7 +91,6 @@ function anthropicConfig(dataDir: string): Config & EngineConfig {
     dataSource: "platform",
     llm: { provider: "anthropic", model: "claude-test", apiKey: "sk-test" },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,
@@ -115,7 +114,6 @@ function codexConfig(dataDir: string): Config & EngineConfig {
     dataSource: "platform",
     llm: { provider: "openai-codex", model: "gpt-5.4", apiKey: "", authProfile: "openai-codex" },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

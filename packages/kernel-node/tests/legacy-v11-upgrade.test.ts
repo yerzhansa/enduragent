@@ -53,7 +53,6 @@ describe("legacy v11 store upgrade and startup", () => {
       dataSource: "store",
       llm: { provider: "anthropic", model: "synthetic", apiKey: "" },
       intervals: { apiKey: "", athleteId: "synthetic" },
-      telegram: { botToken: "" },
       session: {
         historyTokenBudgetRatio: 0.3,
         idleMinutes: 0,

@@ -22,7 +22,6 @@ function config(dataSource: Config["dataSource"], apiKey: string): Config {
   roots.push(dataDir);
   return {
     dataSource,
-    telegram: { botToken: "" },
     dataDir,
     llm: { provider: "anthropic", model: "synthetic-model", apiKey: "sk-synthetic" },
     intervals: { apiKey, athleteId: "0" },
