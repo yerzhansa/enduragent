@@ -22,6 +22,8 @@ const isHeld = ({ minutes }: DayRoom) => minutes > 0;
 const isTraining = ({ holds }: DayRoom) => holds === "training";
 const isGroupRide = ({ holds }: DayRoom) => holds === "group-ride";
 const ownRidesIn = (week: readonly DayRoom[]) => week.filter((day) => !isTraining(day));
+const timeBesideGroupRides = (week: readonly DayRoom[], { weeklyMinutesLimit }: AthleteCard) =>
+  weeklyMinutesLimit - minutesOf(week.filter(isGroupRide));
 
 export function minutesAllowedOn(card: AthleteCard, date: string): number {
   if (blockedBy(card, date) !== null) return 0;
@@ -85,7 +87,7 @@ export function longestPossibleRide(athlete: AthletePlan, thresholds: Thresholds
   const { weeklyMinutesLimit } = athlete.card;
   const upTo = (thresholds.relations.longRideUpTo.value * weeklyMinutesLimit) / 100;
   const longest = weeksWithRoom(athlete).map((week) => {
-    const timeLeft = weeklyMinutesLimit - minutesOf(ownRidesIn(week));
+    const timeLeft = timeBesideGroupRides(week, athlete.card);
     const [best] = daysForTraining(week, thresholds);
     return Math.max(
       ...week.filter(isGroupRide).map(({ minutes }) => Math.min(minutes, weeklyMinutesLimit)),
@@ -97,16 +99,14 @@ export function longestPossibleRide(athlete: AthletePlan, thresholds: Thresholds
 
 function hardSessionsLeft(
   week: readonly DayRoom[],
-  { weeklyMinutesLimit, maxHardSessionsPerWeek }: AthleteCard,
+  card: AthleteCard,
   hardGroupRides: number,
   { intensity, promises }: Thresholds,
 ): number {
-  const ownRides = ownRidesIn(week);
-  const timeLeft = weeklyMinutesLimit - minutesOf(ownRides);
   return Math.min(
-    (maxHardSessionsPerWeek ?? Number.POSITIVE_INFINITY) - hardGroupRides,
-    promises.mostRidesPerWeek.value - ownRides.length,
-    Math.floor(timeLeft / intensity.hardSessionMinutes.value),
+    (card.maxHardSessionsPerWeek ?? Number.POSITIVE_INFINITY) - hardGroupRides,
+    promises.mostRidesPerWeek.value - ownRidesIn(week).length,
+    Math.floor(timeBesideGroupRides(week, card) / intensity.hardSessionMinutes.value),
   );
 }
 

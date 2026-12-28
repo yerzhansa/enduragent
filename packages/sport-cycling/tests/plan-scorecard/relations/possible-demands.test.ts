@@ -64,6 +64,12 @@ const easyThursday = groupRide(THURSDAY, 60, "easy");
 const hardTuesday = groupRide(TUESDAY, 60, "hard");
 const toThursday = [[groupRide(TUESDAY, 60, "easy")], [groupRide(THURSDAY, 60, "easy")]] as const;
 const eventOn = (date: string) => ({ goal: { kind: "event", date } }) as const;
+const lastWeekOnly = (closedUntil: (to: string) => AthleteRule) => ({
+  ...eventOn(LAST_DAY),
+  weeklyMinutesLimit: 180,
+  longestRideMinutes: 180,
+  rules: [closedUntil("1999-01-24")],
+});
 const oneMoreHard = [{ maxHardSessionsPerWeek: 1 }, { maxHardSessionsPerWeek: 2 }] as const;
 const minutesTwice = (key: "weeklyMinutesLimit" | "longestRideMinutes") => (minutes: number) =>
   [{ [key]: minutes }, { [key]: 2 * minutes }] as const;
@@ -215,6 +221,12 @@ const CASES: readonly (readonly [string, PairRule, Answers, Answers])[] = [
     both({ rideDays: flexible, rules: ([1, 2, 4] as const).map(shortGroupRide) }, ...oneMoreHard),
   ],
   [
+    "a second hard session: only the week of the event may be hard, and its event may be short",
+    moreHardSessionsAreUsed,
+    both({ ...lastWeekOnly(noHardUntil), rideDays: chosen(TUESDAY) }, ...oneMoreHard),
+    both({ ...lastWeekOnly(noHardUntil), rideDays: chosen(TUESDAY, THURSDAY) }, ...oneMoreHard),
+  ],
+  [
     "a fitness test: no day can hold it",
     fitnessTestIsPlanned,
     both({ longestRideMinutes: 59 }, ...testFirst),
@@ -312,6 +324,12 @@ const CASES: readonly (readonly [string, PairRule, Answers, Answers])[] = [
     longerLongestRideIsUsed,
     both({ rules: [groupRide(TUESDAY, 60, "easy")], weeklyMinutesLimit: 122 }, ...longestFrom(60)),
     both({ rules: [groupRide(TUESDAY, 60, "easy")], weeklyMinutesLimit: 126 }, ...longestFrom(60)),
+  ],
+  [
+    "a longer long ride: only the week of the event is open, and its event may be short",
+    longerLongestRideIsUsed,
+    both({ ...lastWeekOnly(blockedUntil), weeklyMinutesLimit: 124 }, ...longestFrom(60)),
+    both({ ...lastWeekOnly(blockedUntil), weeklyMinutesLimit: 160 }, ...longestFrom(60)),
   ],
   [
     "a longer long ride: two group rides leave no time for it",

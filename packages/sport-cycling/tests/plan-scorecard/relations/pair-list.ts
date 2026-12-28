@@ -40,7 +40,7 @@ export const MEASURED_PAIRS: ListFile = {
   headings: [
     "Results of the pair rules that only measure, for 120 random athletes. A line here blocks no release of the planner.",
     "No plan can pass 11 of the failures, all of random 54, whose group ride takes all weekly hours: 8 of training-changes, and 1 each of climbing-has-longer-efforts, flexible-rides-have-no-day and group-ride-follows-its-day. Random 29, 37, 59, 63 and 67 can pass climbing-has-longer-efforts only with a hard effort under 8 minutes.",
-    "Counted by a search, for each failure of a rule that asks for a change, for a plan that passes and breaks no promise that today's plan keeps. The same search on 12,000 other athletes, for the rules about more hours, a longer longest ride, more ride days and more hard sessions, found no plan for 2 failures, both of more-hard-sessions-are-used: the plan before the change already had more hard sessions than the promises allow.",
+    "Counted by a search, for each failure of a rule that asks for a change, for a plan that passes and breaks no promise that today's plan keeps. The same search on 12,000 other athletes, for the rules about more hours, a longer longest ride, more ride days and more hard sessions, found no plan for 2 failures, both of more-hard-sessions-are-used: the plan before the change already had more hard sessions than the promises allow. 7 more failures of that rule pass only with a shorter event ride than today's, which no promise forbids.",
     "Input and edit | rule | week and usual riding after the edit | results | random athletes that fail",
   ],
   inputColumn: 0,

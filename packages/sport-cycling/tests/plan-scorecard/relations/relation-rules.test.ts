@@ -410,6 +410,10 @@ describe("the rules that ask for a reaction", () => {
     expect(rule.because).toContain(share);
   });
 
+  it("say that a long ride of more than half of the weekly hours is not asked for", () => {
+    expect(longerLongestRideIsUsed.because).toContain("at most half of the weekly hours");
+  });
+
   it("say that one hard minute can be a longer effort", () => {
     const noHardRides = [1, 2, 3].reduce(
       (plan, week) =>
