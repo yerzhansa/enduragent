@@ -117,12 +117,14 @@ function input(
 }
 
 export const WHAT_STILL_HIDES = [
-  "A random run cannot tell a new fault from a known finding when a known cause also fits the week, or a wrong refusal of a plan from a right one. It sees such a fault only above a limit. On average it misses the fault until this many plans newly fail or go missing:",
+  "A random run cannot tell a new fault from a known finding when a known cause also fits the week, or a wrong refusal of a plan from a right one. It then only counts the plans with each finding and the lost plans. On average it stays green until a count is this much higher than today:",
   "  2,000 athletes: 3.0 in 100 for one finding, 5.2 over the two largest, 10.5 at most, over all 14; 0.7 for lost plans",
   "  8,000 athletes: 1.5 in 100 for one finding, 2.6 over the two largest, 4.9 at most, over all 14; 0.3 for lost plans",
-  "Chance moves this. In 1 run of 100, one finding hides up to 4.7 in 100 at 2,000 athletes and 2.3 at 8,000, and lost plans up to 1.3 and 0.5.",
-  "In a run of any size, the 12 in 100 plans that already have a finding can get worse by the same finding without being counted. A promise that becomes undecided never turns such a run red; the merge tests limit that for seven checks.",
-  "The merge list has no limit, but one of its own athletes must meet the fault. It misses a fault in 1 of 1,000 athletes about 1 time in 7, and in 1 of 430 about 1 time in 100.",
+  "These are net increases, new minus gone, worked out from the limits. They do not say how many plans newly fail. One finding means the largest one; the others have less room. For two or all 14, the increases are added up. More athletes show smaller faults.",
+  "A fault that also removes known failures can break more plans than this and stay hidden, and no number here limits it. Two planted examples: easier weeks one week late gave 2.7 in 100 plans a finding they did not have. With a second fault added, up to 3.4 in 100 plans failed that had kept every promise before. Every run of 8,000 athletes with these faults stayed green.",
+  "Chance moves this. About 1 run in 100 stays green although the largest finding is up by 4.7 in 100 plans at 2,000 athletes or 2.3 at 8,000, or lost plans by 1.3 or 0.5.",
+  "About 12 in 100 plans have a finding today. When the same finding gets worse in such a plan, a random run of any size does not count it. A promise that becomes undecided never turns a random run red; the merge tests limit that for seven checks.",
+  "The merge list has no limit, but the fault must show in one of its own athletes. It misses a fault that shows in 1 of 1,000 athletes about 1 time in 7, and in 1 of 430 about 1 time in 100.",
 ].join("\n");
 
 export const PROMISE_FINDINGS: readonly PromiseFinding[] = [

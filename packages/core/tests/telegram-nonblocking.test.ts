@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
 import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
 
 const grammyFake = vi.hoisted(() => ({
@@ -97,9 +96,9 @@ async function buildBot(opts?: { reference?: StubReference }): Promise<BuildBotR
 
   vi.resetModules();
 
-  const [{ createTelegramBot, CHAT_COALESCE_MS }, { createNpmTelegramHost }] = await Promise.all([
+  const [{ createTelegramBot, CHAT_COALESCE_MS }, { createTestTelegramHost }] = await Promise.all([
     import("../src/channels/telegram.js"),
-    import("../src/channels/npm-telegram-host.js"),
+    import("./helpers/telegram-test-host.js"),
   ]);
   saveAllowedSenders(dataDir, () => ({
     ...defaultPairingState(),
@@ -107,10 +106,8 @@ async function buildBot(opts?: { reference?: StubReference }): Promise<BuildBotR
     allowFrom: ["777"],
     primaryOperator: "777",
   }));
-  const host = createNpmTelegramHost({
-    shutdown: vi.fn(async () => undefined),
+  const host = createTestTelegramHost({
     language: createNpmCoachLanguage(dataDir),
-    binary: cyclingBinary,
     confirmations: {
       peek: vi.fn(),
       confirm: vi.fn(),
@@ -224,7 +221,7 @@ describe("non-blocking dispatch", () => {
     const versionCtx = makeCtx({ chat: { id: 200 } });
     await getCommand(bot, "version")(versionCtx);
 
-    expect(someReply(versionCtx, "Cycling Coach")).toBe(true);
+    expect(someReply(versionCtx, "Test Coach")).toBe(true);
 
     g.release();
     await drainPending();
@@ -347,7 +344,7 @@ describe("non-blocking dispatch", () => {
     await handling;
     await drainPending();
     expect(events).toEqual(["sync-started", "handler-returned", "sync-finished"]);
-    expect(someReply(ctx, "Sync ✅")).toBe(true);
+    expect(someReply(ctx, "Sync finished.")).toBe(true);
   });
 });
 

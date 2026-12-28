@@ -35,7 +35,6 @@ describe("coach package handoff", () => {
       benchmark: "node dist/backfill-command.js --synthetic --conclusions-only",
       "capture-reference": "node dist/capture-command.js",
       "capture-once": "node dist/reference-capture-command.js",
-      "dogfood:store": "node dist/local-bot.js",
       "season-review": "node dist/season-review-command.js",
     });
     const entries = [

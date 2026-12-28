@@ -52,33 +52,23 @@ function pinLines(run: string): string[] {
     .filter((line) => line.includes("models:release-pin"));
 }
 
-const release = workflow("release.yml");
-const image = workflow("publish-image.yml");
 const desktop = workflow("desktop-release.yml");
 const windows = workflow("desktop-windows-release.yml");
 const versionPr = workflow("version-pr.yml");
 const pinWorkflows = [
-  ["release.yml", release],
-  ["publish-image.yml", image],
   ["desktop-release.yml", desktop],
   ["desktop-windows-release.yml", windows],
 ] as const;
 const CONTRACT_BUILD = "pnpm --filter @enduragent/coach-contract build";
 
 describe("model catalog release pin workflow wiring", () => {
-  it("gives prepare jobs contents write and actions read", () => {
-    const prepare = [
-      job(release, "prepare-catalog"),
-      job(image, "prepare-catalog"),
-      job(desktop, "prepare-catalog"),
-    ];
-    for (const source of prepare) {
-      expect(source.permissions).toEqual({ contents: "write", actions: "read" });
-      expect(script(source)).toContain("models:release-pin prepare");
-      expect(script(source)).toContain(
-        'gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at',
-      );
-    }
+  it("gives the prepare job contents write and actions read", () => {
+    const prepare = job(desktop, "prepare-catalog");
+    expect(prepare.permissions).toEqual({ contents: "write", actions: "read" });
+    expect(script(prepare)).toContain("models:release-pin prepare");
+    expect(script(prepare)).toContain(
+      'gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at',
+    );
     expect(script(job(windows, "resolve-release"))).not.toContain("models:release-pin prepare");
     expect(script(job(windows, "build-windows-store"))).not.toContain("models:release-pin prepare");
     expect(script(job(windows, "publish-store-artifact"))).not.toContain(
@@ -101,9 +91,6 @@ describe("model catalog release pin workflow wiring", () => {
       }
     }
     for (const source of [
-      job(image, "prepare-catalog"),
-      job(image, "image"),
-      job(release, "prepare-catalog"),
       job(desktop, "prepare-catalog"),
       job(desktop, "verify-macos-envelope"),
       job(windows, "resolve-release"),
@@ -131,10 +118,8 @@ describe("model catalog release pin workflow wiring", () => {
     expect(manifest.exports?.["./model-catalog"]?.import).toBe("./dist/model-catalog.js");
   });
 
-  it("keeps pack, image, and sign jobs from gaining contents write", () => {
+  it("keeps pack and sign jobs from gaining contents write", () => {
     const readers = [
-      job(release, "smoke"),
-      job(image, "image"),
       job(desktop, "sign-macos"),
       job(desktop, "verify-macos-envelope"),
       job(windows, "resolve-release"),
@@ -195,25 +180,6 @@ describe("model catalog release pin workflow wiring", () => {
     expect(publishRun).not.toMatch(/7z|7-Zip|powershell\.exe/i);
   });
 
-  it("splits image prepare from push and still publishes both GHCR names", () => {
-    expect(job(image, "prepare-catalog")).toBeDefined();
-    expect(dependencies(job(image, "image"))).toEqual(["prepare-catalog"]);
-    expect(job(image, "image").permissions).toEqual({ contents: "read", packages: "write" });
-    const push = script(job(image, "image"));
-    expect(push).toContain("${IMAGE_NAME}:main-${short_sha}");
-    expect(push).toContain("${ALIAS_IMAGE_NAME}:main-${short_sha}");
-    expect(push).toContain("models:release-pin materialize");
-    expect(push.indexOf(CONTRACT_BUILD)).toBeLessThan(
-      push.indexOf("models:release-pin materialize"),
-    );
-    expect(push.indexOf("models:release-pin materialize")).toBeLessThan(
-      push.indexOf("models:release-pin extract --kind oci-image"),
-    );
-    expect(push).toContain('--image "$image"');
-    expect(push).toContain("linux/amd64");
-    expect(push).toContain("linux/arm64");
-  });
-
   it("seals and verifies the desktop envelope with the prepared catalog binding", () => {
     const sign = script(job(desktop, "sign-macos"));
     const verify = script(job(desktop, "verify-macos-envelope"));
@@ -231,10 +197,10 @@ describe("model catalog release pin workflow wiring", () => {
     );
   });
 
-  it("keeps version-pr coordinators install-free", () => {
-    for (const name of ["package-coordinator", "desktop-coordinator"]) {
-      expect(script(job(versionPr, name))).not.toMatch(/(?:pnpm|npm)\s+(?:install|ci|exec)/);
-    }
+  it("keeps the version-pr coordinator install-free", () => {
+    expect(script(job(versionPr, "desktop-coordinator"))).not.toMatch(
+      /(?:pnpm|npm)\s+(?:install|ci|exec)/,
+    );
   });
 
   it("does not interpolate expressions inside run scripts", () => {
