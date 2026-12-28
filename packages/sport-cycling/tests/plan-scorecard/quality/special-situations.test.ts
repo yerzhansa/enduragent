@@ -78,6 +78,8 @@ const withoutSteps: WrittenRide = {
   statedEffort: "hard",
 };
 
+const WITHOUT_WEEKS_TEN_AND_ELEVEN = inWeeks([10, 11], (week) => ({ ...week, sessions: [] }));
+
 const SITUATIONS: readonly Situation[] = [
   {
     when: "the first week lies in the 7 days before an event in week 2",
@@ -137,6 +139,13 @@ const SITUATIONS: readonly Situation[] = [
     good: planned(WEEK_TEN_SHORT.shorter, { rules: WEEK_TEN_SHORT.rules }),
     faulty: planned(longerWeeks([9], 0.6, WEEK_TEN_SHORT.shorter), { rules: WEEK_TEN_SHORT.rules }),
     failsIn: "fail 8",
+  },
+  {
+    when: "days off take the two whole weeks before race week",
+    checkId: "taper-length",
+    good: planned(WITHOUT_WEEKS_TEN_AND_ELEVEN, { rules: [daysOff("1999-03-08", "1999-03-21")] }),
+    faulty: planned(WITHOUT_WEEKS_TEN_AND_ELEVEN),
+    failsIn: "fail 10",
   },
   {
     when: "a limit leaves too little room for a long ride 14 to 21 days before the event",
