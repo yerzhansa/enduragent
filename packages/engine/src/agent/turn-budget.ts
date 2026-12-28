@@ -1,3 +1,6 @@
+import { stepCountIs, type StopCondition, type ToolSet } from "ai";
+
+export const DEFAULT_TOOL_CALL_LIMIT = 10;
 export const MAX_TURN_GENERATE_CALLS = 40;
 export const MAX_TURN_GENERATE_ATTEMPTS = 4;
 export const TURN_WALL_CLOCK_MS = 10 * 60_000;
@@ -13,7 +16,21 @@ export class TurnBudgetExceededError extends Error {
   }
 }
 
+export type ToolCallLimit = "none";
+
+export interface ToolLoopBound {
+  readonly stopWhen: StopCondition<ToolSet>[];
+  readonly maxSteps: number;
+}
+
+export function toolLoopBound(limit: ToolCallLimit | undefined): ToolLoopBound {
+  return limit === "none"
+    ? { stopWhen: [], maxSteps: Number.POSITIVE_INFINITY }
+    : { stopWhen: [stepCountIs(DEFAULT_TOOL_CALL_LIMIT)], maxSteps: DEFAULT_TOOL_CALL_LIMIT };
+}
+
 export interface TurnBudget {
+  readonly toolLoop: ToolLoopBound;
   chargeGenerateCall(): void;
   chargeAttempt(): void;
   attempts(): number;
@@ -21,11 +38,12 @@ export interface TurnBudget {
   remainingMs(): number;
 }
 
-export function createTurnBudget(now: () => number): TurnBudget {
+export function createTurnBudget(now: () => number, toolCallLimit?: ToolCallLimit): TurnBudget {
   const turnStart = now();
   let generateCalls = 0;
   let attempts = 0;
   return {
+    toolLoop: toolLoopBound(toolCallLimit),
     chargeGenerateCall() {
       generateCalls++;
       if (generateCalls > MAX_TURN_GENERATE_CALLS) {

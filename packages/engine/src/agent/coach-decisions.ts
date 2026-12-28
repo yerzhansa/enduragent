@@ -1,4 +1,3 @@
-import { stepCountIs } from "ai";
 import type { ModelMessage } from "ai";
 import type {
   AnswerCoachDecisionRpcParams,
@@ -37,6 +36,7 @@ import {
 import { withSessionLock } from "./session-lock.js";
 import { staticRuleBlocks } from "./system-prompt.js";
 import { withToolResultsAdjacent } from "./tool-result-order.js";
+import { toolLoopBound } from "./turn-budget.js";
 import { createTurnContext } from "./turn-context.js";
 import { traceTurn } from "./turn-trace.js";
 
@@ -330,8 +330,7 @@ export class CoachDecisions {
             system,
             messages,
             tools: continuationTools,
-            stopWhen: stepCountIs(10),
-            maxSteps: 10,
+            ...toolLoopBound(this.agent.ports.toolCallLimit),
             caller: "chat",
             turnId,
             context,
