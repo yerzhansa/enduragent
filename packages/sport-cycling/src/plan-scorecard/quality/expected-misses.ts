@@ -372,11 +372,4 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     reason:
       "Each change of the kind of work starts a new phase, and two neighbouring phases that differ are enough.",
   },
-  {
-    fault: "mixed-progress",
-    strength: "two kinds in turn, and neither grows",
-    checkId: "load-ramp",
-    reason:
-      "The load of week 2 rises by 28 percent in the same minutes. In the first 4 weeks the athlete's recent minutes count as one of the weeks before, and this card holds no recent load.",
-  },
 ];
