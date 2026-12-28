@@ -2,8 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import { inWeeks, planned } from "../faults/fault.js";
 import { FAULTS } from "../faults/index.js";
-import { easyRide, SATURDAY, SUNDAY, TUESDAY } from "../plans/written-plan.js";
-import { daysOff, intervals, NO_LOAD, resultOf, riders, runCheck, upTo } from "./run-check.js";
+import { easyRide, SATURDAY, SUNDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
+import {
+  daysOff,
+  groupRide,
+  groupRideRule,
+  intervals,
+  NO_LOAD,
+  resultOf,
+  riders,
+  runCheck,
+  upTo,
+} from "./run-check.js";
 
 const MONDAY_TO_FRIDAY_OFF = daysOff("1999-01-04", "1999-01-08");
 const TUESDAY_TO_SATURDAY_OFF = daysOff("1999-01-05", "1999-01-09");
@@ -25,10 +35,12 @@ describe("a second week after days off in the first week", () => {
 
   it("is no jump when the athlete rode as much in recent weeks", () => {
     expect(ramp(cut, { rules, recentWeeklyMinutes: 360 })).toBe("pass");
+  });
+
+  it("asks for the recent load when the days off took the hard rides of the first week", () => {
     const withoutTwoRides = inWeeks([1], (each) => ({ ...each, sessions: each.sessions.slice(2) }));
-    expect(resultOf("load-ramp", planned(withoutTwoRides, { rules: [MONDAY_TO_FRIDAY_OFF] }))).toBe(
-      "pass",
-    );
+    const cutPlan = planned(withoutTwoRides, { rules: [MONDAY_TO_FRIDAY_OFF] });
+    expect(resultOf("load-ramp", cutPlan)).toBe(RECENT_RIDING);
   });
 
   it("is a jump when it is far above recent weeks too", () => {
@@ -44,6 +56,59 @@ describe("a second week after days off in the first week", () => {
   it("is judged by the minutes of recent weeks when the card holds no load", () => {
     expect(ramp([oneRide(120), week(291)], { rules, recentWeeklyMinutes: 300 })).toBe("pass");
     expect(ramp([oneRide(120), week(399)], { rules, recentWeeklyMinutes: 300 })).toBe("fail 2");
+  });
+
+  describe("with the minutes of recent weeks", () => {
+    const usual = { rules, recentWeeklyMinutes: 300 };
+    const rides = (key: WrittenRide) => {
+      const rest = (290 - key.minutes) / 2;
+      return [key, easyRide(SATURDAY, rest), easyRide(SUNDAY, rest)];
+    };
+    const withoutSteps = (ride: WrittenRide) => ({ ...ride, steps: null });
+
+    it("is no jump when its rides are as hard as those of the first week", () => {
+      expect(ramp([oneRide(120), week(290)], usual)).toBe("pass");
+      expect(ramp([oneRide(120), rides(intervals(2, 8, 88))], usual)).toBe("pass");
+    });
+
+    it("asks for the recent load when its rides are much harder", () => {
+      const harder = rides(intervals(5, 12, 105));
+      expect(ramp([oneRide(120), harder], usual)).toBe(RECENT_RIDING);
+      expect(ramp([oneRide(120), harder], { ...usual, recentWeeklyLoad: 260 })).toBe("pass");
+    });
+
+    it("is still a jump when the rides are harder and the minutes above the limit", () => {
+      const harder = rides(intervals(5, 12, 105));
+      expect(ramp([oneRide(120), harder], { rules, recentWeeklyMinutes: 240 })).toBe("fail 2");
+    });
+
+    it("does not pass when a ride without steps can make the rides much harder", () => {
+      const key = intervals(2, 4, 88);
+      const cutByTheDaysOff = [easyRide(SATURDAY, 250 - key.minutes), easyRide(SUNDAY, 40)];
+      expect(ramp([oneRide(120), [key, ...cutByTheDaysOff]], usual)).toBe("pass");
+      expect(ramp([oneRide(120), [withoutSteps(key), ...cutByTheDaysOff]], usual)).toBe(
+        RECENT_RIDING,
+      );
+    });
+
+    it("does not pass when it cannot tell how hard the own group ride of both weeks is", () => {
+      const athlete = { ...usual, rules: [...rules, groupRideRule(SUNDAY, 120)] };
+      const withClub = (club: WrittenRide) => {
+        const second = [intervals(2, 4, 88), easyRide(SATURDAY, 130), club];
+        return ramp([[club], second], athlete);
+      };
+      expect(withClub(groupRide(SUNDAY, 120))).toBe("pass");
+      expect(withClub(withoutSteps(groupRide(SUNDAY, 120)))).toBe(RECENT_RIDING);
+    });
+
+    it("is compared with the heaviest week before it, not with the hardest", () => {
+      const twoWeeksCut = [TUESDAY_TO_SATURDAY_OFF, daysOff("1999-01-12", "1999-01-16")];
+      const hardest = [intervals(2, 12, 105, SUNDAY)];
+      const third = rides(intervals(5, 10, 95));
+      const athlete = { ...usual, rules: twoWeeksCut };
+      expect(ramp([hardest, oneRide(115), third], athlete)).toBe(RECENT_RIDING);
+      expect(ramp([hardest, oneRide(95), third], athlete)).toBe("pass");
+    });
   });
 
   it("asks for the steps when they decide whether the days off explain it", () => {
