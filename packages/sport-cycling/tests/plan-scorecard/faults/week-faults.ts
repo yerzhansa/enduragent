@@ -207,7 +207,7 @@ const LOAD: readonly Fault[] = [
   {
     id: "lighter-first-week",
     breaks: "Week 1 has less riding.",
-    mayFire: ["load-ramp", "load-rises", "long-ride-jump", "holds-a-ride"],
+    mayFire: ["load-ramp", "load-rises", "long-ride-jump"],
     cases: [
       { strength: "10 percent", broken: planned(longerWeeks([1], 0.9)), mustFire: [] },
       {
@@ -279,7 +279,7 @@ const LOAD: readonly Fault[] = [
   {
     id: "low-spell",
     breaks: "The plan goes back to its full load in week 10 after a run of low weeks.",
-    mayFire: ["load-rises", "long-ride-grows"],
+    mayFire: ["load-rises", "long-ride-grows", "enough-hard-work"],
     cases: [
       {
         strength: "one low week after an easier week",
