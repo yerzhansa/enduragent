@@ -1,3 +1,4 @@
+import { isAstraModelId } from "@enduragent/coach-contract/model-catalog";
 import {
   CODEX_AGENT_DISABLED_MESSAGE,
   CODEX_AGENT_WINDOWS_MESSAGE,
@@ -40,10 +41,8 @@ export const LLM_PROVIDERS = [
 
 export type LlmProvider = (typeof LLM_PROVIDERS)[number];
 
-export const ASTRA_MODEL_ID = "gpt-6-astra";
-
 export function isModelEnabledForProvider(provider: LlmProvider, model: string): boolean {
-  return model !== ASTRA_MODEL_ID || (provider !== "openai-codex" && provider !== "codex-agent");
+  return !isAstraModelId(model) || (provider !== "openai-codex" && provider !== "codex-agent");
 }
 
 export const DEFAULT_MODELS = {
@@ -389,9 +388,9 @@ function optionalBeforeAstraModel(
   provider: LlmProvider,
   baseUrl: string | undefined,
 ): string | undefined {
-  if (typeof value !== "string" || value.length === 0 || value === ASTRA_MODEL_ID) return undefined;
+  if (typeof value !== "string" || value.length === 0 || isAstraModelId(value)) return undefined;
   const normalized = currentModelId(provider, value, baseUrl);
-  return normalized === ASTRA_MODEL_ID ? undefined : normalized;
+  return isAstraModelId(normalized) ? undefined : normalized;
 }
 
 export function inferBackgroundModelChoices(
@@ -599,7 +598,7 @@ export function resolveRuntimeConfig(
     (fallback) => currentModelId(provider, fallback, baseUrl),
   );
 
-  const astra = provider === "openai" && model === ASTRA_MODEL_ID;
+  const astra = provider === "openai" && isAstraModelId(model);
   const previousBackground =
     current !== undefined && !providerChanged
       ? (current.llmBackgroundModels ?? inferBackgroundModelChoices(current.llm))
@@ -610,7 +609,7 @@ export function resolveRuntimeConfig(
       ? optionalBeforeAstraModel(options.beforeAstraModel, provider, baseUrl)
       : providerChanged
         ? undefined
-        : current.llm.model === ASTRA_MODEL_ID
+        : isAstraModelId(current.llm.model)
           ? previousBackground?.beforeAstra
           : current.llm.model;
   const astraFallback = beforeAstra ?? DEFAULT_MODELS.openai;

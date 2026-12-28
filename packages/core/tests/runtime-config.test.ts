@@ -336,9 +336,11 @@ describe("Astra explicit public API selection", () => {
   });
 
   it.each(["openai-codex", "codex-agent"] as const)("refuses unverified %s support", (provider) => {
-    expect(() => resolveRuntimeConfig({ llm: { provider, model: "gpt-6-astra" } })).toThrow(
-      "not enabled for this connection",
-    );
+    for (const model of ["gpt-6-astra", "gpt-6.3-astra"]) {
+      expect(() => resolveRuntimeConfig({ llm: { provider, model } })).toThrow(
+        "not enabled for this connection",
+      );
+    }
   });
 });
 
@@ -352,6 +354,20 @@ it("keeps implicit OpenAI background work on its previous model when opting into
   });
   expect(fresh.llm.flushModel).toBe("gpt-6.2-sol");
   expect(fresh.llm.compactModel).toBe("gpt-6.2-sol");
+});
+
+it("keeps background work off GPT-6.3 Astra, and across a move between Astra models", () => {
+  const luna = resolveRuntimeConfig({
+    llm: { provider: "openai", model: "gpt-6-luna", apiKey: "fake-key" },
+  });
+  const astra = resolveRuntimeConfig({ llm: { model: "gpt-6.3-astra" } }, luna);
+  expect(astra.contextWindowTokens).toBe(1_050_000);
+  expect(astra.llm.compactModel).toBe("gpt-6-luna");
+  expect(astra.llm.flushModel).toBe("gpt-6-luna");
+  expect(persistedLlmBackgroundModels(astra).beforeAstraModel).toBe("gpt-6-luna");
+  const olderAstra = resolveRuntimeConfig({ llm: { model: "gpt-6-astra" } }, astra);
+  expect(olderAstra.llm.compactModel).toBe("gpt-6-luna");
+  expect(persistedLlmBackgroundModels(olderAstra).beforeAstraModel).toBe("gpt-6-luna");
 });
 
 describe("background summary and memory model choices", () => {

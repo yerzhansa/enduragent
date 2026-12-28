@@ -1,7 +1,7 @@
 import type { JSONValue } from "ai";
+import { isAstraModelId } from "@enduragent/coach-contract/model-catalog";
 import type { GenerateOpts } from "./llm-types.js";
 
-export const ASTRA_MODEL = "gpt-6-astra";
 export const COACH_TEXT_LOW_EFFORT_TOKENS = 600;
 export const COACH_TEXT_DEFAULT_EFFORT_TOKENS = 2_000;
 export const FREE_COACH_MAX_OUTPUT_TOKENS = 8_192;
@@ -13,7 +13,7 @@ export interface CoachTextBudget {
 
 export function openAiHonoursReasoningEffort(model: string): boolean {
   return (
-    model === ASTRA_MODEL ||
+    isAstraModelId(model) ||
     model.startsWith("o1") ||
     model.startsWith("o3") ||
     model.startsWith("o4-mini") ||
@@ -46,7 +46,7 @@ export function callerProviderOptions(
   model: string,
   caller: GenerateOpts["caller"],
 ): Record<string, Record<string, JSONValue>> | undefined {
-  const astra = provider === "openai" && model === ASTRA_MODEL;
+  const astra = provider === "openai" && isAstraModelId(model);
   const low = provider === "openai" && coachTextLowEffort(provider, model, caller);
   if (!astra && !low) return undefined;
   return {
@@ -65,7 +65,7 @@ export function callerMaxOutputTokens(
 ): number | undefined {
   const tokens =
     caller === "coach-text" ? coachTextBudget(provider, model).maxOutputTokens : requested;
-  return provider === "openai" && model === ASTRA_MODEL
+  return provider === "openai" && isAstraModelId(model)
     ? Math.min(tokens ?? 128_000, 128_000)
     : tokens;
 }

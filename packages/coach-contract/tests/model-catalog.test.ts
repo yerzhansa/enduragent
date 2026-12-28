@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isAstraModelId,
   ModelCatalogDraftSchema,
   ModelCatalogSnapshotSchema,
   ResolvedModelProfileSchema,
@@ -173,4 +174,17 @@ describe("ResolvedModelProfileSchema", () => {
       ResolvedModelProfileSchema.safeParse({ ...profile, imageInput: "supported" }).success,
     ).toBe(false);
   });
+});
+
+describe("isAstraModelId", () => {
+  it.each(["gpt-6-astra", "gpt-6.3-astra", "gpt-7-astra"])("accepts %s", (modelId) => {
+    expect(isAstraModelId(modelId)).toBe(true);
+  });
+
+  it.each(["gpt-6.2-sol", "gpt-6-astra-pro", "openai/gpt-6.3-astra", "astra", "gpt-astra"])(
+    "rejects %s",
+    (modelId) => {
+      expect(isAstraModelId(modelId)).toBe(false);
+    },
+  );
 });

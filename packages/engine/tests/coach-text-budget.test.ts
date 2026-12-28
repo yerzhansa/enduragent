@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 describe("the coach's verdict request: effort and output cap", () => {
-  it.each(["gpt-6-astra", "gpt-5.2"])(
+  it.each(["gpt-6-astra", "gpt-6.3-astra", "gpt-5.2"])(
     "asks OpenAI's %s for low reasoning effort with a 600-token cap",
     async (model) => {
       const body = await sentBody("openai", model, "coach-text");
