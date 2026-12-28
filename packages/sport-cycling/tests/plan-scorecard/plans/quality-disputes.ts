@@ -34,7 +34,7 @@ export const QUALITY_DISPUTES: readonly KnownBreak[] = [
     checkId: "load-rises",
     weeks: [5],
     reason:
-      "Block 2 starts 15.6 percent above block 1. The hours grow by 10.2 percent, and the change from sweet spot to threshold adds the rest.",
+      "Block 2 starts 15.6 percent above block 1, and the hours grow by 10.2 percent. Both key rides get harder: threshold in the place of sweet spot adds 2.8 points, and 6-minute efforts at 104 percent in the place of VO2max add 1.5. The last 1.1 points are there because 17 of the 30 extra minutes go to these two rides.",
   },
   {
     plan: "12-week example",

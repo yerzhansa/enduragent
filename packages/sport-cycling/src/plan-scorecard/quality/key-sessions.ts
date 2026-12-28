@@ -6,7 +6,7 @@ import { isAthletesOwn, type PlacedSession } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { exceeds, reaches, stepBetween, sum } from "./amounts.js";
 
-export interface Dose {
+interface Dose {
   readonly type: WorkTargetType;
   readonly hardMinutes: number;
   readonly intervalMinutes: number;

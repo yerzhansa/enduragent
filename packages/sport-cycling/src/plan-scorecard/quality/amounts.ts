@@ -1,7 +1,7 @@
 import type { ExpectedRange } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
 
-export type Step = "up" | "down" | "same";
+type Step = "up" | "down" | "same";
 
 const ROUNDING = 1e-9;
 

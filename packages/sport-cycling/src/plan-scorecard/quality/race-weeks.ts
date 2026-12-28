@@ -43,7 +43,7 @@ export interface RaceWeeks {
   readonly earlier: readonly SevenDays[];
 }
 
-export type NoRaceWeeks = "no-event" | "too-short" | "days-missing";
+type NoRaceWeeks = "no-event" | "too-short" | "days-missing";
 
 export const DAY_OF_EACH_RIDE = "the day of each ride";
 

@@ -72,11 +72,7 @@ const sundays = (...minutes: readonly number[]) =>
     onlySundays,
   );
 
-const withoutSteps: WrittenRide = {
-  ...intervals(3, 12, 91),
-  steps: null,
-  statedEffort: "hard",
-};
+const withoutSteps: WrittenRide = { ...intervals(3, 12, 91), steps: null };
 
 const WITHOUT_WEEKS_TEN_AND_ELEVEN = inWeeks([10, 11], (week) => ({ ...week, sessions: [] }));
 
