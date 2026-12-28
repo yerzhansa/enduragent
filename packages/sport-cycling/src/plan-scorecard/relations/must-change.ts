@@ -131,7 +131,7 @@ export const longerLongestRideIsUsed = mustMove(
     id: "longer-longest-ride-is-used",
     statement:
       "A longer longest ride gives a longer long ride when the weekly hours leave room for it.",
-    limits: `The rule counts a long ride as at most half of the weekly hours, which is a judgement too. The event takes one ride of its week but no time, because no promise sets its length. ${notAsked(
+    limits: `The rule counts a long ride as at most half of the weekly hours, which is a judgement too. The event takes one ride of its week but no time, because no promise says how long it must be. ${notAsked(
       "days, limits and hours can hold a ride that is less than 5 percent longer",
       "about 10 of 100 pairs from",
     )}`,
@@ -159,7 +159,7 @@ export const moreHardSessionsAreUsed = mustMove(
   {
     id: "more-hard-sessions-are-used",
     statement: "A higher limit on hard sessions gives more hard sessions.",
-    limits: `The event takes one ride of its week but no time, because no promise sets its length. ${notAsked(
+    limits: `The event takes one ride of its week but no time, because no promise says how long it must be. ${notAsked(
       "days can hold no more hard sessions than under the old limit",
       "about 16 of 100 pairs for a second hard session a week and 30 of 100 for a third, from",
     )}`,
