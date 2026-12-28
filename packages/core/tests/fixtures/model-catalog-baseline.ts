@@ -388,6 +388,14 @@ export const MODEL_CATALOG_BASELINE = [
         pricing: rates(0.15, 0.6, 0.003, 0),
       },
       {
+        value: "deepseek/deepseek-v4.1-flash-1214",
+        label: "DeepSeek V4.1 Flash, December build (via OpenRouter)",
+        contextWindowTokens: 1_048_576,
+        catalogContext: { kind: "known", tokens: 1_048_576 },
+        imageInput: "provider-metadata",
+        pricing: rates(0.02, 0.1, 0.018, 0),
+      },
+      {
         value: "anthropic/claude-sonnet-5.6",
         label: "Claude Sonnet 5.6 (via OpenRouter)",
         contextWindowTokens: 1_000_000,
@@ -451,6 +459,14 @@ export const MODEL_CATALOG_BASELINE = [
         catalogContext: { kind: "known", tokens: 1_048_576 },
         imageInput: "provider-metadata",
         pricing: rates(0.2403, 8.4023, 0.2, 0),
+      },
+      {
+        value: "moonshotai/kimi-k3.2-flash",
+        label: "Kimi K3.2 Flash (via OpenRouter)",
+        contextWindowTokens: 1_048_576,
+        catalogContext: { kind: "known", tokens: 1_048_576 },
+        imageInput: "provider-metadata",
+        pricing: rates(0.3, 1.2, 0.006, 0),
       },
       {
         value: "minimax/minimax-m4",
