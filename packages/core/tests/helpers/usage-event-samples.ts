@@ -113,7 +113,7 @@ export function sampleEvents(): UsageEvent[] {
         cache_write_tokens: 0,
       },
     },
-    ...TurnFailureKindSchema.extract(["auth", "data_policy"]).options.map(
+    ...TurnFailureKindSchema.extract(["auth", "timeout", "data_policy"]).options.map(
       (error_kind): UsageEvent => ({
         name: "coach_reply_finished",
         properties: {
