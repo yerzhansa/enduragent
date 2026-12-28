@@ -1,0 +1,49 @@
+{
+  "goal": {
+    "kind": "focus",
+    "focus": "endurance",
+    "weeks": 19
+  },
+  "week": {
+    "mode": "flexible",
+    "weeklyHoursLimit": 1,
+    "longestWorkoutHours": 1,
+    "baseline": "regular"
+  },
+  "limits": {
+    "rules": [
+      {
+        "kind": "no-hard-training",
+        "start": "1996-02-19",
+        "end": "1996-03-02"
+      },
+      {
+        "kind": "max-duration",
+        "minutes": 4,
+        "start": "1996-05-08"
+      },
+      {
+        "kind": "time-off",
+        "start": "1996-04-08",
+        "end": "1996-04-17"
+      },
+      {
+        "kind": "fixed-ride",
+        "day": 1,
+        "minutes": 170,
+        "effort": "hard"
+      }
+    ]
+  },
+  "overrides": {
+    "start": "1996-01-17",
+    "ftp": {
+      "kind": "test-first"
+    },
+    "maxHardSessionsPerWeek": 3
+  },
+  "today": "1996-01-07",
+  "ftp": 418,
+  "firstDay": 7,
+  "fingerprintSource": null
+}
