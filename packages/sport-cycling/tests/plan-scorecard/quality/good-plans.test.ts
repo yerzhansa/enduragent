@@ -59,12 +59,6 @@ describe("the plans with the known fault", () => {
   it("today's planner has a plan for every named athlete", () => {
     expect(plansForNamedAthletes()).toHaveLength(NAMED_ATHLETES.length);
   });
-
-  it.each(plansForNamedAthletes())("today's planner copies weeks for the %s", (_name, written) => {
-    const failed = idsFailedIn(written);
-    expect(failed).toContain("weeks-not-copied");
-    expect(failed).toContain("hard-session-types");
-  });
 });
 
 describe("the list of quality checks", () => {

@@ -3,11 +3,8 @@ import { inWeeks, planned } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
 import { resultOf } from "./run-check.js";
 
-const called = (
-  phase: string,
-  weeks: readonly number[],
-  plan = planned(inWeeks([], (week) => week)).plan,
-) => inWeeks(weeks, (week) => ({ ...week, claimedPhase: phase }), plan);
+const called = (phase: string, weeks: readonly number[], plan = PROVING_PLAN.plan) =>
+  inWeeks(weeks, (week) => ({ ...week, claimedPhase: phase }), plan);
 
 describe("a label without a rule", () => {
   it("is named", () => {

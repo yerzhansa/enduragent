@@ -33,7 +33,7 @@ export const loadRamp: PlanCheck = {
       return [
         {
           place: weekPlace(week.week),
-          problem: `the load rises too much over week ${heaviest.week.number}, the heaviest of the ${loadRampLooksBack.value} weeks before it`,
+          problem: `the load rises by too large a share of the load of week ${heaviest.week.number}, the heaviest of the ${loadRampLooksBack.value} weeks before it`,
           ...shownOutside(changePercent(heaviest.load, week.load), { atMost: value }),
           unit,
           source,
@@ -116,7 +116,7 @@ export const loadRises: PlanCheck = {
       ];
       const violation = {
         place: weekPlace(after.week),
-        problem: `the block starts too ${answers[1] === "yes" ? "far above" : "low against"} the load of week ${before.week.number}, the start of the block before it`,
+        problem: `the load rises by too ${answers[1] === "yes" ? "large" : "small"} a share of the load of week ${before.week.number}, the start of the block before it`,
         ...shownOutside(growthOf(pair), {
           atLeast: blockGrowthFrom.value,
           atMost: blockGrowthUpTo.value,

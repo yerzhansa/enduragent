@@ -45,6 +45,10 @@ export {
   type WeekStructure,
 } from "./plan-structure.js";
 export { sourceText, violationText, WHOLE_PLAN } from "./outcome.js";
+export { EXPECTED_MISSES, type ExpectedMiss } from "./quality/expected-misses.js";
+export { QUALITY_CHECKS } from "./quality/index.js";
+export { planFactsOf, type PlanFacts, type WeekFacts } from "./quality/plan-facts.js";
+export { RULE_CONFLICTS, type RuleConflict } from "./quality/rule-conflicts.js";
 export { PLAN_CHECKS, scorePlan, type ScoredCheck } from "./scorecard.js";
 export {
   PROVISIONAL_THRESHOLDS,

@@ -76,7 +76,7 @@ export const specificWorkLate: PlanCheck = {
     if (!reaches(lateShare, lateSpecificFrom.value))
       violations.push({
         place: weekPlace(late[0].week),
-        problem: `too few key sessions from here to the taper are ${kinds}, the work the goal needs`,
+        problem: `too small a share of the key sessions from here to the taper is ${kinds} work, which the goal needs`,
         ...shownOutside(lateShare, { atLeast: lateSpecificFrom.value }),
         unit: lateSpecificFrom.unit,
         source: lateSpecificFrom.source,
@@ -84,7 +84,7 @@ export const specificWorkLate: PlanCheck = {
     if (reaches(earlyShare, earlySpecificBelow.value) && exceeds(earlyShare, 0))
       violations.push({
         place: weekPlace(early[0].week),
-        problem: `too many key sessions of the first third are ${kinds}, the work that belongs late`,
+        problem: `too large a share of the key sessions in the first third is ${kinds} work, which belongs late`,
         ...shownOutside(earlyShare, { below: earlySpecificBelow.value }),
         unit: earlySpecificBelow.unit,
         source: earlySpecificBelow.source,
