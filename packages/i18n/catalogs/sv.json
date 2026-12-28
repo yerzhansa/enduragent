@@ -443,7 +443,18 @@
           "wbalStart": "W′-balans vid start",
           "wbalEnd": "W′-balans vid slut",
           "powerZoneTime": "Effektzon {{zone}}",
-          "heartRateZoneTime": "Pulszon {{zone}}"
+          "heartRateZoneTime": "Pulszon {{zone}}",
+          "avgStepLength": "Medelsteglängd",
+          "avgStride": "Medelsteg",
+          "decoupling": "Frikoppling",
+          "maxPowerToWeight": "Max effekt per kilo",
+          "powerVariability": "5 s effektvariation",
+          "powerZoneFrom": "Effektzon från",
+          "powerZoneTo": "Effektzon till",
+          "strainFromCp": "Strain från CP",
+          "strainFromPMax": "Strain från Pmax",
+          "strainFromWPrime": "Strain från W′",
+          "strainScore": "Strain-poäng"
         },
         "unit": {
           "watts": "W",

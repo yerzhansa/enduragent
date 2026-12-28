@@ -443,7 +443,18 @@
           "wbalStart": "Balance de W′ al inicio",
           "wbalEnd": "Balance de W′ al final",
           "powerZoneTime": "Zona de potencia {{zone}}",
-          "heartRateZoneTime": "Zona de FC {{zone}}"
+          "heartRateZoneTime": "Zona de FC {{zone}}",
+          "avgStepLength": "Longitud de paso media",
+          "avgStride": "Zancada media",
+          "decoupling": "Desacoplamiento",
+          "maxPowerToWeight": "Potencia-peso máx.",
+          "powerVariability": "Variabilidad de potencia 5 s",
+          "powerZoneFrom": "Zona de potencia mín.",
+          "powerZoneTo": "Zona de potencia máx.",
+          "strainFromCp": "Strain de CP",
+          "strainFromPMax": "Strain de Pmax",
+          "strainFromWPrime": "Strain de W′",
+          "strainScore": "Puntuación de strain"
         },
         "unit": {
           "watts": "W",

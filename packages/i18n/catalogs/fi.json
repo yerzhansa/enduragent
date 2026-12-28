@@ -443,7 +443,18 @@
           "wbalStart": "W′-tase alussa",
           "wbalEnd": "W′-tase lopussa",
           "powerZoneTime": "Tehoalue {{zone}}",
-          "heartRateZoneTime": "Sykealue {{zone}}"
+          "heartRateZoneTime": "Sykealue {{zone}}",
+          "avgStepLength": "Keskiaskelpituus",
+          "avgStride": "Keskiaskel",
+          "decoupling": "Irtikytkentä",
+          "maxPowerToWeight": "Suurin teho-painosuhde",
+          "powerVariability": "5 s tehon vaihtelu",
+          "powerZoneFrom": "Tehoalueen alaraja",
+          "powerZoneTo": "Tehoalueen yläraja",
+          "strainFromCp": "CP-strain",
+          "strainFromPMax": "Pmax-strain",
+          "strainFromWPrime": "W′-strain",
+          "strainScore": "Strain-pisteet"
         },
         "unit": {
           "watts": "W",

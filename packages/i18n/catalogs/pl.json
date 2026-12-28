@@ -453,7 +453,18 @@
           "wbalStart": "Bilans W′ na początku",
           "wbalEnd": "Bilans W′ na końcu",
           "powerZoneTime": "Strefa mocy {{zone}}",
-          "heartRateZoneTime": "Strefa tętna {{zone}}"
+          "heartRateZoneTime": "Strefa tętna {{zone}}",
+          "avgStepLength": "Śr. długość kroku",
+          "avgStride": "Śr. krok",
+          "decoupling": "Rozprzężenie",
+          "maxPowerToWeight": "Maks. moc do masy",
+          "powerVariability": "Zmienność mocy 5 s",
+          "powerZoneFrom": "Strefa mocy od",
+          "powerZoneTo": "Strefa mocy do",
+          "strainFromCp": "Strain z CP",
+          "strainFromPMax": "Strain z Pmax",
+          "strainFromWPrime": "Strain z W′",
+          "strainScore": "Wynik strain"
         },
         "unit": {
           "watts": "W",

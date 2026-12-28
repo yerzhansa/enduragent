@@ -443,7 +443,18 @@
           "wbalStart": "W′-balans aan het begin",
           "wbalEnd": "W′-balans aan het einde",
           "powerZoneTime": "Vermogenszone {{zone}}",
-          "heartRateZoneTime": "Hartslagzone {{zone}}"
+          "heartRateZoneTime": "Hartslagzone {{zone}}",
+          "avgStepLength": "Gem. paslengte",
+          "avgStride": "Gem. pas",
+          "decoupling": "Ontkoppeling",
+          "maxPowerToWeight": "Max. vermogen per kilo",
+          "powerVariability": "5 s vermogensvariatie",
+          "powerZoneFrom": "Vermogenszone van",
+          "powerZoneTo": "Vermogenszone tot",
+          "strainFromCp": "Strain uit CP",
+          "strainFromPMax": "Strain uit Pmax",
+          "strainFromWPrime": "Strain uit W′",
+          "strainScore": "Strain-score"
         },
         "unit": {
           "watts": "W",

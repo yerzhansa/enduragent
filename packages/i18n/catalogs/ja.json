@@ -438,7 +438,18 @@
           "wbalStart": "開始時のW′バランス",
           "wbalEnd": "終了時のW′バランス",
           "powerZoneTime": "パワーゾーン{{zone}}",
-          "heartRateZoneTime": "心拍ゾーン{{zone}}"
+          "heartRateZoneTime": "心拍ゾーン{{zone}}",
+          "avgStepLength": "平均歩幅",
+          "avgStride": "平均ストライド",
+          "decoupling": "デカップリング",
+          "maxPowerToWeight": "最大パワーウェイトレシオ",
+          "powerVariability": "5秒パワー変動",
+          "powerZoneFrom": "パワーゾーン下限",
+          "powerZoneTo": "パワーゾーン上限",
+          "strainFromCp": "CPのストレイン",
+          "strainFromPMax": "Pmaxのストレイン",
+          "strainFromWPrime": "W′のストレイン",
+          "strainScore": "ストレインスコア"
         },
         "unit": {
           "watts": "W",

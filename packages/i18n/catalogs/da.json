@@ -443,7 +443,18 @@
           "wbalStart": "W′-balance ved start",
           "wbalEnd": "W′-balance ved slut",
           "powerZoneTime": "Effektzone {{zone}}",
-          "heartRateZoneTime": "Pulszone {{zone}}"
+          "heartRateZoneTime": "Pulszone {{zone}}",
+          "avgStepLength": "Gns. trinlængde",
+          "avgStride": "Gns. skridtlængde",
+          "decoupling": "Afkobling",
+          "maxPowerToWeight": "Maks. effekt pr. kilo",
+          "powerVariability": "5 s effektvariation",
+          "powerZoneFrom": "Effektzone fra",
+          "powerZoneTo": "Effektzone til",
+          "strainFromCp": "Strain fra CP",
+          "strainFromPMax": "Strain fra Pmax",
+          "strainFromWPrime": "Strain fra W′",
+          "strainScore": "Strain-score"
         },
         "unit": {
           "watts": "W",
