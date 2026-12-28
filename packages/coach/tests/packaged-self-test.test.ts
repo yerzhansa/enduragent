@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SelfTestRpcResult } from "@enduragent/coach-contract";
+import { SelfTestRpcResultSchema, type SelfTestRpcResult } from "@enduragent/coach-contract";
 import { createPackagedSelfTestOperation } from "../src/packaged-self-test.js";
 
 const roots: string[] = [];
@@ -107,6 +107,28 @@ describe("packaged self-test operation", () => {
       type: "self-test-terminal",
       ok: false,
       error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
+    });
+    expect(JSON.stringify(result)).not.toContain("synthetic-private-value");
+  });
+
+  it("fails with its own code when the workout store cannot be used", async () => {
+    const root = await resourceRoot();
+    const operation = createPackagedSelfTestOperation({
+      resourcesPath: () => root,
+      loadCommonJsModule: () => ({ runSelfTest: () => validResult() }),
+      checkWorkoutStore: async () => {
+        throw new Error("synthetic-private-value");
+      },
+    });
+    const result = await operation();
+    expect(SelfTestRpcResultSchema.parse(result)).toEqual({
+      schemaVersion: 1,
+      type: "self-test-terminal",
+      ok: false,
+      error: {
+        code: "WORKOUT_STORE_FAILED",
+        message: "packaged self-test could not use the workout store",
+      },
     });
     expect(JSON.stringify(result)).not.toContain("synthetic-private-value");
   });

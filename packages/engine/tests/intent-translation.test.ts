@@ -169,7 +169,7 @@ describe("intent translation", () => {
     expect(options.tools).toBeUndefined();
     expect(options.maxSteps).toBe(1);
     expect(options.caller).toBe("intent-translation");
-    expect(options.maxOutputTokens).toBe(2_048);
+    expect(options.maxOutputTokens).toBeUndefined();
     expect(options.deadlineMs).toBeGreaterThan(0);
     expect(options.deadlineMs).toBeLessThanOrEqual(30_000);
     expect(options.system).toContain(JSON.stringify(z.toJSONSchema(schema)));
