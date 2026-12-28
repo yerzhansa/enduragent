@@ -11,8 +11,6 @@ export const SECURITY_SMOKE_SHUTDOWN_STAGES = [
   "stdin-accepted",
   "residency-closed",
   "ipc-closed",
-  "telegram-power-closed",
-  "telegram-coordinator-closed",
   "daemon-closed",
   "exit-requested",
 ] as const;
