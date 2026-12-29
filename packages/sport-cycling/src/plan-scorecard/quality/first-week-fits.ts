@@ -10,6 +10,7 @@ import { planFactsOf, STEPS_OF_EACH_RIDE, type PlanFacts, type WeekFacts } from 
 import { TAPER_KIND_OF } from "./race-weeks.js";
 import { isBackFromTimeOff } from "./recent-riding.js";
 import { roomInAWeek } from "./room.js";
+import { EVENT_TYPE } from "./taper-size.js";
 import { percentThatFits } from "./what-fits.js";
 
 const RECENT_MINUTES = "the athlete's weekly minutes in the last 4 to 6 weeks";
@@ -22,58 +23,67 @@ interface Amount {
 }
 
 interface Finding {
-  readonly answer: Answer;
+  readonly answer: Answer | "depends-on-the-event-type";
   readonly violation: Violation;
 }
 
-function shareLeftByTheTaper(
+function sharesThatTheTaperMayLeave(
   { end }: PlanWeek,
   eventDate: string | null,
   { eventType }: AthleteCard,
   { quality }: Thresholds,
-): number {
-  if (eventDate === null) return 100;
-  const daysLeft = daysFrom(end, eventDate);
-  if (daysLeft < DAYS_IN_A_WEEK) return 100 - quality.taperCutUpTo.value;
-  const mayBeLong = eventType === undefined || TAPER_KIND_OF[eventType] === "long";
-  return mayBeLong && daysLeft < 2 * DAYS_IN_A_WEEK
-    ? 100 - quality.longEventFirstCutUpTo.value
-    : 100;
+): readonly number[] {
+  const daysLeft = eventDate === null ? Number.POSITIVE_INFINITY : daysFrom(end, eventDate);
+  if (daysLeft < DAYS_IN_A_WEEK) return [100 - quality.taperCutUpTo.value];
+  if (daysLeft >= 2 * DAYS_IN_A_WEEK) return [100];
+  const [whenLong, otherwise] = [100 - quality.longEventFirstCutUpTo.value, 100];
+  if (eventType === undefined) return [whenLong, otherwise];
+  return [TAPER_KIND_OF[eventType] === "long" ? whenLong : otherwise];
 }
 
-function leastPercentOfRecent(
+function leastPercentsOfRecent(
   { weeks, loading, eventDate }: PlanFacts,
   athlete: AthleteCard,
   thresholds: Thresholds,
-): number | null {
+): readonly number[] {
   const { atHoursLimitFrom, firstWeekFrom } = thresholds.quality;
   const [first] = weeks;
   const room = roomInAWeek(first.roomPerDay, athlete);
   const isFull = reaches(first.trainingMinutes * 100, room * atHoursLimitFrom.value);
-  if (room === 0 || isFull || holdsDate(first.week, eventDate)) return null;
+  if (room === 0 || isFull || holdsDate(first.week, eventDate)) return [];
   const next = loading.find(({ week }) => week.number > first.week.number);
   const fits = next === undefined ? 100 : percentThatFits(first, next);
-  const beforeTheEvent = shareLeftByTheTaper(first.week, eventDate, athlete, thresholds);
-  return (firstWeekFrom.value * fits * beforeTheEvent) / 100 ** 2;
+  return sharesThatTheTaperMayLeave(first.week, eventDate, athlete, thresholds).map(
+    (share) => (firstWeekFrom.value * fits * share) / 100 ** 2,
+  );
+}
+
+function answerForEach(answers: readonly Answer[]): Finding["answer"] {
+  if (answers.every((answer) => answer === answers[0])) return answers[0];
+  return answers.includes("yes") ? "depends-on-the-event-type" : "unclear";
 }
 
 function findingsAbout(
   { name, recent, totalOf, partsOf }: Amount,
   { weeks }: PlanFacts,
-  atLeast: number | null,
+  leastPercents: readonly number[],
   { quality }: Thresholds,
 ): Finding[] {
   const { firstWeekFrom, firstWeekUpTo } = quality;
   const [first] = weeks;
   const firstRidden = weeks.find(({ kind }) => kind !== "empty") ?? first;
   const before = knownLoad(recent);
-  const findingAt = (week: WeekFacts, size: "small" | "big", answer: Answer): Finding => ({
+  const findingAt = (
+    week: WeekFacts,
+    size: "small" | "big",
+    answer: Finding["answer"],
+  ): Finding => ({
     answer,
     violation: {
       place: weekPlace(week.week),
       problem: `the ${name} of the first week${week === first ? "" : " with rides"} are too ${size} a share of the athlete's recent weekly ${name}`,
       ...shownOutside((totalOf(week) * 100) / recent, {
-        ...(atLeast === null ? {} : { atLeast }),
+        ...(leastPercents.length === 0 ? {} : { atLeast: Math.min(...leastPercents) }),
         atMost: firstWeekUpTo.value,
       }),
       unit: firstWeekFrom.unit,
@@ -81,10 +91,11 @@ function findingsAbout(
     },
   });
   const tooBig = growsAbove(before, partsOf(firstRidden), firstWeekUpTo.value - 100);
+  const tooSmall = answerForEach(
+    leastPercents.map((atLeast) => staysBelow(before, partsOf(first), atLeast - 100)),
+  );
   return [
-    ...(atLeast === null
-      ? []
-      : [findingAt(first, "small", staysBelow(before, partsOf(first), atLeast - 100))]),
+    ...(leastPercents.length === 0 ? [] : [findingAt(first, "small", tooSmall)]),
     findingAt(firstRidden, "big", tooBig),
   ];
 }
@@ -124,15 +135,17 @@ export const firstWeekFits: PlanCheck = {
               partsOf: (week) => week.rideLoads,
             },
           ];
-    const atLeast = leastPercentOfRecent(facts, athlete, thresholds);
+    const leastPercents = leastPercentsOfRecent(facts, athlete, thresholds);
     const findings = [...minutes, ...load].flatMap((amount) =>
-      findingsAbout(amount, facts, atLeast, thresholds),
+      findingsAbout(amount, facts, leastPercents, thresholds),
     );
-    const isUnclear = findings.some(({ answer }) => answer === "unclear");
+    const answers = findings.map(({ answer }) => answer);
+    const stepsOrNothing = answers.includes("unclear") ? STEPS_OF_EACH_RIDE : null;
+    const missing = answers.includes("depends-on-the-event-type") ? EVENT_TYPE : stepsOrNothing;
     return judged(
       findings.flatMap(({ answer, violation }) => (answer === "yes" ? [violation] : [])),
       minutes.length + load.length,
-      minutes.length === 0 ? RECENT_MINUTES : isUnclear ? STEPS_OF_EACH_RIDE : null,
+      minutes.length === 0 ? RECENT_MINUTES : missing,
     );
   },
 };

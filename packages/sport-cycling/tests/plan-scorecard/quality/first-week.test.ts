@@ -12,7 +12,7 @@ import {
   weekOf,
 } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
-import { NO_LOAD, resultOf, runCheck } from "./run-check.js";
+import { easy, long, NO_LOAD, resultOf, riders, runCheck } from "./run-check.js";
 
 const LOAD_OF_WEEK_ONE = weekOf(1).sessions.reduce(
   (sum, session) => sum + loadOf(session, PROVISIONAL_THRESHOLDS).load,
@@ -79,6 +79,43 @@ describe("a rider without rides in recent weeks", () => {
   it("is back from time off, so the weeks before it are needed", () => {
     expect(resultFor({ recentWeeklyMinutes: 0 })).toBe(
       "missing: the athlete's weekly minutes before the time off",
+    );
+  });
+});
+
+describe("a first week in the 14 days before the event", () => {
+  const firstWeek = (minutes: number, date: string, athlete: Partial<AthleteCard> = {}) =>
+    resultOf(
+      "first-week-fits",
+      riders([[easy(minutes / 3), long((minutes * 2) / 3)], [easy(60)], [easy(30)]], {
+        goal: { kind: "event", date },
+        recentWeeklyMinutes: 300,
+        ...athlete,
+      }),
+    );
+  const [THIRTEEN_DAYS, FOURTEEN_DAYS] = ["1999-01-23", "1999-01-24"];
+
+  it("may be the first taper step of an ultra, but not of a shorter event", () => {
+    expect(firstWeek(180, THIRTEEN_DAYS, { eventType: "ultra" })).toBe("pass");
+    expect(firstWeek(165, THIRTEEN_DAYS, { eventType: "ultra" })).toBe("fail 1");
+    expect(firstWeek(180, THIRTEEN_DAYS, { eventType: "century" })).toBe("fail 1");
+    expect(firstWeek(180, FOURTEEN_DAYS, { eventType: "ultra" })).toBe("fail 1");
+  });
+
+  it("asks for the type of the event when only that decides", () => {
+    expect(firstWeek(180, THIRTEEN_DAYS)).toBe("missing: the type of the event");
+    expect(firstWeek(165, THIRTEEN_DAYS)).toBe("fail 1");
+    expect(firstWeek(255, THIRTEEN_DAYS)).toBe("pass");
+    expect(firstWeek(180, FOURTEEN_DAYS)).toBe("fail 1");
+  });
+
+  it("does not ask for the type to say that the week is too heavy", () => {
+    expect(firstWeek(345, THIRTEEN_DAYS)).toBe("fail 1");
+  });
+
+  it("asks for the recent minutes first", () => {
+    expect(firstWeek(180, THIRTEEN_DAYS, { recentWeeklyMinutes: undefined })).toBe(
+      "missing: the athlete's weekly minutes in the last 4 to 6 weeks",
     );
   });
 });
