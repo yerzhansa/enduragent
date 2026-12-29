@@ -52,7 +52,7 @@ function leastPercentOfRecent(
   const isFull = reaches(first.trainingMinutes * 100, room * atHoursLimitFrom.value);
   if (room === 0 || isFull || holdsDate(first.week, eventDate)) return null;
   const next = loading.find(({ week }) => week.number > first.week.number);
-  const fits = next === undefined ? 100 : percentThatFits(first.roomPerDay, next);
+  const fits = next === undefined ? 100 : percentThatFits(first, next);
   const beforeTheEvent = shareLeftByTheTaper(first.week, eventDate, athlete, thresholds);
   return (firstWeekFrom.value * fits * beforeTheEvent) / 100 ** 2;
 }

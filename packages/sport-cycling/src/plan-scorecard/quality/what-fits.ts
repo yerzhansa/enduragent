@@ -1,14 +1,15 @@
 import { exceeds, sum } from "./amounts.js";
 import { partOf, type RideLoad } from "./load-range.js";
+import type { RoomOfDays } from "./room.js";
 
 export interface Ride {
+  readonly weekday: number | null;
   readonly minutes: number;
   readonly load: RideLoad;
 }
 
-export interface RidesInTheirRoom {
+export interface RidesInTheirRoom extends RoomOfDays {
   readonly rides: readonly Ride[];
-  readonly roomPerDay: readonly number[];
 }
 
 interface RideThatFits {
@@ -33,16 +34,46 @@ function minutesThatFit(rides: readonly Ride[], roomPerDay: readonly number[]): 
   return sum(kept.map(({ minutes }) => minutes));
 }
 
-export function percentThatFits(
+const mostMinutesTaken = (
   roomPerDay: readonly number[],
   { rides, roomPerDay: ownRoom }: RidesInTheirRoom,
+): number => minutesThatFit(rides, ownRoom) - minutesThatFit(rides, roomPerDay);
+
+function minutesTakenOnTheirDays(
+  { roomOnWeekday }: RoomOfDays,
+  { rides, roomOnWeekday: ownRoom }: RidesInTheirRoom,
 ): number {
+  const weekdays = [...new Set(rides.map(({ weekday }) => weekday))];
+  const taken = weekdays.map((weekday) => {
+    if (weekday === null) return Number.POSITIVE_INFINITY;
+    const minutes = sum(rides.filter((ride) => ride.weekday === weekday).map((r) => r.minutes));
+    const thatFitInto = (room: ReadonlyMap<number, number>) =>
+      Math.min(minutes, room.get(weekday) ?? 0);
+    return Math.max(0, thatFitInto(ownRoom) - thatFitInto(roomOnWeekday));
+  });
+  return sum(taken);
+}
+
+function percentLeft({ rides }: RidesInTheirRoom, taken: number): number {
   const total = sum(rides.map(({ minutes }) => minutes));
-  const taken = minutesThatFit(rides, ownRoom) - minutesThatFit(rides, roomPerDay);
   return taken <= 0 ? 100 : 100 - (taken * 100) / total;
 }
 
-export interface LoadsInTheRoom {
+export const percentThatFits = (room: RoomOfDays, reference: RidesInTheirRoom): number =>
+  percentLeft(
+    reference,
+    Math.min(
+      mostMinutesTaken(room.roomPerDay, reference),
+      minutesTakenOnTheirDays(room, reference),
+    ),
+  );
+
+export const leastPercentThatFits = (
+  roomPerDay: readonly number[],
+  reference: RidesInTheirRoom,
+): number => percentLeft(reference, mostMinutesTaken(roomPerDay, reference));
+
+interface LoadsInTheRoom {
   readonly fitting: readonly RideLoad[];
   readonly taken: readonly RideLoad[];
 }
@@ -64,4 +95,4 @@ export function loadsInTheRoom(
 }
 
 export const isCutAgainst = (roomPerDay: readonly number[], reference: RidesInTheirRoom): boolean =>
-  exceeds(100, percentThatFits(roomPerDay, reference));
+  exceeds(100, leastPercentThatFits(roomPerDay, reference));

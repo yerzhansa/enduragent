@@ -13,11 +13,16 @@ export interface DayRoom {
   readonly isGroupRide: boolean;
 }
 
-export interface Room {
+interface Room {
   readonly groupRides: readonly DayRoom[];
   readonly freeDays: readonly DayRoom[];
   readonly mostPlannedRides: number;
   readonly mostPlannedMinutes: number;
+}
+
+export interface RoomOfDays {
+  readonly roomPerDay: readonly number[];
+  readonly roomOnWeekday: ReadonlyMap<number, number>;
 }
 
 const longestFirst = (left: number, right: number): number => right - left;
@@ -63,14 +68,15 @@ export function roomForALongRide(days: Days, athlete: AthleteCard, thresholds: T
   return Math.min(longest, mostPlannedMinutes);
 }
 
-export function roomPerDayIn(
-  days: Days,
-  athlete: AthleteCard,
-  thresholds: Thresholds,
-): readonly number[] {
+export function roomOfDays(days: Days, athlete: AthleteCard, thresholds: Thresholds): RoomOfDays {
   const { groupRides, freeDays, mostPlannedRides } = roomIn(days, athlete, thresholds);
   const planned = minutesPerDay(freeDays).slice(0, mostPlannedRides);
-  return [...minutesPerDay(groupRides), ...planned].sort(longestFirst);
+  return {
+    roomPerDay: [...minutesPerDay(groupRides), ...planned].sort(longestFirst),
+    roomOnWeekday: new Map(
+      [...groupRides, ...freeDays].map(({ date, minutes }) => [weekdayOf(date), minutes]),
+    ),
+  };
 }
 
 export const roomInAWeek = (

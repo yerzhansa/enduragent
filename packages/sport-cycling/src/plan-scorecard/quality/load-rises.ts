@@ -5,7 +5,7 @@ import { changePercent, exceeds, reaches, shownOutside, sum } from "./amounts.js
 import { isBackFromTimeOff } from "./recent-riding.js";
 import { growsAbove, staysBelow, type Answer, type RideLoad } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type WeekFacts } from "./plan-facts.js";
-import { loadsInTheRoom, percentThatFits } from "./what-fits.js";
+import { leastPercentThatFits, loadsInTheRoom } from "./what-fits.js";
 
 interface Pair {
   readonly before: WeekFacts;
@@ -57,7 +57,7 @@ function comesAfterALimitedWeek(
   const index = weeks.indexOf(start);
   if (index === 0) return false;
   const loadingBefore = weeks.slice(0, index).filter(({ kind }) => kind === "loading");
-  const fits = percentThatFits(weeks[index - 1].roomPerDay, loadingBefore.at(-1) ?? start);
+  const fits = leastPercentThatFits(weeks[index - 1].roomPerDay, loadingBefore.at(-1) ?? start);
   return reaches(100 - fits, structure.lightWeekBelowLoading.value);
 }
 

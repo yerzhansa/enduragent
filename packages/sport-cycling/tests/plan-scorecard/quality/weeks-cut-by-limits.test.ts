@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import { dateAfter } from "../../../src/plan-scorecard/civil-date.js";
 import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { percentThatFits } from "../../../src/plan-scorecard/quality/what-fits.js";
-import { inWeeks, lasting, longerWeeks, planned } from "../faults/fault.js";
+import { inSessions, inWeeks, lasting, longerWeeks, planned } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
-import { SATURDAY, SUNDAY, THURSDAY, TUESDAY } from "../plans/written-plan.js";
+import {
+  easyRide,
+  eventRide,
+  SATURDAY,
+  SUNDAY,
+  THURSDAY,
+  TUESDAY,
+  type WrittenRide,
+} from "../plans/written-plan.js";
 import { daysOff, easy, intervals, long, resultOf, riders, upTo } from "./run-check.js";
 
 const NEVER_BINDS: readonly (readonly [string, AthleteRule])[] = [
@@ -199,11 +208,122 @@ describe("a week that days off or a limit really cut", () => {
   });
 });
 
+describe("a day off that takes one ride, when the day of every other ride is free", () => {
+  const FOUR_DAYS = { kind: "chosen", weekdays: [TUESDAY, THURSDAY, SATURDAY, SUNDAY] } as const;
+  const resultWith = (id: string, plan: ScorecardPlan, dayOff: string) =>
+    resultOf(id, planned(plan, { rideDays: FOUR_DAYS, rules: [daysOff(dayOff)] }));
+  const onFourDays = inSessions([12], (session, week) =>
+    session.id.endsWith("-day-3")
+      ? { ...session, id: "week-12-day-6", date: dateAfter(week.start, SATURDAY - 1) }
+      : session,
+  );
+  const withoutRidesOn = (week: number, days: RegExp) =>
+    inWeeks(
+      [week],
+      (each) => ({
+        ...each,
+        sessions: each.sessions.filter(({ id, role }) => role === "event" || !days.test(id)),
+      }),
+      onFourDays,
+    );
+
+  const CASES = [
+    ["first-week-fits", 1, "1999-01-07"],
+    ["recovery-week-depth", 4, "1999-01-28"],
+    ["taper-cut", 12, "1999-03-25"],
+  ] as const;
+
+  it.each(CASES)("excuses that ride and no longer one: %s", (id, week, dayOff) => {
+    const withoutThursday = withoutRidesOn(week, /-day-4$/u);
+    const withoutThursdayAndSaturday = withoutRidesOn(week, /-day-[46]$/u);
+    expect(resultWith(id, withoutThursday, dayOff)).toBe("pass");
+    expect(resultWith(id, withoutThursdayAndSaturday, dayOff)).toBe(`fail ${week}`);
+  });
+
+  it("does not excuse an almost empty week before the event, whose long ride falls on the day of the event", () => {
+    const FRIDAY = 5;
+    const usual = [easyRide(FRIDAY, 35), easy(40), long(75)];
+    const written = (raceWeek: readonly WrittenRide[]) =>
+      riders(
+        [
+          usual,
+          usual,
+          [easyRide(FRIDAY, 40), easy(75), long(35)],
+          [...raceWeek, eventRide(SATURDAY, "Synthetic Century", 330)],
+        ],
+        {
+          goal: { kind: "event", date: "1999-01-30" },
+          eventType: "century",
+          weeklyMinutesLimit: 150,
+          longestRideMinutes: 150,
+          rideDays: { kind: "chosen", weekdays: [FRIDAY, SATURDAY, SUNDAY] },
+        },
+      );
+    expect(resultOf("taper-cut", written([]))).toBe("fail 4");
+    expect(resultOf("taper-cut", written([easyRide(FRIDAY, 40)]))).toBe("pass");
+  });
+});
+
+describe("what still fits when a day is lost", () => {
+  const load = { ownRide: null, least: 80, most: 80 };
+  const onDays = (minutesPerDay: readonly (readonly [number, number])[]) => ({
+    roomPerDay: minutesPerDay.map(([, minutes]) => minutes),
+    roomOnWeekday: new Map(minutesPerDay),
+  });
+  const ride = (weekday: number | null, minutes: number) => ({ weekday, minutes, load });
+  const threeDays = onDays([
+    [TUESDAY, 150],
+    [SATURDAY, 150],
+    [SUNDAY, 150],
+  ]);
+  const withoutTuesday = onDays([
+    [SATURDAY, 150],
+    [SUNDAY, 150],
+  ]);
+
+  it("is everything but the ride of that day", () => {
+    const rides = [ride(TUESDAY, 40), ride(SATURDAY, 60), ride(SUNDAY, 100)];
+    expect(percentThatFits(withoutTuesday, { ...threeDays, rides })).toBe(80);
+  });
+
+  it("is everything but the longest ride when one ride has no date", () => {
+    const rides = [ride(null, 40), ride(SATURDAY, 60), ride(SUNDAY, 100)];
+    expect(percentThatFits(withoutTuesday, { ...threeDays, rides })).toBe(50);
+  });
+
+  it("is everything when another day is free for the ride", () => {
+    const rides = [ride(TUESDAY, 60), ride(SUNDAY, 100)];
+    expect(percentThatFits(withoutTuesday, { ...threeDays, rides })).toBe(100);
+  });
+
+  it("counts two rides on one day together", () => {
+    const twice = { ...onDays([[SUNDAY, 150]]), rides: [ride(SUNDAY, 60), ride(SUNDAY, 60)] };
+    expect(percentThatFits(onDays([[SUNDAY, 60]]), twice)).toBe(100);
+    const three = {
+      ...onDays([
+        [SATURDAY, 150],
+        [SUNDAY, 150],
+      ]),
+      rides: [ride(SUNDAY, 75), ride(SUNDAY, 75)],
+    };
+    const shortSunday = onDays([
+      [SATURDAY, 60],
+      [SUNDAY, 60],
+    ]);
+    expect(percentThatFits(shortSunday, three)).toBe(80);
+  });
+});
+
 describe("a week with rides longer than its own days allow", () => {
   it("loses nothing to the same limit in another week", () => {
     const load = { ownRide: null, least: 80, most: 80 };
-    const tooLong = { rides: [{ minutes: 100, load }], roomPerDay: [60] };
-    expect(percentThatFits([60], tooLong)).toBe(100);
-    expect(percentThatFits([40], tooLong)).toBe(80);
+    const upToOnSunday = (minutes: number) => ({
+      roomPerDay: [minutes],
+      roomOnWeekday: new Map([[SUNDAY, minutes]]),
+    });
+    const rides = [{ minutes: 100, load, weekday: SUNDAY }];
+    const tooLong = { ...upToOnSunday(60), rides };
+    expect(percentThatFits(upToOnSunday(60), tooLong)).toBe(100);
+    expect(percentThatFits(upToOnSunday(40), tooLong)).toBe(80);
   });
 });

@@ -1,4 +1,5 @@
 import type { AthleteCard } from "../athlete.js";
+import { weekdayOf } from "../civil-date.js";
 import { eventDateIn } from "../day-limits.js";
 import { effortOf, loadOf } from "../intensity.js";
 import type { PlanSession, ScorecardPlan } from "../plan.js";
@@ -9,7 +10,7 @@ import { reaches, sum } from "./amounts.js";
 import { hardRidePlacesIn, hardRidesThatFit, type HardRidePlaces } from "./hard-ride-places.js";
 import { keySessionsIn, plannedSessionsIn, trainingIn, type KeySession } from "./key-sessions.js";
 import { rideLoadOf, type RideLoad } from "./load-range.js";
-import { roomInAWeek, roomPerDayIn } from "./room.js";
+import { roomInAWeek, roomOfDays } from "./room.js";
 import type { Ride, RidesInTheirRoom } from "./what-fits.js";
 
 export interface WeekFacts extends WeekStructure, RidesInTheirRoom {
@@ -39,15 +40,16 @@ function readFacts(plan: ScorecardPlan, athlete: AthleteCard, thresholds: Thresh
   const weeks = structure.weeks.map((each): WeekFacts => {
     const { week, trainingMinutes } = each;
     const training = trainingIn(week, athlete);
-    const roomPerDay = roomPerDayIn(week, athlete, thresholds);
+    const room = roomOfDays(week, athlete, thresholds);
     const rides = training.map((session): Ride => ({
+      weekday: session.date === null ? null : weekdayOf(session.date),
       minutes: session.minutes,
       load: rideLoadOf(session, athlete, thresholds),
     }));
     const fullFrom = thresholds.quality.atHoursLimitFrom.value;
     return {
       ...each,
-      roomPerDay,
+      ...room,
       rides,
       load: sum(training.map((session) => loadOf(session, thresholds).load)),
       rideLoads: rides.map(({ load }) => load),
@@ -55,7 +57,10 @@ function readFacts(plan: ScorecardPlan, athlete: AthleteCard, thresholds: Thresh
       minutesOfUnclearRides: minutesOf(
         plannedSessionsIn(week, athlete).filter((session) => isUnclear(session, thresholds)),
       ),
-      isAtHoursLimit: reaches(trainingMinutes * 100, roomInAWeek(roomPerDay, athlete) * fullFrom),
+      isAtHoursLimit: reaches(
+        trainingMinutes * 100,
+        roomInAWeek(room.roomPerDay, athlete) * fullFrom,
+      ),
       hasOnlyOwnRides:
         training.length > 0 && training.every((session) => isAthletesOwn(session, athlete)),
       hardRidePlaces: hardRidePlacesIn(week, plan, athlete, thresholds),

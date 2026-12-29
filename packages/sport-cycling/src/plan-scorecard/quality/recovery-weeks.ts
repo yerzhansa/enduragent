@@ -92,11 +92,12 @@ export const recoveryWeekDepth: PlanCheck = {
   run: (plan, athlete, thresholds) => {
     const { value, unit, source } = thresholds.quality.recoveryBelowLoadingUpTo;
     const { weeks, loading, eventDate } = planFactsOf(plan, athlete, thresholds);
-    const easier = weeks.flatMap(({ week, kind, roomPerDay, percentBelowLoading }) => {
+    const easier = weeks.flatMap((facts) => {
+      const { week, kind, percentBelowLoading } = facts;
       const before = loading.filter((each) => each.week.number < week.number).at(-1);
       const isEasier = kind === "recovery" || kind === "empty";
       if (!isEasier || before === undefined || holdsDate(week, eventDate)) return [];
-      const fits = percentThatFits(roomPerDay, before);
+      const fits = percentThatFits(facts, before);
       const atMost = 100 - ((100 - value) * fits) / 100;
       return fits > 0 ? [{ week, lighter: percentBelowLoading ?? 100, atMost }] : [];
     });
