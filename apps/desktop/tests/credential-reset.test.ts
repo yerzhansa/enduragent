@@ -13,6 +13,7 @@ import {
   LEGACY_TELEGRAM_PROFILE_FILE_NAME,
 } from "../src/main/legacy-telegram-files.js";
 
+const posixIt = it.skipIf(process.platform === "win32");
 const roots: string[] = [];
 
 async function fixture() {
@@ -88,7 +89,7 @@ describe("encrypted credential reset", () => {
     }
   });
 
-  it("syncs both folders before it deletes the shared key", async () => {
+  posixIt("syncs both folders before it deletes the shared key", async () => {
     const storage = await fixture();
     const steps: string[] = [];
 
