@@ -4,14 +4,16 @@ import { judged, notApplicable, notMeasurable, weekPlace } from "../outcome.js";
 import type { PlanWeek } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
-import { reaches, shownOutside } from "./amounts.js";
+import { reaches, shownOutside, type Range } from "./amounts.js";
 import { growsAbove, knownLoad, staysBelow, type Answer, type RideLoad } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type PlanFacts, type WeekFacts } from "./plan-facts.js";
 import { TAPER_KIND_OF } from "./race-weeks.js";
 import { isBackFromTimeOff, RECENT_LOAD } from "./recent-riding.js";
 import { roomInAWeek } from "./room.js";
 import { EVENT_TYPE } from "./taper-size.js";
-import { percentThatFits } from "./what-fits.js";
+import { shareOfLoadThatFits, percentThatFits } from "./what-fits.js";
+
+const ALL_FITS: Range = { least: 1, most: 1 };
 
 const RECENT_MINUTES = "the athlete's weekly minutes in the last 4 to 6 weeks";
 
@@ -20,6 +22,7 @@ interface Amount {
   readonly recent: number;
   readonly totalOf: (week: WeekFacts) => number;
   readonly partsOf: (week: WeekFacts) => readonly RideLoad[];
+  readonly shareThatFits: (first: WeekFacts, next: WeekFacts) => Range;
 }
 
 interface Finding {
@@ -42,7 +45,7 @@ function sharesThatTheTaperMayLeave(
 }
 
 function leastPercentsOfRecent(
-  { weeks, loading, eventDate }: PlanFacts,
+  { weeks, eventDate }: PlanFacts,
   athlete: AthleteCard,
   thresholds: Thresholds,
 ): readonly number[] {
@@ -51,11 +54,14 @@ function leastPercentsOfRecent(
   const room = roomInAWeek(first.roomPerDay, athlete);
   const isFull = reaches(first.trainingMinutes * 100, room * atHoursLimitFrom.value);
   if (room === 0 || isFull || holdsDate(first.week, eventDate)) return [];
-  const next = loading.find(({ week }) => week.number > first.week.number);
-  const fits = next === undefined ? 100 : percentThatFits(first, next);
   return sharesThatTheTaperMayLeave(first.week, eventDate, athlete, thresholds).map(
-    (share) => (firstWeekFrom.value * fits * share) / 100 ** 2,
+    (share) => (firstWeekFrom.value * share) / 100,
   );
+}
+
+function shareOfMinutesThatFits(first: WeekFacts, next: WeekFacts): Range {
+  const share = percentThatFits(first, next) / 100;
+  return { least: share, most: share };
 }
 
 function answerForEach(answers: readonly Answer[]): Finding["answer"] {
@@ -64,15 +70,17 @@ function answerForEach(answers: readonly Answer[]): Finding["answer"] {
 }
 
 function findingsAbout(
-  { name, recent, totalOf, partsOf }: Amount,
-  { weeks }: PlanFacts,
+  { name, recent, totalOf, partsOf, shareThatFits }: Amount,
+  { weeks, loading }: PlanFacts,
   leastPercents: readonly number[],
   { quality }: Thresholds,
 ): Finding[] {
   const { firstWeekFrom, firstWeekUpTo } = quality;
   const [first] = weeks;
   const firstRidden = weeks.find(({ kind }) => kind !== "empty") ?? first;
-  const before = knownLoad(recent);
+  const next = loading.find(({ week }) => week.number > first.week.number);
+  const { least, most } = next === undefined ? ALL_FITS : shareThatFits(first, next);
+  const thatFits: RideLoad = { ownRide: null, least: recent * least, most: recent * most };
   const findingAt = (
     week: WeekFacts,
     size: "small" | "big",
@@ -83,16 +91,16 @@ function findingsAbout(
       place: weekPlace(week.week),
       problem: `the ${name} of the first week${week === first ? "" : " with rides"} are too ${size} a share of the athlete's recent weekly ${name}`,
       ...shownOutside((totalOf(week) * 100) / recent, {
-        ...(leastPercents.length === 0 ? {} : { atLeast: Math.min(...leastPercents) }),
+        ...(leastPercents.length === 0 ? {} : { atLeast: Math.min(...leastPercents) * least }),
         atMost: firstWeekUpTo.value,
       }),
       unit: firstWeekFrom.unit,
       source: firstWeekFrom.source,
     },
   });
-  const tooBig = growsAbove(before, partsOf(firstRidden), firstWeekUpTo.value - 100);
+  const tooBig = growsAbove(knownLoad(recent), partsOf(firstRidden), firstWeekUpTo.value - 100);
   const tooSmall = answerForEach(
-    leastPercents.map((atLeast) => staysBelow(before, partsOf(first), atLeast - 100)),
+    leastPercents.map((atLeast) => staysBelow([thatFits], partsOf(first), atLeast - 100)),
   );
   return [
     ...(leastPercents.length === 0 ? [] : [findingAt(first, "small", tooSmall)]),
@@ -105,7 +113,7 @@ export const firstWeekFits: PlanCheck = {
   tier: "quality",
   safety: true,
   statement:
-    "The first week has 85 to 110 percent of the minutes and of the load that the athlete rode in recent weeks. When one of the two is missing, the other can still show that the week does not fit, but not that it does. When days off or limits leave less room than the next loading week needs, the 85 percent count only for the part that still fits. A first week that already belongs to the last 7 days before the event keeps 40 percent of that, and one in the first taper step of an ultra or a stage race 65 percent. There is no lower limit when the week fills the athlete's time or holds the event.",
+    "The first week has 85 to 110 percent of the minutes and of the load that the athlete rode in recent weeks. When one of the two is missing, the other can still show that the week does not fit, but not that it does. When days off or limits leave less room than the next loading week needs, the 85 percent count only for the part that still fits: of the minutes for the minutes, of the load for the load. A first week that already belongs to the last 7 days before the event keeps 40 percent of that, and one in the first taper step of an ultra or a stage race 65 percent. There is no lower limit when the week fills the athlete's time or holds the event.",
   run: (plan, athlete, thresholds) => {
     const { recentWeeklyMinutes, recentWeeklyLoad } = athlete;
     const facts = planFactsOf(plan, athlete, thresholds);
@@ -122,6 +130,7 @@ export const firstWeekFits: PlanCheck = {
               recent: recentWeeklyMinutes,
               totalOf: (week) => week.trainingMinutes,
               partsOf: (week) => knownLoad(week.trainingMinutes),
+              shareThatFits: shareOfMinutesThatFits,
             },
           ];
     const load: Amount[] =
@@ -133,6 +142,7 @@ export const firstWeekFits: PlanCheck = {
               recent: recentWeeklyLoad,
               totalOf: (week) => week.load,
               partsOf: (week) => week.rideLoads,
+              shareThatFits: shareOfLoadThatFits,
             },
           ];
     const leastPercents = leastPercentsOfRecent(facts, athlete, thresholds);

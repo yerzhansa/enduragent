@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
-import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
+import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import type { ScorecardPlan, Weekday } from "../../../src/plan-scorecard/plan.js";
 import { inSessions, inWeeks, isKeySession, longerWeeks, planned } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
-import { THURSDAY } from "../plans/written-plan.js";
 import {
+  at,
+  SATURDAY,
+  SUNDAY,
+  THURSDAY,
+  TUESDAY,
+  WEDNESDAY,
+  type WrittenRide,
+} from "../plans/written-plan.js";
+import {
+  daysOff,
   easy,
   intervals,
   loadOfEasyMinutes,
@@ -77,6 +86,110 @@ describe("a first week next to recent minutes without a recent load", () => {
     expect(resultFor({ recentWeeklyMinutes: 360, recentWeeklyLoad: LOAD_OF_WEEK_ONE })).toBe(
       "pass",
     );
+  });
+});
+
+describe("the load of a first week that days off cut", () => {
+  const hardOn = (weekday: Weekday) => intervals(4, 10, 100, weekday);
+  const easyOn = (weekday: Weekday) => ({ ...easy(hardOn(weekday).minutes), weekday });
+  const [shorterRide, longRide] = [easy(66), long(120)];
+  const usual = [hardOn(TUESDAY), hardOn(THURSDAY), shorterRide, longRide];
+  const loadOf = (rides: typeof usual) => loadOfTheFirstWeek(riders([rides]).plan);
+  const minutesOf = (rides: typeof usual) => rides.reduce((sum, { minutes }) => sum + minutes, 0);
+  const TUESDAY_OFF = daysOff("1999-01-05");
+  const HARD_DAYS_OFF = [TUESDAY_OFF, daysOff("1999-01-07")];
+  const SATURDAY_OFF = daysOff("1999-01-09");
+  const SUNDAY_OFF = daysOff("1999-01-10");
+
+  const beforeWeekTwo = (
+    rides: typeof usual,
+    rules: readonly AthleteRule[],
+    next: typeof usual = usual,
+    athlete: Partial<AthleteCard> = {},
+  ) =>
+    riders([rides, next], {
+      rideDays: { kind: "chosen", weekdays: [2, 4, 6, 7] },
+      recentWeeklyMinutes: minutesOf(next),
+      recentWeeklyLoad: loadOf(next),
+      rules,
+      ...athlete,
+    });
+  const resultWith = (...given: Parameters<typeof beforeWeekTwo>) =>
+    resultOf("first-week-fits", beforeWeekTwo(...given));
+  const problemsWith = (...given: Parameters<typeof beforeWeekTwo>) => {
+    const outcome = runCheck("first-week-fits", beforeWeekTwo(...given));
+    return outcome.result === "fail" ? outcome.violations.map(({ problem }) => problem) : [];
+  };
+  const LOAD_TOO_SMALL =
+    "the load of the first week are too small a share of the athlete's recent weekly load";
+
+  it("may be lower by the load of the hard rides on those days", () => {
+    expect(resultWith([shorterRide, longRide], HARD_DAYS_OFF)).toBe("pass");
+    expect(resultWith([shorterRide, longRide], [])).toBe("fail 1");
+  });
+
+  it("may be lower also when no ride has a date", () => {
+    const next = [hardOn(TUESDAY), hardOn(THURSDAY), easyOn(SATURDAY), hardOn(SUNDAY)];
+    const resultWithoutDates = (rules: readonly AthleteRule[]) => {
+      const { plan, athlete } = beforeWeekTwo([easyOn(SATURDAY)], rules, next);
+      const weeks = plan.weeks.map((week) => ({
+        ...week,
+        sessions: week.sessions.map((session) => ({ ...session, date: null })),
+      }));
+      return resultOf("first-week-fits", { plan: { ...plan, weeks }, athlete });
+    };
+    expect(resultWithoutDates([...HARD_DAYS_OFF, SUNDAY_OFF])).toBe("pass");
+    expect(resultWithoutDates([])).toBe("fail 1");
+  });
+
+  it("is too low when the rides that are left lost their hard work", () => {
+    const rules = [SATURDAY_OFF];
+    expect(resultWith([hardOn(TUESDAY), hardOn(THURSDAY), longRide], rules)).toBe("pass");
+    expect(problemsWith([easyOn(TUESDAY), easyOn(THURSDAY), longRide], rules)).toEqual([
+      LOAD_TOO_SMALL,
+    ]);
+  });
+
+  it("is too low when a free day had room for the lost hard ride", () => {
+    const week = (ride: WrittenRide) => [ride, hardOn(THURSDAY), shorterRide, longRide];
+    const athlete = {
+      rideDays: { kind: "chosen", weekdays: [2, 3, 4, 6, 7] },
+      recentWeeklyLoad: loadOf(usual) + 15,
+    } as const;
+    expect(resultWith(week(hardOn(WEDNESDAY)), [TUESDAY_OFF], usual, athlete)).toBe("pass");
+    expect(problemsWith(week(easyOn(WEDNESDAY)), [TUESDAY_OFF], usual, athlete)).toEqual([
+      LOAD_TOO_SMALL,
+    ]);
+  });
+
+  it("is judged also when the next loading week has rides without any load", () => {
+    const next = usual.map((ride) => ({
+      ...ride,
+      steps: [{ minutes: ride.minutes, target: at(0) }],
+    }));
+    const recent = { recentWeeklyLoad: loadOf(usual) };
+    const rides = [easyOn(THURSDAY), shorterRide, longRide];
+    expect(problemsWith(rides, [TUESDAY_OFF], next, recent)).toEqual([LOAD_TOO_SMALL]);
+  });
+
+  it("has the same upper limit", () => {
+    const rides = [shorterRide, longRide];
+    const shareOfRecent = (percent: number) =>
+      resultWith(rides, HARD_DAYS_OFF, usual, {
+        recentWeeklyMinutes: minutesOf(rides),
+        recentWeeklyLoad: (loadOf(rides) * 100) / percent,
+      });
+    expect(shareOfRecent(110)).toBe("pass");
+    expect(shareOfRecent(111)).toBe("fail 1");
+  });
+
+  it("asks for the steps when the lost ride has none and its load decides", () => {
+    const next = [{ ...hardOn(TUESDAY), steps: null }, hardOn(THURSDAY), shorterRide, longRide];
+    const resultOfRides = (rides: typeof usual) =>
+      resultWith(rides, [TUESDAY_OFF], next, { recentWeeklyLoad: 290 });
+    expect(resultOfRides([hardOn(THURSDAY), shorterRide, longRide])).toBe("pass");
+    expect(resultOfRides([easyOn(THURSDAY), shorterRide, longRide])).toBe(NO_LOAD);
+    expect(resultOfRides([shorterRide, longRide])).toBe("fail 1");
   });
 });
 

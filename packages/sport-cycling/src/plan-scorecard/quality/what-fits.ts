@@ -1,4 +1,4 @@
-import { exceeds, sum } from "./amounts.js";
+import { exceeds, sum, type Range } from "./amounts.js";
 import { partOf, type RideLoad } from "./load-range.js";
 import type { RoomOfDays } from "./room.js";
 
@@ -39,19 +39,25 @@ const mostMinutesTaken = (
   { rides, roomPerDay: ownRoom }: RidesInTheirRoom,
 ): number => minutesThatFit(rides, ownRoom) - minutesThatFit(rides, roomPerDay);
 
-function minutesTakenOnTheirDays(
+const haveDates = (rides: readonly Ride[]): boolean =>
+  rides.every(({ weekday }) => weekday !== null);
+
+function shareTakenOnItsDay(
   { roomOnWeekday }: RoomOfDays,
   { rides, roomOnWeekday: ownRoom }: RidesInTheirRoom,
+  { weekday }: Ride,
 ): number {
-  const weekdays = [...new Set(rides.map(({ weekday }) => weekday))];
-  const taken = weekdays.map((weekday) => {
-    if (weekday === null) return Number.POSITIVE_INFINITY;
-    const minutes = sum(rides.filter((ride) => ride.weekday === weekday).map((r) => r.minutes));
-    const thatFitInto = (room: ReadonlyMap<number, number>) =>
-      Math.min(minutes, room.get(weekday) ?? 0);
-    return Math.max(0, thatFitInto(ownRoom) - thatFitInto(roomOnWeekday));
-  });
-  return sum(taken);
+  if (weekday === null) return 1;
+  const minutes = sum(rides.filter((ride) => ride.weekday === weekday).map((r) => r.minutes));
+  const thatFitInto = (room: ReadonlyMap<number, number>) =>
+    Math.min(minutes, room.get(weekday) ?? 0);
+  return Math.max(0, thatFitInto(ownRoom) - thatFitInto(roomOnWeekday)) / Math.max(1, minutes);
+}
+
+function minutesTakenOnTheirDays(room: RoomOfDays, reference: RidesInTheirRoom): number {
+  const { rides } = reference;
+  if (!haveDates(rides)) return Number.POSITIVE_INFINITY;
+  return sum(rides.map((ride) => ride.minutes * shareTakenOnItsDay(room, reference, ride)));
 }
 
 function percentLeft({ rides }: RidesInTheirRoom, taken: number): number {
@@ -78,6 +84,11 @@ interface LoadsInTheRoom {
   readonly taken: readonly RideLoad[];
 }
 
+const splitLoads = (rides: readonly Ride[], shareKept: (ride: Ride) => number): LoadsInTheRoom => ({
+  fitting: rides.map((ride) => partOf(ride.load, shareKept(ride))),
+  taken: rides.map((ride) => partOf(ride.load, 1 - shareKept(ride))),
+});
+
 export function loadsInTheRoom(
   roomPerDay: readonly number[],
   reference: RidesInTheirRoom,
@@ -87,11 +98,22 @@ export function loadsInTheRoom(
     return { fitting: rides.map(({ load }) => load), taken: [] };
   const kept = ridesThatFit(rides, roomPerDay, ({ load }) => load.most);
   const minutesKept = new Map(kept.map(({ ride, minutes }) => [ride, minutes]));
-  const shareKept = (ride: Ride) => (minutesKept.get(ride) ?? 0) / Math.max(1, ride.minutes);
-  return {
-    fitting: rides.map((ride) => partOf(ride.load, shareKept(ride))),
-    taken: rides.map((ride) => partOf(ride.load, 1 - shareKept(ride))),
+  return splitLoads(rides, (ride) => (minutesKept.get(ride) ?? 0) / Math.max(1, ride.minutes));
+}
+
+export function shareOfLoadThatFits(room: RoomOfDays, reference: RidesInTheirRoom): Range {
+  const { rides } = reference;
+  const inTheRoom = loadsInTheRoom(room.roomPerDay, reference);
+  const onTheirDays = splitLoads(rides, (ride) => 1 - shareTakenOnItsDay(room, reference, ride));
+  const shareWhen = (keptAt: keyof Range, takenAt: keyof Range) => {
+    const shares = (haveDates(rides) ? [inTheRoom, onTheirDays] : [inTheRoom]).map((loads) => {
+      const kept = sum(loads.fitting.map((load) => load[keptAt]));
+      const taken = sum(loads.taken.map((load) => load[takenAt]));
+      return taken === 0 ? 1 : kept / (kept + taken);
+    });
+    return Math.max(...shares);
   };
+  return { least: shareWhen("least", "most"), most: shareWhen("most", "least") };
 }
 
 export const isCutAgainst = (roomPerDay: readonly number[], reference: RidesInTheirRoom): boolean =>

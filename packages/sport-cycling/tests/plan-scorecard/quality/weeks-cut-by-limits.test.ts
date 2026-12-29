@@ -18,7 +18,6 @@ import {
   daysOff,
   easy,
   intervals,
-  loadOfEasyMinutes,
   loadOfTheFirstWeek,
   long,
   resultOf,
@@ -95,7 +94,7 @@ describe("a first week that the athlete's days off cut", () => {
 
   it("is not too light", () => {
     const rules = [FIRST_DAYS_OFF];
-    const cut = planned(withoutTwoRides, { rules, recentWeeklyLoad: loadOfEasyMinutes(360) });
+    const cut = planned(withoutTwoRides, { rules, recentWeeklyLoad });
     expect(resultOf("first-week-fits", cut)).toBe("pass");
     expect(resultOf("first-week-fits", planned(PROVING_PLAN.plan, { recentWeeklyLoad }))).toBe(
       "pass",
