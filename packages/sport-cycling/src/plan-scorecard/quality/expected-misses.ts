@@ -23,14 +23,14 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     strength: "4 x 12 minutes in place of 3 x 16",
     checkId: "weeks-not-copied",
     reason:
-      "Intervals of another length are another session, also when their hard minutes are the same. The check for growth inside a block catches this plan.",
+      "Intervals of another length are another session, also when their hard minutes are the same. Inside a block, the check for growth catches this plan. In a later block no check on copying names such a week: 56 weeks in 55 of the 2,015 merge plans, which all fail this check for other weeks.",
   },
   {
     fault: "disguised-copy",
     strength: "a third key session of 3 x 3 minutes",
     checkId: "weeks-not-copied",
     reason:
-      "A week with one more key session is no copy, however short that session is. The check for growth inside a block catches this plan.",
+      "A week with one more key session is no copy, however short that session is. Inside a block, the check for growth catches this plan. In a later block no check on copying names such a week.",
   },
   {
     fault: "copy-first-block",

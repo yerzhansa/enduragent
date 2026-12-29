@@ -10,6 +10,9 @@ export interface KnownFalseAlarm {
 
 const COUNTED_ON = "2026-12-29";
 
+const PLACE_FOR_A_HARD_RIDE =
+  "A place for a hard ride is a day before the event with at least 8 minutes of time on which the athlete allows hard riding, outside the days next to an own hard group ride and to another place, and within the number of hard rides and of all rides that a week may have.";
+
 export const KNOWN_FALSE_ALARMS: readonly KnownFalseAlarm[] = [
   {
     id: "block-week-on-purpose",
@@ -28,8 +31,7 @@ export const KNOWN_FALSE_ALARMS: readonly KnownFalseAlarm[] = [
       "The athlete has the same few hours each week, a limit on each day, and allows no hard ride.",
     reason:
       "Every ride already has the length of its day and none may get harder, so a plan that uses all the hours in 3 loading weeks repeats them.",
-    countedAs:
-      "Plans without a place for a hard ride in any week, in which each week that the check names fills at least 95 percent of the room of its days.",
+    countedAs: `Plans without a place for a hard ride in any week, in which each week that the check names fills at least 95 percent of the room of its days. ${PLACE_FOR_A_HARD_RIDE}`,
     plansInTheMergeSet: 3,
     countedOn: COUNTED_ON,
   },
@@ -40,8 +42,8 @@ export const KNOWN_FALSE_ALARMS: readonly KnownFalseAlarm[] = [
     reason:
       "A week counts as easier when it is 30 percent lighter than the week before it. When limits already cut that week, the easier week looks like one more loading week.",
     countedAs:
-      "Plans that fail one of the checks and have a week that counts as loading, although it is at least 30 percent lighter than the last loading week but one. Days off or limits leave the loading week between them too little room for the riding of that earlier week.",
-    plansInTheMergeSet: 8,
+      "Plans that fail one of the checks and have three loading weeks, one after another when all other weeks are left out, of which the third is at least 30 percent lighter than the first. Days off or limits leave the second one too little room for all the minutes of the first.",
+    plansInTheMergeSet: 10,
     countedOn: COUNTED_ON,
   },
   {
@@ -74,8 +76,7 @@ export const KNOWN_FALSE_ALARMS: readonly KnownFalseAlarm[] = [
     situation: "The athlete forbids hard riding in some of the loading weeks.",
     reason:
       "The check adds up all loading weeks, so the other weeks would have to hold the hard work of these too. A plan with fewer minutes in the forbidden weeks can pass.",
-    countedAs:
-      "Plans that fail the check, have a loading week without a place for a hard ride, and would still fail it if every other loading week had as much hard time as the check for easy riding allows.",
+    countedAs: `Plans that fail the check, have a loading week without a place for a hard ride, and would still fail it if every other loading week had as much hard time as the check for easy riding allows. ${PLACE_FOR_A_HARD_RIDE}`,
     plansInTheMergeSet: 31,
     countedOn: COUNTED_ON,
   },
@@ -85,8 +86,7 @@ export const KNOWN_FALSE_ALARMS: readonly KnownFalseAlarm[] = [
     situation: "The loading weeks have a place for only one hard ride, or for none.",
     reason:
       "The check counts the places in easier weeks and in race week too, and then asks for two kinds of key session.",
-    countedAs:
-      "Plans that fail the check and have fewer than 2 places for a hard ride in all loading weeks together.",
+    countedAs: `Plans that fail the check and have fewer than 2 places for a hard ride in all loading weeks together. ${PLACE_FOR_A_HARD_RIDE}`,
     plansInTheMergeSet: 11,
     countedOn: COUNTED_ON,
   },
