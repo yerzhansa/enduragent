@@ -54,6 +54,14 @@ describe("the first day that can hold the fitness test", () => {
     ["with exactly 60 minutes a week", { weeklyMinutesLimit: 60 }, "1999-01-05"],
     ["none in a week of 59 minutes", { weeklyMinutesLimit: 59 }, "not-applicable"],
     ["none when the longest ride is 59 minutes", { longestRideMinutes: 59 }, "not-applicable"],
+    [
+      "none when the longest ride is 59 minutes, although each day allows 90",
+      {
+        longestRideMinutes: 59,
+        rules: [{ kind: "dates-minutes", from: null, to: null, minutes: 90 }],
+      },
+      "not-applicable",
+    ],
     ["none without a day for hard riding", { rules: [until("1999-02-01")] }, "not-applicable"],
   ])("is %s", (_name, athlete, date) => {
     expect(firstDayUnder(athlete)).toBe(date);
@@ -104,6 +112,29 @@ describe("the first day that can hold the fitness test", () => {
       }));
     expect(firstDayUnder(athlete, withMoreRidesOnMonday(2))).toBe("1999-01-13");
     expect(firstDayUnder(athlete, withMoreRidesOnMonday(3))).toBe("1999-01-18");
+  });
+
+  it("is not in a week that the athlete's own five rides fill", () => {
+    const firstDayBeside = (ownRides: number) => {
+      const weekdays = ([2, 3, 4, 5, 6] as const).slice(0, ownRides);
+      const plan = weekdays.reduce(
+        (before, weekday) =>
+          rideAdded(before, 1, weekday, {
+            role: "group-ride",
+            steps: null,
+            statedEffort: "easy",
+          }),
+        weekChanged(SOUND_PLAN, 1, () => ({ sessions: [] })),
+      );
+      const rules = weekdays.map((weekday) => ({
+        kind: "group-ride" as const,
+        weekday,
+        minutes: 30,
+        effort: "easy" as const,
+      }));
+      return firstDayUnder({ ...FLEXIBLE, rules }, plan);
+    };
+    expect([4, 5].map(firstDayBeside)).toEqual(["1999-01-04", "1999-01-11"]);
   });
 });
 

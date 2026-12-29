@@ -12,6 +12,10 @@ export type WorkTargetType =
 
 export type HardSessionType = WorkTargetType | "test" | "not-stated";
 
+export function isWorkType(type: HardSessionType): type is WorkTargetType {
+  return type !== "test" && type !== "not-stated";
+}
+
 function overUnderMinutes(steps: readonly PlanStep[], thresholds: Thresholds): number {
   const crosses = thresholds.structure.overUnderCrosses.value;
   const easyUpTo = thresholds.intensity.enduranceUpTo.value;

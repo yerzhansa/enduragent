@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { measuredText } from "../../src/plan-scorecard/outcome.js";
+import { judged, measuredText } from "../../src/plan-scorecard/outcome.js";
 
 describe("the text of a measured distance", () => {
   it.each([
@@ -10,5 +10,11 @@ describe("the text of a measured distance", () => {
     [0.2500000000412, 0.25, "measured 0.2500000000412, expected at most 0.25"],
   ])("is short for %s, and never looks like the limit it misses", (measured, atMost, text) => {
     expect(measuredText({ measured, expected: { atMost }, unit: "ratio" })).toBe(text);
+  });
+});
+
+describe("a check that finds nothing wrong", () => {
+  it("says how much it compared", () => {
+    expect(judged([], 3)).toEqual({ result: "pass", measures: { compared: 3 } });
   });
 });

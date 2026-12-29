@@ -22,7 +22,7 @@ export const HOW_TO_NAME_A_PAIR = [
   "No pair has this name. Give a line of one of the three lists, also with NEW, GONE or CHANGED before it, or its first columns:",
   `  "random 53 | week[fixed].usableWeekdays: one more day"`,
   `  "week.weeklyHoursLimit | event rider with flexible days | 6 hours to 6.5 hours"`,
-  "For a line of measured-pairs.txt you see its first athlete who fails, or one of its athletes when none fails. For another, take the number from its last column.",
+  'For a line of measured-pairs.txt you see its first athlete who fails, or one of its athletes when none fails. For a CHANGED line with its "listed as" line you see the first athlete who fails only now, or else the first who no longer fails. For another, take the number from the last column.',
   `The "steps with two plans" lines of large-jumps.txt count steps and name no pair.`,
 ];
 
@@ -47,10 +47,32 @@ function editedPair(name: string, inputAndEdit: string): FoundPair | null {
   return { edited, pair, rules: found.edit.rules };
 }
 
-function measuredPair(inputAndEdit: string, group: string, failing: string): FoundPair | null {
-  const names = /^\d/u.test(failing)
-    ? [`${RANDOM}${failing.split(" ")[0]}`]
-    : [...mergeAthletes().keys()].filter((name) => name.startsWith(RANDOM));
+const columnsOf = (line: string) =>
+  withoutChangeWord(line)
+    .split(" | ")
+    .map((column) => column.trim());
+
+const numbersIn = (line: string) =>
+  (columnsOf(line).at(-1) ?? "").split(" ").filter((each) => /^\d+$/u.test(each));
+
+function athleteToShow(line: string, listedAs: string | undefined): string | undefined {
+  const failing = numbersIn(line);
+  if (listedAs === undefined) return failing.at(0);
+  const listed = numbersIn(listedAs);
+  const newlyFailing = failing.filter((each) => !listed.includes(each));
+  const noLongerFailing = listed.filter((each) => !failing.includes(each));
+  return [...newlyFailing, ...noLongerFailing, ...failing].at(0);
+}
+
+function measuredPair(
+  inputAndEdit: string,
+  group: string,
+  athlete: string | undefined,
+): FoundPair | null {
+  const names =
+    athlete === undefined
+      ? [...mergeAthletes().keys()].filter((name) => name.startsWith(RANDOM))
+      : [`${RANDOM}${athlete}`];
   for (const name of names) {
     const found = editedPair(name, inputAndEdit);
     if (found !== null && groupText(found.edited.after) === group) return found;
@@ -106,13 +128,12 @@ function resultLines(rule: PairRule, pair: PlanPair): string[] {
 }
 
 export function shownPair(line: string): string[] | null {
-  const [first = "", second = "", third = "", , last = ""] = withoutChangeWord(line.split("\n")[0])
-    .split(" | ")
-    .map((column) => column.trim());
+  const [current, listedAs] = line.split("\n");
+  const [first = "", second = "", third = ""] = columnsOf(current);
   const found =
     sweptPair(first, second, third) ??
     editedPair(first, second) ??
-    measuredPair(first, third, last);
+    measuredPair(first, third, athleteToShow(current, listedAs));
   if (found === null) return null;
   const { edited, pair, rules } = found;
   const weeks = Math.max(

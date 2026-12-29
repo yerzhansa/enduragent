@@ -10,8 +10,12 @@ const files = readdirSync(FOLDER, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => relative(FOLDER, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
 
-const MAY_READ_CLAIMS = ["promises/easier-weeks-lighter.ts"];
 const DEFINES_CLAIMS = ["from-creation-draft.ts", "plan.ts"];
+const MAY_READ_CLAIMS = {
+  claimedPhase: ["quality/labels-match-content.ts"],
+  claimedEasier: ["promises/easier-weeks-lighter.ts", "quality/labels-match-content.ts"],
+  claimedPurpose: ["quality/key-sessions-say-why.ts"],
+};
 
 const read = (file: string) => readFileSync(join(FOLDER, file), "utf8");
 
@@ -77,10 +81,13 @@ describe("the scorecard works without the planner", () => {
     expect(importProblems(file, 'import type { PlanCheck } from "../index.js";')).toEqual([]);
   });
 
-  it("lets only the named checks read what a plan claims about itself", () => {
-    const readers = files.filter((file) => /claimed(?:Phase|Easier|Purpose)/u.test(read(file)));
-    expect(readers.sort()).toEqual([...DEFINES_CLAIMS, ...MAY_READ_CLAIMS].sort());
-  });
+  it.each(Object.entries(MAY_READ_CLAIMS))(
+    "lets only the named checks read a plan's %s",
+    (claim, mayRead) => {
+      const readers = files.filter((file) => read(file).includes(claim));
+      expect(readers.sort()).toEqual([...DEFINES_CLAIMS, ...mayRead].sort());
+    },
+  );
 
   it("does not let the adapter run planner code either", () => {
     const planted = 'import { rulesFor } from "../creation-limits.js";';
