@@ -2,7 +2,7 @@ import type { AthleteCard } from "../athlete.js";
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import { changePercent, exceeds, shownOutside } from "./amounts.js";
-import { growsAbove, knownLoad, type Answer, type RideLoad } from "./load-range.js";
+import { growsAbove, knownLoad, type RideLoad } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type WeekFacts } from "./plan-facts.js";
 import { isBackToRiding } from "./recent-riding.js";
 import { isCutAgainst, loadsInTheRoom } from "./what-fits.js";
@@ -25,48 +25,12 @@ const loadsBefore = (
     : [...loads, knownLoad(recentWeeklyLoad)];
 };
 
-function cutsExplain(before: readonly WeekFacts[], week: WeekFacts, percent: number): Answer {
-  if (!before.every(({ roomPerDay }) => isCutAgainst(roomPerDay, week))) return "no";
-  const jumpsFrom = before.map(({ roomPerDay, rideLoads }) => {
+function cutsMayExplain(before: readonly WeekFacts[], week: WeekFacts, percent: number): boolean {
+  if (!before.every(({ roomPerDay }) => isCutAgainst(roomPerDay, week))) return false;
+  return before.some(({ roomPerDay, rideLoads }) => {
     const { taken } = loadsInTheRoom(roomPerDay, week);
-    return growsAbove([...rideLoads, ...taken], week.rideLoads, percent);
+    return growsAbove([...rideLoads, ...taken], week.rideLoads, percent) !== "yes";
   });
-  if (jumpsFrom.includes("no")) return "yes";
-  return jumpsFrom.includes("unclear") ? "unclear" : "no";
-}
-
-const thoseThatMayBeTheHeaviest = (weeks: readonly WeekFacts[]): readonly WeekFacts[] =>
-  weeks.filter(
-    ({ rideLoads }) => !weeks.some((other) => growsAbove(rideLoads, other.rideLoads, 0) === "yes"),
-  );
-
-const isNoHarderPerMinute = (
-  week: WeekFacts,
-  before: readonly WeekFacts[],
-  percent: number,
-): boolean =>
-  thoseThatMayBeTheHeaviest(before).every(({ rideLoads, trainingMinutes }) => {
-    const timesAsLong = week.trainingMinutes / trainingMinutes;
-    return growsAbove(rideLoads, week.rideLoads, (100 + percent) * timesAsLong - 100) === "no";
-  });
-
-function verdictOnCutWeeks(
-  before: readonly WeekFacts[],
-  week: WeekFacts,
-  { recentWeeklyMinutes }: AthleteCard,
-  percent: number,
-): Verdict {
-  const explained = cutsExplain(before, week, percent);
-  if (explained === "no") return "jump";
-  if (recentWeeklyMinutes === undefined) return { missing: RECENT_LOAD };
-  const minutes = growsAbove(
-    knownLoad(recentWeeklyMinutes),
-    knownLoad(week.trainingMinutes),
-    percent,
-  );
-  if (minutes === "yes") return "jump";
-  if (explained === "unclear") return { missing: STEPS_OF_EACH_RIDE };
-  return isNoHarderPerMinute(week, before, percent) ? "no-jump" : { missing: RECENT_LOAD };
 }
 
 function verdictOn(
@@ -82,8 +46,8 @@ function verdictOn(
   if (answers.includes("no")) return "no-jump";
   if (answers.includes("unclear")) return { missing: STEPS_OF_EACH_RIDE };
   const isLoadUnknown = athlete.recentWeeklyLoad === undefined && !isBackToRiding(athlete);
-  return reachesTheStart && isLoadUnknown
-    ? verdictOnCutWeeks(before, week, athlete, percent)
+  return reachesTheStart && isLoadUnknown && cutsMayExplain(before, week, percent)
+    ? { missing: RECENT_LOAD }
     : "jump";
 }
 
@@ -117,7 +81,7 @@ export const loadRamp: PlanCheck = {
   tier: "quality",
   safety: true,
   statement:
-    "A loading week carries at most 15 percent more load than the heaviest of the 4 weeks before it. A return to the load of one of those weeks is not a jump, and a week that days off or limits keep low counts as the low week it is. In the first 4 weeks of the plan the athlete's recent weekly load counts as one of the weeks before. When it is missing, and days off or limits cut every week before it by enough to explain the jump, the recent weekly minutes decide, as long as the week carries at most 15 percent more load for each minute than the heaviest week before it. Neither counts for an athlete who is starting again or comes back from weeks off.",
+    "A loading week carries at most 15 percent more load than the heaviest of the 4 weeks before it. A return to the load of one of those weeks is not a jump, and a week that days off or limits keep low counts as the low week it is. In the first 4 weeks of the plan the athlete's recent weekly load counts as one of the weeks before. When it is missing, and days off or limits cut every week before it by enough to explain the jump, the result is not measurable, because the minutes of recent weeks do not show their load. For an athlete who is starting again or comes back from weeks off, only the weeks of the plan count.",
   run: (plan, athlete, thresholds) => {
     const { loadRampUpTo, loadRampLooksBack } = thresholds.quality;
     const { value, unit, source } = loadRampUpTo;
