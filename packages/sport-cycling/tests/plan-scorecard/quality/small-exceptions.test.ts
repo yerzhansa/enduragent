@@ -77,7 +77,8 @@ describe("the days up to an event on a Wednesday", () => {
 });
 
 describe("the rides up to an event with two free days", () => {
-  const usual = [TUESDAY, WEDNESDAY, THURSDAY, SATURDAY, SUNDAY].map((day) => easyRide(day, 60));
+  const days = [TUESDAY, WEDNESDAY, THURSDAY, SATURDAY, SUNDAY] as const;
+  const usual = days.map((day) => easyRide(day, 60));
   const raceWeek = (...rides: readonly WrittenRide[]) =>
     resultOf(
       "taper-keeps-rides",

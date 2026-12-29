@@ -125,7 +125,7 @@ describe("steady intervals whose power crosses the line between two types", () =
   };
   const inTheSameBlock = (first: WrittenRide, again: WrittenRide) =>
     resultOf("weeks-not-copied", riders([weekAt(first), weekAt(again)]));
-  const inThreeSets = (...efforts: Parameters<typeof effort>[]): WrittenRide =>
+  const inThreeSets = (...efforts: Readonly<Parameters<typeof effort>>[]): WrittenRide =>
     keyRide(
       TUESDAY,
       "3 sets",
