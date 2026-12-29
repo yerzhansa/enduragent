@@ -12,7 +12,7 @@ import {
   weekOf,
 } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
-import { easy, long, NO_LOAD, resultOf, riders, runCheck } from "./run-check.js";
+import { easy, intervals, long, NO_LOAD, resultOf, riders, runCheck } from "./run-check.js";
 
 const LOAD_OF_WEEK_ONE = weekOf(1).sessions.reduce(
   (sum, session) => sum + loadOf(session, PROVISIONAL_THRESHOLDS).load,
@@ -111,6 +111,23 @@ describe("a first week in the 14 days before the event", () => {
 
   it("does not ask for the type to say that the week is too heavy", () => {
     expect(firstWeek(345, THIRTEEN_DAYS)).toBe("fail 1");
+  });
+
+  it("asks for the type before the steps", () => {
+    const withoutSteps = { ...intervals(3, 12, 91), minutes: 60, steps: null };
+    const week = [withoutSteps, long(120)];
+    const asksFor = (athlete: Partial<AthleteCard>) =>
+      resultOf(
+        "first-week-fits",
+        riders([week, [easy(60)], [easy(30)]], {
+          goal: { kind: "event", date: THIRTEEN_DAYS },
+          recentWeeklyMinutes: 300,
+          recentWeeklyLoad: 190,
+          ...athlete,
+        }),
+      );
+    expect(asksFor({})).toBe("missing: the type of the event");
+    expect(asksFor({ eventType: "ultra" })).toBe("pass");
   });
 
   it("asks for the recent minutes first", () => {

@@ -26,6 +26,17 @@ describe("the order of the rides in a week decides nothing", () => {
     expect(outcomesInBothOrders("phases-differ", plan).result).toBe("fail");
   });
 
+  it("when a week repeats the two hard rides of the week before on each other's day", () => {
+    const [sweetSpot, vo2max] = [intervals(3, 12, 91), intervals(5, 4, 110, THURSDAY)];
+    const copy = (vo2maxMinutes: number) =>
+      riders([
+        [sweetSpot, vo2max, long(150)],
+        [intervals(5, vo2maxMinutes, 110), { ...sweetSpot, weekday: THURSDAY }, long(150)],
+      ]);
+    expect(outcomesInBothOrders("weeks-not-copied", copy(4)).result).toBe("fail");
+    expect(outcomesInBothOrders("weeks-not-copied", copy(5)).result).toBe("pass");
+  });
+
   it("when the two longest rides of a week are equal, and only the later one is in time", () => {
     const longSaturday = (week: number) =>
       planned(
