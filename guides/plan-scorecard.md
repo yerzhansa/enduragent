@@ -7,7 +7,7 @@ tool for developers. The app does not show it, and it changes no plan.
 - The tests, the lists and the commands are in `packages/sport-cycling/tests/plan-scorecard/`.
   Paths below that start with a folder name, such as `quality/`, start in one of these two.
 
-There are two kinds of check:
+There are two kinds of check for one plan:
 
 - **Promises** (`promises/`) are what the app guarantees, such as the weekly hours. A new broken
   promise turns a test red.
@@ -15,6 +15,13 @@ There are two kinds of check:
   turns red only when today's planner gets worse than the baseline.
 
 There is no total score, because one number would hide which rule is broken.
+
+Two more kinds of rule look at several plans. **Pair rules** (`relations/`) compare the plans of two
+athletes who differ in one answer: the plan must change when it should, and stay the same when it
+should. **Population rules** (`population/`) ask whether very different athletes get different plans.
+
+This guide uses the words of the page, such as loading week, block and key session. The page explains
+each one under "How to read this page".
 
 ## Run it
 
@@ -96,7 +103,7 @@ answers make the rule impossible. If there is one, add it to `RULE_CONFLICTS`.
 
 ## The baseline and the lists
 
-`baseline/baseline.txt` holds what today's planner gets from the quality checks. It fails a test
+`baseline/baseline.txt` holds what today's planner gets from the quality checks and the population rules. It fails a test
 when a number gets worse. Its first lines say what it cannot see. The most important one: when an
 athlete already fails a rule, a worse plan for that athlete changes nothing in the numbers of that
 rule.
@@ -108,8 +115,7 @@ gives everyone the same plan. For each one a test names the checks that must cat
 the reader of the diff:
 
 - `plan-scorecard:baseline` never refuses. It prints `WORSE` lines and writes them.
-- `plan-scorecard:merge-list` refuses a failure that no known finding explains, and more than 1
-  athlete in 100 without a plan. Below that it writes lost plans like any other line.
+- `plan-scorecard:merge-list` refuses a failure or a lost plan without a known reason, and more than 1 athlete in 100 without a plan. Below that it writes each lost plan that has a known reason.
 - `plan-scorecard:pair-list` refuses only pairs in `pair-failures.txt` without a finding or a
   reason. It never refuses a change in the other two lists.
 
@@ -139,13 +145,12 @@ first later loading week that loses no day. That week can be the wrong one to lo
 
 It can also ask for more than its own upper limit of 110 percent, and then no plan passes. This
 needs an own group ride on a day that the first week loses, at least five other days to ride, and no
-later loading week that loses no day. Today the check judges no plan of the app, because the app does
-not hand over the recent minutes and load of an athlete. Fix this limit before it does.
+later loading week that loses no day. Today the app does not hand over the recent minutes and load of an athlete, so the check judges none of its plans. The page shows results only because some of its athletes have recent riding that was filled in by hand. Fix this limit before the app hands over both.
 
 **Other checks that can be too strict**
 
-- The fitness test of the app has a load of about 70. As the only ride of the first week it fails
-  `first-week-fits` when the athlete's recent load was 64 a week or less.
+- The fitness test of the app has a load of about 70. Every first week with that test fails `first-week-fits` when the athlete's recent load was 64 a week or less.
+- `load-ramp`, a safety check, fails a jump near the start when the recent load is missing and no day off or limit explains the jump. With the recent load it might pass.
 - When a day off takes a ride and another day is free, several checks expect the plan to move the
   ride. A good plan that drops it can fail, most often in `load-rises`.
 - `long-ride-jump` does not read the longest recent ride of the athlete. After a cut first week, a
@@ -160,10 +165,12 @@ not hand over the recent minutes and load of an athlete. Fix this limit before i
 
 - When rides have no date, nobody knows which one a day off took. The checks then allow the largest
   loss.
+- `load-ramp` and `load-rises` count the days that are left, not which ride was on the lost day. When
+  too few days are left, they excuse the largest ride, also when the day off took a small one.
 - A line divides two kinds of key session, such as 94 and 95 percent of FTP. The same intervals on
   both sides of it count as two kinds in `hard-session-types`, `specific-work-late` and
   `phases-differ`.
 - In a later block, the same hard minutes in intervals of another length are new work, not a copy.
-- `phases-differ` can pass a plan with a ride without steps that other steps would fail.
+- In rare cases `phases-differ` passes a plan with a ride without steps, although other steps would make it fail.
 - Next to a limit that takes about 5 minutes, a fault right on the edge of a rule can go unseen.
 - A fitness test without steps makes some checks not measurable, although its role says what it is.

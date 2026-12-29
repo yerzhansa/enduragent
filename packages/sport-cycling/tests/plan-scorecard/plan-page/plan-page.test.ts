@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { sum } from "../../../src/plan-scorecard/quality/amounts.js";
+import { scorePlan } from "../../../src/plan-scorecard/scorecard.js";
+import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
 import { KNOWN_BREAKS } from "../plans/known-breaks.js";
 import { PLAN_A } from "../plans/plan-a.js";
 import { PLAN_B } from "../plans/plan-b.js";
+import { PLAN_C } from "../plans/plan-c.js";
 import { QUALITY_DISPUTES } from "../plans/quality-disputes.js";
 import type { WrittenPlan } from "../plans/written-plan.js";
 import { html } from "./html.js";
 import { tagsIn, thingsThatLoad, unescapedTexts } from "./page-scan.js";
 import { planPage } from "./plan-page.js";
+import { judgedChecks } from "./results-html.js";
+import { planResultsOf } from "./rule-view.js";
 import { shownPlans, type ShownPlan } from "./shown-plans.js";
 
 const fixedPlans = shownPlans();
@@ -135,12 +140,14 @@ describe("what a reader sees", () => {
     expect(countOf("Why it is disputed:", page)).toBe(disputes.length);
   });
 
-  it("says that no check fails for Plan B", () => {
-    const page = pageOf(PLAN_B);
-    expect(page).toContain("No check fails");
-    expect(countOf('class="result fails"', page) + countOf('class="result disputed"', page)).toBe(
-      0,
-    );
+  it("says that no check fails only when none does", () => {
+    const { plan, athlete } = PLAN_C;
+    const results = planResultsOf(scorePlan(plan, athlete, PROVISIONAL_THRESHOLDS));
+    const nothingFails = { ...results, failed: [], disputed: [] };
+    const allDisputed = { ...nothingFails, disputed: results.failed };
+    expect(judgedChecks(nothingFails).markup).toContain("No check fails");
+    expect(judgedChecks(results).markup).not.toContain("No check fails");
+    expect(judgedChecks(allDisputed).markup).toContain("Failed checks, all of them disputed");
   });
 
   it("names the missing input of a check that is not measurable", () => {
