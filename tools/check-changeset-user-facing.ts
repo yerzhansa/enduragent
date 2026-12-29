@@ -1,5 +1,6 @@
 import { globSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import parseChangeset from "@changesets/parse";
 import { parse } from "yaml";
 import { z } from "zod";
 import { ext, collectFiles, makeSkipCheck, nonFlagArgs, runGateCli } from "./lint-fs.js";
@@ -30,13 +31,10 @@ const USER_FACING_RE = /user-facing:/i;
 const FRONTMATTER_PKG_RE = /^[ \t]*"([^"]+)"[ \t]*:[ \t]*\S/;
 
 const CHANGESETS_README_RE = /^readme\.md$/i;
-const CHANGESETS_FRONTMATTER_RE = /\s*---([^]*?)\n\s*---\s*(?:\n|$)/;
 
 const WORKSPACE_FILE = "pnpm-workspace.yaml";
 const workspaceSchema = z.object({ packages: z.array(z.string()).min(1) });
 const manifestSchema = z.object({ name: z.string().min(1) });
-const BUMPS = ["major", "minor", "patch", "none"] as const;
-const packageListSchema = z.record(z.string(), z.enum(BUMPS));
 
 function basenameOf(file: string): string {
   const i = Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\"));
@@ -188,25 +186,15 @@ function findPackageNameHitsInFile(
   file: string,
   workspacePackages: ReadonlySet<string>,
 ): PackageNameHit[] {
-  const unreadable = (detail: string): PackageNameHit[] => [
-    { file, reason: "unreadable-package-list", detail },
-  ];
-  const packageList = CHANGESETS_FRONTMATTER_RE.exec(readFileSync(file, "utf-8"))?.[1];
-  if (packageList === undefined) return unreadable('no package list between two "---" lines');
-  let parsed: unknown;
+  let releases: { readonly name: string }[];
   try {
-    parsed = parse(packageList.replace(/\r\n?/g, "\n").trimEnd(), { merge: true });
+    ({ releases } = parseChangeset(readFileSync(file, "utf-8")));
   } catch (error) {
-    return unreadable(String(error).split("\n")[0].replace(/:$/, ""));
+    return [{ file, reason: "unreadable-package-list", detail: String(error) }];
   }
-  if (!parsed) return [];
-  const releases = packageListSchema.safeParse(parsed);
-  if (!releases.success) {
-    return unreadable(`each line needs a package and one of these bumps: ${BUMPS.join(", ")}`);
-  }
-  return Object.keys(releases.data)
-    .filter((packageName) => !workspacePackages.has(packageName))
-    .map((packageName) => ({ file, reason: "unknown-package", packageName }));
+  return releases
+    .filter(({ name }) => !workspacePackages.has(name))
+    .map(({ name }) => ({ file, reason: "unknown-package", packageName: name }));
 }
 
 export function findPackageNameHits(
@@ -222,11 +210,10 @@ export function formatPackageNameHit(
   hit: PackageNameHit,
   workspacePackages: ReadonlySet<string>,
 ): string {
-  const problem =
-    hit.reason === "unknown-package"
-      ? `names "${hit.packageName}", which is not a package in this workspace`
-      : `has a package list that changesets cannot read (${hit.detail})`;
-  return `${hit.file}  ${problem}; allowed packages: ${[...workspacePackages].sort().join(", ")}`;
+  const allowed = `allowed packages: ${[...workspacePackages].sort().join(", ")}`;
+  return hit.reason === "unknown-package"
+    ? `${hit.file}  names "${hit.packageName}", which is not a package in this workspace; ${allowed}`
+    : `${hit.file}  has a package list that changesets cannot read; ${allowed}\n${hit.detail}`;
 }
 
 const DEFAULT_SCAN_PATHS: readonly string[] = [".changeset"];

@@ -495,6 +495,7 @@ describe("findPackageNameHits", () => {
     ["an empty changeset with CRLF line ends", "---\r\n---\r\n"],
     ["an empty-like value as the list", "---\nfalse\n---\n"],
     ["a YAML merge key", `---\n<<: {"@enduragent/coach": patch}\n---\n`],
+    ["a comment stuck to a quoted bump word", `---\n"@enduragent/coach": "minor"# why\n---\n`],
     [
       "a lone CR between two packages",
       `---\n"@enduragent/coach": patch\r"enduragent-notes": minor\n---\n`,
@@ -510,6 +511,7 @@ describe("findPackageNameHits", () => {
     ["CRLF line ends", `---\r\n"cycling-coach": patch\r\n---\r\n\r\nText.\r\n`],
     ["a known package first", `---\n"@enduragent/coach": patch\n"cycling-coach": patch\n---\n`],
     ["a known package last", `---\ncycling-coach: patch\n"@enduragent/coach": patch\n---\n`],
+    ["a YAML merge key", `---\n<<: {"cycling-coach": patch}\n---\n`],
     [
       "the skip marker inside",
       `---\n"cycling-coach": patch\n---\n\n<!-- changeset-userfacing-lint:skip-file -->\n`,
@@ -525,12 +527,23 @@ describe("findPackageNameHits", () => {
   it.each([
     ["a scoped name without quotes", `---\n@enduragent/coach: patch\n---\n\nText.\n`],
     ["a list instead of a map", `---\n- "@enduragent/coach"\n---\n\nText.\n`],
+    ["only a bump word", "---\npatch\n---\n\nText.\n"],
     ["an unknown bump word", `---\n"@enduragent/coach": pach\n---\n\nText.\n`],
     ["no bump word", `---\n"@enduragent/coach":\n---\n\nText.\n`],
     ["no package list", "Text.\n"],
     ["no contents", ""],
   ])("rejects a changeset with %s", (_label, contents) => {
     expect(hitsFor(contents)).toEqual(["unreadable-package-list"]);
+  });
+
+  it("names the file, the problem and the allowed packages when it cannot read a changeset", () => {
+    const file = write(".changeset/typo.md", `---\n"@enduragent/coach": pach\n---\n`);
+    const [hit] = findPackageNameHits([file], workspacePackages);
+    const message = formatPackageNameHit(hit, workspacePackages);
+    expect(message).toContain(file);
+    expect(message).toContain(`"pach"`);
+    expect(message).toContain("major, minor, patch, none");
+    expect(message).toContain("allowed packages: @enduragent/coach, enduragent-notes");
   });
 
   it("ignores files that changesets does not read", () => {
