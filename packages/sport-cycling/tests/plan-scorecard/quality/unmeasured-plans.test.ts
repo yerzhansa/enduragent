@@ -190,3 +190,16 @@ describe("what the quality checks say when they cannot measure", () => {
     expect(Object.values(resultsFor(planned(plan)))).not.toContain("fail");
   });
 });
+
+describe("the goal that no plan can show yet", () => {
+  it("needs what the event asks for, or what the athlete wants to be able to do", () => {
+    const { plan, athlete } = PROVING_PLAN;
+    const focus = { ...athlete, goal: { kind: "focus", focus: "general", weeks: 12 } } as const;
+    expect(
+      [athlete, focus].map((card) => resultsFor({ plan, athlete: card })["goal-in-reach"]),
+    ).toEqual([
+      "missing: what the event asks for, such as its distance and climbing",
+      "missing: what the athlete wants to be able to do at the end of the plan",
+    ]);
+  });
+});

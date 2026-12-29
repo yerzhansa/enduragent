@@ -293,6 +293,8 @@ describe("the athlete's own ride of unknown effort in race week", () => {
       });
     expect(resultOf("taper-keeps-intensity", written([easy(60), own]))).toBe(NO_STEPS);
     expect(resultOf("taper-keeps-intensity", written([easy(60)]))).toBe("fail 3");
+    const keptAndUnclear = written([intervals(2, 12, 91), { ...easy(60), steps: null }]);
+    expect(resultOf("taper-keeps-intensity", keptAndUnclear)).toBe("pass");
   });
 });
 

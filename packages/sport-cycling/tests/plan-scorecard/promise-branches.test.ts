@@ -15,6 +15,7 @@ import {
 } from "./plans/sound-plan.js";
 import {
   easyRide,
+  eventRide,
   PLAN_START,
   SATURDAY,
   SUNDAY,
@@ -27,6 +28,7 @@ import {
 const FLEXIBLE = { rideDays: { kind: "flexible" } } as const satisfies Partial<AthleteCard>;
 const EVENT_DATE = "1999-01-31";
 const EVENT_GOAL = { goal: { kind: "event", date: EVENT_DATE } } as const;
+const onDate = (date: string) => ({ goal: { kind: "event", date } }) as const;
 const hardSteps = hardRide(TUESDAY).steps;
 const event: Partial<PlanSession> = { role: "event", minutes: 90, steps: null };
 const EVENT_PLAN = rideChanged(SOUND_PLAN, 4, SUNDAY, event);
@@ -111,6 +113,38 @@ describe("a plan without rides", () => {
   it("may still hold one empty week", () => {
     const plan = weekChanged(SOUND_PLAN, 2, () => ({ sessions: [] }));
     expect(outcomeOf("holds-a-ride", plan).result).toBe("pass");
+  });
+});
+
+describe("a plan with nothing that a promise is about", () => {
+  it.each([
+    "usable-days",
+    "longest-ride",
+    "hard-sessions-per-week",
+    "rides-per-week",
+    "nothing-after-event",
+  ])("does not keep %s without rides", (id) => {
+    const empty = writtenPlan("Empty", [{ rides: [] }]);
+    expect(outcomeOf(id, empty, onDate("1999-01-10")).result).toBe("not-applicable");
+  });
+
+  it.each(["usable-days", "nothing-after-event"])("does not keep %s with only the event", (id) => {
+    const onlyTheEvent = writtenPlan("Event", [{ rides: [eventRide(SUNDAY, "Event", 90)] }]);
+    expect(outcomeOf(id, onlyTheEvent, onDate("1999-01-10")).result).toBe("not-applicable");
+  });
+
+  it("does not keep the minutes of a day when the limited week has no rides", () => {
+    const ownRide = withoutDates(
+      writtenPlan("Own ride", [
+        { rides: [{ ...easyRide(SUNDAY, 120, "Group ride"), role: "group-ride" }] },
+        { rides: [] },
+      ]),
+    );
+    const rules: AthleteRule[] = [
+      { kind: "group-ride", weekday: SUNDAY, minutes: 120, effort: "easy" },
+      { kind: "dates-minutes", from: "1999-01-12", to: "1999-01-12", minutes: 60 },
+    ];
+    expect(outcomeOf("day-minutes", ownRide, { rules }).result).toBe("not-applicable");
   });
 });
 

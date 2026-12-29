@@ -3,7 +3,7 @@ import { inWeeks, onWeekday, withRide } from "../faults/fault.js";
 import { easyRide, THURSDAY, TUESDAY } from "../plans/written-plan.js";
 import { TWELVE_WEEK_EXAMPLE } from "../plans/twelve-week-example.js";
 import type { WrittenRide } from "../plans/written-plan.js";
-import { easy, intervals, long, resultOf, riders, runCheck } from "./run-check.js";
+import { daysOff, easy, intervals, long, resultOf, riders, runCheck } from "./run-check.js";
 
 const blockOf = (...weeks: readonly (readonly WrittenRide[])[]) =>
   riders(weeks.map((rides, index) => [...rides, easy(60), long(120 + 10 * index)]));
@@ -151,6 +151,21 @@ describe("a block whose key sessions do not grow", () => {
     expect(progressIn([sweetSpot], [vo2max], [intervals(3, 14, 91)], [intervals(6, 4, 110)])).toBe(
       "pass",
     );
+  });
+});
+
+describe("a block in which only one week has a place for a key session", () => {
+  const inOneWeek = (last: number) =>
+    resultOf(
+      "key-sessions-progress",
+      riders(
+        [10, last].map((minutes) => [intervals(3, minutes, 91), easy(60), long(120)]),
+        { rules: [daysOff("1999-01-04", "1999-01-10")] },
+      ),
+    );
+
+  it("does not have to grow, but may", () => {
+    expect([inOneWeek(10), inOneWeek(12)]).toEqual(["not-applicable", "pass"]);
   });
 });
 

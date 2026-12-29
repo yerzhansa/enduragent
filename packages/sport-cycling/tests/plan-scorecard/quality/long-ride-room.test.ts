@@ -60,6 +60,10 @@ describe("the longest ride before a century, next to a weekly group ride", () =>
     expect(resultOf("long-ride-peak", weeksWith(310, 280))).toBe("fail 3");
   });
 
+  it("may not be early when a day in the window has room for it", () => {
+    expect(resultOf("long-ride-peak", weeksWith(300, 290))).toBe("fail 3");
+  });
+
   it("may not be early when the group ride of one Sunday in the window falls away", () => {
     const [firstSunday, lastSunday] = ["1999-02-14", "1999-02-21"];
     expect(resultOf("long-ride-peak", weeksWith(310, 290, firstSunday))).toBe("fail 3");

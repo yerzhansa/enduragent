@@ -112,6 +112,25 @@ describe("the weeks up to an event in a short plan", () => {
   });
 });
 
+describe("a plan whose only heavy days are its first", () => {
+  it("starts the taper before a criterium too early", () => {
+    const raceWeek = [easyRide(TUESDAY, 60), eventRide(SATURDAY, "Synthetic Criterium", 60)];
+    const written = riders(
+      [[easyRide(TUESDAY, 120), easy(240), long(240)], [easyRide(TUESDAY, 60)], raceWeek],
+      { goal: { kind: "event", date: "1999-01-23" }, eventType: "criterium" },
+    );
+    expect(resultOf("taper-length", written)).toBe("fail 2");
+  });
+});
+
+describe("a plan of 8 weeks with rides in only one of them", () => {
+  it("has no second loading week to compare the work with", () => {
+    const weeks = Array.from({ length: 7 }, () => []);
+    const written = riders([...weeks, [intervals(3, 12, 91), easy(60), long(120)]]);
+    expect(resultOf("phases-differ", written)).toBe("not-applicable");
+  });
+});
+
 describe("a last hard ride whose power rises", () => {
   const rising = (from: number, to: number): WrittenRide =>
     keyRide(TUESDAY, "Rising", sets(3, [effort(12, { kind: "ramp", from, to })], 4), {
@@ -147,6 +166,12 @@ describe("a plan without rides of its own", () => {
       );
     expect(judgedIn(riders([[]]))).toEqual([]);
     expect(judgedIn(onlyTheEvent)).toEqual([]);
+  });
+
+  it("passes and fails nothing when the event is weeks away", () => {
+    const weeks = [...Array.from({ length: 9 }, () => []), [eventRide(SUNDAY, "Event", 330)]];
+    const written = riders(weeks, century("1999-03-14"));
+    expect(resultOf("long-ride-peak", written)).toBe("not-applicable");
   });
 
   it("is told whether the event or the weeks before it are missing", () => {
@@ -425,6 +450,19 @@ describe("three key sessions of a week without a reason", () => {
     expect(runCheck("key-sessions-say-why", { plan: silent, athlete })).toMatchObject({
       violations: [1, 2, 3].map(() => ({ problem: "the key session states no reason" })),
     });
+  });
+});
+
+describe("a week with more room than the week before it", () => {
+  it("has room for all its rides, and not for more than all", () => {
+    const rides = [60, 90].map((minutes) => ({
+      weekday: null,
+      minutes,
+      load: { ownRide: null, least: minutes, most: minutes },
+    }));
+    const reference = { rides, roomPerDay: [90, 30], roomOnWeekday: new Map() };
+    const room = { roomPerDay: [90, 90], roomOnWeekday: new Map() };
+    expect(percentThatFits(room, reference)).toBe(100);
   });
 });
 
