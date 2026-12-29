@@ -88,17 +88,30 @@ export type Protocol11AcceptedServerHandshakeFrame = z.infer<
   typeof Protocol11AcceptedServerHandshakeFrameSchema
 >;
 
-export const AcceptedServerHandshakeFrameSchema = z
-  .object({
-    type: z.literal("handshake"),
-    status: z.literal("accepted"),
-    clientProtocolVersion: z.literal(PROTOCOL_VERSION),
-    serverProtocolVersion: z.literal(PROTOCOL_VERSION),
-    owner: DaemonOwnerSchema,
-    athleteHome: AthleteHomeIdentitySchema,
-    rendererCapability: RendererCapabilitySchema,
-  })
-  .strict();
+function acceptedFrameSchema<const Version extends number>(protocolVersion: Version) {
+  return z
+    .object({
+      type: z.literal("handshake"),
+      status: z.literal("accepted"),
+      clientProtocolVersion: z.literal(protocolVersion),
+      serverProtocolVersion: z.literal(protocolVersion),
+      owner: DaemonOwnerSchema,
+      athleteHome: AthleteHomeIdentitySchema,
+      rendererCapability: RendererCapabilitySchema,
+    })
+    .strict();
+}
+
+export const AcceptedServerHandshakeFrameSchema = acceptedFrameSchema(PROTOCOL_VERSION);
+
+export function daemonControlAcceptedFrameSchema(askedProtocolVersion: number) {
+  return askedProtocolVersion === 11
+    ? Protocol11AcceptedServerHandshakeFrameSchema
+    : acceptedFrameSchema(askedProtocolVersion);
+}
+export type DaemonControlAcceptedFrame = z.infer<
+  ReturnType<typeof daemonControlAcceptedFrameSchema>
+>;
 
 export const VersionMismatchServerHandshakeFrameSchema = z
   .object({
