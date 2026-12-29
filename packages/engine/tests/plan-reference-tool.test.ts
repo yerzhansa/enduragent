@@ -309,6 +309,26 @@ describe("read_plan_reference tool", () => {
     expect(missing.context.planReference.selection).toBeNull();
   });
 
+  it.each([
+    [{ kind: "workout_detail" }, "kind workout_detail needs workoutId"],
+    [{ kind: "current_week", workoutId: "workout-1" }, "kind current_week takes no workoutId"],
+    [
+      { kind: "active_plan_summary", workoutId: "workout-1" },
+      "kind active_plan_summary takes no workoutId",
+    ],
+  ])(
+    "says what to correct in a wrong combination, and reads no Plan: %j",
+    async (request, says) => {
+      const value = await execute(request);
+      expect(value.result).toEqual({
+        error: "invalid_combination",
+        details: expect.stringContaining(says),
+      });
+      expect(value.read).not.toHaveBeenCalled();
+      expect(value.context.planReference.selection).toBeNull();
+    },
+  );
+
   it("returns Plan data outside Desktop without recording a host card", async () => {
     const context = createTurnContext({
       language: { language: "en", source: "default", locale: "en-GB" },

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ConnectionCheckResult } from "@enduragent/engine";
@@ -119,6 +119,108 @@ describe("the check that runs when an AI is connected", () => {
     check.failed("provider-auth");
     await open().run("at-open");
     expect(world.calls).toBe(2);
+  });
+
+  it.each(["works", "rate_limit"] as const)(
+    "does not take a passed check (%s) as proof after a refused reply, at the next start and on request",
+    async (result) => {
+      const { check, world, open } = opened(result);
+      check.failed("provider-refused");
+      expect(check.view()).toBeNull();
+      const again = open();
+      await again.run("at-open");
+      expect(world.calls).toBe(1);
+      expect(again.view()).toEqual({ provider: "deepseek", status: "not-answering" });
+      expect(again.blockedHold(), "the athlete can still send").toBeNull();
+      await again.run("again");
+      expect(world.calls).toBe(2);
+      expect(again.view()?.status).toBe("not-answering");
+      const third = open();
+      await third.run("at-open");
+      expect(third.view()?.status).toBe("not-answering");
+    },
+  );
+
+  it("asks again when the same AI is saved again after a refused reply", async () => {
+    const { check, world } = opened("works");
+    await check.run("if-unchecked");
+    check.failed("provider-refused");
+    await check.run("if-unchecked");
+    expect(world.calls).toBe(2);
+    expect(check.view()?.status).toBe("not-answering");
+  });
+
+  it("clears the warning after a real reply, also for the next start", async () => {
+    const { check, world, open } = opened("works");
+    check.failed("provider-refused");
+    await check.run("again");
+    expect(check.view()?.status).toBe("not-answering");
+    check.replied();
+    expect(check.view()?.status).toBe("works");
+    const again = open();
+    await again.run("at-open");
+    expect(world.calls).toBe(1);
+    expect(again.view()?.status).toBe("works");
+    await again.run("again");
+    expect(again.view()?.status).toBe("works");
+  });
+
+  it("counts a reply that is refused while the check runs", async () => {
+    const { check, open } = opened("works");
+    const running = check.run("again");
+    check.failed("provider-refused");
+    await running;
+    expect(check.view()?.status).toBe("not-answering");
+    const again = open();
+    await again.run("at-open");
+    expect(again.view()?.status).toBe("not-answering");
+  });
+
+  it.each([
+    ["auth", "auth"],
+    ["payment_required", "billing"],
+    ["model_unavailable", "model"],
+    ["network", "unreachable"],
+  ] as const)(
+    "shows the reason a check gives after a refused reply: %s",
+    async (result, status) => {
+      const { check, world } = opened(result);
+      check.failed("provider-refused");
+      await check.run("again");
+      expect(check.view()?.status).toBe(status);
+      world.result = "works";
+      await check.run("again");
+      expect(check.view()?.status, "the refused reply still counts").toBe("not-answering");
+    },
+  );
+
+  it.each([
+    "provider-auth",
+    "subscription-signed-out",
+    "provider-credits",
+    "model-unavailable",
+  ] as const)("believes a passed check after a failure it can see: %s", async (kind) => {
+    const { check, world } = opened("works");
+    check.failed(kind);
+    await check.run("again");
+    expect(world.calls).toBe(1);
+    expect(check.view()?.status).toBe("works");
+  });
+
+  it("forgets the refused reply when the key or the model changes", async () => {
+    const { check, world } = opened("works");
+    check.failed("provider-refused");
+    world.route = { provider: "deepseek", access: "second-access" };
+    await check.run("if-unchecked");
+    expect(check.view()?.status).toBe("works");
+  });
+
+  it("reads the file of an older version, which knows no refused reply", async () => {
+    const { file, open } = opened("works");
+    writeFileSync(file, JSON.stringify({ access: "first-access", works: false }));
+    const check = open();
+    await check.run("at-open");
+    expect(check.view()?.status).toBe("works");
   });
 
   it("spends no free credits: Free Coach reads its own key and balance instead", async () => {
