@@ -10,7 +10,7 @@ const WORDS: Readonly<Record<string, string>> = {
   [SIGNS["no-plan"]]: "no plan",
 };
 
-const WORSE_WHEN_MORE = [
+const WORSE_WHEN_MORE: readonly string[] = [
   SIGNS.fail,
   SIGNS["not-measurable"],
   SIGNS["not-applicable"],
