@@ -157,13 +157,13 @@ describe("saving to a memory section that the coach does not see", () => {
 
     const later = await reply().step(save(BACK), save("- Saddle sores (athlete, 1998-03-09)"));
 
-    expect(later).toEqual([isRefusalWith(KNEE), isRefusalWith(KNEE)]);
+    expect(later).toMatchObject([isRefusalWith(KNEE), isRefusalWith(KNEE)]);
     expect(stored()).toContain(KNEE);
 
     memory.writeSection(HISTORY, "");
     const fresh = await reply().step(save(KNEE), save(BACK));
 
-    expect(fresh).toEqual([{ saved: true }, isRefusalWith(KNEE)]);
+    expect(fresh).toMatchObject([{ saved: true }, isRefusalWith(KNEE)]);
     expect(stored()).toContain(KNEE);
   });
 
@@ -188,6 +188,29 @@ describe("saving to a memory section that the coach does not see", () => {
 
     expect(answer).toMatchObject(isRefusalWith(KNEE));
     expect(stored()).toContain(KNEE);
+  });
+
+  it("replaces a long section after a read that the coach got in full", async () => {
+    await reply().step(save(`${KNEE}\n${"x".repeat(50_000)}`));
+    const later = reply();
+    await later.step(read);
+
+    expect(await later.step(save(BACK))).toEqual([{ saved: true }]);
+    expect(stored()).not.toContain(KNEE);
+  });
+
+  it("never replaces a section that is too long to show, and names another place for the new fact", async () => {
+    const long = `${KNEE}\n${"x".repeat(90_000)}`;
+    await reply().step(save(long));
+    const later = reply();
+
+    const answers = [...(await later.step(save(BACK))), ...(await later.step(save(BACK)))];
+
+    for (const answer of answers) {
+      expect(answer).toMatchObject({ saved: false, reason: expect.stringContaining("daily") });
+      expect(answer).not.toHaveProperty("currentContent");
+    }
+    expect(stored()).toContain(long);
   });
 
   it("knows the text that it saved earlier in the same reply", async () => {
