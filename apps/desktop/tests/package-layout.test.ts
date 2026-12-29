@@ -1005,17 +1005,18 @@ describe("desktop package layout", () => {
     ).rejects.toThrow("required runtime file is missing from ASAR");
   });
 
-  it.each(["out/renderer/tray.html", "out/renderer/assets/tray-Ck5naIW_.js"])(
-    "rejects the deleted menu bar popup when %s comes back",
-    async (path) => {
-      const fixture = await syntheticPackage();
-      await fixture.writeArchive(path);
-      await fixture.rebuild();
-      await expect(
-        verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-      ).rejects.toThrow("unexpected renderer page or menu bar popup script in ASAR");
-    },
-  );
+  it.each([
+    "out/renderer/tray.html",
+    "out/renderer/other.html",
+    "out/renderer/assets/tray-Ck5naIW_.js",
+  ])("rejects a second page or the deleted menu bar popup: %s", async (path) => {
+    const fixture = await syntheticPackage();
+    await fixture.writeArchive(path);
+    await fixture.rebuild();
+    await expect(
+      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+    ).rejects.toThrow("unexpected renderer page or menu bar popup script in ASAR");
+  });
 
   it("rejects stale ASAR staging bytes", async () => {
     const fixture = await syntheticPackage();
