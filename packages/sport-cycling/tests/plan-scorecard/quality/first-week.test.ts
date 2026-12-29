@@ -128,7 +128,7 @@ describe("the load of a first week that days off cut", () => {
     return outcome.result === "fail" ? outcome.violations.map(({ problem }) => problem) : [];
   };
   const LOAD_TOO_SMALL =
-    "the load of the first week are too small a share of the athlete's recent weekly load";
+    "the load of the first week is too small a share of the athlete's recent weekly load";
 
   it("may be lower by the load of the hard rides on those days", () => {
     expect(resultWith([shorterRide, longRide], HARD_DAYS_OFF)).toBe("pass");
