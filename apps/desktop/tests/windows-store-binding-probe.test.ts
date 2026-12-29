@@ -33,6 +33,7 @@ function probe(store: WindowsStore) {
     packageIdentity: true,
     ownerWindow,
     answerTimeoutMs: 1,
+    settleMs: 0,
   });
 }
 

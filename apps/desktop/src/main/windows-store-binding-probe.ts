@@ -1,5 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { finished } from "node:stream/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { app, BrowserWindow } from "electron";
 import {
   connectSecuritySmokeControlPipe,
@@ -15,11 +16,14 @@ import {
 
 const ANSWER_TIMEOUT_MS = 30_000;
 const PAUSE_SAMPLE_MS = 5;
+const SETTLE_MS = 1_000;
+const CANCEL_AFTER_MS = 20;
 
 export interface WindowsStoreProbeAnswer {
   readonly status: WindowsStoreAnswer<unknown>["status"] | "timed-out";
   readonly value?: unknown;
   readonly hresult?: string;
+  readonly answerMs?: number;
   readonly longestPauseMs?: number;
 }
 
@@ -32,6 +36,7 @@ export type WindowsStoreProbeReport =
   | {
       readonly binding: "available";
       readonly packageIdentity: boolean;
+      readonly idlePauseMs: number;
       readonly canSilentlyDownload: WindowsStoreProbeAnswer;
       readonly updates: WindowsStoreProbeAnswer;
       readonly canceledUpdates: WindowsStoreProbeAnswer;
@@ -71,6 +76,7 @@ export async function probeWindowsStoreBinding(input: {
   readonly packageIdentity: boolean;
   readonly ownerWindow: Buffer;
   readonly answerTimeoutMs?: number;
+  readonly settleMs?: number;
 }): Promise<WindowsStoreProbeReport> {
   const { loaded, packageIdentity, ownerWindow } = input;
   if (loaded.status === "not-available") {
@@ -81,6 +87,7 @@ export async function probeWindowsStoreBinding(input: {
     start: () => WindowsStoreCall<Value>,
     value: (completed: Value) => unknown,
   ): Promise<WindowsStoreProbeAnswer> => {
+    const startedAt = performance.now();
     const longestPause = watchMainThreadPauses();
     const call = start();
     let timer: NodeJS.Timeout | undefined;
@@ -93,15 +100,22 @@ export async function probeWindowsStoreBinding(input: {
     const answer = call.answer.then((given) => describe(given, value));
     try {
       const given = await Promise.race([answer, timeout]);
-      return { ...given, longestPauseMs: longestPause() };
+      return {
+        ...given,
+        answerMs: Math.round(performance.now() - startedAt),
+        longestPauseMs: longestPause(),
+      };
     } finally {
       clearTimeout(timer);
     }
   };
   const nothing = (): null => null;
+  const idlePause = watchMainThreadPauses();
+  await delay(input.settleMs ?? SETTLE_MS);
   return {
     binding: "available",
     packageIdentity,
+    idlePauseMs: idlePause(),
     canSilentlyDownload: await ask(
       () => store.canSilentlyDownload(ownerWindow),
       (allowed) => allowed,
@@ -113,7 +127,7 @@ export async function probeWindowsStoreBinding(input: {
     canceledUpdates: await ask(
       () => {
         const call = store.getUpdates(ownerWindow);
-        call.cancel();
+        setTimeout(() => call.cancel(), CANCEL_AFTER_MS);
         return call;
       },
       (updates) => updates.packages.length,

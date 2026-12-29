@@ -13,6 +13,8 @@ import {
 
 const manifest =
   '<Package><Identity Name="Synthetic.Enduragent" Version="1.2.3.0" /><Properties /></Package>';
+const releaseIdentity = "Synthetic.Enduragent";
+const ciIdentity = "00000Synthetic.EnduragentCi";
 const storeReport: StoreBindingReport = {
   binding: "available",
   packageIdentity: true,
@@ -94,13 +96,31 @@ describe("installed Windows Store module check", () => {
 });
 
 describe("Windows Store module report", () => {
-  it("accepts any answer that Windows gave", () => {
+  it("accepts any answer that Windows gave a release package", () => {
     for (const report of [
       storeReport,
       { ...storeReport, updates: { status: "failed", hresult: "0x80070525" } },
       { ...storeReport, canceledUpdates: { status: "completed", value: 1 } },
     ]) {
-      expect(validateStoreBindingReport(report)).toBe(report);
+      expect(validateStoreBindingReport(report, releaseIdentity)).toBe(report);
+    }
+  });
+
+  it("accepts only the known answers for the CI package", () => {
+    const known = {
+      ...storeReport,
+      canSilentlyDownload: { status: "completed", value: true, answerMs: 90 },
+      updates: { status: "failed", hresult: "0x80070002", answerMs: 90 },
+    };
+    expect(validateStoreBindingReport(known, ciIdentity)).toBe(known);
+    for (const change of [
+      { updates: { status: "completed", value: 0 } },
+      { updates: { status: "failed", hresult: "0x803F6101" } },
+      { canSilentlyDownload: { status: "completed", value: false } },
+    ]) {
+      expect(() => validateStoreBindingReport({ ...known, ...change }, ciIdentity)).toThrow(
+        "gave another answer",
+      );
     }
   });
 
@@ -115,6 +135,8 @@ describe("Windows Store module report", () => {
       "register and remove the restart",
     ],
   ])("rejects a module that %s", (_label, change, message) => {
-    expect(() => validateStoreBindingReport({ ...storeReport, ...change })).toThrow(message);
+    expect(() =>
+      validateStoreBindingReport({ ...storeReport, ...change }, releaseIdentity),
+    ).toThrow(message);
   });
 });

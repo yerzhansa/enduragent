@@ -8,6 +8,13 @@ const PIPE_ARGUMENT = "--desktop-security-control-pipe=";
 const REPORT_TIMEOUT_MS = 10_000;
 const DO_NOT_SHOW_ERRORS = 2;
 
+const ANSWERS_WITHOUT_STORE_ACCOUNT: Readonly<Record<string, ExpectedAnswers>> = {
+  "00000Synthetic.EnduragentCi": {
+    canSilentlyDownload: { status: "completed", value: true },
+    updates: { status: "failed", hresult: "0x80070002" },
+  },
+};
+
 const START_INSTALLED_APP = `
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -39,10 +46,16 @@ $code = [InstalledApp]::Run("$($package.PackageFamilyName)!$env:STORE_CHECK_APPL
 Write-Output "exit=$code"
 `;
 
+interface ExpectedAnswers {
+  readonly canSilentlyDownload: StoreBindingAnswer;
+  readonly updates: StoreBindingAnswer;
+}
+
 export interface StoreBindingAnswer {
   readonly status: string;
   readonly value?: unknown;
   readonly hresult?: string;
+  readonly answerMs?: number;
   readonly longestPauseMs?: number;
 }
 
@@ -50,6 +63,7 @@ export interface StoreBindingReport {
   readonly binding: string;
   readonly reason?: string;
   readonly packageIdentity: boolean;
+  readonly idlePauseMs?: number;
   readonly canSilentlyDownload?: StoreBindingAnswer;
   readonly updates?: StoreBindingAnswer;
   readonly canceledUpdates?: StoreBindingAnswer;
@@ -80,7 +94,19 @@ function isCount(value: unknown): boolean {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-export function validateStoreBindingReport(report: StoreBindingReport): StoreBindingReport {
+function sameAnswer(answer: StoreBindingAnswer | undefined, expected: StoreBindingAnswer): boolean {
+  return (
+    answer?.status === expected.status &&
+    answer.value === expected.value &&
+    answer.hresult === expected.hresult
+  );
+}
+
+export function validateStoreBindingReport(
+  report: StoreBindingReport,
+  identityName: string,
+): StoreBindingReport {
+  const expected = ANSWERS_WITHOUT_STORE_ACCOUNT[identityName];
   const requirements: readonly (readonly [boolean, string])[] = [
     [report.binding === "available", "did not load"],
     [report.packageIdentity === true, "ran without the package identity"],
@@ -88,6 +114,12 @@ export function validateStoreBindingReport(report: StoreBindingReport): StoreBin
       answeredByWindows(report.canSilentlyDownload, (value) => typeof value === "boolean") &&
         answeredByWindows(report.updates, isCount),
       "gave no answer in time",
+    ],
+    [
+      expected === undefined ||
+        (sameAnswer(report.canSilentlyDownload, expected.canSilentlyDownload) &&
+          sameAnswer(report.updates, expected.updates)),
+      "gave another answer than Windows gives without a Store account",
     ],
     [
       report.canceledUpdates?.status === "canceled" ||
@@ -170,5 +202,6 @@ export async function checkInstalledStoreBinding(input: {
   if (exitCode !== "0") throw new Error(`Windows Store module check stopped with code ${exitCode}`);
   return validateStoreBindingReport(
     await reportFrom(received, input.reportTimeoutMs ?? REPORT_TIMEOUT_MS),
+    identityName,
   );
 }
