@@ -55,8 +55,8 @@ function headingsFor(rows: readonly BaselineRow[]): string[] {
     ...Object.entries(SETS).map(([set, text]) => `- ${set}: ${text}`),
     "What this file cannot see:",
     "- How far a plan is from passing. Where a rule already fails an athlete, a worse plan for that athlete changes nothing in the numbers of that rule. The more athletes a rule fails, the less it can still show.",
-    "- Rides that nobody can hold. No rule asks how long a rider can hold a power. Three planted faults with the hard intervals of some athletes at 150 percent of FTP turn the test red only because the load jumps and because the rides become anaerobic work, which labels-match-content and hardest-days-apart notice. The same intervals only in the last week before an event, for all athletes with an event and fixed ride days, leave the test green.",
-    "- That other athletes fail. When one athlete starts to fail and another stops, the number stays and the test passes. It prints who changed, because baseline-results.txt holds the result of each athlete.",
+    "- Rides that nobody can hold. No rule asks how long a rider can hold a power. Hard intervals at 150 percent of FTP can turn the test red, but only through something else, for example because the load jumps: load-ramp fails for the 12-week example plan when some of its hard intervals are at 150 percent. They can also go unseen: in the last week of Plan A, before the event, they make no result worse.",
+    "- That other athletes fail. When one athlete starts to fail and another stops, the number stays and the test passes. It prints who changed, because baseline-results.txt holds the result of each athlete. For copied weeks it then does not name the athletes with more of them.",
     "- Words. No rule reads the name of a ride or the title of the plan, or asks whether the reason for a hard ride is true.",
     "- A warm-up in the wrong place. No rule asks whether it comes before the intervals.",
     "- Most lost plans among the almost identical pairs. They only give the average that the far pairs are compared with. With the first 111 of the 117 pairs lost, the test stayed green.",
@@ -116,10 +116,11 @@ function writeTexts({ numbers, results }: BaselineTexts): void {
   writeFileSync(pathOf(RESULTS), results);
 }
 
-export function reportOf({ worse, other }: Comparison): string[] {
+export function reportOf({ worse, other, notCompared }: Comparison): string[] {
   return [
+    ...notCompared.map((line) => `NOT COMPARED ${line}`),
     ...worse.map((line) => `WORSE ${line}`),
-    ...other.map((line) => `CHANGED, NOT WORSE ${line}`),
+    ...other.map((line) => `CHANGED ${line}`),
   ];
 }
 

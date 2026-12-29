@@ -1,11 +1,14 @@
 import { writeSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { notMeasurable } from "../../../src/plan-scorecard/outcome.js";
+import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
+import type { PlanCheck } from "../../../src/plan-scorecard/result.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
-import type { InputPopulation } from "../population/athlete-pairs.js";
+import { PLAN_A } from "../plans/plan-a.js";
+import { TWELVE_WEEK_EXAMPLE } from "../plans/twelve-week-example.js";
 import type { Input } from "../relations/input-edits.js";
-import { remembering, todaysPlanner, type Planner } from "../relations/pair-run.js";
+import { todaysPlanner } from "../relations/pair-run.js";
 import {
   BASELINE_COMMAND,
   reportOf,
@@ -14,22 +17,14 @@ import {
   storedTexts,
   textsOf,
 } from "./baseline-file.js";
-import { compare } from "./compare.js";
+import { compare, type Comparison } from "./compare.js";
 import {
-  HARD_RIDES_NOBODY_CAN_RIDE,
-  hasAnEventAndFixedDays,
+  HIT_ATHLETES,
   PERCENT_NOBODY_CAN_HOLD,
   withHardRidesNobodyCanRide,
   withThemOnlyInTheLastWeek,
 } from "./planted-faults.js";
-import {
-  planRows,
-  populationRows,
-  signsFor,
-  type Athlete,
-  type AthleteSigns,
-  type BaselineRow,
-} from "./results.js";
+import { planRows, populationRows, signsFor, type Athlete, type BaselineRow } from "./results.js";
 import {
   ALL_PAIRS,
   comparedPeople,
@@ -38,6 +33,7 @@ import {
   MERGE_SET,
   NAMED,
   namesIn,
+  rowsOf,
 } from "./sets.js";
 
 const TIME_LIMIT_MS = 60_000;
@@ -45,135 +41,145 @@ const STANDARD_ERROR = 2;
 
 const stored = storedTexts();
 const baseline = rowsIn(stored.results);
-let people: InputPopulation;
-let athletes: readonly Athlete[] = [];
-let today: readonly AthleteSigns[] = [];
-let todaysRows: readonly BaselineRow[] = [];
-
-beforeAll(() => {
-  people = comparedPeople();
-  athletes = mergeAthletes();
-  today = athletes.map((athlete) => signsFor(athlete, todaysPlanner(athlete.input)));
-  todaysRows = allRows(todaysPlanner, () => false);
-}, TIME_LIMIT_MS);
-
-const realNames = (set: string, rule: string) =>
-  set === MERGE_SET ? athletes.map(({ name }) => name) : namesIn(set, rule, people);
-const rowsAbout = (rows: readonly BaselineRow[], about: string) =>
-  rows.filter(({ set }) => set === about);
-
-const mergeRows = (planner: Planner, hits: (input: Input) => boolean) =>
-  planRows(
-    MERGE_SET,
-    athletes.map((athlete, index) =>
-      hits(athlete.input) ? signsFor(athlete, planner(athlete.input)) : today[index],
-    ),
-  );
-
-const allRows = (planner: Planner, hits: (input: Input) => boolean) => [
-  ...mergeRows(planner, hits),
-  ...planRows(
-    NAMED,
-    NAMED_ATHLETES.map((athlete) => signsFor(athlete, planner(athlete.input))),
-  ),
-  ...populationRows(people, planner, { eachPair: EACH_PAIR, allPairs: ALL_PAIRS }),
-];
 
 describe("today's planner against the baseline", () => {
-  it("has no number that is worse", () => {
-    const { worse, other } = compare(todaysRows, baseline, realNames);
-    const changes = reportOf({ worse: [], other });
-    if (worse.length === 0 && other.length > 0) changes.push(`Run ${BASELINE_COMMAND}`);
-    if (changes.length > 0) writeSync(STANDARD_ERROR, `${changes.join("\n")}\n`);
+  let found: Comparison;
+
+  beforeAll(() => {
+    const people = comparedPeople();
+    found = compare(rowsOf(todaysPlanner), baseline, (set, rule) => namesIn(set, rule, people));
+  }, TIME_LIMIT_MS);
+
+  it("has the rules and the athletes of the stored results", () => {
     expect(
-      worse,
-      `Fix the planner. If each change is meant, run ${BASELINE_COMMAND} and explain it in the pull request`,
+      found.notCompared,
+      `These rows cannot be compared with the stored ones. Look at what changed in the rules, the athletes and the stored files. If it is meant, rewrite the baseline first: run ${BASELINE_COMMAND} with the planner unchanged`,
     ).toEqual([]);
   });
 
-  it("has the numbers and the definitions that belong to the stored results", () => {
-    expect(textsOf(baseline), `Run ${BASELINE_COMMAND}`).toEqual(stored);
-  });
-
-  it("fails the rules on copied weeks and on kinds of hard sessions", () => {
-    for (const rule of ["weeks-not-copied", "hard-session-types"]) {
-      const row = rowsAbout(baseline, MERGE_SET).find((each) => each.rule === rule);
-      expect(
-        row !== undefined && "signs" in row && row.signs.includes("f"),
-        `Today's planner fails ${rule} for nobody any more. Take it off this list.`,
-      ).toBe(true);
-    }
+  it("has no number that is worse", () => {
+    const { worse, other, notCompared } = found;
+    const changes = reportOf({ worse: [], other, notCompared: [] });
+    if (changes.length > 0 && worse.length + notCompared.length === 0)
+      changes.push(`Run ${BASELINE_COMMAND}`);
+    if (changes.length > 0) writeSync(STANDARD_ERROR, `${changes.join("\n")}\n`);
+    expect(
+      worse,
+      `These results are worse than the stored ones. Look at what changed in the planner, the rules, the athletes and the stored files. If each change is meant, run ${BASELINE_COMMAND} and explain it in the pull request`,
+    ).toEqual([]);
   });
 });
 
-describe("a planner that gets worse", () => {
-  it.each(HARD_RIDES_NOBODY_CAN_RIDE)(
-    "is seen when it plans hard rides that nobody can ride $name",
-    ({ hits }) => {
-      const rows = mergeRows(withHardRidesNobodyCanRide, hits);
-      const { worse } = compare(rows, rowsAbout(todaysRows, MERGE_SET), realNames);
-      expect(
-        worse,
-        "load-ramp no longer sees these rides. Say so in headingsFor in baseline-file.ts.",
-      ).toContainEqual(
-        expect.stringMatching(
-          /^load-ramp, merge set: fails \d+ -> \d+ of \d+\. \d+ changed that way, for example random \d+ \(passes -> fails\), random \d+ .+, random \d+ [^,]+$/u,
-        ),
+describe("the stored baseline", () => {
+  it("has the numbers and the definitions that belong to the stored results", () => {
+    expect(
+      textsOf(baseline),
+      `The two files do not hold the texts that the code writes for the stored results. Look at what changed in the files, their headings and the texts of the rules. Then run ${BASELINE_COMMAND} and commit both files`,
+    ).toEqual(stored);
+  });
+
+  it.each(["weeks-not-copied", "hard-session-types"])(
+    "has athletes of the merge set who fail %s",
+    (rule) => {
+      const signs = baseline.flatMap((row) =>
+        row.set === MERGE_SET && row.rule === rule && "signs" in row ? [...row.signs] : [],
       );
+      expect(
+        signs.includes("f"),
+        `baseline-results.txt has no athlete of the merge set who fails ${rule}. Look at what changed in the planner and the rule. If it is meant, take the rule off this list.`,
+      ).toBe(true);
+    },
+  );
+});
+
+const HIT = "the hit athletes";
+
+const rowsWith = (
+  athletes: readonly Athlete[],
+  plan: ScorecardPlan,
+  checks: readonly PlanCheck[] = QUALITY_CHECKS,
+) =>
+  planRows(
+    HIT,
+    athletes.map((athlete) => signsFor(athlete, plan, checks)),
+  );
+
+const worseFor = (
+  athletes: readonly Athlete[],
+  now: readonly BaselineRow[],
+  before: readonly BaselineRow[],
+) => compare(now, before, () => athletes.map(({ name }) => name)).worse;
+
+describe("a fixed plan that gets worse", () => {
+  const example = TWELVE_WEEK_EXAMPLE.plan;
+
+  it.each(HIT_ATHLETES)(
+    "is seen when it has hard rides that nobody can ride $name",
+    ({ hits }) => {
+      const athletes = mergeAthletes().filter(({ input }) => hits(input));
+      expect(
+        worseFor(
+          athletes,
+          rowsWith(athletes, withHardRidesNobodyCanRide(example)),
+          rowsWith(athletes, example),
+        ),
+        `The comparison does not say that load-ramp fails for more of these athletes when some of the hard intervals of the 12-week example are at ${PERCENT_NOBODY_CAN_HOLD} percent of FTP. Look at what changed in load-ramp, the plan, the athletes and the comparison. If it is meant, correct headingsFor in baseline-file.ts and this test.`,
+      ).toContainEqual(expect.stringContaining(`load-ramp, ${HIT}: fails `));
     },
     TIME_LIMIT_MS,
   );
 
-  it(
-    "is not seen when it plans them only in the last week before an event, as the file says",
-    () => {
-      const planner = remembering(withThemOnlyInTheLastWeek);
-      const planned = athletes.filter(({ input }) => hasAnEventAndFixedDays(input));
-      const efforts = planned.flatMap(({ input }) => {
-        const { sessions } = planner(input)?.weeks.at(-1) ?? { sessions: [] };
-        const steps = sessions.flatMap((session) => session.steps ?? []);
-        return steps.flatMap(({ target, minutes }) =>
-          target.kind === "steady" && target.percent === PERCENT_NOBODY_CAN_HOLD ? minutes : [],
-        );
-      });
-      const help = "This fault says too little now. Plant a clearer one in planted-faults.ts.";
-      expect(efforts.length, help).toBeGreaterThan(200);
-      expect(Math.max(...efforts), help).toBeGreaterThanOrEqual(5);
-      expect(
-        compare(allRows(planner, hasAnEventAndFixedDays), todaysRows, realNames).worse,
-        "The baseline sees these rides now. Say so in headingsFor in baseline-file.ts.",
-      ).toEqual([]);
-    },
-    TIME_LIMIT_MS,
-  );
+  it("is not seen when it has them only in the last week before the event, as the file says", () => {
+    const { plan, athlete } = PLAN_A;
+    const planted = withThemOnlyInTheLastWeek(plan);
+    const steps = planted.weeks.at(-1)?.sessions.flatMap((ride) => ride.steps ?? []) ?? [];
+    expect(
+      steps.flatMap(({ target, minutes }) =>
+        target.kind === "steady" && target.percent === PERCENT_NOBODY_CAN_HOLD ? minutes : [],
+      ),
+      `The last week of Plan A should have two intervals of 5 minutes at ${PERCENT_NOBODY_CAN_HOLD} percent of FTP here. Look at what changed in Plan A and planted-faults.ts.`,
+    ).toEqual([5, 5]);
+    const itsAthletes = [{ ...NAMED_ATHLETES[0], name: "the athlete of Plan A", known: athlete }];
+    expect(
+      worseFor(itsAthletes, rowsWith(itsAthletes, planted), rowsWith(itsAthletes, plan)),
+      `The comparison finds something worse when the last week of Plan A has its intervals at ${PERCENT_NOBODY_CAN_HOLD} percent of FTP. Look at what changed in the rules and the plan. If it is meant, correct headingsFor in baseline-file.ts and this test.`,
+    ).toEqual([]);
+  });
 
   it("is seen when a rule stops measuring", () => {
     const checks = QUALITY_CHECKS.map((check) =>
       check.id === "load-ramp" ? { ...check, run: () => notMeasurable("a planted gap") } : check,
     );
-    const signs = NAMED_ATHLETES.map((athlete) =>
-      signsFor(athlete, todaysPlanner(athlete.input), checks),
-    );
-    const { worse } = compare(planRows(NAMED, signs), rowsAbout(todaysRows, NAMED), realNames);
-    expect(worse).toHaveLength(1);
-    expect(worse[0]).toMatch(/^load-ramp, named athletes: not measurable \d+ -> 6 of 6\. /u);
+    const everybody = NAMED_ATHLETES.length;
+    expect(
+      worseFor(
+        NAMED_ATHLETES,
+        rowsWith(NAMED_ATHLETES, example, checks),
+        rowsWith(NAMED_ATHLETES, example),
+      ),
+      "load-ramp should measure the 12-week example for every named athlete, and for nobody after the planted gap. Look at what changed in load-ramp, the plan, the named athletes and the comparison.",
+    ).toEqual([
+      expect.stringContaining(
+        `load-ramp, ${HIT}: not measurable 0 -> ${everybody} of ${everybody}. `,
+      ),
+    ]);
   });
 });
 
 describe("a lost plan", () => {
   it("is stored as no plan, for an athlete and for a pair", () => {
     expect(signsFor(NAMED_ATHLETES[0], null).get("load-ramp")).toBe("n");
+    const people = comparedPeople();
     const [first] = people.veryDifferent;
-    const lost = (input: Input) => (input === first.one.input ? null : todaysPlanner(input));
+    const lost = (input: Input) => (input === first.one.input ? null : TWELVE_WEEK_EXAMPLE.plan);
     const rows = populationRows(
       { ...people, veryDifferent: [first], sameHours: people.sameHours.slice(0, 1) },
       lost,
       { eachPair: EACH_PAIR, allPairs: ALL_PAIRS },
     );
-    expect(rowsAbout(rows, EACH_PAIR).map((row) => "signs" in row && row.signs)).toEqual([
-      "n",
-      "n",
-    ]);
+    expect(
+      rows.flatMap((row) => (row.set === EACH_PAIR && "signs" in row ? row.signs : [])),
+    ).toEqual(["n", "n"]);
   });
 });
 
@@ -188,6 +194,8 @@ const weeks = (copies: string, compared: string): BaselineRow => ({
 const compared = (now: BaselineRow | null, was: BaselineRow | null) =>
   compare(now === null ? [] : [now], was === null ? [] : [was], () => NAMES);
 
+const nothing: Comparison = { worse: [], other: [], notCompared: [] };
+
 describe("the comparison", () => {
   it.each([
     ["fails", "f"],
@@ -196,10 +204,10 @@ describe("the comparison", () => {
     ["no plan", "n"],
   ])("finds one more athlete worse: %s", (word, sign) => {
     expect(compared(result(`ppp${sign}p`), result("ppppp"))).toEqual({
+      ...nothing,
       worse: [
         `a-rule, a set: ${word} 0 -> 1 of 5. 1 changed that way, for example Dee (passes -> ${word})`,
       ],
-      other: [],
     });
   });
 
@@ -218,7 +226,7 @@ describe("the comparison", () => {
 
   it("lets a better number pass and says what changed", () => {
     expect(compared(result("pfppp"), result("ffppp"))).toEqual({
-      worse: [],
+      ...nothing,
       other: [
         "a-rule, a set: passes 3 -> 4 of 5. 1 changed that way, for example Ann (fails -> passes)",
       ],
@@ -227,6 +235,7 @@ describe("the comparison", () => {
 
   it("lists each worse result of a rule, and its better ones beside them", () => {
     expect(compared(result("pfmfp"), result("fpppp"))).toEqual({
+      ...nothing,
       worse: [
         "a-rule, a set: fails 1 -> 2 of 5. 2 changed that way, for example Ben (passes -> fails), Dee (passes -> fails)",
         "a-rule, a set: not measurable 0 -> 1 of 5. 1 changed that way, for example Cas (passes -> not measurable)",
@@ -245,8 +254,8 @@ describe("the comparison", () => {
   });
 
   it("says nothing when nothing changed", () => {
-    expect(compared(result("pfman"), result("pfman"))).toEqual({ worse: [], other: [] });
-    expect(compared(weeks("1-0", "2-3"), weeks("1-0", "2-3"))).toEqual({ worse: [], other: [] });
+    expect(compared(result("pfman"), result("pfman"))).toEqual(nothing);
+    expect(compared(weeks("1-0", "2-3"), weeks("1-0", "2-3"))).toEqual(nothing);
   });
 
   it("finds a larger share of copied weeks worse, not only more copied weeks", () => {
@@ -264,7 +273,7 @@ describe("the comparison", () => {
 
   it("finds it worse when no week is compared any more", () => {
     expect(compared(weeks("---", "---"), weeks("210", "432")).worse).toEqual([
-      "copies, a set: 3 of 9 weeks (33.3%) -> 0 of 0 weeks (none). Other weeks are compared now",
+      "copies, a set: 3 of 9 weeks (33.3%) -> 0 of 0 weeks (none). No week is compared now",
     ]);
   });
 
@@ -277,47 +286,69 @@ describe("the comparison", () => {
     ]);
   });
 
-  it("finds a missing rule, a new rule and another number of athletes", () => {
-    expect(compared(null, result("ppppp")).worse).toHaveLength(1);
-    expect(compared(result("ppppp"), null).worse).toHaveLength(1);
-    expect(compared(result("pppp"), result("ppppp")).worse).toEqual([
-      "a-rule, a set: 5 -> 4 athletes, so nothing can be compared. Rewrite the baseline for the new athletes first, with the planner unchanged",
-    ]);
-    expect(compared(weeks("1", "2"), { ...result("p"), rule: "copies" }).worse).toHaveLength(1);
+  it("compares nothing for a missing rule, a new rule and another number of athletes", () => {
+    expect(compared(null, result("ppppp"))).toEqual({
+      ...nothing,
+      notCompared: ["a-rule, a set: in the baseline, but no rule measures it now"],
+    });
+    expect(compared(result("ppppp"), null)).toEqual({
+      ...nothing,
+      notCompared: ["a-rule, a set: not in the baseline yet"],
+    });
+    expect(compared(result("pppp"), result("ppppp"))).toEqual({
+      ...nothing,
+      notCompared: [
+        "a-rule, a set: 5 -> 4 athletes or pairs, so nothing can be compared. Rewrite the baseline for them first, with the planner unchanged",
+      ],
+    });
+    expect(compared(weeks("1", "2"), { ...result("p"), rule: "copies" })).toEqual({
+      ...nothing,
+      notCompared: ["copies, a set: another kind of number"],
+    });
   });
 });
 
 describe("the command that rewrites the baseline", () => {
-  const rewrite = (rows: readonly BaselineRow[], before = stored) => {
+  const named = (rule: string, signs: string): BaselineRow => ({ rule, set: NAMED, signs });
+  const before = [named("weeks-not-copied", "ffp"), named("days-not-alike", "ppp")];
+  const rewrite = (rows: readonly BaselineRow[], texts = textsOf(before)) => {
     const written: string[] = [];
-    const report = rewrittenBaseline(rows, before, realNames, ({ numbers, results }) => {
-      written.push(numbers, results);
-    });
+    const report = rewrittenBaseline(
+      rows,
+      texts,
+      () => NAMES,
+      ({ numbers, results }) => {
+        written.push(numbers, results);
+      },
+    );
     return { report, written };
   };
 
   it("writes nothing when nothing changed", () => {
-    expect(rewrite(baseline)).toEqual({ report: ["The baseline is up to date."], written: [] });
+    expect(rewrite(before)).toEqual({ report: ["The baseline is up to date."], written: [] });
   });
 
-  it("writes both files and prints what is worse and what is not", () => {
-    const named = (rule: string, signs: string): BaselineRow => ({ rule, set: NAMED, signs });
-    const before = [named("weeks-not-copied", "ffp"), named("days-not-alike", "ppp")];
-    const changed = [named("weeks-not-copied", "pfp"), named("days-not-alike", "fpp")];
-    const { report, written } = rewrite(changed, textsOf(before));
+  it("writes both files and prints what is worse, what else changed and what is not compared", () => {
+    const changed = [
+      named("weeks-not-copied", "pfp"),
+      named("days-not-alike", "fpp"),
+      named("load-ramp", "ppp"),
+    ];
+    const { report, written } = rewrite(changed);
     const { numbers, results } = textsOf(changed);
     expect(written).toEqual([numbers, results]);
-    expect(report).toHaveLength(3);
-    expect(report[0]).toMatch(/^WORSE days-not-alike, named athletes: fails 0 -> 1 of 3\. /u);
-    expect(report[1]).toMatch(
-      /^CHANGED, NOT WORSE weeks-not-copied, named athletes: passes 1 -> 2 of 3\. /u,
-    );
-    expect(report[2]).toContain("Explain every line above in the pull request");
+    expect(report).toEqual([
+      "NOT COMPARED load-ramp, named athletes: not in the baseline yet",
+      "WORSE days-not-alike, named athletes: fails 0 -> 1 of 3. 1 changed that way, for example Ann (passes -> fails)",
+      "CHANGED weeks-not-copied, named athletes: passes 1 -> 2 of 3. 1 changed that way, for example Ann (fails -> passes)",
+      "Wrote baseline.txt and baseline-results.txt. Explain every line above in the pull request.",
+    ]);
   });
 
   it("says so when only the words changed", () => {
-    const { report, written } = rewrite(baseline, { ...stored, numbers: "# other words\n" });
+    const { numbers, results } = textsOf(before);
+    const { report, written } = rewrite(before, { numbers: "# other words\n", results });
     expect(report[0]).toBe("Only the words changed, no result.");
-    expect(written).toEqual([stored.numbers, stored.results]);
+    expect(written).toEqual([numbers, results]);
   });
 });
