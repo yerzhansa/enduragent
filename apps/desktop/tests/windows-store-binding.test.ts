@@ -18,6 +18,13 @@ type Listener = (event: unknown) => void;
 
 const ownerWindow = Buffer.alloc(8, 1);
 const E_UNEXPECTED = 0x8000ffff;
+const nativeStatus = {
+  packageFamilyName: "Synthetic.App_0a1b2c3d4e5f6",
+  packageBytes: 200,
+  downloadedBytes: 50,
+  packageProgress: 0.25,
+  totalProgress: 0.25,
+};
 const temporaryRoots: string[] = [];
 
 afterEach(async () => {
@@ -157,23 +164,59 @@ describe("Windows Store calls", () => {
     const updates = { packages: [], handle: {} };
     const onProgress = vi.fn();
     const call = (await openStore(native))[name](ownerWindow, updates, onProgress);
-    const progress = {
-      packageFamilyName: "Synthetic.App_0a1b2c3d4e5f6",
-      packageBytes: 200,
-      downloadedBytes: 50,
-      packageProgress: 0.25,
-      totalProgress: 0.25,
-    };
-    emit({ type: "progress", value: { ...progress, state: 1 } });
-    emit({ type: "progress", value: { ...progress, state: 99 } });
+    emit({ type: "progress", value: { ...nativeStatus, state: 1 } });
+    emit({ type: "progress", value: { ...nativeStatus, state: 99 } });
     emit({ type: "progress", value: "malformed" });
-    emit({ type: "completed", value: 4 });
-    await expect(call.answer).resolves.toEqual({ status: "completed", value: "canceled" });
+    emit({
+      type: "completed",
+      value: { overallState: 4, packages: [{ ...nativeStatus, state: 4 }] },
+    });
+    await expect(call.answer).resolves.toEqual({
+      status: "completed",
+      value: { overallState: "canceled", packages: [{ ...nativeStatus, state: "canceled" }] },
+    });
     expect(onProgress.mock.calls).toEqual([
-      [{ ...progress, state: "downloading" }],
-      [{ ...progress, state: "unknown" }],
+      [{ ...nativeStatus, state: "downloading" }],
+      [{ ...nativeStatus, state: "unknown" }],
     ]);
     expect(native[name]).toHaveBeenCalledWith(ownerWindow, updates.handle, expect.any(Function));
+  });
+
+  it.each([
+    [
+      "a failed package under a completed call",
+      [
+        { ...nativeStatus, state: 3 },
+        { ...nativeStatus, state: 5 },
+      ],
+      [
+        { ...nativeStatus, state: "completed" },
+        { ...nativeStatus, state: "other-error" },
+      ],
+    ],
+    ["no package", [], []],
+  ])("passes on the overall state with %s", async (_label, packages, expected) => {
+    const { native, emit } = fakeNative();
+    const updates = { packages: [], handle: {} };
+    const call = (await openStore(native)).trySilentDownload(ownerWindow, updates);
+    emit({ type: "completed", value: { overallState: 3, packages } });
+    await expect(call.answer).resolves.toEqual({
+      status: "completed",
+      value: { overallState: "completed", packages: expected },
+    });
+  });
+
+  it.each([
+    ["only an overall state", 3],
+    ["no overall state", { packages: [] }],
+    ["no package list", { overallState: 3 }],
+    ["a malformed package", { overallState: 3, packages: [{ ...nativeStatus, state: 3 }, {}] }],
+  ])("answers an ended download with %s as a failure", async (_label, value) => {
+    const { native, emit } = fakeNative();
+    const updates = { packages: [], handle: {} };
+    const call = (await openStore(native)).trySilentDownload(ownerWindow, updates);
+    emit({ type: "completed", value });
+    await expect(call.answer).resolves.toEqual({ status: "failed", hresult: E_UNEXPECTED });
   });
 
   it("returns a Windows error as its HRESULT", async () => {
@@ -190,10 +233,21 @@ describe("Windows Store calls", () => {
     const store = await openStore(native);
     store.canSilentlyDownload(ownerWindow);
     const call = store.getUpdates(ownerWindow);
-    call.cancel();
+    expect(call.cancel()).toEqual({ status: "completed", value: "asked-windows" });
     expect(native.cancel).toHaveBeenCalledExactlyOnceWith(native.getUpdates.mock.results[0]?.value);
     emit({ type: "canceled" });
     await expect(call.answer).resolves.toEqual({ status: "canceled" });
+  });
+
+  it.each([
+    ["Windows was not asked", 1, { status: "completed", value: "ended-without-windows" }],
+    ["Windows refused", 0x80004005, { status: "failed", hresult: 0x80004005 }],
+    ["the module gave no answer", undefined, { status: "failed", hresult: E_UNEXPECTED }],
+  ])("says after a cancel that %s", async (_label, given, expected) => {
+    const { native } = fakeNative();
+    native.cancel.mockReturnValueOnce(given);
+    const call = (await openStore(native)).getUpdates(ownerWindow);
+    expect(call.cancel()).toEqual(expected);
   });
 
   it.each([
@@ -220,7 +274,7 @@ describe("Windows Store calls", () => {
     });
     const calls = [store.getUpdates(ownerWindow), store.canSilentlyDownload(ownerWindow)];
     for (const call of calls) {
-      call.cancel();
+      expect(call.cancel()).toEqual({ status: "completed", value: "ended-without-windows" });
       await expect(call.answer).resolves.toEqual({ status: "failed", hresult: E_UNEXPECTED });
     }
     expect(native.cancel).not.toHaveBeenCalled();

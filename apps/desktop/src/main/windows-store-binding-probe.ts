@@ -11,13 +11,15 @@ import {
   loadWindowsStoreBinding,
   type WindowsStoreAnswer,
   type WindowsStoreCall,
+  type WindowsStoreCancel,
   type WindowsStoreLoad,
+  type WindowsStoreUpdates,
 } from "./windows-store-binding.js";
 
 const ANSWER_TIMEOUT_MS = 30_000;
 const PAUSE_SAMPLE_MS = 5;
 const SETTLE_MS = 1_000;
-const CANCEL_AFTER_MS = 20;
+const CANCEL_AFTER_MS = [20, 60, 180] as const;
 
 export interface WindowsStoreProbeAnswer {
   readonly status: WindowsStoreAnswer<unknown>["status"] | "timed-out";
@@ -40,6 +42,8 @@ export type WindowsStoreProbeReport =
       readonly canSilentlyDownload: WindowsStoreProbeAnswer;
       readonly updates: WindowsStoreProbeAnswer;
       readonly canceledUpdates: WindowsStoreProbeAnswer;
+      readonly cancel?: WindowsStoreProbeAnswer;
+      readonly wrongUpdates: WindowsStoreProbeAnswer;
       readonly registerRestart: WindowsStoreProbeAnswer;
       readonly unregisterRestart: WindowsStoreProbeAnswer;
     };
@@ -109,6 +113,31 @@ export async function probeWindowsStoreBinding(input: {
       clearTimeout(timer);
     }
   };
+  const count = (updates: WindowsStoreUpdates): number => updates.packages.length;
+  const cancelUpdatesAfter = async (delayMs: number) => {
+    const canceled: { by?: WindowsStoreAnswer<WindowsStoreCancel> } = {};
+    let timer: NodeJS.Timeout | undefined;
+    const canceledUpdates = await ask(() => {
+      const call = store.getUpdates(ownerWindow);
+      timer = setTimeout(() => {
+        canceled.by = call.cancel();
+      }, delayMs);
+      return call;
+    }, count);
+    clearTimeout(timer);
+    return canceled.by === undefined
+      ? { canceledUpdates }
+      : { canceledUpdates, cancel: describe(canceled.by, (way) => way) };
+  };
+  const cancelUpdates = async () => {
+    const [first, ...later] = CANCEL_AFTER_MS;
+    let attempt = await cancelUpdatesAfter(first);
+    for (const delayMs of later) {
+      if (attempt.cancel?.value !== "ended-without-windows") break;
+      attempt = await cancelUpdatesAfter(delayMs);
+    }
+    return attempt;
+  };
   const nothing = (): null => null;
   const idlePause = watchMainThreadPauses();
   await delay(input.settleMs ?? SETTLE_MS);
@@ -120,17 +149,11 @@ export async function probeWindowsStoreBinding(input: {
       () => store.canSilentlyDownload(ownerWindow),
       (allowed) => allowed,
     ),
-    updates: await ask(
-      () => store.getUpdates(ownerWindow),
-      (updates) => updates.packages.length,
-    ),
-    canceledUpdates: await ask(
-      () => {
-        const call = store.getUpdates(ownerWindow);
-        setTimeout(() => call.cancel(), CANCEL_AFTER_MS);
-        return call;
-      },
-      (updates) => updates.packages.length,
+    updates: await ask(() => store.getUpdates(ownerWindow), count),
+    ...(await cancelUpdates()),
+    wrongUpdates: await ask(
+      () => store.trySilentDownload(ownerWindow, { packages: [], handle: undefined }),
+      (outcome) => outcome.overallState,
     ),
     registerRestart: describe(store.registerRestart('--probe "two words"'), nothing),
     unregisterRestart: describe(store.unregisterRestart(), nothing),

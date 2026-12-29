@@ -46,7 +46,14 @@ struct Failed {
 
 using Progress = winrt::Windows::Services::Store::StorePackageUpdateStatus;
 using UpdateState = winrt::Windows::Services::Store::StorePackageUpdateState;
-using Event = std::variant<Progress, Canceled, Failed, SilentPermission, UpdateList, UpdateState>;
+
+// Windows can call the whole update completed although one of its packages failed.
+struct UpdateOutcome {
+  UpdateState overall_state;
+  std::vector<Progress> packages;
+};
+
+using Event = std::variant<Progress, Canceled, Failed, SilentPermission, UpdateList, UpdateOutcome>;
 using MainThreadTask = std::function<void()>;
 using Message = std::variant<Event, MainThreadTask>;
 
@@ -61,7 +68,8 @@ class StoreCall {
   void RunOnMainThread(MainThreadTask task);
   void Report(Progress progress);
   void Finish(Event event);
-  void Cancel();
+  // Returns whether Windows was asked. A call that Windows has not started ends without it.
+  bool Cancel();
   bool Finished();
 
  private:

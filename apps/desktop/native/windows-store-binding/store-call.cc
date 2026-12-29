@@ -37,19 +37,20 @@ void StoreCall::Finish(Event event) {
   }
 }
 
-void StoreCall::Cancel() {
+bool StoreCall::Cancel() {
   winrt::Windows::Foundation::IAsyncInfo running{nullptr};
   {
     const std::lock_guard lock(mutex_);
-    if (finished_) return;
+    if (finished_) return false;
     running = running_;
   }
   if (running == nullptr) {
     Finish(Canceled{});
-    return;
+    return false;
   }
   // Windows can finish the call inside Cancel, so the lock is free here.
   running.Cancel();
+  return true;
 }
 
 void StoreCall::Send(Message message) {

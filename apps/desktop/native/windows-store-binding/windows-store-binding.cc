@@ -149,6 +149,19 @@ Value ToValue(Env env, Progress const& progress) {
   return value;
 }
 
+Value ToValue(Env env, UpdateOutcome const& outcome) {
+  Value packages = nullptr;
+  api.napi_create_array_with_length(env, outcome.packages.size(), &packages);
+  uint32_t index = 0;
+  for (Progress const& package : outcome.packages) {
+    api.napi_set_element(env, packages, index++, ToValue(env, package));
+  }
+  const Value value = NewObject(env);
+  Set(env, value, "overallState", ToValue(env, static_cast<double>(outcome.overall_state)));
+  Set(env, value, "packages", packages);
+  return value;
+}
+
 Value ToValue(Env env, Event const& event) {
   const Value message = NewObject(env);
   std::visit(
@@ -166,8 +179,6 @@ Value ToValue(Env env, Event const& event) {
           Set(env, message, "type", ToValue(env, "completed"));
           if constexpr (std::is_same_v<Content, SilentPermission>) {
             Set(env, message, "value", ToValue(env, content.allowed));
-          } else if constexpr (std::is_same_v<Content, UpdateState>) {
-            Set(env, message, "value", ToValue(env, static_cast<double>(content)));
           } else {
             Set(env, message, "value", ToValue(env, content));
           }
@@ -287,6 +298,14 @@ Value CanSilentlyDownload(Env env, CallbackInfo info) {
   return Begin(env, arguments.values[0], arguments.values[1], ReadSilentPermission);
 }
 
+UpdateOutcome ReadOutcome(StorePackageUpdateResult const& result) {
+  UpdateOutcome outcome{result.OverallState(), {}};
+  const auto packages = result.StorePackageUpdateStatuses();
+  if (packages == nullptr) throw winrt::hresult_error(E_POINTER);
+  for (Progress const& package : packages) outcome.packages.push_back(package);
+  return outcome;
+}
+
 UpdateOperation StartSilentDownload(StoreContext const& context, StoreUpdates const& updates) {
   return context.TrySilentDownloadStorePackageUpdatesAsync(updates);
 }
@@ -315,9 +334,7 @@ Value Update(Env env, CallbackInfo info) {
                  operation.Progress([call](UpdateOperation const&, Progress const& progress) {
                    call->Report(progress);
                  });
-                 FinishWith(call, operation, [](StorePackageUpdateResult const& result) {
-                   return result.OverallState();
-                 });
+                 FinishWith(call, operation, ReadOutcome);
                });
 }
 
@@ -326,11 +343,10 @@ Value Cancel(Env env, CallbackInfo info) {
   const auto* handle = FromExternal<CallHandle>(env, arguments.values[0]);
   if (handle == nullptr) return ToValue(env, winrt::hresult(E_INVALIDARG));
   try {
-    handle->call->Cancel();
+    return ToValue(env, winrt::hresult(handle->call->Cancel() ? S_OK : S_FALSE));
   } catch (...) {
     return ToValue(env, winrt::to_hresult());
   }
-  return ToValue(env, winrt::hresult(S_OK));
 }
 
 Value RegisterRestart(Env env, CallbackInfo info) {

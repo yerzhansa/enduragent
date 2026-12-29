@@ -54,6 +54,14 @@ export interface WindowsStoreProgress {
   readonly totalProgress: number;
   readonly state: WindowsStoreUpdateState;
 }
+
+export interface WindowsStoreUpdateOutcome {
+  readonly overallState: WindowsStoreUpdateState;
+  readonly packages: readonly WindowsStoreProgress[];
+}
+
+export type WindowsStoreCancel = "asked-windows" | "ended-without-windows";
+
 export type WindowsStoreAnswer<Value> =
   | { readonly status: "completed"; readonly value: Value }
   | { readonly status: "canceled" }
@@ -66,14 +74,14 @@ export interface WindowsStoreFailure {
 
 export interface WindowsStoreCall<Value> {
   readonly answer: Promise<WindowsStoreAnswer<Value>>;
-  cancel(): void;
+  cancel(): WindowsStoreAnswer<WindowsStoreCancel>;
 }
 
 export type WindowsStoreUpdateCall = (
   ownerWindow: Buffer,
   updates: WindowsStoreUpdates,
   onProgress?: (progress: WindowsStoreProgress) => void,
-) => WindowsStoreCall<WindowsStoreUpdateState>;
+) => WindowsStoreCall<WindowsStoreUpdateOutcome>;
 
 export interface WindowsStore {
   getUpdates(ownerWindow: Buffer): WindowsStoreCall<WindowsStoreUpdates>;
@@ -108,6 +116,8 @@ const NATIVE_FUNCTIONS = [
 type NativeFunction = (typeof NATIVE_FUNCTIONS)[number];
 type NativeBinding = Readonly<Record<NativeFunction, (...args: readonly unknown[]) => unknown>>;
 
+const S_OK = 0;
+const S_FALSE = 1;
 const E_UNEXPECTED = 0x8000ffff;
 const UNEXPECTED: WindowsStoreFailure = Object.freeze({ status: "failed", hresult: E_UNEXPECTED });
 
@@ -178,6 +188,19 @@ function parseProgress(value: unknown): WindowsStoreProgress | undefined {
   };
 }
 
+function parseOutcome(value: unknown): WindowsStoreUpdateOutcome | undefined {
+  if (!isRecord(value) || !Array.isArray(value.packages)) return undefined;
+  const overallState = parseState(value.overallState);
+  if (overallState === undefined) return undefined;
+  const packages: WindowsStoreProgress[] = [];
+  for (const entry of value.packages as readonly unknown[]) {
+    const status = parseProgress(entry);
+    if (status === undefined) return undefined;
+    packages.push(status);
+  }
+  return { overallState, packages };
+}
+
 function parseAnswer<Value>(
   event: Record<string, unknown>,
   parse: (value: unknown) => Value | undefined,
@@ -188,6 +211,12 @@ function parseAnswer<Value>(
   }
   const value = event.type === "completed" ? parse(event.value) : undefined;
   return value === undefined ? UNEXPECTED : { status: "completed", value };
+}
+
+function parseCancel(hresult: unknown): WindowsStoreAnswer<WindowsStoreCancel> {
+  if (hresult === S_OK) return { status: "completed", value: "asked-windows" };
+  if (hresult === S_FALSE) return { status: "completed", value: "ended-without-windows" };
+  return isHresult(hresult) ? { status: "failed", hresult } : UNEXPECTED;
 }
 
 function createWindowsStore(native: NativeBinding): WindowsStore {
@@ -217,9 +246,7 @@ function createWindowsStore(native: NativeBinding): WindowsStore {
     });
     return {
       answer,
-      cancel() {
-        if (running !== undefined) native.cancel(running);
-      },
+      cancel: () => parseCancel(running === undefined ? S_FALSE : native.cancel(running)),
     };
   };
   const updateCall =
@@ -227,11 +254,11 @@ function createWindowsStore(native: NativeBinding): WindowsStore {
     (ownerWindow, updates, onProgress) =>
       call(
         (listener) => native[name](ownerWindow, updates.handle, listener),
-        parseState,
+        parseOutcome,
         onProgress,
       );
   const restartAnswer = (hresult: unknown): WindowsStoreAnswer<undefined> => {
-    if (hresult === 0) return { status: "completed", value: undefined };
+    if (hresult === S_OK) return { status: "completed", value: undefined };
     return isHresult(hresult) ? { status: "failed", hresult } : UNEXPECTED;
   };
   return {

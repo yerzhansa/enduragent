@@ -13,8 +13,11 @@ const ANSWERS_WITHOUT_STORE_ACCOUNT: Readonly<Record<string, ExpectedAnswers>> =
     canSilentlyDownload: { status: "completed", value: true },
     updates: { status: "failed", hresult: "0x80070002" },
     canceledUpdates: { status: "canceled" },
+    cancel: { status: "completed", value: "asked-windows" },
   },
 };
+const WRONG_UPDATES_REFUSED: StoreBindingAnswer = { status: "failed", hresult: "0x80070057" };
+const MODULE_WITHOUT_ANSWER = "0x8000FFFF";
 
 const START_INSTALLED_APP = `
 $ErrorActionPreference = 'Stop'
@@ -51,6 +54,7 @@ interface ExpectedAnswers {
   readonly canSilentlyDownload: StoreBindingAnswer;
   readonly updates: StoreBindingAnswer;
   readonly canceledUpdates: StoreBindingAnswer;
+  readonly cancel: StoreBindingAnswer;
 }
 
 export interface StoreBindingAnswer {
@@ -69,6 +73,8 @@ export interface StoreBindingReport {
   readonly canSilentlyDownload?: StoreBindingAnswer;
   readonly updates?: StoreBindingAnswer;
   readonly canceledUpdates?: StoreBindingAnswer;
+  readonly cancel?: StoreBindingAnswer;
+  readonly wrongUpdates?: StoreBindingAnswer;
   readonly registerRestart?: StoreBindingAnswer;
   readonly unregisterRestart?: StoreBindingAnswer;
 }
@@ -89,7 +95,11 @@ function answeredByWindows(
   isValue: (value: unknown) => boolean,
 ): boolean {
   if (answer?.status === "completed") return isValue(answer.value);
-  return answer?.status === "failed" && /^0x[0-9A-F]{8}$/u.test(answer.hresult ?? "");
+  return (
+    answer?.status === "failed" &&
+    /^0x[0-9A-F]{8}$/u.test(answer.hresult ?? "") &&
+    answer.hresult !== MODULE_WITHOUT_ANSWER
+  );
 }
 
 function isCount(value: unknown): boolean {
@@ -115,19 +125,25 @@ export function validateStoreBindingReport(
     [
       answeredByWindows(report.canSilentlyDownload, (value) => typeof value === "boolean") &&
         answeredByWindows(report.updates, isCount),
-      "gave no answer in time",
+      "gave no answer from Windows in time",
     ],
     [
       expected === undefined ||
         (sameAnswer(report.canSilentlyDownload, expected.canSilentlyDownload) &&
           sameAnswer(report.updates, expected.updates) &&
-          sameAnswer(report.canceledUpdates, expected.canceledUpdates)),
+          sameAnswer(report.canceledUpdates, expected.canceledUpdates) &&
+          sameAnswer(report.cancel, expected.cancel)),
       "gave another answer than Windows gives without a Store account",
     ],
     [
       report.canceledUpdates?.status === "canceled" ||
         answeredByWindows(report.canceledUpdates, isCount),
       "did not end a canceled call",
+    ],
+    [report.cancel?.status !== "failed", "could not ask Windows to cancel"],
+    [
+      sameAnswer(report.wrongUpdates, WRONG_UPDATES_REFUSED),
+      "did not refuse a wrong list of updates",
     ],
     [
       report.registerRestart?.status === "completed" &&

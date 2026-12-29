@@ -21,6 +21,8 @@ const storeReport: StoreBindingReport = {
   canSilentlyDownload: { status: "completed", value: false, longestPauseMs: 6 },
   updates: { status: "completed", value: 0, longestPauseMs: 6 },
   canceledUpdates: { status: "canceled", longestPauseMs: 6 },
+  cancel: { status: "completed", value: "asked-windows" },
+  wrongUpdates: { status: "failed", hresult: "0x80070057", longestPauseMs: 6 },
   registerRestart: { status: "completed", value: null },
   unregisterRestart: { status: "completed", value: null },
 };
@@ -118,6 +120,8 @@ describe("Windows Store module report", () => {
       { updates: { status: "failed", hresult: "0x803F6101" } },
       { canSilentlyDownload: { status: "completed", value: false } },
       { canceledUpdates: { status: "failed", hresult: "0x80070002" } },
+      { cancel: { status: "completed", value: "ended-without-windows" } },
+      { cancel: undefined },
     ]) {
       expect(() => validateStoreBindingReport({ ...known, ...change }, ciIdentity)).toThrow(
         "gave another answer",
@@ -128,7 +132,32 @@ describe("Windows Store module report", () => {
   it.each([
     ["is broken", { binding: "not-available", reason: "load-failed" }, "did not load"],
     ["has no identity", { packageIdentity: false }, "without the package identity"],
-    ["is silent", { updates: { status: "timed-out" } }, "no answer in time"],
+    ["is silent", { updates: { status: "timed-out" } }, "no answer from Windows in time"],
+    [
+      "never started a call",
+      { updates: { status: "failed", hresult: "0x8000FFFF" } },
+      "no answer from Windows in time",
+    ],
+    [
+      "never started a call to cancel",
+      { canceledUpdates: { status: "failed", hresult: "0x8000FFFF" } },
+      "end a canceled call",
+    ],
+    [
+      "is refused a cancel",
+      { cancel: { status: "failed", hresult: "0x80004005" } },
+      "could not ask Windows to cancel",
+    ],
+    [
+      "downloads a wrong list of updates",
+      { wrongUpdates: { status: "completed", value: "completed" } },
+      "did not refuse a wrong list of updates",
+    ],
+    [
+      "has a broken download call",
+      { wrongUpdates: { status: "failed", hresult: "0x8000FFFF" } },
+      "did not refuse a wrong list of updates",
+    ],
     ["hangs after a cancel", { canceledUpdates: { status: "timed-out" } }, "end a canceled call"],
     [
       "cannot register a restart",
