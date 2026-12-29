@@ -1,7 +1,7 @@
 {
-  "syncCommit": "5c9c7a99b",
+  "syncCommit": "f7c7c9be1",
   "fingerprints": {
-    "packages/core/src/workout-change-sets/service.ts :: prepare: (request) =>": "2a63aa725438",
+    "packages/core/src/workout-change-sets/service.ts :: prepare: (request) =>": "3330e90c28f3",
     "packages/core/src/workout-change-sets/service.ts :: settleTurn: (request) =>": "75765ff8a28d",
     "packages/core/src/workout-change-sets/service.ts :: export function rollback(": "f00a274b47e2",
     "packages/core/src/workout-change-sets/desktop.ts :: async function recover(): Promise<void> {": "09a88f49a5df",
