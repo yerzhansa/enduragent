@@ -17,6 +17,8 @@ import {
 import {
   daysOff,
   easy,
+  groupRide,
+  groupRideRule,
   intervals,
   loadOfTheFirstWeek,
   long,
@@ -155,6 +157,18 @@ describe("a week that days off or a limit really cut", () => {
     expect(depth(withoutSunday, {})).toBe("fail 4");
     expect(depth(withoutSunday, { rules })).toBe("pass");
     expect(depth(longerWeeks([4], 0.5, withoutSunday), { rules })).toBe("fail 4");
+  });
+
+  it("may lose the own group ride of an easier week", () => {
+    const usual = [easyRide(TUESDAY, 60), groupRide(SATURDAY, 120), long(120)];
+    const depth = (rules: readonly AthleteRule[]) => {
+      const rideDays = { kind: "chosen", weekdays: [TUESDAY, SUNDAY] } as const;
+      const weeks = [usual, usual, usual, [long(100)], usual];
+      const athlete = { rideDays, rules: [groupRideRule(SATURDAY, 120), ...rules] };
+      return resultOf("recovery-week-depth", riders(weeks, athlete));
+    };
+    expect(depth([daysOff("1999-01-30")])).toBe("pass");
+    expect(depth([])).toBe("fail 4");
   });
 
   it("may cut an easier week deeper", () => {

@@ -28,6 +28,13 @@ describe("a second week after days off in the first week", () => {
     expect(ramp(cut, { rules, recentWeeklyMinutes: 100 })).toBe(RECENT_LOAD);
   });
 
+  it("asks for the recent load when the days off of one of the weeks before it explain it", () => {
+    const shortDaysInWeekTwo = upTo(100, "1999-01-11", "1999-01-17");
+    const weeks = [oneRide(120), week(240), week(360)];
+    expect(ramp(weeks, { rules: [...rules, shortDaysInWeekTwo] })).toBe(RECENT_LOAD);
+    expect(ramp(weeks.slice(1), { rules: [upTo(100, "1999-01-04", "1999-01-10")] })).toBe("fail 2");
+  });
+
   it("is compared with the recent load when the card holds it", () => {
     expect(ramp(cut, { rules, recentWeeklyLoad: 250 })).toBe("pass");
     expect(ramp(cut, { rules, recentWeeklyLoad: 150 })).toBe("fail 2");

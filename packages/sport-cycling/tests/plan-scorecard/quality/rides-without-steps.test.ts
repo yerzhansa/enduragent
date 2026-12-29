@@ -24,6 +24,7 @@ import {
   type WrittenRide,
 } from "../plans/written-plan.js";
 import {
+  daysOff,
   easy,
   groupRide,
   groupRideRule,
@@ -151,6 +152,38 @@ describe("the athlete's own hard ride without steps", () => {
   });
 });
 
+describe("two own easy group rides without steps on different days", () => {
+  it("may have different loads, so a week with the one may be heavier than a week with the other", () => {
+    const club = (weekday: Weekday) => ({ ...groupRide(weekday, 120), steps: null });
+    const rules = [
+      groupRideRule(TUESDAY, 120),
+      groupRideRule(SATURDAY, 120),
+      daysOff("1999-01-05"),
+      daysOff("1999-01-16"),
+    ];
+    const plan = riders(
+      [
+        [club(SATURDAY), long(200)],
+        [club(TUESDAY), long(200)],
+      ],
+      { rules },
+    );
+    expect(resultOf("load-ramp", plan)).toBe(NO_LOAD);
+  });
+});
+
+describe("a first week 13 days before an event of an unknown type", () => {
+  it("asks for the steps when they matter only for one of the types", () => {
+    const withoutSteps = { ...easy(60), steps: null };
+    const plan = riders([[long(185), withoutSteps], [long(120)], [eventRide(SATURDAY, 120)]], {
+      goal: { kind: "event", date: "1999-01-23" },
+      recentWeeklyMinutes: 245,
+      recentWeeklyLoad: 200,
+    });
+    expect(resultOf("first-week-fits", plan)).toBe(NO_LOAD);
+  });
+});
+
 describe("an own group ride whose effort changes on the day that hard riding may start or must stop", () => {
   const weeks = (rides: readonly (readonly [Effort, number])[], from: string, to: string) => {
     const { plan, athlete } = riders(
@@ -199,6 +232,7 @@ describe("an own group ride whose effort changes on the day that hard riding may
     );
     expect(resultOf("load-ramp", sameRides)).toBe(NO_LOAD);
     expect(resultOf("load-ramp", turnsHard(200, 240))).toBe(NO_LOAD);
+    expect(resultOf("load-ramp", turnsHard(200, 251))).toBe(NO_LOAD);
   });
 
   it("is a certain jump when the other rides grow more than the ride can hide", () => {

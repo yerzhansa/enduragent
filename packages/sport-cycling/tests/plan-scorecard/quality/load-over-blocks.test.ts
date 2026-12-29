@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import type { Effort } from "../../../src/plan-scorecard/plan.js";
 import { inSessions, isEasyRide, longer, longerWeeks, planned } from "../faults/fault.js";
 import { ftpTest } from "../faults/proving-plan.js";
 import { easyRide, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
 import {
   easy,
+  groupRide,
   groupRideRule,
   intervals,
   long,
@@ -172,6 +174,18 @@ describe("4 loading weeks in a row", () => {
     const hardClub = { ...intervals(3, 12, 91), role: "group-ride" as const };
     expect(fourWeeksWith(ftpTest(TUESDAY))).toBe("pass");
     expect(fourWeeksWith(hardClub, [groupRideRule(TUESDAY, 75, "hard")])).toBe("fail 4");
+  });
+
+  it("are not allowed next to an own hard ride without steps", () => {
+    const allEasy = [easy(75), long(120)];
+    const club = { ...groupRide(TUESDAY, 75), steps: null };
+    const { plan, athlete } = riders([allEasy, [club, ...allEasy], allEasy, allEasy, [easy(60)]], {
+      rules: [groupRideRule(TUESDAY, 75, "hard")],
+    });
+    const clubOf = (statedEffort: Effort) =>
+      inSessions([2], (each) => (each.steps === null ? { ...each, statedEffort } : each), plan);
+    expect(resultOf("recovery-weeks-exist", { plan: clubOf("hard"), athlete })).toBe("fail 4");
+    expect(resultOf("recovery-weeks-exist", { plan: clubOf("easy"), athlete })).toBe("pass");
   });
 
   it("are the most, also when one of them holds the fitness test", () => {
