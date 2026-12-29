@@ -175,10 +175,11 @@ later loading week that loses no day. Today the app does not hand over the recen
   threshold work, `specific-work-late` fails intervals at 94 percent and passes the same ones at 95.
 - `weeks-not-copied` can miss a copy whose intervals have several powers. Intervals at 92, 94 and 97
   percent of FTP that come back one point higher change from sweet spot to threshold, and the check
-  passes. It names the copy when the kind stays the same, or when the intervals have one power.
+  passes. With one power, the copy was named at each line between two kinds.
 - `phases-differ` can pass a plan with a ride without steps, although other steps would make it fail.
   This was seen in 153 of 3,325 plans.
-- A limit that takes a few minutes from the longest ride of a week can hide a fault right on the edge
-  of a rule. Limits that took 3, 5 and 6 minutes were tried in the week of the fault. The check no
-  longer named that week in 79 of 366 cases, for example in `load-rises` and `taper-cut`.
+- A limit on a whole week that takes a few minutes from its longest ride can hide a fault right on the
+  edge of a rule. Limits that took 3, 5 and 6 minutes were tried in the week of the fault. The check
+  no longer named that week in 79 of 366 cases, for example in `load-rises` and `taper-cut`. In some
+  of them the limit may rightly excuse the fault. A limit on a single day hid nothing.
 - A fitness test without steps makes some checks not measurable, although its role says what it is.
