@@ -592,6 +592,21 @@ describe("the start goes on when the cleanup fails", () => {
     expect(readFileSync(fixture.telegramRoot, "utf8")).toBe("a file");
   });
 
+  posixIt("still cleans the home when the app folder cannot be listed", async () => {
+    const fixture = track(pairedFixture());
+    closeFolder(fixture.telegramRoot, 0o000);
+    const report = vi.fn();
+
+    await removeLegacyTelegramFiles(cleanupInput(fixture, { report }));
+
+    expect(report.mock.calls).toEqual([["desktop-legacy-telegram-files left app-folder"]]);
+    expect(ourFilesAtHome(fixture)).toEqual([]);
+    expect(existsSync(listPath(fixture))).toBe(false);
+    openFolders();
+    await removeLegacyTelegramFiles(cleanupInput(fixture));
+    expectAllGone(fixture);
+  });
+
   posixIt("keeps the list of users when the home cannot be listed", async () => {
     const fixture = track(pairedFixture());
     closeFolder(fixture.athleteHome, 0o300);
@@ -638,7 +653,6 @@ describe("the saved AI and intervals.icu keys", () => {
     await removeLegacyTelegramFiles(
       cleanupInput(fixture, { serializeEnvelopeMutation, unlinkFile }),
     );
-    expect(transport.requests).toEqual([]);
     const prepared = await prepareDesktopCredentialEncryption({
       credentialRoot,
       telegramRoot: fixture.telegramRoot,

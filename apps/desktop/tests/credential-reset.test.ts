@@ -88,6 +88,25 @@ describe("encrypted credential reset", () => {
     }
   });
 
+  it("syncs both folders before it deletes the shared key", async () => {
+    const storage = await fixture();
+    const steps: string[] = [];
+
+    const result = await resetEncryptedCredentialStorage({
+      ...storage,
+      platform: "darwin",
+      serializeEnvelopeMutation: createCredentialEnvelopeMutationLock(),
+      syncCredentialDirectory: async (path) => void steps.push(path),
+      deleteKey: async () => {
+        steps.push("delete key");
+        return { status: "deleted" };
+      },
+    });
+
+    expect(result).toEqual({ status: "reset", keyCleanupPending: false });
+    expect(steps).toEqual([storage.credentialRoot, storage.telegramRoot, "delete key"]);
+  });
+
   it("completes Windows reset without invoking POSIX directory sync", async () => {
     const storage = await fixture();
     const targets = credentialEnvelopeTargets(storage);

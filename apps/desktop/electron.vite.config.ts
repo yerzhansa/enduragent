@@ -10,15 +10,8 @@ const keychainBindingProbeDeprecationEntry = resolve(
   "src/main/keychain-binding-probe-deprecation.ts",
 );
 
-export function createDesktopViteConfig(
-  options: {
-    readonly outputRoot?: string;
-    readonly daemonUtilityEntry?: string;
-  } = {},
-): UserConfig {
-  const outputRoot = options.outputRoot ?? resolve(desktopRoot, "out");
-  const daemonUtilityEntry =
-    options.daemonUtilityEntry ?? resolve(desktopRoot, "src/utility/daemon.ts");
+export function createDesktopViteConfig(): UserConfig {
+  const outputRoot = resolve(desktopRoot, "out");
 
   return {
     main: {
@@ -28,7 +21,7 @@ export function createDesktopViteConfig(
         rollupOptions: {
           input: {
             index: resolve(desktopRoot, "src/main/index.ts"),
-            "daemon-utility": daemonUtilityEntry,
+            "daemon-utility": resolve(desktopRoot, "src/utility/daemon.ts"),
           },
           output: {
             manualChunks: {

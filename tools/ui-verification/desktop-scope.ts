@@ -62,7 +62,6 @@ const macFiles = new Set([
   "apps/desktop-renderer/src/ui/activity-review/PlannedDone.tsx",
   "apps/desktop-renderer/src/ui/activity-review/planned-done-text.ts",
   "apps/desktop/electron-builder.yml",
-  "apps/desktop/electron.telegram-acceptance.vite.config.ts",
   "apps/desktop/electron.vite.config.ts",
   "apps/desktop/package.json",
   "apps/desktop/playwright.e2e.config.ts",
