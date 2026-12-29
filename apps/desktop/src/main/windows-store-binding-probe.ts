@@ -16,7 +16,7 @@ import {
   type WindowsStoreUpdates,
 } from "./windows-store-binding.js";
 
-const ANSWER_TIMEOUT_MS = 30_000;
+export const ANSWER_TIMEOUT_MS = 20_000;
 const PAUSE_SAMPLE_MS = 5;
 const SETTLE_MS = 1_000;
 

@@ -160,12 +160,15 @@ describe("Windows Store calls", () => {
     "requestDownload",
     "trySilentDownloadAndInstall",
     "requestDownloadAndInstall",
-  ] as const)("%s reports progress and then how it ended", async (name) => {
+  ] as const)("%s says when Windows has it, then its progress and its end", async (name) => {
     const { native, emit } = fakeNative();
     const updates = { packages: [], handle: {} };
     const onProgress = vi.fn();
-    const call = (await openStore(native))[name](ownerWindow, updates, onProgress);
+    const onStarted = vi.fn();
+    const call = (await openStore(native))[name](ownerWindow, updates, onProgress, onStarted);
+    expect(onStarted).not.toHaveBeenCalled();
     emit({ type: "started" });
+    expect(onStarted).toHaveBeenCalledOnce();
     emit({ type: "progress", value: { ...nativeStatus, state: 1 } });
     emit({ type: "progress", value: { ...nativeStatus, state: 99 } });
     emit({ type: "progress", value: "malformed" });
@@ -188,12 +191,12 @@ describe("Windows Store calls", () => {
     [
       "a failed package under a completed call",
       [
-        { ...nativeStatus, state: 3 },
         { ...nativeStatus, state: 5 },
+        { ...nativeStatus, state: 3 },
       ],
       [
-        { ...nativeStatus, state: "completed" },
         { ...nativeStatus, state: "other-error" },
+        { ...nativeStatus, state: "completed" },
       ],
     ],
     ["no package", [], []],

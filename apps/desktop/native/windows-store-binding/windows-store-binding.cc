@@ -303,7 +303,7 @@ Value CanSilentlyDownload(Env env, CallbackInfo info) {
 UpdateOutcome ReadOutcome(StorePackageUpdateResult const& result) {
   UpdateOutcome outcome{result.OverallState(), {}};
   const auto packages = result.StorePackageUpdateStatuses();
-  if (packages == nullptr) throw winrt::hresult_error(E_POINTER);
+  if (packages == nullptr) return outcome;
   for (Progress const& package : packages) outcome.packages.push_back(package);
   return outcome;
 }

@@ -1,4 +1,6 @@
+import { performance } from "node:perf_hooks";
 import { describe, expect, it, vi } from "vitest";
+import { COMMAND_TIMEOUT_MS } from "../scripts/verify-windows-packaged-self-test.mjs";
 import type {
   WindowsStore,
   WindowsStoreAnswer,
@@ -6,7 +8,10 @@ import type {
   WindowsStoreCancel,
   WindowsStoreUpdates,
 } from "../src/main/windows-store-binding.js";
-import { probeWindowsStoreBinding } from "../src/main/windows-store-binding-probe.js";
+import {
+  ANSWER_TIMEOUT_MS,
+  probeWindowsStoreBinding,
+} from "../src/main/windows-store-binding-probe.js";
 
 vi.mock("electron", () => ({ app: {}, BrowserWindow: class {} }));
 
@@ -134,6 +139,33 @@ describe("packaged Windows Store module check", () => {
     const report = await probe(fakeStore({ canSilentlyDownload: () => silent }));
     expect(report).toMatchObject({ canSilentlyDownload: { status: "timed-out" } });
     expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("reports before the self-test gives up, even if Windows answers nothing", async () => {
+    const silent = () => ({
+      answer: new Promise<never>(() => {}),
+      cancel: canceledBy("asked-windows"),
+    });
+    const report = await probe(
+      fakeStore({ canSilentlyDownload: silent, getUpdates: silent, trySilentDownload: silent }),
+    );
+    const waits = Object.values(report).filter(
+      (answer) => typeof answer === "object" && answer.status === "timed-out",
+    );
+    expect(waits).toHaveLength(4);
+    expect(waits.length * ANSWER_TIMEOUT_MS).toBeLessThan(COMMAND_TIMEOUT_MS);
+  });
+
+  it("measures how long a Store call stops the main process", async () => {
+    const blockedMs = 50;
+    const getUpdates = (): WindowsStoreCall<WindowsStoreUpdates> => {
+      const until = performance.now() + blockedMs;
+      while (performance.now() < until);
+      return answered(listedUpdates);
+    };
+    const report = await probe(fakeStore({ getUpdates }));
+    if (report.binding !== "available") throw new Error("the module was not asked");
+    expect(report.updates.longestPauseMs).toBeGreaterThanOrEqual(blockedMs);
   });
 
   it("cancels a call only when Windows has it, however long the Store takes to open", async () => {

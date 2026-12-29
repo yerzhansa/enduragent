@@ -15,7 +15,7 @@ import {
 } from "./windows-store-package-plan.mjs";
 
 const APP_READY_TIMEOUT_MS = 30_000;
-const COMMAND_TIMEOUT_MS = 120_000;
+export const COMMAND_TIMEOUT_MS = 120_000;
 const CLEAN_EXIT_TIMEOUT_MS = 30_000;
 const LISTENER_TIMEOUT_MS = 500;
 const CLEANUP_GRACE_MS = 5_000;

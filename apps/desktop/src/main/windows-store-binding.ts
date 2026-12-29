@@ -81,6 +81,7 @@ export type WindowsStoreUpdateCall = (
   ownerWindow: Buffer,
   updates: WindowsStoreUpdates,
   onProgress?: (progress: WindowsStoreProgress) => void,
+  onStarted?: () => void,
 ) => WindowsStoreCall<WindowsStoreUpdateOutcome>;
 
 export interface WindowsStore {
@@ -258,8 +259,9 @@ function createWindowsStore(native: NativeBinding): WindowsStore {
   };
   const updateCall =
     (name: NativeFunction): WindowsStoreUpdateCall =>
-    (ownerWindow, updates, onProgress) =>
+    (ownerWindow, updates, onProgress, onStarted) =>
       call((listener) => native[name](ownerWindow, updates.handle, listener), parseOutcome, {
+        onStarted,
         onProgress,
       });
   const restartAnswer = (hresult: unknown): WindowsStoreAnswer<undefined> => {
