@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KNOWN_FALSE_ALARMS } from "../../../src/plan-scorecard/quality/known-false-alarms.js";
-import { PROMISE_CHECKS } from "../../../src/plan-scorecard/promises/index.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
-import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { inWeeks, lasting, planned } from "../faults/fault.js";
 import {
   easyRide,
@@ -14,7 +12,15 @@ import {
   WEDNESDAY,
   type WrittenPlan,
 } from "../plans/written-plan.js";
-import { daysOff, intervals, resultOf, riders, upTo, upToOn } from "./run-check.js";
+import {
+  brokenPromisesOf,
+  daysOff,
+  intervals,
+  resultOf,
+  riders,
+  upTo,
+  upToOn,
+} from "./run-check.js";
 
 const MONDAY = 1;
 const FRIDAY = 5;
@@ -140,11 +146,7 @@ describe("checks that fail a plan that is not at fault", () => {
   });
 
   it.each(KNOWN_FALSE_ALARMS)("keeps every promise: $situation", ({ id }) => {
-    const { plan, athlete } = PLANS[id];
-    const broken = PROMISE_CHECKS.filter(
-      (check) => check.run(plan, athlete, PROVISIONAL_THRESHOLDS).result === "fail",
-    );
-    expect(broken.map((check) => check.id)).toEqual([]);
+    expect(brokenPromisesOf(PLANS[id])).toEqual([]);
   });
 
   it("have one plan each, and are no safety checks", () => {

@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
 import type { PlanSession } from "../../../src/plan-scorecard/plan.js";
-import { PROMISE_CHECKS } from "../../../src/plan-scorecard/promises/index.js";
-import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { inWeeks, lasting, longerWeeks, planned } from "../faults/fault.js";
 import {
   eventRide,
@@ -13,6 +11,7 @@ import {
   type WrittenRide,
 } from "../plans/written-plan.js";
 import {
+  brokenPromisesOf,
   daysOff,
   easy,
   groupRide,
@@ -34,11 +33,6 @@ interface Situation {
   readonly faulty: WrittenPlan;
   readonly failsIn: string;
 }
-
-const brokenPromisesOf = ({ plan, athlete }: WrittenPlan) =>
-  PROMISE_CHECKS.filter(
-    (check) => check.run(plan, athlete, PROVISIONAL_THRESHOLDS).result === "fail",
-  ).map(({ id }) => id);
 
 const EASY_WEEKS_OF_300 = {
   recentWeeklyMinutes: 300,

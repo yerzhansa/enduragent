@@ -22,6 +22,7 @@ import {
   type WrittenRide,
 } from "../plans/written-plan.js";
 import {
+  brokenPromisesOf,
   groupRide,
   groupRideRule,
   intervals,
@@ -37,11 +38,6 @@ const FIRST_WEEK = { start: "1999-01-04", end: "1999-01-10" };
 const focusFor = (weeks: number) => ({ kind: "focus", focus: "general", weeks }) as const;
 const onDays = (...weekdays: readonly Weekday[]) => ({ kind: "chosen", weekdays }) as const;
 const total = (minutes: readonly number[]) => minutes.reduce((sum, each) => sum + each, 0);
-
-const brokenPromisesOf = ({ plan, athlete }: WrittenPlan) =>
-  PROMISE_CHECKS.filter(
-    (check) => check.run(plan, athlete, PROVISIONAL_THRESHOLDS).result === "fail",
-  ).map(({ id }) => id);
 
 const failingChecksOf = ({ plan, athlete }: WrittenPlan) =>
   QUALITY_CHECKS.filter(

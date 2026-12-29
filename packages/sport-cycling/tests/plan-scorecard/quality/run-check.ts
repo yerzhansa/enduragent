@@ -1,5 +1,6 @@
 import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
 import { loadOf } from "../../../src/plan-scorecard/intensity.js";
+import { PROMISE_CHECKS } from "../../../src/plan-scorecard/promises/index.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
 import type { CheckResult } from "../../../src/plan-scorecard/result.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
@@ -23,6 +24,11 @@ export function runCheck(id: string, { plan, athlete }: WrittenPlan): CheckResul
   if (check === undefined) throw new Error(`No quality check is called ${id}.`);
   return check.run(plan, athlete, PROVISIONAL_THRESHOLDS);
 }
+
+export const brokenPromisesOf = ({ plan, athlete }: WrittenPlan): string[] =>
+  PROMISE_CHECKS.filter(
+    (check) => check.run(plan, athlete, PROVISIONAL_THRESHOLDS).result === "fail",
+  ).map(({ id }) => id);
 
 export function resultOf(id: string, written: WrittenPlan): string {
   const outcome = runCheck(id, written);
