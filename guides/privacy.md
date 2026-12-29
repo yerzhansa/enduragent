@@ -19,13 +19,14 @@ Your Free Coach key stays in Desktop's encrypted credential store on this comput
 straight from Desktop to OpenRouter and never pass through an Enduragent server.
 
 The Desktop app does not connect to Telegram. Versions 0.17.0 and earlier could run a Telegram bot.
-The first start after the update deletes its saved token. If the Desktop app wrote the list of
-Telegram users you allowed (`allowed-senders.json`), that start also deletes the list, the bot's
-command menus (`telegram-command-menus`) and its usage session (`usage-session-telegram-desktop.json`).
-If a file cannot be deleted, the app tries again at the next start. Old Telegram chats stay on this
-computer until you delete them. They are files in the `sessions` and `transcripts` folders of
-`~/.enduragent`, and Delete history leaves them there. The bot stays in your Telegram account until
-you delete it with BotFather.
+The first start after the update deletes its saved token, on/off choice and sleep record. If the
+Desktop app wrote the list of Telegram users you allowed (`allowed-senders.json`), that start also
+deletes the list and the bot's command menus (`telegram-command-menus`), usage session
+(`usage-session-telegram-desktop.json`), read position and reset note. If a file cannot be deleted,
+the app tries again at the next start. Old Telegram chats stay on this computer until you delete
+them. They are files in the `sessions` and `transcripts` folders of `~/.enduragent`, and Delete
+history leaves them there. The app's own log on this computer can still hold their Telegram chat IDs.
+The bot stays in your Telegram account until you delete it with BotFather.
 
 ### Installation heartbeat
 
