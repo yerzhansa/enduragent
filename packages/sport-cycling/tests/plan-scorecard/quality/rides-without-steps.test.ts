@@ -161,24 +161,26 @@ describe("two own easy group rides without steps on different days", () => {
       daysOff("1999-01-05"),
       daysOff("1999-01-16"),
     ];
-    const plan = riders(
-      [
-        [club(SATURDAY), long(200)],
-        [club(TUESDAY), long(200)],
-      ],
-      { rules },
+    const weeks = [SATURDAY, TUESDAY].map((weekday) => [club(weekday), long(200)]);
+    const { plan, athlete } = riders(weeks, { rules });
+    const isClub = (each: PlanSession) => each.role === "group-ride";
+    const easyClubs = inSessions(
+      [1, 2],
+      (each) => (isClub(each) ? { ...each, statedEffort: "easy" } : each),
+      plan,
     );
-    expect(resultOf("load-ramp", plan)).toBe(NO_LOAD);
+    expect(resultOf("load-ramp", { plan: easyClubs, athlete })).toBe(NO_LOAD);
   });
 });
 
 describe("a first week 13 days before an event of an unknown type", () => {
   it("asks for the steps when they matter only for one of the types", () => {
-    const withoutSteps = { ...easy(60), steps: null };
-    const plan = riders([[long(185), withoutSteps], [long(120)], [eventRide(SATURDAY, 120)]], {
+    const withoutSteps = { ...easy(30), steps: null };
+    const race = eventRide(SATURDAY, "Synthetic Race", 120);
+    const plan = riders([[long(185), withoutSteps], [long(120)], [race]], {
       goal: { kind: "event", date: "1999-01-23" },
-      recentWeeklyMinutes: 245,
-      recentWeeklyLoad: 200,
+      recentWeeklyMinutes: 215,
+      recentWeeklyLoad: 175,
     });
     expect(resultOf("first-week-fits", plan)).toBe(NO_LOAD);
   });

@@ -355,6 +355,18 @@ describe("a first week that loses a day which later weeks lose too", () => {
       expect(resultWith(upTo(75, START, null))).toBe(LOST_DAYS);
     });
 
+    it("is too light when it lost more than the half of each day that the limit takes", () => {
+      const rules = [upTo(75, START, END)];
+      const shareLeft = (percent: number) =>
+        resultLosing(
+          {},
+          { first: cutTo(percent, first), weeks: [first, first, first, EASIER_WEEK] },
+          { rules },
+        );
+      expect(shareLeft(50)).toBe(LOST_DAYS);
+      expect(shareLeft(40)).toBe("fail 1");
+    });
+
     it("is too light when no ride reaches the limit, or the limit has no dates", () => {
       expect(resultWith(upTo(120, START, END))).toBe("fail 1");
       expect(resultWith(upTo(75, null, null))).toBe("fail 1");

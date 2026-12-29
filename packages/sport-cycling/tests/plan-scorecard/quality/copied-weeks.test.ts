@@ -228,6 +228,12 @@ describe("steady intervals whose power crosses the line between two types", () =
     expect(inTheNextBlock(twoPowers, intervals(3, 12, 95))).toEqual(NEW);
   });
 
+  it("are another session than intervals whose power rises", () => {
+    const rising = (from: number, to: number) => inThreeSets([12, { kind: "ramp", from, to }]);
+    expect(inTheNextBlock(rising(90, 97), intervals(3, 12, 95))).toEqual(NEW);
+    expect(inTheNextBlock(intervals(3, 12, 94), rising(92, 99))).toEqual(NEW);
+  });
+
   it("are another session than sprints of the same length", () => {
     const { value } = PROVISIONAL_THRESHOLDS.intensity.allOutPercent;
     const sprints = inThreeSets([5, { kind: "all-out" }]);
