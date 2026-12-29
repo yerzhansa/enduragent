@@ -129,9 +129,13 @@ describe("facts of the desktop Chat that change without a signal", () => {
     const { watch } = open();
     await settle(30_000);
     expect(rests).toBe(2 + 6);
-    watch.end("closing");
+    const { watch: second } = open();
     await settle(30_000);
-    expect(rests).toBe(2 + 6 + 2);
+    expect(rests).toBe(2 + 6 + 6);
+    watch.end("closing");
+    second.end("closing");
+    await settle(30_000);
+    expect(rests).toBe(2 + 6 + 6 + 2);
   });
 
   it("keeps the tick to the window at 15 seconds", async () => {
