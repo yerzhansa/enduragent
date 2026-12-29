@@ -5,13 +5,11 @@ export const ATHLETE_FEEDBACK_MAX_ATTEMPTS = 2;
 
 const UUID_V4_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
-const FEEDBACK_SLASH = /^\/feedback(?:@[\w]+)?(?:\s+([\s\S]*))?$/iu;
-const ALLOWED_CHANNELS = new Set(["desktop", "ios", "telegram"]);
+const ALLOWED_CHANNELS = new Set(["desktop", "ios"]);
 
-export type AthleteFeedbackChannel = "desktop" | "ios" | "telegram";
+export type AthleteFeedbackChannel = "desktop" | "ios";
 
-export type ParsedFeedbackCommand =
-  | { readonly kind: "other" }
+export type PreparedFeedback =
   | { readonly kind: "usage" }
   | { readonly kind: "too-long" }
   | { readonly kind: "invalid" }
@@ -38,18 +36,12 @@ export interface SubmitFeedbackInput {
   readonly request?: (url: string, init: FeedbackRequestInit) => Promise<{ readonly status: number }>;
 }
 
-export function prepareFeedbackText(raw: string): Exclude<ParsedFeedbackCommand, { kind: "other" }> {
+export function prepareFeedbackText(raw: string): PreparedFeedback {
   const text = raw.trim();
   if (text.length === 0) return { kind: "usage" };
   if (text.includes("\u0000")) return { kind: "invalid" };
   if (text.length > ATHLETE_FEEDBACK_MAX_TEXT_CHARS) return { kind: "too-long" };
   return { kind: "ready", text };
-}
-
-export function parseFeedbackCommand(message: string): ParsedFeedbackCommand {
-  const match = FEEDBACK_SLASH.exec(message.trim());
-  if (match === null) return { kind: "other" };
-  return prepareFeedbackText(match[1] ?? "");
 }
 
 function validSubmission(input: SubmitFeedbackInput): { channel: AthleteFeedbackChannel; id: string; text: string } | null {

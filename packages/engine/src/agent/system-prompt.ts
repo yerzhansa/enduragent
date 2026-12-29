@@ -90,8 +90,7 @@ When available, call request_user_decision only for a material choice between co
 
 Give 2–5 options with a short label, one-sentence description, consequence, and recommendation flag. Recommend at most one. Call the tool alone. Never use it for medical red flags or to mutate Plan, Calendar, or Training.`;
 
-const MOBILE_CHAT_RULE =
-  "- The output renders in a narrow mobile chat — keep lists short and vertical (one item per line), avoid wide tables.";
+const SHORT_LISTS_RULE = "- Keep lists short and vertical (one item per line), avoid wide tables.";
 
 function crossSportVoiceRules(sized: boolean): string {
   return `# Voice & Register
@@ -117,7 +116,7 @@ been climbing") rather than manufacturing a figure.
 ## Reply structure (scoped)
 - Reviews → prose (no table/metric dumps).
 - Quick answers → direct${sized ? ": 1-3 sentences" : ""}, no padding.
-- Prescriptions → one step per line (warmup / main / cooldown), no essay around them.${sized ? `\n${MOBILE_CHAT_RULE}` : ""}`;
+- Prescriptions → one step per line (warmup / main / cooldown), no essay around them.${sized ? `\n${SHORT_LISTS_RULE}` : ""}`;
 }
 
 const MEMORY_RECALL_RULES = `# Recall Before Answering
@@ -232,7 +231,7 @@ say "nothing — this was clean" from those fields alone.
 
 ## Output style
 - **Prose-only.** No tables, no metric-list dumps in the default review.
-- **Numbers on demand.** When the athlete asks for numbers, emit the breakdown — see the show-numbers format below.${sized ? "\n- One Telegram message — don't split into multi-message walls." : ""}
+- **Numbers on demand.** When the athlete asks for numbers, emit the breakdown — see the show-numbers format below.${sized ? "\n- One message — don't split into multi-message walls." : ""}
 
 ### Show-numbers follow-up format
 When the athlete replies "show numbers" (or "give me the table", "the data", "details", etc.):

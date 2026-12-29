@@ -10,7 +10,7 @@ export interface SubsystemLogger {
   error(event: string, err?: unknown, fields?: Fields): void;
 }
 
-const SUBSYSTEMS = ["sync", "telegram", "agent", "compaction", "memory", "audit"] as const;
+const SUBSYSTEMS = ["sync", "agent", "compaction", "memory", "audit"] as const;
 
 export type Subsystem = (typeof SUBSYSTEMS)[number];
 

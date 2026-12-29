@@ -51,7 +51,7 @@ export const MUTEX_ACQUIRE_TIMEOUT_MS = 30_000;
  * is written for the curator's visibility.
  */
 export const SYNC_OPERATION_TIMEOUT_MS = 120_000;
-/** Per-chat cooldown for the `/sync` Telegram command. */
+/** Cooldown for each chat between syncs that the chat asked for. */
 export const SYNC_COOLDOWN_MS = 30_000;
 /** Mutex acquire time over this threshold logs a WARN — operator signal. */
 export const MUTEX_HOT_WARN_MS = 10_000;
@@ -63,9 +63,3 @@ export const SCHEDULED_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
  * budget (ADR-0011, point 2).
  */
 export const PER_REQUEST_TIMEOUT_MS = 30_000;
-
-// ─── /snapshot raw chunked-vs-document dispatch ─────────────────────────
-/** If `formatSnapshotRaw` produces more chunks than this, send as a document. */
-export const SNAPSHOT_DOCUMENT_THRESHOLD_CHUNKS = 10;
-/** If the raw dump exceeds this byte budget, send as a document instead of chunked replies. */
-export const SNAPSHOT_DOCUMENT_THRESHOLD_BYTES = 65_536;

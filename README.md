@@ -187,8 +187,7 @@ pnpm check   # full workspace verification
 pnpm test    # vitest
 ```
 
-Built with the [Vercel AI SDK](https://sdk.vercel.ai/), [grammY](https://grammy.dev/),
-[Zod](https://zod.dev/), TypeScript, Vitest and [oxc](https://oxc.rs/); the desktop app is Electron.
+Built with the [Vercel AI SDK](https://sdk.vercel.ai/), [Zod](https://zod.dev/), TypeScript, Vitest and [oxc](https://oxc.rs/); the desktop app is Electron.
 
 ## Not medical advice
 

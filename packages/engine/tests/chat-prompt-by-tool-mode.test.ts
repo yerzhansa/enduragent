@@ -22,8 +22,8 @@ const REPLY_SIZE_RULES = [
   /~200 words/u,
   /~500–600 words/u,
   /1–2 sentences/u,
-  /One Telegram message/u,
-  /narrow mobile chat/u,
+  /One message — don't split/u,
+  /Keep lists short and vertical/u,
   /### Footer \(mandatory\)/u,
 ];
 
