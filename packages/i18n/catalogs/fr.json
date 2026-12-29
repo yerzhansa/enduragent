@@ -564,6 +564,7 @@
       "restartRequired": "Redémarre {{product}} pour reprendre les mises à jour",
       "retry": "Réessayer la mise à jour",
       "startFailed": "Les mises à jour n’ont pas pu démarrer. Quitte et rouvre {{product}} pour réessayer.",
+      "storeManaged": "Le Microsoft Store met à jour {{product}}",
       "title": "Application",
       "unavailable": "Mises à jour indisponibles",
       "version": "Version {{version}}",
@@ -1310,9 +1311,8 @@
       "unknownTimestamp": "Heure de synchronisation inconnue"
     },
     "update": {
-      "available": "Mise à jour disponible",
       "availableVersion": "La mise à jour {{version}} est disponible",
-      "installVersion": "Installer la mise à jour {{version}}",
+      "installVersion": "Redémarrer pour mettre à jour vers la version {{version}}",
       "restarting": "Redémarrage…",
       "restartingVersion": "Redémarrage pour installer la mise à jour {{version}}"
     },

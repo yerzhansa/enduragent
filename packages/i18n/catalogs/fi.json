@@ -564,6 +564,7 @@
       "restartRequired": "Käynnistä {{product}} uudelleen jatkaaksesi päivityksiä",
       "retry": "Yritä päivitystä uudelleen",
       "startFailed": "Päivityksiä ei voitu aloittaa. Sulje {{product}} ja avaa se uudelleen yrittääksesi uudelleen.",
+      "storeManaged": "Microsoft Store päivittää sovelluksen {{product}}",
       "title": "Sovellus",
       "unavailable": "Päivitykset eivät ole käytettävissä",
       "version": "Versio {{version}}",
@@ -1310,9 +1311,8 @@
       "unknownTimestamp": "Synkronointiaika tuntematon"
     },
     "update": {
-      "available": "Päivitys saatavilla",
       "availableVersion": "Päivitysversio {{version}} on saatavilla",
-      "installVersion": "Asenna päivitysversio {{version}}",
+      "installVersion": "Käynnistä uudelleen ja päivitä versioon {{version}}",
       "restarting": "Käynnistetään uudelleen…",
       "restartingVersion": "Käynnistetään uudelleen päivitysversion {{version}} asentamiseksi"
     },

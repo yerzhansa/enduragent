@@ -564,6 +564,7 @@
       "restartRequired": "Starta om {{product}} för att återuppta uppdateringar",
       "retry": "Försök uppdatera igen",
       "startFailed": "Uppdateringar kunde inte starta. Avsluta och öppna {{product}} igen för att försöka på nytt.",
+      "storeManaged": "Microsoft Store uppdaterar {{product}}",
       "title": "App",
       "unavailable": "Uppdateringar är inte tillgängliga",
       "version": "Version {{version}}",
@@ -1310,9 +1311,8 @@
       "unknownTimestamp": "Okänd synkroniseringstid"
     },
     "update": {
-      "available": "Uppdatering tillgänglig",
       "availableVersion": "Uppdatering till version {{version}} är tillgänglig",
-      "installVersion": "Installera uppdatering till version {{version}}",
+      "installVersion": "Starta om och uppdatera till version {{version}}",
       "restarting": "Startar om…",
       "restartingVersion": "Startar om för att installera uppdatering till version {{version}}"
     },

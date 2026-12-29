@@ -559,6 +559,7 @@
       "restartRequired": "重新啟動 {{product}} 以恢復更新",
       "retry": "重試更新",
       "startFailed": "無法開始更新。請結束並重新開啟 {{product}} 後重試。",
+      "storeManaged": "{{product}} 由 Microsoft Store 更新",
       "title": "應用程式",
       "unavailable": "無法使用更新",
       "version": "版本 {{version}}",
@@ -1298,9 +1299,8 @@
       "unknownTimestamp": "同步時間未知"
     },
     "update": {
-      "available": "有可用更新",
       "availableVersion": "有 {{version}} 版更新可用",
-      "installVersion": "安裝 {{version}} 版更新",
+      "installVersion": "重新啟動並更新至 {{version}} 版",
       "restarting": "正在重新啟動…",
       "restartingVersion": "正在重新啟動以安裝 {{version}} 版更新"
     },

@@ -10,7 +10,7 @@ export interface PreloadUpdateDownloadProgress {
 }
 
 export type PreloadUpdateState =
-  | { readonly status: "disabled" | "idle" | "checking" | "current" }
+  | { readonly status: "disabled" | "store-managed" | "idle" | "checking" | "current" }
   | {
       readonly status: "downloading";
       readonly version: string;
@@ -60,9 +60,11 @@ function parseUpdateDownloadProgress(value: unknown): PreloadUpdateDownloadProgr
 
 export function parseUpdateState(value: unknown): PreloadUpdateState {
   if (!record(value) || typeof value.status !== "string") throw new TypeError();
-  if (["disabled", "idle", "checking", "current"].includes(value.status)) {
+  if (["disabled", "store-managed", "idle", "checking", "current"].includes(value.status)) {
     if (!exactKeys(value, ["status"])) throw new TypeError();
-    return { status: value.status as "disabled" | "idle" | "checking" | "current" };
+    return {
+      status: value.status as "disabled" | "store-managed" | "idle" | "checking" | "current",
+    };
   }
   if (value.status === "downloading") {
     const hasProgress = Object.hasOwn(value, "progress");

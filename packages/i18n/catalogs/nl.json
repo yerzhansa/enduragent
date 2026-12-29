@@ -564,6 +564,7 @@
       "restartRequired": "Start {{product}} opnieuw op om updates te hervatten",
       "retry": "Update opnieuw proberen",
       "startFailed": "Updates konden niet starten. Sluit {{product}} af en open het opnieuw om het nogmaals te proberen.",
+      "storeManaged": "De Microsoft Store werkt {{product}} bij",
       "title": "Applicatie",
       "unavailable": "Updates niet beschikbaar",
       "version": "Versie {{version}}",
@@ -1310,9 +1311,8 @@
       "unknownTimestamp": "Onbekend synchronisatietijdstip"
     },
     "update": {
-      "available": "Update beschikbaar",
       "availableVersion": "Updateversie {{version}} is beschikbaar",
-      "installVersion": "Updateversie {{version}} installeren",
+      "installVersion": "Opnieuw opstarten om bij te werken naar versie {{version}}",
       "restarting": "Opnieuw opstarten…",
       "restartingVersion": "Opnieuw opstarten om updateversie {{version}} te installeren"
     },

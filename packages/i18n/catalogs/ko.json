@@ -559,6 +559,7 @@
       "restartRequired": "업데이트를 재개하려면 {{product}}을(를) 다시 시작하세요",
       "retry": "업데이트 다시 시도",
       "startFailed": "업데이트를 시작하지 못했습니다. {{product}}을(를) 종료하고 다시 열어 시도하세요.",
+      "storeManaged": "Microsoft Store에서 {{product}}을(를) 업데이트합니다",
       "title": "애플리케이션",
       "unavailable": "업데이트를 사용할 수 없습니다",
       "version": "버전 {{version}}",
@@ -1298,9 +1299,8 @@
       "unknownTimestamp": "동기화 시간 알 수 없음"
     },
     "update": {
-      "available": "업데이트 가능",
       "availableVersion": "업데이트 버전 {{version}}을(를) 사용할 수 있습니다",
-      "installVersion": "업데이트 버전 {{version}} 설치",
+      "installVersion": "다시 시작하여 업데이트, 버전 {{version}}",
       "restarting": "다시 시작하는 중…",
       "restartingVersion": "업데이트 버전 {{version}} 설치를 위해 다시 시작하는 중"
     },

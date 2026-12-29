@@ -519,6 +519,7 @@
       "restartRequired": "Reinicia {{product}} para retomar as atualizações",
       "retry": "Tentar atualizar novamente",
       "startFailed": "Não foi possível iniciar as atualizações. Fecha e volta a abrir {{product}} para tentares novamente.",
+      "storeManaged": "A Microsoft Store atualiza {{product}}",
       "title": "Aplicação",
       "unavailable": "Atualizações indisponíveis",
       "version": "Versão {{version}}",
@@ -1310,9 +1311,8 @@
       "unknownTimestamp": "Hora de sincronização desconhecida"
     },
     "update": {
-      "available": "Atualização disponível",
       "availableVersion": "Está disponível a atualização para a versão {{version}}",
-      "installVersion": "Instalar atualização para a versão {{version}}",
+      "installVersion": "Reiniciar para atualizar para a versão {{version}}",
       "restarting": "A reiniciar…",
       "restartingVersion": "A reiniciar para instalar a atualização para a versão {{version}}"
     },

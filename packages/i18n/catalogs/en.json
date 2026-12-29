@@ -2329,6 +2329,7 @@
       "restartRequired": "Restart {{product}} to resume updates",
       "retry": "Try update again",
       "startFailed": "Updates could not start. Quit and reopen {{product}} to try again.",
+      "storeManaged": "The Microsoft Store updates {{product}}",
       "title": "Application",
       "unavailable": "Updates unavailable",
       "version": "Version {{version}}",
@@ -3120,9 +3121,8 @@
       "unknownTimestamp": "Unknown sync time"
     },
     "update": {
-      "available": "Update available",
       "availableVersion": "Update version {{version}} is available",
-      "installVersion": "Install update version {{version}}",
+      "installVersion": "Restart to update to version {{version}}",
       "restarting": "Restarting…",
       "restartingVersion": "Restarting to install update version {{version}}"
     },
