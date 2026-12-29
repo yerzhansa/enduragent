@@ -918,11 +918,18 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       cleanupFailures.push("process");
     }
   }
-  for (const pipe of [controlPipe, storePipe]) {
+  if (controlPipe !== undefined) {
     try {
-      await pipe?.close();
+      await controlPipe.close();
     } catch {
       cleanupFailures.push("control-pipe");
+    }
+  }
+  if (storePipe !== undefined) {
+    try {
+      await storePipe.close();
+    } catch {
+      cleanupFailures.push("store-pipe");
     }
   }
   try {
