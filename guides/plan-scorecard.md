@@ -9,10 +9,10 @@ tool for developers. The app does not show it, and it changes no plan.
 
 There are two kinds of check for one plan:
 
-- **Promises** (`promises/`) are what the app guarantees, such as the weekly hours. A new broken
-  promise turns a test red.
+- **Promises** (`promises/`) are what the app guarantees, such as the weekly hours. A test turns red
+  when the plan of a tested athlete breaks a promise in a new way.
 - **Quality checks** (`quality/`) are about good training. They measure, and block no plan. A test
-  turns red only when today's planner gets worse than the baseline.
+  turns red when today's planner gets a worse number than the one in the baseline.
 
 There is no total score, because one number would hide which rule is broken.
 
@@ -63,7 +63,7 @@ what `scorePlan` reads.
 
 | Result           | Meaning                                                                                                                                                                                                         |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pass`           | The plan keeps the rule. It can still be a poor plan                                                                                                                                                            |
+| `pass`           | The check found nothing that breaks the rule. The plan can still be a poor one                                                                                                                                  |
 | `fail`           | The plan breaks the rule. Each violation names the week or the whole plan, what was measured, what was expected and where the limit comes from. An input can be missing as well, and the result does not say so |
 | `not-applicable` | The rule is not about this plan, such as a taper without an event                                                                                                                                               |
 | `not-measurable` | An input is missing, and the result names it. **This is not a pass**                                                                                                                                            |
@@ -72,9 +72,9 @@ A failure is **disputed** when a plan that was written as a good example fails t
 plan and the check both stay as they are, and the reason is in `plans/quality-disputes.ts` or
 `plans/known-breaks.ts`.
 
-**Provisional** is the status of every limit in `thresholds/`. The limits are first estimates, and
-none has been compared with plans that coaches wrote. The `source` of a limit says what is behind
-it: `published`, `app-promise` or `researcher-draft`. Do not quote a draft as a fact.
+**Provisional** is the status of the limits in `thresholds/`. They can still change, because they have
+not been compared with plans that coaches wrote. The `source` of a limit says what is behind it:
+`published`, `app-promise` or `researcher-draft`. Do not quote a draft as a fact.
 
 ## Add a check
 
@@ -82,11 +82,11 @@ it: `published`, `app-promise` or `researcher-draft`. Do not quote a draft as a 
    it is a `researcher-draft`, and its reason says what the number is based on.
 2. **Add the number** to `thresholds/quality.ts`, with its source.
 3. **Write the check** in a new file in `quality/`, and add it to `quality/index.ts`.
-   `quality/hard-days.ts` is a short example. A check takes every number from its `thresholds`
-   parameter, and imports nothing from outside the scorecard. When a missing input could change
-   the answer, it returns `notMeasurable` with the name of that input.
-4. **Run the tests.** They name what is still missing. These are the usual ones, and your check can
-   turn others red too:
+   `quality/hard-days.ts` is a short example. Take the numbers from the `thresholds` parameter, and
+   run no code from outside the scorecard. When a missing input could change the answer, return
+   `notMeasurable` with the name of that input.
+4. **Run the tests.** Red tests show what is still missing. These are the usual ones, and your check
+   can turn others red too:
 
    | Red test                           | What to add                                                                                                                                                                         |
    | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -101,85 +101,92 @@ it: `published`, `app-promise` or `researcher-draft`. Do not quote a draft as a 
 5. **Look at the page.** Your check is on it without more work. Read what it says about Plans A and
    B, which were written as good examples, and about today's plans.
 
-A check must never ask for what no plan can do. Before you merge, look for an athlete whose own
-answers make the rule impossible. If there is one, add it to `RULE_CONFLICTS`.
+A check should not ask for what no plan can do. Before you merge, look for an athlete whose own
+answers make the rule impossible. If you find one, add it to `RULE_CONFLICTS`.
 
 ## The baseline and the lists
 
-`baseline/baseline.txt` holds what today's planner gets from the quality checks and the population rules. It fails a test
-when a number gets worse. Its first lines say what it cannot see. The most important one: when an
-athlete already fails a rule, a worse plan for that athlete changes nothing in the numbers of that
-rule.
+`baseline/baseline.txt` holds what today's planner gets from the quality checks and the population
+rules. A test turns red when a number gets worse. The first lines of the file say what it cannot see.
+The most important one: it does not say how badly a plan fails. When an athlete already fails a rule,
+a worse plan for that athlete can go unseen.
 
 `useless-planners/useless-planners.ts` holds planners that are bad on purpose, such as one that
-gives everyone the same plan. For each one a test names the checks that must catch it.
+gives everyone the same plan. A test names the checks that must catch them.
 
-**You are the guard when a list is rewritten.** The commands write first and leave the judgement to
-the reader of the diff:
+**You are the guard when a list is rewritten.** The commands do not know whether a change is meant:
 
-- `plan-scorecard:baseline` never refuses. It prints `WORSE` lines and writes them.
-- `plan-scorecard:merge-list` refuses a failure or a lost plan without a known reason, and more than 1 athlete in 100 without a plan. Below that it writes each lost plan that has a known reason.
-- `plan-scorecard:pair-list` refuses only pairs in `pair-failures.txt` without a finding or a
-  reason. It never refuses a change in the other two lists.
+- `plan-scorecard:baseline` also writes numbers that got worse. It prints them as `WORSE`.
+- `plan-scorecard:merge-list` writes nothing when a broken promise or a lost plan has no known reason,
+  or when more than 1 athlete in 100 gets no plan. It writes other changes, also newly lost plans.
+- `plan-scorecard:pair-list` writes nothing when a line of `pair-failures.txt` ends with `NO FINDING`,
+  or a line of `large-jumps.txt` with `NO SWITCH POINT`. It writes other changes.
 
-So read every changed line, `no-plan` lines first, and explain it in the pull request.
+So read each changed line, `no-plan` lines first, and explain it in the pull request.
 
 ## Known limits
 
-These lists say where the checks are wrong or blind. A test proves each entry:
+These lists say where the checks are wrong or blind. The tests run a plan for each entry:
 
-- `EXPECTED_MISSES`: weak faults that a check does not catch.
-- `RULE_CONFLICTS`: two rules that one athlete's plan cannot keep together.
-- `KNOWN_FALSE_ALARMS`: good plans that a check fails.
-- `faults/unseen-faults.ts`: poor plans that no check sees.
+- `EXPECTED_MISSES`: faults that a check does not catch, and why.
+- `RULE_CONFLICTS`: two rules that the plan of some athletes cannot keep together.
+- `KNOWN_FALSE_ALARMS`: situations in which a check can fail a good plan.
+- `faults/unseen-faults.ts`: poor plans whose fault no check names.
 
-The `statement` of each check says what it excuses and what it does not compare. Most of the limits
-below are in none of these places. Where a limit says what was seen, the plans were made to provoke
-it, so the numbers do not say how often it happens.
+The limits below were found while the checks were tested. There can be more.
 
-**`first-week-fits`, a safety check, can fail a good plan.** It reads what days off took from the
-first later loading week that loses no day. That week can be the wrong one to look at. Four ways are known:
+**`first-week-fits`, a safety check, can fail a good plan.** To see what days off took from the first
+week, it looks at the first later loading week that loses no day. That can be the wrong week:
 
-1. The same day is off in weeks 1 to 3 or longer, and the week that has the day back is an easier
-   one that still counts as a loading week.
-2. A limit in minutes has just ended, and the rides of that week are still as short as the limit.
+1. The same day is off in weeks 1 to 3, and week 4 has it back but is an easier week that still counts
+   as a loading week.
+2. A limit in minutes has just ended, and the rides of the next week are still as short as the limit.
 3. Days off leave one day in the first week. It has an easy ride there, and a hard one later.
 4. A day off takes the hard ride of the first week, and a limit in minutes shortens a longer easy
-   ride. The check then expects the hard ride on that day, and asks for too much load.
+   ride. The check can then expect the hard ride on that day, and ask for too much load.
 
-It can also ask for more than its own upper limit of 110 percent, and then no plan passes. This
-was seen with an own group ride on a day that the first week loses, five other days to ride, and no
-later loading week that loses no day. Today the app does not hand over the recent minutes and load of an athlete, so the check judges none of its plans. The page shows results only because some of its athletes have recent riding that was filled in by hand. Fix this limit before the app hands over both.
+It can also ask for more than its own upper limit of 110 percent. It did so for a plan of one week
+with five days to ride and an own group ride of 60 minutes on a sixth day, which was off. The check
+asked for at least 164.7 percent of the recent minutes.
+
+The app does not hand over the recent minutes and load of an athlete yet
+(`from-creation-draft.ts`), so the check does not judge its plans. The page shows results where the
+recent riding was filled in by hand. Fix these limits before the app hands over either number.
 
 **Other checks that can be too strict**
 
-- The fitness test of the app has a load of about 70. Every first week with that test fails `first-week-fits` when the athlete's recent load is known and was 64 a week or less.
-- `load-ramp`, a safety check, fails a jump near the start when the recent load is missing and no day off or limit explains the jump. With the recent load it might pass.
-- When a day off takes a ride and another day is free, several checks expect the plan to move the
-  ride. A good plan that drops it can fail, for example in `load-rises`.
-- `long-ride-jump` does not read the longest recent ride of the athlete. After a cut first week, a
-  usual long ride can look like a jump.
-- `long-ride-peak` can fail when some rides have no date, although a date could show that the long
-  ride is in the right week.
-- `recovery-week-depth` counts a day with a few minutes as room for a ride.
-- An athlete who rode many short rides a week can have a first week that is always too light: the
-  app plans at most five rides, and `long-ride-start` keeps each of them short.
+- The fitness test of the app has a load of about 70. When it is the only ride of the first week and
+  the athlete's recent load is 60 a week, `first-week-fits` calls the week too big.
+- `load-ramp`, a safety check, can fail a jump near the start because the recent load is missing. A
+  plan that goes from 240 to 310 easy minutes fails. It passes when the card says that the athlete
+  had the load of 290 easy minutes a week.
+- When a day off takes a ride and another day is free, `load-rises` can expect the ride on the free
+  day. A plan that drops the ride can fail.
+- `long-ride-jump` does not read the athlete's longest recent ride. In a plan without limits, rides of
+  60 minutes in week 1 and a long ride of 150 in week 2 fail, also for an athlete who rode 150 before.
+- `long-ride-peak` allows an earlier long ride when a limit leaves too little room later and a ride
+  fills that room. When the ride that fills it has no date, the check can fail.
+- `recovery-week-depth` can count a day with a few minutes as room for a ride. A week without rides
+  failed because one day had 4 minutes left.
+- The app plans at most five rides a week. For an athlete who rode 7 x 60 minutes and has time for
+  more, five rides of 66 minutes are too little for `first-week-fits`, and five of 72 are too long for
+  `long-ride-start`.
 
 **Checks that can be too lenient**
 
-- When rides have no date, nobody knows which one a day off took. The checks then allow the largest
-  loss.
-- `load-ramp` and `load-rises` count the days that are left, not which ride was on the lost day. When
-  too few days are left, they excuse the largest ride, also when the day off took a small one.
-- A line between 94 and 95 percent of FTP divides sweet spot from threshold. For a goal that needs
-  threshold work, `specific-work-late` fails intervals at 94 percent and passes the same ones at 95.
+- When rides have no date, a check cannot see which ride a day off took. `first-week-fits` can then
+  pass a first week that is too light.
+- `load-rises` can excuse more than a day off took. Example: Tuesday, with a ride of 40 minutes, is
+  off, no other day is free, and the Sunday ride falls from 200 to 150 minutes. The check passes.
+- A line between 94 and 95 percent of FTP divides sweet spot from threshold. For the goal of a higher
+  FTP, `specific-work-late` can fail late intervals at 94 percent and pass the same ones at 95.
 - `weeks-not-copied` can miss a copy whose intervals have several powers. Intervals at 92, 94 and 97
-  percent of FTP that come back one point higher change from sweet spot to threshold, and the check
-  passes. With one power, the copy was named at each line between two kinds.
-- `phases-differ` can pass a plan with a ride without steps, although other steps would make it fail.
-  This was seen in 153 of 3,325 plans.
-- A limit on a whole week that takes a few minutes from its longest ride can hide a fault right on the
-  edge of a rule. Limits that took 3, 5 and 6 minutes were tried in the week of the fault. The check
-  no longer named that week in 79 of 366 cases, for example in `load-rises` and `taper-cut`. In some
-  of them the limit may rightly excuse the fault. A limit on a single day hid nothing.
-- A fitness test without steps makes some checks not measurable, although its role says what it is.
+  percent of FTP that come back one point higher count as another kind of work, and the check passes.
+- `phases-differ` can pass a plan in which a hard ride has no steps, although it would fail with some
+  steps for that ride.
+- A limit in minutes can hide a fault on the edge of a rule, also a limit on one day. Example: an
+  athlete with at most 60 minutes on Tuesday and Thursday has weeks of 290 minutes, with 170 on
+  Sunday, and then an easier week of 130, with 10 on Sunday. `recovery-week-depth` fails that week: it
+  is 55.2 percent lighter, and 55 is allowed. With a limit of 167 minutes on that Sunday it passes.
+- A fitness test with neither steps nor a stated effort can make `hard-days-a-week` not measurable,
+  although the role of the ride says that it is a test.
