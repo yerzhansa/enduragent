@@ -313,12 +313,15 @@ describe("a week that cannot be compared, because a hard ride has no steps", () 
       }));
       return { athlete, plan: { ...plan, weeks } };
     };
-    const found = plansForRandomAthletes(SEED, RANDOM_ATHLETES).map((written, index) => {
-      const stripped = strippedOf(written, 5 + (index % 20));
-      const isOpen = copyCheckThatNeverFails(stripped).result === "not-measurable";
-      expect(missingInputPerWeek(stripped).size > 0).toBe(isOpen);
-      return isOpen;
-    });
-    expect(new Set(found)).toEqual(new Set([true, false]));
+    const isOpen = (written: WrittenPlan) =>
+      copyCheckThatNeverFails(written).result === "not-measurable";
+    const open = planOf([loading(4, 150), loading(4, 150), unknown(150)]);
+    const closed = planOf([loading(4, 150), loading(4, 150), unknown(190)]);
+    expect([open, closed].map(isOpen)).toEqual([true, false]);
+    const random = plansForRandomAthletes(SEED, RANDOM_ATHLETES).map((written, index) =>
+      strippedOf(written, 5 + (index % 20)),
+    );
+    for (const written of [open, closed, ...random])
+      expect(missingInputPerWeek(written).size > 0).toBe(isOpen(written));
   });
 });
