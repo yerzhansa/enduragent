@@ -12,6 +12,7 @@ const ANSWERS_WITHOUT_STORE_ACCOUNT: Readonly<Record<string, ExpectedAnswers>> =
   "00000Synthetic.EnduragentCi": {
     canSilentlyDownload: { status: "completed", value: true },
     updates: { status: "failed", hresult: "0x80070002" },
+    canceledUpdates: { status: "canceled" },
   },
 };
 
@@ -49,6 +50,7 @@ Write-Output "exit=$code"
 interface ExpectedAnswers {
   readonly canSilentlyDownload: StoreBindingAnswer;
   readonly updates: StoreBindingAnswer;
+  readonly canceledUpdates: StoreBindingAnswer;
 }
 
 export interface StoreBindingAnswer {
@@ -118,7 +120,8 @@ export function validateStoreBindingReport(
     [
       expected === undefined ||
         (sameAnswer(report.canSilentlyDownload, expected.canSilentlyDownload) &&
-          sameAnswer(report.updates, expected.updates)),
+          sameAnswer(report.updates, expected.updates) &&
+          sameAnswer(report.canceledUpdates, expected.canceledUpdates)),
       "gave another answer than Windows gives without a Store account",
     ],
     [

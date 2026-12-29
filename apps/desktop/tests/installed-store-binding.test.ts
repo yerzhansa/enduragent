@@ -117,6 +117,7 @@ describe("Windows Store module report", () => {
       { updates: { status: "completed", value: 0 } },
       { updates: { status: "failed", hresult: "0x803F6101" } },
       { canSilentlyDownload: { status: "completed", value: false } },
+      { canceledUpdates: { status: "failed", hresult: "0x80070002" } },
     ]) {
       expect(() => validateStoreBindingReport({ ...known, ...change }, ciIdentity)).toThrow(
         "gave another answer",
