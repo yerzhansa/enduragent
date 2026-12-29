@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
 import { dateAfter } from "../../../src/plan-scorecard/civil-date.js";
 import type { Weekday } from "../../../src/plan-scorecard/plan.js";
-import { hardRidesThatFit } from "../../../src/plan-scorecard/quality/hard-ride-places.js";
+import { hardRidesThatFit } from "../../../src/plan-scorecard/room/hard-ride-places.js";
 import { planFactsOf } from "../../../src/plan-scorecard/quality/plan-facts.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { easyRide, SUNDAY, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";

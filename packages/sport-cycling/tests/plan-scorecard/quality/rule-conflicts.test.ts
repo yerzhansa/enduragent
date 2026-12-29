@@ -5,7 +5,12 @@ import { hardBlockedBy } from "../../../src/plan-scorecard/day-limits.js";
 import type { Weekday } from "../../../src/plan-scorecard/plan.js";
 import { PROMISE_CHECKS } from "../../../src/plan-scorecard/promises/index.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
-import { roomIn, roomInAWeek, roomOfDays } from "../../../src/plan-scorecard/quality/room.js";
+import { roomOfDays } from "../../../src/plan-scorecard/quality/room.js";
+import {
+  EVENT_DAY_IS_A_DAY_LIKE_ANY_OTHER,
+  roomInAWeek,
+  weekRoom,
+} from "../../../src/plan-scorecard/room/week-room.js";
 import { RULE_CONFLICTS } from "../../../src/plan-scorecard/quality/rule-conflicts.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import {
@@ -45,7 +50,7 @@ const failingChecksOf = ({ plan, athlete }: WrittenPlan) =>
   ).map(({ id }) => id);
 
 const roomInTheFirstWeek = (athlete: AthleteCard) =>
-  roomIn(FIRST_WEEK, athlete, PROVISIONAL_THRESHOLDS);
+  weekRoom(FIRST_WEEK, athlete, PROVISIONAL_THRESHOLDS, EVENT_DAY_IS_A_DAY_LIKE_ANY_OTHER);
 
 const ownMinutesOf = (athlete: AthleteCard) =>
   total(roomInTheFirstWeek(athlete).groupRides.map(({ minutes }) => minutes));

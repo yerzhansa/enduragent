@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { inWeeks, isLongRide, planned, withRide } from "../faults/fault.js";
+import type { PlanSession } from "../../../src/plan-scorecard/plan.js";
+import { inSessions, inWeeks, isLongRide, planned, withRide } from "../faults/fault.js";
 import { ftpTest, PROVING_PLAN } from "../faults/proving-plan.js";
 import { SUNDAY, TUESDAY } from "../plans/written-plan.js";
 import { resultOf } from "./run-check.js";
@@ -18,6 +19,20 @@ describe("fitness tests that come close together", () => {
     expect(resultOf("tests-often-enough", withASecondDay(5))).toBe("fail 5 8");
     expect(resultOf("tests-often-enough", withASecondDay(6))).toBe("fail 6 8");
     expect(resultOf("tests-often-enough", withASecondDay(9))).toBe("fail 9");
+  });
+});
+
+describe("a ride with the steps of a fitness test", () => {
+  it("is a test, whatever the plan calls it", () => {
+    const { plan, athlete } = withASecondDay(5);
+    const isAdded = ({ claimedPurpose }: PlanSession) => claimedPurpose === "A ride for this test";
+    const called = inSessions(
+      [5],
+      (session) =>
+        isAdded(session) ? { ...session, role: "training", name: "Hard ride" } : session,
+      plan,
+    );
+    expect(resultOf("tests-often-enough", { plan: called, athlete })).toBe("fail 5 8");
   });
 });
 

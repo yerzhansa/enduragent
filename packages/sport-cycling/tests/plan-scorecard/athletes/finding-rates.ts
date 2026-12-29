@@ -1,10 +1,13 @@
+import { plansPerFinding, type RunSummary } from "./athlete-run.js";
 import { PROMISE_FINDINGS } from "./promise-findings.js";
 
 export const SHARE_RUN = { seed: 1674, athletes: 200_000, withoutPlan: 461 } as const;
 
 const FALSE_ALARMS_PER_FINDING = 1e-6;
 
-export const HOW_THE_LIMIT_IS_SET = `Each limit comes from a run of ${SHARE_RUN.athletes} athletes with seed ${SHARE_RUN.seed}. Chance alone passes it once in a million runs, counting the chance in that run too, so a red run means the planner changed.`;
+export const HOW_THE_LIMIT_IS_SET = `Each limit comes from a run of ${SHARE_RUN.athletes} athletes with seed ${SHARE_RUN.seed}. Chance alone passes it once in a million runs, counting the chance in that run too, so a red run means the planner changed. After a change that is meant, run the random command with --seed ${SHARE_RUN.seed} --count ${SHARE_RUN.athletes} and copy its counts to SHARE_RUN and to each plansInShareRun.`;
+
+export const LOST_PLANS = "no-plan";
 
 export interface TooOften {
   readonly finding: string;
@@ -30,13 +33,15 @@ export function mostWithoutPlanIn(athletes: number): number {
   return mostPlansIn(athletes, SHARE_RUN.withoutPlan);
 }
 
-export function findingsTooOften(
-  plansPerFinding: ReadonlyMap<string, number>,
-  athletes: number,
-): TooOften[] {
-  return PROMISE_FINDINGS.flatMap(({ id, plansInShareRun }) => {
-    const plans = plansPerFinding.get(id) ?? 0;
-    const atMost = mostPlansIn(athletes, plansInShareRun);
-    return plans > atMost ? [{ finding: id, plans, atMost }] : [];
-  });
+export function tooOftenIn(summary: RunSummary): TooOften[] {
+  const { athletes, failures, withoutPlan } = summary;
+  const found = plansPerFinding(failures);
+  return [
+    ...PROMISE_FINDINGS.map(({ id, plansInShareRun }) => ({
+      finding: id,
+      plans: found.get(id) ?? 0,
+      atMost: mostPlansIn(athletes, plansInShareRun),
+    })),
+    { finding: LOST_PLANS, plans: withoutPlan.length, atMost: mostWithoutPlanIn(athletes) },
+  ].filter(({ plans, atMost }) => plans > atMost);
 }

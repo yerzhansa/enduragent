@@ -48,6 +48,18 @@ describe("the command that shows both plans of a pair", () => {
     expect(shownPair(`CHANGED ${line("31 48")}`)).toEqual(shownPair(`${name} | ${edit}`));
   });
 
+  it("shows the athlete whose result changed for a changed line of the measured list", () => {
+    const edit = "week.weeklyHoursLimit: twice the hours";
+    const line = (failing: string) =>
+      `${edit} | more-hours-give-more-riding | flexible, occasional | some counts | ${failing}`;
+    const shownFor = (now: string, listed: string) =>
+      shownPair(`CHANGED ${line(now)}\n  listed as ${line(listed)}`)?.[0].split(",")[0];
+    expect(shownFor("31 48 49", "31 49")).toBe("random 48");
+    expect(shownFor("31", "31 48 49")).toBe("random 48");
+    expect(shownFor("31 48", "31 48")).toBe("random 31");
+    expect(shownFor("none", "49")).toBe("random 49");
+  });
+
   it("takes an athlete of the group when nobody in a measured line fails", () => {
     const edit = "week.weeklyHoursLimit: twice the hours";
     const line = `${edit} | more-hours-give-more-riding | flexible, regular | 0 fail, 9 pass | none`;

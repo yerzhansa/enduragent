@@ -35,6 +35,10 @@ export interface PopulationRule {
     population: Population,
     thresholds: Thresholds,
   ) => RelationResult<PopulationViolation>;
+  readonly runOnEachFarPair: (
+    population: Population,
+    thresholds: Thresholds,
+  ) => readonly RelationResult<PopulationViolation>[];
 }
 
 export function populationViolationText(violation: PopulationViolation): string {

@@ -20,10 +20,11 @@ import {
   type RunSummary,
 } from "./athletes/athlete-run.js";
 import {
-  findingsTooOften,
+  LOST_PLANS,
   mostPlansIn,
   mostWithoutPlanIn,
   SHARE_RUN,
+  tooOftenIn,
 } from "./athletes/finding-rates.js";
 import {
   differences,
@@ -32,10 +33,12 @@ import {
   listOf,
   MERGE_LIST_COMMAND,
   mergeSet,
+  rewrittenList,
   type MergeSet,
 } from "./athletes/merge-list.js";
 import { NAMED_ATHLETES } from "./athletes/named-athletes.js";
-import { PROMISE_FINDINGS, WHAT_STILL_HIDES } from "./athletes/promise-findings.js";
+import { NO_PLAN_FINDINGS, RIGHTLY_REFUSED, whyNoPlan } from "./athletes/no-plan-findings.js";
+import { athleteWith, PROMISE_FINDINGS, WHAT_STILL_HIDES } from "./athletes/promise-findings.js";
 import { sampleAthletes } from "./athletes/random-athletes.js";
 import { saveAthletes, savedAthletes } from "./athletes/saved-athletes.js";
 import { everyPromiseKept, sealedRun, seedFrom } from "./athletes/sealed-run.js";
@@ -43,6 +46,7 @@ import { everyPromiseKept, sealedRun, seedFrom } from "./athletes/sealed-run.js"
 const TIME_LIMIT_MS = 30_000;
 
 const [FINDING] = PROMISE_FINDINGS;
+const RANDOM_ATHLETES = 2_000;
 const FAILURE: Failure = {
   checkId: FINDING.checkId,
   finding: FINDING.id,
@@ -64,10 +68,18 @@ let summary: RunSummary;
 beforeAll(() => {
   merged = mergeSet();
   athletes = [...merged.keys()];
-  summary = runOn(athletes);
+  summary = runOn(athletes, PROMISE_CHECKS);
 }, TIME_LIMIT_MS);
 
+const madeUp = (found: Partial<RunSummary>): RunSummary => ({ ...runOn([]), ...found });
+
 describe("the random athletes", () => {
+  it("are all in the merge set, also the last ones", () => {
+    const names = [...merged.values()].filter((name) => name.startsWith("random "));
+    expect(names).toHaveLength(RANDOM_ATHLETES);
+    expect(names.at(-1)).toBe(`random ${RANDOM_ATHLETES}`);
+  });
+
   it.each<[string, () => readonly CreationBuildInput[]]>([
     ["the merge set", () => athletes],
     ["named athletes", () => NAMED_ATHLETES.map(({ input }) => input)],
@@ -154,7 +166,17 @@ describe("today's planner against the promises", () => {
     (id, { example }) => {
       const outcome = outcomeFor(example);
       const found = outcome.kind === "scored" ? outcome.broken : [];
-      expect([...new Set(found.map(({ finding }) => finding))]).toEqual([id]);
+      const help = `If the planner no longer has this fault, delete ${id} from promise-findings.ts and run ${MERGE_LIST_COMMAND}`;
+      expect([...new Set(found.map(({ finding }) => finding))], help).toEqual([id]);
+    },
+  );
+
+  it.each(NO_PLAN_FINDINGS.map(({ id, example }) => [id, example] as const))(
+    "%s is still true",
+    (id, example) => {
+      const help = `If this athlete gets a plan now, delete ${id} from no-plan-findings.ts and run ${MERGE_LIST_COMMAND}`;
+      expect(outcomeFor(example).kind, help).toBe("no-plan");
+      expect(whyNoPlan(example)).toBe(id);
     },
   );
 });
@@ -193,19 +215,46 @@ describe("the list of known failures", () => {
     expect(differences([line], [line, second])).toEqual([`GONE ${second}`]);
   });
 
+  const blockedTuesdays = (rules: CreationBuildInput["limits"]["rules"] = []) =>
+    athleteWith({
+      goal: { kind: "event", name: "Synthetic Gran Fondo", date: "1999-01-31" },
+      week: {
+        mode: "fixed",
+        weeklyHoursLimit: 6,
+        longestWorkoutHours: 2,
+        usableWeekdays: [2],
+        baseline: "regular",
+      },
+      limits: { rules: [{ kind: "weekday-unavailable", day: 2 }, ...rules] },
+    });
+
+  it("says why each athlete has no plan", () => {
+    const eventDayOff = { kind: "weekday-unavailable", day: 7 } as const;
+    const nothingOpen = blockedTuesdays([eventDayOff]);
+    expect(outcomeFor(nothingOpen).kind).toBe("no-plan");
+    expect(whyNoPlan(nothingOpen)).toBe(RIGHTLY_REFUSED);
+    expect(whyNoPlan(blockedTuesdays())).toBe("no-plan-although-the-event-has-a-day");
+    expect(whyNoPlan(FINDING.example)).toBeNull();
+  });
+
   it("shows an athlete without a plan, and the planner's reason", () => {
-    const { input } = FAILURE;
+    const input = blockedTuesdays([{ kind: "weekday-unavailable", day: 7 }]);
     const listed = (reason: string) =>
       listOf(
-        { ...runOn([]), failures: [FAILURE], withoutPlan: [{ input, reason }] },
-        new Map([[input, "random 7"]]),
+        madeUp({ failures: [FAILURE], withoutPlan: [{ input, reason }] }),
+        new Map([
+          [FAILURE.input, "random 6"],
+          [input, "random 7"],
+        ]),
       );
     const [failure, ...rest] = listed("a made-up reason");
     expect(failure).toContain(FINDING.id);
-    expect(rest).toEqual(["random 7 | no-plan | whole plan | a made-up reason"]);
+    expect(rest).toEqual([
+      `random 7 | no-plan | whole plan | a made-up reason | ${RIGHTLY_REFUSED}`,
+    ]);
     expect(differences(rest, [])).toEqual([`NEW ${rest[0]}`]);
     expect(differences(listed("another reason"), [failure, ...rest])).toEqual([
-      `CHANGED random 7 | no-plan | whole plan | another reason\n  listed as ${rest[0]}`,
+      `CHANGED random 7 | no-plan | whole plan | another reason | ${RIGHTLY_REFUSED}\n  listed as ${rest[0]}`,
     ]);
   });
 
@@ -216,6 +265,56 @@ describe("the list of known failures", () => {
       `random 7 | ${FINDING.checkId} | week 3 | measured 2 days, expected at most 1 day | NO FINDING`,
     ]);
     expect(withoutFinding([FAILURE, unexplained])).toEqual([unexplained]);
+  });
+});
+
+describe("the command that rewrites the list", () => {
+  const people = new Map([[FAILURE.input, "random 7"]]);
+  const rewrite = (found: Partial<RunSummary>, listed: readonly string[] = []) => {
+    const written: string[] = [];
+    const { isRefused, report } = rewrittenList(madeUp(found), people, listed, (lines) => {
+      written.push(...lines);
+    });
+    return { isRefused, report: report.join("\n"), written };
+  };
+  const lost = (count: number) =>
+    Array.from({ length: count }, () => ({ input: FAILURE.input, reason: "a reason" }));
+
+  it("writes the list and shows what changed", () => {
+    const [known] = linesOf([FAILURE], people);
+    const { isRefused, report, written } = rewrite({ athletes: 1, failures: [FAILURE] });
+    expect([isRefused, written]).toEqual([false, [known]]);
+    expect(report).toContain(`NEW ${known}`);
+    expect(rewrite({ athletes: 1, failures: [FAILURE] }, [known])).toEqual({
+      isRefused: false,
+      report: "The list is up to date.",
+      written: [],
+    });
+  });
+
+  it("writes nothing when a failure has no finding, and says what to change", () => {
+    const { isRefused, report, written } = rewrite({
+      athletes: 1,
+      failures: [FAILURE, { ...FAILURE, finding: null }],
+    });
+    expect([isRefused, written]).toEqual([true, []]);
+    expect(report).toContain("1 lines have no known finding");
+    expect(report).toContain("PLANNER_ constants in easier-week-causes.ts");
+    expect(report).toContain("Nothing was written.");
+  });
+
+  it("writes nothing when an athlete with a day to train gets no plan", () => {
+    const { isRefused, written } = rewrite({ athletes: 100, withoutPlan: lost(1) });
+    expect([isRefused, written]).toEqual([true, []]);
+  });
+
+  it("writes nothing when more than 1 in 100 athletes get no plan", () => {
+    const input = NO_PLAN_FINDINGS[0].example;
+    const withLost = (count: number) =>
+      rewrite({ athletes: 200, withoutPlan: lost(count).map((each) => ({ ...each, input })) });
+    expect([withLost(2), withLost(3)].map(({ isRefused }) => isRefused)).toEqual([false, true]);
+    expect(withLost(3).report).toContain("3 of 200 athletes get no plan");
+    expect(withLost(3).written).toEqual([]);
   });
 });
 
@@ -241,19 +340,79 @@ describe("how often a finding may appear", () => {
     );
     const lost = room(SHARE_RUN.withoutPlan, mostWithoutPlanIn(athletes)).toFixed(1);
     expect(WHAT_STILL_HIDES).toContain(
-      `${athletes.toLocaleString("en-US")} athletes: ${one} in 100 for one finding, ${two} over the two largest, ${all} at most, over all ${rooms.length}; ${lost} for lost plans`,
+      `${athletes.toLocaleString("en-US")} athletes: ${one} in 100 for one finding, at most ${two} over the two largest and ${all} over all ${rooms.length}; ${lost} for lost plans`,
     );
+  });
+
+  it("names the increases that 1 run in 100 does not see", () => {
+    const chanceOfAtMost = (most: number, among: number, share: number) => {
+      let logChance = among * Math.log1p(-share);
+      let covered = Math.exp(logChance);
+      for (let count = 1; count <= most; count += 1) {
+        logChance += Math.log(((among - count + 1) / count) * (share / (1 - share)));
+        covered += Math.exp(logChance);
+      }
+      return covered;
+    };
+    const unseen = (athletes: number, inShareRun: number) => {
+      const today = inShareRun / SHARE_RUN.athletes;
+      let [low, high] = [0, 0.2];
+      while (high - low > 1e-7) {
+        const middle = (low + high) / 2;
+        const isSeen =
+          chanceOfAtMost(mostPlansIn(athletes, inShareRun), athletes, today + middle) < 0.01;
+        [low, high] = isSeen ? [low, middle] : [middle, high];
+      }
+      return 100 * low;
+    };
+    const largest = Math.max(...PROMISE_FINDINGS.map(({ plansInShareRun }) => plansInShareRun));
+    const [few, many] = [2_000, 8_000].map((count) => unseen(count, largest).toFixed(1));
+    const [fewLost, manyLost] = [2_000, 8_000].map((count) =>
+      unseen(count, SHARE_RUN.withoutPlan).toFixed(2),
+    );
+    expect(WHAT_STILL_HIDES).toContain(
+      `up by ${few} in 100 plans at 2,000 athletes or ${many} at 8,000, or lost plans by ${fewLost} or ${manyLost}.`,
+    );
+  });
+
+  it("names the share of plans that have a finding today", () => {
+    const random = summary.failures
+      .map(({ input }) => input)
+      .filter((input) => merged.get(input)?.startsWith("random "));
+    const share = Math.round((100 * new Set(random).size) / 2_000);
+    expect(WHAT_STILL_HIDES).toContain(`About ${share} in 100 plans have a finding today.`);
   });
 
   it("is kept by today's planner, and one plan more is too often", () => {
     const { id, plansInShareRun } = FINDING;
-    const found = plansPerFinding(summary.failures);
-    const atMost = mostPlansIn(summary.athletes, plansInShareRun);
-    expect(findingsTooOften(found, summary.athletes)).toEqual([]);
-    expect(findingsTooOften(new Map([[id, atMost]]), summary.athletes)).toEqual([]);
-    expect(findingsTooOften(new Map([[id, atMost + 1]]), summary.athletes)).toEqual([
-      { finding: id, plans: atMost + 1, atMost },
-    ]);
+    const found = (plans: number) =>
+      tooOftenIn(
+        madeUp({
+          athletes: 100,
+          failures: Array.from({ length: plans }, () => ({
+            ...FAILURE,
+            input: { ...FAILURE.input },
+          })),
+        }),
+      );
+    const atMost = mostPlansIn(100, plansInShareRun);
+    expect(tooOftenIn(summary)).toEqual([]);
+    expect(found(atMost)).toEqual([]);
+    expect(found(atMost + 1)).toEqual([{ finding: id, plans: atMost + 1, atMost }]);
+  });
+
+  it("holds for lost plans too, with the limit in the result", () => {
+    const { input } = FAILURE;
+    const atMost = mostWithoutPlanIn(100);
+    const lost = (plans: number) =>
+      tooOftenIn(
+        madeUp({
+          athletes: 100,
+          withoutPlan: Array.from({ length: plans }, () => ({ input, reason: "a reason" })),
+        }),
+      );
+    expect(lost(atMost)).toEqual([]);
+    expect(lost(atMost + 1)).toEqual([{ finding: LOST_PLANS, plans: atMost + 1, atMost }]);
   });
 
   it("counts a plan once, however many of its weeks fail", () => {
@@ -311,23 +470,26 @@ describe("the sealed athletes", () => {
     expect(seedFrom("first made-up seed")).not.toBe(seedFrom("second made-up seed"));
   });
 
-  it("report counts only, never the seed or an athlete", () => {
+  it("report the names of broken promises and what is too often, never the seed or an athlete", () => {
     const secret = "first made-up seed";
-    const run = sealedRun(secret, 20, (inputs) => ({
-      ...runOn([]),
-      athletes: inputs.length,
-      failures: inputs.flatMap((input) => [
-        { ...FAILURE, input },
-        { ...FAILURE, input, checkId: "weekly-hours", finding: null },
-      ]),
-      withoutPlan: [{ input: inputs[0], reason: "a made-up reason" }],
-    }));
+    const [, OTHER] = PROMISE_FINDINGS;
+    const run = sealedRun(secret, 20, (inputs) =>
+      madeUp({
+        athletes: inputs.length,
+        failures: [
+          ...inputs.flatMap((input) => [
+            { ...FAILURE, input },
+            { ...FAILURE, input, checkId: "weekly-hours", finding: null },
+          ]),
+          { ...FAILURE, input: inputs[0], finding: OTHER.id },
+        ],
+        withoutPlan: [{ input: inputs[0], reason: "a made-up reason" }],
+      }),
+    );
     expect(run).toEqual({
       kind: "done",
       athletes: 20,
-      withoutPlan: 1,
-      brokenPromisesByCheck: { "weekly-hours": 20 },
-      plansPerFinding: { [FINDING.id]: 20 },
+      brokenWithoutFinding: ["weekly-hours"],
       tooOften: [
         { finding: FINDING.id, plans: 20, atMost: mostPlansIn(20, FINDING.plansInShareRun) },
       ],
@@ -341,30 +503,34 @@ describe("the sealed athletes", () => {
 
   it("pass only when they were really checked and broke nothing", () => {
     const checked = sealedRun("first made-up seed", 50);
-    expect(checked).toMatchObject({
+    expect(checked).toEqual({
       kind: "done",
       athletes: 50,
-      withoutPlan: 0,
-      brokenPromisesByCheck: {},
+      brokenWithoutFinding: [],
       tooOften: [],
     });
     expect(everyPromiseKept(checked)).toBe(true);
     const tooOften = [{ finding: "a finding", plans: 9, atMost: 8 }];
-    expect(checked.kind === "done" && everyPromiseKept({ ...checked, tooOften })).toBe(false);
+    const brokenWithoutFinding = ["weekly-hours"];
+    for (const worse of [{ tooOften }, { brokenWithoutFinding }])
+      expect(checked.kind === "done" && everyPromiseKept({ ...checked, ...worse })).toBe(false);
     expect(everyPromiseKept(sealedRun(undefined))).toBe(false);
     expect(everyPromiseKept(sealedRun("first made-up seed", 0))).toBe(false);
   });
 
-  it("fail when athletes get no plan to check", () => {
-    const passes = (lost: number) =>
-      everyPromiseKept(
-        sealedRun("first made-up seed", 100, (inputs) => ({
-          ...runOn([]),
+  it("fail when athletes get no plan to check, and name the limit", () => {
+    const runWithout = (lost: number) =>
+      sealedRun("first made-up seed", 100, (inputs) =>
+        madeUp({
           athletes: inputs.length,
           withoutPlan: inputs.slice(0, lost).map((input) => ({ input, reason: "a reason" })),
-        })),
+        }),
       );
     const most = mostWithoutPlanIn(100);
-    expect([0, most, most + 1, 100].map(passes)).toEqual([true, true, false, false]);
+    const passes = [0, most, most + 1, 100].map((lost) => everyPromiseKept(runWithout(lost)));
+    expect(passes).toEqual([true, true, false, false]);
+    expect(runWithout(most + 1)).toMatchObject({
+      tooOften: [{ finding: LOST_PLANS, plans: most + 1, atMost: most }],
+    });
   });
 });

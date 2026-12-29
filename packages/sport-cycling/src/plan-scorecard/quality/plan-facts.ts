@@ -4,13 +4,18 @@ import { eventDateIn } from "../day-limits.js";
 import { effortOf, loadOf } from "../intensity.js";
 import type { PlanSession, ScorecardPlan } from "../plan.js";
 import { planStructureOf, type WeekStructure } from "../plan-structure.js";
+import {
+  hardRidePlacesIn,
+  hardRidesThatFit,
+  type HardRidePlaces,
+} from "../room/hard-ride-places.js";
+import { roomInAWeek } from "../room/week-room.js";
 import { isAthletesOwn, minutesOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, sum } from "./amounts.js";
-import { hardRidePlacesIn, hardRidesThatFit, type HardRidePlaces } from "./hard-ride-places.js";
 import { keySessionsIn, plannedSessionsIn, trainingIn, type KeySession } from "./key-sessions.js";
 import { rideLoadOf, type RideLoad } from "./load-range.js";
-import { roomInAWeek, roomOfDays } from "./room.js";
+import { roomOfDays } from "./room.js";
 import type { Ride, RidesInTheirRoom } from "./what-fits.js";
 
 export interface WeekFacts extends WeekStructure, RidesInTheirRoom {

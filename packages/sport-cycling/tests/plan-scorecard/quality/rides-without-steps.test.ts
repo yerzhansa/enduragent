@@ -152,6 +152,28 @@ describe("the athlete's own hard ride without steps", () => {
   });
 });
 
+describe("an own group ride whose effort is known in only one of two weeks", () => {
+  it("may have another load in the other week, although it is on the same day", () => {
+    const ride = { ...groupRide(THURSDAY, 60), steps: null };
+    const resultFor = (id: string, longRides: readonly number[], hardIn: readonly number[]) => {
+      const { plan, athlete } = riders(
+        longRides.map((minutes) => [ride, long(minutes)]),
+        { rules: [groupRideRule(THURSDAY, 60, "hard")] },
+      );
+      const stated = inSessions(
+        hardIn,
+        (each) => (each.role === "group-ride" ? { ...each, statedEffort: "hard" } : each),
+        plan,
+      );
+      return resultOf(id, { plan: stated, athlete });
+    };
+    const ramp = (...hardIn: readonly number[]) => resultFor("load-ramp", [100, 180], hardIn);
+    expect([ramp(1, 2), ramp(1), ramp(2)]).toEqual(["fail 2", NO_LOAD, NO_LOAD]);
+    const rises = (...hardIn: readonly number[]) => resultFor("load-rises", [150, 150], hardIn);
+    expect([rises(1, 2), rises(1), rises(2)]).toEqual(["pass", NO_LOAD, NO_LOAD]);
+  });
+});
+
 describe("two own easy group rides without steps on different days", () => {
   it("may have different loads, so a week with the one may be heavier than a week with the other", () => {
     const club = (weekday: Weekday) => ({ ...groupRide(weekday, 120), steps: null });
@@ -293,6 +315,8 @@ describe("the athlete's own ride of unknown effort in race week", () => {
       });
     expect(resultOf("taper-keeps-intensity", written([easy(60), own]))).toBe(NO_STEPS);
     expect(resultOf("taper-keeps-intensity", written([easy(60)]))).toBe("fail 3");
+    const keptAndUnclear = written([intervals(2, 12, 91), { ...easy(60), steps: null }]);
+    expect(resultOf("taper-keeps-intensity", keptAndUnclear)).toBe("pass");
   });
 });
 
@@ -347,6 +371,40 @@ describe("a day whose load is not known", () => {
     const known = [easyRide(1, 270), easyRide(2, 140), easyRide(3, 140)];
     const unknown = without([easyRide(4, 180), easyRide(5, 160), easyRide(6, 180)]);
     expect(alike([...known, ...unknown])).toBe(NO_LOAD);
+  });
+
+  it("may be alike at powers between the lowest and the highest, next to longer and shorter days", () => {
+    const stated = (rides: readonly (readonly [number, number | null])[]) => ({
+      atThesePowers: rides.map(([minutes, percent], index) => ({
+        ...easyRide(DAYS[index], minutes),
+        steps: [effort(minutes, at(percent ?? 65))],
+      })),
+      withoutThem: rides.map(([minutes, percent], index) => ({
+        ...easyRide(DAYS[index], minutes),
+        ...(percent === null ? {} : { steps: null }),
+      })),
+    });
+    const threeUnknown = stated([
+      [40, null],
+      [90, 76],
+      [180, null],
+      [50, null],
+      [80, 80],
+      [80, 80],
+      [50, null],
+    ]);
+    const oneKnown = stated([
+      [90, 82],
+      [100, 78],
+      [100, 78],
+      [240, 55],
+      [60, null],
+      [100, 78],
+    ]);
+    for (const { atThesePowers, withoutThem } of [threeUnknown, oneKnown]) {
+      expect(alike(atThesePowers)).toBe("fail 1");
+      expect(alike(withoutThem)).toBe(NO_LOAD);
+    }
   });
 
   it("does not matter when the result is the same at every power", () => {

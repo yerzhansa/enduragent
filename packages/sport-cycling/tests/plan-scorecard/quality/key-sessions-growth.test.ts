@@ -3,7 +3,7 @@ import { inWeeks, onWeekday, withRide } from "../faults/fault.js";
 import { easyRide, THURSDAY, TUESDAY } from "../plans/written-plan.js";
 import { TWELVE_WEEK_EXAMPLE } from "../plans/twelve-week-example.js";
 import type { WrittenRide } from "../plans/written-plan.js";
-import { easy, intervals, long, resultOf, riders, runCheck } from "./run-check.js";
+import { daysOff, easy, intervals, long, resultOf, riders, runCheck } from "./run-check.js";
 
 const blockOf = (...weeks: readonly (readonly WrittenRide[])[]) =>
   riders(weeks.map((rides, index) => [...rides, easy(60), long(120 + 10 * index)]));
@@ -122,14 +122,50 @@ describe("a block whose key sessions do not grow", () => {
     ["two kinds in turn, back at the first", [[sweetSpot], [vo2max], [sweetSpot]], "fail 3"],
     ["less power in the same minutes", [[intervals(3, 12, 96)], [intervals(3, 12, 91)]], "fail 2"],
     ["more minutes of an easier kind", [[intervals(4, 5, 112)], [intervals(3, 15, 85)]], "fail 2"],
+    [
+      "a big ride that loses minutes next to a small one that loses power",
+      [
+        [intervals(3, 15, 88), intervals(2, 12, 93, THURSDAY)],
+        [intervals(2, 12, 88), intervals(4, 10, 93, THURSDAY)],
+      ],
+      "fail 2",
+    ],
+    [
+      "three kinds in turn that all come back the same",
+      [1, 2].flatMap(() => [
+        [intervals(8, 4, 110)],
+        [intervals(2, 10, 90)],
+        [intervals(2, 12, 97)],
+      ]),
+      "fail 6",
+    ],
   ])("fails: %s", (_name, weeks, result) => {
     expect(progressIn(...weeks)).toBe(result);
+  });
+
+  it("may turn between two kinds when only one comes back bigger", () => {
+    expect(progressIn([sweetSpot], [vo2max], [sweetSpot], [intervals(6, 4, 110)])).toBe("pass");
   });
 
   it("may turn between two kinds when each comes back bigger", () => {
     expect(progressIn([sweetSpot], [vo2max], [intervals(3, 14, 91)], [intervals(6, 4, 110)])).toBe(
       "pass",
     );
+  });
+});
+
+describe("a block in which only one week has a place for a key session", () => {
+  const inOneWeek = (last: number) =>
+    resultOf(
+      "key-sessions-progress",
+      riders(
+        [10, last].map((minutes) => [intervals(3, minutes, 91), easy(60), long(120)]),
+        { rules: [daysOff("1999-01-04", "1999-01-10")] },
+      ),
+    );
+
+  it("does not have to grow, but may", () => {
+    expect([inOneWeek(10), inOneWeek(12)]).toEqual(["not-applicable", "pass"]);
   });
 });
 

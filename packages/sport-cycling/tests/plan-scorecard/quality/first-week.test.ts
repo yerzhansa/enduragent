@@ -298,6 +298,27 @@ describe("a first week that loses a day which later weeks lose too", () => {
     expect(resultLosing({ 1: [THURSDAY] }, { weeks: [usual, EASIER_WEEK] })).toBe(LOST_DAYS);
   });
 
+  it("may lose as much load on that day as a ride at threshold holds", () => {
+    const lost = { 1: [THURSDAY], 2: [THURSDAY], 3: [THURSDAY] } as const;
+    const first = usual.map((ride) => ({
+      ...ride,
+      steps: [{ minutes: ride.minutes, target: at(40) }],
+    }));
+    expect(resultLosing(lost, { ...NEVER_BACK, first })).toBe(LOST_DAYS);
+  });
+
+  it("is measured against a later week when it starts on a Thursday", () => {
+    const { plan, athlete } = planLosing({}, { first: usual.slice(1) });
+    const [first, ...later] = plan.weeks;
+    const startingOn = (start: string) =>
+      resultOf("first-week-fits", {
+        athlete,
+        plan: { ...plan, weeks: [{ ...first, start }, ...later] },
+      });
+    expect(startingOn(dayOf(1, 1))).toBe("fail 1");
+    expect(startingOn(dayOf(1, THURSDAY))).toBe("pass");
+  });
+
   it("is too light when even the longest ride on that day does not explain it", () => {
     const lost = { 1: [THURSDAY], 2: [THURSDAY], 3: [THURSDAY] } as const;
     const shareLeft = (percent: number) =>
@@ -371,6 +392,28 @@ describe("a first week that loses a day which later weeks lose too", () => {
       expect(resultWith(upTo(120, START, END))).toBe("fail 1");
       expect(resultWith(upTo(75, null, null))).toBe("fail 1");
     });
+
+    it("is reached by a ride that is 5 percent shorter", () => {
+      expect(resultWith(upTo(78, START, END))).toBe(LOST_DAYS);
+      expect(resultWith(upTo(79, START, END))).toBe("fail 1");
+    });
+
+    it("asks for the steps when no ride reaches the limit and only the load is open", () => {
+      const withoutSteps = usual.map((ride) =>
+        ride.weekday === TUESDAY ? { ...ride, steps: null } : ride,
+      );
+      const resultUpTo = (minutes: number) =>
+        resultLosing(
+          {},
+          { first: withoutSteps, weeks: [usual, EASIER_WEEK] },
+          {
+            rules: [upTo(minutes, START, END)],
+            recentWeeklyLoad: loadOfTheFirstWeek(riders([usual]).plan) / 0.9,
+          },
+        );
+      expect(resultUpTo(103)).toBe(LOST_DAYS);
+      expect(resultUpTo(120)).toBe(NO_LOAD);
+    });
   });
 });
 
@@ -409,16 +452,20 @@ describe("a rider without rides in recent weeks", () => {
 });
 
 describe("a first week in the 14 days before the event", () => {
-  const firstWeek = (minutes: number, date: string, athlete: Partial<AthleteCard> = {}) =>
-    resultOf(
-      "first-week-fits",
-      riders([[easy(minutes / 3), long((minutes * 2) / 3)], [easy(60)], [easy(30)]], {
-        goal: { kind: "event", date },
-        recentWeeklyMinutes: 300,
-        recentWeeklyLoad: loadOfEasyMinutes(300),
-        ...athlete,
-      }),
-    );
+  const written = (minutes: number, date: string, athlete: Partial<AthleteCard> = {}) =>
+    riders([[easy(minutes / 3), long((minutes * 2) / 3)], [easy(60)], [easy(30)]], {
+      goal: { kind: "event", date },
+      recentWeeklyMinutes: 300,
+      recentWeeklyLoad: loadOfEasyMinutes(300),
+      ...athlete,
+    });
+  const firstWeek = (...given: Parameters<typeof written>) =>
+    resultOf("first-week-fits", written(...given));
+  const rangesOf = (...given: Parameters<typeof written>) => {
+    const outcome = runCheck("first-week-fits", written(...given));
+    return outcome.result === "fail" ? outcome.violations.map(({ expected }) => expected) : [];
+  };
+  const [SMALLEST, USUAL] = [55.3, 85].map((atLeast) => ({ atLeast, atMost: 110 }));
   const [THIRTEEN_DAYS, FOURTEEN_DAYS] = ["1999-01-23", "1999-01-24"];
 
   it("may be the first taper step of an ultra, but not of a shorter event", () => {
@@ -435,8 +482,10 @@ describe("a first week in the 14 days before the event", () => {
     expect(firstWeek(180, FOURTEEN_DAYS)).toBe("fail 1");
   });
 
-  it("does not ask for the type to say that the week is too heavy", () => {
+  it("does not ask for the type to say that the week is too heavy, and shows the widest range", () => {
     expect(firstWeek(345, THIRTEEN_DAYS)).toBe("fail 1");
+    expect(rangesOf(345, THIRTEEN_DAYS)).toEqual([SMALLEST, SMALLEST]);
+    expect(rangesOf(345, THIRTEEN_DAYS, { eventType: "century" })).toEqual([USUAL, USUAL]);
   });
 
   it("asks for the type before the steps", () => {

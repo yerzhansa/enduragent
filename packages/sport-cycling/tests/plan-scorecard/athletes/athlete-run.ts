@@ -2,8 +2,8 @@ import type { CreationBuildInput } from "../../../src/creation-build-input.js";
 import { buildCreationDraft } from "../../../src/creation-draft-builder.js";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
 import { athleteCardOf, planOf } from "../../../src/plan-scorecard/from-creation-draft.js";
-import type { CheckResult, Violation } from "../../../src/plan-scorecard/result.js";
-import { scorePlan, type ScoredCheck } from "../../../src/plan-scorecard/scorecard.js";
+import type { CheckResult, PlanCheck, Violation } from "../../../src/plan-scorecard/result.js";
+import { PLAN_CHECKS, type ScoredCheck } from "../../../src/plan-scorecard/scorecard.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import type { FailedPlan } from "./easier-week-causes.js";
 import { PROMISE_FINDINGS } from "./promise-findings.js";
@@ -63,12 +63,17 @@ export function brokenPromises(
 export function outcomeFor(
   input: CreationBuildInput,
   known: Partial<AthleteCard> = {},
+  checks: readonly PlanCheck[] = PLAN_CHECKS,
 ): AthleteOutcome {
   const draft = buildCreationDraft(input);
   if (draft.kind !== "draft") return { kind: "no-plan", reason: draft.explanation };
   const plan = planOf(draft);
   const athlete = { ...athleteCardOf(input), ...known };
-  const scores = scorePlan(plan, athlete, PROVISIONAL_THRESHOLDS);
+  const scores = checks.map((check) => ({
+    check,
+    outcome: check.run(plan, athlete, PROVISIONAL_THRESHOLDS),
+    disputed: null,
+  }));
   return { kind: "scored", scores, broken: brokenPromises(scores, { plan, athlete, input }) };
 }
 
@@ -76,12 +81,15 @@ function countOne<Key>(counts: Map<Key, number>, key: Key): void {
   counts.set(key, (counts.get(key) ?? 0) + 1);
 }
 
-export function runOn(inputs: readonly CreationBuildInput[]): RunSummary {
+export function runOn(
+  inputs: readonly CreationBuildInput[],
+  checks: readonly PlanCheck[] = PLAN_CHECKS,
+): RunSummary {
   const results = new Map<string, Map<CheckResult["result"], number>>();
   const failures: Failure[] = [];
   const withoutPlan: AthleteWithoutPlan[] = [];
   for (const input of inputs) {
-    const outcome = outcomeFor(input);
+    const outcome = outcomeFor(input, {}, checks);
     if (outcome.kind === "no-plan") {
       withoutPlan.push({ input, reason: outcome.reason });
       continue;
