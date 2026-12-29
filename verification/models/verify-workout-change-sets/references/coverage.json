@@ -1,5 +1,5 @@
 {
-  "syncCommit": "5feca420e",
+  "syncCommit": "5c9c7a99b",
   "fingerprints": {
     "packages/core/src/workout-change-sets/service.ts :: prepare: (request) =>": "2a63aa725438",
     "packages/core/src/workout-change-sets/service.ts :: settleTurn: (request) =>": "75765ff8a28d",

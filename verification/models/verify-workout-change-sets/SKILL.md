@@ -13,7 +13,7 @@ Read TLC results and traces with the pstack `/statechart` skill.
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `5feca420e`
+**Last confirmed sync commit:** `5c9c7a99b`
 
 | Model | Scope | Covered code |
 | --- | --- | --- |
