@@ -97,10 +97,9 @@ const knownSecretMarkers = [
   "synthetic-secret",
 ];
 const acceptanceOnlyMarkers = [
-  "enduragent_acceptance_telegram_bot_api_origin",
   "enduragent_acceptance_os_login_launch",
-  "enduragent-desktop-telegram-acceptance",
-  "enduragentdesktoptelegramacceptance",
+  "enduragent-desktop-login-check",
+  "enduragentdesktoplogincheck",
 ];
 const MACH_O_HEADER_BYTES = 32;
 const MACH_O_64_LITTLE_ENDIAN_MAGIC = 0xfeed_facf;
