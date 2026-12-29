@@ -128,6 +128,15 @@ describe("a plan with nothing that a promise is about", () => {
     expect(outcomeOf(id, empty, onDate("1999-01-10")).result).toBe("not-applicable");
   });
 
+  it.each(["weekly-hours", "weeks-in-order"])("does not keep %s without weeks", (id) => {
+    expect(outcomeOf(id, NO_WEEKS).result).toBe("not-applicable");
+  });
+
+  it("does not keep the rides of a calendar week without rides", () => {
+    const empty = startedLater(writtenPlan("Empty", [{ rides: [] }]), 1);
+    expect(outcomeOf("rides-per-calendar-week", empty).result).toBe("not-applicable");
+  });
+
   it.each(["usable-days", "nothing-after-event"])("does not keep %s with only the event", (id) => {
     const onlyTheEvent = writtenPlan("Event", [{ rides: [eventRide(SUNDAY, "Event", 90)] }]);
     expect(outcomeOf(id, onlyTheEvent, onDate("1999-01-10")).result).toBe("not-applicable");
@@ -203,6 +212,17 @@ describe("the start of the plan", () => {
     expect([4, 3, 0].map((days) => start(days, passed).result)).toEqual(["pass", "fail", "fail"]);
     const goal = { kind: "event", date: "1999-01-06" } as const;
     expect([4, 0].map((days) => start(days, { ...passed, goal }).result)).toEqual(["fail", "pass"]);
+  });
+
+  it("stays the chosen day when the event comes before it", () => {
+    const goal = { kind: "event", date: "1999-01-06" } as const;
+    const late = chosen("1999-01-09", { goal });
+    expect([0, 5].map((days) => start(days, late).result)).toEqual(["fail", "pass"]);
+  });
+
+  it("is not promised when the athlete never has a day to ride", () => {
+    const rules: AthleteRule[] = [{ kind: "dates-blocked", from: null, to: null }];
+    expect(start(7, chosen(today, { rules })).result).toBe("pass");
   });
 
   it("moves by whole weeks past weeks with no day to ride", () => {

@@ -152,6 +152,28 @@ describe("the athlete's own hard ride without steps", () => {
   });
 });
 
+describe("an own group ride whose effort is known in only one of two weeks", () => {
+  it("may have another load in the other week, although it is on the same day", () => {
+    const ride = { ...groupRide(THURSDAY, 60), steps: null };
+    const resultFor = (id: string, longRides: readonly number[], hardIn: readonly number[]) => {
+      const { plan, athlete } = riders(
+        longRides.map((minutes) => [ride, long(minutes)]),
+        { rules: [groupRideRule(THURSDAY, 60, "hard")] },
+      );
+      const stated = inSessions(
+        hardIn,
+        (each) => (each.role === "group-ride" ? { ...each, statedEffort: "hard" } : each),
+        plan,
+      );
+      return resultOf(id, { plan: stated, athlete });
+    };
+    const ramp = (...hardIn: readonly number[]) => resultFor("load-ramp", [100, 180], hardIn);
+    expect([ramp(1, 2), ramp(1), ramp(2)]).toEqual(["fail 2", NO_LOAD, NO_LOAD]);
+    const rises = (...hardIn: readonly number[]) => resultFor("load-rises", [150, 150], hardIn);
+    expect([rises(1, 2), rises(1), rises(2)]).toEqual(["pass", NO_LOAD, NO_LOAD]);
+  });
+});
+
 describe("two own easy group rides without steps on different days", () => {
   it("may have different loads, so a week with the one may be heavier than a week with the other", () => {
     const club = (weekday: Weekday) => ({ ...groupRide(weekday, 120), steps: null });

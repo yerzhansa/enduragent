@@ -77,6 +77,18 @@ describe("an event without a day", () => {
     expect(weeksIn(result("1999-01-18"))).toEqual([2, 3]);
   });
 
+  it("may leave no hours for a group ride that is missing before it", () => {
+    const ultra = { ...event, minutes: 300 };
+    const plan = rideAdded(writtenPlan("One week", [{ rides: [] }]), 1, SUNDAY, ultra);
+    const kept = (weeklyMinutesLimit: number) =>
+      resultOf("group-rides-kept", plan, {
+        ...onDate("1999-01-10"),
+        rules: [named(THURSDAY, 60)],
+        weeklyMinutesLimit,
+      });
+    expect([kept(300), kept(301)]).toEqual([DAY_OF_OWN_RIDES, "fail"]);
+  });
+
   it("does not stand in for a group ride that is missing before it", () => {
     const plan = rideAdded(writtenPlan("One week", [{ rides: [] }]), 1, SUNDAY, event);
     const athlete = { ...onDate("1999-01-10"), rules: [named(THURSDAY, 60)] };
