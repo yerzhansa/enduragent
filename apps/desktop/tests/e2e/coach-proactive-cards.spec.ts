@@ -322,7 +322,7 @@ test.describe("Coach proactive cards", () => {
       const syncs = scenario.backend.syncs;
       await page.locator("button.sync-chip").click();
       await expect.poll(() => scenario.backend.syncs).toBe(syncs + 1);
-      await expect(debrief).toBeVisible({ timeout: 30_000 });
+      await expect(debrief).toBeVisible();
       await expect(debrief.getByText(/^Ride debrief · /u)).toBeVisible();
       await expect(debrief.locator("dt")).toHaveText(["Load", "Avg power", "Avg HR"]);
       await expect(debrief.locator("dd")).toHaveText(["48", "171 W", "132 bpm"]);
