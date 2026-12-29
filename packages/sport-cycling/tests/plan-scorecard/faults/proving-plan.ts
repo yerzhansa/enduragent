@@ -23,10 +23,10 @@ export const sweetSpot = (minutes: number, weekday: Weekday = TUESDAY) =>
 const threshold = (minutes: number) =>
   keyRide(TUESDAY, `Threshold 3 x ${minutes} min`, sets(3, [effort(minutes, at(98))], 5), AROUND);
 
-function overUnders(minutes: number) {
+export function overUnders(minutes: number, count = 3) {
   const pair: readonly PlanStep[] = [effort(2, at(95)), effort(2, at(105))];
   const pairs = Array.from({ length: minutes / 4 }, () => pair).flat();
-  return keyRide(TUESDAY, `Over-unders 3 x ${minutes} min`, sets(3, pairs, 5), AROUND);
+  return keyRide(TUESDAY, `Over-unders ${count} x ${minutes} min`, sets(count, pairs, 5), AROUND);
 }
 
 export const vo2max = (count: number, minutes = 4, weekday: Weekday = THURSDAY, power = 110) =>

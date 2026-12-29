@@ -19,6 +19,20 @@ export const EXPECTED_MISSES: readonly ExpectedMiss[] = [
     reason: "A rise of 10 percent in hard minutes is real growth by the check's own definition.",
   },
   {
+    fault: "disguised-copy",
+    strength: "4 x 12 minutes in place of 3 x 16",
+    checkId: "weeks-not-copied",
+    reason:
+      "Intervals of another length are another session, also when their hard minutes are the same. The check for growth inside a block catches this plan.",
+  },
+  {
+    fault: "disguised-copy",
+    strength: "a third key session of 3 x 3 minutes",
+    checkId: "weeks-not-copied",
+    reason:
+      "A week with one more key session is no copy, however short that session is. The check for growth inside a block catches this plan.",
+  },
+  {
     fault: "copy-first-block",
     strength: "the whole block of a plan without key sessions",
     checkId: "weeks-not-copied",

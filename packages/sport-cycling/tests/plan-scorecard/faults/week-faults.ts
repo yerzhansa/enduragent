@@ -19,7 +19,8 @@ import {
   withSessionsOf,
   type Fault,
 } from "./fault.js";
-import { sweetSpot } from "./proving-plan.js";
+import { WEDNESDAY, type WrittenRide } from "../plans/written-plan.js";
+import { overUnders, sweetSpot, vo2max } from "./proving-plan.js";
 
 const jittered = (percent: number): ScorecardPlan =>
   inSessions(
@@ -82,6 +83,11 @@ const repeatedAcrossATypeBorder = (): ScorecardPlan =>
     withSessionsOf({ 5: 1, 6: 2, 7: 3 }, isKeySession, sweetSpotAt(94, [1, 2, 3])),
   );
 
+const weekTenCopies = (
+  ride: WrittenRide,
+  replaced?: (session: PlanSession) => boolean,
+): ScorecardPlan => inWeeks([10], (week) => withRide(week, ride, replaced), copiedOnto(9, [10]));
+
 const COPYING: readonly Fault[] = [
   {
     id: "copy-week",
@@ -140,6 +146,31 @@ const COPYING: readonly Fault[] = [
           ),
         ),
         mustFire: [...fires("weeks-not-copied", 3), ...fires("key-sessions-progress", 3)],
+      },
+    ],
+  },
+  {
+    id: "disguised-copy",
+    breaks: "The last loading week copies the one before it and only looks different.",
+    mayFire: [
+      "long-ride-grows",
+      "long-ride-peak",
+      "hard-day-spacing",
+      "hard-sessions-per-week",
+      "hardest-days-apart",
+    ],
+    cases: [
+      {
+        strength: "4 x 12 minutes in place of 3 x 16",
+        broken: planned(
+          weekTenCopies(overUnders(12, 4), ({ name }) => name.startsWith("Over-unders")),
+        ),
+        mustFire: fires("key-sessions-progress", 10),
+      },
+      {
+        strength: "a third key session of 3 x 3 minutes",
+        broken: planned(weekTenCopies(vo2max(3, 3, WEDNESDAY))),
+        mustFire: fires("key-sessions-progress", 10),
       },
     ],
   },
