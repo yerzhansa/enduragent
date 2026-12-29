@@ -32,8 +32,9 @@ import {
 } from "../plans/written-plan.js";
 import { athleteText } from "./athlete-text.js";
 import { copiedWeeksIn } from "./copied-weeks.js";
+import { loadPerBandOf } from "./load-bands.js";
 import { ONE_PROBLEM, planResultsOf, type PlanResults } from "./rule-view.js";
-import { loadPerBandOf, weekViewsOf } from "./week-view.js";
+import { weekViewsOf, type WeekView } from "./week-view.js";
 
 const SEED = 20261229;
 const RANDOM_ATHLETES = 200;
@@ -118,7 +119,7 @@ describe("the load of a week", () => {
     return Object.values(parts).map((part) => Number((part / load).toFixed(3)));
   };
 
-  it("is divided over easy, moderate and hard by the minutes in each", () => {
+  it("is divided over easy, moderate and hard by minutes times power squared", () => {
     expect(shareOf(easyRide(TUESDAY, 60))).toEqual([1, 0, 0, 0]);
     const mixed = keyRide(
       TUESDAY,
@@ -126,7 +127,20 @@ describe("the load of a week", () => {
       [effort(10, at(105)), effort(20, at(106)), effort(5, { kind: "all-out" })],
       { warmUp: 10, coolDown: 5 },
     );
-    expect(shareOf(mixed)).toEqual([0.3, 0.2, 0.5, 0]);
+    expect(shareOf(mixed)).toEqual([0.118, 0.249, 0.633, 0]);
+    const ramp = effort(60, { kind: "ramp", from: 55, to: 115 });
+    expect(shareOf({ ...mixed, steps: [ramp] })).toEqual([0.189, 0.543, 0.268, 0]);
+  });
+
+  it("shows how much of Plans A and B is moderate and hard", () => {
+    const [planA, planB] = [viewsOf(PLAN_A), viewsOf(PLAN_B)];
+    const roundedIn = ({ loadPerBand: { easy, moderate, hard } }: WeekView) =>
+      [easy, moderate, hard].map(Math.round);
+    expect([planA[2], planA[9], planB[7]].map(roundedIn)).toEqual([
+      [333, 0, 67],
+      [359, 0, 64],
+      [128, 81, 52],
+    ]);
   });
 
   it("is marked as estimated for a ride without steps", () => {
@@ -229,13 +243,13 @@ describe("the results of the checks", () => {
   });
 
   const RETURNS = planOf([loading(4), loading(5), EASIER, loading(4, 270)]);
-  const problemIn = (results: readonly PlanResults["failed"][number][], title: string) =>
-    results.find((problem) => problem.title === title);
+  const problemWith = (results: PlanResults["failed"], checkId: string) =>
+    results.find(({ rules }) => rules.some(({ id }) => id === checkId));
 
   it("show two checks that name the same week as one problem, with the week once", () => {
     const { failed } = resultsOf(RETURNS);
-    for (const { title, checkIds } of ONE_PROBLEM) {
-      const problem = problemIn(failed, title);
+    for (const { checkIds } of ONE_PROBLEM) {
+      const problem = problemWith(failed, checkIds[0]);
       expect(problem?.rules.map(({ id }) => id)).toEqual(checkIds);
       expect(problem?.places.map(({ where, messages }) => [where, messages.length])).toEqual([
         ["Week 4", 2],
@@ -246,10 +260,10 @@ describe("the results of the checks", () => {
   it("keep a disputed check out of the problem of its partner", () => {
     const dispute = { plan: RETURNS.plan.title, checkId: "load-rises", reason: "a test" };
     const { failed, disputed } = resultsOf(RETURNS, [dispute]);
-    const [, { title }] = ONE_PROBLEM;
-    expect(problemIn(failed, title)?.rules.map(({ id }) => id)).toEqual(["load-ramp"]);
-    expect(problemIn(disputed, title)?.rules.map(({ id }) => id)).toEqual(["load-rises"]);
-    expect(problemIn(disputed, title)?.disputes).toEqual(["a test"]);
+    expect(problemWith(failed, "load-ramp")?.rules.map(({ id }) => id)).toEqual(["load-ramp"]);
+    const partner = problemWith(disputed, "load-rises");
+    expect(partner?.rules.map(({ id }) => id)).toEqual(["load-rises"]);
+    expect(partner?.disputes).toEqual(["a test"]);
   });
 
   it("join the weeks with the same message, and keep the name of a ride", () => {

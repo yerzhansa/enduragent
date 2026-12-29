@@ -23,6 +23,7 @@ export const STYLE = html`<style>
     font:
       16px/1.5 system-ui,
       sans-serif;
+    overflow-wrap: break-word;
   }
   main {
     max-width: 1280px;
@@ -85,6 +86,13 @@ export const STYLE = html`<style>
     padding: 6px 12px 6px 0;
     border-top: 1px solid var(--line);
   }
+  tbody th,
+  .week-list td {
+    overflow-wrap: anywhere;
+  }
+  .card > table th:first-child {
+    width: 40%;
+  }
   thead th {
     border-top: 0;
     font-size: 14px;
@@ -142,6 +150,7 @@ export const STYLE = html`<style>
     margin-top: 12px;
   }
   .legend .mark {
+    flex: none;
     padding: 2px 6px;
   }
   .legend li {
@@ -230,6 +239,9 @@ export const STYLE = html`<style>
   .repeat {
     border-color: var(--ink);
     font-weight: 600;
+  }
+  .unchecked {
+    border: 1.5px dotted var(--ink);
   }
   .kind {
     color: var(--quiet);

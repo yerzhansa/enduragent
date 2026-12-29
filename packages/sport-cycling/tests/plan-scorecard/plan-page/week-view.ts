@@ -1,9 +1,4 @@
-import {
-  hardMinutesOf,
-  loadOf,
-  effortOf,
-  zoneMinutesOf,
-} from "../../../src/plan-scorecard/intensity.js";
+import { effortOf, hardMinutesOf, loadOf } from "../../../src/plan-scorecard/intensity.js";
 import type { PlanSession, PlanStep } from "../../../src/plan-scorecard/plan.js";
 import type { WeekKind } from "../../../src/plan-scorecard/plan-structure.js";
 import { sum } from "../../../src/plan-scorecard/quality/amounts.js";
@@ -13,12 +8,8 @@ import type { CheckResult } from "../../../src/plan-scorecard/result.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import type { WrittenPlan } from "../plans/written-plan.js";
 import { copiedWeeksIn, type CopiedWeek } from "./copied-weeks.js";
-
-export const BANDS = ["easy", "moderate", "hard", "estimated"] as const;
-
-export type Band = (typeof BANDS)[number];
-
-export type LoadPerBand = Readonly<Record<Band, number>>;
+import { loadPerBandOf, type Band, type LoadPerBand } from "./load-bands.js";
+import { missingInputPerWeek } from "./unchecked-weeks.js";
 
 export interface WeekView {
   readonly number: number;
@@ -28,6 +19,7 @@ export interface WeekView {
   readonly events: readonly { readonly name: string; readonly load: number }[];
   readonly keySessions: readonly string[];
   readonly copied: CopiedWeek | null;
+  readonly missingForCopyCheck: string | null;
 }
 
 const KIND_OF_WORK: Readonly<Record<KeySession["type"], string>> = {
@@ -39,25 +31,7 @@ const KIND_OF_WORK: Readonly<Record<KeySession["type"], string>> = {
   anaerobic: "anaerobic",
 };
 
-const minutesOf = (steps: readonly PlanStep[]) => sum(steps.map(({ minutes }) => minutes));
 const shortNumber = (value: number) => Number(value.toFixed(1));
-
-export function loadPerBandOf(session: PlanSession): LoadPerBand {
-  const { load } = loadOf(session, PROVISIONAL_THRESHOLDS);
-  const nothing = { easy: 0, moderate: 0, hard: 0, estimated: 0 };
-  if (session.steps === null) return { ...nothing, estimated: load };
-  const allOut = session.steps.filter(({ target }) => target.kind === "all-out");
-  const paced = session.steps.filter(({ target }) => target.kind !== "all-out");
-  const zones = zoneMinutesOf(paced, PROVISIONAL_THRESHOLDS);
-  const all = minutesOf(session.steps);
-  const share = (minutes: number) => (all === 0 ? 0 : (load * minutes) / all);
-  return {
-    ...nothing,
-    easy: share(zones.recovery + zones.endurance),
-    moderate: share(zones.tempo + zones.threshold),
-    hard: share(zones.vo2max + zones.anaerobic + minutesOf(allOut)),
-  };
-}
 
 function intervalsOf(steps: readonly PlanStep[]): number[] {
   const intervals: number[] = [];
@@ -82,6 +56,7 @@ function sessionText(session: PlanSession, { keySessions }: WeekFacts): string |
   const keySession = keySessions.find((each) => each.session === session);
   if (keySession !== undefined) return keySessionText(keySession);
   if (session.role === "fitness-test") return "fitness test";
+  if (session.role === "event") return `event: ${session.name}`;
   if (effortOf(session, PROVISIONAL_THRESHOLDS) !== "hard") return null;
   return session.role === "group-ride" ? "own hard group ride" : `${session.name}, hard`;
 }
@@ -94,16 +69,16 @@ function withCounts(texts: readonly string[]): string[] {
   });
 }
 
-export function weekViewsOf(
-  { plan, athlete }: WrittenPlan,
-  copiedWeeks: CheckResult,
-): readonly WeekView[] {
-  const copied = copiedWeeksIn(copiedWeeks);
+export function weekViewsOf(written: WrittenPlan, copiedWeeks: CheckResult): readonly WeekView[] {
+  const { plan, athlete } = written;
+  const copiedPerWeek = copiedWeeksIn(copiedWeeks);
+  const missingPerWeek = missingInputPerWeek(written);
   return planFactsOf(plan, athlete, PROVISIONAL_THRESHOLDS).weeks.map((facts) => {
     const { week, kind, load } = facts;
     const training = trainingIn(week, athlete);
     const parts = training.map(loadPerBandOf);
     const inBand = (band: Band) => sum(parts.map((part) => part[band]));
+    const copied = copiedPerWeek.get(week.number) ?? null;
     return {
       number: week.number,
       kind,
@@ -123,7 +98,8 @@ export function weekViewsOf(
       keySessions: withCounts(
         training.map((session) => sessionText(session, facts)).filter((text) => text !== null),
       ),
-      copied: copied.get(week.number) ?? null,
+      copied,
+      missingForCopyCheck: copied === null ? (missingPerWeek.get(week.number) ?? null) : null,
     };
   });
 }

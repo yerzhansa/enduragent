@@ -55,7 +55,8 @@ export function planPage(plans: readonly ShownPlan[]): string {
             The plan scorecard reads a finished training plan and checks it against rules. This page
             shows plans for a few made-up athletes, and two plans that were written by hand. They
             are examples and do not show how often a rule is broken. The file
-            <code>${BASELINE}</code> counts that for the planner of the app.
+            <code>${BASELINE}</code> counts that for the checks about good training and the planner
+            of the app.
           </p>
           ${overview(sections)} ${HOW_TO_READ} ${sections.map(({ content }) => content)}
         </main>

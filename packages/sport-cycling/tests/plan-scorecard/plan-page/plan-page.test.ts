@@ -136,7 +136,7 @@ describe("what a reader sees", () => {
     const page = pageOf(PLAN_A);
     const disputes = [...QUALITY_DISPUTES, ...KNOWN_BREAKS].filter(({ plan }) => plan === "Plan A");
     expect(countOf('class="result disputed"', page)).toBe(disputes.length);
-    expect(countOf("≠ Disputed rule:", page)).toBe(disputes.length);
+    expect(countOf("≠ Disputed, breaks the rule:", page)).toBe(disputes.length);
     expect(countOf("Why it is disputed:", page)).toBe(disputes.length);
   });
 

@@ -17,7 +17,7 @@ const TERMS: readonly (readonly [string, string])[] = [
   ],
   [
     "Key session",
-    `A planned ride with at least ${intensity.hardSessionMinutes.value} minutes above ${EASY_UP_TO}% of FTP. The week list shows its intervals and their mean power. A fitness test and the athlete's own group ride are not key sessions, but the list names them when they are hard.`,
+    `A planned ride with at least ${intensity.hardSessionMinutes.value} minutes above ${EASY_UP_TO}% of FTP. The week list shows its intervals and their mean power. A fitness test and the athlete's own group ride are not key sessions, but the list also names each fitness test and each hard group ride.`,
   ],
   [
     "Kinds of key session",
@@ -25,9 +25,9 @@ const TERMS: readonly (readonly [string, string])[] = [
   ],
   [
     "Easier week, taper, loading week",
-    `An easier week has at least ${structure.lightWeekBelowLoading.value}% fewer minutes than the loading week before it, whatever the reason: planned rest, days off or limits. The taper is the lighter time right before an event. All other weeks with rides are loading weeks.`,
+    `An easier week has at least ${structure.lightWeekBelowLoading.value}% fewer minutes than the loading week before it, whatever the reason: planned rest, days off or limits. More than ${structure.mostLightWeeksInARow.value} such weeks in a row are a new, lower load instead, and a week among them is easier only when it is that far below the new load. The taper is the lighter time right before an event. All other weeks with rides are loading weeks.`,
   ],
-  ["Block", "Loading weeks in a row, with no easier week between them."],
+  ["Block", "Loading weeks in a row, with no other week between them."],
   ["Phase", "A longer part of the plan with one aim, such as threshold or VO2max."],
   [
     "Promise of the app",
@@ -35,20 +35,20 @@ const TERMS: readonly (readonly [string, string])[] = [
   ],
   ["Safety", "A rule that protects the athlete from too much riding or too little rest."],
   [
-    "Provisional",
-    "Every limit on this page is a first estimate. None has been compared with plans that coaches wrote.",
+    "Limit",
+    "The number that a rule allows. Every limit of the checks about good training is a first estimate, and none has been compared with plans that coaches wrote.",
   ],
 ];
 
 const RESULTS: readonly (readonly [string, string, string])[] = [
   [
     "fails",
-    "✕ Broken rule",
+    "✕ Breaks the rule",
     "The plan does not keep the rule. The text says in which week, what was measured and what the rule expects.",
   ],
   [
     "disputed",
-    "≠ Disputed rule",
+    "≠ Disputed, breaks the rule",
     "A plan that was written as a good example does not keep the rule. The plan and the rule both stay as they are, and the text gives the reason.",
   ],
   [
@@ -71,7 +71,8 @@ const LEGEND = html`<ul class="legend" aria-label="What the bars and marks mean"
   </li>
   <li>
     <span class="mark event">event ≈ 69</span>the event and its estimated load, which is not in the
-    bar
+    bar. The planner of the app writes at most 60 minutes for an event, however long it really
+    takes, so this load can be far too low
   </li>
 </ul>`;
 
@@ -80,11 +81,14 @@ export const HOW_TO_READ = html`<section class="card" aria-labelledby="how-to-re
   <p class="lead">
     Each bar is one week. Its height is the load of the week, and the number above it says how much.
     Compare heights only inside one plan, because the heaviest week of each plan has the full
-    height. The load of a ride is divided over easy, moderate and hard by the minutes in each.
+    height. The load of a ride is divided over easy, moderate and hard by what the minutes cost: a
+    minute at twice the power costs four times as much.
   </p>
   ${LEGEND}
   <p class="lead">
-    A mark names the earliest week that is copied. The list of weeks names all of them. Growth below
+    The mark “copy of” names the earliest week of the same block that is the same. The mark
+    “repeats” names the earliest week of an earlier block that had all of its key sessions. A week
+    that does both has the mark “copy of”, and the list of weeks names all of them. Growth below
     ${PROVISIONAL_THRESHOLDS.quality.stepUpFrom.value}% and other small changes still count as a
     copy. In a week that repeats another one, the easy rides may differ.
   </p>

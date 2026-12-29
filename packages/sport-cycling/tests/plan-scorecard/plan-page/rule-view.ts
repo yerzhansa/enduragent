@@ -43,22 +43,30 @@ export interface PlanResults {
   readonly passed: readonly RuleView[];
 }
 
-export const ONE_PROBLEM: readonly { readonly title: string; readonly checkIds: string[] }[] = [
+interface OneProblem {
+  readonly checkIds: readonly string[];
+  readonly titleWhen: (failed: readonly string[]) => string;
+}
+
+export const ONE_PROBLEM: readonly OneProblem[] = [
   {
-    title: "Weeks are copied",
     checkIds: [COPIED_WEEKS_CHECK, "later-blocks-bring-new-work"],
+    titleWhen: (failed) =>
+      failed.includes(COPIED_WEEKS_CHECK)
+        ? "Weeks are copied"
+        : "A later block brings no new key session",
   },
   {
-    title: "The load does not rise in small steps",
     checkIds: ["load-ramp", "load-rises"],
+    titleWhen: () => "The load does not rise in small steps",
   },
 ];
 
 type Failed = ScoredCheck & { readonly outcome: { readonly result: "fail" } };
 
 const hasFailed = (score: ScoredCheck): score is Failed => score.outcome.result === "fail";
-const titleFor = ({ check }: ScoredCheck) =>
-  ONE_PROBLEM.find(({ checkIds }) => checkIds.includes(check.id))?.title ?? null;
+const problemWith = ({ check }: ScoredCheck) =>
+  ONE_PROBLEM.find(({ checkIds }) => checkIds.includes(check.id));
 
 const ruleOf = ({ id, statement, tier, safety }: PlanCheck): RuleView => ({
   id,
@@ -95,12 +103,13 @@ function placesOf(violations: readonly Violation[]): PlaceView[] {
 function problemsIn(scores: readonly Failed[]): Problem[] {
   const violationsOf = ({ outcome }: Failed) => outcome.violations;
   const weekOf = ({ place }: Violation) => place.week ?? 0;
-  return grouped(scores, (score) => titleFor(score) ?? score.check.id).map((among) => {
+  const firstCheckOf = (score: Failed) => problemWith(score)?.checkIds[0] ?? score.check.id;
+  return grouped(scores, firstCheckOf).map((among) => {
     const violations = among
       .flatMap(violationsOf)
       .sort((one, other) => weekOf(one) - weekOf(other));
     return {
-      title: titleFor(among[0]),
+      title: problemWith(among[0])?.titleWhen(among.map(({ check }) => check.id)) ?? null,
       rules: among.map((score) => ({
         ...ruleOf(score.check),
         sources: [...new Set(violationsOf(score).map(({ source }) => sourceText(source)))],

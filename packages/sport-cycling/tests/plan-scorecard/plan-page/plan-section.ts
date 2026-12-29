@@ -26,8 +26,14 @@ export interface PlanSection {
 function copiedWeeksText({ outcome }: ScoredCheck, weeks: readonly WeekView[]): string {
   if (outcome.result === "not-measurable") return `not measurable, missing: ${outcome.missing}`;
   if (outcome.result === "not-applicable") return "does not apply";
-  const copied = weeks.filter((week) => week.copied !== null);
-  return `${copied.length} of ${weeks.filter(({ kind }) => kind === "loading").length}`;
+  const copied = weeks.filter((week) => week.copied !== null).length;
+  const loading = weeks.filter(({ kind }) => kind === "loading").length;
+  const missing = weeks.flatMap(({ missingForCopyCheck }) => missingForCopyCheck ?? []);
+  const unchecked =
+    missing.length === 0
+      ? ""
+      : `, and ${missing.length} not checked, missing: ${[...new Set(missing)].join(", ")}`;
+  return `${copied} of ${loading}${unchecked}`;
 }
 
 function brokenPromisesText(scores: readonly ScoredCheck[]): string {

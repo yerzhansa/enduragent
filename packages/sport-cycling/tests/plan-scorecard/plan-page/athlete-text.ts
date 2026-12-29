@@ -16,7 +16,8 @@ const RIDING = {
   "starting-again": "starts riding again",
 } as const;
 
-const hoursText = (minutes: number) => `${Number((minutes / 60).toFixed(1))} hours`;
+const countText = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`;
+const hoursText = (minutes: number) => countText(Number((minutes / 60).toFixed(1)), "hour");
 const listText = (items: readonly string[]) =>
   items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
@@ -34,17 +35,17 @@ function limitText(rule: AthleteRule, plan: ScorecardPlan): string {
     case "weekday-blocked":
       return `no riding on ${weekdayName(rule.weekday)}`;
     case "weekday-minutes":
-      return `at most ${rule.minutes} minutes on ${weekdayName(rule.weekday)}`;
+      return `at most ${countText(rule.minutes, "minute")} on ${weekdayName(rule.weekday)}`;
     case "weekday-without-hard":
       return `no hard riding on ${weekdayName(rule.weekday)}`;
     case "dates-blocked":
       return `days off ${weeksText(rule, plan)}`;
     case "dates-minutes":
-      return `days with at most ${rule.minutes} minutes ${weeksText(rule, plan)}`;
+      return `days with at most ${countText(rule.minutes, "minute")} ${weeksText(rule, plan)}`;
     case "dates-without-hard":
       return `days without hard riding ${weeksText(rule, plan)}`;
     case "group-ride":
-      return `own group ride on ${weekdayName(rule.weekday)}, ${rule.minutes} minutes, ${rule.effort}`;
+      return `own group ride on ${weekdayName(rule.weekday)}, ${countText(rule.minutes, "minute")}, ${rule.effort}`;
   }
 }
 
@@ -57,11 +58,13 @@ function goalText({ goal, eventType }: AthleteCard, plan: ScorecardPlan): string
 function recentText(athlete: AthleteCard): string {
   const { recentRiding, recentWeeklyMinutes, longestRecentRideMinutes, weeksOff } = athlete;
   const known = [
-    ...(weeksOff === undefined ? [] : [`${weeksOff} weeks off`]),
-    ...(recentWeeklyMinutes === undefined ? [] : [`${recentWeeklyMinutes} minutes a week`]),
+    ...(weeksOff === undefined ? [] : [`${countText(weeksOff, "week")} off`]),
+    ...(recentWeeklyMinutes === undefined
+      ? []
+      : [`${countText(recentWeeklyMinutes, "minute")} a week`]),
     ...(longestRecentRideMinutes === undefined
       ? []
-      : [`longest ride ${longestRecentRideMinutes} minutes`]),
+      : [`longest ride ${countText(longestRecentRideMinutes, "minute")}`]),
   ];
   const lately = known.length === 0 ? "" : ` Lately: ${known.join(", ")}.`;
   return `The athlete ${RIDING[recentRiding]}.${lately}`;
@@ -74,7 +77,7 @@ export function athleteText({ plan, athlete }: WrittenPlan): string {
       ? "the rides have no fixed day"
       : `rides on ${listText(rideDays.weekdays.map(weekdayName))}`;
   const limits = [
-    ...(mostHard === null ? [] : [`at most ${mostHard} hard rides a week`]),
+    ...(mostHard === null ? [] : [`at most ${countText(mostHard, "hard ride")} a week`]),
     ...(athlete.testFirst === true ? ["a fitness test first"] : []),
     ...rules.map((rule) => limitText(rule, plan)),
   ];

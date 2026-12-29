@@ -11,15 +11,17 @@ interface Look {
   readonly rule: string;
 }
 
-const FAILS: Look = { look: "fails", sign: "✕", rule: "Broken rule" };
-const DISPUTED: Look = { look: "disputed", sign: "≠", rule: "Disputed rule" };
+const FAILS: Look = { look: "fails", sign: "✕", rule: "Breaks the rule" };
+const DISPUTED: Look = { look: "disputed", sign: "≠", rule: "Disputed, breaks the rule" };
 
 const tag = (text: string) => html` <span class="tag">${text}</span>`;
 
-const shortRule = ({ short, id, isPromise, isSafety }: RuleView) =>
-  html`${short}
-    <code>${id}</code
+const nameOf = ({ id, isPromise, isSafety }: RuleView) =>
+  html`<code>${id}</code
     >${isPromise ? tag("promise of the app") : null}${isSafety ? tag("safety") : null}`;
+
+const shortRule = (rule: RuleView) => html`${rule.short} ${nameOf(rule)}`;
+const quotedRule = (rule: RuleView) => html`“${rule.short}” ${nameOf(rule)}`;
 
 const listOf = (rules: readonly RuleView[]) =>
   html`<ul>
@@ -28,10 +30,10 @@ const listOf = (rules: readonly RuleView[]) =>
 
 function headingOf({ title, rules }: Problem, { sign, rule }: Look): Html {
   if (title === null)
-    return html`<h4><span class="word">${sign} ${rule}:</span> ${shortRule(rules[0])}</h4>`;
+    return html`<h4><span class="word">${sign} ${rule}:</span> ${quotedRule(rules[0])}</h4>`;
   return html`<h4><span class="word">${sign}</span> ${title}</h4>
     <ul>
-      ${rules.map((each) => html`<li><span class="word">${rule}:</span> ${shortRule(each)}</li>`)}
+      ${rules.map((each) => html`<li><span class="word">${rule}:</span> ${quotedRule(each)}</li>`)}
     </ul>`;
 }
 
@@ -64,7 +66,11 @@ const problemBlock = (look: Look) => (problem: Problem) =>
       (reason) => html`<p class="reason"><strong>Why it is disputed:</strong> ${reason}</p>`,
     )}
     <details>
-      <summary>The rule in full</summary>
+      <summary>
+        The rule in full<span class="unseen"
+          >: ${problem.rules.map(({ id }) => id).join(" and ")}</span
+        >
+      </summary>
       <ul>
         ${problem.rules.map(ruleInFull)}
       </ul>
