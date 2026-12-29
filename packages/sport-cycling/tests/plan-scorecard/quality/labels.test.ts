@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inWeeks, planned } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
-import { easyRide, TUESDAY, writtenPlan } from "../plans/written-plan.js";
+import { easyRide, eventRide, SUNDAY, TUESDAY, writtenPlan } from "../plans/written-plan.js";
 import { resultOf, RIDER } from "./run-check.js";
 
 const called = (phase: string, weeks: readonly number[], plan = PROVING_PLAN.plan) =>
@@ -25,6 +25,18 @@ describe("a label without a rule", () => {
     const wrong = inWeeks([6], (week) => ({ ...week, claimedEasier: true }));
     expect(resultOf("labels-match-content", planned(called("race-prep", [9, 10], wrong)))).toBe(
       "fail 6",
+    );
+  });
+});
+
+describe("a taper week with nothing but the event", () => {
+  it("cannot be compared, and is no week of only group rides", () => {
+    const plan = writtenPlan("Event", [
+      { rides: [eventRide(SUNDAY, "Event", 90)], phase: "taper" },
+    ]);
+    const athlete = { ...RIDER, goal: { kind: "event", date: "1999-01-10" } } as const;
+    expect(resultOf("labels-match-content", { plan, athlete })).toBe(
+      "missing: a loading week before week 1, which the plan calls taper",
     );
   });
 });
