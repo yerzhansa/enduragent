@@ -393,6 +393,7 @@ describe("the connection that asks an older process to stop", () => {
     const running = await runningProcess(() => frame);
 
     await expect(openControl(running.port, OLDER)).rejects.toThrow(/^daemon /u);
+    await Promise.all(running.connectionsClosed);
   });
 
   it("gives up and closes when the process never answers", async () => {
