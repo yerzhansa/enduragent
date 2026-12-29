@@ -34,10 +34,7 @@ import {
   credentialChangesBlocked,
   repairRequiredCredential,
 } from "../../settings/credential-controller";
-import {
-  nonTelegramSettingsMutationActive,
-  settingsMutationActive,
-} from "../../state/settings-slice";
+import { settingsMutationActive } from "../../state/settings-slice";
 import { coachSetup, coachSignIn as signInInFlight } from "../../state/onboarding-slice";
 import { freeCoachOffered } from "../../state/free-coach-slice";
 import { freeCoachView } from "../../free-coach/view";
@@ -95,11 +92,7 @@ export function AiRow(props: {
   const freeCoachWaiting = freeCoachResult?.kind === "waiting";
   const freeCoachRowShown = useFreeCoachRowShown() && props.placement === "settings";
   const tooltip = aiRowTooltipCopy(freeCoachShown);
-  const settingsMutating = useEnduragentStore((state) =>
-    props.placement === "settings"
-      ? settingsMutationActive(state.settings)
-      : nonTelegramSettingsMutationActive(state.settings),
-  );
+  const settingsMutating = useEnduragentStore((state) => settingsMutationActive(state.settings));
   const repairRequired = repairRequiredCredential(credentialSettings) !== null;
   const setupBlocked =
     surface.loading ||

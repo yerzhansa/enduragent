@@ -18,9 +18,7 @@ export type {
 export { coachReplyFinishedEvent, usagePortWithCoachReplies } from "./coach-reply.js";
 export {
   createDesktopDaemonUsage,
-  createDesktopHostedBotUsage,
   createDesktopUsageEvents,
-  DESKTOP_SHARING_SWITCH_LABEL,
   DESKTOP_USAGE_PING_OFF_VARIABLE,
   usageEventSystem,
 } from "./desktop.js";
@@ -38,7 +36,6 @@ export {
 export type {
   CreateDesktopUsageEventsInput,
   UsageEventSystem,
-  DesktopHostedBotUsage,
   DesktopUsageEvents,
   DesktopUsageEventsStatus,
 } from "./desktop.js";

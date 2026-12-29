@@ -19,7 +19,6 @@ const ALL_EVENTS = [
   "page-crash",
   "window-close",
   "coach-save",
-  "telegram",
   "openrouter",
 ] as const;
 type Event = (typeof ALL_EVENTS)[number];

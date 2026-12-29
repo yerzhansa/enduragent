@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { app, safeStorage } from "electron";
 import { CREDENTIAL_DIRECTORY_NAME } from "./credential-vault.js";
 import { probePackagedKeychainBackendSelection } from "./keychain-backend-selection-probe.js";
-import { TELEGRAM_CREDENTIAL_DIRECTORY_NAME } from "./telegram-credential-vault.js";
+import { LEGACY_TELEGRAM_DIRECTORY_NAME } from "./legacy-telegram-files.js";
 
 export async function runKeychainBindingProbe(): Promise<void> {
   await app.whenReady();
@@ -14,7 +14,7 @@ export async function runKeychainBindingProbe(): Promise<void> {
   const userData = app.getPath("userData");
   const result = await probePackagedKeychainBackendSelection({
     credentialRoot: join(userData, CREDENTIAL_DIRECTORY_NAME),
-    telegramRoot: join(userData, TELEGRAM_CREDENTIAL_DIRECTORY_NAME),
+    telegramRoot: join(userData, LEGACY_TELEGRAM_DIRECTORY_NAME),
     location: {
       platform: process.platform,
       packaged: app.isPackaged,

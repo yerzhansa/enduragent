@@ -38,7 +38,6 @@ export function createDesktopViteConfig(): UserConfig {
         rollupOptions: {
           input: {
             index: resolve(desktopRoot, "src/preload/index.ts"),
-            tray: resolve(desktopRoot, "src/preload/tray.ts"),
           },
           output: { format: "cjs", entryFileNames: "[name].cjs" },
         },

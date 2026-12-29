@@ -34,7 +34,6 @@ const requiredAsarFiles = [
   "out/main/index.js",
   "out/main/daemon-utility.js",
   "out/preload/index.cjs",
-  "out/preload/tray.cjs",
   "out/renderer/index.html",
   "out/renderer/tray.html",
   "package.json",
@@ -745,11 +744,10 @@ function validateTelegramRuntimeClosure(asar) {
 }
 
 function validateSandboxedPreloads(asar) {
-  for (const path of ["out/preload/index.cjs", "out/preload/tray.cjs"]) {
-    const source = asarRuntimeFile(asar, path).bytes.toString("utf8");
-    if (/\b(?:require|import)\s*\(\s*["']\.\.?\//u.test(source)) {
-      fail("sandboxed preload has a relative runtime dependency", `app.asar/${path}`);
-    }
+  const path = "out/preload/index.cjs";
+  const source = asarRuntimeFile(asar, path).bytes.toString("utf8");
+  if (/\b(?:require|import)\s*\(\s*["']\.\.?\//u.test(source)) {
+    fail("sandboxed preload has a relative runtime dependency", `app.asar/${path}`);
   }
 }
 

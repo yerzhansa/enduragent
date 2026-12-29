@@ -508,7 +508,6 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
       check = (async () => {
         const { hasSession } = await engine.hasSession({ chatId });
         if (!hasSession) {
-          host.usage?.recorder.record({ name: "conversation_started" });
           await ctx.reply(welcomeFor(phrasebook));
         }
         greeted.add(ctx.chat.id);
@@ -618,7 +617,6 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
           }),
         ));
         resendCache.forget(chatId);
-        host.usage?.recorder.record({ name: "conversation_started" });
       } catch (err) {
         log.error("command_failed", err, { command: "start", chatId });
         await ctx.reply(phrasebook.say(msg("telegram.session.resetFailed", { command: "/start" })));

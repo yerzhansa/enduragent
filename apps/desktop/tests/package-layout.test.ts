@@ -314,7 +314,6 @@ async function syntheticPackage(): Promise<SyntheticPackage> {
     writeArchive("out/main/index.js"),
     writeArchive("out/main/daemon-utility.js"),
     writeArchive("out/preload/index.cjs"),
-    writeArchive("out/preload/tray.cjs"),
     writeArchive("out/renderer/index.html", "<!doctype html>\n"),
     writeArchive("out/renderer/tray.html", "<!doctype html>\n"),
     writeArchive("package.json", sourceManifestBytes),
@@ -370,18 +369,15 @@ describe("desktop package layout", () => {
     ).resolves.toBeUndefined();
   });
 
-  it.each(["index.cjs", "tray.cjs"])(
-    "rejects a sandboxed %s preload with a relative runtime dependency",
-    async (preload) => {
-      const fixture = await syntheticPackage();
-      await fixture.writeArchive(`out/preload/${preload}`, 'require("./chunks/shared.cjs");\n');
-      await fixture.rebuild();
+  it("rejects a sandboxed preload with a relative runtime dependency", async () => {
+    const fixture = await syntheticPackage();
+    await fixture.writeArchive("out/preload/index.cjs", 'require("./chunks/shared.cjs");\n');
+    await fixture.rebuild();
 
-      await expect(
-        verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-      ).rejects.toThrow("sandboxed preload has a relative runtime dependency");
-    },
-  );
+    await expect(
+      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+    ).rejects.toThrow("sandboxed preload has a relative runtime dependency");
+  });
 
   it.each(telegramRuntimePackages.slice(1))(
     "rejects a missing Telegram runtime dependency entry for $name",

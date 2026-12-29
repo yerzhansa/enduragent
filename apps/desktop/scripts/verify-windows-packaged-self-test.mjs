@@ -75,8 +75,6 @@ export const SECURITY_SMOKE_SHUTDOWN_STAGES = Object.freeze([
   "stdin-accepted",
   "residency-closed",
   "ipc-closed",
-  "telegram-power-closed",
-  "telegram-coordinator-closed",
   "daemon-closed",
   "exit-requested",
 ]);

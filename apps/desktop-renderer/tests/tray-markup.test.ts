@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const root = resolve(import.meta.dirname, "..");
 
 describe("tray popover markup", () => {
-  it("has the exact passive CSP and semantic two-card identity", async () => {
+  it("has the exact passive CSP and semantic one-card identity", async () => {
     const html = await readFile(resolve(root, "tray.html"), "utf8");
     expect(html).toContain(
       "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -13,16 +13,15 @@ describe("tray popover markup", () => {
     expect(html).toContain('aria-label="Enduragent menu bar status"');
     expect(html).toContain('aria-label="Enduragent is running"');
     expect(html).toContain('aria-labelledby="residency-heading"');
-    expect(html.match(/<article\s+class="[^"]*\brail-card\b[^"]*"/gu)).toHaveLength(2);
+    expect(html.match(/<article\s+class="[^"]*\brail-card\b[^"]*"/gu)).toHaveLength(1);
     for (const copy of [
       "Cycling coach",
       "Ready when you are",
       "Residency",
       "Running in the menu bar",
-      "Telegram",
-      "Checking connection",
     ])
       expect(html).toContain(copy);
+    expect(html).not.toMatch(/telegram/iu);
     expect(html).not.toMatch(/<(?:button|a|form|input|canvas|svg)\b/iu);
     expect(html).not.toMatch(/\s(?:style|on\w+)=/iu);
     expect(html).not.toMatch(/<script(?![^>]+src=)/iu);
@@ -38,8 +37,7 @@ describe("tray popover markup", () => {
     expect(html).not.toContain("tray.css");
     expect(html).toContain("dark:");
     expect(html).toContain("motion-reduce:transition-none");
-    expect(script).toContain('from "./tray-status"');
-    expect(script).toContain("window.enduragentTray.onTelegramStatus");
+    expect(script).not.toMatch(/telegram|enduragentTray/iu);
     expect(script).toContain('event.key === "Escape"');
     expect(source).not.toMatch(
       /fetch\s*\(|WebSocket|ipcRenderer|contextBridge|localStorage|sessionStorage|console\.|@enduragent\/(?!i18n)|https?:|[?#]token/iu,

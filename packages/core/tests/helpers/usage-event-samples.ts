@@ -1,7 +1,6 @@
 import {
   BuyCreditsPlacementSchema,
   LlmProviderSchema,
-  TELEGRAM_COMMANDS,
   TurnFailureKindSchema,
   USAGE_EVENT_PAGES,
   USAGE_EVENT_SETTING_VALUES,
@@ -15,7 +14,7 @@ import { z } from "zod";
 
 export const SAMPLE_FEEDBACK_ID = "3f2b8c1e-9a47-4d05-b6e2-7c1f0a9d4e58";
 export const SAMPLE_PALETTE = "sky-blue";
-export const LONGEST_CONTROL = `settings.telegram.${"a".repeat(24)}.${"b".repeat(21)}`;
+export const LONGEST_CONTROL = `settings.privacy.${"a".repeat(24)}.${"b".repeat(22)}`;
 
 function choices(schema: unknown): readonly string[] | undefined {
   const inner = schema instanceof z.ZodOptional ? schema.unwrap() : schema;
@@ -64,7 +63,6 @@ export function sampleEvents(): UsageEvent[] {
       properties: { provider },
     })),
     { name: "intervals_connected" },
-    { name: "conversation_started" },
     { name: "message_sent" },
     {
       name: "coach_reply_finished",
@@ -170,13 +168,6 @@ export function sampleEvents(): UsageEvent[] {
     { name: "calendar_custom_removed" },
     { name: "free_model_offered" },
     { name: "free_model_used" },
-    { name: "telegram_bot_connected" },
-    { name: "telegram_paired" },
-    { name: "telegram_disconnected" },
-    ...TELEGRAM_COMMANDS.map((command): UsageEvent => ({
-      name: "telegram_command_used",
-      properties: { command },
-    })),
     { name: "free_credits_low" },
     { name: "free_credits_exhausted" },
     { name: "free_grants_paused_shown" },
@@ -246,9 +237,6 @@ export function sampleEvents(): UsageEvent[] {
     { name: "usage_sharing_turned_on" },
     ...everyChoice("credential_removed"),
     ...everyChoice("history_deleted"),
-    ...everyChoice("telegram_switched"),
-    { name: "telegram_pairing_started" },
-    ...everyChoice("telegram_user_changed"),
     { name: "free_coach_signed_out" },
     ...everyChoice("account_delete_started"),
     ...everyChoice("external_link_opened"),

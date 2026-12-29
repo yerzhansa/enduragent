@@ -12,10 +12,8 @@ import { SettingsSetupPanel } from "../src/ui/onboarding/SettingsSetupPanel";
 import {
   control,
   mountWizard,
-  readyTelegramSettings,
   resetOnboardingStore,
   rowState,
-  setTelegramSettings,
   testBridge,
 } from "./onboarding-harness";
 
@@ -138,22 +136,13 @@ describe("authoritative setup readiness", () => {
     wizard.controller.dispose();
   });
 
-  it("keeps Chat readiness and the Coach view unchanged while Telegram is deleted", async () => {
-    const configuredTelegram = {
-      channel: { desiredState: "disabled" as const, state: "disabled" as const },
-      bot: { state: "ready" as const, username: "synthetic_coach_bot" },
-      pairing: { state: "unpaired" as const },
-      credentialConfigured: true,
-      gapWarning: { state: "clear" as const },
-    };
-    const unconfiguredTelegram = {
-      channel: { desiredState: "disabled" as const, state: "disabled" as const },
-      bot: { state: "unconfigured" as const },
-      pairing: { state: "unpaired" as const },
-      credentialConfigured: false,
-      gapWarning: { state: "clear" as const },
-    };
-    setTelegramSettings(readyTelegramSettings(configuredTelegram));
+  it("keeps Chat readiness and the Coach view unchanged while another setting saves", async () => {
+    const setSavingOwners = (savingOwners: readonly string[]): void =>
+      act(() =>
+        useEnduragentStore.setState({
+          settings: { ...useEnduragentStore.getState().settings, savingOwners },
+        }),
+      );
     const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
     bridge.getSetupStatus = vi.fn(async () => ({
       schemaVersion: 1 as const,
@@ -162,16 +151,7 @@ describe("authoritative setup readiness", () => {
     const wizard = mountWizard({ bridge, placement: "coach" });
     await wizard.open();
 
-    act(() => {
-      const telegram = readyTelegramSettings(configuredTelegram);
-      useEnduragentStore.setState({
-        settings: {
-          ...useEnduragentStore.getState().settings,
-          telegram: { ...telegram, status: "working", operation: "remove" },
-          savingOwners: ["telegram"],
-        },
-      });
-    });
+    setSavingOwners(["session"]);
     expect(useEnduragentStore.getState().onboarding.readiness).toEqual({
       provider: true,
       trainingData: true,
@@ -180,15 +160,7 @@ describe("authoritative setup readiness", () => {
     expect(coachSetup(useEnduragentStore.getState()).setupCard).toBeNull();
     expect(coachSetupCard()).toBeNull();
 
-    act(() => {
-      useEnduragentStore.setState({
-        settings: {
-          ...useEnduragentStore.getState().settings,
-          telegram: readyTelegramSettings(unconfiguredTelegram),
-          savingOwners: [],
-        },
-      });
-    });
+    setSavingOwners([]);
     await act(async () => wizard.controller.refresh());
     expect(useEnduragentStore.getState().onboarding.readiness).toEqual({
       provider: true,
@@ -197,11 +169,7 @@ describe("authoritative setup readiness", () => {
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
     expect(coachSetupCard()).toBeNull();
 
-    act(() => {
-      useEnduragentStore.setState({
-        settings: { ...useEnduragentStore.getState().settings, savingOwners: ["telegram"] },
-      });
-    });
+    setSavingOwners(["session"]);
     wizard.rendered.rerender(<SettingsSetupPanel />);
     expect(document.querySelector('[data-setup-host="settings"]')).not.toBeNull();
     expect(document.querySelector('[data-setup-row="telegram"]')).toBeNull();
