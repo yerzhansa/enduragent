@@ -33,12 +33,11 @@ export function assertStandaloneX64Module(bytes: Buffer): void {
   ) {
     throw new Error("Windows Store module is not an x64 library");
   }
-  // CI machines have the Visual C++ runtime, but an athlete's PC may not.
   const dependency = /(?:vcruntime|msvcp|ucrtbase|node)[\w-]*\.(?:dll|exe)/iu.exec(
     bytes.toString("latin1"),
   );
   if (dependency !== null) {
-    throw new Error(`Windows Store module depends on ${dependency[0]}`);
+    throw new Error(`Windows Store module depends on ${dependency[0]}, which Windows may not have`);
   }
 }
 

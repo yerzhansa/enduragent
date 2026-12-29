@@ -21,8 +21,6 @@ export function resolveWindowsStoreBindingPath(
     : join(location.applicationPath, WINDOWS_STORE_BINDING_DEVELOPMENT_DIRECTORY);
   return isAbsolute(root) ? join(root, WINDOWS_STORE_BINDING_FILE_NAME) : undefined;
 }
-
-// In the order of Windows' StorePackageUpdateState.
 export const WINDOWS_STORE_UPDATE_STATES = [
   "pending",
   "downloading",
@@ -39,14 +37,12 @@ export type WindowsStoreUpdateState = (typeof WINDOWS_STORE_UPDATE_STATES)[numbe
 
 export interface WindowsStorePackage {
   readonly packageFamilyName: string;
-  /** The version of the package that has an update. On a real PC this was the installed version. */
   readonly packageVersion: string;
   readonly mandatory: boolean;
 }
 
 export interface WindowsStoreUpdates {
   readonly packages: readonly WindowsStorePackage[];
-  /** Windows' own list, which the download and install calls take back. */
   readonly handle: unknown;
 }
 
@@ -58,8 +54,6 @@ export interface WindowsStoreProgress {
   readonly totalProgress: number;
   readonly state: WindowsStoreUpdateState;
 }
-
-/** "canceled" means that the app canceled the call. A "no" from the athlete is an update state. */
 export type WindowsStoreAnswer<Value> =
   | { readonly status: "completed"; readonly value: Value }
   | { readonly status: "canceled" }
@@ -71,9 +65,7 @@ export interface WindowsStoreFailure {
 }
 
 export interface WindowsStoreCall<Value> {
-  /** Never rejects. */
   readonly answer: Promise<WindowsStoreAnswer<Value>>;
-  /** Asks Windows to stop. The answer still comes from Windows. */
   cancel(): void;
 }
 
@@ -90,7 +82,6 @@ export interface WindowsStore {
   readonly requestDownload: WindowsStoreUpdateCall;
   readonly trySilentDownloadAndInstall: WindowsStoreUpdateCall;
   readonly requestDownloadAndInstall: WindowsStoreUpdateCall;
-  /** Windows reopens the app with these arguments after an update, but not after a crash. */
   registerRestart(commandLine: string): WindowsStoreAnswer<undefined>;
   unregisterRestart(): WindowsStoreAnswer<undefined>;
 }
@@ -259,8 +250,6 @@ function createWindowsStore(native: NativeBinding): WindowsStore {
     unregisterRestart: () => restartAnswer(native.unregisterRestart()),
   };
 }
-
-/** Never throws, so a missing or broken module cannot stop the app. */
 export function loadWindowsStoreBinding(
   location: WindowsStoreBindingLocation,
   load: (path: string) => unknown = createRequire(import.meta.url),

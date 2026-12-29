@@ -320,7 +320,7 @@
     "apps/desktop-renderer/src/onboarding/controller.ts": 1017,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
     "apps/desktop/src/main/credential-vault.ts": 1036,
-    "apps/desktop/src/main/index.ts": 1568,
+    "apps/desktop/src/main/index.ts": 1566,
     "apps/desktop/src/main/telegram-control.ts": 2166,
     "apps/desktop/src/main/telegram-credential-vault.ts": 1071,
     "apps/desktop/src/preload/index.ts": 1410,
@@ -460,7 +460,6 @@
     "apps/desktop/tests/tray-popover.test.ts": 4
   },
   "typescript/no-non-null-assertion": {
-    "apps/desktop/scripts/build-self-test-resources.ts": 2,
     "apps/desktop/scripts/self-test-deviations.ts": 1,
     "apps/desktop/src/main/credential-envelope-root-binding.ts": 2,
     "apps/desktop/src/main/daemon-lifecycle.ts": 1,

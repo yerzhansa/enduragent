@@ -8,7 +8,6 @@ import {
   type WindowsStoreLoad,
 } from "./windows-store-binding.js";
 
-export const WINDOWS_STORE_BINDING_PROBE_ARGUMENT = "--desktop-windows-store-binding-probe";
 const PROBE_PREFIX = "ENDURAGENT_WINDOWS_STORE_BINDING_PROBE";
 const ANSWER_TIMEOUT_MS = 30_000;
 
@@ -46,7 +45,6 @@ function describe<Value>(
   return { status: "canceled" };
 }
 
-/** Asks the module only questions. It never downloads or installs. */
 export async function probeWindowsStoreBinding(input: {
   readonly loaded: WindowsStoreLoad;
   readonly packageIdentity: boolean;
