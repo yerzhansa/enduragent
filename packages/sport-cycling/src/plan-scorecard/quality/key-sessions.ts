@@ -11,11 +11,19 @@ interface Dose {
   readonly hardMinutes: number;
   readonly intervalMinutes: number;
   readonly targetPercent: number;
+  readonly hasOneSteadyTarget: boolean;
   readonly restMinutes: number;
   readonly startsAfterMinutes: number;
 }
 
 export interface KeySession extends PlacedSession, Dose {}
+
+function haveOneSteadyTarget(steps: readonly PlanStep[], thresholds: Thresholds): boolean {
+  const targets = steps.map(({ target }) => ({ ...spanOf(target, thresholds), kind: target.kind }));
+  return targets.every(
+    ({ kind, from, to }) => kind !== "all-out" && from === to && from === targets[0].from,
+  );
+}
 
 function hardPartOf(step: PlanStep, thresholds: Thresholds) {
   const easyUpTo = thresholds.intensity.enduranceUpTo.value;
@@ -37,6 +45,10 @@ function doseOf(steps: readonly PlanStep[], type: WorkTargetType, thresholds: Th
     hardMinutes,
     intervalMinutes: hardMinutes / intervals,
     targetPercent: sum(parts.map(({ hard }) => hard.minutes * hard.percent)) / hardMinutes,
+    hasOneSteadyTarget: haveOneSteadyTarget(
+      parts.flatMap(({ step, hard }) => (hard.minutes > 0 ? [step] : [])),
+      thresholds,
+    ),
     restMinutes: intervals > 1 ? rest / (intervals - 1) : 0,
     startsAfterMinutes: sum(steps.slice(0, isHard.indexOf(true)).map(({ minutes }) => minutes)),
   };
@@ -47,6 +59,7 @@ function keySessionOf(
   session: PlanSession,
   thresholds: Thresholds,
 ): KeySession | null {
+  if (session.role === "fitness-test") return null;
   const type = hardSessionTypeOf(session, thresholds);
   if (type === null || !isWorkType(type) || session.steps === null) return null;
   return { week, session, ...doseOf(session.steps, type, thresholds) };
@@ -75,20 +88,26 @@ export function keySessionsIn(
 const targetMoves = (from: number, to: number, { quality }: Thresholds) =>
   exceeds(to - from, quality.targetMovesAbove.value);
 
-export function isSameDose(before: Dose, after: Dose, thresholds: Thresholds): boolean {
+const hasTheSameAmounts = (before: Dose, after: Dose, thresholds: Thresholds): boolean =>
+  stepBetween(before.hardMinutes, after.hardMinutes, thresholds) === "same" &&
+  stepBetween(before.intervalMinutes, after.intervalMinutes, thresholds) === "same" &&
+  !targetMoves(before.targetPercent, after.targetPercent, thresholds) &&
+  !targetMoves(after.targetPercent, before.targetPercent, thresholds);
+
+export const isSameDose = (before: Dose, after: Dose, thresholds: Thresholds): boolean =>
+  before.type === after.type && hasTheSameAmounts(before, after, thresholds);
+
+export function isSameSession(before: Dose, after: Dose, thresholds: Thresholds): boolean {
+  const areBothSteady = before.hasOneSteadyTarget && after.hasOneSteadyTarget;
   return (
-    before.type === after.type &&
-    stepBetween(before.hardMinutes, after.hardMinutes, thresholds) === "same" &&
-    stepBetween(before.intervalMinutes, after.intervalMinutes, thresholds) === "same" &&
-    !targetMoves(before.targetPercent, after.targetPercent, thresholds) &&
-    !targetMoves(after.targetPercent, before.targetPercent, thresholds)
+    (before.type === after.type || areBothSteady) && hasTheSameAmounts(before, after, thresholds)
   );
 }
 
 export function isDoneBefore(earlier: Dose, later: Dose, thresholds: Thresholds): boolean {
   const { laterInTheRideFrom } = thresholds.quality;
   return (
-    isSameDose(earlier, later, thresholds) &&
+    isSameSession(earlier, later, thresholds) &&
     stepBetween(earlier.restMinutes, later.restMinutes, thresholds) !== "down" &&
     !reaches(later.startsAfterMinutes - earlier.startsAfterMinutes, laterInTheRideFrom.value)
   );

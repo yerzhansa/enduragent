@@ -6,7 +6,7 @@ import type { PlanSession, PlanWeek } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { exceeds, nearestIn, stepBetween, sum, weekList, type Range } from "./amounts.js";
-import { isDoneBefore, isSameDose, plannedSessionsIn, type KeySession } from "./key-sessions.js";
+import { isDoneBefore, isSameSession, plannedSessionsIn, type KeySession } from "./key-sessions.js";
 import type { Answer } from "./load-range.js";
 import { isUnclear, planFactsOf, STEPS_OF_HARD_RIDES, type WeekFacts } from "./plan-facts.js";
 import { withMeasures } from "./with-measures.js";
@@ -86,7 +86,7 @@ function isCopy(before: WeekContent, after: WeekContent, thresholds: Thresholds)
   const sameHard = (earlier: HardRide, later: HardRide) => {
     if (earlier.isUnclear || later.isUnclear) return true;
     if (earlier.keySession !== null && later.keySession !== null)
-      return isSameDose(earlier.keySession, later.keySession, thresholds);
+      return isSameSession(earlier.keySession, later.keySession, thresholds);
     return earlier.keySession === later.keySession && same(earlier.minutes, later.minutes);
   };
   if (before.unknownRides.length > 0 || after.unknownRides.length > 0) {
@@ -136,7 +136,7 @@ export const weeksNotCopied: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "No loading week copies an earlier loading week. Inside a block a copy has the same key sessions, the same easy minutes and the same longest easy ride, on any day. In a later block a week is a repeat when one earlier week had all of its key sessions, whatever the easy riding does. A session is new there when its dose or power moves, its rests are shorter or it comes later in the ride. Growth below 5 percent, a cut of up to 10 percent, and up to 3 easy minutes count as the same. Weeks without a planned key session are compared only inside their block, and a fitness test is no key session.",
+    "No loading week copies an earlier loading week. Inside a block a copy has the same key sessions, the same easy minutes and the same longest easy ride, on any day. In a later block a week is a repeat when one earlier week had all of its key sessions, whatever the easy riding does. A session is new there when its dose or power moves, its rests are shorter or it comes later in the ride. Growth below 5 percent, a cut of up to 10 percent, and up to 3 easy minutes count as the same. So do steady intervals whose power moves by at most 2 points of FTP, also when that turns sweet spot into threshold. Weeks without a planned key session are compared only inside their block, and a fitness test is no key session.",
   run: (plan, athlete, thresholds) => {
     const weeks = planFactsOf(plan, athlete, thresholds)
       .loading.map((facts) => contentOf(facts, athlete, thresholds))

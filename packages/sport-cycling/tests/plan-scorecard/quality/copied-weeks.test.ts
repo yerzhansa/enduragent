@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { ftpTest } from "../faults/proving-plan.js";
 import {
   at,
   easyRide,
   effort,
+  keyRide,
   SATURDAY,
+  sets,
   THURSDAY,
   TUESDAY,
   type WrittenRide,
@@ -111,6 +114,104 @@ describe("weeks of later blocks without a planned key session", () => {
     const club = { ...intervals(3, 12, 91, SATURDAY), role: "group-ride" } as const;
     const rules = [groupRideRule(SATURDAY, 120, "hard")];
     expect(again([easyRide(TUESDAY, 60), club, long(100)], rules)).toBe("not-applicable");
+  });
+});
+
+describe("steady intervals whose power crosses the line between two types", () => {
+  const weekAt = (key: WrittenRide): readonly WrittenRide[] => [key, easy(60), long(100)];
+  const inTheNextBlock = (first: WrittenRide, again: WrittenRide) => {
+    const plan = riders([weekAt(first), REST, weekAt(again)]);
+    return ["weeks-not-copied", "later-blocks-bring-new-work"].map((id) => resultOf(id, plan));
+  };
+  const inTheSameBlock = (first: WrittenRide, again: WrittenRide) =>
+    resultOf("weeks-not-copied", riders([weekAt(first), weekAt(again)]));
+  const inThreeSets = (...efforts: Parameters<typeof effort>[]): WrittenRide =>
+    keyRide(
+      TUESDAY,
+      "3 sets",
+      sets(
+        3,
+        efforts.map(([minutes, target]) => effort(minutes, target)),
+        4,
+      ),
+      { warmUp: 15, coolDown: 10 },
+    );
+  const REPEATED = ["fail 3", "fail 3"];
+  const NEW = ["pass", "pass"];
+
+  it.each([
+    [94, 95],
+    [95, 94],
+    [87, 88],
+    [105, 106],
+    [94, 96],
+  ])("are the same session at %i and at %i percent", (first, again) => {
+    const [before, after] = [intervals(3, 12, first), intervals(3, 12, again)];
+    expect(inTheNextBlock(before, after)).toEqual(REPEATED);
+    expect(inTheSameBlock(before, after)).toBe("fail 2");
+  });
+
+  it.each([
+    [94, 97],
+    [91, 95],
+    [104, 107],
+  ])("are a new session at %i and then at %i percent", (first, again) => {
+    const [before, after] = [intervals(3, 12, first), intervals(3, 12, again)];
+    expect(inTheNextBlock(before, after)).toEqual(NEW);
+    expect(inTheSameBlock(before, after)).toBe("pass");
+  });
+
+  it("are another session than over-unders with the same mean power", () => {
+    const overUnders = inThreeSets(
+      ...Array.from(
+        { length: 3 },
+        () =>
+          [
+            [2, at(95)],
+            [2, at(105)],
+          ] as const,
+      ).flat(),
+    );
+    expect(inTheNextBlock(intervals(3, 12, 100), overUnders)).toEqual(NEW);
+    expect(inTheNextBlock(overUnders, intervals(3, 12, 100))).toEqual(NEW);
+  });
+
+  it("are another session than intervals at two powers with the same mean", () => {
+    const twoPowers = inThreeSets([7, at(92)], [5, at(98)]);
+    expect(inTheNextBlock(twoPowers, intervals(3, 12, 95))).toEqual(NEW);
+  });
+
+  it("are another session than sprints of the same length", () => {
+    const { value } = PROVISIONAL_THRESHOLDS.intensity.allOutPercent;
+    const sprints = inThreeSets([5, { kind: "all-out" }]);
+    expect(inTheNextBlock(intervals(3, 5, value), sprints)).toEqual(NEW);
+  });
+});
+
+describe("a fitness test at a steady power", () => {
+  const fiveMinutes = keyRide(
+    THURSDAY,
+    "5-minute test",
+    [effort(5, at(112)), effort(10, at(50)), effort(5, at(112))],
+    { warmUp: 20, coolDown: 15 },
+    "fitness-test",
+  );
+  const week = (...key: readonly WrittenRide[]) => [...key, easy(60), long(100)];
+
+  it("is no key session, so a later block may repeat it", () => {
+    const repeated = riders([week(fiveMinutes), REST, week(fiveMinutes)]);
+    expect(resultOf("weeks-not-copied", repeated)).toBe("not-applicable");
+    expect(resultOf("later-blocks-bring-new-work", repeated)).toBe("not-applicable");
+  });
+
+  it("does not hide key sessions that come back", () => {
+    const repeated = riders([
+      week(intervals(3, 12, 91)),
+      REST,
+      week(intervals(3, 12, 91), fiveMinutes),
+    ]);
+    expect(resultOf("weeks-not-copied", repeated)).toBe("fail 3");
+    expect(resultOf("later-blocks-bring-new-work", repeated)).toBe("fail 3");
   });
 });
 
