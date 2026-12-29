@@ -16,7 +16,7 @@ export interface WrittenPlan {
   readonly athlete: AthleteCard;
 }
 
-interface WrittenRide {
+export interface WrittenRide {
   readonly weekday: Weekday;
   readonly name: string;
   readonly role: SessionRole;
@@ -90,7 +90,7 @@ export function eventRide(weekday: Weekday, name: string, minutes: number): Writ
   return { weekday, name, role: "event", minutes, steps: null };
 }
 
-function sessionOf(ride: WrittenRide, week: number, start: string): PlanSession {
+export function sessionOf(ride: WrittenRide, week: number, start: string): PlanSession {
   return {
     id: `week-${week}-day-${ride.weekday}`,
     name: ride.name,

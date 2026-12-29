@@ -1,7 +1,7 @@
 import type { DisputedCheck } from "../../../src/plan-scorecard/result.js";
 
 export interface KnownBreak extends DisputedCheck {
-  readonly weeks: readonly number[];
+  readonly weeks: readonly (number | null)[];
 }
 
 export const KNOWN_BREAKS: readonly KnownBreak[] = [

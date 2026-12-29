@@ -8,10 +8,9 @@ import type { PlanSession, PlanStep, ScorecardPlan } from "../../src/plan-scorec
 import { weeksWithoutPlacement, type PlacementRules } from "../../src/plan-scorecard/placement.js";
 import { PROVISIONAL_THRESHOLDS } from "../../src/plan-scorecard/thresholds/index.js";
 import { outcomeOf, textsOf, weeksIn } from "./check-outcome.js";
+import { HANG_LIMIT_MS } from "./hang-limit.js";
 import { hardRide, SOUND_ATHLETE, withoutDates } from "./plans/sound-plan.js";
 import { at, easyRide, SUNDAY, TUESDAY, writtenPlan } from "./plans/written-plan.js";
-
-const TIME_LIMIT_MS = 30_000;
 
 const FLEXIBLE = { rideDays: { kind: "flexible" } } as const satisfies Partial<AthleteCard>;
 const MONDAY = 1;
@@ -60,6 +59,48 @@ describe("a flexible week that no choice of days can save", () => {
     expect(textsOf(outcomeOf("days-without-hard", plan, { ...FLEXIBLE, rules }))).toEqual([
       'Week 1: the week holds more hard rides than open days that allow hard riding; measured 2 sessions, expected at most 1 session (the athlete\'s answer "no hard riding on Monday").',
     ]);
+  });
+
+  it("says how many of three hard rides there is room for", () => {
+    const plan = undatedPlan({ rides: [hardRide(TUESDAY), hardRide(THURSDAY), hardRide(SUNDAY)] });
+    const rules: AthleteRule[] = [
+      ...openOnly(MONDAY, TUESDAY, THURSDAY),
+      { kind: "weekday-without-hard", weekday: MONDAY },
+      { kind: "weekday-without-hard", weekday: TUESDAY },
+    ];
+    expect(textsOf(outcomeOf("days-without-hard", plan, { ...FLEXIBLE, rules }))).toEqual([
+      expect.stringContaining("measured 3 sessions, expected at most 1 session"),
+    ]);
+  });
+
+  it("needs no space next to a dated easy ride", () => {
+    const dated = writtenPlan("Monday", [{ rides: [easyRide(MONDAY, 60)] }]);
+    const undated = undatedPlan({ rides: [hardRide(TUESDAY)] });
+    const sessions = [...dated.weeks[0].sessions, ...undated.weeks[0].sessions];
+    const plan: ScorecardPlan = { ...dated, weeks: [{ ...dated.weeks[0], sessions }] };
+    const athlete = { ...FLEXIBLE, rules: openOnly(MONDAY, TUESDAY) };
+    expect(
+      weeksWithoutPlacement(plan, { ...SOUND_ATHLETE, ...athlete }, PROVISIONAL_THRESHOLDS, {
+        dayMinutes: true,
+        daysWithoutHard: true,
+        hardDaySpacing: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it("carries the last hard day through every week, not only into the next one", () => {
+    const plan = undatedPlan(...[1, 2, 3].map(() => ({ rides: [hardRide(TUESDAY)] })));
+    const offUntil = (from: string, to: string): AthleteRule => ({
+      kind: "dates-blocked",
+      from,
+      to,
+    });
+    const rules: AthleteRule[] = [
+      offUntil("1999-01-04", "1999-01-09"),
+      offUntil("1999-01-12", "1999-01-16"),
+      offUntil("1999-01-19", "1999-01-24"),
+    ];
+    expect(weeksIn(outcomeOf("hard-day-spacing", plan, { ...FLEXIBLE, rules }))).toEqual([3]);
   });
 
   it("fails the spacing next to a dated hard ride, also over the edge of the week", () => {
@@ -304,7 +345,7 @@ describe("the search for days", () => {
       );
       expect(impossible).toBeGreaterThan(200);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 
   it(
@@ -334,6 +375,6 @@ describe("the search for days", () => {
       expect(seen.size).toBe(9);
       expect(Math.min(...seen.values())).toBeGreaterThanOrEqual(20);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 });

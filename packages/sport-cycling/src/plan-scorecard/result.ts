@@ -15,7 +15,15 @@ export type EvidenceSource =
   | { readonly kind: "researcher-draft"; readonly reason: string }
   | { readonly kind: "athlete-answer"; readonly answer: string };
 
-export type MeasureUnit = "minutes" | "days" | "weeks" | "sessions" | "percent" | "load" | "ratio";
+export type MeasureUnit =
+  | "minutes"
+  | "days"
+  | "weeks"
+  | "sessions"
+  | "types"
+  | "percent"
+  | "load"
+  | "ratio";
 
 export interface ExpectedRange {
   readonly atLeast?: number;

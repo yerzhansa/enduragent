@@ -22,6 +22,13 @@ export function dateAfter(date: string, days: number): string {
   return civilDate(dayNumber(date) + days);
 }
 
+export function holdsDate(
+  days: { readonly start: string; readonly end: string },
+  date: string | null,
+): boolean {
+  return date !== null && days.start <= date && date <= days.end;
+}
+
 export function weekdayOf(date: string): Weekday {
   return WEEKDAYS[new Date(dayNumber(date) * DAY_MS).getUTCDay()];
 }
