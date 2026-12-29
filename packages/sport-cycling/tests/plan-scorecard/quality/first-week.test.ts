@@ -452,16 +452,20 @@ describe("a rider without rides in recent weeks", () => {
 });
 
 describe("a first week in the 14 days before the event", () => {
-  const firstWeek = (minutes: number, date: string, athlete: Partial<AthleteCard> = {}) =>
-    resultOf(
-      "first-week-fits",
-      riders([[easy(minutes / 3), long((minutes * 2) / 3)], [easy(60)], [easy(30)]], {
-        goal: { kind: "event", date },
-        recentWeeklyMinutes: 300,
-        recentWeeklyLoad: loadOfEasyMinutes(300),
-        ...athlete,
-      }),
-    );
+  const written = (minutes: number, date: string, athlete: Partial<AthleteCard> = {}) =>
+    riders([[easy(minutes / 3), long((minutes * 2) / 3)], [easy(60)], [easy(30)]], {
+      goal: { kind: "event", date },
+      recentWeeklyMinutes: 300,
+      recentWeeklyLoad: loadOfEasyMinutes(300),
+      ...athlete,
+    });
+  const firstWeek = (...given: Parameters<typeof written>) =>
+    resultOf("first-week-fits", written(...given));
+  const rangesOf = (...given: Parameters<typeof written>) => {
+    const outcome = runCheck("first-week-fits", written(...given));
+    return outcome.result === "fail" ? outcome.violations.map(({ expected }) => expected) : [];
+  };
+  const [SMALLEST, USUAL] = [55.3, 85].map((atLeast) => ({ atLeast, atMost: 110 }));
   const [THIRTEEN_DAYS, FOURTEEN_DAYS] = ["1999-01-23", "1999-01-24"];
 
   it("may be the first taper step of an ultra, but not of a shorter event", () => {
@@ -478,8 +482,10 @@ describe("a first week in the 14 days before the event", () => {
     expect(firstWeek(180, FOURTEEN_DAYS)).toBe("fail 1");
   });
 
-  it("does not ask for the type to say that the week is too heavy", () => {
+  it("does not ask for the type to say that the week is too heavy, and shows the widest range", () => {
     expect(firstWeek(345, THIRTEEN_DAYS)).toBe("fail 1");
+    expect(rangesOf(345, THIRTEEN_DAYS)).toEqual([SMALLEST, SMALLEST]);
+    expect(rangesOf(345, THIRTEEN_DAYS, { eventType: "century" })).toEqual([USUAL, USUAL]);
   });
 
   it("asks for the type before the steps", () => {

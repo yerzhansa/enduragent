@@ -267,6 +267,11 @@ const pairOf = (name: string, left: ScorecardPlan, right: ScorecardPlan): Compar
 
 const LONGER = rideChanged(SOUND_PLAN, 1, SUNDAY, { minutes: 150 });
 const HARD = writtenPlan("Hard", [{ rides: [hardRide(TUESDAY)] }]);
+const neighbours = pairOf(
+  "Neighbour",
+  SOUND_PLAN,
+  rideChanged(SOUND_PLAN, 1, SUNDAY, { steps: [{ minutes: 120, target: at(67) }] }),
+);
 const twins = pairOf("Twin", SOUND_PLAN, SOUND_PLAN);
 const strangers = pairOf("Stranger", SOUND_PLAN, HARD);
 
@@ -285,6 +290,45 @@ describe("the variety rule", () => {
     expect(texts[0]).toMatch(
       /^Neighbour one and Neighbour two, who differ in weekly hours, goal: the plans of different athletes are too much alike in load-shape; measured .+, expected at least .+ \(a researcher's draft: .+\)\.$/u,
     );
+  });
+
+  it("names the closest far pair wherever it stands", () => {
+    const pairs = [strangers, neighbours, pairOf("Far", SOUND_PLAN, HARD)];
+    const namedIn = (far: readonly ComparedAthletes[]) => {
+      const outcome = judge(populationOf(far, [strangers]));
+      return outcome.result === "fail" ? outcome.violations.map(({ athletes }) => athletes[0]) : [];
+    };
+    for (const far of [pairs, [...pairs].reverse(), [neighbours, strangers]])
+      expect(new Set(namedIn(far))).toEqual(new Set(["Neighbour one"]));
+  });
+
+  it("judges each far pair on its own next to all near pairs", () => {
+    const population = populationOf([strangers, twins, neighbours], [neighbours]);
+    expect(plansFollowTheAthlete.runOnEachFarPair(population, PROVISIONAL_THRESHOLDS)).toEqual(
+      population.veryDifferent.map((pair) => judge(populationOf([pair], [neighbours]))),
+    );
+    expect(judge(populationOf([twins], [neighbours])).result).toBe("fail");
+    expect(judge(populationOf([strangers], [neighbours])).result).not.toBe("fail");
+  });
+
+  it("accepts a ratio, and a difference, of exactly the limit", () => {
+    const population = populationOf([strangers], [strangers]);
+    const failingAt = (farOverNear: number, leastTrainingChange: number) => {
+      const { relations } = PROVISIONAL_THRESHOLDS;
+      const changed = {
+        ...relations,
+        farOverNear: { ...relations.farOverNear, value: farOverNear },
+        leastTrainingChange: { ...relations.leastTrainingChange, value: leastTrainingChange },
+      };
+      return failingParts(
+        plansFollowTheAthlete.run(population, { ...PROVISIONAL_THRESHOLDS, relations: changed }),
+      );
+    };
+    const apart = measuresOf(judge(population))["load-shape: very different"];
+    expect(failingAt(1, 0)).toEqual([]);
+    expect(failingAt(1.001, 0)).toEqual(TRAINING_PARTS);
+    expect(failingAt(1, apart)).not.toContain("load-shape");
+    expect(failingAt(1, apart * 1.001)).toContain("load-shape");
   });
 
   it("is not measurable when near twins get the same plan and others do not", () => {
@@ -333,9 +377,24 @@ describe("the variety rule", () => {
 
   it("leaves the calendar out when the rides have no day", () => {
     const flexible = pairOf("Flexible", withoutDates(SOUND_PLAN), withoutDates(HARD));
-    const names = Object.keys(measuresOf(judge(populationOf([flexible], [flexible]))));
-    expect(names.some((name) => name.startsWith("structure"))).toBe(true);
-    expect(names.some((name) => name.startsWith("calendar"))).toBe(false);
+    const trainingOnly = TRAINING_PARTS.flatMap((part) =>
+      ["very different", "almost the same", "ratio"].map((name) => `${part}: ${name}`),
+    );
+    for (const [far, near] of [
+      [flexible, flexible],
+      [flexible, strangers],
+      [strangers, flexible],
+    ]) {
+      const names = Object.keys(measuresOf(judge(populationOf([far], [near]))));
+      expect(names.filter((name) => !trainingOnly.includes(name))).toEqual([]);
+      expect(names).toContain("structure: very different");
+    }
+  });
+
+  it("gives no ratio next to near twins with the same plan", () => {
+    const names = Object.keys(measuresOf(judge(populationOf([twins], [twins]))));
+    expect(names).toContain("load-shape: almost the same");
+    expect(names.filter((name) => name.endsWith("ratio"))).toEqual([]);
   });
 
   it("is not measurable without both kinds of pairs", () => {

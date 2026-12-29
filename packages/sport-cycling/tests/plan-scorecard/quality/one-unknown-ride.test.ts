@@ -4,6 +4,7 @@ import { inSessions, inWeeks, isTest, planned, withRide } from "../faults/fault.
 import { ftpTest } from "../faults/proving-plan.js";
 import {
   easyRide,
+  eventRide,
   SATURDAY,
   SUNDAY,
   THURSDAY,
@@ -155,6 +156,19 @@ describe("a ride without a day in one of the two weeks that hold the last 7 days
     expect(resultOf("taper-keeps-rides", onSaturday)).toBe("pass");
     expect(resultOf("taper-keeps-rides", withoutADay(onSaturday, [11], isRide))).toBe(NO_DAY);
     expect(resultOf("taper-keeps-rides", withoutADay(onSaturday, [12], isRide))).toBe(NO_DAY);
+  });
+});
+
+describe("a ride without a day in the first of three weeks before an event on a Wednesday", () => {
+  it("may be inside or outside the 7 days before the last 7", () => {
+    const usual = [easyRide(TUESDAY, 60), easyRide(THURSDAY, 60), long(100)];
+    const event = eventRide(WEDNESDAY, "Synthetic Century", 330);
+    const written = riders([usual, [easyRide(TUESDAY, 40), easy(40)], [event]], {
+      goal: { kind: "event", date: "1999-01-20" },
+      eventType: "century",
+    });
+    expect(resultOf("taper-length", written)).toBe("pass");
+    expect(resultOf("taper-length", withoutADay(written, [1]))).toBe(NO_DAY);
   });
 });
 

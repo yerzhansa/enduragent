@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
 import {
   loadsInTheRoom,
   percentThatFits,
@@ -14,6 +15,7 @@ import {
   eventRide,
   keyRide,
   SATURDAY,
+  sets,
   SUNDAY,
   THURSDAY,
   TUESDAY,
@@ -79,6 +81,82 @@ describe("the days up to an event on a Wednesday", () => {
   it("are not measured against a heavier week that ends inside them", () => {
     expect(cutTo(200)).toBe("fail 5");
     expect(cutTo(150)).toBe("pass");
+  });
+});
+
+describe("the weeks up to an event in a short plan", () => {
+  it("do not reach back to before the first day of the plan", () => {
+    const heavy = [100, 100, 100].map((minutes, index) =>
+      easyRide(([TUESDAY, WEDNESDAY, SATURDAY] as const)[index], minutes),
+    );
+    const raceWeek = [eventRide(WEDNESDAY, "Synthetic Century", 330)];
+    const written = riders(
+      [heavy, [easyRide(TUESDAY, 60), easy(60)], raceWeek],
+      century("1999-01-20"),
+    );
+    expect(resultOf("taper-length", written)).toBe("pass");
+  });
+
+  it("do reach back to its first day", () => {
+    const written = riders(
+      [
+        [easy(100), long(150)],
+        [easy(100), eventRide(SUNDAY, "Synthetic Ultra", 600)],
+      ],
+      {
+        goal: { kind: "event", date: "1999-01-17" },
+        eventType: "ultra",
+      },
+    );
+    expect(resultOf("taper-cut", written)).toBe("fail 1");
+  });
+});
+
+describe("a last hard ride whose power rises", () => {
+  const rising = (from: number, to: number): WrittenRide =>
+    keyRide(TUESDAY, "Rising", sets(3, [effort(12, { kind: "ramp", from, to })], 4), {
+      warmUp: 15,
+      coolDown: 10,
+    });
+  const raceWeek = (ride: WrittenRide) =>
+    resultOf(
+      "taper-keeps-intensity",
+      riders(
+        [
+          [intervals(3, 12, 91), long(150)],
+          [intervals(3, 13, 91), long(150)],
+          [ride, eventRide(SUNDAY, "Synthetic Century", 330)],
+        ],
+        century("1999-01-24"),
+      ),
+    );
+
+  it("counts with the middle of the ramp, not with its start or its end", () => {
+    expect(raceWeek(rising(82, 100))).toBe("pass");
+    expect(raceWeek(rising(80, 92))).toBe("fail 3");
+  });
+});
+
+describe("a plan without rides of its own", () => {
+  it("passes and fails nothing", () => {
+    const event = eventRide(SUNDAY, "Synthetic Century", 330);
+    const onlyTheEvent = riders([[event]], century("1999-01-10"));
+    const judgedIn = (written: WrittenPlan) =>
+      QUALITY_CHECKS.map(({ id }) => id).filter((id) =>
+        ["pass", "fail"].includes(runCheck(id, written).result),
+      );
+    expect(judgedIn(riders([[]]))).toEqual([]);
+    expect(judgedIn(onlyTheEvent)).toEqual([]);
+  });
+
+  it("is told whether the event or the weeks before it are missing", () => {
+    const event = eventRide(SUNDAY, "Synthetic Century", 330);
+    expect(runCheck("taper-cut", riders([[long(100)]]))).toMatchObject({
+      reason: "The plan does not lead to an event.",
+    });
+    expect(runCheck("taper-cut", riders([[event]], century("1999-01-10")))).toMatchObject({
+      reason: "The plan has no loading week before race week.",
+    });
   });
 });
 

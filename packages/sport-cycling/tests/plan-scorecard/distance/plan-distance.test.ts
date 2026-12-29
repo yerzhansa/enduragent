@@ -202,6 +202,41 @@ describe("the calendar part", () => {
   });
 });
 
+const ridesOf = (...rides: readonly (readonly PlanStep[])[]) =>
+  writtenPlan("Written rides", [
+    {
+      rides: rides.map((steps, index) => ({
+        ...easyRide(RIDE_DAYS[index], 0),
+        minutes: steps.reduce((sum, { minutes }) => sum + minutes, 0),
+        steps,
+      })),
+    },
+  ]);
+const RIDE_DAYS = [TUESDAY, THURSDAY] as const;
+
+describe("a ride that has more than one partner of the same size", () => {
+  const twoRides = ridesOf([effort(60, at(65))], [effort(60, at(65))]);
+  const onlyOn = (weekday: (typeof RIDE_DAYS)[number]) =>
+    writtenPlan("One ride", [{ rides: [easyRide(weekday, 60)] }]);
+
+  it("is compared with the one on its own weekday", () => {
+    for (const weekday of RIDE_DAYS) {
+      expect(calendarOf(apart(onlyOn(weekday), twoRides))).toBe(0);
+      expect(calendarOf(apart(twoRides, onlyOn(weekday)))).toBe(0);
+    }
+  });
+});
+
+describe("one ride without a day", () => {
+  it("leaves the calendar not measurable, although the other rides have one", () => {
+    const [week, ...others] = SOUND_PLAN.weeks;
+    const [ride, ...rides] = week.sessions;
+    const sessions = [{ ...ride, date: null }, ...rides];
+    const plan = { ...SOUND_PLAN, weeks: [{ ...week, sessions }, ...others] };
+    expect(calendarOf(apart(SOUND_PLAN, plan))).toBe("the day of each ride");
+  });
+});
+
 describe("the structure part", () => {
   const week = (kind: string, percent = 95) => ({
     rides:
@@ -258,6 +293,17 @@ describe("the content part", () => {
       ]);
     expect(apart(week(60, 120), week(120, 60))["session-content"]).toBe(0);
     expect(apart(week(60, 120), week(120))["session-content"]).toBe(1 / 2);
+    expect(apart(week(60, 120), week(60))["session-content"]).toBe(1 / 2);
+  });
+
+  it("does not compare a hard ride with one of another type", () => {
+    expect(apart(effortsAt(95), effortsAt(118))["session-content"]).toBe(2 / 3);
+    expect(apart(effortsAt(95), effortsAt(100))["session-content"]).toBeLessThan(1 / 4);
+  });
+
+  it("does not take the top of endurance riding for an effort", () => {
+    const [below, top] = [74, 75].map((percent) => ridesOf([effort(60, at(percent))]));
+    expect(apart(below, top)["session-content"]).toBeLessThan(1 / 20);
   });
 
   it("uses an estimate for a ride without steps", () => {
@@ -265,20 +311,14 @@ describe("the content part", () => {
       writtenPlan("Event", [{ rides: [eventRide(SATURDAY, "Event", minutes)] }]);
     expect(apart(event(60), event(60))).toMatchObject(SAME_TRAINING);
     expect(apart(event(60), event(120))["session-content"]).toBeCloseTo(1 / 2, 10);
+    const besideAnEasyRide = (minutes: number) =>
+      writtenPlan("Event", [
+        { rides: [easyRide(TUESDAY, 60), eventRide(SATURDAY, "Event", minutes)] },
+      ]);
+    const mix = apart(besideAnEasyRide(60), besideAnEasyRide(120))["intensity-mix"];
+    expect(mix).toBeCloseTo(2 / 3 - 1 / 2, 10);
   });
 });
-
-const ridesOf = (...rides: readonly (readonly PlanStep[])[]) =>
-  writtenPlan("Written rides", [
-    {
-      rides: rides.map((steps, index) => ({
-        ...easyRide(RIDE_DAYS[index], 0),
-        minutes: steps.reduce((sum, { minutes }) => sum + minutes, 0),
-        steps,
-      })),
-    },
-  ]);
-const RIDE_DAYS = [TUESDAY, THURSDAY] as const;
 
 describe("each term of a part counts on its own", () => {
   it("the load, when the minutes and the zones are the same", () => {

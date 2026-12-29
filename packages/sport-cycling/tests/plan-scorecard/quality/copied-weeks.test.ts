@@ -331,6 +331,7 @@ describe("work that is new in a later block", () => {
     easy(60),
     long(100),
   ];
+  const twoLong = (rest: number) => [intervals(2, 20, 91, TUESDAY, rest), easy(60), long(100)];
   const twice = (first: readonly WrittenRide[], again: readonly WrittenRide[]) =>
     resultOf("weeks-not-copied", riders([first, REST, again]));
   const startingAfter = (easyMinutes: number): readonly WrittenRide[] => [
@@ -347,6 +348,7 @@ describe("work that is new in a later block", () => {
     expect(twice(sweetSpot(90, 6), sweetSpot(93, 6))).toBe("pass");
     expect(twice(sweetSpot(90, 6), sweetSpot(90, 3))).toBe("pass");
     expect(twice(startingAfter(10), startingAfter(40))).toBe("pass");
+    expect(twice(twoLong(6), twoLong(3))).toBe("pass");
   });
 
   it("does not have a little more power, longer rests or an earlier place", () => {

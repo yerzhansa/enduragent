@@ -349,6 +349,40 @@ describe("a day whose load is not known", () => {
     expect(alike([...known, ...unknown])).toBe(NO_LOAD);
   });
 
+  it("may be alike at powers between the lowest and the highest, next to longer and shorter days", () => {
+    const stated = (rides: readonly (readonly [number, number | null])[]) => ({
+      atThesePowers: rides.map(([minutes, percent], index) => ({
+        ...easyRide(DAYS[index], minutes),
+        steps: [effort(minutes, at(percent ?? 65))],
+      })),
+      withoutThem: rides.map(([minutes, percent], index) => ({
+        ...easyRide(DAYS[index], minutes),
+        ...(percent === null ? {} : { steps: null }),
+      })),
+    });
+    const threeUnknown = stated([
+      [40, null],
+      [90, 76],
+      [180, null],
+      [50, null],
+      [80, 80],
+      [80, 80],
+      [50, null],
+    ]);
+    const oneKnown = stated([
+      [90, 82],
+      [100, 78],
+      [100, 78],
+      [240, 55],
+      [60, null],
+      [100, 78],
+    ]);
+    for (const { atThesePowers, withoutThem } of [threeUnknown, oneKnown]) {
+      expect(alike(atThesePowers)).toBe("fail 1");
+      expect(alike(withoutThem)).toBe(NO_LOAD);
+    }
+  });
+
   it("does not matter when the result is the same at every power", () => {
     const twoRides = without([easyRide(2, 60), easyRide(6, 90)]);
     expect(alike(twoRides)).toBe("pass");
