@@ -5,6 +5,7 @@ import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
 import type { PlanCheck } from "../../../src/plan-scorecard/result.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import { PLAN_A } from "../plans/plan-a.js";
 import { TWELVE_WEEK_EXAMPLE } from "../plans/twelve-week-example.js";
 import type { Input } from "../relations/input-edits.js";
@@ -36,7 +37,6 @@ import {
   rowsOf,
 } from "./sets.js";
 
-const TIME_LIMIT_MS = 60_000;
 const STANDARD_ERROR = 2;
 
 const stored = storedTexts();
@@ -48,7 +48,7 @@ describe("today's planner against the baseline", () => {
   beforeAll(() => {
     const people = comparedPeople();
     found = compare(rowsOf(todaysPlanner), baseline, (set, rule) => namesIn(set, rule, people));
-  }, TIME_LIMIT_MS);
+  }, HANG_LIMIT_MS);
 
   it("has the rules and the athletes of the stored results", () => {
     expect(
@@ -126,7 +126,7 @@ describe("a fixed plan that gets worse", () => {
         `The comparison does not say that load-ramp fails for more of these athletes when some of the hard intervals of the 12-week example are at ${PERCENT_NOBODY_CAN_HOLD} percent of FTP. Look at what changed in load-ramp, the plan, the athletes and the comparison. If it is meant, correct headingsFor in baseline-file.ts and this test.`,
       ).toContainEqual(expect.stringContaining(`load-ramp, ${HIT}: fails `));
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 
   it("is not seen when it has them only in the last week before the event, as the file says", () => {

@@ -3,6 +3,7 @@ import { PLAN_CHECKS } from "../../../src/plan-scorecard/scorecard.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { plansForNamedAthletes, plansForRandomAthletes } from "../athletes/todays-plans.js";
 import { weeksIn } from "../check-outcome.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import { PLAN_A } from "../plans/plan-a.js";
 import { PLAN_B } from "../plans/plan-b.js";
 import { PLAN_C } from "../plans/plan-c.js";
@@ -13,7 +14,6 @@ import { PROVING_PLAN } from "./proving-plan.js";
 
 const SEED = 20_261_228;
 const ATHLETES = 100;
-const TIME_LIMIT_MS = 30_000;
 
 const resultsOf = ({ plan, athlete }: WrittenPlan) =>
   PLAN_CHECKS.map((check) => {
@@ -47,7 +47,7 @@ describe.each(HARMLESS_EDITS)("nothing changes when you $name", ({ apply }) => {
     () => {
       for (const { written, results } of RANDOM) expect(resultsOf(apply(written))).toEqual(results);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 });
 

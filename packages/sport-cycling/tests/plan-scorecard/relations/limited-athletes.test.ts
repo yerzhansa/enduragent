@@ -6,13 +6,13 @@ import {
 } from "../../../src/plan-scorecard/relations/must-change.js";
 import type { PairRule } from "../../../src/plan-scorecard/relations/pair-rule.js";
 import { sampleAthletes } from "../athletes/random-athletes.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import { withWeek, type Input } from "./input-edits.js";
 import { INPUT_TABLE } from "./input-table.js";
 import { editsIn, outcomesOf, remembering, todaysPlanner, type Planner } from "./pair-run.js";
 
 const SEED = 20261228;
 const ATHLETES = 120;
-const TIME_LIMIT_MS = 30_000;
 
 const athletes = sampleAthletes(SEED, ATHLETES);
 const today = remembering(todaysPlanner);
@@ -61,6 +61,6 @@ describe("a planner that forgets an answer of athletes with a limit", () => {
     (_name, rule, answer) => {
       expect(failuresOf(rule, forgets(answer))).toBeGreaterThan(failuresOf(rule, today));
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 });

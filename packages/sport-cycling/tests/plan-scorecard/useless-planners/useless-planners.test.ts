@@ -13,6 +13,7 @@ import type { PlanCheck } from "../../../src/plan-scorecard/result.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
 import { comparedPeople } from "../baseline/sets.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import { PLAN_A } from "../plans/plan-a.js";
 import { PLAN_B } from "../plans/plan-b.js";
 import { TWELVE_WEEK_EXAMPLE } from "../plans/twelve-week-example.js";
@@ -23,8 +24,6 @@ import { remembering, type Planner } from "../relations/pair-run.js";
 import { ONLY_WITHOUT_LIMITS, randomRides } from "./random-rides.js";
 import { SMALL_CHANGES, TODAYS_PLANNER, USELESS_PLANNERS } from "./useless-planners.js";
 
-const TIME_LIMIT_MS = 60_000;
-
 let people: InputPopulation;
 let inputs: readonly Input[] = [];
 
@@ -33,7 +32,7 @@ beforeAll(() => {
   const { veryDifferent, sameHours, almostTheSame } = people;
   const pairs = [...veryDifferent, ...sameHours, ...almostTheSame];
   inputs = [...new Set(pairs.flatMap(({ one, other }) => [one.input, other.input]))];
-}, TIME_LIMIT_MS);
+}, HANG_LIMIT_MS);
 
 const checkNamed = (id: string) => QUALITY_CHECKS.find((check) => check.id === id);
 
@@ -95,7 +94,7 @@ describe("a useless planner", () => {
         ["a good plan, whoever asks", overAll],
       ]);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 
   it("with small changes never plans the same week twice in a row, and mostly never at all", () => {
@@ -124,7 +123,7 @@ describe("a useless planner", () => {
             `Today's planner fails ${id} for nobody any more. Take it off the list of useless planners.`,
           ).not.toBe(`fail for 0 of ${inputs.length}`);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 });
 
@@ -155,7 +154,7 @@ describe("random rides", () => {
         "group-rides-kept",
       ]);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 
   it("are the same for the same athlete, and refuse an athlete with limits", () => {

@@ -42,8 +42,7 @@ import { athleteWith, PROMISE_FINDINGS, WHAT_STILL_HIDES } from "./athletes/prom
 import { sampleAthletes } from "./athletes/random-athletes.js";
 import { saveAthletes, savedAthletes } from "./athletes/saved-athletes.js";
 import { everyPromiseKept, sealedRun, seedFrom } from "./athletes/sealed-run.js";
-
-const TIME_LIMIT_MS = 30_000;
+import { HANG_LIMIT_MS } from "./hang-limit.js";
 
 const [FINDING] = PROMISE_FINDINGS;
 const RANDOM_ATHLETES = 2_000;
@@ -69,7 +68,7 @@ beforeAll(() => {
   merged = mergeSet();
   athletes = [...merged.keys()];
   summary = runOn(athletes, PROMISE_CHECKS);
-}, TIME_LIMIT_MS);
+}, HANG_LIMIT_MS);
 
 const madeUp = (found: Partial<RunSummary>): RunSummary => ({ ...runOn([]), ...found });
 
@@ -454,7 +453,7 @@ describe("the sealed athletes", () => {
       }
       expect(everyPromiseKept(run), JSON.stringify(run)).toBe(true);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 
   it("are skipped, and say so, without a seed", () => {
