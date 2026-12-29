@@ -68,6 +68,10 @@ what `scorePlan` reads.
 | `not-applicable` | The rule is not about this plan, such as a taper without an event                                                                                                                                               |
 | `not-measurable` | An input is missing, and the result names it. **This is not a pass**                                                                                                                                            |
 
+The `statement` of a check is its rule in full, often with what it excuses and what it does not
+compare: read it in the file of the check, for a quality check also in the last column of
+`baseline/baseline.txt`, and for a check that fails also on the page, under "The rule in full".
+
 A failure is **disputed** when a plan that was written as a good example fails the check. Then the
 plan and the check both stay as they are, and the reason is in `plans/quality-disputes.ts` or
 `plans/known-breaks.ts`.
@@ -157,7 +161,8 @@ recent riding was filled in by hand. Fix these limits before the app hands over 
 **Other checks that can be too strict**
 
 - The fitness test of the app has a load of about 70. When it is the only ride of the first week and
-  the athlete's recent load is 60 a week, `first-week-fits` calls the week too big.
+  the athlete's recent load is 60 a week, `first-week-fits` calls the week too big. For an athlete who
+  is back from time off, the result is not measurable.
 - `load-ramp`, a safety check, can fail a jump near the start because the recent load is missing. A
   plan that goes from 240 to 310 easy minutes fails. It passes when the card says that the athlete
   had the load of 290 easy minutes a week.
@@ -178,7 +183,8 @@ recent riding was filled in by hand. Fix these limits before the app hands over 
 - When rides have no date, a check cannot see which ride a day off took. `first-week-fits` can then
   pass a first week that is too light.
 - `load-rises` can excuse more than a day off took. Example: Tuesday, with a ride of 40 minutes, is
-  off, no other day is free, and the Sunday ride falls from 200 to 150 minutes. The check passes.
+  off, no other day is free, Thursday keeps its ride of 100 minutes, and the Sunday ride falls from 200
+  to 150 minutes. The check passes.
 - `load-ramp`, a safety check, can do the same when the recent load is missing. With that Tuesday off
   in week 1, a Sunday ride that rises from 100 to 200 minutes is not measurable instead of a failure.
 - A line between 94 and 95 percent of FTP divides sweet spot from threshold. For the goal of a higher
@@ -188,8 +194,9 @@ recent riding was filled in by hand. Fix these limits before the app hands over 
 - `phases-differ` can pass a plan in which a hard ride has no steps, although it would fail with some
   steps for that ride.
 - A limit in minutes can hide a fault on the edge of a rule, also a limit on one day. Example: an
-  athlete with at most 60 minutes on Tuesday and Thursday has weeks of 290 minutes, with 170 on
-  Sunday, and then an easier week of 130, with 10 on Sunday. `recovery-week-depth` fails that week: it
-  is 55.2 percent lighter, and 55 is allowed. With a limit of 167 minutes on that Sunday it passes.
+  athlete who rides only on Tuesday, Thursday and Sunday, with at most 60 minutes on Tuesday and
+  Thursday, has weeks of 290 minutes, with 170 on Sunday, and then an easier week of 130, with 10 on
+  Sunday. `recovery-week-depth` fails that week: it is 55.2 percent lighter, and 55 is allowed. With a
+  limit of 167 minutes on that Sunday it passes.
 - A fitness test with neither steps nor a stated effort can make `hard-days-a-week` not measurable,
   although the role of the ride says that it is a test.
