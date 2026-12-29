@@ -113,7 +113,7 @@ function loadAt(percent: number, minutes: number): number {
   return (minutes / 60) * (percent / 100) ** 2 * 100;
 }
 
-function percentWithoutSteps(effort: SessionEffort, { intensity }: Thresholds): number {
+export function percentWithoutSteps(effort: SessionEffort, { intensity }: Thresholds): number {
   switch (effort) {
     case "hard":
       return intensity.hardRideWithoutSteps.value;
