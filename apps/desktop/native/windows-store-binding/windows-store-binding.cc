@@ -1,0 +1,365 @@
+#include "store-call.h"
+
+#include <shobjidl_core.h>
+#include <winrt/Windows.ApplicationModel.h>
+
+#include <cstring>
+#include <iterator>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+
+#include "node-api.h"
+
+namespace {
+
+using enduragent::node::Api;
+using enduragent::node::CallbackInfo;
+using enduragent::node::Env;
+using enduragent::node::kAutoLength;
+using enduragent::node::kExternalType;
+using enduragent::node::kModuleApiVersion;
+using enduragent::node::kOk;
+using enduragent::node::ThreadsafeFunction;
+using enduragent::node::Value;
+using namespace enduragent::store;
+using winrt::Windows::Foundation::IAsyncOperationWithProgress;
+using winrt::Windows::Services::Store::StoreContext;
+using winrt::Windows::Services::Store::StorePackageUpdateResult;
+
+using UpdateOperation = IAsyncOperationWithProgress<StorePackageUpdateResult, Progress>;
+using StartUpdate = UpdateOperation (*)(StoreContext const&, StoreUpdates const&);
+
+// Only an update may reopen the app, so RESTART_NO_PATCH is the one flag left out.
+constexpr DWORD kReopenAfterUpdateOnly = RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT;
+
+Api api;
+
+struct Handle {
+  virtual ~Handle() = default;
+};
+
+struct UpdatesHandle final : Handle {
+  explicit UpdatesHandle(StoreUpdates list) : updates(std::move(list)) {}
+  StoreUpdates updates;
+};
+
+struct CallHandle final : Handle {
+  explicit CallHandle(std::shared_ptr<StoreCall> running) : call(std::move(running)) {}
+  std::shared_ptr<StoreCall> call;
+};
+
+void DeleteHandle(Env, void* data, void*) {
+  delete static_cast<Handle*>(data);
+}
+
+Value ToExternal(Env env, std::unique_ptr<Handle> handle) {
+  Value value = nullptr;
+  if (api.napi_create_external(env, handle.get(), DeleteHandle, nullptr, &value) == kOk) {
+    handle.release();
+  }
+  return value;
+}
+
+template <typename Expected>
+Expected& FromExternal(Env env, Value value) {
+  int type = 0;
+  void* data = nullptr;
+  if (api.napi_typeof(env, value, &type) != kOk || type != kExternalType ||
+      api.napi_get_value_external(env, value, &data) != kOk) {
+    throw winrt::hresult_invalid_argument();
+  }
+  auto* handle = dynamic_cast<Expected*>(static_cast<Handle*>(data));
+  if (handle == nullptr) throw winrt::hresult_invalid_argument();
+  return *handle;
+}
+
+Value Undefined(Env env) {
+  Value value = nullptr;
+  api.napi_get_undefined(env, &value);
+  return value;
+}
+
+Value ToValue(Env env, double number) {
+  Value value = nullptr;
+  api.napi_create_double(env, number, &value);
+  return value;
+}
+
+Value ToValue(Env env, bool flag) {
+  Value value = nullptr;
+  api.napi_get_boolean(env, flag, &value);
+  return value;
+}
+
+Value ToValue(Env env, const char* text) {
+  Value value = nullptr;
+  api.napi_create_string_utf8(env, text, kAutoLength, &value);
+  return value;
+}
+
+Value ToValue(Env env, std::wstring_view text) {
+  static_assert(sizeof(wchar_t) == sizeof(char16_t));
+  Value value = nullptr;
+  api.napi_create_string_utf16(env, reinterpret_cast<const char16_t*>(text.data()), text.size(),
+                               &value);
+  return value;
+}
+
+Value ToValue(Env env, winrt::hresult code) {
+  return ToValue(env, static_cast<double>(static_cast<uint32_t>(code.value)));
+}
+
+Value NewObject(Env env) {
+  Value value = nullptr;
+  api.napi_create_object(env, &value);
+  return value;
+}
+
+void Set(Env env, Value object, const char* name, Value value) {
+  api.napi_set_named_property(env, object, name, value);
+}
+
+Value ToValue(Env env, UpdateList const& list) {
+  Value packages = nullptr;
+  api.napi_create_array_with_length(env, list.packages.size(), &packages);
+  uint32_t index = 0;
+  for (UpdatablePackage const& package : list.packages) {
+    const Value entry = NewObject(env);
+    Set(env, entry, "packageFamilyName", ToValue(env, std::wstring_view(package.family_name)));
+    Set(env, entry, "packageVersion", ToValue(env, std::wstring_view(package.version)));
+    Set(env, entry, "mandatory", ToValue(env, package.mandatory));
+    api.napi_set_element(env, packages, index++, entry);
+  }
+  const Value value = NewObject(env);
+  Set(env, value, "packages", packages);
+  Set(env, value, "handle", ToExternal(env, std::make_unique<UpdatesHandle>(list.updates)));
+  return value;
+}
+
+Value ToValue(Env env, Progress const& progress) {
+  const Value value = NewObject(env);
+  Set(env, value, "packageFamilyName", ToValue(env, std::wstring_view(progress.PackageFamilyName)));
+  Set(env, value, "packageBytes",
+      ToValue(env, static_cast<double>(progress.PackageDownloadSizeInBytes)));
+  Set(env, value, "downloadedBytes",
+      ToValue(env, static_cast<double>(progress.PackageBytesDownloaded)));
+  Set(env, value, "packageProgress", ToValue(env, progress.PackageDownloadProgress));
+  Set(env, value, "totalProgress", ToValue(env, progress.TotalDownloadProgress));
+  Set(env, value, "state", ToValue(env, static_cast<double>(progress.PackageUpdateState)));
+  return value;
+}
+
+Value ToValue(Env env, Event const& event) {
+  const Value message = NewObject(env);
+  std::visit(
+      [env, message](auto const& content) {
+        using Content = std::decay_t<decltype(content)>;
+        if constexpr (std::is_same_v<Content, Progress>) {
+          Set(env, message, "type", ToValue(env, "progress"));
+          Set(env, message, "value", ToValue(env, content));
+        } else if constexpr (std::is_same_v<Content, Canceled>) {
+          Set(env, message, "type", ToValue(env, "canceled"));
+        } else if constexpr (std::is_same_v<Content, Failed>) {
+          Set(env, message, "type", ToValue(env, "failed"));
+          Set(env, message, "hresult", ToValue(env, content.code));
+        } else {
+          Set(env, message, "type", ToValue(env, "completed"));
+          if constexpr (std::is_same_v<Content, SilentPermission>) {
+            Set(env, message, "value", ToValue(env, content.allowed));
+          } else if constexpr (std::is_same_v<Content, UpdateState>) {
+            Set(env, message, "value", ToValue(env, static_cast<double>(content)));
+          } else {
+            Set(env, message, "value", ToValue(env, content));
+          }
+        }
+      },
+      event);
+  return message;
+}
+
+void Deliver(Env env, Value listener, void*, void* data) {
+  const std::unique_ptr<Event> event(static_cast<Event*>(data));
+  if (env == nullptr || listener == nullptr) return;
+  try {
+    const Value message = ToValue(env, *event);
+    api.napi_call_function(env, Undefined(env), listener, 1, &message, nullptr);
+  } catch (...) {
+  }
+}
+
+template <size_t Count>
+struct Arguments {
+  Value values[Count] = {};
+
+  Arguments(Env env, CallbackInfo info) {
+    size_t count = Count;
+    api.napi_get_cb_info(env, info, &count, values, nullptr, nullptr);
+  }
+};
+
+HWND ToWindow(Env env, Value value) {
+  void* data = nullptr;
+  size_t size = 0;
+  HWND window = nullptr;
+  if (api.napi_get_buffer_info(env, value, &data, &size) != kOk || size != sizeof(window)) {
+    throw winrt::hresult_invalid_argument();
+  }
+  std::memcpy(&window, data, sizeof(window));
+  return window;
+}
+
+// Microsoft requires an owner window on the context before a desktop app makes any Store call.
+StoreContext OpenStore(HWND owner) {
+  StoreContext context = StoreContext::GetDefault();
+  winrt::check_hresult(context.as<IInitializeWithWindow>()->Initialize(owner));
+  return context;
+}
+
+template <typename Start>
+Value Begin(Env env, Value listener, Start start) {
+  ThreadsafeFunction function = nullptr;
+  if (api.napi_create_threadsafe_function(env, listener, nullptr, ToValue(env, "windows-store"), 0,
+                                          1, nullptr, nullptr, nullptr, Deliver,
+                                          &function) != kOk) {
+    return Undefined(env);
+  }
+  const auto call = std::make_shared<StoreCall>(api, function);
+  try {
+    start(call);
+  } catch (...) {
+    call->Finish(Failed{winrt::to_hresult()});
+  }
+  return ToExternal(env, std::make_unique<CallHandle>(call));
+}
+
+UpdateList Describe(StoreUpdates const& updates) {
+  UpdateList list{updates, {}};
+  for (auto const& update : updates) {
+    const auto id = update.Package().Id();
+    const auto version = id.Version();
+    list.packages.push_back({id.FamilyName(),
+                             std::to_wstring(version.Major) + L"." + std::to_wstring(version.Minor) +
+                                 L"." + std::to_wstring(version.Build) + L"." +
+                                 std::to_wstring(version.Revision),
+                             update.Mandatory()});
+  }
+  return list;
+}
+
+Value GetUpdates(Env env, CallbackInfo info) {
+  const Arguments<2> arguments(env, info);
+  return Begin(env, arguments.values[1], [&](std::shared_ptr<StoreCall> const& call) {
+    const StoreContext context = OpenStore(ToWindow(env, arguments.values[0]));
+    FinishWith(call, context.GetAppAndOptionalStorePackageUpdatesAsync(), Describe);
+  });
+}
+
+// The only Store answer without an asynchronous form, so it is read away from the main thread.
+winrt::fire_and_forget ReadSilentPermission(std::shared_ptr<StoreCall> call, StoreContext context) {
+  try {
+    co_await winrt::resume_background();
+    call->Finish(SilentPermission{context.CanSilentlyDownloadStorePackageUpdates()});
+  } catch (...) {
+    call->Finish(Failed{winrt::to_hresult()});
+  }
+}
+
+Value CanSilentlyDownload(Env env, CallbackInfo info) {
+  const Arguments<2> arguments(env, info);
+  return Begin(env, arguments.values[1], [&](std::shared_ptr<StoreCall> const& call) {
+    ReadSilentPermission(call, OpenStore(ToWindow(env, arguments.values[0])));
+  });
+}
+
+UpdateOperation StartSilentDownload(StoreContext const& context, StoreUpdates const& updates) {
+  return context.TrySilentDownloadStorePackageUpdatesAsync(updates);
+}
+
+UpdateOperation StartRequestedDownload(StoreContext const& context, StoreUpdates const& updates) {
+  return context.RequestDownloadStorePackageUpdatesAsync(updates);
+}
+
+UpdateOperation StartSilentInstall(StoreContext const& context, StoreUpdates const& updates) {
+  return context.TrySilentDownloadAndInstallStorePackageUpdatesAsync(updates);
+}
+
+UpdateOperation StartRequestedInstall(StoreContext const& context, StoreUpdates const& updates) {
+  return context.RequestDownloadAndInstallStorePackageUpdatesAsync(updates);
+}
+
+template <StartUpdate Start>
+Value Update(Env env, CallbackInfo info) {
+  const Arguments<3> arguments(env, info);
+  return Begin(env, arguments.values[2], [&](std::shared_ptr<StoreCall> const& call) {
+    const StoreUpdates updates = FromExternal<UpdatesHandle>(env, arguments.values[1]).updates;
+    const UpdateOperation operation =
+        Start(OpenStore(ToWindow(env, arguments.values[0])), updates);
+    operation.Progress([call](UpdateOperation const&, Progress const& progress) {
+      call->Report(progress);
+    });
+    FinishWith(call, operation, [](StorePackageUpdateResult const& result) {
+      return result.OverallState();
+    });
+  });
+}
+
+Value Cancel(Env env, CallbackInfo info) {
+  const Arguments<1> arguments(env, info);
+  try {
+    FromExternal<CallHandle>(env, arguments.values[0]).call->Cancel();
+  } catch (...) {
+    return ToValue(env, winrt::to_hresult());
+  }
+  return ToValue(env, winrt::hresult(S_OK));
+}
+
+Value RegisterRestart(Env env, CallbackInfo info) {
+  const Arguments<1> arguments(env, info);
+  char16_t command_line[RESTART_MAX_CMD_LINE + 1] = {};
+  size_t length = 0;
+  if (api.napi_get_value_string_utf16(env, arguments.values[0], nullptr, 0, &length) != kOk ||
+      length >= std::size(command_line) ||
+      api.napi_get_value_string_utf16(env, arguments.values[0], command_line,
+                                      std::size(command_line), &length) != kOk) {
+    return ToValue(env, winrt::hresult(E_INVALIDARG));
+  }
+  return ToValue(env, winrt::hresult(RegisterApplicationRestart(
+                          reinterpret_cast<const wchar_t*>(command_line), kReopenAfterUpdateOnly)));
+}
+
+Value UnregisterRestart(Env env, CallbackInfo) {
+  return ToValue(env, winrt::hresult(UnregisterApplicationRestart()));
+}
+
+}  // namespace
+
+extern "C" __declspec(dllexport) int32_t node_api_module_get_api_version_v1() {
+  return kModuleApiVersion;
+}
+
+extern "C" __declspec(dllexport) Value napi_register_module_v1(Env env, Value exports) {
+  if (!api.Load()) return exports;
+  constexpr struct {
+    const char* name;
+    enduragent::node::Callback callback;
+  } functions[] = {
+      {"getUpdates", GetUpdates},
+      {"canSilentlyDownload", CanSilentlyDownload},
+      {"trySilentDownload", Update<StartSilentDownload>},
+      {"requestDownload", Update<StartRequestedDownload>},
+      {"trySilentDownloadAndInstall", Update<StartSilentInstall>},
+      {"requestDownloadAndInstall", Update<StartRequestedInstall>},
+      {"cancel", Cancel},
+      {"registerRestart", RegisterRestart},
+      {"unregisterRestart", UnregisterRestart},
+  };
+  for (auto const& entry : functions) {
+    Value function = nullptr;
+    if (api.napi_create_function(env, entry.name, kAutoLength, entry.callback, nullptr,
+                                 &function) == kOk) {
+      Set(env, exports, entry.name, function);
+    }
+  }
+  return exports;
+}

@@ -11,11 +11,14 @@ export { contained } from "./package-plan.mjs";
 
 export const KEYCHAIN_BINDING_ASAR_PATH = "native/keychain-binding.node";
 export const KEYCHAIN_BINDING_ASAR_UNPACK_PATTERN = `dist/self-test-asar/${KEYCHAIN_BINDING_ASAR_PATH}`;
+export const WINDOWS_STORE_BINDING_ASAR_PATH = "native/windows-store-binding.node";
+export const WINDOWS_STORE_BINDING_ASAR_UNPACK_PATTERN = `dist/self-test-asar/${WINDOWS_STORE_BINDING_ASAR_PATH}`;
 export const PDFIUM_WASM_ASAR_PATH = "node_modules/clawpdf/dist/vendor/pdfium.esm.wasm";
 export const WORKOUT_CHART_FONT_ASAR_PATH =
   "node_modules/@enduragent/core/dist/workout-chart-font.otf";
 export const REQUIRED_ASAR_UNPACK_PATTERNS = Object.freeze([
   KEYCHAIN_BINDING_ASAR_UNPACK_PATTERN,
+  WINDOWS_STORE_BINDING_ASAR_UNPACK_PATTERN,
   PDFIUM_WASM_ASAR_PATH,
   WORKOUT_CHART_FONT_ASAR_PATH,
 ]);
@@ -821,6 +824,14 @@ export function validateRequiredAsarFiles(asar, sourceManifest, options = {}) {
       "macOS keychain binding is forbidden on this platform",
       `app.asar/${KEYCHAIN_BINDING_ASAR_PATH}`,
     );
+  }
+  if (options.macos === true) {
+    const file = WINDOWS_STORE_BINDING_ASAR_PATH.split("/").at(-1);
+    for (const path of asar.keys()) {
+      if (path.split("/").at(-1) === file) {
+        fail("Windows Store binding is forbidden on macOS", `app.asar/${path}`);
+      }
+    }
   }
   for (const assetPath of [PDFIUM_WASM_ASAR_PATH, WORKOUT_CHART_FONT_ASAR_PATH]) {
     const asset = asar.get(assetPath);

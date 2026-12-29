@@ -163,6 +163,13 @@ export interface PackagedReadyFrame {
 
 export function validateReadyFrame(value: unknown): PackagedReadyFrame;
 
+export function parseStoreBindingReport(result: PackagedSecondLaunchResult): unknown;
+
+export function validateStoreBindingReport<Report>(
+  report: Report,
+  identityName: string | undefined,
+): Report;
+
 export function requireRunningPrimaryBeforeSecondLaunch(child: {
   readonly exitCode: number | null;
   readonly signalCode: string | null;

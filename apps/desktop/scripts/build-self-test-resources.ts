@@ -12,6 +12,10 @@ import {
   buildKeychainBinding,
   copyKeychainBindingToAsarStaging,
 } from "./build-keychain-binding.mjs";
+import {
+  buildWindowsStoreBinding,
+  copyWindowsStoreBindingToAsarStaging,
+} from "./build-windows-store-binding.js";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, "../../..");
@@ -251,6 +255,8 @@ async function main(): Promise<void> {
   try {
     await buildKeychainBinding(desktopRoot);
     await copyKeychainBindingToAsarStaging(desktopRoot, asarOutput);
+    await buildWindowsStoreBinding(desktopRoot);
+    await copyWindowsStoreBindingToAsarStaging(desktopRoot, asarOutput);
     await runStage();
   } catch (error) {
     await Promise.all([

@@ -172,6 +172,10 @@ import { isDesktopUpdateReleaseEligible, isOfficialDesktopRelease } from "./upda
 import { installDesktopAthleteFeedbackIpc } from "./athlete-feedback-ipc.js";
 import { installDesktopUpdateIpc } from "./update-ipc.js";
 import { createDesktopUpdateVersionFloor } from "./update-version-floor.js";
+import {
+  runWindowsStoreBindingProbe,
+  WINDOWS_STORE_BINDING_PROBE_ARGUMENT,
+} from "./windows-store-binding-probe.js";
 import { createDesktopHeartbeat, type DesktopRelease } from "./desktop-heartbeat.js";
 import { createDesktopUsage } from "./desktop-usage.js";
 import { followDesktopUsage, type DesktopUsageFollow } from "./desktop-usage-follow.js";
@@ -1544,6 +1548,8 @@ async function exitSecondaryDesktop(): Promise<void> {
 
 if (process.argv.includes("--desktop-keychain-binding-probe")) {
   void runKeychainBindingProbe().catch(() => app.exit(1));
+} else if (process.argv.includes(WINDOWS_STORE_BINDING_PROBE_ARGUMENT)) {
+  void runWindowsStoreBindingProbe().catch(() => app.exit(1));
 } else {
   traceDesktopStartupStage("single-instance-lock");
   const primaryInstance = app.requestSingleInstanceLock();
