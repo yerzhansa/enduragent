@@ -81,7 +81,7 @@ export const loadRamp: PlanCheck = {
   tier: "quality",
   safety: true,
   statement:
-    "A loading week carries at most 15 percent more load than the heaviest of the 4 weeks before it. A return to the load of one of those weeks is not a jump, and a week that days off or limits keep low counts as the low week it is. In the first 4 weeks of the plan the athlete's recent weekly load counts as one of the weeks before. When it is missing, and days off or limits cut every week before it by enough to explain the jump, the result is not measurable, because the minutes of recent weeks do not show their load. For an athlete who is starting again or comes back from weeks off, only the weeks of the plan count.",
+    "A loading week carries at most 15 percent more load than the heaviest of the 4 weeks before it. A return to the load of one of those weeks is not a jump, and a week that days off or limits keep low counts as the low week it is. In the first 4 weeks of the plan the athlete's recent weekly load counts as one of the weeks before. When it is missing, and days off or limits cut every week before it by enough to explain the jump, the result is not measurable, because the minutes of recent weeks do not show their load. For an athlete who is starting again or comes back from weeks off, only the weeks of the plan count. The first week with rides has no week before it, so it is not compared, also when empty weeks come first.",
   run: (plan, athlete, thresholds) => {
     const { loadRampUpTo, loadRampLooksBack } = thresholds.quality;
     const { value, unit, source } = loadRampUpTo;

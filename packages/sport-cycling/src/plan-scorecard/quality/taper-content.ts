@@ -111,7 +111,7 @@ export const taperKeepsRides: PlanCheck = {
           place: weekPlace(raceWeek.week),
           problem: `the 7 days up to the event have too ${isTooFew ? "few" : "many"} rides`,
           measured,
-          expected: { atLeast: fewest, atMost: usual + value },
+          expected: { ...(fewest > 0 ? { atLeast: fewest } : {}), atMost: usual + value },
           unit,
           source,
         },

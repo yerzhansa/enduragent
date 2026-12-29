@@ -269,6 +269,16 @@ const TAPER: readonly Message[] = [
     says: "Week 3: the 7 days up to the event have too few rides; measured 2 sessions, expected at least 3 sessions and at most 5 sessions",
     source: BOSQUET,
   },
+  {
+    checkId: "taper-keeps-rides",
+    written: beforeAnEvent("1999-01-24", "century", [
+      [long(100)],
+      [long(100)],
+      [easyRide(TUESDAY, 60), easyRide(THURSDAY, 60)],
+    ]),
+    says: "Week 3: the 7 days up to the event have too many rides; measured 3 sessions, expected at most 2 sessions",
+    source: BOSQUET,
+  },
 ];
 
 const LONG_RIDES: readonly Message[] = [
