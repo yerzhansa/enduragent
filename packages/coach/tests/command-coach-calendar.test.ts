@@ -10,7 +10,20 @@ import {
 } from "@enduragent/core";
 import { cyclingSport } from "@enduragent/sport-cycling";
 
-const CALENDAR_WRITES = cyclingSport.workoutPreparation?.replacesTools ?? [];
+const CALENDAR_WRITES = [
+  "intervals_create_workout",
+  "intervals_create_strength_workout",
+  "intervals_delete_workout",
+  "intervals_update_workout",
+];
+const READS = [
+  "intervals_fetch_activities",
+  "intervals_fetch_activity",
+  "intervals_fetch_athlete",
+  "intervals_fetch_streams",
+  "intervals_fetch_wellness",
+  "intervals_list_events",
+];
 const roots: string[] = [];
 
 afterEach(() => {
@@ -73,8 +86,7 @@ describe("a Coach that a command starts", () => {
       names = assembled;
     });
 
-    expect(names).toContain("intervals_fetch_activities");
-    expect(CALENDAR_WRITES).toHaveLength(4);
     expect(names.filter((name) => CALENDAR_WRITES.includes(name))).toEqual([]);
+    expect(names.filter((name) => name.startsWith("intervals_")).sort()).toEqual(READS);
   });
 });
