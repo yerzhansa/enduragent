@@ -1,7 +1,6 @@
 ---
 "@enduragent/core": patch
 "@enduragent/desktop": patch
-"cycling-coach": patch
 ---
 
 User-facing: With an OpenRouter key you can now pick Kimi K3.2 Flash and the December build of DeepSeek V4.1 Flash in Setup and Settings.
