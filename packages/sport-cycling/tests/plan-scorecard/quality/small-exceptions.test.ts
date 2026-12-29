@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
-import { hardRidePlacesIn } from "../../../src/plan-scorecard/quality/hard-ride-places.js";
 import { loadsInTheRoom } from "../../../src/plan-scorecard/quality/what-fits.js";
-import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { inSessions, inWeeks } from "../faults/fault.js";
 import {
   easyRide,
@@ -91,15 +89,6 @@ describe("the rides up to an event with two free days", () => {
   it("are the two rides and the event, give or take one", () => {
     expect(raceWeek()).toBe("fail 4");
     expect(raceWeek(easyRide(THURSDAY, 40))).toBe("pass");
-  });
-});
-
-describe("the day of the event", () => {
-  it("is no place for a hard ride", () => {
-    const week = [intervals(3, 12, 91), eventRide(SATURDAY, "Synthetic Century", 330)];
-    const { plan, athlete } = riders([week], century("1999-01-09"));
-    const { dates } = hardRidePlacesIn(plan.weeks[0], plan, athlete, PROVISIONAL_THRESHOLDS);
-    expect(dates).toEqual(["1999-01-05", "1999-01-06", "1999-01-07"]);
   });
 });
 

@@ -1,16 +1,15 @@
 import type { AthleteCard } from "../athlete.js";
 import { datesOf } from "../civil-date.js";
-import { blockedBy, eventDateIn } from "../day-limits.js";
+import { blockedBy, eventDateIn, minutesAllowedOn } from "../day-limits.js";
 import type { AthletePlan } from "../distance/structure-apart.js";
 import { fitnessTestFirst } from "../promises/fitness-test-first.js";
 import { startAsChosen } from "../promises/start-as-chosen.js";
 import type { MeasureUnit } from "../result.js";
+import { isHardGroupRide } from "../room/hard-ride-places.js";
+import { groupRideMinutes } from "../room/week-room.js";
 import type { Thresholds } from "../thresholds/index.js";
 import {
-  groupRideMinutes,
-  isHardGroupRide,
   longestPossibleRide,
-  minutesAllowedOn,
   mostGroupRiding,
   mostHardSessions,
   mostHardSessionsBesideGroupRides,
@@ -92,9 +91,9 @@ export const noRoomForAPlannedRide: WhyNot = ({ after }, thresholds) =>
     ? "No day of the plan has room for a ride beside the group rides."
     : null;
 
-const noDayCloses: WhyNot = ({ before, after }) =>
-  weeksWithRoom(before)
-    .flat()
+const noDayCloses: WhyNot = ({ before, after }, thresholds) =>
+  weeksWithRoom(before, thresholds)
+    .flatMap(({ days }) => days)
     .some(({ date }) => blockedBy(after.card, date) !== null)
     ? null
     : "The new dates close no day to ride of the plan.";

@@ -1,6 +1,6 @@
 import type { AthleteCard } from "../athlete.js";
-import { datesOf, daysFrom, mondayOf, weekdayOf } from "../civil-date.js";
-import { blockedBy, eventDateIn, hardBlockedBy, minutesLimitOn } from "../day-limits.js";
+import { datesOf, daysFrom, mondayOf } from "../civil-date.js";
+import { eventDateIn, hardBlockedBy, isRideDay, minutesAllowedOn } from "../day-limits.js";
 import { hardSessionTypeOf } from "../hard-session-type.js";
 import { effortOf } from "../intensity.js";
 import {
@@ -33,13 +33,10 @@ interface TestDay {
 }
 
 function mayTestOn(date: string, athlete: AthleteCard, testMinutes: number): boolean {
-  const { rideDays, longestRideMinutes } = athlete;
-  const limit = minutesLimitOn(athlete, date)?.minutes ?? longestRideMinutes;
   return (
-    (rideDays.kind === "flexible" || rideDays.weekdays.includes(weekdayOf(date))) &&
-    blockedBy(athlete, date) === null &&
+    isRideDay(athlete, date) &&
     hardBlockedBy(athlete, date) === null &&
-    Math.min(limit, longestRideMinutes) >= testMinutes
+    minutesAllowedOn(athlete, date) >= testMinutes
   );
 }
 

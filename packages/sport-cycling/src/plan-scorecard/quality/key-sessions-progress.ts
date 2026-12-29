@@ -1,7 +1,7 @@
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
+import { hardRidesThatFit } from "../room/hard-ride-places.js";
 import type { Thresholds } from "../thresholds/index.js";
-import { hardRidesThatFit } from "./hard-ride-places.js";
 import type { Answer } from "./load-range.js";
 import { growsFrom, isSameDose, type KeySession } from "./key-sessions.js";
 import {

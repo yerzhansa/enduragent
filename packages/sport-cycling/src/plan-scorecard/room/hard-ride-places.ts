@@ -3,15 +3,24 @@ import { dateAfter, datesOf, daysFrom, weekdayOf } from "../civil-date.js";
 import { eventDateIn, groupRidesOn, hardBlockedBy } from "../day-limits.js";
 import type { ScorecardPlan } from "../plan.js";
 import type { Thresholds } from "../thresholds/index.js";
-import { roomIn, type DayRoom, type Days } from "./room.js";
+import { groupRideMinutes, weekRoom, type Days } from "./week-room.js";
 
 export interface HardRidePlaces {
   readonly dates: readonly string[];
   readonly most: number;
+  readonly hardGroupRides: number;
 }
 
 const earlierOf = (left: string, right: string): string => (left < right ? left : right);
 const laterOf = (left: string, right: string): string => (left > right ? left : right);
+
+export function isHardGroupRide(athlete: AthleteCard, date: string): boolean {
+  return (
+    groupRideMinutes(athlete, date) > 0 &&
+    hardBlockedBy(athlete, date) === null &&
+    groupRidesOn(athlete, weekdayOf(date)).some(({ effort }) => effort === "hard")
+  );
+}
 
 export function hardRidePlacesIn(
   days: Days,
@@ -22,42 +31,39 @@ export function hardRidePlacesIn(
   const { promises, intensity } = thresholds;
   const fewestDays = promises.daysBetweenHardSessions.value;
   const shortestRide = intensity.hardSessionMinutes.value;
-  const eventDate = eventDateIn(plan, athlete);
-  const lastDayOfPlan = plan.weeks[plan.weeks.length - 1].end;
-  const lastDay =
-    eventDate === null ? lastDayOfPlan : earlierOf(lastDayOfPlan, dateAfter(eventDate, -1));
+  const [first, last] = [plan.weeks[0], plan.weeks[plan.weeks.length - 1]];
   const roomInThePlan = ({ start, end }: Days) =>
-    roomIn(
-      { start: laterOf(plan.weeks[0].start, start), end: earlierOf(lastDay, end) },
+    weekRoom(
+      { start: laterOf(first.start, start), end: earlierOf(last.end, end) },
       athlete,
       thresholds,
+      eventDateIn(plan, athlete),
     );
   const around = {
     start: dateAfter(days.start, -fewestDays),
     end: dateAfter(days.end, fewestDays),
   };
-  const mayBeHard = ({ date }: DayRoom) => hardBlockedBy(athlete, date) === null;
-  const isHardGroupRide = ({ date }: DayRoom) =>
-    groupRidesOn(athlete, weekdayOf(date)).some(({ effort }) => effort === "hard");
-  const own = roomInThePlan(around)
-    .groupRides.filter((day) => isHardGroupRide(day) && mayBeHard(day))
-    .map(({ date }) => date);
+  const hardGroupRides = roomInThePlan(around)
+    .groupRides.map(({ date }) => date)
+    .filter((date) => isHardGroupRide(athlete, date));
   const { freeDays, mostPlannedRides, mostPlannedMinutes } = roomInThePlan(days);
   const dates = freeDays
-    .filter((day) => day.minutes >= shortestRide && mayBeHard(day))
+    .filter(({ date, minutes }) => minutes >= shortestRide && hardBlockedBy(athlete, date) === null)
     .map(({ date }) => date)
-    .filter((date) => own.every((other) => Math.abs(daysFrom(other, date)) >= fewestDays));
+    .filter((date) =>
+      hardGroupRides.every((other) => Math.abs(daysFrom(other, date)) >= fewestDays),
+    );
   const inTheseDays = new Set(datesOf(days));
-  const ownInTheseDays = own.filter((date) => inTheseDays.has(date)).length;
-  const events = eventDate !== null && inTheseDays.has(eventDate) ? 1 : 0;
+  const hardGroupRidesHere = hardGroupRides.filter((date) => inTheseDays.has(date)).length;
   const allowed = athlete.maxHardSessionsPerWeek ?? Number.POSITIVE_INFINITY;
   return {
     dates,
+    hardGroupRides: hardGroupRidesHere,
     most: Math.max(
       0,
       Math.min(
-        allowed - ownInTheseDays,
-        mostPlannedRides - events,
+        allowed - hardGroupRidesHere,
+        mostPlannedRides,
         Math.floor(mostPlannedMinutes / shortestRide),
       ),
     ),
@@ -65,7 +71,7 @@ export function hardRidePlacesIn(
 }
 
 export function hardRidesThatFit(
-  weeks: readonly HardRidePlaces[],
+  weeks: readonly Pick<HardRidePlaces, "dates" | "most">[],
   { promises }: Thresholds,
   mostInAWeek = Number.POSITIVE_INFINITY,
 ): number {

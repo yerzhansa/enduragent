@@ -3,13 +3,14 @@ import { dateAfter, DAYS_IN_A_WEEK } from "../civil-date.js";
 import { notApplicable, notMeasurable } from "../outcome.js";
 import type { PlanSession, PlanWeek, ScorecardPlan } from "../plan.js";
 import type { CheckResult } from "../result.js";
+import { hardRidePlacesIn, hardRidesThatFit } from "../room/hard-ride-places.js";
+import type { Days } from "../room/week-room.js";
 import { isAthletesOwn, minutesOf } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { changePercent } from "./amounts.js";
-import { hardRidePlacesIn, hardRidesThatFit } from "./hard-ride-places.js";
 import { trainingIn } from "./key-sessions.js";
 import { planFactsOf, type PlanFacts, type WeekFacts } from "./plan-facts.js";
-import { roomOfDays, type Days } from "./room.js";
+import { roomOfDays } from "./room.js";
 import { percentThatFits } from "./what-fits.js";
 
 export type TaperKind = "short" | "day" | "long";

@@ -4,6 +4,7 @@ import { judged, notApplicable, notMeasurable, weekPlace } from "../outcome.js";
 import { loadAt } from "../intensity.js";
 import type { PlanWeek } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
+import { roomInAWeek } from "../room/week-room.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, shownOutside, type Range } from "./amounts.js";
 import { growsAbove, knownLoad, staysBelow, type Answer, type RideLoad } from "./load-range.js";
@@ -11,7 +12,6 @@ import { daysLostInTheFirstWeek, type LostDays } from "./lost-days.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type PlanFacts, type WeekFacts } from "./plan-facts.js";
 import { TAPER_KIND_OF } from "./race-weeks.js";
 import { isBackFromTimeOff, RECENT_LOAD } from "./recent-riding.js";
-import { roomInAWeek } from "./room.js";
 import { EVENT_TYPE } from "./taper-size.js";
 import { shareOfLoadThatFits, percentThatFits } from "./what-fits.js";
 

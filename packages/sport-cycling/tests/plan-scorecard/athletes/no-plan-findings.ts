@@ -1,7 +1,7 @@
 import { defaultStart, type CreationBuildInput } from "../../../src/creation-build-input.js";
 import { buildCreationDraft } from "../../../src/creation-draft-builder.js";
 import { dateAfter, datesOf, weekdayOf } from "../../../src/plan-scorecard/civil-date.js";
-import { blockedBy, groupRidesOn } from "../../../src/plan-scorecard/day-limits.js";
+import { blockedBy, groupRidesOn, isRideDay } from "../../../src/plan-scorecard/day-limits.js";
 import { athleteCardOf } from "../../../src/plan-scorecard/from-creation-draft.js";
 import { athleteWith, type PromiseFinding } from "./promise-findings.js";
 
@@ -20,7 +20,7 @@ const PLANNER_SEARCH_DAYS = 370;
 export const RIGHTLY_REFUSED = "RIGHT, no day is open";
 
 function openDaysOf(input: CreationBuildInput): OpenDays {
-  const { goal, week, overrides, today, firstDay } = input;
+  const { goal, overrides, today, firstDay } = input;
   const card = athleteCardOf(input);
   const eventDate = goal.kind === "event" ? goal.date : null;
   const start = overrides.start ?? defaultStart(today, firstDay, eventDate);
@@ -28,9 +28,7 @@ function openDaysOf(input: CreationBuildInput): OpenDays {
   const open = datesOf({ start, end }).filter((date) => blockedBy(card, date) === null);
   const beforeTheEvent = open.filter((date) => date !== eventDate);
   return {
-    training: beforeTheEvent.some(
-      (date) => week.mode === "flexible" || week.usableWeekdays.includes(weekdayOf(date)),
-    ),
+    training: beforeTheEvent.some((date) => isRideDay(card, date)),
     groupRide: beforeTheEvent.some((date) => groupRidesOn(card, weekdayOf(date)).length > 0),
     event: open.length > beforeTheEvent.length,
   };
