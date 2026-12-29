@@ -36,7 +36,7 @@ const WORKSPACE_FILE = "pnpm-workspace.yaml";
 const workspaceSchema = z.object({ packages: z.array(z.string()).min(1) });
 const manifestSchema = z.object({ name: z.string().min(1) });
 const BUMPS = ["major", "minor", "patch", "none"] as const;
-const packageListSchema = z.record(z.string(), z.enum(BUMPS)).nullable();
+const packageListSchema = z.record(z.string(), z.enum(BUMPS));
 
 function basenameOf(file: string): string {
   const i = Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\"));
@@ -177,7 +177,9 @@ export function discoverWorkspacePackages(rootDir: string): Set<string> {
   return new Set(
     manifests.map(
       (manifest) =>
-        manifestSchema.parse(JSON.parse(readFileSync(join(rootDir, manifest), "utf-8"))).name,
+        manifestSchema.parse(
+          JSON.parse(readFileSync(join(rootDir, manifest), "utf-8").replace(/^\uFEFF/, "")),
+        ).name,
     ),
   );
 }
@@ -193,15 +195,16 @@ function findPackageNameHitsInFile(
   if (packageList === undefined) return unreadable('no package list between two "---" lines');
   let parsed: unknown;
   try {
-    parsed = parse(packageList.trimEnd());
+    parsed = parse(packageList.replace(/\r\n?/g, "\n").trimEnd(), { merge: true });
   } catch (error) {
     return unreadable(String(error).split("\n")[0].replace(/:$/, ""));
   }
+  if (!parsed) return [];
   const releases = packageListSchema.safeParse(parsed);
   if (!releases.success) {
     return unreadable(`each line needs a package and one of these bumps: ${BUMPS.join(", ")}`);
   }
-  return Object.keys(releases.data ?? {})
+  return Object.keys(releases.data)
     .filter((packageName) => !workspacePackages.has(packageName))
     .map((packageName) => ({ file, reason: "unknown-package", packageName }));
 }
@@ -268,7 +271,7 @@ function reportUserFacingHits(
       "or the independently released @enduragent/desktop app. " +
       `Currently: ${[...releaseTargets].sort().join(", ") || "none"}. ` +
       "Add it to the changeset frontmatter, or drop the User-facing line if the change " +
-      "is pure infra. See .changeset/README.md / CLAUDE.local.md (Changesets).",
+      "is pure infra. See AGENTS.md.",
   );
 }
 

@@ -243,6 +243,17 @@ describe("findChangesetHits — User-facing routing", () => {
     expect(hits).toHaveLength(1);
   });
 
+  it("FAIL: reads only double-quoted names, so a single-quoted release target does not count", () => {
+    const pkgsDir = writeRealisticPackages();
+    const file = write(
+      ".changeset/single-quotes.md",
+      `---\n'@enduragent/desktop': patch\n---\n\nUser-facing: the desktop app shows more laps.\n`,
+    );
+    expect(findChangesetHits([file], pkgsDir)).toMatchObject([
+      { reason: "missing-release-target", namedPackages: [] },
+    ]);
+  });
+
   it("is case-insensitive on the `user-facing:` marker", () => {
     const pkgsDir = writeRealisticPackages();
     const file = write(
@@ -380,6 +391,8 @@ describe("main — CLI entrypoint over the default scope", () => {
     expect(main([])).toBe(1);
     const output = errSpy.mock.calls.map((call: unknown[]) => call.join(" ")).join("\n");
     expect(output).toContain(join(".changeset", "bad.md"));
+    expect(output).toContain("See AGENTS.md.");
+    expect(output).not.toMatch(/README\.md|CLAUDE\.local\.md/);
   });
 
   it("returns 1 and names the file, the removed package and the allowed packages", () => {
@@ -448,6 +461,12 @@ describe("discoverWorkspacePackages", () => {
     ]);
   });
 
+  it("reads a package file that starts with a byte order mark", () => {
+    write("pnpm-workspace.yaml", `packages:\n  - "packages/*"\n`);
+    write("packages/core/package.json", `\uFEFF${JSON.stringify({ name: "@enduragent/core" })}`);
+    expect([...discoverWorkspacePackages(tempDir)]).toEqual(["@enduragent/core"]);
+  });
+
   it("fails when the workspace file is missing or lists no packages", () => {
     expect(() => discoverWorkspacePackages(tempDir)).toThrow("pnpm-workspace.yaml");
     write("pnpm-workspace.yaml", "injectWorkspacePackages: true\n");
@@ -474,6 +493,12 @@ describe("findPackageNameHits", () => {
     ["an empty changeset", "---\n---\n"],
     ["an empty changeset with text", "---\n---\n\nNo release.\n"],
     ["an empty changeset with CRLF line ends", "---\r\n---\r\n"],
+    ["an empty-like value as the list", "---\nfalse\n---\n"],
+    ["a YAML merge key", `---\n<<: {"@enduragent/coach": patch}\n---\n`],
+    [
+      "a lone CR between two packages",
+      `---\n"@enduragent/coach": patch\r"enduragent-notes": minor\n---\n`,
+    ],
   ])("accepts %s", (_label, contents) => {
     expect(hitsFor(contents)).toEqual([]);
   });
@@ -512,6 +537,7 @@ describe("findPackageNameHits", () => {
     expect(hitsFor("# Changesets\n", "README.md")).toEqual([]);
     expect(hitsFor("# Changesets\n", "readme.md")).toEqual([]);
     expect(hitsFor(`---\n"cycling-coach": patch\n---\n`, "notes.txt")).toEqual([]);
+    expect(hitsFor(`---\n"cycling-coach": patch\n---\n`, "notes.mdx")).toEqual([]);
   });
 });
 
