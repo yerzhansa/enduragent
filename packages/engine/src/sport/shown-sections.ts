@@ -71,8 +71,8 @@ export function recordShown(
 ): void {
   const texts = shownTexts(memory, call);
   for (const section of sections) {
-    const body = memory.readSection(section);
-    if (body !== null) texts.set(section, { body, toolName, toolCallId: call.toolCallId });
+    const body = memory.readSection(section)?.trim();
+    if (body !== undefined) texts.set(section, { body, toolName, toolCallId: call.toolCallId });
   }
 }
 
@@ -82,7 +82,7 @@ export function recordSaved(memory: MemoryStorePort, section: string, call: Tool
 }
 
 export function hidesUnseenText(memory: MemoryStorePort, section: string, call: ToolCall): boolean {
-  const body = memory.readSection(section);
+  const body = memory.readSection(section)?.trim() ?? "";
   if (!holdsText(body)) return false;
   const shown = shownTexts(memory, call).get(section);
   return shown === undefined || shown.body !== body || !modelHasAnswer(shown, call);

@@ -1,8 +1,9 @@
 import type { ModelMessage } from "ai";
 
+let calls = 0;
+
 export class ToolCallLog {
   private readonly messages: ModelMessage[];
-  private calls = 0;
 
   constructor(
     private readonly idPrefix: string,
@@ -12,8 +13,8 @@ export class ToolCallLog {
   }
 
   nextCallId(): string {
-    this.calls += 1;
-    return `${this.idPrefix}-${this.calls}`;
+    calls += 1;
+    return `${this.idPrefix}-${calls}`;
   }
 
   seenByModel(): ModelMessage[] {
