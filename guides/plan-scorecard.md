@@ -100,7 +100,7 @@ not been compared with plans that coaches wrote. The `source` of a limit says wh
    | `quality/unmeasured-plans.test.ts` | What your check says when days or steps are missing                                                                                                                                 |
    | `quality/rule-conflicts.test.ts`   | Nothing yet: your check fails an example plan that must pass every check. Correct the check or that example in the test, whichever is wrong                                         |
    | `quality/good-plans.test.ts`       | Nothing yet: a good plan fails your check. First look for a mistake in the check. If both are right, write the reason in `plans/quality-disputes.ts`                                |
-   | `baseline/baseline.test.ts`        | Run `plan-scorecard:baseline` last. It prints `WORSE ... not in the baseline yet` for a new check                                                                                   |
+   | `baseline/baseline.test.ts`        | Run `plan-scorecard:baseline` last. It prints `NOT COMPARED ... not in the baseline yet` for a new check                                                                            |
 
 5. **Look at the page.** Your check is on it without more work. Read what it says about Plans A and
    B, which were written as good examples, and about today's plans.
@@ -120,7 +120,9 @@ gives everyone the same plan. A test names the checks that must catch them.
 
 **You are the guard when a list is rewritten.** The commands do not know whether a change is meant:
 
-- `plan-scorecard:baseline` also writes numbers that got worse. It prints them as `WORSE`.
+- `plan-scorecard:baseline` also writes numbers that got worse. It prints them as `WORSE`, other new
+  results as `CHANGED`, and what it cannot compare with the old file, such as a new check, as
+  `NOT COMPARED`.
 - `plan-scorecard:merge-list` writes nothing when a broken promise or a lost plan has no known reason,
   or when more than 1 athlete in 100 gets no plan. It writes other changes, also newly lost plans.
 - `plan-scorecard:pair-list` writes nothing when a line of `pair-failures.txt` ends with `NO FINDING`,
