@@ -9,6 +9,7 @@ import {
 import type { PlanStep, ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { sampleAthletes } from "../athletes/random-athletes.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import {
   hardRide,
   rideChanged,
@@ -50,13 +51,11 @@ const SAME_TRAINING = {
 };
 const NO_WEEKS: ScorecardPlan = { title: "Nothing", weeks: [] };
 
-const TIME_LIMIT_MS = 10_000;
-
 let randomPlans: readonly ScorecardPlan[] = [];
 
 beforeAll(() => {
   randomPlans = sampleAthletes(20261228, 60).flatMap((input) => todaysPlanner(input) ?? []);
-}, TIME_LIMIT_MS);
+}, HANG_LIMIT_MS);
 
 const renamed = (plan: ScorecardPlan): ScorecardPlan => ({
   title: "Another title",

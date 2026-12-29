@@ -8,6 +8,7 @@ import type { DisputedCheck, Violation } from "../../../src/plan-scorecard/resul
 import { PLAN_CHECKS, scorePlan } from "../../../src/plan-scorecard/scorecard.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { plansForNamedAthletes, plansForRandomAthletes } from "../athletes/todays-plans.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import { KNOWN_BREAKS } from "../plans/known-breaks.js";
 import { PLAN_A } from "../plans/plan-a.js";
 import { PLAN_B } from "../plans/plan-b.js";
@@ -82,17 +83,21 @@ describe("which weeks are copies of which", () => {
     ]);
   });
 
-  it("reads each message of today's plans for the named and 200 random athletes", () => {
-    const plans = [
-      ...plansForNamedAthletes().map(([, written]) => written),
-      ...plansForRandomAthletes(SEED, RANDOM_ATHLETES),
-    ];
-    for (const { plan, athlete } of plans) {
-      const outcome = weeksNotCopied.run(plan, athlete, PROVISIONAL_THRESHOLDS);
-      const named = outcome.result === "fail" ? outcome.violations.length : 0;
-      expect(copiedWeeksIn(outcome).size).toBe(named);
-    }
-  });
+  it(
+    "reads each message of today's plans for the named and 200 random athletes",
+    () => {
+      const plans = [
+        ...plansForNamedAthletes().map(([, written]) => written),
+        ...plansForRandomAthletes(SEED, RANDOM_ATHLETES),
+      ];
+      for (const { plan, athlete } of plans) {
+        const outcome = weeksNotCopied.run(plan, athlete, PROVISIONAL_THRESHOLDS);
+        const named = outcome.result === "fail" ? outcome.violations.length : 0;
+        expect(copiedWeeksIn(outcome).size).toBe(named);
+      }
+    },
+    HANG_LIMIT_MS,
+  );
 
   it.each([
     ["other words", "the week is like week 1", 1],

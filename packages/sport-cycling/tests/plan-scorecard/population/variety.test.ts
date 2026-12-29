@@ -18,6 +18,7 @@ import {
 } from "../../../src/plan-scorecard/population/variety.js";
 import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import {
   hardRide,
   rideChanged,
@@ -32,13 +33,12 @@ import { plannedPopulation, samplePopulation, type InputPopulation } from "./ath
 
 const MERGE_SEED = 20261228;
 const MERGE_ATHLETES = 150;
-const TIME_LIMIT_MS = 30_000;
 
 let people: InputPopulation;
 
 beforeAll(() => {
   people = samplePopulation(MERGE_SEED, MERGE_ATHLETES);
-}, TIME_LIMIT_MS);
+}, HANG_LIMIT_MS);
 
 const populations = new Map<Planner, Population>();
 
@@ -126,7 +126,7 @@ describe("today's planner over many athletes", () => {
       for (const part of parts)
         expect(measuresOf(outcome)[`${part}: ratio`]).toBeGreaterThanOrEqual(2);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 
   it("is compared on enough athletes, who each stand in one far pair at most", () => {
@@ -173,10 +173,14 @@ describe("a planner that does not look at the athlete", () => {
   it.each([
     ["riding", ignoresTheRiding, ["load-shape", "session-content"]],
     ["goal", ignoresTheGoal, ["intensity-mix"]],
-  ] as const)("fails for goal and riding when it ignores the %s", (_name, planner, parts) => {
-    const population = populationBy(planner);
-    expect(failingParts(judge(population, plansFollowGoalAndRiding))).toEqual(parts);
-  });
+  ] as const)(
+    "fails for goal and riding when it ignores the %s",
+    (_name, planner, parts) => {
+      const population = populationBy(planner);
+      expect(failingParts(judge(population, plansFollowGoalAndRiding))).toEqual(parts);
+    },
+    HANG_LIMIT_MS,
+  );
 
   it("fails for goal and riding when it follows only the hours", () => {
     const population = populationBy(followsOnlyTheHours);
@@ -201,10 +205,14 @@ describe("what a pass does not prove, as the rules say", () => {
     ["knows two amounts of hours", knowsTwoAmountsOfHours, POPULATION_RULES],
     ["follows goal and riding the wrong way round", swapsGoalAndRiding, POPULATION_RULES],
     ["sees goal and riding only for events", seesGoalAndRidingOnlyForEvents, POPULATION_RULES],
-  ] as const)("a planner that %s can pass", (_name, planner, rules) => {
-    const population = populationBy(planner);
-    for (const rule of rules) expect(judge(population, rule).result).toBe("pass");
-  });
+  ] as const)(
+    "a planner that %s can pass",
+    (_name, planner, rules) => {
+      const population = populationBy(planner);
+      for (const rule of rules) expect(judge(population, rule).result).toBe("pass");
+    },
+    HANG_LIMIT_MS,
+  );
 
   it("no compared athlete has a limit on days or dates or a group ride", () => {
     const { veryDifferent, sameHours, almostTheSame } = populationBy(todaysPlanner);

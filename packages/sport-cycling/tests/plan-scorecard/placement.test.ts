@@ -8,10 +8,9 @@ import type { PlanSession, PlanStep, ScorecardPlan } from "../../src/plan-scorec
 import { weeksWithoutPlacement, type PlacementRules } from "../../src/plan-scorecard/placement.js";
 import { PROVISIONAL_THRESHOLDS } from "../../src/plan-scorecard/thresholds/index.js";
 import { outcomeOf, textsOf, weeksIn } from "./check-outcome.js";
+import { HANG_LIMIT_MS } from "./hang-limit.js";
 import { hardRide, SOUND_ATHLETE, withoutDates } from "./plans/sound-plan.js";
 import { at, easyRide, SUNDAY, TUESDAY, writtenPlan } from "./plans/written-plan.js";
-
-const TIME_LIMIT_MS = 30_000;
 
 const FLEXIBLE = { rideDays: { kind: "flexible" } } as const satisfies Partial<AthleteCard>;
 const MONDAY = 1;
@@ -346,7 +345,7 @@ describe("the search for days", () => {
       );
       expect(impossible).toBeGreaterThan(200);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 
   it(
@@ -376,6 +375,6 @@ describe("the search for days", () => {
       expect(seen.size).toBe(9);
       expect(Math.min(...seen.values())).toBeGreaterThanOrEqual(20);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 });

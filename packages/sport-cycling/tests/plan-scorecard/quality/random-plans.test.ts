@@ -4,11 +4,11 @@ import type { ExpectedRange, Violation } from "../../../src/plan-scorecard/resul
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { plansForRandomAthletes } from "../athletes/todays-plans.js";
 import { FAULTS } from "../faults/index.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import type { WrittenPlan } from "../plans/written-plan.js";
 
 const SEED = 20_261_229;
 const ATHLETES = 300;
-const TIME_LIMIT_MS = 30_000;
 
 const isInside = (measured: number, { atLeast, atMost, below }: ExpectedRange) =>
   measured >= (atLeast ?? Number.NEGATIVE_INFINITY) &&
@@ -34,13 +34,17 @@ const findingsIn = ({ plan, athlete }: WrittenPlan) =>
   });
 
 describe("every finding has a week of the plan and a number outside its expected range", () => {
-  it("in the plans with a fault", () => {
-    const findings = FAULTS.flatMap(({ cases }) =>
-      cases.flatMap(({ broken }) => findingsIn(broken)),
-    );
-    expect(findings.length).toBeGreaterThan(FAULTS.length);
-    expect(findings.filter((each) => !each.isWhole)).toEqual([]);
-  });
+  it(
+    "in the plans with a fault",
+    () => {
+      const findings = FAULTS.flatMap(({ cases }) =>
+        cases.flatMap(({ broken }) => findingsIn(broken)),
+      );
+      expect(findings.length).toBeGreaterThan(FAULTS.length);
+      expect(findings.filter((each) => !each.isWhole)).toEqual([]);
+    },
+    HANG_LIMIT_MS,
+  );
 
   it(
     "in today's plans for 300 random athletes",
@@ -49,6 +53,6 @@ describe("every finding has a week of the plan and a number outside its expected
       expect(plans.length).toBeGreaterThan(ATHLETES / 2);
       expect(plans.flatMap(findingsIn).filter((each) => !each.isWhole)).toEqual([]);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 });

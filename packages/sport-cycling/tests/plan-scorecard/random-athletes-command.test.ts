@@ -4,6 +4,7 @@ import { runOn, type Failure, type RunSummary } from "./athletes/athlete-run.js"
 import { mostPlansIn, mostWithoutPlanIn } from "./athletes/finding-rates.js";
 import { PROMISE_FINDINGS } from "./athletes/promise-findings.js";
 import type { sampleAthletes } from "./athletes/random-athletes.js";
+import { HANG_LIMIT_MS } from "./hang-limit.js";
 
 type Athletes = ReturnType<typeof sampleAthletes>;
 
@@ -67,11 +68,15 @@ describe("the exit code of the random command", () => {
     process.exitCode = exitCode;
   });
 
-  it("is 0 for today's planner", async () => {
-    expect(await exitCodeAfter(runOn)).toBe(0);
-    expect(console.log).toHaveBeenCalledWith("Seed: 7");
-    expect(saveAthletes).not.toHaveBeenCalled();
-  });
+  it(
+    "is 0 for today's planner",
+    async () => {
+      expect(await exitCodeAfter(runOn)).toBe(0);
+      expect(console.log).toHaveBeenCalledWith("Seed: 7");
+      expect(saveAthletes).not.toHaveBeenCalled();
+    },
+    HANG_LIMIT_MS,
+  );
 
   it("is 0 when every limit is just reached", async () => {
     const code = await exitCodeAfter((inputs) => ({

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EXPECTED_MISSES } from "../../../src/plan-scorecard/quality/expected-misses.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
 import { PLAN_CHECKS } from "../../../src/plan-scorecard/scorecard.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import { FAULTS } from "./index.js";
 import { newFindings } from "./new-findings.js";
 
@@ -31,17 +32,23 @@ describe("each fault trips the check that is meant to catch it", () => {
 });
 
 describe("the table of faults is complete", () => {
-  it("names no side effect that never happens", () => {
-    const unused = FAULTS.flatMap(({ id, mayFire, cases }) => {
-      const sideEffects = cases.flatMap((each) =>
-        newFindings(each)
-          .map(({ checkId }) => checkId)
-          .filter((checkId) => !each.mustFire.some((must) => must.checkId === checkId)),
-      );
-      return mayFire.filter((checkId) => !sideEffects.includes(checkId)).map((each) => [id, each]);
-    });
-    expect(unused).toEqual([]);
-  });
+  it(
+    "names no side effect that never happens",
+    () => {
+      const unused = FAULTS.flatMap(({ id, mayFire, cases }) => {
+        const sideEffects = cases.flatMap((each) =>
+          newFindings(each)
+            .map(({ checkId }) => checkId)
+            .filter((checkId) => !each.mustFire.some((must) => must.checkId === checkId)),
+        );
+        return mayFire
+          .filter((checkId) => !sideEffects.includes(checkId))
+          .map((each) => [id, each]);
+      });
+      expect(unused).toEqual([]);
+    },
+    HANG_LIMIT_MS,
+  );
 
   it("has a fault for every quality check that can measure something", () => {
     const caught = new Set(
