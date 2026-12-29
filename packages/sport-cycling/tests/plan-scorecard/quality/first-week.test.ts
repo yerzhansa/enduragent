@@ -1,23 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
-import { loadOf } from "../../../src/plan-scorecard/intensity.js";
 import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
-import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
-import {
-  inSessions,
-  inWeeks,
-  isKeySession,
-  longerWeeks,
-  planned,
-  weekOf,
-} from "../faults/fault.js";
+import { inSessions, inWeeks, isKeySession, longerWeeks, planned } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
-import { easy, intervals, long, NO_LOAD, resultOf, riders, runCheck } from "./run-check.js";
+import { THURSDAY } from "../plans/written-plan.js";
+import {
+  easy,
+  intervals,
+  loadOfEasyMinutes,
+  loadOfTheFirstWeek,
+  long,
+  NO_LOAD,
+  resultOf,
+  riders,
+  runCheck,
+} from "./run-check.js";
 
-const LOAD_OF_WEEK_ONE = weekOf(1).sessions.reduce(
-  (sum, session) => sum + loadOf(session, PROVISIONAL_THRESHOLDS).load,
-  0,
-);
+const LOAD_OF_WEEK_ONE = loadOfTheFirstWeek(PROVING_PLAN.plan);
 
 const resultFor = (athlete: Partial<AthleteCard>, plan: ScorecardPlan = PROVING_PLAN.plan) =>
   resultOf("first-week-fits", planned(plan, athlete));
@@ -50,6 +49,37 @@ describe("the load of the first week", () => {
   });
 });
 
+describe("a first week next to recent minutes without a recent load", () => {
+  const RECENT_LOAD = "missing: the athlete's weekly load in recent weeks";
+  const allHard = riders([
+    [intervals(4, 15, 95), intervals(4, 15, 95, THURSDAY), long(100)],
+    [easy(100), long(200)],
+  ]).plan;
+
+  it("asks for the load when the minutes fit", () => {
+    expect(resultFor({ recentWeeklyMinutes: 360 })).toBe(RECENT_LOAD);
+    expect(resultFor({ recentWeeklyMinutes: 290 }, allHard)).toBe(RECENT_LOAD);
+  });
+
+  it("fails on the minutes alone, whatever the load was", () => {
+    expect(resultFor({ recentWeeklyMinutes: 200 })).toBe("fail 1");
+    expect(resultFor({ recentWeeklyMinutes: 600 })).toBe("fail 1");
+    expect(resultFor({ recentWeeklyMinutes: 200, recentWeeklyLoad: LOAD_OF_WEEK_ONE })).toBe(
+      "fail 1",
+    );
+  });
+
+  it("fails on a load that rises too far, although the minutes fit", () => {
+    expect(resultFor({ recentWeeklyMinutes: 290, recentWeeklyLoad: 205 }, allHard)).toBe("fail 1");
+  });
+
+  it("passes when both are known and fit", () => {
+    expect(resultFor({ recentWeeklyMinutes: 360, recentWeeklyLoad: LOAD_OF_WEEK_ONE })).toBe(
+      "pass",
+    );
+  });
+});
+
 describe("a first week without rides", () => {
   const emptyFirstWeek = (factor: number) =>
     inWeeks([1], (week) => ({ ...week, sessions: [] }), longerWeeks([2], factor));
@@ -70,8 +100,9 @@ describe("a first week without rides", () => {
 
   it("is right when the athlete has the whole week off", () => {
     const rules = [{ kind: "dates-blocked", from: "1999-01-04", to: "1999-01-10" }] as const;
-    expect(resultFor({ rules }, emptyFirstWeek(1))).toBe("pass");
-    expect(resultFor({ rules }, emptyFirstWeek(1.5))).toBe("fail 2");
+    const athlete = { rules, recentWeeklyLoad: LOAD_OF_WEEK_ONE };
+    expect(resultFor(athlete, emptyFirstWeek(1))).toBe("pass");
+    expect(resultFor(athlete, emptyFirstWeek(1.5))).toBe("fail 2");
   });
 });
 
@@ -90,6 +121,7 @@ describe("a first week in the 14 days before the event", () => {
       riders([[easy(minutes / 3), long((minutes * 2) / 3)], [easy(60)], [easy(30)]], {
         goal: { kind: "event", date },
         recentWeeklyMinutes: 300,
+        recentWeeklyLoad: loadOfEasyMinutes(300),
         ...athlete,
       }),
     );

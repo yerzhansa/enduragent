@@ -37,6 +37,7 @@ import {
   type WrittenPlan,
   type WrittenRide,
 } from "../plans/written-plan.js";
+import { loadOfTheFirstWeek } from "./run-check.js";
 
 export type QualityThreshold = keyof Thresholds["quality"];
 
@@ -51,6 +52,7 @@ export interface Edge {
 
 const FRIDAY = 5;
 const BASE = PROVING_PLAN.plan;
+const recentWeeklyLoad = loadOfTheFirstWeek(BASE);
 
 const isTraining = (session: PlanSession) => !isEvent(session);
 
@@ -320,15 +322,15 @@ const LOAD: readonly Edge[] = [
     threshold: "firstWeekFrom",
     checkId: "first-week-fits",
     week: 1,
-    inside: planned(BASE, { recentWeeklyMinutes: 434 }),
-    outside: planned(BASE, { recentWeeklyMinutes: 435 }),
+    inside: planned(BASE, { recentWeeklyMinutes: 434, recentWeeklyLoad }),
+    outside: planned(BASE, { recentWeeklyMinutes: 435, recentWeeklyLoad }),
   },
   {
     threshold: "firstWeekUpTo",
     checkId: "first-week-fits",
     week: 1,
-    inside: planned(BASE, { recentWeeklyMinutes: 336 }),
-    outside: planned(BASE, { recentWeeklyMinutes: 335 }),
+    inside: planned(BASE, { recentWeeklyMinutes: 336, recentWeeklyLoad }),
+    outside: planned(BASE, { recentWeeklyMinutes: 335, recentWeeklyLoad }),
   },
 ];
 

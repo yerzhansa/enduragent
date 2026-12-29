@@ -8,7 +8,7 @@ import { reaches, shownOutside } from "./amounts.js";
 import { growsAbove, knownLoad, staysBelow, type Answer, type RideLoad } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type PlanFacts, type WeekFacts } from "./plan-facts.js";
 import { TAPER_KIND_OF } from "./race-weeks.js";
-import { isBackFromTimeOff } from "./recent-riding.js";
+import { isBackFromTimeOff, RECENT_LOAD } from "./recent-riding.js";
 import { roomInAWeek } from "./room.js";
 import { EVENT_TYPE } from "./taper-size.js";
 import { percentThatFits } from "./what-fits.js";
@@ -105,7 +105,7 @@ export const firstWeekFits: PlanCheck = {
   tier: "quality",
   safety: true,
   statement:
-    "The first week has 85 to 110 percent of the minutes, and of the load when it is known, that the athlete rode in recent weeks. When days off or limits leave less room than the next loading week needs, the 85 percent count only for the part that still fits. A first week that already belongs to the last 7 days before the event keeps 40 percent of that, and one in the first taper step of an ultra or a stage race 65 percent. There is no lower limit when the week fills the athlete's time or holds the event.",
+    "The first week has 85 to 110 percent of the minutes and of the load that the athlete rode in recent weeks. When one of the two is missing, the other can still show that the week does not fit, but not that it does. When days off or limits leave less room than the next loading week needs, the 85 percent count only for the part that still fits. A first week that already belongs to the last 7 days before the event keeps 40 percent of that, and one in the first taper step of an ultra or a stage race 65 percent. There is no lower limit when the week fills the athlete's time or holds the event.",
   run: (plan, athlete, thresholds) => {
     const { recentWeeklyMinutes, recentWeeklyLoad } = athlete;
     const facts = planFactsOf(plan, athlete, thresholds);
@@ -140,12 +140,16 @@ export const firstWeekFits: PlanCheck = {
       findingsAbout(amount, facts, leastPercents, thresholds),
     );
     const answers = findings.map(({ answer }) => answer);
-    const stepsOrNothing = answers.includes("unclear") ? STEPS_OF_EACH_RIDE : null;
-    const missing = answers.includes("depends-on-the-event-type") ? EVENT_TYPE : stepsOrNothing;
+    const missing = [
+      ...(minutes.length === 0 ? [RECENT_MINUTES] : []),
+      ...(answers.includes("depends-on-the-event-type") ? [EVENT_TYPE] : []),
+      ...(load.length === 0 ? [RECENT_LOAD] : []),
+      ...(answers.includes("unclear") ? [STEPS_OF_EACH_RIDE] : []),
+    ];
     return judged(
       findings.flatMap(({ answer, violation }) => (answer === "yes" ? [violation] : [])),
       minutes.length + load.length,
-      minutes.length === 0 ? RECENT_MINUTES : missing,
+      missing.at(0) ?? null,
     );
   },
 };

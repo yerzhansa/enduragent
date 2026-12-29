@@ -62,6 +62,7 @@ describe("what the quality checks say when they cannot measure", () => {
   it("names what is missing for a plan with everything a plan can hold", () => {
     const missing = Object.entries(PROVED).filter(([, result]) => result.startsWith("missing"));
     expect(missing).toEqual([
+      ["first-week-fits", "missing: the athlete's weekly load in recent weeks"],
       [
         "first-week-hard-days",
         "missing: how many hard days a week the athlete rode in recent weeks",

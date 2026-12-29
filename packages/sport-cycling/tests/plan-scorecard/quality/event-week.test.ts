@@ -14,7 +14,16 @@ import {
   writtenPlan,
   type WrittenRide,
 } from "../plans/written-plan.js";
-import { easy, groupRide, groupRideRule, intervals, long, resultOf, riders } from "./run-check.js";
+import {
+  easy,
+  groupRide,
+  groupRideRule,
+  intervals,
+  loadOfEasyMinutes,
+  long,
+  resultOf,
+  riders,
+} from "./run-check.js";
 
 const MONDAY = 1;
 const event = (weekday: typeof MONDAY | typeof WEDNESDAY | typeof SUNDAY) =>
@@ -88,6 +97,7 @@ describe("the first week of a plan with the event in it", () => {
       "first-week-fits",
       riders([[easyRide(WEDNESDAY, minutes), event(SUNDAY)], [easy(60)]], {
         recentWeeklyMinutes: 300,
+        recentWeeklyLoad: loadOfEasyMinutes(300),
         goal: { kind: "event", date: eventDate },
       }),
     );

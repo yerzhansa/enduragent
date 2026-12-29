@@ -4,12 +4,10 @@ import type { PlanCheck, Violation } from "../result.js";
 import { changePercent, exceeds, shownOutside } from "./amounts.js";
 import { growsAbove, knownLoad, type RideLoad } from "./load-range.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type WeekFacts } from "./plan-facts.js";
-import { isBackToRiding } from "./recent-riding.js";
+import { isBackToRiding, RECENT_LOAD } from "./recent-riding.js";
 import { isCutAgainst, loadsInTheRoom } from "./what-fits.js";
 
 const LOAD_AFTER_NO_RIDES = "the load the athlete can carry after weeks without rides";
-
-const RECENT_LOAD = "the athlete's weekly load in recent weeks";
 
 type Verdict = "jump" | "no-jump" | { readonly missing: string };
 

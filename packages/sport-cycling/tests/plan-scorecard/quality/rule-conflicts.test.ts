@@ -21,7 +21,15 @@ import {
   type WrittenPlan,
   type WrittenRide,
 } from "../plans/written-plan.js";
-import { groupRide, groupRideRule, intervals, resultOf, riders, upToOn } from "./run-check.js";
+import {
+  groupRide,
+  groupRideRule,
+  intervals,
+  loadOfTheFirstWeek,
+  resultOf,
+  riders,
+  upToOn,
+} from "./run-check.js";
 
 const { intensity, promises, quality, structure } = PROVISIONAL_THRESHOLDS;
 const FIRST_WEEK = { start: "1999-01-04", end: "1999-01-10" };
@@ -244,6 +252,11 @@ const besideTwoGroupRides = (weeklyMinutesLimit: number): WrittenPlan => {
   });
 };
 
+const afterWeeksLikeTheFirst = ({ plan, athlete }: WrittenPlan): WrittenPlan => ({
+  plan,
+  athlete: { ...athlete, recentWeeklyLoad: loadOfTheFirstWeek(plan) },
+});
+
 interface Proof {
   readonly inside: WrittenPlan;
   readonly outside: WrittenPlan;
@@ -294,9 +307,11 @@ describe("two rules that no plan of some athletes can keep", () => {
     expect(resultOf(checkId, inside)).toMatch(/^fail/u);
   });
 
-  it.each(RULE_CONFLICTS)("$id: a plan passes everything one step outside", ({ id }) => {
-    const { outside, isImpossible } = PROOFS[id];
+  it.each(RULE_CONFLICTS)("$id: a plan passes everything one step outside", ({ id, checkId }) => {
+    const { isImpossible } = PROOFS[id];
+    const outside = afterWeeksLikeTheFirst(PROOFS[id].outside);
     expect(isImpossible(outside)).toBe(false);
+    expect(resultOf(checkId, outside)).toBe("pass");
     expect(brokenPromisesOf(outside)).toEqual([]);
     expect(failingChecksOf(outside)).toEqual([]);
   });

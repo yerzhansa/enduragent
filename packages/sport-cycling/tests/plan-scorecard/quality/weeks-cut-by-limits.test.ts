@@ -14,7 +14,19 @@ import {
   TUESDAY,
   type WrittenRide,
 } from "../plans/written-plan.js";
-import { daysOff, easy, intervals, long, resultOf, riders, upTo } from "./run-check.js";
+import {
+  daysOff,
+  easy,
+  intervals,
+  loadOfEasyMinutes,
+  loadOfTheFirstWeek,
+  long,
+  resultOf,
+  riders,
+  upTo,
+} from "./run-check.js";
+
+const recentWeeklyLoad = loadOfTheFirstWeek(PROVING_PLAN.plan);
 
 const NEVER_BINDS: readonly (readonly [string, AthleteRule])[] = [
   ["no ride over 5 hours", upTo(300, null, null)],
@@ -52,7 +64,7 @@ describe("a limit that takes a few minutes", () => {
         session.role !== "event" && session.minutes > most ? lasting(session, most) : session,
       ),
     }));
-    expect(resultOf(id, planned(shorter, { rules: [rule] }))).toBe("pass");
+    expect(resultOf(id, planned(shorter, { rules: [rule], recentWeeklyLoad }))).toBe("pass");
   });
 });
 
@@ -82,10 +94,12 @@ describe("a first week that the athlete's days off cut", () => {
   const withoutTwoRides = inWeeks([1], (week) => ({ ...week, sessions: week.sessions.slice(2) }));
 
   it("is not too light", () => {
-    expect(resultOf("first-week-fits", planned(withoutTwoRides, { rules: [FIRST_DAYS_OFF] }))).toBe(
+    const rules = [FIRST_DAYS_OFF];
+    const cut = planned(withoutTwoRides, { rules, recentWeeklyLoad: loadOfEasyMinutes(360) });
+    expect(resultOf("first-week-fits", cut)).toBe("pass");
+    expect(resultOf("first-week-fits", planned(PROVING_PLAN.plan, { recentWeeklyLoad }))).toBe(
       "pass",
     );
-    expect(resultOf("first-week-fits", PROVING_PLAN)).toBe("pass");
   });
 
   it("is too light when it leaves the days that are left empty", () => {
@@ -211,7 +225,10 @@ describe("a week that days off or a limit really cut", () => {
 describe("a day off that takes one ride, when the day of every other ride is free", () => {
   const FOUR_DAYS = { kind: "chosen", weekdays: [TUESDAY, THURSDAY, SATURDAY, SUNDAY] } as const;
   const resultWith = (id: string, plan: ScorecardPlan, dayOff: string) =>
-    resultOf(id, planned(plan, { rideDays: FOUR_DAYS, rules: [daysOff(dayOff)] }));
+    resultOf(
+      id,
+      planned(plan, { rideDays: FOUR_DAYS, rules: [daysOff(dayOff)], recentWeeklyLoad }),
+    );
   const onFourDays = inSessions([12], (session, week) =>
     session.id.endsWith("-day-3")
       ? { ...session, id: "week-12-day-6", date: dateAfter(week.start, SATURDAY - 1) }

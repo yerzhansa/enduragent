@@ -1,4 +1,5 @@
 import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import { loadOf } from "../../../src/plan-scorecard/intensity.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
 import type { CheckResult } from "../../../src/plan-scorecard/result.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
@@ -15,7 +16,7 @@ import {
   type WrittenPlan,
   type WrittenRide,
 } from "../plans/written-plan.js";
-import type { Effort, Weekday } from "../../../src/plan-scorecard/plan.js";
+import type { Effort, ScorecardPlan, Weekday } from "../../../src/plan-scorecard/plan.js";
 
 export function runCheck(id: string, { plan, athlete }: WrittenPlan): CheckResult {
   const check = QUALITY_CHECKS.find((candidate) => candidate.id === id);
@@ -29,7 +30,7 @@ export function resultOf(id: string, written: WrittenPlan): string {
     case "pass":
       return "pass";
     case "fail":
-      return `fail ${outcome.violations.map(({ place }) => place.week ?? "plan").join(" ")}`;
+      return `fail ${[...new Set(outcome.violations.map(({ place }) => place.week ?? "plan"))].join(" ")}`;
     case "not-applicable":
       return "not-applicable";
     case "not-measurable":
@@ -112,3 +113,9 @@ export const daysOff = (from: string, to: string = from): AthleteRule => ({
   from,
   to,
 });
+
+export const loadOfTheFirstWeek = ({ weeks: [first] }: ScorecardPlan): number =>
+  first.sessions.reduce((sum, ride) => sum + loadOf(ride, PROVISIONAL_THRESHOLDS).load, 0);
+
+export const loadOfEasyMinutes = (minutes: number): number =>
+  loadOfTheFirstWeek(riders([[easy(minutes)]]).plan);

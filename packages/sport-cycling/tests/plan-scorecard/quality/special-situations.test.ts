@@ -18,6 +18,7 @@ import {
   groupRide,
   groupRideRule,
   intervals,
+  loadOfEasyMinutes,
   long,
   resultOf,
   riders,
@@ -38,6 +39,11 @@ const brokenPromisesOf = ({ plan, athlete }: WrittenPlan) =>
   PROMISE_CHECKS.filter(
     (check) => check.run(plan, athlete, PROVISIONAL_THRESHOLDS).result === "fail",
   ).map(({ id }) => id);
+
+const EASY_WEEKS_OF_300 = {
+  recentWeeklyMinutes: 300,
+  recentWeeklyLoad: loadOfEasyMinutes(300),
+};
 
 const century = eventRide(SUNDAY, "Synthetic Century", 330);
 const eventOn = (date: string): Partial<AthleteCard> => ({
@@ -101,11 +107,11 @@ const SITUATIONS: readonly Situation[] = [
     checkId: "first-week-fits",
     good: riders([[easy(60), long(75)], [eventRide(WEDNESDAY, "Synthetic Century", 330)]], {
       ...eventOn("1999-01-13"),
-      recentWeeklyMinutes: 300,
+      ...EASY_WEEKS_OF_300,
     }),
     faulty: riders([[easy(40), long(50)], [eventRide(WEDNESDAY, "Synthetic Century", 330)]], {
       ...eventOn("1999-01-13"),
-      recentWeeklyMinutes: 300,
+      ...EASY_WEEKS_OF_300,
     }),
     failsIn: "fail 1",
   },
@@ -115,11 +121,11 @@ const SITUATIONS: readonly Situation[] = [
     good: riders([[easy(80), long(100)], [century]], {
       ...eventOn("1999-01-17"),
       eventType: "ultra",
-      recentWeeklyMinutes: 300,
+      ...EASY_WEEKS_OF_300,
     }),
     faulty: riders([[easy(80), long(100)], [century]], {
       ...eventOn("1999-01-17"),
-      recentWeeklyMinutes: 300,
+      ...EASY_WEEKS_OF_300,
     }),
     failsIn: "fail 1",
   },
@@ -247,7 +253,7 @@ describe("a special situation that is not the fault of the plan", () => {
   });
 
   it.each(SITUATIONS)("$checkId: $when", ({ checkId, good }) => {
-    expect(resultOf(checkId, good)).not.toMatch(/^fail/u);
+    expect(resultOf(checkId, good)).toMatch(/^(?:pass|not-applicable)$/u);
   });
 });
 

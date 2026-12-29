@@ -11,7 +11,7 @@ import {
   WEDNESDAY,
   type WrittenRide,
 } from "../plans/written-plan.js";
-import { easy, intervals, long, resultOf, riders } from "./run-check.js";
+import { easy, intervals, loadOfEasyMinutes, long, resultOf, riders } from "./run-check.js";
 
 type Weeks = readonly (readonly WrittenRide[])[];
 
@@ -173,7 +173,11 @@ describe("the time an athlete has", () => {
     const firstWeek = (weeklyMinutesLimit: number) =>
       resultOf(
         "first-week-fits",
-        riders([[easy(90), long(110)]], { weeklyMinutesLimit, recentWeeklyMinutes: 300 }),
+        riders([[easy(90), long(110)]], {
+          weeklyMinutesLimit,
+          recentWeeklyMinutes: 300,
+          recentWeeklyLoad: loadOfEasyMinutes(300),
+        }),
       );
     expect(firstWeek(200)).toBe("pass");
     expect(firstWeek(300)).toBe("fail 1");
