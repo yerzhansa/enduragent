@@ -1885,9 +1885,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "Lepo"
-      },
       "date": {
         "dayMonth": "{{day}}. {{month}}",
         "shortWeekdayDate": "{{weekday}} {{date}}",
@@ -1918,12 +1915,6 @@
         "timeout": "Vienti kesti liian kauan. Yritä uudelleen.",
         "writeFailed": "Vientitiedostoa ei voitu tallentaa tähän sijaintiin."
       }
-    },
-    "response": {
-      "seconds": "{{value}} s"
-    },
-    "ride": {
-      "zone": "Alue"
     }
   },
   "cli": {
@@ -2076,9 +2067,7 @@
       "unknownCommand": "Tuntematon komento: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Käyttö: {{binaryName}} [command]\n\nKomennot:\n  {{setup}}                     Ohjattu asetustiedoston luonti\n  {{version}}                   Näytä nykyinen versio\n  {{addSender}}       Valtuuta {{telegram}}-käyttäjätunnus käyttämään bottia\n  {{removeSender}}    Peru aiemmin valtuutetun {{telegram}}-käyttäjätunnuksen oikeus\n  {{listSenders}}              Näytä sallitut lähettäjät ja tunnetut mahdolliset istunnot\n  (ei komentoa)             Käynnistä valmennusagentti ({{telegram}}- tai CLI-tila)\n\nValinnat:\n  {{help}}                    Näytä tämä ohje",
       "usageUserid": "Käyttö: {{binaryName}} {{command}} <userId>",
-      "userId": "  Käyttäjätunnus: {{capturedId}}",
-      "usageNotice": "{{displayName}} lähettää nimettömiä käyttötietoja. Ei koskaan keskustelujen tekstiä tai harjoitustietoja. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}",
-      "usagePrivacy": "Käyttötiedot: nimettömiä, ei koskaan keskustelujen tekstiä tai harjoitustietoja. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}. Mitä lähetämme: {{url}}"
+      "userId": "  Käyttäjätunnus: {{capturedId}}"
     },
     "update": {
       "installing": "Asennetaan pakettia {{package}}...",
@@ -2086,27 +2075,13 @@
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "Valmis. {{summary}}.",
-      "expired": "Ehdotus vanheni. Pyydä uudelleen, niin teen uuden ehdotuksen.",
-      "failed": "Se ei onnistunut. {{message}}",
-      "refused": "Mitään ei muutettu. {{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}} hylkäsi pyynnön. Tarkista {{service}}-yhteytesi tai API-avaimesi.",
-      "intervalsTransient": "En saanut juuri nyt yhteyttä palveluun {{service}}. Yritä pian uudelleen.",
       "modelUnavailable": "{{provider}} ei enää tarjoa tätä mallia. Valitse toinen malli kohdassa Asetukset, Valmentaja ja lähetä sitten viestisi uudelleen.",
       "openRouterCredits": "{{openrouter}}-tililläsi ei ole tarpeeksi krediittejä. Lisää krediittejä palvelussa {{openrouter}} ja lähetä sitten viestisi uudelleen.",
       "providerCredentials": "Mallin palveluntarjoaja hylkäsi API-avaimen. Tarkista palveluntarjoajan tunnistautumistietosi.",
       "providerCredits": "{{provider}}-tililläsi ei ole tarpeeksi krediittejä. Lisää krediittejä palvelussa {{provider}} ja lähetä sitten viestisi uudelleen.",
       "providerDown": "Mallin palveluntarjoajalla on ongelmia. Yritä uudelleen muutaman minuutin kuluttua.",
       "rateLimit": "Pyyntöjä on nyt liikaa. Yritä pian uudelleen.",
-      "rateLimitDefault": "Pyyntöjä on nyt liikaa. Yritä uudelleen noin minuutin kuluttua.",
-      "rateLimitMinutes_one": "Pyyntöjä on nyt liikaa. Yritä uudelleen noin {{minutes}} minuutin kuluttua.",
-      "rateLimitMinutes_other": "Pyyntöjä on nyt liikaa. Yritä uudelleen noin {{minutes}} minuutin kuluttua.",
-      "rateLimitSeconds_one": "Pyyntöjä on nyt liikaa. Yritä uudelleen noin {{seconds}} sekunnin kuluttua.",
-      "rateLimitSeconds_other": "Pyyntöjä on nyt liikaa. Yritä uudelleen noin {{seconds}} sekunnin kuluttua.",
-      "reauth": "{{provider}}-kirjautumisesi ei enää ole voimassa. Kirjaudu uudelleen jatkaaksesi.",
       "reauthSetup": "{{provider}}-kirjautumisesi ei enää ole voimassa. Avaa käyttöönotto ja kirjaudu uudelleen.",
       "unknown": "Pahoittelut, jokin meni pieleen. Yritä uudelleen.",
       "keyRateLimited": "Tätä avainta rajoitetaan juuri nyt.",
@@ -2134,193 +2109,9 @@
       "prepared": "Harjoitusten tarkistus on valmis hyväksyttäväksi.",
       "savedInformationFailed": "Tallensin tietosi, mutta en pystynyt valmistelemaan harjoitusten tarkistusta."
     },
-    "proposal": {
-      "create": "Luo harjoitus \"{{name}}\" päivälle {{date}}",
-      "createFallback": "Luo harjoitus",
-      "createStrength": "Luo voimaharjoitus \"{{name}}\" päivälle {{date}}",
-      "createStrengthFallback": "Luo voimaharjoitus",
-      "date": "päivämääräksi {{date}}",
-      "delete": "Poista harjoitus \"{{name}}\" päivältä {{date}}",
-      "description": "kuvaus",
-      "duration_one": "kestoksi {{seconds}} sekunti",
-      "duration_other": "kestoksi {{seconds}} sekuntia",
-      "name": "nimeksi \"{{name}}\"",
-      "savePlan": "Tallenna harjoitussuunnitelma. Tämä korvaa nykyisen tallennetun suunnitelman",
-      "savePlanDetail": "Tallenna harjoitussuunnitelma. Tämä korvaa nykyisen tallennetun suunnitelman. {{detail}}",
-      "selectedFields": "valitut kentät",
-      "structure": "harjoituksen rakenne",
-      "trainingLoad": "harjoituskuormaksi {{load}}",
-      "unnamed": "Nimetön harjoitus",
-      "update": "Päivitä harjoitus \"{{name}}\" päivälle {{date}}. {{detail}}"
-    },
     "refusal": {
       "spendCapReached": "Tämän päivän kielimallin kulutus on saavuttanut päivärajasi {{cap}}, joten valmentaja ei vastannut. Jos haluat jatkaa tänään, nosta rajaa tai vaihda tilaan Varoita kohdassa Asetukset › Kulutus."
     }
-  },
-  "telegram": {
-    "capture": {
-      "code": "Tunnistetaan käyttäjälle {{username}}. Pariliitoskoodi: {{code}}",
-      "invalidBot": "Botin tunniste ei vastaa kelvollista {{service}}-bottia.",
-      "sendCode": "Lähetä tämä koodi botille omalta tililtäsi."
-    },
-    "confirmation": {
-      "cancel": "Peruuta",
-      "canceled": "Peruutettu. Mitään ei muutettu.",
-      "confirm": "Vahvista",
-      "expired": "Ehdotus vanheni. Pyydä uudelleen, niin teen uuden ehdotuksen."
-    },
-    "error": {
-      "delivery": "Vastaus on valmis, mutta {{service}} ei saanut toimitettua sitä. Lähetä \"{{keyword}}\", niin lähetän saman vastauksen uudelleen.",
-      "transport": "Pahoittelut, jokin meni pieleen. Yritä uudelleen."
-    },
-    "language": {
-      "automatic": "Automaattinen",
-      "choose": "Valitse kielesi",
-      "environment": "Muuttuja {{variable}} määrää kieleksi {{language}}. Alla olevat valinnat tallennetaan, mutta ne tulevat käyttöön vasta, kun muuttuja poistetaan.",
-      "environmentWins": "Tallennettu. {{variable}} määrää kielen tällä hetkellä."
-    },
-    "menu": {
-      "plan": "Luo harjoitussuunnitelma",
-      "review": "Tarkista viimeisin harjoituksesi",
-      "start": "Aloita uusi keskustelu",
-      "status": "Tarkista nykyinen kunto, väsymys ja tuoreus",
-      "sync": "Pakota harjoitustietojen päivitys palvelusta {{service}}",
-      "update": "Tarkista ja asenna päivitykset",
-      "version": "Näytä nykyinen versio",
-      "whatsnew": "Katso uusimman version muutokset",
-      "workout": "Hae tämän päivän harjoitus",
-      "feedback": "Lähetä viesti Enduragentin tekijöille"
-    },
-    "pairing": {
-      "askOwner": "Muussa tapauksessa pyydä botin omistajaa valtuuttamaan käyttäjätunnuksesi.",
-      "desktopApproval": "Hyväksy avaamalla {{product}} → Asetukset → Telegram.",
-      "desktopIdentity": "{{service}}-käyttäjätunnuksesi on",
-      "identity": "Hei {{name}}, {{service}}-käyttäjätunnuksesi on",
-      "owner": "Jos olet botin omistaja:",
-      "private": "Tämä botti on yksityinen.",
-      "run": "suorita",
-      "shell": "päätteessä sillä koneella, jolla botti toimii, ja lähetä sitten viestisi uudelleen.",
-      "unnamed": "sinä"
-    },
-    "plan": {
-      "failed": "Pahoittelut, suunnitelman luomisessa meni jokin pieleen. Yritä uudelleen.",
-      "working": "Analysoin tietojasi ja laadin suunnitelmaa…"
-    },
-    "release": {
-      "desktopReleaseNotes": "Näet julkaisutiedot avaamalla työpöytäsovelluksen.",
-      "desktopUpdateDescription": "Tarkista päivitykset työpöytäsovelluksessa",
-      "desktopUpdateNotice": "Päivitykset asennetaan työpöytäsovelluksesta.",
-      "failed": "Pahoittelut, en saanut haettua julkaisutietoja. Yritä uudelleen.",
-      "fetchUnavailable": "Julkaisutietoja ei voitu hakea palvelusta {{service}}. Katso {{url}}",
-      "fullNotes": "Kaikki julkaisutiedot: {{url}}",
-      "heading": "**Uutta versiossa {{version}}**",
-      "install": "Käytössäsi on {{current}}. Asenna {{latest}} lähettämällä {{command}}.",
-      "noSummary": "_Tälle julkaisulle ei ole kirjoitettu urheilijoille suunnattua yhteenvetoa._",
-      "repositoryMissing": "Ohjelman {{binary}} {{service}}-koodivarastoa ei löytynyt.",
-      "unavailable": "Palveluun {{service}} ei saatu yhteyttä uusimman version tarkistamiseksi. Yritä myöhemmin uudelleen.",
-      "upToDate": "Käytössäsi on uusin versio.",
-      "working": "Haetaan julkaisutietoja…"
-    },
-    "resend": {
-      "missing": "Minulla ei ole tuoretta vastausta lähetettäväksi uudelleen."
-    },
-    "review": {
-      "failed": "Pahoittelut, harjoituksesi tarkistamisessa meni jokin pieleen. Yritä uudelleen.",
-      "working": "Tarkistan viimeisintä harjoitustasi…",
-      "workingWithArgs": "Tarkistan viimeisintä harjoitustasi ({{args}})…"
-    },
-    "security": {
-      "allowlist_one": "[security] Palvelun {{service}} sallitut lähettäjät: tila {{policy}} ({{formattedCount}} sallittu lähettäjä, ensisijainen: {{primary}}). Lähde: {{source}}.",
-      "allowlist_other": "[security] Palvelun {{service}} sallitut lähettäjät: tila {{policy}} ({{formattedCount}} sallittua lähettäjää, ensisijainen: {{primary}}). Lähde: {{source}}.",
-      "authorization": "Palvelun {{service}} lähettäjän valtuutus",
-      "commitUncertain": "Palvelun {{service}} lähettäjän valtuutuksen tallentumisesta ei ole varmuutta.",
-      "commitUncertainAt": "Palvelun {{service}} lähettäjän valtuutuksen tallentumisesta polkuun {{path}} ei ole varmuutta.",
-      "emptyAllowlist": "[security] {{diagnostic}}: sallittujen lähettäjien luettelon tilassa ei ole kelvollisia {{field}}-merkintöjä. Käytetään oletuspariliitosta.",
-      "invalidEntry": "[security] {{diagnostic}}: virheellinen {{field}}-merkintä {{entry}} hylättiin.",
-      "invalidEntryPrivate": "[security] {{diagnostic}}: virheellinen {{field}}-merkintä hylättiin.",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" ei ole kelvollinen {{service}}-käyttäjätunnus (oltava positiivinen kokonaisluku, vähintään {{minimumDigits}} numeroa, ei etunollaa). Käytetään oletusta.",
-      "invalidField": "[security] {{diagnostic}}: virheellinen {{field}}. Käytetään oletuspariliitosta.",
-      "invalidJson": "[security] {{path}} ei ole kelvollista {{format}}-muotoa ({{error}}). Käytetään oletuspariliitosta.",
-      "invalidSender": "Virheellinen lähettäjän tunnus {{id}}: oltava positiivinen kokonaisluku (vähintään {{minimumDigits}} numeroa, ei etunollaa).",
-      "lockFailed": "Polkua {{path}} ei voitu lukita vanhentuneen lukituksen poiston ja uuden yrityksen jälkeen.",
-      "lockHeld": "Palvelun {{service}} lähettäjän valtuutuksen lukitus on varattu.",
-      "lockHeldByProcess": "Toinen {{process}}-prosessi pitää polkua {{path}} lukittuna. Yritä hetken kuluttua uudelleen.",
-      "middlewareError": "[security] väliohjelmistovirhe: {{error}}",
-      "mutationNotWritten": "Työpöytäsovelluksen lähettäjämuutos päättyi tallentamatta.",
-      "none": "ei mitään",
-      "noSenders": "[security] Sallittuja lähettäjiä ei ole määritetty. Lähetä botille yksityisviesti saadaksesi käyttäjätunnuksesi numeron ja valtuuta sitten itsesi komennolla `{{command}}`.",
-      "open_one": "[security] VAROITUS: Yksityisviestikäytäntö on OPEN. Tämä botti vastaa KAIKILLE {{service}}-käyttäjille, jotka löytävät sen.\n[security] VAROITUS: Poista muuttuja {{variable}} käytöstä palauttaaksesi sallittujen lähettäjien luettelon ja pariliitoksen.\n[security] Tallennettu sallittujen lähettäjien luettelo: {{formattedCount}} lähettäjä (ensisijainen: {{primary}}). Lähde: {{source}}.",
-      "open_other": "[security] VAROITUS: Yksityisviestikäytäntö on OPEN. Tämä botti vastaa KAIKILLE {{service}}-käyttäjille, jotka löytävät sen.\n[security] VAROITUS: Poista muuttuja {{variable}} käytöstä palauttaaksesi sallittujen lähettäjien luettelon ja pariliitoksen.\n[security] Tallennettu sallittujen lähettäjien luettelo: {{formattedCount}} lähettäjää (ensisijainen: {{primary}}). Lähde: {{source}}.",
-      "permissions": "[security] Polun {{path}} käyttöoikeuksia tiukennettiin arvosta {{previous}} arvoon {{next}}.",
-      "recoveryRequired": "Palvelun {{service}} lähettäjän valtuutus on palautettava.",
-      "recoveryRequiredAt": "Palvelun {{service}} lähettäjän valtuutus on palautettava polussa {{path}}.",
-      "serving": "[security] Avoin yksityisviestikäytäntö: palvellaan lähettäjää {{senderId}}, jota ei ole sallittujen lähettäjien luettelossa."
-    },
-    "session": {
-      "resetCaveat": "Huomaa: en voinut nollata edellistä keskusteluamme kokonaan, joten osa sen sisällöstä voi edelleen vaikuttaa vastauksiini.",
-      "resetFailed": "Keskustelun nollaamisessa meni jokin pieleen. Historiasi säilyy ennallaan. Yritä komentoa {{command}} uudelleen."
-    },
-    "snapshot": {
-      "failed": "Pahoittelut, tilannekuvan esittämisessä meni jokin pieleen.",
-      "help": "{{raw}}: tulosta {{file}} ennen tietojen kuratointia (tai yksi osio)\n{{help}}: näytä tämä luettelo\n\nKomennon {{command}} tulevat versiot näyttävät mittareita, suorituksia, hyvinvointia,\nintervalleja, reittejä, historiaa, FTP:n ja validointituloksia. Toistaiseksi vain\n{{rawCommand}} on toteutettu.",
-      "interrupted": "Tilannekuva keskeytyi osassa {{chunk}}/{{total}}. Suorita {{command}} uudelleen tai tulosta vain yksi osa komennolla {{sectionCommand}}.",
-      "notSynced": "Reference ei ole vielä synkronoinut. Kokeile ensin komentoa `{{command}}`.",
-      "operatorOnly": "Raakatilannekuvat ovat vain ensisijaisen ylläpitäjän käytettävissä.",
-      "unknownSection": "Tuntematon osio: `{{section}}`.\n\nKelvolliset osiot: {{sections}}."
-    },
-    "status": {
-      "working": "Haen kuntotietojasi…"
-    },
-    "sync": {
-      "complete": "Synkronointi ✅",
-      "cooldown": "Synkronointi valmistui juuri. Odota {{seconds}} s ennen kuin pakotat uuden päivityksen.",
-      "desktopComplete": "Synkronointi valmis. Harjoitustietosi ovat ajan tasalla.",
-      "desktopReferenceFailed": "Harjoitustiedot synkronoitiin, mutta valmennustietoja ei voitu päivittää. Yritä komentoa {{command}} uudelleen.",
-      "desktopUnchanged": "Tiedot ovat jo ajan tasalla. Uusia harjoitustietoja ei löytynyt.",
-      "elapsed": "{{timestamp}} ({{elapsed}})",
-      "failed": "Pahoittelut, synkronoinnissa meni jokin pieleen. Yritä uudelleen.",
-      "future": "{{timestamp}} (tulevaisuudessa, tarkista järjestelmän kello)",
-      "hoursAgo": "{{hours}} h sitten",
-      "lastSync": "Viimeisin synkronointi: {{timestamp}}",
-      "minutesAgo": "{{minutes}} min sitten",
-      "refreshed": "Päivitetty: {{sections}}",
-      "restricted_one": "{{source}} piilottaa {{number}} suorituksen yhteensä {{total}} suorituksesta, joten sitä ei sisällytetä. {{source}} ei salli kolmansien osapuolten tekoälytyökalujen käyttää API-tietojaan. Tulevia lenkkejä varten yhdistä tallennuslähteesi suoraan palveluun {{service}} ja pidä {{source}} yhdistettynä. Aiempia lenkkejä varten käytä toimintoa {{importAction}} palvelun {{service}} asetuksissa. Se vaatii palvelun {{service}} tukijatilauksen.",
-      "restricted_other": "{{source}} piilottaa {{number}} suoritusta yhteensä {{total}} suorituksesta, joten niitä ei sisällytetä. {{source}} ei salli kolmansien osapuolten tekoälytyökalujen käyttää API-tietojaan. Tulevia lenkkejä varten yhdistä tallennuslähteesi suoraan palveluun {{service}} ja pidä {{source}} yhdistettynä. Aiempia lenkkejä varten käytä toimintoa {{importAction}} palvelun {{service}} asetuksissa. Se vaatii palvelun {{service}} tukijatilauksen.",
-      "running": "Synkronointi on jo käynnissä. Se valmistuu noin {{minutes}} minuutin kuluessa, jolloin tietosi ovat ajan tasalla.",
-      "secondsAgo": "{{seconds}} s sitten",
-      "unchanged": "Tiedot ovat jo ajan tasalla. Mikään ei ole muuttunut edellisen synkronoinnin jälkeen.",
-      "unreachable": "En saa juuri nyt yhteyttä palveluun {{service}}.",
-      "working": "Synkronoidaan harjoitustietoja palvelusta {{service}}…"
-    },
-    "update": {
-      "available": "Päivitys saatavilla: {{current}} → {{latest}}\n{{updateInstruction}}\n\nTyöpöytäsovellus käyttöjärjestelmälle {{platform}} on saatavilla: {{desktopUrl}}",
-      "checkFailed": "Päivityksiä ei voitu tarkistaa. Yritä myöhemmin uudelleen.",
-      "checking": "Tarkistetaan päivityksiä…",
-      "failed": "Päivitys epäonnistui. Suorita `{{command}}` käsin.",
-      "installing": "Päivitetään {{current}} → {{latest}}…\nBotti pysähtyy asennuksen jälkeen. Käynnistä se uudelleen komennolla `{{command}}`.",
-      "instruction": "Katso muutokset lähettämällä {{whatsnew}} tai asenna lähettämällä {{update}}.",
-      "latest": "Käytössäsi on uusin versio ({{version}}).",
-      "managedInstruction": "Katso muutokset lähettämällä {{whatsnew}}. {{notice}}",
-      "operatorOnly": "Vain botin omistaja voi asentaa päivityksiä.",
-      "prepareFailed": "Päivitystä ei voitu juuri nyt valmistella turvallisesti. Yritä komentoa {{command}} hetken kuluttua uudelleen."
-    },
-    "welcome": "Tervetuloa käyttämään sovellusta {{product}}!\n\nOlen tekoälyyn perustuva pyöräilyvalmentajasi. Voin laatia harjoitussuunnitelmia, ehdottaa harjoituksia ja seurata kuntoasi palvelun {{service}} tietojen avulla.\n\nKomennot:\n{{plan}}: Luo harjoitussuunnitelma\n{{workout}}: Hae tämän päivän harjoitus\n{{status}}: Tarkista nykyinen kunto, väsymys ja tuoreus\n{{review}}: Tarkista viimeisin harjoituksesi\n{{feedback}}: Lähetä viesti Enduragentin tekijöille\n{{sync}}: Pakota harjoitustietojen päivitys palvelusta {{service}}\n{{version}}: Näytä nykyinen versio\n{{whatsnew}}: Katso uusimman version muutokset\n{{update}}: {{updateDescription}}\n\nVoit myös vain jutella kanssani harjoittelustasi!",
-    "workout": {
-      "working": "Tarkistan tuoreuttasi ja suunnitelmaasi…"
-    },
-    "feedback": {
-      "failed": "Viestiä ei voitu lähettää. Yritä hetken kuluttua uudelleen.",
-      "sent": "Kiitos — vastaanotimme viestisi.",
-      "tooLong": "Pidä viesti enintään {{limit}} merkin pituisena. Mitään ei lähetetty.",
-      "usage": "Lähetä /feedback ja sen perään viestisi. Esimerkki: /feedback suunnitelmanäkymää on vaikea lukea."
-    },
-    "usage": {
-      "on": "[usage] Nimettömät käyttötiedot ovat käytössä. Viestien tekstiä tai harjoitustietoja ei lähetetä. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}",
-      "off": "[usage] Käyttötiedot ovat pois käytöstä ({{variable}}). Päivittäinen versiotarkistus on yhä käytössä.",
-      "offNoCheck": "[usage] Käyttötiedot ovat pois käytöstä ({{variable}}). Myös päivittäinen versiotarkistus on pois käytöstä ({{checkVariable}}).",
-      "ci": "[usage] Käyttötiedot ovat pois käytöstä CI-ympäristössä."
-    },
-    "welcomeUsage": "Tämä botti lähettää nimettömiä käyttötietoja palveluun {{product}}, esimerkiksi kuinka monta viestiä lähetetään. Ei koskaan sitä, mitä kirjoitat, suunnitelmaasi tai ajojasi. Botin ylläpitäjä voi poistaa tämän käytöstä."
   },
   "desktop": {
     "credentials": {
@@ -2380,78 +2171,6 @@
       "tag": {
         "active": "käytössä"
       }
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "Otetaanko kaikki tarkistetut muutokset käyttöön?",
-      "dismissPrompt": "Peruutetaanko jäljellä olevat muutokset?",
-      "retryPrompt": "Yritetäänkö jäljellä olevia muutoksia uudelleen?",
-      "retryRemaining": "Yritä jäljellä olevia uudelleen",
-      "terminalDismissPrompt": "Kirjoita {{cancel}} peruuttaaksesi tai viesti valmentajalle.",
-      "terminalPrompt": "Kirjoita {{action}} ottaaksesi muutokset käyttöön, {{cancel}} peruuttaaksesi tai viesti muokataksesi ehdotusta."
-    },
-    "outcome": {
-      "accountChanged": "Kalenteritili on muuttunut; tätä hyväksyntää ei voi käyttää.",
-      "canceled": "Jäljellä olevat muutokset peruutettiin.",
-      "cannotVerify": "Kalenteria ei voitu varmistaa.",
-      "coachOnly": "Vain valmentajan luomia harjoituksia voi muuttaa.",
-      "complete": "Kaikki tarkistetut muutokset on tehty.",
-      "incomplete": "Koko ehdotusta ei voitu valmistella. Hyväksyntä ei ole käytettävissä. Pyydä valmentajaa valmistelemaan koko kokonaisuus uudelleen.",
-      "invalidAction": "Tämä hyväksyntä ei ole enää voimassa.",
-      "noAdditional": "Lisämuutoksia ei tehty.",
-      "noChanges": "Muutoksia ei tehty.",
-      "pastProtected": "Menneet harjoitukset on suojattu.",
-      "recoveredDeleteAbsent": "Harjoitus {{label}} puuttuu intervals.icu-palvelusta, mutta poistamisen vastausta ei tallennettu. Tämä ei ole vahvistettu valmentajan tekemä poisto. Tarkista jäljellä oleva työ ennen uutta yritystä.",
-      "recoveredObserved": "Haluttu harjoitus on olemassa, mutta alkuperäistä vastausta ei tallennettu. Tarkista jäljellä oleva työ ennen uutta yritystä.",
-      "recoveredStopped": "Suoritus pysähtyi ennen seuraavaa tallennettua yritystä. Tarkista jäljellä olevat muutokset.",
-      "recoveredUncertain": "Kalenterin vastausta ei tallennettu. Uusi yritys on estetty, kun tulos on epävarma. Tallennettu tulos tarkistetaan uudelleenkäynnistyksen yhteydessä.",
-      "refresh": "Tarkista päivitetty ehdotus ennen uutta hyväksyntää.",
-      "rejected": "Kalenteri hylkäsi kohteen {{label}}. Jäljellä oleva työ keskeytettiin; tarkista se ennen uutta yritystä.",
-      "supersededApproval": "Edellinen hyväksyntä ei ole enää voimassa. Tarkista nykyinen ehdotus.",
-      "uncertain": "Kohteen {{label}} tulos on epävarma. Muita muutoksia ei yritetty. Uusi yritys on estetty, kunnes tulos voidaan varmistaa. Tallennettu tulos tarkistetaan uudelleenkäynnistyksen yhteydessä.",
-      "workoutOnly": "Vain suunniteltuja harjoituksia voi muuttaa.",
-      "wrongAction": "Käytä tämän tarkistuksen yhteydessä tarjottua toimintoa."
-    },
-    "review": {
-      "action": {
-        "add": "Lisää",
-        "delete": "Poista",
-        "edit": "Muokkaa"
-      },
-      "add": "{{index}}. Lisää: {{details}}\n{{effort}}",
-      "alreadyCompleted": "Jo tehty:",
-      "changed": "{{name}} muuttui intervals.icu-palvelussa: {{changes}}.",
-      "confirmed": "vahvistettu",
-      "descriptionUnavailable": "Kuvaus ei saatavilla",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\nArvioitu harjoituskuormitus: {{load}}\n{{structure}}",
-      "durationUnavailable": "kesto ei saatavilla",
-      "edit": "{{index}}. Muokkaa harjoitusta\nNykyinen: {{current}}\nEhdotettu: {{proposed}}",
-      "estimatedLoad": "Arvioitu harjoituskuormitus: {{load}}.",
-      "field": {
-        "date": "päivämäärä",
-        "description": "kuvaus",
-        "duration": "kesto",
-        "name": "nimi",
-        "structure": "tehorakenne",
-        "trainingLoad": "harjoituskuormitus",
-        "effort": "rasittavuus"
-      },
-      "fieldChanged": "{{field}} muuttui",
-      "kept": "Säilytettävät nykyiset harjoitukset:",
-      "minutes": "{{minutes}} min",
-      "observed": "haluttu tila havaittu; vastausta ei saatu",
-      "position": "{{current}} / {{total}}",
-      "remove": "{{index}}. Poista tämä harjoitus:\n{{details}}",
-      "summary": "{{adds}} lisäystä, {{edits}} muokkausta, {{deletions}} poistoa · {{duration}} lisätyille tai muokatuille harjoituksille",
-      "title": "Tarkista kaikki harjoitusmuutokset",
-      "totalUnavailable": "Kokonaiskesto ei saatavilla",
-      "unavailable": "ei saatavilla",
-      "structureDetails": "Harjoituksen vaiheet:\n{{steps}}",
-      "structureUnavailable": "Harjoituksen vaiheet eivät ole saatavilla",
-      "structureChanged": "Harjoituksen vaiheiden tiedot ovat muuttuneet",
-      "proposedRevision": "Muutokset tähän ehdotukseen:\n{{changes}}\nKaikki muut ehdotetut harjoitukset pysyvät ennallaan.",
-      "revised": "{{name}}: {{changes}}"
     }
   },
   "coachChat": {

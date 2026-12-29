@@ -6,15 +6,13 @@ import { createPhrasebook, loadCatalog, messageFromWire } from "../src/messages.
 import english from "../catalogs/en.json";
 
 describe("phrasebooks", () => {
-  it("renders fixed coach, Telegram, and CLI copy from the Italian catalog", async () => {
+  it("renders fixed coach and CLI copy from the Italian catalog", async () => {
     const italian = await createPhrasebook({ tag: "it", locale: "it-IT" });
     const catalog = (await loadCatalog("it")) as {
       coach: { fallback: { stepLimit: string } };
-      telegram: { language: { choose: string } };
       cli: { language: { choose: string } };
     };
     expect(italian.say("coach.fallback.stepLimit")).toBe(catalog.coach.fallback.stepLimit);
-    expect(italian.say("telegram.language.choose")).toBe(catalog.telegram.language.choose);
     expect(italian.say("cli.language.choose")).toBe(catalog.cli.language.choose);
     expect(italian.say("coach.fallback.stepLimit")).not.toBe(english.coach.fallback.stepLimit);
   });
