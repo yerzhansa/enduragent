@@ -2157,20 +2157,10 @@
       "restartPc": "starte deinen PC neu"
     },
     "tray": {
-      "closeHint": "Schließe das Fenster, ohne die App zu beenden. Klicke mit der rechten Maustaste auf das Symbol in der Menüleiste, um weitere Optionen anzuzeigen.",
-      "coach": "Radsport-Coach",
-      "menuBarStatus": "Status von {{product}} in der Menüleiste",
       "open": "{{product}} öffnen",
       "quit": "{{product}} beenden",
-      "ready": "Bereit, wenn du es bist",
-      "residency": "Hintergrundbetrieb",
-      "running": "{{product}} läuft",
-      "runningInMenuBar": "Läuft in der Menüleiste",
       "settings": "Einstellungen…",
-      "startAtLogin": "Bei der Anmeldung im Hintergrund starten",
-      "tag": {
-        "active": "aktiv"
-      }
+      "startAtLogin": "Bei der Anmeldung im Hintergrund starten"
     }
   },
   "coachChat": {

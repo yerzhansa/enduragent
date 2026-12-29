@@ -2157,20 +2157,10 @@
       "restartPc": "käynnistä PC uudelleen"
     },
     "tray": {
-      "closeHint": "Sulje ikkuna lopettamatta sovellusta. Saat lisää vaihtoehtoja napsauttamalla valikkorivin kuvaketta hiiren oikealla painikkeella.",
-      "coach": "Pyöräilyvalmentaja",
-      "menuBarStatus": "Sovelluksen {{product}} tila valikkorivillä",
       "open": "Avaa {{product}}",
       "quit": "Lopeta {{product}}",
-      "ready": "Valmiina, kun sinäkin olet",
-      "residency": "Toiminta taustalla",
-      "running": "{{product}} on käynnissä",
-      "runningInMenuBar": "Käynnissä valikkorivillä",
       "settings": "Asetukset…",
-      "startAtLogin": "Käynnistä taustalla sisäänkirjautumisen yhteydessä",
-      "tag": {
-        "active": "käytössä"
-      }
+      "startAtLogin": "Käynnistä taustalla sisäänkirjautumisen yhteydessä"
     }
   },
   "coachChat": {

@@ -2157,20 +2157,10 @@
       "restartPc": "start PC-en på nytt"
     },
     "tray": {
-      "closeHint": "Lukk vinduet uten å avslutte appen. Høyreklikk på ikonet i menylinjen for flere alternativer.",
-      "coach": "Sykkeltrener",
-      "menuBarStatus": "Status for {{product}} i menylinjen",
       "open": "Åpne {{product}}",
       "quit": "Avslutt {{product}}",
-      "ready": "Klar når du er",
-      "residency": "Kjøring i bakgrunnen",
-      "running": "{{product}} kjører",
-      "runningInMenuBar": "Kjører i menylinjen",
       "settings": "Innstillinger…",
-      "startAtLogin": "Start i bakgrunnen ved pålogging",
-      "tag": {
-        "active": "aktiv"
-      }
+      "startAtLogin": "Start i bakgrunnen ved pålogging"
     }
   },
   "coachChat": {

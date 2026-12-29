@@ -2157,20 +2157,10 @@
       "restartPc": "riavvia il tuo PC"
     },
     "tray": {
-      "closeHint": "Chiudi la finestra senza uscire dall'app. Fai clic destro sull'icona nella barra dei menu per altre opzioni.",
-      "coach": "Coach di ciclismo",
-      "menuBarStatus": "Stato di {{product}} nella barra dei menu",
       "open": "Apri {{product}}",
       "quit": "Esci da {{product}}",
-      "ready": "Pronto quando vuoi",
-      "residency": "Esecuzione in background",
-      "running": "{{product}} è in esecuzione",
-      "runningInMenuBar": "In esecuzione nella barra dei menu",
       "settings": "Preferenze…",
-      "startAtLogin": "Avvia in background all'accesso",
-      "tag": {
-        "active": "attivo"
-      }
+      "startAtLogin": "Avvia in background all'accesso"
     }
   },
   "coachChat": {

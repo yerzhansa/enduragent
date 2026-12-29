@@ -2157,20 +2157,10 @@
       "restartPc": "starta om din dator"
     },
     "tray": {
-      "closeHint": "Stäng fönstret utan att avsluta appen. Högerklicka på ikonen i menyraden för fler alternativ.",
-      "coach": "Cykeltränare",
-      "menuBarStatus": "Status för {{product}} i menyraden",
       "open": "Öppna {{product}}",
       "quit": "Avsluta {{product}}",
-      "ready": "Redo när du är",
-      "residency": "Körning i bakgrunden",
-      "running": "{{product}} körs",
-      "runningInMenuBar": "Körs i menyraden",
       "settings": "Inställningar…",
-      "startAtLogin": "Starta i bakgrunden vid inloggning",
-      "tag": {
-        "active": "aktiv"
-      }
+      "startAtLogin": "Starta i bakgrunden vid inloggning"
     }
   },
   "coachChat": {

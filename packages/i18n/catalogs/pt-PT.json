@@ -2157,20 +2157,10 @@
       "restartPc": "reinicia o teu PC"
     },
     "tray": {
-      "closeHint": "Fecha a janela sem encerrar a aplicação. Clica com o botão direito no ícone da barra de menus para veres mais opções.",
-      "coach": "Treinador de ciclismo",
-      "menuBarStatus": "Estado de {{product}} na barra de menus",
       "open": "Abrir {{product}}",
       "quit": "Encerrar {{product}}",
-      "ready": "Podemos começar quando quiseres",
-      "residency": "Funcionamento em segundo plano",
-      "running": "{{product}} está em execução",
-      "runningInMenuBar": "Em execução na barra de menus",
       "settings": "Definições…",
-      "startAtLogin": "Iniciar em segundo plano ao iniciar sessão",
-      "tag": {
-        "active": "ativo"
-      }
+      "startAtLogin": "Iniciar em segundo plano ao iniciar sessão"
     }
   },
   "coachChat": {

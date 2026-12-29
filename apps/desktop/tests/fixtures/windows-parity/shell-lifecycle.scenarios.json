@@ -47,7 +47,7 @@
     {
       "id": "shell.tray.native-menu",
       "surface": "shell-tray",
-      "expected": "Windows tray right-click builds a fresh native Open Enduragent, Start in background at login, and Quit Enduragent menu from current Startup Apps truth, without creating the macOS popover.",
+      "expected": "Windows tray right-click builds a fresh native Open Enduragent, Start in background at login, and Quit Enduragent menu from current Startup Apps truth.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/residency.test.ts > uses the Windows tray icon as-is and opens the main window on left click",

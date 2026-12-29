@@ -2277,20 +2277,10 @@
       "restartPc": "uruchom ponownie swój komputer PC"
     },
     "tray": {
-      "closeHint": "Zamknij okno bez zamykania aplikacji. Kliknij prawym przyciskiem myszy ikonę na pasku menu, aby zobaczyć więcej opcji.",
-      "coach": "Trener kolarski",
-      "menuBarStatus": "Stan {{product}} na pasku menu",
       "open": "Otwórz {{product}}",
       "quit": "Zamknij {{product}}",
-      "ready": "Możemy zacząć, kiedy chcesz",
-      "residency": "Działanie w tle",
-      "running": "{{product}} działa",
-      "runningInMenuBar": "Działa na pasku menu",
       "settings": "Ustawienia…",
-      "startAtLogin": "Uruchamiaj w tle po zalogowaniu",
-      "tag": {
-        "active": "aktywny"
-      }
+      "startAtLogin": "Uruchamiaj w tle po zalogowaniu"
     }
   },
   "coachChat": {

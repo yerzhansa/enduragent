@@ -2097,20 +2097,10 @@
       "restartPc": "PCを再起動して"
     },
     "tray": {
-      "closeHint": "アプリを終了せずにウインドウを閉じます。その他のオプションは、メニューバーのアイコンを右クリックすると表示されます。",
-      "coach": "サイクリングコーチ",
-      "menuBarStatus": "{{product}}のメニューバーの状態",
       "open": "{{product}}を開く",
       "quit": "{{product}}を終了",
-      "ready": "いつでも始められます",
-      "residency": "常駐",
-      "running": "{{product}}は実行中です",
-      "runningInMenuBar": "メニューバーで実行中",
       "settings": "設定…",
-      "startAtLogin": "ログイン時にバックグラウンドで起動",
-      "tag": {
-        "active": "稼働中"
-      }
+      "startAtLogin": "ログイン時にバックグラウンドで起動"
     }
   },
   "coachChat": {

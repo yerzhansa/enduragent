@@ -2097,20 +2097,10 @@
       "restartPc": "重新啟動 PC"
     },
     "tray": {
-      "closeHint": "關閉視窗，應用程式會繼續執行。以滑鼠右鍵按一下選單列圖示可查看更多選項。",
-      "coach": "自行車教練",
-      "menuBarStatus": "{{product}} 選單列狀態",
       "open": "開啟 {{product}}",
       "quit": "結束 {{product}}",
-      "ready": "隨時可以開始",
-      "residency": "背景執行",
-      "running": "{{product}} 正在執行",
-      "runningInMenuBar": "正在選單列中執行",
       "settings": "設定…",
-      "startAtLogin": "登入時在背景啟動",
-      "tag": {
-        "active": "執行中"
-      }
+      "startAtLogin": "登入時在背景啟動"
     }
   },
   "coachChat": {

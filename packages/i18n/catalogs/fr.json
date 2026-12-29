@@ -2157,20 +2157,10 @@
       "restartPc": "redémarre ton PC"
     },
     "tray": {
-      "closeHint": "Ferme la fenêtre sans quitter l'application. Fais un clic droit sur l'icône de la barre des menus pour voir plus d'options.",
-      "coach": "Coach de cyclisme",
-      "menuBarStatus": "État de {{product}} dans la barre des menus",
       "open": "Ouvrir {{product}}",
       "quit": "Quitter {{product}}",
-      "ready": "Prêt quand tu veux",
-      "residency": "Exécution en arrière-plan",
-      "running": "{{product}} est en cours d'exécution",
-      "runningInMenuBar": "En cours d'exécution dans la barre des menus",
       "settings": "Préférences…",
-      "startAtLogin": "Démarrer en arrière-plan à l'ouverture de session",
-      "tag": {
-        "active": "actif"
-      }
+      "startAtLogin": "Démarrer en arrière-plan à l'ouverture de session"
     }
   },
   "coachChat": {

@@ -2097,20 +2097,10 @@
       "restartPc": "重启 PC"
     },
     "tray": {
-      "closeHint": "关闭窗口，应用会继续运行。右键点击菜单栏图标可查看更多选项。",
-      "coach": "骑行教练",
-      "menuBarStatus": "{{product}} 菜单栏状态",
       "open": "打开 {{product}}",
       "quit": "退出 {{product}}",
-      "ready": "随时可以开始",
-      "residency": "后台运行",
-      "running": "{{product}} 正在运行",
-      "runningInMenuBar": "正在菜单栏中运行",
       "settings": "设置…",
-      "startAtLogin": "登录时在后台启动",
-      "tag": {
-        "active": "运行中"
-      }
+      "startAtLogin": "登录时在后台启动"
     }
   },
   "coachChat": {
