@@ -66,12 +66,21 @@ function streamedAnswer(model: string, text: string): string {
 export class ChatGptStandIn {
   requests: ChatGptRequest[] = [];
   private rule: RefusalRule | null = null;
+  private mayAnswer: Promise<void> = Promise.resolve();
   private server: Server | undefined;
 
   constructor(private readonly reply: string) {}
 
   refuseWith(rule: RefusalRule | null): void {
     this.rule = rule;
+  }
+
+  holdAnswers(): () => void {
+    let release = (): void => undefined;
+    this.mayAnswer = new Promise<void>((released) => {
+      release = released;
+    });
+    return release;
   }
 
   requestsWith(text: string): ChatGptRequest[] {
@@ -95,13 +104,14 @@ export class ChatGptStandIn {
   async start(): Promise<void> {
     this.requests = [];
     this.rule = null;
+    this.mayAnswer = Promise.resolve();
     const server = createServer((request, response) => {
       let body = "";
       request.setEncoding("utf8");
       request.on("data", (chunk: string) => {
         body += chunk;
       });
-      request.on("end", () => {
+      request.on("end", async () => {
         if (request.method !== "POST" || !request.url?.endsWith("/codex/responses")) {
           response.writeHead(404, { "content-type": "application/json" }).end("{}");
           return;
@@ -110,6 +120,7 @@ export class ChatGptStandIn {
         const tools = sent.tools ?? [];
         const refusal = this.rule?.(tools) ?? null;
         this.requests.push({ body, tools, refused: refusal !== null });
+        await this.mayAnswer;
         if (refusal !== null) {
           response.writeHead(400, { "content-type": "application/json" }).end(
             JSON.stringify({

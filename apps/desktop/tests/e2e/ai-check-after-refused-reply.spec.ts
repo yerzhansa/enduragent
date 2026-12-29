@@ -34,10 +34,10 @@ async function startCoachAgain({ application, page }: RealCoachApp): Promise<voi
   await expect(newChatPage(page).box).toBeEditable({ timeout: 45_000 });
 }
 
-async function expectCheckAnswered(count: number): Promise<void> {
+async function expectChecksSent(count: number): Promise<void> {
   await expect
     .poll(() => chatGpt.connectionChecks().map(({ refused }) => refused), {
-      message: "the server answers the small test message",
+      message: "the server gets the small test message and does not refuse it",
       timeout: 30_000,
     })
     .toEqual(Array.from({ length: count }, () => false));
@@ -71,14 +71,17 @@ test("a passed test message does not hide a refused reply, and a completed reply
   expect(chatGpt.connectionChecks()).toHaveLength(0);
 
   await startCoachAgain(app);
-  await expectCheckAnswered(1);
+  await expectChecksSent(1);
   await expectWarning(page);
   await openView(page, "Settings");
   await expect(settingsSetup(page).locator('[data-setup-row="ai"]')).toContainText(WARNING);
   await openView(page, "Coach");
 
+  const answerCheck = chatGpt.holdAnswers();
   await chat.notice.getByRole("button", { name: "Check again" }).click();
-  await expectCheckAnswered(2);
+  await expectChecksSent(2);
+  await expect(chat.notice, "the old warning goes away while the check runs").toHaveCount(0);
+  answerCheck();
   await expectWarning(page);
   await expect(chat.notice.getByRole("button", { name: "Check again" })).toBeEnabled();
 
