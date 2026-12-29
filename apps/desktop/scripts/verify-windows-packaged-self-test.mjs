@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkInstalledStoreBinding } from "./support/installed-store-binding.ts";
 import {
   createSecuritySmokeEnvironment,
   createSecuritySmokeLaunchEnvironment,
@@ -27,8 +28,6 @@ const DESKTOP_STARTUP_FAILURE_PREFIXES = Object.freeze([
   "App threw an error during load",
 ]);
 const SAFE_STARTUP_WORD = /^(?=.{1,64}$)[a-z]+(?:-[a-z]+)*$/u;
-const STORE_BINDING_PROBE_ARGUMENT = "--desktop-windows-store-binding-probe";
-const STORE_BINDING_PROBE_PREFIX = "ENDURAGENT_WINDOWS_STORE_BINDING_PROBE ";
 const SECURITY_SMOKE_STAGE_PREFIX = "DESKTOP_SECURITY_STAGE ";
 const SECURITY_SMOKE_PRIMARY_SECOND_INSTANCE = "DESKTOP_SECURITY_PRIMARY_SECOND_INSTANCE";
 const SECURITY_SMOKE_PRIMARY_SECOND_INSTANCE_FAILURE =
@@ -640,60 +639,6 @@ export function validateReadyFrame(value) {
   return value;
 }
 
-export function parseStoreBindingReport(result) {
-  checked(
-    result.code === 0 && result.signal === null,
-    `packaged Windows Store module check stopped; ${formatSafeProcessTerminal(result)}`,
-  );
-  const lines = result.stdout
-    .split(/\r?\n/u)
-    .filter((line) => line.startsWith(STORE_BINDING_PROBE_PREFIX));
-  checked(lines.length === 1, "packaged Windows Store module check gave no single report");
-  try {
-    return JSON.parse(lines[0].slice(STORE_BINDING_PROBE_PREFIX.length));
-  } catch {
-    throw new Error("packaged Windows Store module report was invalid");
-  }
-}
-
-function answeredByWindows(answer, isValue) {
-  if (answer?.status === "completed") return isValue(answer.value);
-  return answer?.status === "failed" && /^0x[0-9A-F]{8}$/u.test(answer.hresult);
-}
-
-export function validateStoreBindingReport(report, identityName) {
-  const evidence = JSON.stringify(report);
-  const require = (condition, message) => checked(condition, `${message}: ${evidence}`);
-  const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
-  require(report?.binding === "available", "packaged Windows Store module did not load");
-  require(identityName === undefined ||
-    report.packageIdentity === true, "Windows Store module ran without the package identity");
-  require(answeredByWindows(report.canSilentlyDownload, (value) => typeof value === "boolean") &&
-    answeredByWindows(report.updates, isCount), "Windows Store module gave no answer in time");
-  require(report.canceledUpdates?.status === "canceled" ||
-    answeredByWindows(
-      report.canceledUpdates,
-      isCount,
-    ), "Windows Store module did not end a canceled call");
-  require(report.registerRestart?.status === "completed" &&
-    report.unregisterRestart?.status ===
-      "completed", "Windows did not accept and remove the restart registration");
-  return report;
-}
-
-async function readPackageIdentityName(executable) {
-  let manifest;
-  try {
-    manifest = await readFile(join(dirname(executable), "..", "AppxManifest.xml"), "utf8");
-  } catch (error) {
-    if (error?.code === "ENOENT") return undefined;
-    throw error;
-  }
-  const name = /<Identity\b[^>]*\sName="([^"]+)"/u.exec(manifest)?.[1];
-  checked(name !== undefined, "Store package identity was unreadable");
-  return name;
-}
-
 export function requireRunningPrimaryBeforeSecondLaunch(child) {
   checked(
     child.exitCode === null && child.signalCode === null,
@@ -858,6 +803,7 @@ export async function runWindowsPackagedSelfTest(input = {}) {
   };
   let running;
   let controlPipe;
+  let storePipe;
   let bodyFailure;
   let result;
   try {
@@ -936,15 +882,14 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       "self-test output exposed private data",
     );
     await waitForCleanExit(running, ready.rpcUrl);
-    const storeBinding = validateStoreBindingReport(
-      parseStoreBindingReport(
-        await capture(executable, [STORE_BINDING_PROBE_ARGUMENT], {
-          cwd: dirname(executable),
-          env: launchEnvironment,
-        }),
-      ),
-      await readPackageIdentityName(executable),
-    );
+    const storePipeName = createWindowsSecurityControlPipeName(`${basename(scratch)}-store`);
+    storePipe = await createWindowsSecurityControlPipe(storePipeName);
+    const storeBinding = await checkInstalledStoreBinding({
+      executable,
+      pipeName: storePipeName,
+      connection: storePipe.connection,
+      run: capture,
+    });
     result = Object.freeze({
       successExit: 0,
       secondLaunchExit: 0,
@@ -973,9 +918,9 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       cleanupFailures.push("process");
     }
   }
-  if (controlPipe !== undefined) {
+  for (const pipe of [controlPipe, storePipe]) {
     try {
-      await controlPipe.close();
+      await pipe?.close();
     } catch {
       cleanupFailures.push("control-pipe");
     }

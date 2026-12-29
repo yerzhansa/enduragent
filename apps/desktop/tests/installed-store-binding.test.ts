@@ -1,0 +1,120 @@
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PassThrough } from "node:stream";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  checkInstalledStoreBinding,
+  parsePackageIdentityName,
+  validateStoreBindingReport,
+  type RunCommand,
+  type StoreBindingReport,
+} from "../scripts/support/installed-store-binding.js";
+
+const manifest =
+  '<Package><Identity Name="Synthetic.Enduragent" Version="1.2.3.0" /><Properties /></Package>';
+const storeReport: StoreBindingReport = {
+  binding: "available",
+  packageIdentity: true,
+  canSilentlyDownload: { status: "completed", value: false, longestPauseMs: 6 },
+  updates: { status: "completed", value: 0, longestPauseMs: 6 },
+  canceledUpdates: { status: "canceled", longestPauseMs: 6 },
+  registerRestart: { status: "completed", value: null },
+  unregisterRestart: { status: "completed", value: null },
+};
+const temporaryRoots: string[] = [];
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await Promise.all(
+    temporaryRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+  );
+});
+
+async function installed() {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "installed-store-binding-")));
+  temporaryRoots.push(root);
+  await mkdir(join(root, "app"));
+  await writeFile(join(root, "AppxManifest.xml"), manifest);
+  return { root, executable: join(root, "app", "Enduragent.exe") };
+}
+
+async function check(stdout: string, report: string | undefined) {
+  const { root, executable } = await installed();
+  const pipe = new PassThrough();
+  const run = vi.fn<RunCommand>(async () => {
+    if (report !== undefined) pipe.end(report);
+    return { code: 0, signal: null, stdout, stderr: "" };
+  });
+  const checked = checkInstalledStoreBinding({
+    executable,
+    pipeName: String.raw`\\.\pipe\synthetic`,
+    connection: Promise.resolve(pipe),
+    run,
+    reportTimeoutMs: 20,
+  });
+  return { root, run, checked };
+}
+
+describe("installed Windows Store module check", () => {
+  it("starts the installed package by its identity and returns the report", async () => {
+    vi.stubEnv("PSModulePath", "synthetic PowerShell 7 modules");
+    const { root, run, checked } = await check("exit=0\r\n", JSON.stringify(storeReport));
+    await expect(checked).resolves.toEqual(storeReport);
+    const [file, , options] = run.mock.calls[0] ?? [];
+    expect(file).toBe("powershell.exe");
+    expect(options?.env).toMatchObject({
+      STORE_CHECK_IDENTITY: "Synthetic.Enduragent",
+      STORE_CHECK_LOCATION: root,
+      STORE_CHECK_APPLICATION: "Enduragent",
+      STORE_CHECK_ARGUMENTS: String.raw`--desktop-windows-store-binding-probe --desktop-security-control-pipe=\\.\pipe\synthetic`,
+    });
+    expect(options?.env).not.toHaveProperty("PSModulePath");
+  });
+
+  it.each([
+    ["the package did not start", "", undefined, "did not start"],
+    ["the app crashed", "exit=-1073741819\r\n", undefined, "stopped with code -1073741819"],
+    ["the app reported nothing", "exit=0\r\n", undefined, "gave no report"],
+    [
+      "the module is missing",
+      "exit=0\r\n",
+      '{"binding":"not-available","reason":"missing","packageIdentity":true}',
+      'did not load: {"binding":"not-available","reason":"missing"',
+    ],
+  ])("fails when %s", async (_label, stdout, report, message) => {
+    const { checked } = await check(stdout, report);
+    await expect(checked).rejects.toThrow(message);
+  });
+
+  it("reads the identity from the package manifest", () => {
+    expect(parsePackageIdentityName(manifest)).toBe("Synthetic.Enduragent");
+    expect(() => parsePackageIdentityName("<Package />")).toThrow("identity was unreadable");
+  });
+});
+
+describe("Windows Store module report", () => {
+  it("accepts any answer that Windows gave", () => {
+    for (const report of [
+      storeReport,
+      { ...storeReport, updates: { status: "failed", hresult: "0x80070525" } },
+      { ...storeReport, canceledUpdates: { status: "completed", value: 1 } },
+    ]) {
+      expect(validateStoreBindingReport(report)).toBe(report);
+    }
+  });
+
+  it.each([
+    ["is broken", { binding: "not-available", reason: "load-failed" }, "did not load"],
+    ["has no identity", { packageIdentity: false }, "without the package identity"],
+    ["is silent", { updates: { status: "timed-out" } }, "no answer in time"],
+    ["hangs after a cancel", { canceledUpdates: { status: "timed-out" } }, "end a canceled call"],
+    [
+      "cannot register a restart",
+      { registerRestart: { status: "failed", hresult: "0x80004005" } },
+      "register and remove the restart",
+    ],
+  ])("rejects a module that %s", (_label, change, message) => {
+    expect(() => validateStoreBindingReport({ ...storeReport, ...change })).toThrow(message);
+  });
+});

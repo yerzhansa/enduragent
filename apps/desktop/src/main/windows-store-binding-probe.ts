@@ -1,5 +1,10 @@
 import { performance } from "node:perf_hooks";
+import { finished } from "node:stream/promises";
 import { app, BrowserWindow } from "electron";
+import {
+  connectSecuritySmokeControlPipe,
+  parseSecuritySmokeControlPipeArgument,
+} from "./security-smoke-shutdown.js";
 import {
   formatHresult,
   loadWindowsStoreBinding,
@@ -8,14 +13,14 @@ import {
   type WindowsStoreLoad,
 } from "./windows-store-binding.js";
 
-const PROBE_PREFIX = "ENDURAGENT_WINDOWS_STORE_BINDING_PROBE";
 const ANSWER_TIMEOUT_MS = 30_000;
+const PAUSE_SAMPLE_MS = 5;
 
 export interface WindowsStoreProbeAnswer {
   readonly status: WindowsStoreAnswer<unknown>["status"] | "timed-out";
   readonly value?: unknown;
   readonly hresult?: string;
-  readonly startMs?: number;
+  readonly longestPauseMs?: number;
 }
 
 export type WindowsStoreProbeReport =
@@ -45,6 +50,22 @@ function describe<Value>(
   return { status: "canceled" };
 }
 
+function watchMainThreadPauses(): () => number {
+  let previous = performance.now();
+  let longest = 0;
+  const sample = (): void => {
+    const now = performance.now();
+    longest = Math.max(longest, now - previous);
+    previous = now;
+  };
+  const timer = setInterval(sample, PAUSE_SAMPLE_MS);
+  return () => {
+    clearInterval(timer);
+    sample();
+    return Math.round(longest);
+  };
+}
+
 export async function probeWindowsStoreBinding(input: {
   readonly loaded: WindowsStoreLoad;
   readonly packageIdentity: boolean;
@@ -60,9 +81,8 @@ export async function probeWindowsStoreBinding(input: {
     start: () => WindowsStoreCall<Value>,
     value: (completed: Value) => unknown,
   ): Promise<WindowsStoreProbeAnswer> => {
-    const startedAt = performance.now();
+    const longestPause = watchMainThreadPauses();
     const call = start();
-    const startMs = Math.round(performance.now() - startedAt);
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<WindowsStoreProbeAnswer>((resolve) => {
       timer = setTimeout(() => {
@@ -72,7 +92,8 @@ export async function probeWindowsStoreBinding(input: {
     });
     const answer = call.answer.then((given) => describe(given, value));
     try {
-      return { ...(await Promise.race([answer, timeout])), startMs };
+      const given = await Promise.race([answer, timeout]);
+      return { ...given, longestPauseMs: longestPause() };
     } finally {
       clearTimeout(timer);
     }
@@ -103,6 +124,9 @@ export async function probeWindowsStoreBinding(input: {
 }
 
 export async function runWindowsStoreBindingProbe(): Promise<void> {
+  const pipe = await connectSecuritySmokeControlPipe(
+    parseSecuritySmokeControlPipeArgument(process.argv),
+  );
   await app.whenReady();
   const window = new BrowserWindow({ show: false });
   const report = await probeWindowsStoreBinding({
@@ -115,11 +139,7 @@ export async function runWindowsStoreBindingProbe(): Promise<void> {
     packageIdentity: process.windowsStore === true,
     ownerWindow: window.getNativeWindowHandle(),
   });
-  await new Promise<void>((resolve, reject) => {
-    process.stdout.write(`${PROBE_PREFIX} ${JSON.stringify(report)}\n`, (error) => {
-      if (error) reject(error);
-      else resolve();
-    });
-  });
+  pipe.end(JSON.stringify(report));
+  await finished(pipe, { readable: false });
   app.exit(0);
 }

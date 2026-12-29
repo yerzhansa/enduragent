@@ -9,9 +9,19 @@ void StoreCall::Attach(winrt::Windows::Foundation::IAsyncInfo const& running) {
   if (!finished_) running_ = running;
 }
 
+void StoreCall::RunOnMainThread(MainThreadTask task) {
+  const std::lock_guard lock(mutex_);
+  if (!finished_) Send(std::move(task));
+}
+
 void StoreCall::Report(Progress progress) {
   const std::lock_guard lock(mutex_);
-  if (!finished_) Send(std::move(progress));
+  if (!finished_) Send(Event(std::move(progress)));
+}
+
+bool StoreCall::Finished() {
+  const std::lock_guard lock(mutex_);
+  return finished_;
 }
 
 void StoreCall::Finish(Event event) {
@@ -42,13 +52,13 @@ void StoreCall::Cancel() {
   running.Cancel();
 }
 
-void StoreCall::Send(Event event) {
+void StoreCall::Send(Message message) {
   if (listener_ == nullptr) return;
-  auto message = std::make_unique<Event>(std::move(event));
+  auto queued = std::make_unique<Message>(std::move(message));
   const node::Status status =
-      api_.napi_call_threadsafe_function(listener_, message.get(), node::kNonblockingCall);
+      api_.napi_call_threadsafe_function(listener_, queued.get(), node::kNonblockingCall);
   if (status == node::kOk) {
-    message.release();
+    queued.release();
   } else {
     // JavaScript is shutting down. Node has taken the listener back.
     listener_ = nullptr;

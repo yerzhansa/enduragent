@@ -9,6 +9,7 @@
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Services.Store.h>
 
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -46,6 +47,8 @@ struct Failed {
 using Progress = winrt::Windows::Services::Store::StorePackageUpdateStatus;
 using UpdateState = winrt::Windows::Services::Store::StorePackageUpdateState;
 using Event = std::variant<Progress, Canceled, Failed, SilentPermission, UpdateList, UpdateState>;
+using MainThreadTask = std::function<void()>;
+using Message = std::variant<Event, MainThreadTask>;
 
 // One running Store call. Windows reports from its own threads, and JavaScript may cancel or go
 // away at any time, so every report passes through here and nothing is sent after the last one.
@@ -55,12 +58,14 @@ class StoreCall {
       : api_(api), listener_(listener) {}
 
   void Attach(winrt::Windows::Foundation::IAsyncInfo const& running);
+  void RunOnMainThread(MainThreadTask task);
   void Report(Progress progress);
   void Finish(Event event);
   void Cancel();
+  bool Finished();
 
  private:
-  void Send(Event event);
+  void Send(Message message);
 
   node::Api const& api_;
   std::mutex mutex_;

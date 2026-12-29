@@ -4,6 +4,7 @@
 #include <winrt/Windows.ApplicationModel.h>
 
 #include <cstring>
+#include <functional>
 #include <iterator>
 #include <string_view>
 #include <type_traits>
@@ -62,16 +63,14 @@ Value ToExternal(Env env, std::unique_ptr<Handle> handle) {
 }
 
 template <typename Expected>
-Expected& FromExternal(Env env, Value value) {
+Expected* FromExternal(Env env, Value value) {
   int type = 0;
   void* data = nullptr;
   if (api.napi_typeof(env, value, &type) != kOk || type != kExternalType ||
       api.napi_get_value_external(env, value, &data) != kOk) {
-    throw winrt::hresult_invalid_argument();
+    return nullptr;
   }
-  auto* handle = dynamic_cast<Expected*>(static_cast<Handle*>(data));
-  if (handle == nullptr) throw winrt::hresult_invalid_argument();
-  return *handle;
+  return dynamic_cast<Expected*>(static_cast<Handle*>(data));
 }
 
 Value Undefined(Env env) {
@@ -179,11 +178,15 @@ Value ToValue(Env env, Event const& event) {
 }
 
 void Deliver(Env env, Value listener, void*, void* data) {
-  const std::unique_ptr<Event> event(static_cast<Event*>(data));
+  const std::unique_ptr<Message> message(static_cast<Message*>(data));
   if (env == nullptr || listener == nullptr) return;
   try {
-    const Value message = ToValue(env, *event);
-    api.napi_call_function(env, Undefined(env), listener, 1, &message, nullptr);
+    if (auto const* task = std::get_if<MainThreadTask>(message.get())) {
+      (*task)();
+      return;
+    }
+    const Value event = ToValue(env, std::get<Event>(*message));
+    api.napi_call_function(env, Undefined(env), listener, 1, &event, nullptr);
   } catch (...) {
   }
 }
@@ -209,15 +212,29 @@ HWND ToWindow(Env env, Value value) {
   return window;
 }
 
-// Microsoft requires an owner window on the context before a desktop app makes any Store call.
-StoreContext OpenStore(HWND owner) {
-  StoreContext context = StoreContext::GetDefault();
-  winrt::check_hresult(context.as<IInitializeWithWindow>()->Initialize(owner));
-  return context;
+using StartCall = std::function<void(std::shared_ptr<StoreCall> const&, StoreContext const&)>;
+
+// The first use loads the Store libraries, which blocks for tens of milliseconds, so it happens in
+// the background. Microsoft wants the rest on the thread of the owner window.
+winrt::fire_and_forget OpenStore(std::shared_ptr<StoreCall> call, HWND owner, StartCall start) {
+  try {
+    co_await winrt::resume_background();
+    const StoreContext context = StoreContext::GetDefault();
+    call->RunOnMainThread([call, context, owner, start] {
+      if (call->Finished()) return;
+      try {
+        winrt::check_hresult(context.as<IInitializeWithWindow>()->Initialize(owner));
+        start(call, context);
+      } catch (...) {
+        call->Finish(Failed{winrt::to_hresult()});
+      }
+    });
+  } catch (...) {
+    call->Finish(Failed{winrt::to_hresult()});
+  }
 }
 
-template <typename Start>
-Value Begin(Env env, Value listener, Start start) {
+Value Begin(Env env, Value window, Value listener, StartCall start) {
   ThreadsafeFunction function = nullptr;
   if (api.napi_create_threadsafe_function(env, listener, nullptr, ToValue(env, "windows-store"), 0,
                                           1, nullptr, nullptr, nullptr, Deliver,
@@ -226,7 +243,7 @@ Value Begin(Env env, Value listener, Start start) {
   }
   const auto call = std::make_shared<StoreCall>(api, function);
   try {
-    start(call);
+    OpenStore(call, ToWindow(env, window), std::move(start));
   } catch (...) {
     call->Finish(Failed{winrt::to_hresult()});
   }
@@ -249,10 +266,10 @@ UpdateList Describe(StoreUpdates const& updates) {
 
 Value GetUpdates(Env env, CallbackInfo info) {
   const Arguments<2> arguments(env, info);
-  return Begin(env, arguments.values[1], [&](std::shared_ptr<StoreCall> const& call) {
-    const StoreContext context = OpenStore(ToWindow(env, arguments.values[0]));
-    FinishWith(call, context.GetAppAndOptionalStorePackageUpdatesAsync(), Describe);
-  });
+  return Begin(env, arguments.values[0], arguments.values[1],
+               [](std::shared_ptr<StoreCall> const& call, StoreContext const& context) {
+                 FinishWith(call, context.GetAppAndOptionalStorePackageUpdatesAsync(), Describe);
+               });
 }
 
 // The only Store answer without an asynchronous form, so it is read away from the main thread.
@@ -267,9 +284,7 @@ winrt::fire_and_forget ReadSilentPermission(std::shared_ptr<StoreCall> call, Sto
 
 Value CanSilentlyDownload(Env env, CallbackInfo info) {
   const Arguments<2> arguments(env, info);
-  return Begin(env, arguments.values[1], [&](std::shared_ptr<StoreCall> const& call) {
-    ReadSilentPermission(call, OpenStore(ToWindow(env, arguments.values[0])));
-  });
+  return Begin(env, arguments.values[0], arguments.values[1], ReadSilentPermission);
 }
 
 UpdateOperation StartSilentDownload(StoreContext const& context, StoreUpdates const& updates) {
@@ -291,23 +306,27 @@ UpdateOperation StartRequestedInstall(StoreContext const& context, StoreUpdates 
 template <StartUpdate Start>
 Value Update(Env env, CallbackInfo info) {
   const Arguments<3> arguments(env, info);
-  return Begin(env, arguments.values[2], [&](std::shared_ptr<StoreCall> const& call) {
-    const StoreUpdates updates = FromExternal<UpdatesHandle>(env, arguments.values[1]).updates;
-    const UpdateOperation operation =
-        Start(OpenStore(ToWindow(env, arguments.values[0])), updates);
-    operation.Progress([call](UpdateOperation const&, Progress const& progress) {
-      call->Report(progress);
-    });
-    FinishWith(call, operation, [](StorePackageUpdateResult const& result) {
-      return result.OverallState();
-    });
-  });
+  const auto* handle = FromExternal<UpdatesHandle>(env, arguments.values[1]);
+  const StoreUpdates updates = handle == nullptr ? StoreUpdates{nullptr} : handle->updates;
+  return Begin(env, arguments.values[0], arguments.values[2],
+               [updates](std::shared_ptr<StoreCall> const& call, StoreContext const& context) {
+                 if (updates == nullptr) throw winrt::hresult_invalid_argument();
+                 const UpdateOperation operation = Start(context, updates);
+                 operation.Progress([call](UpdateOperation const&, Progress const& progress) {
+                   call->Report(progress);
+                 });
+                 FinishWith(call, operation, [](StorePackageUpdateResult const& result) {
+                   return result.OverallState();
+                 });
+               });
 }
 
 Value Cancel(Env env, CallbackInfo info) {
   const Arguments<1> arguments(env, info);
+  const auto* handle = FromExternal<CallHandle>(env, arguments.values[0]);
+  if (handle == nullptr) return ToValue(env, winrt::hresult(E_INVALIDARG));
   try {
-    FromExternal<CallHandle>(env, arguments.values[0]).call->Cancel();
+    handle->call->Cancel();
   } catch (...) {
     return ToValue(env, winrt::to_hresult());
   }
