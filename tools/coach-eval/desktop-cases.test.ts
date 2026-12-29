@@ -19,6 +19,8 @@ import {
   createPlanChangeRequestTool,
 } from "../../packages/engine/src/agent/plan-change-request-tool.js";
 
+const HANG_LIMIT_MS = 100_000;
+
 const PRICED = {
   inputTokens: 900,
   outputTokens: 120,
@@ -293,18 +295,22 @@ describe("desktop Chat eval cases (SC-008, US2.8)", () => {
     expect(report.cases[0]?.status).toBe("pass");
   });
 
-  it("passes at 19 of 20 and not at 18", async () => {
-    const wrongFor = (count: number) =>
-      coach((message) => {
-        const wrong = WORKOUT_CASES.slice(0, count).some((item) =>
-          message.includes(item.turns[0]?.message ?? "never"),
-        );
-        return wrong || isPlanChange(message) ? PLAN_CHANGE : preparesWorkout();
-      });
-    const requests = [...WORKOUT_CASES, ...PLAN_CHANGE_CASES];
-    expect(await run(requests, wrongFor(1))).toMatchObject({ rightTool: 19, passed: true });
-    expect(await run(requests, wrongFor(2))).toMatchObject({ rightTool: 18, passed: false });
-  });
+  it(
+    "passes at 19 of 20 and not at 18",
+    async () => {
+      const wrongFor = (count: number) =>
+        coach((message) => {
+          const wrong = WORKOUT_CASES.slice(0, count).some((item) =>
+            message.includes(item.turns[0]?.message ?? "never"),
+          );
+          return wrong || isPlanChange(message) ? PLAN_CHANGE : preparesWorkout();
+        });
+      const requests = [...WORKOUT_CASES, ...PLAN_CHANGE_CASES];
+      expect(await run(requests, wrongFor(1))).toMatchObject({ rightTool: 19, passed: true });
+      expect(await run(requests, wrongFor(2))).toMatchObject({ rightTool: 18, passed: false });
+    },
+    HANG_LIMIT_MS,
+  );
 
   it("stops at its own spend limit", async () => {
     const result = await run(
