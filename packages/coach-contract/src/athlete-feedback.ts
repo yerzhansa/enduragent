@@ -3,8 +3,7 @@ export const ATHLETE_FEEDBACK_MAX_TEXT_CHARS = 4000;
 export const ATHLETE_FEEDBACK_TIMEOUT_MS = 10_000;
 export const ATHLETE_FEEDBACK_MAX_ATTEMPTS = 2;
 
-const UUID_V4_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const ALLOWED_CHANNELS = new Set(["desktop", "ios"]);
 
 export type AthleteFeedbackChannel = "desktop" | "ios";
@@ -33,7 +32,10 @@ export interface SubmitFeedbackInput {
   readonly channel: AthleteFeedbackChannel;
   readonly id: string;
   readonly text: string;
-  readonly request?: (url: string, init: FeedbackRequestInit) => Promise<{ readonly status: number }>;
+  readonly request?: (
+    url: string,
+    init: FeedbackRequestInit,
+  ) => Promise<{ readonly status: number }>;
 }
 
 export function prepareFeedbackText(raw: string): PreparedFeedback {
@@ -44,7 +46,9 @@ export function prepareFeedbackText(raw: string): PreparedFeedback {
   return { kind: "ready", text };
 }
 
-function validSubmission(input: SubmitFeedbackInput): { channel: AthleteFeedbackChannel; id: string; text: string } | null {
+function validSubmission(
+  input: SubmitFeedbackInput,
+): { channel: AthleteFeedbackChannel; id: string; text: string } | null {
   if (!ALLOWED_CHANNELS.has(input.channel)) return null;
   if (typeof input.id !== "string" || !UUID_V4_PATTERN.test(input.id)) return null;
   const prepared = prepareFeedbackText(input.text);

@@ -1,9 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { truncateUtf16Safe } from "../src/text-truncate.js";
 
-// Local stand-in for String.prototype.isWellFormed (ES2024, above the repo's
-// TS lib target): true when the string contains no lone surrogates.
-function isWellFormedUtf16(s: string): boolean {
+function hasNoLoneSurrogate(s: string): boolean {
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
     if (c >= 0xd800 && c <= 0xdbff) {
@@ -28,18 +26,17 @@ describe("truncateUtf16Safe", () => {
   });
 
   it("backs off by one when the cut would split a surrogate pair", () => {
-    // "ab" + 🚴 (2 UTF-16 units) — a cut at 3 lands between the halves.
     const s = "ab\u{1F6B4}cd";
     const out = truncateUtf16Safe(s, 3);
     expect(out).toBe("ab");
-    expect(isWellFormedUtf16(out)).toBe(true);
+    expect(hasNoLoneSurrogate(out)).toBe(true);
   });
 
   it("keeps a full emoji when the cut lands after its low surrogate", () => {
     const s = "ab\u{1F6B4}cd";
     const out = truncateUtf16Safe(s, 4);
     expect(out).toBe("ab\u{1F6B4}");
-    expect(isWellFormedUtf16(out)).toBe(true);
+    expect(hasNoLoneSurrogate(out)).toBe(true);
   });
 
   it("returns empty for non-positive maxChars", () => {
@@ -56,7 +53,7 @@ describe("truncateUtf16Safe", () => {
     const s = "🚴🏔️💪 ride done 🎉".repeat(3);
     for (let max = 1; max <= s.length; max++) {
       const out = truncateUtf16Safe(s, max);
-      if (max > 1) expect(isWellFormedUtf16(out)).toBe(true);
+      if (max > 1) expect(hasNoLoneSurrogate(out)).toBe(true);
       expect(out.length).toBeLessThanOrEqual(max);
       expect(out.length).toBeGreaterThan(0);
     }

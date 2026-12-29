@@ -140,9 +140,6 @@ async function setupAgent(
   return new CoachAgent(sport, withWindow(baseAgentConfig(dataDir), contextWindowTokens));
 }
 
-// vi.resetModules() means the agent under test runs on a freshly imported
-// engine graph, so message provenance must be stamped through that same graph's
-// WeakMap — the statically imported one is a different module instance.
 interface SeededMessage {
   role: "user" | "assistant";
   content: string;

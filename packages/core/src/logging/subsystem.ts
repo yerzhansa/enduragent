@@ -47,9 +47,6 @@ export function createSubsystemLogger(
   };
 }
 
-// The launch set of subsystem child loggers. More tags can be added cheaply by
-// calling createSubsystemLogger directly; these are the components the batch's
-// consumers tag against.
 export function createSubsystemLoggers(
   dataDir: string,
   options?: RootLoggerOptions,

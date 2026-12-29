@@ -74,7 +74,9 @@ describe("submitFeedback", () => {
     await expect(
       submitFeedback({ channel: "cli" as "desktop", id: ID, text: "hello", request }),
     ).resolves.toEqual({ ok: false, reason: "invalid" });
-    await expect(submitFeedback({ channel: "desktop", id: ID, text: "  ", request })).resolves.toEqual({
+    await expect(
+      submitFeedback({ channel: "desktop", id: ID, text: "  ", request }),
+    ).resolves.toEqual({
       ok: false,
       reason: "invalid",
     });

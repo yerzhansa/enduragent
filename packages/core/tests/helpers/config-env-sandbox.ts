@@ -29,12 +29,6 @@ const MANAGED_ENV = [
   "COACH_TZ",
 ];
 
-/**
- * Registers beforeEach/afterEach hooks that point HOME at a fresh temp dir
- * (with `.cycling-coach/` created), clear `CYCLING_COACH_HOME` and every
- * managed env var, and restore everything afterward. Returns a getter for
- * the current temp HOME.
- */
 export function setupConfigEnvSandbox(prefix: string): () => string {
   let tempHome: string;
   let origHome: string | undefined;

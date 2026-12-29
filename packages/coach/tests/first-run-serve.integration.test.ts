@@ -178,6 +178,7 @@ describe.skipIf(!hasSockets)("first-run serve process", () => {
 
     const deadline = Date.now() + 15_000;
     let health: Response | undefined;
+    let lastFailure: unknown;
     while (Date.now() < deadline && health === undefined) {
       if (child.exitCode !== null || child.signalCode !== null) {
         throw new Error(
@@ -192,11 +193,13 @@ describe.skipIf(!hasSockets)("first-run serve process", () => {
           });
           if (response.status === 200) health = response;
         }
-      } catch {}
+      } catch (error) {
+        lastFailure = error;
+      }
       if (health === undefined) await delay(25);
     }
     if (health === undefined) {
-      throw new Error(`serve did not publish healthz\n${stdout}${stderr}`);
+      throw new Error(`serve did not publish healthz: ${String(lastFailure)}\n${stdout}${stderr}`);
     }
     await expect(health.json()).resolves.toMatchObject({
       service: HEALTHZ_SERVICE_MARKER,

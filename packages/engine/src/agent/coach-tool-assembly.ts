@@ -234,11 +234,10 @@ export function assembleCoachTools(input: {
           inReply,
         );
   };
-  // No mode offers a calendar write tool, so a host that sets no policy cannot get one either.
-  const none = modeTools(toolsWithoutWrites, { workoutMode: "none" });
+  const noCalendarWrites = modeTools(toolsWithoutWrites, { workoutMode: "none" });
   const policy = ports.workoutToolPolicy;
   if (policy === undefined) {
-    const tools = reviewMode({ workoutPreparation: true }) ?? none;
+    const tools = reviewMode({ workoutPreparation: true }) ?? noCalendarWrites;
     return { decisionTool, toolSets: { kind: "same-for-all", ...tools } };
   }
   const inReply = ports.planChangeInReply;
@@ -248,7 +247,7 @@ export function assembleCoachTools(input: {
       kind: "by-policy",
       policy,
       modes: {
-        none,
+        none: noCalendarWrites,
         "review-card":
           reviewMode({ workoutMode: "review-card" }, inReply) ??
           modeTools(toolsWithoutWrites, { workoutMode: "none" }, undefined, inReply),

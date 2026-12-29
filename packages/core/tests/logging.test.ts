@@ -102,7 +102,7 @@ describe("born-redacted invariant", () => {
       },
     });
 
-    const log = createSubsystemLogger("agent", dir);
+    const log = createSubsystemLogger("telegram", dir);
     log.error("command_failed", err, { chatId: "telegram:i1" });
 
     const raw = readLines(dir).join("\n");

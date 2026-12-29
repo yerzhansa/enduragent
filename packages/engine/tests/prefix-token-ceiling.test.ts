@@ -7,12 +7,6 @@ import type { SportPersona } from "../src/sport.js";
 
 const emptyMemory = { getContext: () => "" } as unknown as Memory;
 
-// Budget guard with headroom — the cached prefix must stay well under the
-// model's context window. Raised from 12_500 as the cross-sport Voice & Register
-// block (plus the cycling zone reference's fully-populated
-// anaerobic/neuromuscular rows) joined the static rules, then from 13_000 as the
-// data-source attribution block joined them. A deliberate, bounded prefix
-// growth, not unbounded drift.
 const STATIC_PREFIX_TOKEN_CEILING = 13_200;
 
 describe("static system-prompt prefix token ceiling", () => {
@@ -22,9 +16,9 @@ describe("static system-prompt prefix token ceiling", () => {
   });
 
   it("measures a non-trivial prefix (reads the full corpus)", () => {
-    expect(
-      estimateTokens(buildSystemPrompt(cyclingSport, emptyMemory, "UTC")),
-    ).toBeGreaterThan(5000);
+    expect(estimateTokens(buildSystemPrompt(cyclingSport, emptyMemory, "UTC"))).toBeGreaterThan(
+      5000,
+    );
   });
 
   it("emits a ## Skill: header once per skill", () => {
@@ -46,4 +40,3 @@ describe("static system-prompt prefix token ceiling", () => {
     );
   });
 });
-
