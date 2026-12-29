@@ -59,6 +59,11 @@ const ASK_AGAIN_AFTER: ReadonlySet<AgentErrorKind> = new Set([
   "provider-refused",
 ]);
 
+const MAY_REFUSE_ONLY_REPLIES: ReadonlySet<AgentErrorKind> = new Set([
+  "model-unavailable",
+  "provider-refused",
+]);
+
 interface Asked {
   readonly access: string;
   readonly works: boolean;
@@ -169,7 +174,7 @@ export function createAiCheck(input: AiCheckInput): AiCheck {
       const route = identity();
       if (route === null || !ASK_AGAIN_AFTER.has(kind)) return;
       const { access } = route;
-      const replyRefused = kind === "provider-refused" || replyWasRefused(access);
+      const replyRefused = MAY_REFUSE_ONLY_REPLIES.has(kind) || replyWasRefused(access);
       remember({ access, works: false, replyRefused });
     },
     close() {

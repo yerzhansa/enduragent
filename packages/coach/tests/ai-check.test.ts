@@ -124,11 +124,15 @@ describe("the check that runs when an AI is connected", () => {
     expect(world.calls).toBe(2);
   });
 
-  it.each(["works", "rate_limit"] as const)(
-    "does not take a passed check (%s) as proof after a refused reply, at the next start and on request",
-    async (result) => {
+  it.each([
+    ["works", "provider-refused"],
+    ["rate_limit", "provider-refused"],
+    ["works", "model-unavailable"],
+  ] as const)(
+    "does not take a passed check (%s) as proof after a refused reply (%s), at the next start and on request",
+    async (result, kind) => {
       const { check, world, open } = opened(result);
-      check.failed("provider-refused");
+      check.failed(kind);
       expect(check.view()).toBeNull();
       const again = open();
       await again.run("at-open");
@@ -197,18 +201,16 @@ describe("the check that runs when an AI is connected", () => {
     },
   );
 
-  it.each([
-    "provider-auth",
-    "subscription-signed-out",
-    "provider-credits",
-    "model-unavailable",
-  ] as const)("believes a passed check after a failure it can see: %s", async (kind) => {
-    const { check, world } = opened("works");
-    check.failed(kind);
-    await check.run("again");
-    expect(world.calls).toBe(1);
-    expect(check.view()?.status).toBe("works");
-  });
+  it.each(["provider-auth", "subscription-signed-out", "provider-credits"] as const)(
+    "believes a passed check after a failure it can see: %s",
+    async (kind) => {
+      const { check, world } = opened("works");
+      check.failed(kind);
+      await check.run("again");
+      expect(world.calls).toBe(1);
+      expect(check.view()?.status).toBe("works");
+    },
+  );
 
   it("forgets the refused reply when the key or the model changes", async () => {
     const { check, world } = opened("works");
