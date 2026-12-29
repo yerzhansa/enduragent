@@ -32,7 +32,10 @@ const WRITTEN: readonly (readonly [string, WrittenPlan])[] = [
   ),
 ];
 
-const RANDOM = plansForRandomAthletes(SEED, ATHLETES);
+const RANDOM = plansForRandomAthletes(SEED, ATHLETES).map((written) => ({
+  written,
+  results: resultsOf(written),
+}));
 
 describe.each(HARMLESS_EDITS)("nothing changes when you $name", ({ apply }) => {
   it.each(WRITTEN)("in %s", (_name, written) => {
@@ -42,7 +45,7 @@ describe.each(HARMLESS_EDITS)("nothing changes when you $name", ({ apply }) => {
   it(
     "in today's plans for 100 random athletes",
     () => {
-      for (const written of RANDOM) expect(resultsOf(apply(written))).toEqual(resultsOf(written));
+      for (const { written, results } of RANDOM) expect(resultsOf(apply(written))).toEqual(results);
     },
     TIME_LIMIT_MS,
   );
@@ -67,7 +70,7 @@ describe("the harmless edits are real edits", () => {
   });
 
   it("has plans with two equal easy days to swap", () => {
-    const plans = [...WRITTEN.map(([, written]) => written), ...RANDOM];
+    const plans = [...WRITTEN.map(([, written]) => written), ...RANDOM.map((each) => each.written)];
     const swapped = plans.filter(({ plan }) =>
       plan.weeks.some((week) => equalEasyRides(week) !== null),
     );
