@@ -524,12 +524,12 @@
         "managedNoCheckIn": "Av eftersom {{variable}} är satt på den här datorn. Den dagliga signalen är också av ({{checkInVariable}}). Ändra det utanför {{product}}.",
         "off": "Av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
         "offNoCheckIn": "Av. Den dagliga signalen är också av ({{variable}}).",
-        "on": "Anonym statistik som visar oss vad vi kan förbättra.",
+        "on": "Anonyma data om hur du använder appen, till exempel skärmar, knappar, inställningar och din AI-modell.",
         "title": "Dela användningsdata"
       },
       "where": "Datan går via vår server till PostHog i USA.",
       "never": {
-        "content": "Användningsdata innehåller aldrig det du eller tränaren skriver, din plan, dina cykelturer, effekt, puls eller andra träningsdata.",
+        "content": "Användningsdata innehåller aldrig data från dina cykelturer, effekt, puls, träningssteg eller det du eller tränaren skriver.",
         "identity": "De innehåller aldrig API-nycklar, inloggningstoken, lösenord, ditt namn eller din e-postadress."
       }
     },

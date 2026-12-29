@@ -21,12 +21,12 @@ straight from Desktop to OpenRouter and never pass through an Enduragent server.
 The Desktop app does not connect to Telegram. Versions 0.17.0 and earlier could run a Telegram bot.
 The first start after the update deletes its saved token, on/off choice and sleep record. If the
 Desktop app wrote the list of Telegram users you allowed (`allowed-senders.json`), that start also
-deletes the list and the bot's command menus (`telegram-command-menus`), usage session
-(`usage-session-telegram-desktop.json`), read position and reset note. If a file cannot be deleted,
-the app tries again at the next start. Old Telegram chats stay on this computer until you delete
-them. They are files in the `sessions` and `transcripts` folders of `~/.enduragent`, and Delete
-history leaves them there. The app's own log on this computer can still hold their Telegram chat IDs.
-The bot stays in your Telegram account until you delete it with BotFather.
+deletes the list and the app's records of the bot's command menus (`telegram-command-menus`), usage
+session (`usage-session-telegram-desktop.json`), read position and reset note. If a file cannot be
+deleted, the app tries again at the next start. Old Telegram chats stay on this computer until you
+delete them. They are files in the `sessions` and `transcripts` folders of `~/.enduragent`, and
+Delete history leaves them there. The app's own log on this computer can still hold their Telegram
+chat IDs. The bot stays in your Telegram account until you delete it with BotFather.
 
 ### Installation heartbeat
 
@@ -42,9 +42,10 @@ launch to disable it; disabled and unofficial builds create no heartbeat state.
 ### Desktop usage events
 
 An official Desktop release sends anonymous usage events from first launch, with a short note in the
-Setup card, and never sends your messages, Plan, rides or keys. Turn them off in Settings › Privacy
-› Share usage data, or set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` before launch; they are
-always off on CI.
+Setup card. They hold data about how you use the app, such as screens, buttons, settings and your AI
+model. They never contain ride data, power, heart rate, workout steps, what you or the coach write,
+or keys. Turn them off in Settings › Privacy › Share usage data, or set `ENDURAGENT_TELEMETRY=0` or
+`DO_NOT_TRACK=1` before launch; they are always off on CI.
 
 Each event carries a random install ID, a random session ID, the app version, the surface
 (`desktop`), your OS (`macos` or `windows`), its major version, your chip type (`arm64` or `x64`)
@@ -61,7 +62,7 @@ about Telegram, from the app and from the bot they can run; the full policy at
 | Activity review | `page_opened`; `activity_review_opened`; `ride_match_decided` (confirm, extra or rematch, never the ride); `verdict_rewrite_requested`; `ride_files_imported` (by button or by drop, and the result: imported, failed or canceled, never the files); `note_saved` (the same fields as in Calendar); `ftp_sheet_opened` (the same fields as in Calendar); `ftp_proposal_answered` (the same fields as in Calendar); `ask_coach_opened` (the same fields as in Coach); `sync_finished` (the same fields as in Whole app); `external_link_opened` (the same fields as in Coach) |
 | Settings | `page_opened`; `provider_connected`; `intervals_connected`; `buy_credits_clicked` (the same field as in Coach); `free_grants_paused_shown`; `enduragent_account_erased`; `sign_in_started` (the same field as in Coach); `sign_in_finished` (the same fields as in Coach); `ai_lane_chosen` (the same fields as in Coach); `model_changed` (the provider and the model, with a model outside our list sent as `custom`); `setting_changed` (which setting, and its new value for language, units, appearance, palette, week delivery, start at login and spend cap mode, and for the spend cap and the time zone only that it changed, never the amount or the zone); `usage_sharing_turned_on`; `credential_removed` (which kind: AI key, ChatGPT sign-in, intervals.icu or all, never the key); `history_deleted` (the range: 90 days, 1 year or everything); `free_coach_signed_out`; `account_delete_started` (where from: setup or privacy); `update_check_finished` (the same fields as in Whole app); `update_restart_pressed` (the same fields as in Whole app); `external_link_opened` (the same fields as in Coach) |
 
-Events never contain what you or the coach write, your Plan, rides or other training data, keys,
+Events never contain what you or the coach write, ride data, power, heart rate, workout steps, keys,
 tokens, passwords, your name or your email. Our server derives your country from the IP address and
 then drops the IP.
 

@@ -2622,7 +2622,7 @@
     "privacy": {
       "more": "What we send",
       "never": {
-        "content": "Usage data never includes what you or the coach write, your Plan, your rides, power, heart rate or other training data.",
+        "content": "Usage data never includes ride data, power, heart rate, workout steps, or what you or the coach write.",
         "identity": "It never includes API keys, sign-in tokens, passwords, your name or your email."
       },
       "sent": {
@@ -2634,7 +2634,7 @@
         "managedNoCheckIn": "Off because {{variable}} is set on this computer. The daily check-in is off too ({{checkInVariable}}). Change it outside {{product}}.",
         "off": "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
         "offNoCheckIn": "Off. The daily check-in is off too ({{variable}}).",
-        "on": "Anonymous counts that show us what to improve.",
+        "on": "Anonymous data about how you use the app, such as screens, buttons, settings and your AI model.",
         "title": "Share usage data"
       },
       "where": "It goes through our server to PostHog, in the US."

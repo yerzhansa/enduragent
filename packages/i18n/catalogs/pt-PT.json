@@ -830,12 +830,12 @@
         "managedNoCheckIn": "Desligado porque {{variable}} está definida neste computador. O sinal diário também está desligado ({{checkInVariable}}). Altera isto fora do {{product}}.",
         "off": "Desligado. Só continua a ser enviado um sinal diário: a versão da aplicação, o teu OS e um ID aleatório.",
         "offNoCheckIn": "Desligado. O sinal diário também está desligado ({{variable}}).",
-        "on": "Contagens anónimas que nos mostram o que melhorar.",
+        "on": "Dados anónimos sobre como usas a aplicação, por exemplo ecrãs, botões, definições e o teu modelo de IA.",
         "title": "Partilhar dados de utilização"
       },
       "where": "Os dados passam pelo nosso servidor até ao PostHog, nos EUA.",
       "never": {
-        "content": "Os dados de utilização nunca incluem o que tu ou o treinador escrevem, o teu plano, as tuas voltas, potência, frequência cardíaca nem outros dados de treino.",
+        "content": "Os dados de utilização nunca incluem dados das voltas, potência, frequência cardíaca, passos do treino nem o que tu ou o treinador escrevem.",
         "identity": "Nunca incluem chaves de API, tokens de sessão, palavras-passe, o teu nome nem o teu email."
       }
     },

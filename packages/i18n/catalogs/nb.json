@@ -524,12 +524,12 @@
         "managedNoCheckIn": "Av fordi {{variable}} er satt på denne datamaskinen. Det daglige signalet er også av ({{checkInVariable}}). Endre det utenfor {{product}}.",
         "off": "Av. Bare et daglig signal sendes fortsatt: appversjonen, ditt OS og en tilfeldig ID.",
         "offNoCheckIn": "Av. Det daglige signalet er også av ({{variable}}).",
-        "on": "Anonyme tellinger som viser oss hva vi kan forbedre.",
+        "on": "Anonyme data om hvordan du bruker appen, for eksempel skjermer, knapper, innstillinger og KI-modellen din.",
         "title": "Del bruksdata"
       },
       "where": "Dataene går via serveren vår til PostHog i USA.",
       "never": {
-        "content": "Bruksdata inneholder aldri det du eller treneren skriver, planen din, turene dine, watt, puls eller andre treningsdata.",
+        "content": "Bruksdata inneholder aldri data fra turene dine, watt, puls, treningstrinn eller det du eller treneren skriver.",
         "identity": "De inneholder aldri API-nøkler, påloggingstokener, passord, navnet ditt eller e-postadressen din."
       }
     },
