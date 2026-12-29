@@ -103,12 +103,7 @@ export function createPreparation(host: PreparationHost): WorkoutPreparationPort
         )
           return { kind: "none" };
         if (refused !== undefined) return { kind: "unavailable", reason: refused };
-        if (
-          state.kind !== "review-ready" &&
-          state.kind !== "retry-ready" &&
-          state.kind !== "awaiting-approval" &&
-          state.kind !== "blocked"
-        )
+        if (state.kind !== "review-ready")
           return {
             kind: "unavailable",
             reason: "The pending proposal cannot be revised in its current state.",
@@ -157,11 +152,6 @@ export function createPreparation(host: PreparationHost): WorkoutPreparationPort
         const previous = records.get(request.chatId);
         if (previous?.settledTurns.includes(turnId))
           return { kind: "refused", message: "This preparation turn is already settled." };
-        if (previous?.state.kind === "uncertain" || previous?.state.kind === "executing")
-          return {
-            kind: "refused",
-            message: "Resolve the uncertain calendar result before preparing more changes.",
-          };
         if (
           (previous?.state.kind === "staged" || previous?.state.kind === "incomplete") &&
           previous.state.turnId === turnId
@@ -178,14 +168,7 @@ export function createPreparation(host: PreparationHost): WorkoutPreparationPort
               "Multiple proposals were submitted in one turn. Prepare the complete set again in a new turn.",
           };
         }
-        const active =
-          previous !== undefined &&
-          (previous.state.kind === "review-ready" ||
-            previous.state.kind === "retry-ready" ||
-            previous.state.kind === "awaiting-approval" ||
-            previous.state.kind === "blocked")
-            ? previous.state
-            : undefined;
+        const active = previous?.state.kind === "review-ready" ? previous.state : undefined;
         try {
           const link = await host.connect(previous);
           const preparation = preparationSchema.parse(request.preparation);
