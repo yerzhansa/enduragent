@@ -109,7 +109,7 @@ function meanWeightedPower({ from, to }: PowerSpan, power: number): number {
     : (to ** (power + 1) - from ** (power + 1)) / ((power + 1) * (to - from));
 }
 
-function loadAt(percent: number, minutes: number): number {
+export function loadAt(percent: number, minutes: number): number {
   return (minutes / 60) * (percent / 100) ** 2 * 100;
 }
 

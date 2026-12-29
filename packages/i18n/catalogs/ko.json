@@ -2300,20 +2300,10 @@
       "restartPc": "PC를 다시 시작한"
     },
     "tray": {
-      "closeHint": "앱을 종료하지 않고 창을 닫습니다. 더 많은 옵션을 보려면 메뉴 막대 아이콘을 마우스 오른쪽 버튼으로 클릭하세요.",
-      "coach": "사이클링 코치",
-      "menuBarStatus": "{{product}} 메뉴 막대 상태",
       "open": "{{product}} 열기",
       "quit": "{{product}} 종료",
-      "ready": "준비되면 시작하세요",
-      "residency": "백그라운드 실행",
-      "running": "{{product}} 실행 중",
-      "runningInMenuBar": "메뉴 막대에서 실행 중",
       "settings": "설정…",
-      "startAtLogin": "로그인 시 백그라운드에서 시작",
-      "tag": {
-        "active": "활성"
-      }
+      "startAtLogin": "로그인 시 백그라운드에서 시작"
     }
   },
   "workouts": {

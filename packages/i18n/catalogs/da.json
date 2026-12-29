@@ -2366,20 +2366,10 @@
       "restartPc": "genstart din pc"
     },
     "tray": {
-      "closeHint": "Luk vinduet uden at afslutte appen. Højreklik på ikonet i menulinjen for flere muligheder.",
-      "coach": "Cykeltræner",
-      "menuBarStatus": "Status for {{product}} i menulinjen",
       "open": "Åbn {{product}}",
       "quit": "Afslut {{product}}",
-      "ready": "Klar, når du er",
-      "residency": "Kørsel i baggrunden",
-      "running": "{{product}} kører",
-      "runningInMenuBar": "Kører i menulinjen",
       "settings": "Indstillinger…",
-      "startAtLogin": "Start i baggrunden ved login",
-      "tag": {
-        "active": "aktiv"
-      }
+      "startAtLogin": "Start i baggrunden ved login"
     }
   },
   "workouts": {

@@ -5,6 +5,7 @@ import {
   eventDateIn,
   groupRidesOn,
   hardBlockedBy,
+  longestRideOn,
   minutesLimitOn,
   type GroupRide,
 } from "../day-limits.js";
@@ -52,11 +53,7 @@ function namedOnlyThese(athlete: AthleteCard): EvidenceSource {
 }
 
 function shortestFor(asked: GroupRide, date: string, athlete: AthleteCard): number {
-  return Math.min(
-    asked.minutes,
-    athlete.longestRideMinutes,
-    minutesLimitOn(athlete, date)?.minutes ?? Number.POSITIVE_INFINITY,
-  );
+  return Math.min(asked.minutes, longestRideOn(athlete, date));
 }
 
 function minutesKept(

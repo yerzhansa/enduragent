@@ -55,6 +55,18 @@ export function minutesLimitOn(athlete: AthleteCard, date: string): MinutesLimit
   return limit;
 }
 
+export const longestRideOn = (athlete: AthleteCard, date: string): number =>
+  Math.min(
+    athlete.longestRideMinutes,
+    minutesLimitOn(athlete, date)?.minutes ?? Number.POSITIVE_INFINITY,
+  );
+
+export const minutesAllowedOn = (athlete: AthleteCard, date: string): number =>
+  blockedBy(athlete, date) === null ? longestRideOn(athlete, date) : 0;
+
+export const isRideDay = ({ rideDays }: AthleteCard, date: string): boolean =>
+  rideDays.kind === "flexible" || rideDays.weekdays.includes(weekdayOf(date));
+
 function minutesOf(rule: AthleteRule, date: string): number | null {
   if (rule.kind === "weekday-minutes")
     return rule.weekday === weekdayOf(date) ? rule.minutes : null;

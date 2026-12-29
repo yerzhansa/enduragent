@@ -63,12 +63,10 @@ function safeRendererPath(rendererRoot: string, pathname: string): string | unde
 export type DesktopRendererSource =
   | {
       readonly kind: "bundled";
-      readonly trayPopoverUrl: string;
     }
   | {
       readonly kind: "development";
       readonly developmentUrl: string;
-      readonly trayPopoverUrl: string;
     };
 
 export function resolveDesktopRendererSource(
@@ -76,13 +74,9 @@ export function resolveDesktopRendererSource(
   developmentUrl: string | undefined,
 ): DesktopRendererSource {
   if (isPackaged || developmentUrl === undefined) {
-    return { kind: "bundled", trayPopoverUrl: "enduragent://app/tray.html" };
+    return { kind: "bundled" };
   }
-  return {
-    kind: "development",
-    developmentUrl,
-    trayPopoverUrl: new URL("/tray.html", developmentUrl).toString(),
-  };
+  return { kind: "development", developmentUrl };
 }
 
 export async function installDesktopProtocol(input: {
@@ -105,7 +99,7 @@ export async function installDesktopProtocol(input: {
     const requested = new URL(request.url);
     if (requested.host !== DESKTOP_HOST)
       return withCurrentPolicy(new Response(null, { status: 404 }));
-    if (requested.pathname === "/index.html" && !isDesktopRendererUrl(request.url)) {
+    if (requested.pathname.endsWith(".html") && !isDesktopRendererUrl(request.url)) {
       return withCurrentPolicy(new Response(null, { status: 404 }));
     }
     if (input.rendererSource.kind === "development") {

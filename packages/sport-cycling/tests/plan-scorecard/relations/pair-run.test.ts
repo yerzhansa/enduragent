@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PairRuleKind } from "../../../src/plan-scorecard/relations/pair-rule.js";
 import type { PairResult } from "../../../src/plan-scorecard/relations/relation-result.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import { SOUND_PLAN } from "../plans/sound-plan.js";
 import { IGNORED_INPUTS, isIgnoredFor } from "./ignored-inputs.js";
 import { INPUT_TABLE } from "./input-table.js";
@@ -19,15 +20,13 @@ import {
 import { editsIn, outcomesOf, todaysPlanner, type PairOutcome, type Planner } from "./pair-run.js";
 import { RELATION_FINDINGS } from "./relation-findings.js";
 
-const TIME_LIMIT_MS = 30_000;
-
 const EDITS = editsIn(INPUT_TABLE);
 
 let outcomes: readonly PairOutcome[] = [];
 
 beforeAll(() => {
   outcomes = mergePairs();
-}, TIME_LIMIT_MS);
+}, HANG_LIMIT_MS);
 
 const outcomesFor = (input: string, edit: string, kind: PairRuleKind) =>
   outcomes.filter((each) => each.input === input && each.edit === edit && each.rule.kind === kind);

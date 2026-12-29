@@ -1653,20 +1653,10 @@
       "restartPc": "restart your PC"
     },
     "tray": {
-      "closeHint": "Close the window without quitting. Right-click the menu-bar icon for more options.",
-      "coach": "Cycling coach",
-      "menuBarStatus": "{{product}} menu bar status",
       "open": "Open {{product}}",
       "quit": "Quit {{product}}",
-      "ready": "Ready when you are",
-      "residency": "Residency",
-      "running": "{{product}} is running",
-      "runningInMenuBar": "Running in the menu bar",
       "settings": "Settings…",
-      "startAtLogin": "Start in background at login",
-      "tag": {
-        "active": "active"
-      }
+      "startAtLogin": "Start in background at login"
     }
   },
   "feedback": {

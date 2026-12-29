@@ -7,6 +7,7 @@ import {
 } from "../distance/plan-distance.js";
 import { notMeasurable } from "../outcome.js";
 import { judgedRelation } from "../relations/relation-result.js";
+import type { Thresholds } from "../thresholds/index.js";
 import type { Threshold } from "../thresholds/threshold.js";
 import type {
   ComparedAthletes,
@@ -41,79 +42,95 @@ function valueOf(distance: PlanDistance, part: DistancePart): number | null {
   return distance.calendar.result === "measured" ? distance.calendar.value : null;
 }
 
-function averageOf(measured: readonly MeasuredPair[], part: DistancePart): number | null {
-  const values = measured.flatMap(({ distance }) => valueOf(distance, part) ?? []);
+function averageOf(pairs: readonly MeasuredPair[], part: DistancePart): number | null {
+  const values = pairs.flatMap(({ distance }) => valueOf(distance, part) ?? []);
   return values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-function closestIn(measured: readonly MeasuredPair[], part: DistancePart): ComparedAthletes {
-  return measured.reduce((closest, next) =>
+function closestIn(pairs: readonly MeasuredPair[], part: DistancePart): ComparedAthletes {
+  return pairs.reduce((closest, next) =>
     (valueOf(next.distance, part) ?? 1) < (valueOf(closest.distance, part) ?? 1) ? next : closest,
   ).pair;
 }
+
+const measured = (pairs: readonly ComparedAthletes[], thresholds: Thresholds): MeasuredPair[] =>
+  pairs.map((pair) => ({ pair, distance: planDistance(...pair.plans, thresholds) }));
 
 function varietyRule(
   words: Pick<PopulationRule, "id" | "because" | "statement">,
   farPairs: FarPairs,
 ): PopulationRule {
+  const judge = (
+    far: readonly MeasuredPair[],
+    near: readonly MeasuredPair[],
+    thresholds: Thresholds,
+  ) => {
+    if (far.length === 0) return notMeasurable(`pairs of ${FAR_PAIRS[farPairs]}`);
+    if (near.length === 0) return notMeasurable("pairs of almost identical athletes");
+    const { farOverNear, leastTrainingChange } = thresholds.relations;
+    const parts = DISTANCE_PARTS.flatMap((part): PartDistance[] => {
+      const [farApart, nearApart] = [averageOf(far, part), averageOf(near, part)];
+      return farApart === null || nearApart === null
+        ? []
+        : [{ part, far: farApart, near: nearApart < ROUNDING_NOISE ? 0 : nearApart }];
+    });
+    const training = parts.filter(({ part }) => TRAINING_PARTS.some((each) => each === part));
+    const tooClose = (
+      part: DistancePart,
+      measured: number,
+      { value, unit, source }: Threshold,
+      problem: string,
+    ): PopulationViolation[] => {
+      if (measured >= value) return [];
+      const { athletes, inputs } = closestIn(far, part);
+      return [
+        { part, athletes, inputs, problem, measured, expected: { atLeast: value }, unit, source },
+      ];
+    };
+    const violations = training.flatMap(({ part, far: farApart, near: nearApart }) => {
+      const same = tooClose(
+        part,
+        farApart,
+        leastTrainingChange,
+        `the plans of different athletes are almost the same in ${part}`,
+      );
+      return same.length > 0 || nearApart === 0
+        ? same
+        : tooClose(
+            part,
+            farApart / nearApart,
+            farOverNear,
+            `the plans of different athletes are too much alike in ${part}`,
+          );
+    });
+    const withoutRatio = training.filter((each) => each.near === 0).map(({ part }) => part);
+    const measures = parts.flatMap(({ part, far: farApart, near: nearApart }) => [
+      [`${part}: very different`, farApart] as const,
+      [`${part}: almost the same`, nearApart] as const,
+      ...(nearApart === 0 ? [] : [[`${part}: ratio`, farApart / nearApart] as const]),
+    ]);
+    return judgedRelation(
+      violations,
+      Object.fromEntries(measures),
+      withoutRatio.length === 0
+        ? null
+        : `a difference between the plans of almost identical athletes in ${withoutRatio.join(", ")}`,
+    );
+  };
   return {
     ...words,
     blocks: false,
     farPairs,
-    run: (population, thresholds) => {
-      const measure = (pairs: readonly ComparedAthletes[]) =>
-        pairs.map((pair) => ({ pair, distance: planDistance(...pair.plans, thresholds) }));
-      const [far, near] = [measure(population[farPairs]), measure(population.almostTheSame)];
-      if (far.length === 0) return notMeasurable(`pairs of ${FAR_PAIRS[farPairs]}`);
-      if (near.length === 0) return notMeasurable("pairs of almost identical athletes");
-      const { farOverNear, leastTrainingChange } = thresholds.relations;
-      const parts = DISTANCE_PARTS.flatMap((part): PartDistance[] => {
-        const [farApart, nearApart] = [averageOf(far, part), averageOf(near, part)];
-        return farApart === null || nearApart === null
-          ? []
-          : [{ part, far: farApart, near: nearApart < ROUNDING_NOISE ? 0 : nearApart }];
-      });
-      const training = parts.filter(({ part }) => TRAINING_PARTS.some((each) => each === part));
-      const tooClose = (
-        part: DistancePart,
-        measured: number,
-        { value, unit, source }: Threshold,
-        problem: string,
-      ): PopulationViolation[] => {
-        if (measured >= value) return [];
-        const { athletes, inputs } = closestIn(far, part);
-        return [
-          { part, athletes, inputs, problem, measured, expected: { atLeast: value }, unit, source },
-        ];
-      };
-      const violations = training.flatMap(({ part, far: farApart, near: nearApart }) => {
-        const same = tooClose(
-          part,
-          farApart,
-          leastTrainingChange,
-          `the plans of different athletes are almost the same in ${part}`,
-        );
-        return same.length > 0 || nearApart === 0
-          ? same
-          : tooClose(
-              part,
-              farApart / nearApart,
-              farOverNear,
-              `the plans of different athletes are too much alike in ${part}`,
-            );
-      });
-      const withoutRatio = training.filter((each) => each.near === 0).map(({ part }) => part);
-      const measures = parts.flatMap(({ part, far: farApart, near: nearApart }) => [
-        [`${part}: very different`, farApart] as const,
-        [`${part}: almost the same`, nearApart] as const,
-        ...(nearApart === 0 ? [] : [[`${part}: ratio`, farApart / nearApart] as const]),
-      ]);
-      return judgedRelation(
-        violations,
-        Object.fromEntries(measures),
-        withoutRatio.length === 0
-          ? null
-          : `a difference between the plans of almost identical athletes in ${withoutRatio.join(", ")}`,
+    run: (population, thresholds) =>
+      judge(
+        measured(population[farPairs], thresholds),
+        measured(population.almostTheSame, thresholds),
+        thresholds,
+      ),
+    runOnEachFarPair: (population, thresholds) => {
+      const near = measured(population.almostTheSame, thresholds);
+      return measured(population[farPairs], thresholds).map((pair) =>
+        judge([pair], near, thresholds),
       );
     },
   };
