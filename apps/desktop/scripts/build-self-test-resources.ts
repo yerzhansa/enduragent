@@ -258,7 +258,6 @@ async function main(): Promise<void> {
     await buildKeychainBinding(desktopRoot);
     await copyKeychainBindingToAsarStaging(desktopRoot, asarOutput);
     await buildWindowsStoreBinding(desktopRoot);
-    await copyWindowsStoreBindingToAsarStaging(desktopRoot, asarOutput);
     await runStage();
   } catch (error) {
     await Promise.all([
