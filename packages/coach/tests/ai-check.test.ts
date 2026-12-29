@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ChatAction, ChatState } from "@enduragent/coach-contract";
+import type { AiCheckView, ChatAction } from "@enduragent/coach-contract";
 import type { ConnectionCheckResult } from "@enduragent/engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAiCheck } from "../src/desktop-chat/ai-check.js";
@@ -317,15 +317,17 @@ describe("the check after OpenRouter answers a reply with HTTP 404", () => {
         attachmentIds: [],
         seenQuestionId: null,
       });
-    const until = async (expected: Partial<ChatState>) => {
+    const until = async (expected: object) => {
       await expect.poll(state, { timeout: 4_000, interval: 5 }).toMatchObject(expected);
     };
     return { server, state, act, send, until };
   }
 
-  const status = (is: string) => ({ aiCheck: { provider: "openrouter", status: is } });
-  const modelRefused = { sending: { kind: "ai-refused", failure: "model" } } as Partial<ChatState>;
-  const ready = { sending: { kind: "ready" } } as Partial<ChatState>;
+  const status = (is: AiCheckView["status"]) => ({
+    aiCheck: { provider: "openrouter", status: is },
+  });
+  const modelRefused = { sending: { kind: "ai-refused", failure: "model" } };
+  const ready = { sending: { kind: "ready" } };
 
   it("does not say that a model works when it answers the check but refuses every tool", async () => {
     const { server, state, act, send, until } = await chatWith("tools");
