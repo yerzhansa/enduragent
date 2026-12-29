@@ -1,20 +1,25 @@
 import type { AthleteCard } from "../athlete.js";
 import { weekdayOf } from "../civil-date.js";
-import { effortOf, loadOf } from "../intensity.js";
+import { effortOf, loadOf, type SessionEffort } from "../intensity.js";
 import type { PlanSession } from "../plan.js";
 import { isAthletesOwn } from "../sessions.js";
 import type { Thresholds } from "../thresholds/index.js";
-import { exceeds, sum } from "./amounts.js";
+import { exceeds, nearestIn, sum, type Range } from "./amounts.js";
 
 export type Answer = "yes" | "no" | "unclear";
 
-export interface RideLoad {
-  readonly sameEveryWeekAs: string | null;
-  readonly least: number;
-  readonly most: number;
+interface OwnRide {
+  readonly weekday: number;
+  readonly effort: SessionEffort;
+  readonly minutes: number;
+  readonly loadPerMinute: Range;
 }
 
-function percentsOf(session: PlanSession, { intensity }: Thresholds, effort: string) {
+export interface RideLoad extends Range {
+  readonly ownRide: OwnRide | null;
+}
+
+function percentsOf({ intensity }: Thresholds, effort: SessionEffort) {
   const { recoveryUpTo, enduranceUpTo, thresholdUpTo, easyRideWithoutSteps } = intensity;
   if (effort === "not-hard") return [recoveryUpTo.value, enduranceUpTo.value] as const;
   return effort === "hard"
@@ -28,44 +33,85 @@ export function rideLoadOf(
   thresholds: Thresholds,
 ): RideLoad {
   const { load, estimated } = loadOf(session, thresholds);
-  if (!estimated) return { sameEveryWeekAs: null, least: load, most: load };
-  const [least, most] = percentsOf(session, thresholds, effortOf(session, thresholds)).map(
-    (percent) => {
-      const steps = [{ minutes: session.minutes, target: { kind: "steady", percent } as const }];
-      return loadOf({ ...session, steps }, thresholds).load;
-    },
-  );
-  const isOwn = session.date !== null && isAthletesOwn(session, athlete);
-  const ride = isOwn ? `the group ride of weekday ${weekdayOf(session.date)}` : null;
-  return { sameEveryWeekAs: ride, least, most };
+  if (!estimated) return { ownRide: null, least: load, most: load };
+  const effort = effortOf(session, thresholds);
+  const [least, most] = percentsOf(thresholds, effort).map((percent) => {
+    const steps = [{ minutes: 1, target: { kind: "steady", percent } as const }];
+    return loadOf({ ...session, steps }, thresholds).load;
+  });
+  const { minutes } = session;
+  const ownRide =
+    session.date !== null && isAthletesOwn(session, athlete)
+      ? { weekday: weekdayOf(session.date), effort, minutes, loadPerMinute: { least, most } }
+      : null;
+  return { ownRide, least: minutes * least, most: minutes * most };
 }
 
 export const knownLoad = (load: number): readonly RideLoad[] => [
-  { sameEveryWeekAs: null, least: load, most: load },
+  { ownRide: null, least: load, most: load },
 ];
+
+export const partOf = ({ ownRide, least, most }: RideLoad, share: number): RideLoad => ({
+  ownRide: ownRide === null ? null : { ...ownRide, minutes: ownRide.minutes * share },
+  least: least * share,
+  most: most * share,
+});
+
+type LoadPerMinute = (ride: OwnRide) => number;
+
+function possibleLoadsPerMinute(rides: readonly OwnRide[]): readonly LoadPerMinute[] {
+  const isHard = ({ effort }: OwnRide) => effort === "hard";
+  const easy = rides.find((ride) => !isHard(ride))?.loadPerMinute;
+  const hard = rides.find(isHard)?.loadPerMinute;
+  if (easy === undefined || hard === undefined)
+    return [({ loadPerMinute }) => loadPerMinute.least, ({ loadPerMinute }) => loadPerMinute.most];
+  return [easy.least, nearestIn(easy, hard.least), easy.most].flatMap((whenEasy) =>
+    [Math.max(whenEasy, hard.least), hard.most].map(
+      (whenHard): LoadPerMinute =>
+        (ride) =>
+          isHard(ride) ? whenHard : whenEasy,
+    ),
+  );
+}
+
+function differenceInOneOwnRide(
+  before: readonly OwnRide[],
+  after: readonly OwnRide[],
+  share: number,
+): Range {
+  const differences = possibleLoadsPerMinute([...before, ...after]).map((loadPerMinute) => {
+    const loadOfAll = (rides: readonly OwnRide[]) =>
+      sum(rides.map((ride) => ride.minutes * loadPerMinute(ride)));
+    return loadOfAll(after) - share * loadOfAll(before);
+  });
+  return { least: Math.min(...differences), most: Math.max(...differences) };
+}
+
+const nameOf = ({ weekday, effort }: OwnRide) =>
+  effort === "unknown" ? `${weekday}, of unknown effort` : `${weekday}`;
 
 function differenceFrom(
   before: readonly RideLoad[],
   after: readonly RideLoad[],
   share: number,
-): { readonly least: number; readonly most: number } {
-  const groups = new Set([...before, ...after].map(({ sameEveryWeekAs }) => sameEveryWeekAs));
-  const ends = [...groups].map((group) => {
-    const total = (rides: readonly RideLoad[], end: "least" | "most") =>
-      sum(rides.filter((ride) => ride.sameEveryWeekAs === group).map((ride) => ride[end]));
-    const [low, high] =
-      group === null
-        ? [
-            total(after, "least") - share * total(before, "most"),
-            total(after, "most") - share * total(before, "least"),
-          ]
-        : [
-            total(after, "least") - share * total(before, "least"),
-            total(after, "most") - share * total(before, "most"),
-          ];
-    return { least: Math.min(low, high), most: Math.max(low, high) };
+): Range {
+  const ownRidesIn = (rides: readonly RideLoad[]) => rides.flatMap(({ ownRide }) => ownRide ?? []);
+  const [ownBefore, ownAfter] = [ownRidesIn(before), ownRidesIn(after)];
+  const names = [...new Set([...ownBefore, ...ownAfter].map(nameOf))];
+  const own = names.map((name) => {
+    const isIt = (ride: OwnRide) => nameOf(ride) === name;
+    return differenceInOneOwnRide(ownBefore.filter(isIt), ownAfter.filter(isIt), share);
   });
-  return { least: sum(ends.map(({ least }) => least)), most: sum(ends.map(({ most }) => most)) };
+  const totalOfOthers = (rides: readonly RideLoad[], end: keyof Range) =>
+    sum(rides.filter(({ ownRide }) => ownRide === null).map((ride) => ride[end]));
+  const others = {
+    least: totalOfOthers(after, "least") - share * totalOfOthers(before, "most"),
+    most: totalOfOthers(after, "most") - share * totalOfOthers(before, "least"),
+  };
+  return {
+    least: sum([others, ...own].map(({ least }) => least)),
+    most: sum([others, ...own].map(({ most }) => most)),
+  };
 }
 
 export function growsAbove(

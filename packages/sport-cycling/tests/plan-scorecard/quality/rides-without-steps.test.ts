@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { effortOf } from "../../../src/plan-scorecard/intensity.js";
-import type { PlanSession, Weekday } from "../../../src/plan-scorecard/plan.js";
+import type { Effort, PlanSession, Weekday } from "../../../src/plan-scorecard/plan.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { copiedOnto, inSessions, isKeySession, isTest, planned } from "../faults/fault.js";
@@ -33,6 +33,7 @@ import {
   NO_STEPS,
   resultOf,
   riders,
+  upTo,
 } from "./run-check.js";
 
 const isHard = (session: PlanSession) =>
@@ -147,6 +148,91 @@ describe("the athlete's own hard ride without steps", () => {
     ] as const;
     const plan = riders([[{ ...groupRide }], [long(130)]], { rules });
     expect(resultOf("load-ramp", plan)).toBe(NO_LOAD);
+  });
+});
+
+describe("an own group ride whose effort changes on the day that hard riding may start or must stop", () => {
+  const weeks = (rides: readonly (readonly [Effort, number])[], from: string, to: string) => {
+    const { plan, athlete } = riders(
+      rides.map(([, others]) => [groupRide(SATURDAY, 120), long(others)]),
+      {
+        rules: [groupRideRule(SATURDAY, 120, "hard"), { kind: "dates-without-hard", from, to }],
+      },
+    );
+    const withEffort = plan.weeks.map((week, index) => ({
+      ...week,
+      sessions: week.sessions.map((each) =>
+        each.role === "group-ride" ? { ...each, steps: null, statedEffort: rides[index][0] } : each,
+      ),
+    }));
+    return { plan: { ...plan, weeks: withEffort }, athlete };
+  };
+  const turnsHard = (before: number, after: number) =>
+    weeks(
+      [
+        ["easy", before],
+        ["hard", after],
+      ],
+      "1999-01-04",
+      "1999-01-10",
+    );
+  const turnsEasy = (before: number, after: number) =>
+    weeks(
+      [
+        ["hard", before],
+        ["easy", after],
+      ],
+      "1999-01-11",
+      "1999-01-17",
+    );
+
+  it("may or may not be a jump when the ride turns hard", () => {
+    const sameRides = weeks(
+      [
+        ["easy", 60],
+        ["easy", 60],
+        ["easy", 60],
+        ["hard", 60],
+      ],
+      "1999-01-04",
+      "1999-01-24",
+    );
+    expect(resultOf("load-ramp", sameRides)).toBe(NO_LOAD);
+    expect(resultOf("load-ramp", turnsHard(200, 240))).toBe(NO_LOAD);
+  });
+
+  it("is a certain jump when the other rides grow more than the ride can hide", () => {
+    expect(resultOf("load-ramp", turnsHard(200, 270))).toBe("fail 2");
+  });
+
+  it("is no jump when the ride turns easy, unless the other rides may outgrow it", () => {
+    expect(resultOf("load-ramp", turnsEasy(200, 200))).toBe("pass");
+    expect(resultOf("load-ramp", turnsEasy(200, 240))).toBe("pass");
+    expect(resultOf("load-ramp", turnsEasy(200, 258))).toBe(NO_LOAD);
+  });
+
+  it("may or may not be a fall when the ride turns easy", () => {
+    expect(resultOf("load-rises", turnsEasy(200, 200))).toBe(NO_LOAD);
+    expect(resultOf("load-rises", turnsEasy(200, 150))).toBe("fail 2");
+    expect(resultOf("load-rises", turnsHard(200, 200))).toBe("pass");
+  });
+
+  it("counts what a limit took from the easy ride as a part of the hard one", () => {
+    const { plan, athlete: rider } = turnsHard(120, 120);
+    const athlete = {
+      ...rider,
+      rideDays: { kind: "chosen", weekdays: [SATURDAY, SUNDAY] },
+    } as const;
+    const shortened = inSessions(
+      [1],
+      (each) => (each.role === "group-ride" ? { ...each, minutes: 60 } : each),
+      plan,
+    );
+    const rules = [...athlete.rules, upTo(60, "1999-01-09", "1999-01-09")];
+    expect(resultOf("load-ramp", { plan: shortened, athlete })).toBe("fail 2");
+    expect(resultOf("load-ramp", { plan: shortened, athlete: { ...athlete, rules } })).toBe(
+      "missing: the athlete's weekly load in recent weeks",
+    );
   });
 });
 

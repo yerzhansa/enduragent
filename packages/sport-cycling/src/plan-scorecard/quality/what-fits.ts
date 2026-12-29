@@ -1,5 +1,5 @@
 import { exceeds, sum } from "./amounts.js";
-import type { RideLoad } from "./load-range.js";
+import { partOf, type RideLoad } from "./load-range.js";
 
 export interface Ride {
   readonly minutes: number;
@@ -41,12 +41,6 @@ export function percentThatFits(
   const taken = minutesThatFit(rides, ownRoom) - minutesThatFit(rides, roomPerDay);
   return taken <= 0 ? 100 : 100 - (taken * 100) / total;
 }
-
-const partOf = (load: RideLoad, share: number): RideLoad => ({
-  ...load,
-  least: load.least * share,
-  most: load.most * share,
-});
 
 export interface LoadsInTheRoom {
   readonly fitting: readonly RideLoad[];

@@ -201,7 +201,7 @@ describe("a week that days off or a limit really cut", () => {
 
 describe("a week with rides longer than its own days allow", () => {
   it("loses nothing to the same limit in another week", () => {
-    const load = { sameEveryWeekAs: null, least: 80, most: 80 };
+    const load = { ownRide: null, least: 80, most: 80 };
     const tooLong = { rides: [{ minutes: 100, load }], roomPerDay: [60] };
     expect(percentThatFits([60], tooLong)).toBe(100);
     expect(percentThatFits([40], tooLong)).toBe(80);
