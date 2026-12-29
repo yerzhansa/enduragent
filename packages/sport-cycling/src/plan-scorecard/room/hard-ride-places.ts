@@ -69,7 +69,7 @@ export function hardRidePlacesIn(
 }
 
 export function hardRidesThatFit(
-  weeks: readonly Pick<HardRidePlaces, "dates" | "most">[],
+  weeks: readonly HardRidePlaces[],
   { promises }: Thresholds,
   mostInAWeek = Number.POSITIVE_INFINITY,
 ): number {

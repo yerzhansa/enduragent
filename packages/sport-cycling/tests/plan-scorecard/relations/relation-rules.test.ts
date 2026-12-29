@@ -10,8 +10,10 @@ import {
   blockedDaysBecomeFree,
   climbingHasLongerEfforts,
   eventTypeChangesTraining,
+  flexibleRidesHaveNoDay,
   hardGroupRideIsHard,
   hardRidesLeaveEasyDays,
+  longerGroupRideIsKept,
   longerLongestRideIsUsed,
   longerPlanHasMoreWeeks,
   longRidesLeaveShortDays,
@@ -491,9 +493,19 @@ describe("the rules that ask for a reaction", () => {
     { rule: longerLongestRideIsUsed, share: "about 11 of 100 pairs" },
     { rule: moreRideDaysGiveMoreRiding, share: "about 67 of 100 pairs" },
     { rule: moreHardSessionsAreUsed, share: "about 15 of 100 pairs" },
+    {
+      rule: climbingHasLongerEfforts,
+      share: "a hard ride of at least 8 minutes beside the group rides: about 7 of 100 pairs",
+    },
+    { rule: flexibleRidesHaveNoDay, share: "about 1 of 100 pairs" },
+    {
+      rule: longerGroupRideIsKept,
+      share:
+        "less than 5 percent more time in group rides, also when the old plan did not use all of that time: about 7 of 100 pairs",
+    },
   ])("say which athletes they do not ask: $rule.id", ({ rule, share }) => {
     expect(rule.because).toMatch(
-      / Not asked when the .+: .*about \d+ of 100 pairs from random athletes(?:, .+)?\.$/u,
+      / Not asked when .+: .*about \d+ of 100 pairs from random athletes(?:, .+)?\.$/u,
     );
     expect(rule.because).toContain(share);
   });
@@ -503,6 +515,7 @@ describe("the rules that ask for a reaction", () => {
     { rule: moreRideDaysGiveMoreRiding, how: "counts as riding time" },
     { rule: longerLongestRideIsUsed, how: "takes one ride of its week but no time" },
     { rule: moreHardSessionsAreUsed, how: "takes one ride of its week but no time" },
+    { rule: flexibleRidesHaveNoDay, how: "takes one ride of its week but no time" },
   ])("say how the day of the event counts: $rule.id", ({ rule, how }) => {
     expect(rule.because).toMatch(/ The (?:day of the )?event .+\. Not asked /u);
     expect(rule.because).toContain(how);
