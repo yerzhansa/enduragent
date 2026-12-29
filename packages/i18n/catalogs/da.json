@@ -525,12 +525,12 @@
         "managedNoCheckIn": "Slået fra, fordi {{variable}} er sat på denne computer. Det daglige signal er også slået fra ({{checkInVariable}}). Ret det uden for {{product}}.",
         "off": "Slået fra. Kun et dagligt signal sendes stadig: appversionen, dit OS og et tilfældigt ID.",
         "offNoCheckIn": "Slået fra. Det daglige signal er også slået fra ({{variable}}).",
-        "on": "Anonyme optællinger, der viser os, hvad vi skal forbedre.",
+        "on": "Anonyme data om, hvordan du bruger appen, for eksempel skærme, knapper, indstillinger og din AI-model.",
         "title": "Del brugsdata"
       },
       "where": "Dataene går via vores server til PostHog i USA.",
       "never": {
-        "content": "Brugsdata indeholder aldrig det, du eller træneren skriver, din træningsplan, dine ture, effekt, puls eller andre træningsdata.",
+        "content": "Brugsdata indeholder aldrig data fra dine ture, effekt, puls, træningstrin eller det, du eller træneren skriver.",
         "identity": "De indeholder aldrig API-nøgler, login-tokens, adgangskoder, dit navn eller din e-mail."
       }
     },

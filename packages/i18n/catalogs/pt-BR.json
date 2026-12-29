@@ -831,12 +831,12 @@
         "managedNoCheckIn": "Desativado porque {{variable}} está definida neste computador. O sinal diário também está desativado ({{checkInVariable}}). Altere isso fora do {{product}}.",
         "off": "Desativado. Só um sinal diário continua sendo enviado: a versão do aplicativo, seu OS e um ID aleatório.",
         "offNoCheckIn": "Desativado. O sinal diário também está desativado ({{variable}}).",
-        "on": "Contagens anônimas que nos mostram o que melhorar.",
+        "on": "Dados anônimos sobre como você usa o aplicativo, por exemplo telas, botões, configurações e seu modelo de IA.",
         "title": "Compartilhar dados de uso"
       },
       "where": "Os dados passam pelo nosso servidor até o PostHog, nos EUA.",
       "never": {
-        "content": "Os dados de uso nunca incluem o que você ou o treinador escrevem, seu plano, suas pedaladas, potência, frequência cardíaca ou outros dados de treino.",
+        "content": "Os dados de uso nunca incluem dados das pedaladas, potência, frequência cardíaca, etapas do treino ou o que você ou o treinador escrevem.",
         "identity": "Eles nunca incluem chaves de API, tokens de login, senhas, seu nome ou seu e-mail."
       }
     },

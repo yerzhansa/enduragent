@@ -525,12 +525,12 @@
         "managedNoCheckIn": "Aus, weil auf diesem Computer {{variable}} gesetzt ist. Die tägliche Statusmeldung ist ebenfalls aus ({{checkInVariable}}). Ändere das außerhalb von {{product}}.",
         "off": "Aus. Nur eine tägliche Statusmeldung wird noch gesendet: die App-Version, dein OS und eine zufällige ID.",
         "offNoCheckIn": "Aus. Die tägliche Statusmeldung ist ebenfalls aus ({{variable}}).",
-        "on": "Anonyme Zahlen, die uns zeigen, was wir verbessern können.",
+        "on": "Anonyme Daten dazu, wie du die App nutzt, etwa zu Bildschirmen, Schaltflächen, Einstellungen und deinem KI-Modell.",
         "title": "Nutzungsdaten teilen"
       },
       "where": "Die Daten gehen über unseren Server an PostHog in den USA.",
       "never": {
-        "content": "Nutzungsdaten enthalten nie, was du oder der Coach schreibt, deinen Plan, deine Fahrten, Leistung, Herzfrequenz oder andere Trainingsdaten.",
+        "content": "Nutzungsdaten enthalten nie Fahrtdaten, Leistung, Herzfrequenz, Trainingsschritte oder das, was du oder der Coach schreibt.",
         "identity": "Sie enthalten nie API-Schlüssel, Anmelde-Token, Passwörter, deinen Namen oder deine E-Mail-Adresse."
       }
     },

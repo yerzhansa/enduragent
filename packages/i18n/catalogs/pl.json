@@ -527,7 +527,7 @@
       "bot": "Przełącznik obejmuje też bota Telegram uruchamianego przez tę aplikację.",
       "more": "Co wysyłamy",
       "never": {
-        "content": "Dane o użytkowaniu nigdy nie zawierają tego, co piszesz ty lub trener, twojego planu, twoich jazd, mocy, tętna ani innych danych treningowych.",
+        "content": "Dane o użytkowaniu nigdy nie zawierają danych z jazd, mocy, tętna, kroków treningu ani tego, co piszesz ty lub trener.",
         "identity": "Nigdy nie zawierają kluczy API, tokenów logowania, haseł, twojego imienia ani adresu e-mail."
       },
       "sent": {
@@ -539,7 +539,7 @@
         "managedNoCheckIn": "Wyłączone, ponieważ na tym komputerze ustawiono {{variable}}. Codzienny sygnał też jest wyłączony ({{checkInVariable}}). Zmień to poza {{product}}.",
         "off": "Wyłączone. Nadal wysyłany jest tylko codzienny sygnał: wersja aplikacji, twój OS i losowe ID.",
         "offNoCheckIn": "Wyłączone. Codzienny sygnał też jest wyłączony ({{variable}}).",
-        "on": "Anonimowe liczby, które pokazują nam, co poprawić.",
+        "on": "Anonimowe dane o tym, jak używasz aplikacji, na przykład o ekranach, przyciskach, ustawieniach i twoim modelu AI.",
         "title": "Udostępniaj dane o użytkowaniu"
       },
       "where": "Dane trafiają przez nasz serwer do PostHog w USA."

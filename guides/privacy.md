@@ -54,9 +54,9 @@ no person.
 | Telegram bot the app runs | `app_opened`; `conversation_started`; `message_sent` (a count, never the text); `coach_reply_finished` (the same fields as in Coach); `telegram_command_used` (only `status`, `workout`, `plan`, `review`, `sync`, `feedback`, `start`, `language`, `version`, `whatsnew`, `update` or `other`) |
 
 `telegram_command_used` never carries what follows the command, and any other command is sent
-as `other`. Events never contain what you or the coach write, your Plan, rides
-or other training data, keys, tokens, passwords, bot names, Telegram user IDs, your name or your
-email. Our server derives your country from the IP address and then drops the IP.
+as `other`. Events never contain what you or the coach write, ride data, power, heart rate, workout
+steps, keys, tokens, passwords, bot names, Telegram user IDs, your name or your email. Our server
+derives your country from the IP address and then drops the IP.
 
 ### Tracing (off by default)
 
