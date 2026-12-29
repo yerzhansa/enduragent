@@ -47,7 +47,9 @@ export function scriptedCoachTest() {
   const test = realCoachAppTest({
     timezone: "UTC",
     reply: (body) => {
-      const question = messagesOf(body).findLast(({ role }) => role === "user");
+      const question = messagesOf(body)
+        .filter(({ role }) => role === "user")
+        .at(-1);
       const asked = [...scripts.keys()].find((text) => textOf(question?.content).includes(text));
       return (asked === undefined ? undefined : scripts.get(asked)?.shift()?.(body)) ?? "Noted.";
     },
