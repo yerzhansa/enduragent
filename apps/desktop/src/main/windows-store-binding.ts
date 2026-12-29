@@ -92,6 +92,7 @@ export interface WindowsStore {
   readonly requestDownloadAndInstall: WindowsStoreUpdateCall;
   registerRestart(commandLine: string): WindowsStoreAnswer<undefined>;
   unregisterRestart(): WindowsStoreAnswer<undefined>;
+  getRestartFlags(): WindowsStoreAnswer<number>;
 }
 
 export type WindowsStoreLoad =
@@ -111,6 +112,7 @@ const NATIVE_FUNCTIONS = [
   "cancel",
   "registerRestart",
   "unregisterRestart",
+  "getRestartFlags",
 ] as const;
 
 type NativeFunction = (typeof NATIVE_FUNCTIONS)[number];
@@ -275,6 +277,11 @@ function createWindowsStore(native: NativeBinding): WindowsStore {
     requestDownloadAndInstall: updateCall("requestDownloadAndInstall"),
     registerRestart: (commandLine) => restartAnswer(native.registerRestart(commandLine)),
     unregisterRestart: () => restartAnswer(native.unregisterRestart()),
+    getRestartFlags: () => {
+      const given = native.getRestartFlags();
+      if (!isRecord(given)) return UNEXPECTED;
+      return parseAnswer(given, (value) => (typeof value === "number" ? value : undefined));
+    },
   };
 }
 export function loadWindowsStoreBinding(

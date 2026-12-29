@@ -18,6 +18,14 @@ const ANSWERS_WITHOUT_STORE_ACCOUNT: Readonly<Record<string, ExpectedAnswers>> =
 };
 const WRONG_UPDATES_REFUSED: StoreBindingAnswer = { status: "failed", hresult: "0x80070057" };
 const MODULE_WITHOUT_ANSWER = "0x8000FFFF";
+const RESTART_NO_CRASH = 1;
+const RESTART_NO_HANG = 2;
+const RESTART_NO_REBOOT = 8;
+const RESTART_AFTER_UPDATE_ONLY: StoreBindingAnswer = {
+  status: "completed",
+  value: RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT,
+};
+const LONGEST_ALLOWED_PAUSE_MS = 1_000;
 
 const START_INSTALLED_APP = `
 $ErrorActionPreference = 'Stop'
@@ -76,6 +84,7 @@ export interface StoreBindingReport {
   readonly cancel?: StoreBindingAnswer;
   readonly wrongUpdates?: StoreBindingAnswer;
   readonly registerRestart?: StoreBindingAnswer;
+  readonly restartFlags?: StoreBindingAnswer;
   readonly unregisterRestart?: StoreBindingAnswer;
 }
 
@@ -149,6 +158,19 @@ export function validateStoreBindingReport(
       report.registerRestart?.status === "completed" &&
         report.unregisterRestart?.status === "completed",
       "could not register and remove the restart",
+    ],
+    [
+      sameAnswer(report.restartFlags, RESTART_AFTER_UPDATE_ONLY),
+      "did not register the restart for updates only",
+    ],
+    [
+      [
+        report.canSilentlyDownload,
+        report.updates,
+        report.canceledUpdates,
+        report.wrongUpdates,
+      ].every((answer) => (answer?.longestPauseMs ?? Infinity) <= LONGEST_ALLOWED_PAUSE_MS),
+      "stopped the main process for too long",
     ],
   ];
   for (const [met, failure] of requirements) {

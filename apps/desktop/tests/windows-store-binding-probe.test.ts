@@ -50,6 +50,7 @@ function fakeStore(overrides: Partial<WindowsStore> = {}): WindowsStore {
       cancel: canceledBy("ended-without-windows"),
     };
   };
+  let restartRegistered = false;
   return {
     getUpdates: () => answered(listedUpdates),
     canSilentlyDownload: () => answered(false),
@@ -57,8 +58,18 @@ function fakeStore(overrides: Partial<WindowsStore> = {}): WindowsStore {
     requestDownload: forbidden,
     trySilentDownloadAndInstall: forbidden,
     requestDownloadAndInstall: forbidden,
-    registerRestart: () => ({ status: "completed", value: undefined }),
-    unregisterRestart: () => ({ status: "completed", value: undefined }),
+    registerRestart: () => {
+      restartRegistered = true;
+      return { status: "completed", value: undefined };
+    },
+    unregisterRestart: () => {
+      restartRegistered = false;
+      return { status: "completed", value: undefined };
+    },
+    getRestartFlags: () =>
+      restartRegistered
+        ? { status: "completed", value: 11 }
+        : { status: "failed", hresult: 0x80070490 },
     ...overrides,
   };
 }
@@ -85,16 +96,14 @@ describe("packaged Windows Store module check", () => {
   });
 
   it("reports every answer without downloading or installing", async () => {
-    const registerRestart = vi.fn(fakeStore().registerRestart);
-    const report = await probe(
-      fakeStore({
-        getUpdates: () => ({
-          answer: Promise.resolve({ status: "failed", hresult: 0x80070525 }),
-          cancel: canceledBy("ended-without-windows"),
-        }),
-        registerRestart,
+    const store = fakeStore({
+      getUpdates: () => ({
+        answer: Promise.resolve({ status: "failed", hresult: 0x80070525 }),
+        cancel: canceledBy("ended-without-windows"),
       }),
-    );
+    });
+    const registerRestart = vi.spyOn(store, "registerRestart");
+    const report = await probe(store);
     expect(report).toMatchObject({
       binding: "available",
       packageIdentity: true,
@@ -102,6 +111,7 @@ describe("packaged Windows Store module check", () => {
       updates: { status: "failed", hresult: "0x80070525" },
       wrongUpdates: { status: "failed", hresult: "0x80070057" },
       registerRestart: { status: "completed", value: null },
+      restartFlags: { status: "completed", value: 11 },
       unregisterRestart: { status: "completed", value: null },
     });
     expect(registerRestart).toHaveBeenCalledWith('--probe "two words"');

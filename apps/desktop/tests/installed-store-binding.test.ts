@@ -24,6 +24,7 @@ const storeReport: StoreBindingReport = {
   cancel: { status: "completed", value: "asked-windows" },
   wrongUpdates: { status: "failed", hresult: "0x80070057", longestPauseMs: 6 },
   registerRestart: { status: "completed", value: null },
+  restartFlags: { status: "completed", value: 11 },
   unregisterRestart: { status: "completed", value: null },
 };
 const temporaryRoots: string[] = [];
@@ -101,8 +102,8 @@ describe("Windows Store module report", () => {
   it("accepts any answer that Windows gave a release package", () => {
     for (const report of [
       storeReport,
-      { ...storeReport, updates: { status: "failed", hresult: "0x80070525" } },
-      { ...storeReport, canceledUpdates: { status: "completed", value: 1 } },
+      { ...storeReport, updates: { status: "failed", hresult: "0x80070525", longestPauseMs: 6 } },
+      { ...storeReport, canceledUpdates: { status: "completed", value: 1, longestPauseMs: 1_000 } },
     ]) {
       expect(validateStoreBindingReport(report, releaseIdentity)).toBe(report);
     }
@@ -111,8 +112,8 @@ describe("Windows Store module report", () => {
   it("accepts only the known answers for the CI package", () => {
     const known = {
       ...storeReport,
-      canSilentlyDownload: { status: "completed", value: true, answerMs: 90 },
-      updates: { status: "failed", hresult: "0x80070002", answerMs: 90 },
+      canSilentlyDownload: { status: "completed", value: true, answerMs: 90, longestPauseMs: 6 },
+      updates: { status: "failed", hresult: "0x80070002", answerMs: 90, longestPauseMs: 6 },
     };
     expect(validateStoreBindingReport(known, ciIdentity)).toBe(known);
     for (const change of [
@@ -164,9 +165,36 @@ describe("Windows Store module report", () => {
       { registerRestart: { status: "failed", hresult: "0x80004005" } },
       "register and remove the restart",
     ],
+    [
+      "registers the restart for every reason",
+      { restartFlags: { status: "completed", value: 0 } },
+      "did not register the restart for updates only",
+    ],
+    [
+      "registers the restart for no update",
+      { restartFlags: { status: "completed", value: 15 } },
+      "did not register the restart for updates only",
+    ],
+    [
+      "does not say how the restart is registered",
+      { restartFlags: undefined },
+      "did not register the restart for updates only",
+    ],
   ])("rejects a module that %s", (_label, change, message) => {
     expect(() =>
       validateStoreBindingReport({ ...storeReport, ...change }, releaseIdentity),
     ).toThrow(message);
   });
+
+  it.each(["canSilentlyDownload", "updates", "canceledUpdates", "wrongUpdates"] as const)(
+    "rejects a main process that stood still during %s, or was not watched",
+    (name) => {
+      for (const longestPauseMs of [1_001, undefined]) {
+        const report = { ...storeReport, [name]: { ...storeReport[name], longestPauseMs } };
+        expect(() => validateStoreBindingReport(report, releaseIdentity)).toThrow(
+          "stopped the main process for too long",
+        );
+      }
+    },
+  );
 });

@@ -367,6 +367,20 @@ Value UnregisterRestart(Env env, CallbackInfo) {
   return ToValue(env, winrt::hresult(UnregisterApplicationRestart()));
 }
 
+// Only the check of the installed package asks this. Windows answers it only inside the process.
+Value GetRestartFlags(Env env, CallbackInfo) {
+  wchar_t command_line[RESTART_MAX_CMD_LINE + 1] = {};
+  DWORD length = static_cast<DWORD>(std::size(command_line));
+  DWORD flags = 0;
+  const winrt::hresult code(
+      GetApplicationRestartSettings(GetCurrentProcess(), command_line, &length, &flags));
+  if (code.value != S_OK) return ToValue(env, Event(Failed{code}));
+  const Value answer = NewObject(env);
+  Set(env, answer, "type", ToValue(env, "completed"));
+  Set(env, answer, "value", ToValue(env, static_cast<double>(flags)));
+  return answer;
+}
+
 }  // namespace
 
 extern "C" __declspec(dllexport) int32_t node_api_module_get_api_version_v1() {
@@ -388,6 +402,7 @@ extern "C" __declspec(dllexport) Value napi_register_module_v1(Env env, Value ex
       {"cancel", Cancel},
       {"registerRestart", RegisterRestart},
       {"unregisterRestart", UnregisterRestart},
+      {"getRestartFlags", GetRestartFlags},
   };
   for (auto const& entry : functions) {
     Value function = nullptr;

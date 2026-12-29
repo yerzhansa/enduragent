@@ -60,6 +60,7 @@ function fakeNative() {
     cancel: vi.fn((): unknown => 0),
     registerRestart: vi.fn((_commandLine: string): unknown => 0),
     unregisterRestart: vi.fn((): unknown => 0),
+    getRestartFlags: vi.fn((): unknown => ({ type: "completed", value: 11 })),
   };
   return { native, emit: (event: unknown): void => listeners.at(-1)?.(event) };
 }
@@ -292,5 +293,24 @@ describe("Windows Store calls", () => {
     expect(store.registerRestart("too long")).toEqual({ status: "failed", hresult: 0x80070057 });
     native.unregisterRestart.mockReturnValueOnce(undefined);
     expect(store.unregisterRestart()).toEqual({ status: "failed", hresult: E_UNEXPECTED });
+  });
+
+  it.each([
+    ["the flags", { type: "completed", value: 11 }, { status: "completed", value: 11 }],
+    [
+      "a Windows error",
+      { type: "failed", hresult: 0x80070490 },
+      { status: "failed", hresult: 0x80070490 },
+    ],
+    [
+      "malformed flags",
+      { type: "completed", value: "11" },
+      { status: "failed", hresult: E_UNEXPECTED },
+    ],
+    ["nothing", undefined, { status: "failed", hresult: E_UNEXPECTED }],
+  ])("reads the restart flags back from %s", async (_label, given, expected) => {
+    const { native } = fakeNative();
+    native.getRestartFlags.mockReturnValueOnce(given);
+    expect((await openStore(native)).getRestartFlags()).toEqual(expected);
   });
 });

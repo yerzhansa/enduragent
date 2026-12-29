@@ -45,6 +45,7 @@ export type WindowsStoreProbeReport =
       readonly cancel?: WindowsStoreProbeAnswer;
       readonly wrongUpdates: WindowsStoreProbeAnswer;
       readonly registerRestart: WindowsStoreProbeAnswer;
+      readonly restartFlags: WindowsStoreProbeAnswer;
       readonly unregisterRestart: WindowsStoreProbeAnswer;
     };
 
@@ -156,6 +157,7 @@ export async function probeWindowsStoreBinding(input: {
       (outcome) => outcome.overallState,
     ),
     registerRestart: describe(store.registerRestart('--probe "two words"'), nothing),
+    restartFlags: describe(store.getRestartFlags(), (flags) => flags),
     unregisterRestart: describe(store.unregisterRestart(), nothing),
   };
 }
