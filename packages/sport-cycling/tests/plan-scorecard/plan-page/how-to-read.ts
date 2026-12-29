@@ -17,7 +17,7 @@ const TERMS: readonly (readonly [string, string])[] = [
   ],
   [
     "Key session",
-    `A planned ride with at least ${intensity.hardSessionMinutes.value} minutes above ${EASY_UP_TO}% of FTP. The week list shows its intervals and their mean power. A fitness test and the athlete's own group ride are not key sessions, but the list also names each fitness test and each hard group ride.`,
+    `A planned ride with at least ${intensity.hardSessionMinutes.value} minutes above ${EASY_UP_TO}% of FTP. The week list shows its intervals and their mean power. A fitness test and the athlete's own group ride are not key sessions, but the list also names each fitness test, each hard group ride and each planned ride whose effort is unknown.`,
   ],
   [
     "Kinds of key session",
@@ -68,6 +68,10 @@ const LEGEND = html`<ul class="legend" aria-label="What the bars and marks mean"
   <li><span class="mark copy">copy of week 1</span>the same week again, in the same block</li>
   <li>
     <span class="mark repeat">repeats week 1</span>the same key sessions again, in a later block
+  </li>
+  <li>
+    <span class="mark unchecked">not checked</span>may be a copy or a repeat, but a planned ride in
+    this week or in an earlier one may be hard and has no steps, so the check cannot tell
   </li>
   <li>
     <span class="mark event">event ≈ 69</span>the event and its estimated load, which is not in the

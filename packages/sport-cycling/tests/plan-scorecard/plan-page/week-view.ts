@@ -57,8 +57,10 @@ function sessionText(session: PlanSession, { keySessions }: WeekFacts): string |
   if (keySession !== undefined) return keySessionText(keySession);
   if (session.role === "fitness-test") return "fitness test";
   if (session.role === "event") return `event: ${session.name}`;
-  if (effortOf(session, PROVISIONAL_THRESHOLDS) !== "hard") return null;
-  return session.role === "group-ride" ? "own hard group ride" : `${session.name}, hard`;
+  const effort = effortOf(session, PROVISIONAL_THRESHOLDS);
+  if (session.role === "group-ride") return effort === "hard" ? "own hard group ride" : null;
+  if (effort === "unknown") return `${session.name}, effort unknown`;
+  return effort === "hard" ? `${session.name}, hard` : null;
 }
 
 function withCounts(texts: readonly string[]): string[] {

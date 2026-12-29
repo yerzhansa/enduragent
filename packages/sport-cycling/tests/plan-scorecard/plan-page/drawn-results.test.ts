@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import type { CheckResult, PlanCheck, Violation } from "../../../src/plan-scorecard/result.js";
 import { scorePlan, type ScoredCheck } from "../../../src/plan-scorecard/scorecard.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
@@ -128,11 +129,13 @@ describe("the other checks", () => {
   });
 });
 
-describe("a block that only repeats key sessions, although no week is copied", () => {
+describe("the title of the two checks about copied work", () => {
   const AROUND = { warmUp: 15, coolDown: 10 };
   const vo2max = keyRide(TUESDAY, "VO2max", sets(4, [effort(5, at(110))], 3), AROUND);
   const threshold = keyRide(THURSDAY, "Threshold", sets(3, [effort(12, at(98))], 4), AROUND);
-  const plan = writtenPlan("A block that repeats", [
+  const copiedWeek = { rides: [vo2max, easyRide(SATURDAY, 80), easyRide(SUNDAY, 150)] };
+  const oneBlock = writtenPlan("A week that is copied", [copiedWeek, copiedWeek]);
+  const blockThatRepeats = writtenPlan("A block that repeats", [
     { rides: [vo2max, easyRide(SATURDAY, 80), easyRide(SUNDAY, 150)] },
     { rides: [threshold, easyRide(SATURDAY, 90), easyRide(SUNDAY, 165)] },
     { rides: [easyRide(THURSDAY, 60), easyRide(SUNDAY, 80)] },
@@ -140,9 +143,19 @@ describe("a block that only repeats key sessions, although no week is copied", (
   ]);
   const athlete = { ...PLAN_C.athlete, longestRideMinutes: 300, weeklyMinutesLimit: 900 };
 
-  it("has a title about the block, not about copied weeks", () => {
-    const scores = scorePlan(plan, athlete, PROVISIONAL_THRESHOLDS);
-    const text = textOf(judgedChecks(planResultsOf(scores)).markup);
+  const resultsOf = (plan: ScorecardPlan) =>
+    textOf(judgedChecks(planResultsOf(scorePlan(plan, athlete, PROVISIONAL_THRESHOLDS))).markup);
+
+  it("is about copied weeks when a week is a copy, also in a plan of one block", () => {
+    const text = resultsOf(oneBlock);
+    expect(text).toContain(
+      "✕ Weeks are copied Breaks the rule: “No loading week copies an earlier loading week.",
+    );
+    expect(text).not.toContain("A later block brings no new key session");
+  });
+
+  it("is about the block when it only repeats key sessions, although no week is copied", () => {
+    const text = resultsOf(blockThatRepeats);
     expect(text).toContain(
       "✕ A later block brings no new key session Breaks the rule: “Each later block has at least one key session",
     );
@@ -151,6 +164,11 @@ describe("a block that only repeats key sessions, although no week is copied", (
 });
 
 describe("how to read the page", () => {
+  it("explains each mark that is not a kind of week", () => {
+    const marks = [...HOW_TO_READ.markup.matchAll(/<span class="mark (\w+)">/gu)];
+    expect(marks.map(([, look]) => look)).toEqual(["copy", "repeat", "unchecked", "event"]);
+  });
+
   it("names the limits that the scorecard uses", () => {
     const { intensity, structure } = PROVISIONAL_THRESHOLDS;
     const [easy, moderate] = [intensity.enduranceUpTo.value, intensity.thresholdUpTo.value];

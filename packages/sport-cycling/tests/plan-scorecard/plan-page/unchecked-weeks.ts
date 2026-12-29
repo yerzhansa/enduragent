@@ -59,14 +59,11 @@ function comparingOnly(
 }
 
 export function missingInputPerWeek(written: WrittenPlan): ReadonlyMap<number, string> {
-  const { plan, athlete } = written;
-  const { weeks, loading } = planFactsOf(plan, athlete, PROVISIONAL_THRESHOLDS);
-  const lacksSteps = ({ minutesOfUnclearRides }: WeekFacts) => minutesOfUnclearRides > 0;
+  const { weeks, loading } = planFactsOf(written.plan, written.athlete, PROVISIONAL_THRESHOLDS);
   return new Map(
     loading.flatMap((after, index) => {
       const missing = loading
         .slice(0, index)
-        .filter((before) => lacksSteps(before) || lacksSteps(after))
         .map((before) => copyCheckThatNeverFails(comparingOnly(written, weeks, [before, after])))
         .find((outcome) => outcome.result === "not-measurable");
       return missing === undefined ? [] : [[after.week.number, missing.missing] as const];

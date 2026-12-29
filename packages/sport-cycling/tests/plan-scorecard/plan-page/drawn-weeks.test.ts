@@ -31,6 +31,8 @@ import { loadPerBandOf } from "./load-bands.js";
 import { planPage } from "./plan-page.js";
 import { capitalized } from "./texts.js";
 import { copyCheckThatNeverFails, missingInputPerWeek } from "./unchecked-weeks.js";
+import { weekViewsOf } from "./week-view.js";
+import { weekTable } from "./weeks-html.js";
 
 const SEED = 20261229;
 const RANDOM_ATHLETES = 8;
@@ -67,31 +69,30 @@ describe("the drawn weeks of a plan written for this test", () => {
     rides: [...week.rides, clubRide],
   });
   const sweetSpot = keyRide(THURSDAY, "Sweet spot", sets(3, [effort(7.5, at(90))], 3), AROUND);
-  const { plan, overview } = pageOf(
-    planOf(
-      [
-        withClubRide(loading(4, 150)),
-        withClubRide(loading(4, 150)),
-        withClubRide(loading(4, 150)),
-        EASIER,
-        withClubRide(loading(4, 200)),
-        withClubRide(loading(4, 200)),
-        { rides: [intervals(6, 111.6), sweetSpot, easyRide(SUNDAY, 240)] },
-        { rides: [] },
-        {
-          rides: [
-            intervals(2),
-            eventRide(THURSDAY, "Tune-up race", 60),
-            eventRide(SUNDAY, "Hill Climb", 200),
-          ],
-        },
-      ],
+  const written = planOf(
+    [
+      withClubRide(loading(4, 150)),
+      withClubRide(loading(4, 150)),
+      withClubRide(loading(4, 150)),
+      EASIER,
+      withClubRide(loading(4, 200)),
+      withClubRide(loading(4, 200)),
+      { rides: [intervals(6, 111.6), sweetSpot, easyRide(SUNDAY, 240)] },
+      { rides: [] },
       {
-        goal: { kind: "event", date: "1999-03-07" },
-        rules: [{ kind: "group-ride", weekday: SATURDAY, minutes: 90, effort: "easy" }],
+        rides: [
+          intervals(2),
+          eventRide(THURSDAY, "Tune-up race", 60),
+          eventRide(SUNDAY, "Hill Climb", 200),
+        ],
       },
-    ),
+    ],
+    {
+      goal: { kind: "event", date: "1999-03-07" },
+      rules: [{ kind: "group-ride", weekday: SATURDAY, minutes: 90, effort: "easy" }],
+    },
   );
+  const { plan, overview } = pageOf(written);
 
   it("name the kind of week, or the earliest week that is copied or repeated", () => {
     expect(marksIn(plan)).toEqual([
@@ -162,6 +163,14 @@ describe("the drawn weeks of a plan written for this test", () => {
     ]);
   });
 
+  it("compare every week with the heaviest one, also when that is the first", () => {
+    const heights = pageOf(planOf([loading(6, 200), loading(4, 150)])).plan.weeks.map(
+      ({ height }) => height,
+    );
+    expect(heights[0]).toBe(100);
+    expect(heights[1]).toBeLessThan(100);
+  });
+
   it("say the load of each part to a screen reader", () => {
     expect(plan.weeks.map(({ spoken }) => spoken)).toEqual([
       "Load ≈ 298: easy 185, hard 49, estimated 63.",
@@ -174,6 +183,18 @@ describe("the drawn weeks of a plan written for this test", () => {
       "Load 0.",
       "Load ≈ 114: easy 20, hard 25, estimated 69.",
     ]);
+  });
+
+  it("are bold in the list when they copy or repeat, and only then", () => {
+    const { markup } = weekTable(
+      weekViewsOf(
+        written,
+        weeksNotCopied.run(written.plan, written.athlete, PROVISIONAL_THRESHOLDS),
+      ),
+    );
+    expect([...markup.matchAll(/<strong>([^<]*)<\/strong>/gu)].map(([, text]) => text)).toEqual(
+      plan.lines.map(([, , kind]) => kind).filter((kind) => /^(?:Copies|Repeats)/u.test(kind)),
+    );
   });
 
   it("are counted above the bars and in the overview, beside the broken promises", () => {
@@ -299,6 +320,30 @@ describe("a week that cannot be compared, because a hard ride has no steps", () 
   it("also leaves a later week open that may be a copy of it", () => {
     const { plan } = pageOf(planOf([loading(4, 150), unknown(190), loading(5, 190)]));
     expect(marksIn(plan)).toEqual(["", "", "unchecked: not checked"]);
+  });
+
+  it("is marked also when that ride has 0 minutes, because the check asks for its steps too", () => {
+    const { rides } = loading(4, 150);
+    const empty = withoutSteps(easyRide(SATURDAY, 0));
+    const { plan } = pageOf(planOf([{ rides }, { rides: [...rides, empty] }]));
+    expect(marksIn(plan)).toEqual(["", "unchecked: not checked"]);
+  });
+
+  it("is marked also when a week before it can never be a copy of it", () => {
+    const withoutKeySession = { rides: [easyRide(THURSDAY, 100), easyRide(SUNDAY, 200)] };
+    const { plan } = pageOf(planOf([withoutKeySession, EASIER, loading(4, 150), unknown(150)]));
+    expect(marksIn(plan)).toEqual(["", "kind: easier", "", "unchecked: not checked"]);
+  });
+
+  it("is not marked because its minutes are those of another week in one ride", () => {
+    const threeRides = {
+      rides: [easyRide(TUESDAY, 80), easyRide(THURSDAY, 80), easyRide(SUNDAY, 90)],
+    };
+    const oneLongRide = {
+      rides: [easyRide(SUNDAY, 250), withoutSteps(easyRide(THURSDAY, 5))],
+    };
+    const { plan } = pageOf(planOf([threeRides, threeRides, oneLongRide]));
+    expect(marksIn(plan)).toEqual(["", "copy: copy of week 1", ""]);
   });
 
   it("is found exactly when the check itself misses an input", () => {

@@ -129,7 +129,9 @@ describe("the load of a week", () => {
     );
     expect(shareOf(mixed)).toEqual([0.118, 0.249, 0.633, 0]);
     const ramp = effort(60, { kind: "ramp", from: 55, to: 115 });
-    expect(shareOf({ ...mixed, steps: [ramp] })).toEqual([0.189, 0.543, 0.268, 0]);
+    const down = effort(60, { kind: "ramp", from: 115, to: 55 });
+    for (const step of [ramp, down])
+      expect(shareOf({ ...mixed, steps: [step] })).toEqual([0.189, 0.543, 0.268, 0]);
   });
 
   it("shows how much of Plans A and B is moderate and hard", () => {
@@ -146,6 +148,9 @@ describe("the load of a week", () => {
   it("is marked as estimated for a ride without steps", () => {
     const groupRide = { ...eventRide(SATURDAY, "Group ride", 90), role: "group-ride" } as const;
     expect(shareOf(groupRide)).toEqual([0, 0, 0, 1]);
+    const hardRide = { ...session(groupRide), statedEffort: "hard" } as const;
+    const { load } = loadOf(hardRide, PROVISIONAL_THRESHOLDS);
+    expect(loadPerBandOf(hardRide)).toEqual({ easy: 0, moderate: 0, hard: 0, estimated: load });
   });
 
   it.each([
@@ -209,24 +214,27 @@ describe("the key sessions of a week", () => {
     expect(textsOf([intervals(4), again(THURSDAY), again(SATURDAY)])).toEqual([`${once}, 3 times`]);
   });
 
-  it("are joined by a fitness test, a hard ride without steps and an own hard group ride", () => {
+  it("are joined by a fitness test, an own hard group ride and a ride that may be hard", () => {
     const test: WrittenRide = { ...intervals(4), role: "fitness-test" };
     expect(textsOf([test])).toEqual(["fitness test"]);
     const written = planOf([{ rides: [eventRide(SATURDAY, "Club ride", 90)] }], {
       rules: [{ kind: "group-ride", weekday: SATURDAY, minutes: 90, effort: "hard" }],
     });
     const [week] = written.plan.weeks;
-    const textsWhenHard = (role: PlanSession["role"]) => {
+    const textsWhen = (role: PlanSession["role"], statedEffort: PlanSession["statedEffort"]) => {
       const sessions = week.sessions.map((ride): PlanSession => ({
         ...ride,
         role,
-        statedEffort: "hard",
+        statedEffort,
       }));
       const plan = { ...written.plan, weeks: [{ ...week, sessions }] };
       return viewsOf({ ...written, plan })[0].keySessions;
     };
-    expect(textsWhenHard("group-ride")).toEqual(["own hard group ride"]);
-    expect(textsWhenHard("training")).toEqual(["Club ride, hard"]);
+    expect(textsWhen("group-ride", "hard")).toEqual(["own hard group ride"]);
+    expect(textsWhen("group-ride", null)).toEqual([]);
+    expect(textsWhen("training", "hard")).toEqual(["Club ride, hard"]);
+    expect(textsWhen("training", null)).toEqual(["Club ride, effort unknown"]);
+    expect(textsWhen("training", "easy")).toEqual([]);
   });
 });
 

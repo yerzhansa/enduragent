@@ -269,7 +269,7 @@ export const STYLE = html`<style>
     grid-area: weeks;
     font-size: 14px;
   }
-  .week-list th {
+  .week-list tbody th {
     font-weight: 600;
     white-space: nowrap;
   }
