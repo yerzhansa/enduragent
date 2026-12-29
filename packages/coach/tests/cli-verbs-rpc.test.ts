@@ -24,46 +24,12 @@ import {
   type CoachOperations,
   type PlanCreationOperations,
   type PlanChangeRpcOperations,
-  type TelegramControlSnapshot,
   type TurnEvent,
 } from "@enduragent/coach-contract";
 import { createCoachRpcServer, type CoachRpcServer } from "../src/daemon/rpc-server.js";
-import type { DesktopTelegramController } from "../src/desktop-telegram-controller.js";
 import { planCreationOperationStubs } from "./helpers/plan-creation-operation-stubs.js";
 
 const token = "s".repeat(43);
-const disabledTelegramSnapshot: TelegramControlSnapshot = {
-  channel: { desiredState: "disabled", state: "disabled" },
-  bot: { state: "unconfigured" },
-  pairing: { state: "unpaired" },
-};
-const disabledTelegram: DesktopTelegramController = {
-  getStatus: () => disabledTelegramSnapshot,
-  configure: async () => ({ outcome: "applied", current: disabledTelegramSnapshot }),
-  enable: async () => disabledTelegramSnapshot,
-  disable: async () => disabledTelegramSnapshot,
-  replace: async () => ({ outcome: "applied", current: disabledTelegramSnapshot }),
-  reconcile: async () => disabledTelegramSnapshot,
-  inspectTelegramCredential: async () => ({ status: "invalid-token" }),
-  deleteTelegramWebhook: async () => ({ status: "invalid-token" }),
-  forgetTelegramCredential: async () => disabledTelegramSnapshot,
-  resetTelegramAccess: async () => disabledTelegramSnapshot,
-  beginTelegramPairing: async () => disabledTelegramSnapshot,
-  cancelTelegramPairing: async () => disabledTelegramSnapshot,
-  listTelegramAllowedSenders: async () => ({ senders: [] }),
-  addTelegramAllowedSender: async () => ({
-    outcome: "applied" as const,
-    current: { senders: [] },
-  }),
-  removeTelegramAllowedSender: async () => ({
-    outcome: "applied" as const,
-    current: { senders: [] },
-  }),
-  stopPolling: async () => disabledTelegramSnapshot,
-  resumePolling: async () => disabledTelegramSnapshot,
-  drainPending: async () => disabledTelegramSnapshot,
-  close: async () => disabledTelegramSnapshot,
-};
 const operations: CoachOperations & PlanCreationOperations & PlanChangeRpcOperations = {
   ...planCreationOperationStubs,
   importFiles: async ({ paths }) => ({
@@ -200,7 +166,6 @@ async function startRpc(engine: CoachEngine): Promise<RunningRpc> {
         error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
       }),
     },
-    telegram: disabledTelegram,
     token,
     owner: "unmanaged-foreground",
     athleteHome: "/tmp/enduragent-cli-rpc-test",

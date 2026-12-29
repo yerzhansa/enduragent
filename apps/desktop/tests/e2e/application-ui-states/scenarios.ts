@@ -218,13 +218,12 @@ async function prepareSettingsControl(
       const values = Array.from(page.querySelectorAll("h2")).map(
         (heading) => (heading.textContent ?? "").replace(/\\s+/gu, " ").trim(),
       );
-      return values.length === 10 ? values : false;
+      return values.length === 9 ? values : false;
     })()`,
     "the complete Settings page",
   );
   expect(headings).toEqual([
     "Setup",
-    "Channels",
     "Coach",
     "Calendar",
     "Conversation & time",

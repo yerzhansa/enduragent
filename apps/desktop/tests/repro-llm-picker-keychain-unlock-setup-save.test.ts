@@ -20,7 +20,7 @@ import {
   type KeychainBindingRequest,
   type KeychainBindingResponse,
 } from "../src/main/keychain-binding.js";
-import { TELEGRAM_CREDENTIAL_DIRECTORY_MODE } from "../src/main/telegram-credential-vault.js";
+import { LEGACY_TELEGRAM_DIRECTORY_MODE } from "../src/main/legacy-telegram-files.js";
 
 const roots: string[] = [];
 
@@ -51,7 +51,7 @@ async function launchWithLockedKeychain() {
   const credentialRoot = join(base, "credentials-v1");
   const telegramRoot = join(base, "telegram-channel-v1");
   await mkdir(credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-  await mkdir(telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+  await mkdir(telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
 
   let unlocked = false;
   const requests: string[] = [];

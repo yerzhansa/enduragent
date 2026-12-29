@@ -426,14 +426,12 @@ describe("desktop usage events contract", () => {
       "calendar_custom_opened",
       "calendar_custom_removed",
       "coach_reply_finished",
-      "conversation_started",
       "enduragent_account_erased",
       "feedback_sent",
       "free_credits_exhausted",
       "free_credits_low",
       "free_grants_paused_shown",
       "startup_error_shown",
-      "telegram_command_used",
       "tray_item_used",
       "update_check_finished",
       "update_downloaded",
@@ -490,12 +488,16 @@ describe("desktop usage events contract", () => {
       parseRendererUsageEvent({ name: "change_set_decided", properties: { decision: "approved" } }),
     ).toBeUndefined();
 
-    for (const name of ["telegram_bot_connected", "telegram_paired", "telegram_disconnected"]) {
-      expect(parseRendererUsageEvent({ name })).toEqual({ name, properties: {} });
-      expect(parseRendererUsageEvent({ name, properties: { username: "bot" } })).toBeUndefined();
+    for (const name of [
+      "telegram_bot_connected",
+      "telegram_paired",
+      "telegram_disconnected",
+      "telegram_command_used",
+    ]) {
+      expect(parseRendererUsageEvent({ name })).toBeUndefined();
     }
     expect(
-      parseRendererUsageEvent({ name: "telegram_command_used", properties: { command: "plan" } }),
+      parseRendererUsageEvent({ name: "intervals_connected", properties: { username: "rider" } }),
     ).toBeUndefined();
   });
 });

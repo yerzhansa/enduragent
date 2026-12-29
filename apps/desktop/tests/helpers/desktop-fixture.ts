@@ -39,7 +39,6 @@ import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
-import { disabledTelegram } from "./disabled-telegram.js";
 import { customWorkoutsRoute } from "./fixture-custom-workouts.js";
 import { guardedEnvironment, startNetworkGuard } from "./network-guard.js";
 import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
@@ -701,7 +700,6 @@ export async function launchDesktopFixture(input: {
         error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
       }),
     },
-    telegram: disabledTelegram,
     token: input.token,
     athleteHome,
     owner: "unmanaged-foreground",

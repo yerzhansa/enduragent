@@ -5,7 +5,6 @@ import { LifeHappenedOptionSchema } from "./life-happened.js";
 import { LlmProviderSchema } from "./llm-provider.js";
 import { TurnFailureKindSchema } from "./turn-event.js";
 import {
-  TelegramCommandSchema,
   USAGE_EVENT_AI_LANES,
   USAGE_EVENT_EXTERNAL_LINKS,
   USAGE_EVENT_FEEDBACK_ID_PATTERN,
@@ -61,7 +60,6 @@ export const UsageEventPropertySchemas = {
     intervals: z.enum(["connected", "not-connected"]).optional(),
     has_plan: YesNo.optional(),
     has_rides: YesNo.optional(),
-    telegram: OnOff.optional(),
     language: LanguageTagSchema.optional(),
     units: z.enum(["metric", "imperial"]).optional(),
     appearance: z.enum(["system", "light", "dark"]).optional(),
@@ -101,7 +99,6 @@ export const UsageEventPropertySchemas = {
   page_opened: z.strictObject({ page: UsageEventPageSchema }),
   provider_connected: z.strictObject({ provider: LlmProviderSchema }),
   intervals_connected: NoProperties,
-  conversation_started: NoProperties,
   message_sent: NoProperties,
   coach_reply_finished: z
     .strictObject({
@@ -158,10 +155,6 @@ export const UsageEventPropertySchemas = {
   calendar_custom_removed: NoProperties,
   free_model_offered: NoProperties,
   free_model_used: NoProperties,
-  telegram_bot_connected: NoProperties,
-  telegram_paired: NoProperties,
-  telegram_disconnected: NoProperties,
-  telegram_command_used: z.strictObject({ command: TelegramCommandSchema }),
   free_credits_low: NoProperties,
   free_credits_exhausted: NoProperties,
   free_grants_paused_shown: NoProperties,
@@ -304,9 +297,6 @@ export const UsageEventPropertySchemas = {
     credential: z.enum(["ai-key", "chatgpt", "intervals", "all"]),
   }),
   history_deleted: z.strictObject({ scope: z.enum(["90-days", "1-year", "everything"]) }),
-  telegram_switched: z.strictObject({ state: OnOff }),
-  telegram_pairing_started: NoProperties,
-  telegram_user_changed: z.strictObject({ change: z.enum(["added", "removed"]) }),
   free_coach_signed_out: NoProperties,
   account_delete_started: z.strictObject({ from: z.enum(["setup", "privacy"]) }),
   external_link_opened: z.strictObject({ target: z.enum(USAGE_EVENT_EXTERNAL_LINKS) }),

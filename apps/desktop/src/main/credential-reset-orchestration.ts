@@ -43,7 +43,6 @@ export interface CreateDesktopCredentialResetOptions {
   readonly currentRuntimeBinding: () => DesktopCredentialResetRuntimeBinding | undefined;
   readonly lifecycleSnapshot: () => DesktopCredentialResetLifecycleSnapshot | undefined;
   readonly managedModelCredentials: ReadonlySet<string>;
-  readonly resetTelegramRuntime: () => Promise<boolean>;
   readonly configDir: string;
   readonly deleteChatGptProfile: (configDir: string) => void;
   readonly credentialRoot: string;
@@ -88,9 +87,6 @@ export function createDesktopCredentialReset(
             options.credentialRuntimeState.set(slot, "failed");
             options.onRuntimeStateChange(slot);
           }
-        }
-        if (!(await options.resetTelegramRuntime())) {
-          return { status: "refused", reason: "runtime-unavailable" };
         }
         const currentLifecycleState = options.lifecycleSnapshot();
         if (

@@ -1,28 +1,5 @@
 import { describeLanguage, normalizeLocaleHint } from "@enduragent/i18n";
 import { createPhrasebook, type Phrasebook } from "@enduragent/i18n/messages";
-import { presentTrayTelegramStatus, type TrayTelegramStatus } from "./tray-status";
-
-const telegramCopy = document.querySelector<HTMLElement>("#telegram-status-copy");
-const telegramTag = document.querySelector<HTMLElement>("#telegram-status-tag");
-
-if (telegramCopy === null || telegramTag === null) throw new TypeError("missing tray status nodes");
-
-let phrasebook: Phrasebook | undefined;
-let latestStatus: TrayTelegramStatus | undefined;
-
-function renderTelegramStatus(): void {
-  if (
-    phrasebook === undefined ||
-    latestStatus === undefined ||
-    telegramCopy === null ||
-    telegramTag === null
-  )
-    return;
-  const presentation = presentTrayTelegramStatus(latestStatus, phrasebook);
-  telegramCopy.textContent = presentation.copy;
-  telegramTag.textContent = presentation.tag;
-  telegramTag.dataset.tone = presentation.tone;
-}
 
 function renderTrayCopy(book: Phrasebook): void {
   document
@@ -37,8 +14,6 @@ function renderTrayCopy(book: Phrasebook): void {
     ["article:first-child > span:first-child", book.say("desktop.tray.residency")],
     ["article:first-child > strong", book.say("desktop.tray.runningInMenuBar")],
     ["article:first-child > span:last-child", book.say("desktop.tray.tag.active")],
-    ["#telegram-status-copy", book.say("desktop.tray.checkingConnection")],
-    ["#telegram-status-tag", book.say("desktop.tray.tag.checking")],
     ["section > p:last-child", book.say("desktop.tray.closeHint")],
   ];
   for (const [selector, text] of copy) {
@@ -48,21 +23,11 @@ function renderTrayCopy(book: Phrasebook): void {
   document.documentElement.lang = book.tag;
 }
 
-const unsubscribe = window.enduragentTray.onTelegramStatus((status) => {
-  latestStatus = status;
-  renderTelegramStatus();
-});
-
 const tag = normalizeLocaleHint(navigator.languages) ?? "en";
 void createPhrasebook({ tag, locale: describeLanguage(tag).defaultLocale })
   .catch(() => createPhrasebook({ tag: "en", locale: describeLanguage("en").defaultLocale }))
-  .then((book) => {
-    phrasebook = book;
-    renderTrayCopy(book);
-    renderTelegramStatus();
-  });
+  .then(renderTrayCopy);
 
-window.addEventListener("pagehide", unsubscribe, { once: true });
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") window.close();
 });

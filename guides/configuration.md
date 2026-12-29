@@ -1,6 +1,6 @@
 # Configuration
 
-The desktop app sets up your model, intervals.icu and Telegram in Settings. This page covers two
+The desktop app sets up your model and intervals.icu in Settings. This page covers two
 model options that have no control there. They live in `~/.enduragent/config/config.yaml`; restart
 the app after you edit the file.
 

@@ -1,5 +1,5 @@
 {
-  "syncCommit": "af3df378d",
+  "syncCommit": "3f5d3b033",
   "fingerprints": {
     "packages/core/src/workout-change-sets/service.ts :: export interface WorkoutChangeSets {": "2e82d8977acd",
     "packages/core/src/workout-change-sets/service.ts :: function serial<T>(": "df3fa0ec2483",
@@ -20,7 +20,7 @@
     "packages/core/src/channels/workout-approval.ts :: export function createTerminalWorkoutApproval(": "5094c17d1d9e",
     "packages/core/src/channels/telegram.ts :: function runTurn(": "899a2787da13",
     "packages/core/src/channels/telegram.ts :: async function presentWorkoutReview(": "60c8e832491f",
-    "packages/core/src/channels/telegram.ts :: bot.command(\"start\",": "c1ce86a870f3",
+    "packages/core/src/channels/telegram.ts :: bot.command(\"start\",": "5627c6e8ab50",
     "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", async (ctx, next) => {\n    if (!ctx.callbackQuery.data.startsWith(\"wc:\"))": "2510a8630c88",
     "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", async (ctx) => {": "07c19a0fd73e",
     "packages/core/src/agent/confirmation-gate.ts :: export class ConfirmationGate {": "95adb8bb4b3f",

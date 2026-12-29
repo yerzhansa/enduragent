@@ -11,7 +11,6 @@ import {
   type CredentialEncryptionPort,
 } from "../src/main/credential-vault.js";
 import { DesktopDaemonLifecycle } from "../src/main/daemon-lifecycle.js";
-import { createTelegramControlCoordinator } from "../src/main/telegram-control.js";
 import { BUNDLED_MODEL_CATALOG } from "../../../packages/core/src/model-catalog-seed.js";
 
 const roots: string[] = [];
@@ -168,21 +167,7 @@ async function setup() {
       await successorVault.credentialStatuses();
     },
   });
-  const telegram = createTelegramControlCoordinator({
-    selectedAthleteHome: () => "/synthetic/athlete" as never,
-    vault: {
-      profileStatus: vi.fn(async () => ({ state: "missing" }) as const),
-      replaceProfile: vi.fn(),
-      applyStoredProfile: vi.fn(),
-      preauthorizeProfileRemoval: vi.fn(),
-      deleteProfile: vi.fn(),
-      desiredState: vi.fn(async () => ({ state: "missing" }) as const),
-      setDesiredState: vi.fn(),
-    } as never,
-    daemon: { current: () => undefined },
-    serializeCredentialMutation,
-  });
-  return { vault, chatGptAuth, loginCodex, lifecycle, firstExit, successorApply, telegram };
+  return { vault, chatGptAuth, loginCodex, lifecycle, firstExit, successorApply };
 }
 
 const selection = {
@@ -259,31 +244,6 @@ describe("repro onboarding B: ChatGPT sign-in and the shared credential lock", (
 
       expect(saved).toBe(true);
       await expect(save).resolves.toEqual({ status: "configured", runtimeReady: true });
-    } finally {
-      chatGptAuth.cancelLogin("synthetic-operation");
-      await login;
-    }
-  });
-
-  it.each([
-    { signInOpen: false, label: "control: no sign-in open" },
-    { signInOpen: true, label: "a ChatGPT browser sign-in is open" },
-  ])("answers a pasted Telegram token within 10 s when $label", async ({ signInOpen }) => {
-    const { chatGptAuth, telegram } = await setup();
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const login = signInOpen ? chatGptAuth.login("synthetic-operation", selection) : undefined;
-    await advance(100);
-
-    try {
-      let answered = false;
-      const configure = telegram.configure("123456:synthetic-token").then((result) => {
-        answered = true;
-        return result;
-      });
-      await advance(10_000);
-
-      expect(answered).toBe(true);
-      await configure;
     } finally {
       chatGptAuth.cancelLogin("synthetic-operation");
       await login;

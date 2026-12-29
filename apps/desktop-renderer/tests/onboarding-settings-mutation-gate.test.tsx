@@ -46,8 +46,7 @@ describe("onboarding settings mutation gate", () => {
     resetOnboardingStore();
   });
 
-  it("lets setup sign in while Telegram saves", async () => {
-    setSavingOwners(["telegram"]);
+  it("lets setup sign in until another setting starts to save", async () => {
     const bridge = noAiBridge();
     const wizard = mountWizard({
       bridge,
@@ -71,19 +70,16 @@ describe("onboarding settings mutation gate", () => {
     wizard.controller.dispose();
   });
 
-  it("keeps Coach setup controls available only for the exact Telegram owner", async () => {
-    setSavingOwners(["telegram"]);
+  it("disables the setup controls on Coach and in Settings while another setting saves", async () => {
     const wizard = mountWizard({ bridge: noAiBridge(), placement: "coach" });
     await wizard.open();
-
     expect(setupTrigger("ai")).toBeEnabled();
     expect(setupTrigger("training")).toBeEnabled();
 
-    act(() => setSavingOwners(["telegram-reconcile"]));
+    act(() => setSavingOwners(["session"]));
     expect(setupTrigger("ai")).toBeDisabled();
     expect(setupTrigger("training")).toBeDisabled();
 
-    act(() => setSavingOwners(["telegram"]));
     wizard.rendered.rerender(<SettingsSetupPanel />);
     expect(setupTrigger("ai")).toBeDisabled();
     expect(setupTrigger("training")).toBeDisabled();

@@ -7,15 +7,6 @@ import { CALENDAR_SETTINGS_START } from "../src/calendar/settings-controller";
 import { createConversationHistoryController } from "../src/settings/conversation-history-controller";
 import { credentialSettingsBridge } from "../src/settings/credential-bridge";
 import type { CredentialSettingsState } from "../src/settings/credential-controller";
-import {
-  createTelegramSettingsController,
-  type TelegramAllowedSendersMutationResult,
-  type TelegramControlStatus,
-  type TelegramMutationResult,
-  type TelegramSettingsBridge,
-  type TelegramSettingsState,
-  type TelegramSettingsView,
-} from "../src/settings/telegram-controller";
 import { CONVERSATION_HISTORY_START } from "../src/state/conversation-history-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
@@ -30,8 +21,6 @@ import { SegmentedPill } from "../src/ui/kit/SegmentedPill";
 import { Stepper } from "../src/ui/kit/Stepper";
 import { ApplicationSection } from "../src/ui/settings/ApplicationSection";
 import { PrivacySection } from "../src/ui/settings/PrivacySection";
-import { TelegramSection } from "../src/ui/settings/TelegramSection";
-import { tapTelegramUsageEvents, telegramNeedsAttention } from "../src/usage-events/telegram-tap";
 import { Sidebar } from "../src/ui/sidebar/Sidebar";
 import { followControlUse } from "../src/usage-events/controls";
 import { followSettingsUsageEvents } from "../src/usage-events/followers/settings";
@@ -43,7 +32,6 @@ import { renderLocalized as render } from "./language-harness";
 
 const CAP = 73.19;
 const ZONE = "Pacific/Chatham";
-const SENDER = 900_144_771;
 const recorder = { record: (event: RendererUsageEvent) => void recorded.push(event) };
 let recorded: RendererUsageEvent[] = [];
 
@@ -83,8 +71,7 @@ afterEach(() => {
     expect(schema.safeParse(event.properties ?? {}).success, JSON.stringify(event)).toBe(true);
   }
   const sent = JSON.stringify(recorded);
-  for (const secret of [String(CAP), "Chatham", String(SENDER), "synthetic_bot", "A1B2C3"])
-    expect(sent).not.toContain(secret);
+  for (const secret of [String(CAP), "Chatham"]) expect(sent).not.toContain(secret);
   useEnduragentStore.setState({
     activeView: "chat",
     settings: EMPTY_SETTINGS_SURFACE,
@@ -260,37 +247,6 @@ const CREDENTIALS = {
   focus: null,
 } as const satisfies CredentialSettingsState;
 
-const TELEGRAM_OFF = {
-  channel: { desiredState: "disabled", state: "disabled" },
-  bot: { state: "unconfigured" },
-  pairing: { state: "unpaired" },
-  credentialConfigured: false,
-  gapWarning: { state: "clear" },
-} as const satisfies TelegramControlStatus;
-
-const TELEGRAM_ON = {
-  ...TELEGRAM_OFF,
-  channel: { desiredState: "enabled", state: "online" },
-  bot: { state: "ready", username: "synthetic_bot" },
-  pairing: { state: "paired" },
-  credentialConfigured: true,
-} as const satisfies TelegramControlStatus;
-
-function telegramReady(
-  telegram: TelegramControlStatus,
-  tone: "error" | "warning" | "success" | null = null,
-): TelegramSettingsState {
-  return {
-    status: "ready",
-    telegram,
-    allowedSenders: null,
-    senderLoadFailed: false,
-    announcement: "",
-    healthAnnouncement: "",
-    feedback: tone === null ? null : { tone, message: "Synthetic" },
-  };
-}
-
 describe("shown errors", () => {
   let stop: () => void;
   beforeEach(() => {
@@ -367,27 +323,6 @@ describe("shown errors", () => {
         }),
     ],
     [
-      "settings.telegram-attention",
-      () =>
-        patch({
-          telegram: telegramReady({
-            ...TELEGRAM_ON,
-            channel: { desiredState: "enabled", state: "conflict" },
-          }),
-        }),
-    ],
-    ["settings.telegram-attention", () => patch({ telegram: telegramReady(TELEGRAM_ON, "error") })],
-    [
-      "settings.telegram-attention",
-      () =>
-        patch({
-          telegram: telegramReady({
-            ...TELEGRAM_ON,
-            pairing: { state: "failed", errorCode: "telegram-pairing-refused" },
-          }),
-        }),
-    ],
-    [
       "settings.preferences-failed",
       () => patch({ language: { status: "unavailable", value: "en" } }),
     ],
@@ -404,7 +339,7 @@ describe("shown errors", () => {
     ],
   ])("records %s", (where, fail) => {
     open();
-    patch({ credentials: CREDENTIALS, telegram: telegramReady(TELEGRAM_ON, "success") });
+    patch({ credentials: CREDENTIALS });
     expect(recorded).toEqual([]);
     fail();
     expect(recorded).toEqual([errorAt(where)]);
@@ -425,15 +360,9 @@ describe("shown errors", () => {
 
   it("records one error when a single change shows it in two ways", () => {
     open();
-    patch({
-      credentials: { ...CREDENTIALS, status: "deleting", confirmation: "all" },
-      telegram: telegramReady(TELEGRAM_ON),
-    });
+    patch({ credentials: { ...CREDENTIALS, status: "deleting", confirmation: "all" } });
     patch({ credentials: { ...CREDENTIALS, recovery: { state: "locked" } } });
     expect(recorded).toEqual([errorAt("settings.credentials-failed")]);
-    const conflict = { desiredState: "enabled", state: "conflict" } as const;
-    patch({ telegram: telegramReady({ ...TELEGRAM_ON, channel: conflict }, "error") });
-    expect(recorded.slice(1)).toEqual([errorAt("settings.telegram-attention")]);
   });
 
   it("records every failed history delete, and none that was refused", () => {
@@ -455,40 +384,6 @@ describe("shown errors", () => {
       errorAt("settings.conversation-failed"),
       errorAt("settings.conversation-failed"),
     ]);
-  });
-
-  it("agrees with the Telegram section about when attention is shown", () => {
-    const channels = [
-      "disabled",
-      "waiting-for-credential",
-      "starting",
-      "suspended",
-      "online",
-      "offline-retrying",
-      "conflict",
-      "invalid-token",
-      "transfer-required",
-      "failed",
-    ] as const;
-    for (const state of channels) {
-      for (const credentialConfigured of [true, false]) {
-        for (const bot of [TELEGRAM_ON.bot, TELEGRAM_OFF.bot]) {
-          const telegram: TelegramControlStatus = {
-            ...TELEGRAM_OFF,
-            channel: { desiredState: "enabled", state },
-            credentialConfigured,
-            bot,
-          };
-          patch({ telegram: telegramReady(telegram) });
-          const view = render(<TelegramSection />);
-          expect(
-            screen.queryAllByRole("alert").length > 0,
-            JSON.stringify([state, credentialConfigured, bot.state]),
-          ).toBe(telegramNeedsAttention(telegram));
-          view.unmount();
-        }
-      }
-    }
   });
 });
 
@@ -545,97 +440,6 @@ describe("removed credentials and history", () => {
         properties: { scope },
       })),
     );
-  });
-});
-
-describe("Telegram changes", () => {
-  function telegramHarness() {
-    let handlers!: Parameters<TelegramSettingsView["bind"]>[0];
-    const applied = (current: TelegramControlStatus): TelegramMutationResult => ({
-      outcome: "applied",
-      current,
-    });
-    const senders = vi.fn(async (): Promise<TelegramAllowedSendersMutationResult> => ({
-      outcome: "applied",
-      current: { senders: [] },
-    }));
-    const bridge = {
-      enable: vi.fn(async () => applied(TELEGRAM_ON)),
-      disable: vi.fn(async () => applied(TELEGRAM_ON)),
-      reconcile: vi.fn(async () => applied(TELEGRAM_ON)),
-      beginPairing: vi.fn(async () =>
-        applied({
-          ...TELEGRAM_ON,
-          pairing: {
-            state: "awaiting-code",
-            code: "A1B2C3",
-            expiresAt: "1998-07-06T12:01:00.000Z",
-          },
-        }),
-      ),
-      listAllowedSenders: vi.fn(async () => ({ senders: [] })),
-      addAllowedSender: senders,
-      removeAllowedSender: senders,
-    };
-    const release = vi.fn();
-    const controller = createTelegramSettingsController({
-      bridge: tapTelegramUsageEvents(bridge as unknown as TelegramSettingsBridge, recorder),
-      beginMutation: () => release,
-      view: {
-        bind: (next) => {
-          handlers = next;
-        },
-        close: () => undefined,
-        render: () => undefined,
-        dispose: () => undefined,
-      },
-    });
-    const run = async (act: (on: typeof handlers) => void): Promise<void> => {
-      const before = release.mock.calls.length;
-      act(handlers);
-      await vi.waitFor(() => expect(release.mock.calls.length).toBe(before + 1));
-    };
-    return { bridge, controller, senders, run };
-  }
-
-  it("records switching, pairing and allowed users once each is applied", async () => {
-    const { controller, run } = telegramHarness();
-    await run((on) => on.onDisable());
-    await run((on) => on.onEnable());
-    await run((on) => on.onReconcile());
-    await run((on) => on.onBeginPairing());
-    await run((on) => on.onAddSender(SENDER));
-    await run((on) => on.onRemoveSender(SENDER));
-    controller.dispose();
-    expect(recorded).toEqual([
-      { name: "telegram_switched", properties: { state: "off" } },
-      { name: "telegram_switched", properties: { state: "on" } },
-      { name: "telegram_pairing_started" },
-      { name: "telegram_user_changed", properties: { change: "added" } },
-      { name: "telegram_user_changed", properties: { change: "removed" } },
-    ]);
-  });
-
-  it("records nothing when the change is refused or uncertain", async () => {
-    const { bridge, controller, senders, run } = telegramHarness();
-    bridge.enable.mockResolvedValueOnce({
-      outcome: "refused",
-      reason: "storage-failed",
-      current: TELEGRAM_ON,
-    } as TelegramMutationResult);
-    bridge.beginPairing.mockResolvedValueOnce({
-      outcome: "uncertain",
-      reason: "control-uncertain",
-      current: TELEGRAM_ON,
-    });
-    bridge.disable.mockRejectedValueOnce(new Error("synthetic"));
-    senders.mockResolvedValueOnce({ outcome: "refused", reason: "invalid-state" });
-    await run((on) => on.onEnable());
-    await run((on) => on.onBeginPairing());
-    await run((on) => on.onDisable());
-    await run((on) => on.onAddSender(SENDER));
-    controller.dispose();
-    expect(recorded).toEqual([]);
   });
 });
 

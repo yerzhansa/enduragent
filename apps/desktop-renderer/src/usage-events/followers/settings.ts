@@ -4,9 +4,7 @@ import {
   pendingCredentialRepair,
   type CredentialSettingsState,
 } from "../../settings/credential-controller";
-import type { TelegramSettingsState } from "../../settings/telegram-controller";
 import type { EnduragentState, useEnduragentStore } from "../../state/store";
-import { telegramNeedsAttention } from "../telegram-tap";
 import type { UsageEventRecorder } from "../types";
 
 type SettingRead =
@@ -132,23 +130,6 @@ function credentialsFailed(credentials: CredentialSettingsState): boolean {
   return recovery.state !== "ready" || recovery.unverifiedEnvelopes > 0;
 }
 
-function telegramAttentionShown(telegram: TelegramSettingsState): boolean {
-  return (
-    "telegram" in telegram &&
-    telegram.telegram !== null &&
-    telegramNeedsAttention(telegram.telegram)
-  );
-}
-
-function telegramActionFailed(telegram: TelegramSettingsState): boolean {
-  if (!("feedback" in telegram)) return false;
-  return telegram.feedback?.tone === "error" || telegram.feedback?.tone === "warning";
-}
-
-function telegramPairingFailed(telegram: TelegramSettingsState): boolean {
-  return "telegram" in telegram && telegram.telegram?.pairing.state === "failed";
-}
-
 type ErrorObserver = (state: EnduragentState, appeared: Set<UsageEventErrorPlace>) => void;
 
 interface SettingsError {
@@ -175,18 +156,6 @@ const SETTINGS_ERRORS: readonly SettingsError[] = [
   {
     where: "settings.credentials-failed",
     shown: ({ settings }) => credentialsFailed(settings.credentials),
-  },
-  {
-    where: "settings.telegram-attention",
-    shown: ({ settings }) => telegramAttentionShown(settings.telegram),
-  },
-  {
-    where: "settings.telegram-attention",
-    shown: ({ settings }) => telegramActionFailed(settings.telegram),
-  },
-  {
-    where: "settings.telegram-attention",
-    shown: ({ settings }) => telegramPairingFailed(settings.telegram),
   },
   {
     where: "settings.preferences-failed",
