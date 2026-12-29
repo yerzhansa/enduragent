@@ -53,6 +53,7 @@ describe.each(BRIDGES)("a save to a hidden memory section through $bridge", ({ o
   const reply = (context: object = {}): CallTool => {
     const { memory_read, memory_write } = createMemoryTools(memory, [
       { name: HISTORY, description: "Cycling injuries", inject: false },
+      { name: "person", description: "Name and weight", inject: true },
     ]);
     return open({ memory_read, memory_write } as ToolSet, context);
   };
@@ -83,6 +84,18 @@ describe.each(BRIDGES)("a save to a hidden memory section through $bridge", ({ o
 
     expect(await reply(context)("memory_write", save(BACK))).toContain(KNEE);
 
+    expect(memory.readSection(HISTORY)).toContain(KNEE);
+  });
+
+  it("does not take the answer of another save for the text that a failed call was shown", async () => {
+    memory.writeSection("person", "- 74 kg");
+    const context = {};
+    expect(await reply(context)("memory_write", save(BACK))).toContain(KNEE);
+
+    const startedAgain = reply(context);
+    await startedAgain("memory_write", { type: "memory", section: "person", content: "- 75 kg" });
+
+    expect(await startedAgain("memory_write", save(BACK))).toContain(KNEE);
     expect(memory.readSection(HISTORY)).toContain(KNEE);
   });
 });

@@ -129,6 +129,16 @@ describe("saving to a memory section that the coach does not see", () => {
     expect(stored()).toContain(KNEE);
   });
 
+  it("still counts a read after the coach started another section in the same reply", async () => {
+    await reply().step(save(KNEE));
+    const later = reply();
+    await later.step(read);
+    await later.step(save("- 75 kg", "person"));
+
+    expect(await later.step(save(BACK))).toEqual([{ saved: true }]);
+    expect(stored()).toContain(BACK);
+  });
+
   it("refuses again with the new text when the section changed after it was shown", async () => {
     await reply().step(save(KNEE));
     const later = reply();
