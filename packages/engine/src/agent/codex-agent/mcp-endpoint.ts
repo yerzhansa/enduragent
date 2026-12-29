@@ -1,3 +1,4 @@
+import { ToolCallLog } from "../tool-call-log.js";
 import { markTurnToolFailure } from "../turn-context.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -66,15 +67,13 @@ function toolInputSchema(tool: ToolSet[string]): z.ZodType {
 export function buildCoachMcpToolDefinitions(
   options: CoachMcpEndpointOptions,
 ): CoachMcpToolDefinition[] {
-  const messages = [...(options.messages ?? [])];
-  let callCounter = 0;
+  const log = new ToolCallLog("codex-agent", options.messages ?? []);
   return Object.entries(options.tools).map(([name, tool]) => ({
     name,
     description: tool.description ?? name,
     inputSchema: toolInputSchema(tool),
     execute: async (args: Record<string, unknown>): Promise<CoachMcpToolResult> => {
-      callCounter += 1;
-      const toolCallId = `codex-agent-${callCounter}`;
+      const toolCallId = log.nextCallId();
       if (typeof tool.execute !== "function") {
         markTurnToolFailure(options.ctx, name);
         return textResult(`Tool "${name}" is not executable`, true);
@@ -93,11 +92,11 @@ export function buildCoachMcpToolDefinitions(
       try {
         const result = await tool.execute(validation.value, {
           toolCallId,
-          messages,
+          messages: log.seenByModel(),
           abortSignal: options.abortSignal,
           experimental_context: options.ctx,
         });
-        return textResult(typeof result === "string" ? result : JSON.stringify(result));
+        return textResult(log.answer(toolCallId, name, result));
       } catch (err) {
         markTurnToolFailure(options.ctx, name);
         return textResult(err instanceof Error ? err.message : String(err), true);
