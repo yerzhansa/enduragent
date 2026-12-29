@@ -173,6 +173,7 @@ The website — what it is, how it works, screenshots and the full privacy polic
 | [Configuration](./guides/configuration.md) | Model options in `config.yaml` |
 | [Providers](./guides/providers.md) | Every model lane, in detail |
 | [Architecture](./guides/architecture.md) | Monorepo layout and conventions |
+| [Plan scorecard](./guides/plan-scorecard.md) | How developers check training plans against rules |
 | [Privacy](./guides/privacy.md) | Every outbound request, named |
 
 ## Development
