@@ -285,6 +285,15 @@ describe("the rides around the event", () => {
     ]);
   });
 
+  it("finds the ride on the day of the event also when the only other ride has no day", () => {
+    const eventWeek = rideAdded(writtenPlan("One week", [{ rides: [] }]), 1, SUNDAY, event);
+    const athlete = { goal: { kind: "event", date: "1999-01-10" } } as const;
+    const undated = rideAdded(eventWeek, 1, TUESDAY, { date: null });
+    expect(outcomeOf("nothing-after-event", undated, athlete).result).toBe("not-measurable");
+    const both = rideAdded(undated, 1, SUNDAY);
+    expect(weeksIn(outcomeOf("nothing-after-event", both, athlete))).toEqual([1]);
+  });
+
   it("cannot place a ride without a day in the week of the event, but can before it", () => {
     const undated = (week: number) => rideChanged(EVENT_PLAN, week, TUESDAY, { date: null });
     expect(outcomeOf("nothing-after-event", undated(4), EVENT_GOAL)).toEqual({
