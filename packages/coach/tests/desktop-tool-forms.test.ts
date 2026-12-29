@@ -14,12 +14,17 @@ type Llm = Config["llm"];
 
 interface SentTool {
   readonly name: string;
-  readonly form: Json;
+  readonly form: Json | undefined;
 }
 
 const QUESTION = "How should I ride tomorrow?";
 const ANSWER = "Ride easy for an hour.";
 const RUNS_A_PROGRAM: readonly string[] = ["claude-cli", "codex-agent"];
+const TAKE_NO_INPUT = [
+  "get_pending_workout_changes",
+  "intervals_fetch_athlete",
+  "start_plan_creation",
+];
 const ROUTES = [
   ...modelCatalogSelectorConfiguration(bundledAcceptedCatalog())
     .providers.filter(({ provider }) => !RUNS_A_PROGRAM.includes(provider))
@@ -64,7 +69,7 @@ function toolsOf(body: Json): SentTool[] {
     .flatMap((group) => (group.functionDeclarations ?? [group.function ?? group]) as Json[])
     .map(({ name, input_schema: anthropic, parameters }) => ({
       name: String(name),
-      form: (anthropic ?? parameters ?? { type: "object" }) as Json,
+      form: (anthropic ?? parameters) as Json | undefined,
     }));
 }
 
@@ -72,7 +77,7 @@ function withoutObject(tools: readonly SentTool[]): string[] {
   return tools
     .filter(
       ({ form }) =>
-        form.type !== "object" || ["oneOf", "anyOf", "allOf"].some((choice) => choice in form),
+        form?.type !== "object" || ["oneOf", "anyOf", "allOf"].some((choice) => choice in form),
     )
     .map(({ name }) => name);
 }
@@ -150,6 +155,14 @@ describe("the tools in a desktop message", () => {
     );
   });
 
+  it.each([
+    { type: "function", name: "formless" },
+    { type: "function", function: { name: "formless" } },
+    { functionDeclarations: [{ name: "formless" }] },
+  ])("are reported when they are sent with no form: %j", (tool) => {
+    expect(withoutObject(toolsOf({ tools: [tool] }))).toEqual(["formless"]);
+  });
+
   it.each(ROUTES.flatMap((route) => ["", "made-up-key"].map((key) => ({ ...route, key }))))(
     "have one object as their form, with no choice at its top: $provider, key $key",
     async ({ key, ...route }) => {
@@ -157,9 +170,22 @@ describe("the tools in a desktop message", () => {
       expect(sent.length).toBeGreaterThan(0);
       const tools = sent.flatMap(toolsOf);
       expect(tools.map(({ name }) => name)).toContain("read_plan_reference");
-      expect(withoutObject(tools)).toEqual([]);
+      const googleSendsNoForm = route.provider === "google" ? TAKE_NO_INPUT : [];
+      expect(withoutObject(tools).sort()).toEqual(googleSendsNoForm);
     },
   );
+
+  it("take no input when Google gets no form for them", async () => {
+    const { sent } = await ask(
+      llmOf({ provider: "anthropic", model: "claude-sonnet-5" }),
+      refused,
+      "made-up-key",
+    );
+    const takeNoInput = sent
+      .flatMap(toolsOf)
+      .filter(({ form }) => Object.keys((form?.properties ?? {}) as Json).length === 0);
+    expect(takeNoInput.map(({ name }) => name).sort()).toEqual(TAKE_NO_INPUT);
+  });
 
   it.each([
     {

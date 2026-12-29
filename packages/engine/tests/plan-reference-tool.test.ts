@@ -3,6 +3,7 @@ import type {
   PlanWorkoutContent,
   PlanWorkoutReadModel,
 } from "@enduragent/coach-contract";
+import { asSchema } from "ai";
 import { describe, expect, it, vi } from "vitest";
 import { createPlanReferenceTool } from "../src/agent/plan-reference-tool.js";
 import { isUntrustedEnvelope, markUntrustedResult } from "../src/agent/prompt-fence.js";
@@ -55,8 +56,12 @@ async function execute(
 ) {
   const read = vi.fn(async () => planning);
   const planTool = createPlanReferenceTool({ planning: { getPlanningReadModel: read } });
+  const checked = await asSchema(planTool.inputSchema).validate?.(request);
+  if (checked?.success !== true) {
+    throw new Error("The input form refuses this request.", { cause: checked?.error });
+  }
   const result = await (planTool.execute as (input: unknown, options: unknown) => Promise<unknown>)(
-    request,
+    checked.value,
     { experimental_context: context },
   );
   return { context, read, result };
