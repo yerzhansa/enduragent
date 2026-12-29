@@ -169,7 +169,7 @@
     {
       "id": "package.startup.mode",
       "surface": "packaged-startup",
-      "expected": "The packaged-acceptance startup adapter consumes only the exact one-shot OS-login marker, forces an unmarked acceptance launch to manual, and deletes and rejects every non-exact marker.",
+      "expected": "The packaged login check's startup adapter consumes only the exact one-shot OS-login marker, forces an unmarked launch to manual, and deletes and rejects every non-exact marker.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/packaged-startup-mode.test.ts > consumes an exact marker and injects one OS-login observation",
@@ -180,12 +180,12 @@
     {
       "id": "package.process.safety",
       "surface": "packaged-process",
-      "expected": "Packaged acceptance installs its exact quit control before production startup, treats only spawn followed by exit zero without a signal as clean, and permits release only after successful execution and a clear process scan.",
+      "expected": "The packaged login check installs its exact quit control before production startup, treats only exit zero without a signal as clean, and reports no leftover process only after three clear scans in a row.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/packaged-process-safety.test.ts > registers an exact, fragmented stdin quit frame before production startup",
-        "apps/desktop/tests/packaged-process-safety.test.ts > requires spawn followed by close zero with no signal",
-        "apps/desktop/tests/packaged-process-safety.test.ts > permits release only after successful execution, clean direct exits, and a clear scan"
+        "apps/desktop/tests/packaged-process-safety.test.ts > accepts only an exit with code zero and no signal",
+        "apps/desktop/tests/packaged-process-safety.test.ts > reports no leftover process only after three clear scans in a row"
       ]
     },
     {
