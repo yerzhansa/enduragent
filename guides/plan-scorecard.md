@@ -136,18 +136,19 @@ These lists say where the checks are wrong or blind. The tests run a plan for ea
 The limits below were found while the checks were tested. There can be more.
 
 **`first-week-fits`, a safety check, can fail a good plan.** To see what days off took from the first
-week, it looks at the first later loading week that loses no day. That can be the wrong week:
+week, it looks at the first later loading week that loses no day. This can go wrong in these ways:
 
 1. The same day is off in weeks 1 to 3, and week 4 has it back but is an easier week that still counts
    as a loading week.
 2. A limit in minutes has just ended, and the rides of the next week are still as short as the limit.
 3. Days off leave one day in the first week. It has an easy ride there, and a hard one later.
 4. A day off takes the hard ride of the first week, and a limit in minutes shortens a longer easy
-   ride. The check can then expect the hard ride on that day, and ask for too much load.
+   ride. The check can then expect the hard ride on the shortened day, and ask for too much load.
 
 It can also ask for more than its own upper limit of 110 percent. It did so for a plan of one week
-with five days to ride and an own group ride of 60 minutes on a sixth day, which was off. The check
-asked for at least 164.7 percent of the recent minutes.
+with five days to ride and an own group ride of 60 minutes on a sixth day, which was off. The athlete
+rode 320 minutes a week before and has time for rides of 6 hours. The check asked for at least 164.7
+percent of the recent minutes.
 
 The app does not hand over the recent minutes and load of an athlete yet
 (`from-creation-draft.ts`), so the check does not judge its plans. The page shows results where the
@@ -178,6 +179,8 @@ recent riding was filled in by hand. Fix these limits before the app hands over 
   pass a first week that is too light.
 - `load-rises` can excuse more than a day off took. Example: Tuesday, with a ride of 40 minutes, is
   off, no other day is free, and the Sunday ride falls from 200 to 150 minutes. The check passes.
+- `load-ramp`, a safety check, can do the same when the recent load is missing. With that Tuesday off
+  in week 1, a Sunday ride that rises from 100 to 200 minutes is not measurable instead of a failure.
 - A line between 94 and 95 percent of FTP divides sweet spot from threshold. For the goal of a higher
   FTP, `specific-work-late` can fail late intervals at 94 percent and pass the same ones at 95.
 - `weeks-not-copied` can miss a copy whose intervals have several powers. Intervals at 92, 94 and 97
