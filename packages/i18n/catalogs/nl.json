@@ -2366,20 +2366,10 @@
       "restartPc": "start je pc opnieuw op"
     },
     "tray": {
-      "closeHint": "Sluit het venster zonder de app af te sluiten. Klik met de rechtermuisknop op het pictogram in de menubalk voor meer opties.",
-      "coach": "Wielercoach",
-      "menuBarStatus": "Status van {{product}} in de menubalk",
       "open": "{{product}} openen",
       "quit": "{{product}} afsluiten",
-      "ready": "Klaar wanneer jij dat bent",
-      "residency": "Op de achtergrond actief",
-      "running": "{{product}} is actief",
-      "runningInMenuBar": "Actief in de menubalk",
       "settings": "Instellingen…",
-      "startAtLogin": "Op de achtergrond starten bij inloggen",
-      "tag": {
-        "active": "actief"
-      }
+      "startAtLogin": "Op de achtergrond starten bij inloggen"
     }
   },
   "workouts": {

@@ -3548,18 +3548,6 @@
       "sourceHash": "7f6c60e37b4f0fbfe353e4f45bba0f297825d470b8f31b1ff4492db2cc0946aa",
       "translatedBy": "model"
     },
-    "desktop.tray.closeHint": {
-      "sourceHash": "6aed7cc1e2a02147eec261d5d2834d9eb48130c30b187dfaf3541e4da0e9b6a1",
-      "translatedBy": "model"
-    },
-    "desktop.tray.coach": {
-      "sourceHash": "c754ce06df61999e8182b134d62bb8d535d0d9cee8cdd7384c1c2085033fb063",
-      "translatedBy": "model"
-    },
-    "desktop.tray.menuBarStatus": {
-      "sourceHash": "f29fa86f2d1d13ed0f929a9efe3b5ca13df62d48724763a0ae875496d0eb0e17",
-      "translatedBy": "model"
-    },
     "desktop.tray.open": {
       "sourceHash": "213a2fda031da3bdf43cba51fbffb20fce0ac888f9d2b1260471844ab6fbfe48",
       "translatedBy": "model"
@@ -3568,32 +3556,12 @@
       "sourceHash": "6dc4a69ab0a74543c9e3038b75e3366764209219f39c22e4dbae1be2367ef1a1",
       "translatedBy": "model"
     },
-    "desktop.tray.ready": {
-      "sourceHash": "34ef570432852cd659e15beafbe7651f0bb47a68a03a9c8e0448c9ff93cf476c",
-      "translatedBy": "model"
-    },
-    "desktop.tray.residency": {
-      "sourceHash": "ea99b7d52e759b232c4e6cabacbfbb08161554d10ada5c63556ec7d1d6aa34b0",
-      "translatedBy": "model"
-    },
-    "desktop.tray.running": {
-      "sourceHash": "34b30b156251be1a2856fc60c244e2b9ffaf630e2220b0e9349e20855dbc397b",
-      "translatedBy": "model"
-    },
-    "desktop.tray.runningInMenuBar": {
-      "sourceHash": "e80ba3e4e72c085884f7a3b700d4391115d17822fc7285cbd3b7c0a4a7eafac6",
-      "translatedBy": "model"
-    },
     "desktop.tray.settings": {
       "sourceHash": "7a04083baf8daa20973e671fc0138a81a70c797ef1f28b77e78edbd1acbc57bc",
       "translatedBy": "model"
     },
     "desktop.tray.startAtLogin": {
       "sourceHash": "3ad105d4d519bf0d89b798a7d06c55410e56aed3ba8117aa3e1d3b8c606ddf47",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.active": {
-      "sourceHash": "96879611650f80a81392a52e0db9b0237669087c4518e1c130e541a505e0eeef",
       "translatedBy": "model"
     },
     "telegram.feedback.failed": {

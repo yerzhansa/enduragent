@@ -32,7 +32,6 @@ const requiredAsarFiles = [
   "out/main/daemon-utility.js",
   "out/preload/index.cjs",
   "out/renderer/index.html",
-  "out/renderer/tray.html",
   "package.json",
   "resources/self-test/matrix.json",
   "resources/self-test/matrix.sha256",
@@ -804,6 +803,14 @@ export function validateRequiredAsarFiles(asar, sourceManifest, options = {}) {
   for (const path of asar.keys()) {
     if (path.split("/").at(-1) === "self-test-runner.cjs") {
       fail("self-test runner must remain external", `app.asar/${path}`);
+    }
+    if (
+      (path.startsWith("out/renderer/") &&
+        path.endsWith(".html") &&
+        path !== "out/renderer/index.html") ||
+      /^out\/renderer\/assets\/tray-[^/]+\.js$/u.test(path)
+    ) {
+      fail("unexpected renderer page or menu bar popup script in ASAR", `app.asar/${path}`);
     }
   }
   const binding = asar.get(KEYCHAIN_BINDING_ASAR_PATH);

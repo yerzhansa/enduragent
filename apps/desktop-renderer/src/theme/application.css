@@ -3,7 +3,6 @@
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
 @source "../";
-@source "../../tray.html";
 
 /* Small amber text that passes WCAG AA; stands in until @enduragent/ui ships --warn-ink. */
 @theme inline {
