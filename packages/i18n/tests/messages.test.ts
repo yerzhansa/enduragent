@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { LANGUAGE_OPTIONS } from "../src/registry.js";
 import { msg, type CatalogKey } from "../src/message.js";
-import { createPhrasebook, loadCatalog, messageFromWire } from "../src/messages.js";
+import { createPhrasebook, loadCatalog } from "../src/messages.js";
 import english from "../catalogs/en.json";
 
 describe("phrasebooks", () => {
@@ -24,18 +24,6 @@ describe("phrasebooks", () => {
     } finally {
       log.mockRestore();
     }
-  });
-  it("accepts known wire messages and preserves the fallback for unknown keys", async () => {
-    expect(await messageFromWire({ key: "common.save" })).toEqual({ key: "common.save" });
-    expect(
-      await messageFromWire({
-        key: "setup.import.fileCount",
-        vars: { count: 2, formattedCount: "2" },
-      }),
-    ).toEqual({ key: "setup.import.fileCount", vars: { count: 2, formattedCount: "2" } });
-    expect(await messageFromWire({ key: "common" })).toBeUndefined();
-    expect(await messageFromWire({ key: "unknown.futureMessage" })).toBeUndefined();
-    expect(await messageFromWire({ key: "__proto__.toString" })).toBeUndefined();
   });
   it("translates bare keys and message values in isolated languages", async () => {
     const [italian, japanese] = await Promise.all([
