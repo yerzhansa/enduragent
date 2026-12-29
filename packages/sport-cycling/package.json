@@ -20,6 +20,7 @@
     "build": "npm run codegen && tsup",
     "check": "tsc --noEmit",
     "test": "vitest run",
+    "plan-scorecard:baseline": "tsx tests/plan-scorecard/baseline/baseline-command.ts",
     "plan-scorecard:merge-list": "tsx tests/plan-scorecard/athletes/merge-list-command.ts",
     "plan-scorecard:pair-list": "tsx tests/plan-scorecard/relations/pair-list-command.ts",
     "plan-scorecard:show-pair": "tsx tests/plan-scorecard/relations/show-pair-command.ts",

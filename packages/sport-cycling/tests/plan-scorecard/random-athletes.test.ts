@@ -68,7 +68,7 @@ let summary: RunSummary;
 beforeAll(() => {
   merged = mergeSet();
   athletes = [...merged.keys()];
-  summary = runOn(athletes);
+  summary = runOn(athletes, PROMISE_CHECKS);
 }, TIME_LIMIT_MS);
 
 const madeUp = (found: Partial<RunSummary>): RunSummary => ({ ...runOn([]), ...found });
