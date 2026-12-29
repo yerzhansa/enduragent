@@ -42,6 +42,14 @@ describe("sessions that are matched one to one", () => {
   });
 });
 
+describe("two kinds of sessions with nearly the same power", () => {
+  it("are not the same session, so each is matched with its own kind", () => {
+    const first = [intervals(3, 12, 95), intervals(3, 12, 94, THURSDAY)];
+    const last = [intervals(3, 14, 92), intervals(3, 12, 94, THURSDAY)];
+    expect(progressOf(first, last)).toBe("fail 2");
+  });
+});
+
 describe("sessions of other sizes", () => {
   const small = intervals(2, 12, 91);
   const big = intervals(3, 15, 91, THURSDAY);

@@ -70,6 +70,10 @@ describe("a first week next to recent minutes without a recent load", () => {
     expect(resultFor({ recentWeeklyMinutes: 290 }, allHard)).toBe(RECENT_LOAD);
   });
 
+  it("asks for the load when the card says 0, although the athlete rode", () => {
+    expect(resultFor({ recentWeeklyMinutes: 360, recentWeeklyLoad: 0 })).toBe(RECENT_LOAD);
+  });
+
   it("fails on the minutes alone, whatever the load was", () => {
     expect(resultFor({ recentWeeklyMinutes: 200 })).toBe("fail 1");
     expect(resultFor({ recentWeeklyMinutes: 600 })).toBe("fail 1");
@@ -148,6 +152,14 @@ describe("the load of a first week that days off cut", () => {
     expect(problemsWith([easyOn(TUESDAY), easyOn(THURSDAY), longRide], rules)).toEqual([
       LOAD_TOO_SMALL,
     ]);
+  });
+
+  it("is shown next to the limit for the load that still fits", () => {
+    const rides = [easyOn(TUESDAY), easyOn(THURSDAY), longRide];
+    const lowest = 85 * (1 - loadOf([shorterRide]) / loadOf(usual));
+    expect(runCheck("first-week-fits", beforeWeekTwo(rides, [SATURDAY_OFF]))).toMatchObject({
+      violations: [{ expected: { atLeast: Number(lowest.toFixed(1)), atMost: 110 } }],
+    });
   });
 
   it("is too low when a free day had room for the lost hard ride", () => {

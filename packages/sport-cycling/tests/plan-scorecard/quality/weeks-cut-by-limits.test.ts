@@ -312,6 +312,16 @@ describe("what still fits when a day is lost", () => {
     expect(percentThatFits(withoutTuesday, { ...threeDays, rides })).toBe(100);
   });
 
+  it("is everything but that ride, also when another ride is longer than its own day", () => {
+    const [longSaturday, shortSunday] = [
+      [SATURDAY, 150],
+      [SUNDAY, 60],
+    ] as const;
+    const rides = [ride(SATURDAY, 50), ride(SUNDAY, 150)];
+    const usual = { ...onDays([longSaturday, shortSunday]), rides };
+    expect(percentThatFits(onDays([shortSunday]), usual)).toBe(75);
+  });
+
   it("counts two rides on one day together", () => {
     const twice = { ...onDays([[SUNDAY, 150]]), rides: [ride(SUNDAY, 60), ride(SUNDAY, 60)] };
     expect(percentThatFits(onDays([[SUNDAY, 60]]), twice)).toBe(100);
@@ -327,6 +337,15 @@ describe("what still fits when a day is lost", () => {
       [SUNDAY, 60],
     ]);
     expect(percentThatFits(shortSunday, three)).toBe(80);
+  });
+
+  it("is less when two rides on one day no longer fit into it together", () => {
+    const rides = [ride(TUESDAY, 100), ride(SUNDAY, 50), ride(SUNDAY, 50)];
+    const withoutSaturday = onDays([
+      [TUESDAY, 150],
+      [SUNDAY, 60],
+    ]);
+    expect(percentThatFits(withoutSaturday, { ...threeDays, rides })).toBe(80);
   });
 });
 
