@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { intervals, long, resultOf, riders } from "./run-check.js";
+import { eventRide, SUNDAY } from "../plans/written-plan.js";
+import { easy, groupRide, groupRideRule, intervals, long, resultOf, riders } from "./run-check.js";
 
 const longRides = (minutes: readonly number[], longestRideMinutes: number) =>
   riders(
@@ -24,5 +25,29 @@ describe("a long ride that reaches the most the athlete can ride", () => {
   it("has to grow as far as the rule asks when the room is larger", () => {
     expect(resultOf("long-ride-grows", longRides([150, 165, 180], 240))).toBe("pass");
     expect(resultOf("long-ride-grows", longRides([150, 160, 170], 240))).toBe("fail 3");
+  });
+});
+
+describe("the longest ride before a century, next to a weekly group ride", () => {
+  const CLUB = groupRide(SUNDAY, 120);
+  const weeksWith = (peak: number, minutesInTheWindow: number) => {
+    const longRides = [180, 195, peak, 120, 150, 165, minutesInTheWindow, 90];
+    const training = longRides.map((minutes) => [easy(minutes), CLUB]);
+    return riders([...training, [easy(60), eventRide(SUNDAY, "Synthetic Century", 330)]], {
+      goal: { kind: "event", date: "1999-03-07" },
+      eventType: "century",
+      weeklyMinutesLimit: 420,
+      rules: [groupRideRule(SUNDAY, 120)],
+    });
+  };
+
+  it("may not be 43 days early, because only one group ride falls in each week", () => {
+    expect(resultOf("long-ride-peak", weeksWith(210, 175))).toBe("fail 3");
+    expect(resultOf("long-ride-peak", weeksWith(210, 210))).toBe("pass");
+  });
+
+  it("may be early when the ride in the window fills the week next to the group ride", () => {
+    expect(resultOf("long-ride-peak", weeksWith(310, 290))).toBe("pass");
+    expect(resultOf("long-ride-peak", weeksWith(310, 280))).toBe("fail 3");
   });
 });

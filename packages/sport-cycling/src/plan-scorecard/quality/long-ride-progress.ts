@@ -1,4 +1,4 @@
-import { dateAfter, daysFrom, DAYS_IN_A_WEEK, holdsDate } from "../civil-date.js";
+import { dateAfter, datesOf, daysFrom, DAYS_IN_A_WEEK, holdsDate } from "../civil-date.js";
 import { judged, notApplicable, notMeasurable, sessionPlace } from "../outcome.js";
 import type { AthleteCard } from "../athlete.js";
 import type { CheckResult, PlanCheck, Violation } from "../result.js";
@@ -90,7 +90,16 @@ export const longRidePeak: PlanCheck = {
       start: dateAfter(eventDate, -longRidePeakUpTo.value),
       end: dateAfter(eventDate, -longRidePeakFrom.value),
     };
-    const room = roomForALongRide(lastDays, athlete, thresholds);
+    const startsOfSevenDays = datesOf({
+      start: lastDays.start,
+      end: dateAfter(lastDays.end, 1 - DAYS_IN_A_WEEK),
+    });
+    const room = Math.max(
+      ...startsOfSevenDays.map((start) => {
+        const sevenDays = { start, end: dateAfter(start, DAYS_IN_A_WEEK - 1) };
+        return roomForALongRide(sevenDays, athlete, thresholds);
+      }),
+    );
     const longestThere = Math.max(
       0,
       ...weeks
