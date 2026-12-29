@@ -8,7 +8,7 @@ export const smallStepSmallChange: PairRule = {
   kind: "stability",
   blocks: false,
   because:
-    "Measured: real switch points exist, and how large a jump may be is a judgement. Each jump of today's planner needs a name in the list of switch points. The structure is shown and not judged: a week kind flips at a line, so the smallest change can flip it.",
+    "Measured: real switch points exist, and how large a jump may be is a judgement. Each jump of today's planner needs a name in the list of switch points. The structure is shown and not judged: a week kind flips at a line, so the smallest change can flip it. Rides that move to other days are not judged either.",
   statement: "The smallest step in one answer changes the training only a little.",
   run: comparing(["before", "after"], ({ before, after }, pair, thresholds) => {
     const { value, unit, source } = thresholds.relations.largestSmallStep;
