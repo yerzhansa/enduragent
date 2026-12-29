@@ -1611,10 +1611,8 @@
   },
   "desktop": {
     "credentials": {
-      "macRecovery": "unlock your login keychain",
       "macUnavailable": "{{operatingSystem}} encryption is unavailable. Make sure Keychain is available, then try again.",
       "windowsIdentityFailed": "{{operatingSystem}} desktop identity binding failed",
-      "windowsRecovery": "make sure {{operatingSystem}} credential encryption (DPAPI) is available",
       "windowsUnavailable": "{{operatingSystem}} credential encryption (DPAPI) is unavailable. Quit and reopen {{product}}, then try again.",
       "windowsUserDataFailed": "{{operatingSystem}} user data binding failed"
     },
@@ -1655,7 +1653,6 @@
       "restartPc": "restart your PC"
     },
     "tray": {
-      "checkingConnection": "Checking connection",
       "closeHint": "Close the window without quitting. Right-click the menu-bar icon for more options.",
       "coach": "Cycling coach",
       "menuBarStatus": "{{product}} menu bar status",
@@ -1668,28 +1665,7 @@
       "settings": "Settings…",
       "startAtLogin": "Start in background at login",
       "tag": {
-        "active": "active",
-        "attention": "attention",
-        "checking": "checking",
-        "conflict": "conflict",
-        "off": "off",
-        "online": "online",
-        "paused": "paused",
-        "retrying": "retrying",
-        "starting": "starting",
-        "warning": "warning"
-      },
-      "telegram": {
-        "conflict": "Another poller owns the bot",
-        "connected": "Connected to Telegram",
-        "connecting": "Connecting to Telegram",
-        "missedMessages": "Check for missed messages",
-        "needsAttention": "Telegram needs attention",
-        "off": "Telegram is off",
-        "reconnecting": "Telegram is reconnecting",
-        "suspended": "Telegram is paused while this Mac sleeps",
-        "tokenRejected": "Telegram token rejected",
-        "transferRequired": "Bot transfer required"
+        "active": "active"
       }
     }
   },
@@ -2625,7 +2601,7 @@
       "repairRequired": "Saved credential status needs to be reloaded before setup can continue.",
       "reset": {
         "confirm": "Remove all credentials",
-        "detail": "This removes every saved AI credential, {{chatgpt}} profile, {{intervals}} key, and {{telegram}} token from {{computer}}. Accounts and imported data stay.",
+        "detail": "This removes every saved AI credential, {{chatgpt}} profile, and {{intervals}} key from {{computer}}. Accounts and imported data stay.",
         "title": "Remove all credentials?"
       },
       "retry": "Retry",
@@ -2654,7 +2630,6 @@
     },
     "preferences": "Preferences",
     "privacy": {
-      "bot": "The switch also covers the Telegram bot this app runs.",
       "more": "What we send",
       "never": {
         "content": "Usage data never includes what you or the coach write, your Plan, your rides, power, heart rate or other training data.",
@@ -2735,186 +2710,6 @@
       "today": "Today",
       "todayDate": "Today · {{date}}",
       "unavailable": "Spend data unavailable."
-    },
-    "telegram": {
-      "attention": {
-        "conflict": "Another app is already using this bot. Stop it there, then choose Check again.",
-        "credentialUnavailable": "The saved bot token can’t be read. Quit and reopen {{product}} and choose Check again, or delete and reconnect the bot.",
-        "daemonUnavailable": "The local coaching service is unavailable. Keep {{product}} open, then choose Check again.",
-        "drainRequired": "A {{telegram}} reply is still finishing. Wait a moment, then try again.",
-        "encryption": "Secure token storage is unavailable. Quit and reopen {{product}}, {{recoveryAction}}, then choose Check again.",
-        "homeMismatch": "Desktop is connected to a different athlete home. Restart {{product}}, then check again.",
-        "identityUnknown": "The saved {{telegram}} connection could not be verified. Choose Check again before trying another action.",
-        "invalidToken": "{{telegram}} rejected the saved token. Delete this connection, then connect a new bot with a copied token from {{botFather}}.",
-        "offline": "{{telegram}} is temporarily offline. {{product}} will retry while {{computer}} is awake and online.",
-        "startFailed": "{{telegram}} could not start. Keep {{product}} open, check the internet connection, then choose Check again.",
-        "storageFailed": "The encrypted bot credential could not be saved. Check local disk access and try again.",
-        "storageUncertain": "{{telegram}} settings may not have been saved completely. Keep {{telegram}} unchanged and choose Check again before trying another action.",
-        "transferRequired": "This bot belongs to another {{product}} installation or hosted deployment. Delete the connection there, then reconnect it here with a copied token.",
-        "unsafeBackend": "{{product}} won’t read the bot token without secure storage. Quit and reopen {{product}}, then choose Check again."
-      },
-      "availability": "{{telegram}} works only while {{product}} and its local coaching service are running, and {{computer}} is awake and online.",
-      "channel": {
-        "conflict": "Polling conflict",
-        "connecting": "Connecting",
-        "failed": "Needs attention",
-        "off": "Off",
-        "online": "Online",
-        "reconnecting": "Reconnecting",
-        "suspended": "Paused while asleep",
-        "tokenRejected": "Token rejected",
-        "transferRequired": "Transfer required",
-        "waitingForCredential": "Needs bot token"
-      },
-      "check": "Check again",
-      "delete": {
-        "action": "Delete",
-        "confirm": "Delete connection",
-        "detail": "This turns the bot off, deletes its encrypted token and allowed-user access from {{computer}}. The {{telegram}} bot and its chat remain in {{telegram}}.",
-        "title": "Delete @{{botUsername}} from {{computer}}?"
-      },
-      "detail": "A dedicated bot is best; it shares your athlete memory, training data, and Plans. Chat history from a previous bot does not move.",
-      "disable": "Turn off",
-      "enable": "Turn on",
-      "feedback": {
-        "failure": {
-          "change": "{{telegram}} settings could not be changed. Try again.",
-          "changeStorageUnverified": "The change was not applied because storage could not be verified. Restart {{product}} and check this setting before trying again.",
-          "changeUncertain": "The {{telegram}} change may have started, but {{product}} could not confirm whether it finished. Restart {{product}} and check this setting before trying again.",
-          "clipboardClearFailed": "The clipboard could not be cleared, so the copied token was not used. The current {{telegram}} bot is unchanged.",
-          "clipboardUnavailable": "The clipboard could not be read. No {{telegram}} token was used.",
-          "connectUncertain": "{{product}} could not confirm the {{telegram}} connection. Restart {{product}} and check {{telegram}} before trying again.",
-          "invalidToken": "{{telegram}} rejected the copied token. The current {{telegram}} bot is unchanged.",
-          "invalidTokenFormat": "The clipboard does not contain a valid {{telegram}} bot token. The current {{telegram}} bot is unchanged.",
-          "pairing": "Pairing could not start. Check the bot connection and try again.",
-          "pairingUncertain": "The primary {{telegram}} user may have been saved, but {{product}} could not verify storage. Restart {{product}} and check {{telegram}} before pairing again.",
-          "pasteToken": "The bot token could not be verified or saved. Copy a fresh token from {{botFather}} and try again.",
-          "removeStorageUnverified": "{{product}} could not confirm the {{telegram}} connection was deleted. Restart {{product}} and check {{telegram}} before trying again.",
-          "removeUncertain": "{{telegram}} connection deletion may not have completed. Restart {{product}} and check whether the bot is still connected before trying again.",
-          "senders": "The allowed-user list could not be changed. Check the user ID and try again.",
-          "storageFailed": "The copied token could not be stored. The current {{telegram}} bot is unchanged.",
-          "tokenNotApplied": "The copied token was not applied. The current {{telegram}} bot is unchanged.",
-          "tokenStorageUnverified": "The copied token was not saved; your {{telegram}} bot is unchanged. Restart {{product}} and check {{telegram}} before trying again.",
-          "unsafeAccess": "{{product}} won’t read the bot token without secure storage. Quit and reopen {{product}}, then choose Check again.",
-          "unsafeToken": "{{product}} won’t save the bot token without secure storage. Quit and reopen {{product}}, copy the token again, then retry.",
-          "unsafeTokenUnchanged": "Without secure storage the token wasn’t saved; your {{telegram}} bot is unchanged. Quit and reopen {{product}}, then copy it again.",
-          "validationUnavailable": "{{telegram}} could not verify the copied token right now. The current {{telegram}} bot is unchanged.",
-          "webhook": "The webhook could not be removed. Check the internet connection and try again.",
-          "webhookRemovalRequired": "The copied bot still uses a webhook. Remove the webhook, then delete the current connection and connect this bot."
-        },
-        "health": {
-          "conflict": "Another service is polling this bot. Stop that deployment, then check again.",
-          "connecting": "{{telegram}} is connecting.",
-          "failed": "{{telegram}} needs attention. Keep the app open, check the connection, and try again.",
-          "gap": "{{telegram}} reconnected after a long gap. Some messages may not have arrived.",
-          "invalidToken": "{{telegram}} rejected this token. Delete the connection, then connect a new bot with a fresh token from {{botFather}}.",
-          "off": "{{telegram}} is off.",
-          "online": "{{telegram}} is online.",
-          "transferRequired": "This bot is still owned by another Desktop installation. Delete the connection there before connecting it here.",
-          "waitingForToken": "Copy a bot token from {{botFather}}, then paste it from the clipboard."
-        },
-        "pairing": {
-          "cancelled": "{{telegram}} pairing was cancelled.",
-          "connected": "{{telegram}} connected to @{{username}}. Pairing needs to be set up.",
-          "expired": "The pairing code expired before it was used. Create a new code when you are ready.",
-          "paired": "{{telegram}} is paired with its primary user.",
-          "ready": "Pairing code ready. Send it to the bot in {{telegram}}.",
-          "refused": "Pairing was refused because this bot already has a primary user.",
-          "replaced": "A new {{telegram}} pairing code is ready. Send it to the bot in {{telegram}}.",
-          "storageFailed": "The primary {{telegram}} user could not be saved. Check local disk access and try pairing again.",
-          "unavailable": "Pairing is unavailable until the {{telegram}} bot can connect."
-        },
-        "platform": {
-          "encryptionAccess": "Secure token storage is unavailable. Quit and reopen {{product}}, {{recoveryAction}}, then choose Check again.",
-          "encryptionSave": "Secure token storage is unavailable. Quit and reopen {{product}}, {{recoveryAction}}, copy the bot token again, then retry.",
-          "encryptionUnchanged": "Secure storage is unavailable, so your {{telegram}} bot is unchanged. Quit and reopen {{product}}, {{recoveryAction}}, then copy the token again.",
-          "offline": "{{telegram}} is offline. {{product}} will keep trying while {{computer}} is awake and online.",
-          "removed": "{{telegram}} connection deleted from {{computer}}.",
-          "suspended": "{{telegram}} polling is paused while {{computer}} sleeps.",
-          "webhookConnect": "The copied bot still uses a webhook. Remove the webhook before pairing it with {{computer}}.",
-          "webhookVerified": "Bot verified. Remove its webhook before pairing it with {{computer}}."
-        },
-        "sender": {
-          "added": "{{telegram}} user added.",
-          "daemonUncertain": "The allowed-user list may have changed, but {{product}} could not confirm it. Restart {{product}} and check the list.",
-          "removed": "{{telegram}} user removed.",
-          "storageUncertain": "The allowed-user list may have changed, but {{product}} could not verify storage. Restart {{product}} and check the list before trying again."
-        },
-        "unavailable": "{{telegram}} settings aren’t available. Keep the app open and try again.",
-        "working": {
-          "acknowledgeGap": "Clearing the {{telegram}} delivery warning…",
-          "addSender": "Adding a {{telegram}} user…",
-          "beginPairing": "Creating a private pairing code…",
-          "cancelPairing": "Cancelling pairing…",
-          "disable": "Turning {{telegram}} off…",
-          "enable": "Turning {{telegram}} on…",
-          "pasteToken": "Reading and verifying the {{telegram}} token…",
-          "reconcile": "Checking the {{telegram}} connection…",
-          "remove": "Deleting the {{telegram}} connection…",
-          "removeSender": "Removing the {{telegram}} user…",
-          "removeWebhook": "Removing the bot’s webhook…"
-        }
-      },
-      "gap": {
-        "acknowledge": "Acknowledge",
-        "detail": "The bot resumed after a long gap, so messages sent during that time may not have reached {{product}}. Check the {{telegram}} chat before clearing this warning.",
-        "title": "Check {{telegram}} for missed messages"
-      },
-      "paired": "Paired with a primary {{telegram}} user",
-      "pairing": {
-        "cancel": "Cancel pairing",
-        "code": "{{telegram}} pairing code",
-        "detail": "A one-minute code ensures only the person with access to {{computer}} can claim the bot.",
-        "expired": "The pairing code expired before it was used. Create a new code when you are ready.",
-        "expires": "Expires {{time}}",
-        "instruction": "Send this code as a private message to @{{username}}. The first account to send it becomes the primary user, and the bot stays online.",
-        "primary": "Pair the primary user",
-        "refused": "Pairing was refused because this bot already has a primary user.",
-        "restart": "Create new code and turn on",
-        "start": "Start pairing and turn on",
-        "storageFailed": "The primary {{telegram}} user could not be saved. Check local disk access and try pairing again.",
-        "storageUncertain": "The primary {{telegram}} user may have been saved, but {{product}} could not verify storage. Restart {{product}} and check {{telegram}} before pairing again.",
-        "title": "Pair your {{telegram}} account",
-        "unavailable": "Pairing is unavailable until the {{telegram}} bot can connect."
-      },
-      "reloadDetail": "Reload the saved connection status before trying another action.",
-      "retry": "Retry",
-      "sender": {
-        "add": "Add user",
-        "additional": "Additional allowed user",
-        "addTitle": "Add a {{telegram}} user ID",
-        "advanced": "Advanced · allowed users",
-        "help": "Add only people you trust to use your coach and shared athlete data.",
-        "list": "Allowed {{telegram}} users",
-        "loadFailed": "Allowed users could not be loaded. {{product}} will try again automatically.",
-        "loading": "Loading allowed users…",
-        "primary": "Primary user · required",
-        "remove": "Remove",
-        "removeAria": "Remove {{telegram}} user {{senderId}}",
-        "removeConfirm": "Remove user",
-        "removeDetail": "This user loses access to your coach and athlete data until you add sender ID {{senderId}} again.",
-        "removeTitle": "Remove {{telegram}} user {{senderId}}?",
-        "validation": "Enter a numeric {{telegram}} user ID with at least two digits."
-      },
-      "setup": {
-        "afterBotfather": "for a bot, copy its token, then return here. {{product}} reads the token directly from the clipboard; there is no token field.",
-        "ask": "Ask",
-        "cancel": "Cancel",
-        "cancelAria": "Cancel {{telegram}} bot setup",
-        "connect": "Connect",
-        "detail": "Connect a {{telegram}} bot with a copied token.",
-        "paste": "Paste token from clipboard",
-        "title": "Create a bot with {{botFather}}"
-      },
-      "suspended": "{{telegram}} polling resumes when {{computer}} wakes.",
-      "title": "Channels",
-      "unavailable": "{{telegram}} status unavailable",
-      "verified": "Bot verified; starting pairing turns {{telegram}} on",
-      "webhook": {
-        "detail": "{{telegram}} cannot deliver to a webhook and {{computer}} at the same time. This explicit action keeps pending updates and lets Desktop begin polling.",
-        "remove": "Remove webhook",
-        "title": "Remove the existing webhook"
-      }
     },
     "title": "Settings",
     "units": {
@@ -3063,7 +2858,6 @@
       "retryActivation": "Retry activation",
       "signIn": "Sign in with {{chatgpt}}"
     },
-    "chatSubtitle": "Connect what your coach needs. {{telegram}} is optional and never blocks Chat.",
     "checking": {
       "heading": "Checking your setup",
       "rowSubtitle": "Checking what is already connected…",
@@ -3207,31 +3001,6 @@
     "settingsHeading": "Setup",
     "startCoaching": "Start coaching",
     "statusUnavailable": "Setup status couldn’t be loaded. Check that {{product}} is running, then try again.",
-    "telegram": {
-      "announcement": "{{telegram}} bot setup opened below this row.",
-      "ask": "Ask",
-      "availability": "{{telegram}} works while {{product}} is running and {{computer}} is awake and online.",
-      "cancelLabel": "Cancel {{telegram}} bot setup",
-      "checkAgain": "Check again",
-      "connecting": "Connecting…",
-      "create": "Create",
-      "createAfterBotFather": "for a bot, copy its token, then return here. {{product}} reads and verifies the token directly from the clipboard; the token is never shown.",
-      "createCopy": "Ask {{botFather}} for a bot, copy its token, then return here. {{product}} reads and verifies the token directly from the clipboard; the token is never shown.",
-      "createLabel": "Create {{telegram}} bot",
-      "createTitle": "Create a bot with {{botFather}}",
-      "delete": "Delete",
-      "deleteConnection": "Delete connection",
-      "deleteCopy": "This turns {{telegram}} off and deletes the encrypted token and allowed-user access from {{computer}}. The {{telegram}} bot and chat remain in {{telegram}}.",
-      "deleteLabel": "Delete the {{telegram}} connection",
-      "deleteTitle": "Delete the {{telegram}} connection?",
-      "deleting": "Deleting…",
-      "notDeleted": "The {{telegram}} connection was not deleted from {{computer}}.",
-      "optional": "Optional",
-      "unappliedToken": "The copied token was not applied. The current {{telegram}} bot is unchanged.",
-      "useToken": "Use copied token",
-      "verified": "Bot verified · @{{username}}",
-      "verifiedPrefix": "Bot verified"
-    },
     "training": {
       "cancelLabel": "Cancel {{intervals}} setup",
       "cancelSignIn": "Cancel sign-in",
@@ -3293,10 +3062,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "{{operatingSystem}} encryption is unavailable. Make sure {{keychain}} is available, then try again.",
         "windows": "{{operatingSystem}} credential encryption ({{encryption}}) is unavailable. Quit and reopen {{product}}, then try again."
-      },
-      "credentialRecoveryAction": {
-        "mac": "unlock your login keychain",
-        "windows": "make sure {{operatingSystem}} credential encryption ({{encryption}}) is available"
       }
     }
   },

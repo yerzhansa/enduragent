@@ -6,7 +6,6 @@ import {
   USAGE_EVENT_MAX_BODY_BYTES,
   USAGE_EVENT_OS_VERSION_PATTERN,
   USAGE_EVENT_SESSION_ID_PATTERN,
-  USAGE_EVENT_SURFACES_WITH_OS,
   type UsageEventArch,
   UsageEventArchSchema,
   type UsageEventOs,
@@ -39,10 +38,6 @@ export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   keep_it_easy_decided: ["desktop"],
   calendar_custom_opened: ["desktop"],
   calendar_custom_removed: ["desktop"],
-  telegram_bot_connected: ["desktop"],
-  telegram_paired: ["desktop", "telegram-desktop", "telegram-self-hosted"],
-  telegram_disconnected: ["desktop"],
-  telegram_command_used: ["telegram-desktop", "telegram-self-hosted"],
   free_credits_low: ["desktop"],
   free_credits_exhausted: ["desktop"],
   free_grants_paused_shown: ["desktop"],
@@ -97,9 +92,6 @@ export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   usage_sharing_turned_on: ["desktop"],
   credential_removed: ["desktop"],
   history_deleted: ["desktop"],
-  telegram_switched: ["desktop"],
-  telegram_pairing_started: ["desktop"],
-  telegram_user_changed: ["desktop"],
   free_coach_signed_out: ["desktop"],
   account_delete_started: ["desktop"],
   external_link_opened: ["desktop"],
@@ -128,9 +120,6 @@ export const USAGE_EVENT_RENDERER_EVENTS = Object.freeze([
   "activity_review_opened",
   "free_model_offered",
   "free_model_used",
-  "telegram_bot_connected",
-  "telegram_paired",
-  "telegram_disconnected",
   "buy_credits_clicked",
   "setup_shown",
   "sign_in_started",
@@ -172,9 +161,6 @@ export const USAGE_EVENT_RENDERER_EVENTS = Object.freeze([
   "usage_sharing_turned_on",
   "credential_removed",
   "history_deleted",
-  "telegram_switched",
-  "telegram_pairing_started",
-  "telegram_user_changed",
   "free_coach_signed_out",
   "account_delete_started",
   "external_link_opened",
@@ -286,9 +272,6 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "page_opened",
       "provider_connected",
       "intervals_connected",
-      "telegram_bot_connected",
-      "telegram_paired",
-      "telegram_disconnected",
       "buy_credits_clicked",
       "free_grants_paused_shown",
       "enduragent_account_erased",
@@ -300,9 +283,6 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "usage_sharing_turned_on",
       "credential_removed",
       "history_deleted",
-      "telegram_switched",
-      "telegram_pairing_started",
-      "telegram_user_changed",
       "free_coach_signed_out",
       "account_delete_started",
       "update_check_finished",
@@ -348,7 +328,7 @@ export interface UsageEventBody {
   readonly install_id: string;
   readonly surface: UsageEventSurface;
   readonly app_version: string;
-  readonly os?: UsageEventOs;
+  readonly os: UsageEventOs;
   readonly os_version?: string;
   readonly arch?: UsageEventArch;
   readonly session_id?: string;
@@ -418,13 +398,8 @@ export function parseUsageEventBody(value: unknown): UsageEventBody | undefined 
   ) {
     return undefined;
   }
-  const hasOs = Object.hasOwn(value, "os");
   const parsedOs = UsageEventOsSchema.safeParse(value.os);
-  const osRequired = USAGE_EVENT_SURFACES_WITH_OS.has(parsedSurface.data);
-  if (osRequired ? !hasOs || !parsedOs.success : hasOs) return undefined;
-  if (!osRequired && (Object.hasOwn(value, "os_version") || Object.hasOwn(value, "arch"))) {
-    return undefined;
-  }
+  if (!parsedOs.success) return undefined;
   const optionalFields = parseOptionalBaseFields(value);
   if (optionalFields === undefined) return undefined;
   const rawProperties = value.properties === undefined ? {} : value.properties;
@@ -436,7 +411,7 @@ export function parseUsageEventBody(value: unknown): UsageEventBody | undefined 
     install_id,
     surface: parsedSurface.data,
     app_version,
-    ...(osRequired && parsedOs.success ? { os: parsedOs.data } : {}),
+    os: parsedOs.data,
     ...optionalFields,
     properties: properties.data as Readonly<Record<string, string | number>>,
   };
@@ -451,13 +426,9 @@ export function buildUsageEventBody(
     install_id: identity.installId,
     surface: identity.surface,
     app_version: identity.appVersion,
-    ...(USAGE_EVENT_SURFACES_WITH_OS.has(identity.surface)
-      ? {
-          os: identity.os,
-          ...(identity.osVersion === undefined ? {} : { os_version: identity.osVersion }),
-          ...(identity.arch === undefined ? {} : { arch: identity.arch }),
-        }
-      : {}),
+    os: identity.os,
+    ...(identity.osVersion === undefined ? {} : { os_version: identity.osVersion }),
+    ...(identity.arch === undefined ? {} : { arch: identity.arch }),
     ...(identity.sessionId === undefined ? {} : { session_id: identity.sessionId }),
     properties: event.properties ?? {},
   });

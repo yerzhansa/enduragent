@@ -9,7 +9,6 @@ import {
   createAcceptedServerHandshakeFrame,
   createVersionMismatchServerHandshakeFrame,
   type DaemonOwner,
-  type TelegramControlSnapshot,
 } from "@enduragent/coach-contract";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
 import { acquireWriteLock } from "@enduragent/kernel-node/lock";
@@ -27,43 +26,9 @@ import {
 } from "../src/daemon/handshake.js";
 import { createCoachRpcServer } from "../src/daemon/rpc-server.js";
 import type { UpgradeFenceHandle } from "../src/daemon/upgrade-fence.js";
-import type { DesktopTelegramController } from "../src/desktop-telegram-controller.js";
 import { planCreationOperationStubs } from "./helpers/plan-creation-operation-stubs.js";
 
 const roots: string[] = [];
-const disabledTelegramSnapshot: TelegramControlSnapshot = {
-  channel: { desiredState: "disabled", state: "disabled" },
-  bot: { state: "unconfigured" },
-  pairing: { state: "unpaired" },
-};
-const disabledTelegram: DesktopTelegramController = {
-  getStatus: () => disabledTelegramSnapshot,
-  configure: async () => ({ outcome: "applied", current: disabledTelegramSnapshot }),
-  enable: async () => disabledTelegramSnapshot,
-  disable: async () => disabledTelegramSnapshot,
-  replace: async () => ({ outcome: "applied", current: disabledTelegramSnapshot }),
-  reconcile: async () => disabledTelegramSnapshot,
-  inspectTelegramCredential: async () => ({ status: "invalid-token" }),
-  deleteTelegramWebhook: async () => ({ status: "invalid-token" }),
-  forgetTelegramCredential: async () => disabledTelegramSnapshot,
-  resetTelegramAccess: async () => disabledTelegramSnapshot,
-  beginTelegramPairing: async () => disabledTelegramSnapshot,
-  cancelTelegramPairing: async () => disabledTelegramSnapshot,
-  listTelegramAllowedSenders: async () => ({ senders: [] }),
-  addTelegramAllowedSender: async () => ({
-    outcome: "applied" as const,
-    current: { senders: [] },
-  }),
-  removeTelegramAllowedSender: async () => ({
-    outcome: "applied" as const,
-    current: { senders: [] },
-  }),
-  stopPolling: async () => disabledTelegramSnapshot,
-  resumePolling: async () => disabledTelegramSnapshot,
-  drainPending: async () => disabledTelegramSnapshot,
-  close: async () => disabledTelegramSnapshot,
-};
-
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
@@ -266,7 +231,6 @@ describe.skipIf(!hasLoopback)("production peer observations", () => {
       token,
       owner: "service-managed",
       athleteHome: selectedHome.root,
-      telegram: disabledTelegram,
       selfTestOperations: {
         selfTest: async () => ({
           schemaVersion: 1,

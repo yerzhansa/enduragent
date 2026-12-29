@@ -53,7 +53,6 @@ describe("a request whose operation fails", () => {
       operations: failing,
       spend: failing,
       selfTestOperations: failing,
-      telegram: failing,
       owner: "app-supervised",
       token: TOKEN,
       athleteHome: "/synthetic/home",

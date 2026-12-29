@@ -12,7 +12,6 @@ export * from "./timeline-search-text.js";
 export * from "./spend.js";
 export * from "./self-test.js";
 export * from "./handshake.js";
-export * from "./telegram-control.js";
 export * from "./activity-analysis.js";
 export * from "./training-export.js";
 export * from "./platform-path.js";

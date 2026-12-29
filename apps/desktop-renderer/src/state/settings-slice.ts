@@ -9,7 +9,6 @@ import {
 import type { LanguagePreferenceViewState } from "../settings/language-controller";
 import type { ProviderModelSettingsState } from "../settings/provider-model-controller";
 import type { SessionSettingField, SessionSettingsState } from "../settings/session-controller";
-import type { TelegramSettingsState } from "../settings/telegram-controller";
 import { INITIAL_SPEND_METER_STATE, type SpendMeterState } from "../spend-meter/controller";
 import type { UnitsPreferenceViewState } from "../training-context/controller";
 import type { DesktopUpdatePendingAction, DesktopUpdateState } from "../update/controller";
@@ -59,21 +58,6 @@ export interface SpendSettingsPort {
   setMode(mode: SpendCapMode): void;
 }
 
-export interface TelegramSettingsPort {
-  retry(): void;
-  pasteToken(): void;
-  enable(): void;
-  disable(): void;
-  remove(): void;
-  reconcile(): void;
-  removeWebhook(): void;
-  beginPairing(): void;
-  cancelPairing(): void;
-  acknowledgeGapWarning(): void;
-  addSender(senderId: number): void;
-  removeSender(senderId: number): void;
-}
-
 export interface UpdateSettingsPort {
   activate(): void;
 }
@@ -92,7 +76,6 @@ interface SettingsPorts {
   readonly credentials: CredentialSettingsPort;
   readonly athlete: AthleteSettingsPort;
   readonly conversation: ConversationSettingsPort;
-  readonly telegram: TelegramSettingsPort;
   readonly spend: SpendSettingsPort;
   readonly update: UpdateSettingsPort;
   readonly units: UnitsSettingsPort;
@@ -115,7 +98,6 @@ interface SettingsSurfaceState {
   readonly credentials: CredentialSettingsState;
   readonly athlete: AthleteSettingsState;
   readonly conversation: SessionSettingsState;
-  readonly telegram: TelegramSettingsState;
   readonly spend: SpendSurfaceState;
   readonly update: UpdateSurfaceState;
   readonly units: UnitsPreferenceViewState;
@@ -140,7 +122,6 @@ export const EMPTY_SETTINGS_SURFACE: SettingsSurfaceState = Object.freeze({
   credentials: CLOSED_PANE,
   athlete: CLOSED_PANE,
   conversation: CLOSED_PANE,
-  telegram: CLOSED_PANE,
   spend: EMPTY_SPEND_SURFACE,
   update: EMPTY_UPDATE_SURFACE,
   language: Object.freeze({ status: "loading" as const, value: null }),
@@ -161,14 +142,8 @@ export interface SettingsSlice {
   leaveSettings: () => void;
 }
 
-export function settingsMutationActive(state: SettingsSurfaceState): boolean {
+export function settingsMutationActive(state: Pick<SettingsSurfaceState, "savingOwners">): boolean {
   return state.savingOwners.length > 0;
-}
-
-export function nonTelegramSettingsMutationActive(
-  state: Pick<SettingsSurfaceState, "savingOwners">,
-): boolean {
-  return state.savingOwners.some((owner) => owner !== "telegram");
 }
 
 export const createSettingsSlice: StateCreator<EnduragentState, [], [], SettingsSlice> = (

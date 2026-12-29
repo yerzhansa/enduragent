@@ -139,7 +139,6 @@ test.describe("Richer usage events", () => {
         state as CapturedUsageEvent,
         "intervals",
         "has_plan",
-        "telegram",
         "language",
         "units",
         "appearance",
@@ -148,12 +147,12 @@ test.describe("Richer usage events", () => {
     ).toEqual({
       intervals: "not-connected",
       has_plan: "no",
-      telegram: "off",
       language: "en",
       units: "metric",
       appearance: expect.stringMatching(/^(?:system|light|dark)$/u),
       updates: expect.stringMatching(/^(?:on|off)$/u),
     });
+    expect(state?.properties).not.toHaveProperty("telegram");
 
     const before = usageEvents.length;
     const page = await openOnCoach.relaunch();

@@ -118,12 +118,12 @@ function ctx(text = "how was my ride?") {
 }
 
 describe("Telegram usage events", () => {
-  it("counts a new conversation and a sent message without their text", async () => {
+  it("counts a sent message without its text", async () => {
     const { recorded, drainPending, handler } = await buildBot(true);
     const context = ctx();
     await handler("on", "message:text")(context);
     await drainPending();
-    expect(recorded).toEqual([{ name: "conversation_started" }, { name: "message_sent" }]);
+    expect(recorded).toEqual([{ name: "message_sent" }]);
     expect(JSON.stringify(recorded)).not.toContain("ride");
   });
 
@@ -143,18 +143,5 @@ describe("Telegram usage events", () => {
     const replies = context.reply.mock.calls.map((call) => String(call[0]));
     expect(replies.some((reply) => reply.startsWith("Welcome to Cycling Coach!"))).toBe(true);
     expect(replies.some((reply) => reply.includes(WELCOME_USAGE))).toBe(false);
-  });
-
-  it("counts /start as a new conversation only when the reset succeeds", async () => {
-    const ok = await buildBot(true);
-    await ok.handler("command", "start")(ctx());
-    await ok.drainPending();
-    expect(ok.recorded).toEqual([{ name: "conversation_started" }]);
-
-    const failing = await buildBot(true);
-    failing.engine.resetSession.mockRejectedValueOnce(new Error("boom"));
-    await failing.handler("command", "start")(ctx());
-    await failing.drainPending();
-    expect(failing.recorded).toEqual([]);
   });
 });

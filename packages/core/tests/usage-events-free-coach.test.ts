@@ -7,7 +7,6 @@ import {
   USAGE_EVENT_PAGES,
   USAGE_EVENT_SURFACE_ONLY,
   USAGE_EVENT_SURFACES,
-  USAGE_EVENT_SURFACES_WITH_OS,
   UsageEventPropertySchemas,
   type UsageEventName,
   type UsageEventSurface,
@@ -48,7 +47,7 @@ function body(
     install_id: INSTALL_ID,
     surface,
     app_version: "0.6.0",
-    ...(USAGE_EVENT_SURFACES_WITH_OS.has(surface) ? { os: "macos" } : {}),
+    os: "macos",
     properties,
   };
 }

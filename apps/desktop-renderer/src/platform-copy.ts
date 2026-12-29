@@ -10,7 +10,6 @@ export interface DesktopPlatformProjection {
     readonly computer: "this Mac" | "this PC";
     readonly operatingSystem: "macOS" | "Windows";
     readonly credentialEncryptionUnavailable: string;
-    readonly credentialRecoveryAction: string;
     readonly restartComputer: "restart your Mac" | "restart your PC";
     readonly rideImportDescription: string;
   };
@@ -25,7 +24,6 @@ const DARWIN_FALLBACK: DesktopPlatformProjection = Object.freeze({
     operatingSystem: "macOS",
     credentialEncryptionUnavailable:
       "macOS encryption is unavailable. Make sure Keychain is available, then try again.",
-    credentialRecoveryAction: "unlock your login keychain",
     restartComputer: "restart your Mac",
     rideImportDescription:
       "Add FIT, TCX or GPX files from this Mac. You can also drop them onto the window.",
@@ -56,15 +54,4 @@ export function platformCredentialEncryptionUnavailable(
         operatingSystem: projection.copy.operatingSystem,
         keychain: "Keychain",
       });
-}
-
-export function platformCredentialRecoveryAction(
-  projection: DesktopPlatformProjection = rendererPlatformProjection(),
-): Message {
-  return projection.platform === "win32"
-    ? msg("shell.platform.credentialRecoveryAction.windows", {
-        operatingSystem: projection.copy.operatingSystem,
-        encryption: "DPAPI",
-      })
-    : msg("shell.platform.credentialRecoveryAction.mac");
 }

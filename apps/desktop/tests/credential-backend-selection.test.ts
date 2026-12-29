@@ -45,14 +45,13 @@ import {
   type KeychainBindingTransport,
 } from "../src/main/keychain-binding.js";
 import {
-  TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
-  TELEGRAM_PROFILE_FILE_NAME,
-  createTelegramCredentialVault,
-} from "../src/main/telegram-credential-vault.js";
+  LEGACY_TELEGRAM_DIRECTORY_MODE,
+  LEGACY_TELEGRAM_PROFILE_FILE_NAME,
+} from "../src/main/legacy-telegram-files.js";
+import { writeSealedToken } from "./helpers/legacy-telegram-home.js";
 
 const fixtureRoots: string[] = [];
 const posixIt = it.skipIf(process.platform === "win32");
-const BOT = { id: 123456, username: "synthetic_bot" } as const;
 const PROBE_OK: KeychainBindingResponse = {
   ok: true,
   op: "probe",
@@ -169,34 +168,11 @@ async function seedCredential(
   });
 }
 
-async function seedProfile(
-  roots: Fixture,
-  token: string,
-  encryption: CredentialEncryptionPort,
-): Promise<void> {
-  const vault = createTelegramCredentialVault({
-    root: roots.telegramRoot,
-    athleteHome: roots.athleteHome,
-    encryption,
-  });
-  await expect(
-    vault.replaceProfile({ token, bot: BOT, authenticatedAthleteHome: roots.athleteHome }),
-  ).resolves.toMatchObject({ outcome: "applied" });
-}
-
 function credentialVault(roots: Fixture, encryption: CredentialEncryptionPort) {
   return createCredentialVault({
     root: roots.credentialRoot,
     encryption,
     applyCredential: vi.fn(async () => undefined),
-  });
-}
-
-function telegramVault(roots: Fixture, encryption: CredentialEncryptionPort) {
-  return createTelegramCredentialVault({
-    root: roots.telegramRoot,
-    athleteHome: roots.athleteHome,
-    encryption,
   });
 }
 
@@ -229,11 +205,11 @@ describe("backend selection", () => {
     await mkdir(redirectedRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
     await writeFile(hiddenEnvelope, "hidden-envelope");
     await symlink(redirectedRoot, roots.credentialRoot, "dir");
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend(selection(roots, transport));
 
@@ -249,11 +225,11 @@ describe("backend selection", () => {
   posixIt("refuses startup key retirement when a credential root is a dangling link", async () => {
     const roots = await fixture();
     await symlink(`${roots.credentialRoot}-missing`, roots.credentialRoot, "dir");
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend(selection(roots, transport));
 
@@ -269,11 +245,11 @@ describe("backend selection", () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
     await chmod(roots.credentialRoot, 0o755);
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend(selection(roots, transport));
 
@@ -297,11 +273,11 @@ describe("backend selection", () => {
         }
         return [];
       });
-      const transport = transportOf(
-        PROBE_OK,
-        readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-        { ok: true, op: "delete-key", deleted: true },
-      );
+      const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+        ok: true,
+        op: "delete-key",
+        deleted: true,
+      });
 
       const selected = await selectDesktopCredentialBackend({
         ...selection(roots, transport),
@@ -321,7 +297,7 @@ describe("backend selection", () => {
   posixIt("refuses startup key retirement when vault contents change during census", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const readEnvelopeDirectory = vi.fn(async (root: string) => {
       if (root === roots.credentialRoot) {
         await writeFile(join(root, "anthropic.bin"), Buffer.alloc(64), {
@@ -330,11 +306,11 @@ describe("backend selection", () => {
       }
       return [];
     });
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend({
       ...selection(roots, transport),
@@ -353,15 +329,15 @@ describe("backend selection", () => {
   posixIt("refuses retirement when a transient is replaced under the same name", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const transientName = ".anthropic.bin.write-1.tmp";
     const transientPath = join(roots.credentialRoot, transientName);
     await writeFile(transientPath, Buffer.alloc(64), { mode: CREDENTIAL_FILE_MODE });
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend({
       ...selection(roots, transport),
@@ -384,12 +360,12 @@ describe("backend selection", () => {
   posixIt("retires an orphan key when both bound roots are stably empty", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
-    const transport = transportOf(
-      PROBE_OK,
-      readKey(randomBytes(KEYCHAIN_KEY_BYTES)),
-      { ok: true, op: "delete-key", deleted: true },
-    );
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
+    const transport = transportOf(PROBE_OK, readKey(randomBytes(KEYCHAIN_KEY_BYTES)), {
+      ok: true,
+      op: "delete-key",
+      deleted: true,
+    });
 
     const selected = await selectDesktopCredentialBackend(selection(roots, transport));
 
@@ -462,9 +438,11 @@ describe("backend selection", () => {
     const legacy = safeStorage();
     const key = randomBytes(KEYCHAIN_KEY_BYTES);
     await seedCredential(roots.credentialRoot, "anthropic", "sk-anthropic", legacy);
-    await seedProfile(roots, "synthetic-token", legacy);
+    writeSealedToken(roots.telegramRoot, legacy);
     const credentialBefore = await readFile(join(roots.credentialRoot, "anthropic.bin"));
-    const telegramBefore = await readFile(join(roots.telegramRoot, TELEGRAM_PROFILE_FILE_NAME));
+    const telegramBefore = await readFile(
+      join(roots.telegramRoot, LEGACY_TELEGRAM_PROFILE_FILE_NAME),
+    );
     const decryptString = vi.spyOn(legacy, "decryptString");
     const transport = transportOf(PROBE_OK, readKey(key));
     const options = {
@@ -481,15 +459,12 @@ describe("backend selection", () => {
     await expect(readFile(join(roots.credentialRoot, "anthropic.bin"))).resolves.toEqual(
       credentialBefore,
     );
-    await expect(readFile(join(roots.telegramRoot, TELEGRAM_PROFILE_FILE_NAME))).resolves.toEqual(
-      telegramBefore,
-    );
+    await expect(
+      readFile(join(roots.telegramRoot, LEGACY_TELEGRAM_PROFILE_FILE_NAME)),
+    ).resolves.toEqual(telegramBefore);
     await expect(credentialVault(roots, selected.encryption).credentialStatuses()).resolves.toEqual(
       expect.arrayContaining([{ slot: "anthropic", state: "re-prompt", runtimeState: null }]),
     );
-    await expect(telegramVault(roots, selected.encryption).profileStatus()).resolves.toMatchObject({
-      state: "re-prompt",
-    });
     expect(transport.requests.map((request) => request.op)).toEqual(["probe", "read-key"]);
   });
 
@@ -602,7 +577,7 @@ describe("mandatory keychain rule", () => {
     const roots = await fixture();
     const legacy = safeStorage();
     await seedCredential(roots.credentialRoot, "anthropic", "sk-anthropic", legacy);
-    await seedProfile(roots, "synthetic-token", legacy);
+    writeSealedToken(roots.telegramRoot, legacy);
     const before = await readFile(join(roots.credentialRoot, "anthropic.bin"));
     const decryptString = vi.spyOn(legacy, "decryptString");
 
@@ -649,7 +624,10 @@ describe("mandatory keychain rule", () => {
     const roots = await fixture();
     const legacy = safeStorage();
     await seedCredential(roots.credentialRoot, "anthropic", "sk-anthropic", legacy);
-    await seedProfile(roots, "synthetic-token", legacy);
+    writeSealedToken(roots.telegramRoot, legacy);
+    const telegramBefore = await readFile(
+      join(roots.telegramRoot, LEGACY_TELEGRAM_PROFILE_FILE_NAME),
+    );
     const selected = await selectDesktopCredentialBackend({
       ...selection(roots, transportOf({ ok: false, code: "not-team-signed" })),
       safeStorage: legacy,
@@ -666,10 +644,9 @@ describe("mandatory keychain rule", () => {
       status: "refused",
       reason: "encryption-unavailable",
     });
-    await expect(telegramVault(roots, selected.encryption).profileStatus()).resolves.toEqual({
-      state: "re-prompt",
-      reason: "encryption-unavailable",
-    });
+    await expect(
+      readFile(join(roots.telegramRoot, LEGACY_TELEGRAM_PROFILE_FILE_NAME)),
+    ).resolves.toEqual(telegramBefore);
     expect(
       credentialEnvelopeKeyId(await readFile(join(roots.credentialRoot, "anthropic.bin"))),
     ).toBeUndefined();
@@ -694,7 +671,7 @@ describe("keychain failure mapping", () => {
     expect(keychainFailureRefusal("uninspectable-item", true)).toBe("encryption-unavailable");
   });
 
-  posixIt("maps a locked keychain onto encryption-unavailable in both vaults", async () => {
+  posixIt("maps a locked keychain onto encryption-unavailable in the vault", async () => {
     const roots = await fixture();
     const transport = transportOf(PROBE_OK, { ok: false, code: "keychain-locked" });
 
@@ -716,13 +693,6 @@ describe("keychain failure mapping", () => {
       status: "refused",
       reason: "encryption-unavailable",
     });
-    await expect(
-      telegramVault(roots, selected.encryption).replaceProfile({
-        token: "synthetic-token",
-        bot: BOT,
-        authenticatedAthleteHome: roots.athleteHome,
-      }),
-    ).resolves.toEqual({ outcome: "refused", reason: "encryption-unavailable" });
   });
 
   posixIt("maps an unreadable zero-blocker item onto encryption-unavailable", async () => {
@@ -762,9 +732,9 @@ describe("keychain failure mapping", () => {
     expect(selected.encryption.isEncryptionAvailable()).toBe(false);
     expect(transport.requests.map((request) => request.op)).toEqual(["probe", "read-key"]);
 
-    await expect(
-      serializeEnvelopeMutation((proof) => selected.prepareKey(proof)),
-    ).resolves.toEqual({ status: "failed", code: "duplicate-item" });
+    await expect(serializeEnvelopeMutation((proof) => selected.prepareKey(proof))).resolves.toEqual(
+      { status: "failed", code: "duplicate-item" },
+    );
     expect(transport.requests.map((request) => request.op)).toEqual([
       "probe",
       "read-key",
@@ -777,7 +747,7 @@ describe("keychain failure mapping", () => {
     const roots = await fixture();
     const retired = await keychainEncryption(randomBytes(KEYCHAIN_KEY_BYTES));
     await seedCredential(roots.credentialRoot, "anthropic", "sk-anthropic", retired);
-    await seedProfile(roots, "synthetic-token", retired);
+    writeSealedToken(roots.telegramRoot, retired);
     const transport = transportOf(PROBE_OK, { ok: false, code: "unreadable-item" });
 
     const selected = await selectDesktopCredentialBackend(selection(roots, transport));
@@ -809,10 +779,7 @@ describe("keychain failure mapping", () => {
   posixIt("lets a recognised transient key-id one envelope block key creation", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { recursive: true, mode: CREDENTIAL_DIRECTORY_MODE });
-    const transient = sealCredentialEnvelope(
-      randomBytes(KEYCHAIN_KEY_BYTES),
-      "transient-secret",
-    );
+    const transient = sealCredentialEnvelope(randomBytes(KEYCHAIN_KEY_BYTES), "transient-secret");
     await writeFile(join(roots.credentialRoot, ".anthropic.bin.pending-1.tmp"), transient, {
       mode: CREDENTIAL_FILE_MODE,
     });

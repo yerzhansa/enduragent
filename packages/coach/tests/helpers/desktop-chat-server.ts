@@ -14,7 +14,6 @@ export async function serveDesktopChat(input: DesktopChatServerInput) {
     operations: {},
     spend: {},
     selfTestOperations: {},
-    telegram: {},
     owner: "app-supervised",
     token: TOKEN,
     ...input,

@@ -7,15 +7,14 @@
 
 <p align="center">
   <b>An AI cycling coach that runs on your own machine.</b><br>
-  It reads your real rides, writes your week, and never sends your training history to us.<br>
-  Chat in the Mac app, or pair it with your own Telegram bot and coach from your phone.
+  It reads your real rides, writes your week, and never sends your training history to us.
 </p>
 
 <p align="center">
   Bring your own LLM API key, <b>sign in with a ChatGPT Plus subscription, or use your Claude
   subscription through the Claude Code CLI you already run locally</b>, connect
-  <a href="https://intervals.icu">intervals.icu</a> for real athlete data, and chat from the
-  desktop app or Telegram.
+  <a href="https://intervals.icu">intervals.icu</a> for real athlete data, and chat in the
+  desktop app.
 </p>
 
 <p align="center">
@@ -32,11 +31,6 @@
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/yerzhansa/enduragent/main/guides/images/desktop-app.webp" alt="Enduragent on macOS: the coach explains why one hard session fits this weekend, then writes a VO2max 5x3 min workout and confirms it was added to the intervals.icu calendar." width="612">
-  <img src="https://raw.githubusercontent.com/yerzhansa/enduragent/main/guides/images/telegram-workout.webp" alt="The same coach in Telegram: the rider says a meeting ran late and asks to turn tonight's 90 minutes into 40; it rewrites the session as 3x6 min sweet spot at 233-249 W and updates the intervals.icu calendar." width="170">
-</p>
-
-<p align="center">
-  <i>The same coach, two front ends &mdash; the Mac app, and your own Telegram bot paired to it.</i>
 </p>
 
 ---
@@ -70,16 +64,12 @@ with volume tiers, hard-session spacing, and an honest feasibility check on FTP 
 Structured intervals pushed to your intervals.icu calendar, which auto-syncs to Garmin, Wahoo,
 Hammerhead, COROS, Suunto and Zwift. Nothing is written to your calendar unless you ask.
 
-Away from the desk, pair the app with your own Telegram bot: tell it your meeting ran late, and
-the rewritten session lands on the same calendar before you have changed into kit.
-
 ### It speaks your language
 
-The app, the Telegram bot and the coach's replies come in English, Spanish, French, Italian,
-German, Dutch, Danish, Swedish, Norwegian, Finnish, Portuguese (Portugal and Brazil), Polish,
-Korean, Japanese and Chinese (Simplified and Traditional). It follows your computer's language
-by default, and the coach answers in whatever language you write in. Pick a fixed language in
-Settings, or with `/language` in Telegram.
+The app and the coach's replies come in English, Spanish, French, Italian, German, Dutch, Danish,
+Swedish, Norwegian, Finnish, Portuguese (Portugal and Brazil), Polish, Korean, Japanese and Chinese
+(Simplified and Traditional). It follows your computer's language by default, and the coach answers
+in whatever language you write in. Pick a fixed language in Settings.
 
 ## Install
 
@@ -87,11 +77,6 @@ Settings, or with `/language` in Telegram.
 
 [**Download for macOS**](https://enduragent.icu/download/mac) — Apple Silicon, signed and
 notarized. Download, chat, connect. Linux has no desktop build; see the Windows subsection below.
-
-In **Settings → Telegram** you can pair the app with a bot of your own: ask BotFather for a token,
-paste it once, and the same coach answers in Telegram with your athlete memory, training data and
-plans shared. It replies while the app is running and your Mac is awake. Anyone who finds your
-bot's username but isn't on its allowed-user list is dropped before the coach sees them.
 
 ### Windows app
 
@@ -177,21 +162,6 @@ Full policy: [enduragent.icu/privacy.html](https://enduragent.icu/privacy.html).
 
 **$0.** No tiers, no trial, no upsell screen, no account to create. MIT licensed — read it, fork
 it, change it, ship your own version. You pay your model provider, not us.
-
-## Telegram commands
-
-| Command | What it does |
-|---------|-------------|
-| `/start` | Welcome message + available commands |
-| `/plan` | Builds a periodized plan from your data, asks to push it to the calendar |
-| `/workout` | Suggests today's session from current fitness, fatigue and form |
-| `/status` | Fitness, fatigue, form, and coaching notes |
-| `/sync` | Pushes the next 1–2 weeks of planned workouts to intervals.icu |
-| `/language` | Choose the language for the bot and the coach's replies |
-| `/whatsnew` | Points you to the release notes in the desktop app |
-| `/update` | Points you to the desktop app, which installs updates |
-
-Free-form chat works too. You choose who can talk to your bot in **Settings → Telegram**.
 
 ## Docs
 

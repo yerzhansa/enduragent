@@ -88,7 +88,7 @@ export function PrivacySection(): ReactElement {
             {say(PRIVACY_COPY.neverContent)} {say(PRIVACY_COPY.neverIdentity)}
           </p>
           <p className="m-0 text-xs leading-normal text-ink-2">
-            {say(PRIVACY_COPY.ip)} {say(PRIVACY_COPY.where)} {say(PRIVACY_COPY.bot)}{" "}
+            {say(PRIVACY_COPY.ip)} {say(PRIVACY_COPY.where)}{" "}
             <a
               data-usage="settings.privacy.learn-more"
               onClick={() =>

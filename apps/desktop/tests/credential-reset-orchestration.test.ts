@@ -75,10 +75,6 @@ function harness(
     status: "ready",
     generation: 1,
   };
-  const resetTelegramRuntime = vi.fn(async () => {
-    events.push("telegram-reset");
-    return true;
-  });
   const deleteChatGptProfile = vi.fn(() => {
     events.push("chatgpt-profile-delete");
   });
@@ -113,7 +109,6 @@ function harness(
     currentRuntimeBinding: () => binding,
     lifecycleSnapshot: () => lifecycle,
     managedModelCredentials: new Set(["anthropic", "openai"]),
-    resetTelegramRuntime,
     configDir: "/synthetic/config",
     deleteChatGptProfile,
     credentialRoot: "/synthetic/credentials",
@@ -132,7 +127,6 @@ function harness(
     initialBinding,
     getRuntimeConfig,
     clearCredential,
-    resetTelegramRuntime,
     deleteChatGptProfile,
     deleteKeyForCredentialReset,
     serializeEnvelopeMutation,
@@ -161,7 +155,6 @@ describe("desktop credential reset orchestration", () => {
 
     expect(subject.getRuntimeConfig).not.toHaveBeenCalled();
     expect(subject.clearCredential).not.toHaveBeenCalled();
-    expect(subject.resetTelegramRuntime).not.toHaveBeenCalled();
     expect(subject.deleteChatGptProfile).not.toHaveBeenCalled();
     expect(subject.resetEncryptedCredentialStorage).not.toHaveBeenCalled();
     expect(subject.deleteKeyForCredentialReset).not.toHaveBeenCalled();
@@ -169,7 +162,7 @@ describe("desktop credential reset orchestration", () => {
     expect(subject.credentialRuntimeState.get("anthropic")).toBe("active");
   });
 
-  it("clears active model and Intervals credentials before resetting Telegram", async () => {
+  it("clears active model and Intervals credentials before it deletes saved ones", async () => {
     const subject = harness();
 
     await expect(subject.reset()).resolves.toEqual({
@@ -180,7 +173,6 @@ describe("desktop credential reset orchestration", () => {
     expect(subject.events).toEqual([
       "clear:anthropic",
       "clear:intervals-icu",
-      "telegram-reset",
       "chatgpt-profile-delete",
       "storage-reset",
       "envelope-mutation",
@@ -199,46 +191,20 @@ describe("desktop credential reset orchestration", () => {
 
     expect(subject.getRuntimeConfig).not.toHaveBeenCalled();
     expect(subject.clearCredential).not.toHaveBeenCalled();
-    expect(subject.resetTelegramRuntime).not.toHaveBeenCalled();
     expect(subject.resetEncryptedCredentialStorage).not.toHaveBeenCalled();
   });
 
-  it.each(["false", "throw"] as const)(
-    "stops before local deletion when Telegram reset returns %s",
-    async (outcome) => {
-      const subject = harness();
-      subject.resetTelegramRuntime.mockImplementationOnce(async () => {
-        subject.events.push("telegram-reset");
-        if (outcome === "throw") throw new Error("synthetic Telegram failure");
-        return false;
-      });
-
-      await expect(subject.reset()).resolves.toEqual({
-        status: "refused",
-        reason: "runtime-unavailable",
-      });
-
-      expect(subject.deleteChatGptProfile).not.toHaveBeenCalled();
-      expect(subject.resetEncryptedCredentialStorage).not.toHaveBeenCalled();
-      expect(subject.deleteKeyForCredentialReset).not.toHaveBeenCalled();
-      expect(subject.credentialRuntimeState.get("anthropic")).toBe("failed");
-      expect(subject.credentialRuntimeState.get("intervals-icu")).toBe("failed");
-      expect(subject.onRuntimeStateChange.mock.calls).toEqual([["anthropic"], ["intervals-icu"]]);
-    },
-  );
-
   it.each(["binding", "generation"] as const)(
-    "stops before durable deletion when the runtime %s changes after Telegram reset",
+    "stops before durable deletion when the runtime %s changes while credentials are cleared",
     async (change) => {
       const subject = harness();
-      subject.resetTelegramRuntime.mockImplementationOnce(async () => {
-        subject.events.push("telegram-reset");
+      subject.clearCredential.mockResolvedValueOnce("cleared").mockImplementationOnce(async () => {
         if (change === "binding") {
           subject.setBinding({ ...subject.initialBinding });
         } else {
           subject.setLifecycle({ status: "ready", generation: 2 });
         }
-        return true;
+        return "cleared";
       });
 
       await expect(subject.reset()).resolves.toEqual({
@@ -275,7 +241,6 @@ describe("desktop credential reset orchestration", () => {
     expect(subject.credentialRuntimeState.get("intervals-icu")).toBe("active");
     expect(subject.onRuntimeStateChange).toHaveBeenCalledOnce();
     expect(subject.onRuntimeStateChange).toHaveBeenCalledWith("anthropic");
-    expect(subject.resetTelegramRuntime).not.toHaveBeenCalled();
     expect(subject.deleteChatGptProfile).not.toHaveBeenCalled();
     expect(subject.resetEncryptedCredentialStorage).not.toHaveBeenCalled();
   });
@@ -289,12 +254,9 @@ describe("desktop credential reset orchestration", () => {
       })
       .mockImplementationOnce(async (credential) => {
         subject.events.push(`clear:${credential}`);
+        subject.setLifecycle({ status: "ready", generation: 2 });
         return "cleared";
       });
-    subject.resetTelegramRuntime.mockImplementationOnce(async () => {
-      subject.events.push("telegram-reset");
-      return false;
-    });
 
     await expect(subject.reset()).resolves.toEqual({
       status: "refused",
@@ -317,11 +279,8 @@ describe("desktop credential reset orchestration", () => {
     });
     subject.clearCredential.mockImplementationOnce(async (credential) => {
       subject.events.push(`clear:${credential}`);
+      subject.setLifecycle({ status: "ready", generation: 2 });
       return "not-active";
-    });
-    subject.resetTelegramRuntime.mockImplementationOnce(async () => {
-      subject.events.push("telegram-reset");
-      return false;
     });
 
     await expect(subject.reset()).resolves.toEqual({

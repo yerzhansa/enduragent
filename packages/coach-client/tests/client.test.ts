@@ -39,12 +39,6 @@ const acceptedHandshakeBinding = {
   athleteHome,
   rendererCapability: "A".repeat(43),
 } as const;
-const telegramControlSnapshot = {
-  channel: { desiredState: "disabled", state: "disabled" },
-  bot: { state: "unconfigured" },
-  pairing: { state: "unpaired" },
-} as const;
-
 const rpcDeadlineCases = [
   ["chat", { chatId: "chat-1", message: "deadline" }, 660_000],
   ["stopChat", { chatId: "chat-1", turnId: "turn-1" }, 10_000],
@@ -155,24 +149,6 @@ const rpcDeadlineCases = [
   ["setUnitsPreference", { value: "metric" }, 30_000],
   ["getLanguagePreference", {}, 30_000],
   ["setLanguagePreference", { value: "it" }, 30_000],
-  ["configureTelegram", { token: "bot-token" }, 30_000],
-  ["enableTelegram", {}, 30_000],
-  ["disableTelegram", {}, 30_000],
-  ["suspendTelegramPolling", {}, 30_000],
-  ["resumeTelegramPolling", {}, 30_000],
-  ["drainTelegram", {}, 30_000],
-  ["replaceTelegram", { token: "new-token" }, 30_000],
-  ["getTelegramStatus", {}, 30_000],
-  ["reconcileTelegram", {}, 30_000],
-  ["inspectTelegramCredential", { token: "bot-token" }, 30_000],
-  ["deleteTelegramWebhook", { token: "bot-token" }, 30_000],
-  ["forgetTelegramCredential", {}, 30_000],
-  ["resetTelegramAccess", {}, 30_000],
-  ["beginTelegramPairing", {}, 30_000],
-  ["cancelTelegramPairing", {}, 30_000],
-  ["listTelegramAllowedSenders", {}, 30_000],
-  ["addTelegramAllowedSender", { senderId: 123_456 }, 30_000],
-  ["removeTelegramAllowedSender", { senderId: 123_456 }, 30_000],
   ["getSpendSummary", {}, 30_000],
   ["setDailySpendCap", { dailyCapUsd: 25 }, 30_000],
   ["selfTest", {}, 120_000],
@@ -739,30 +715,6 @@ describe("handshake failures", () => {
 });
 
 describe("RPC receive and observers", () => {
-  it("rejects a malformed allowed-sender mutation envelope before typed delivery", async () => {
-    const { socket, connecting } = acceptedSocket();
-    const client = await connecting;
-    socket.closeSynchronously = true;
-    socket.sendHook = (text) => {
-      const request = JSON.parse(text) as { readonly id: number };
-      socket.emitMessage(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: request.id,
-          result: {
-            outcome: "uncertain",
-            reason: "storage-uncertain",
-            current: { senders: [] },
-          },
-        }),
-      );
-    };
-
-    await expect(
-      client.call("addTelegramAllowedSender", { senderId: 123_456 }),
-    ).rejects.toBeInstanceOf(CoachClientProtocolError);
-  });
-
   it("rejects a runtime snapshot without the strict credential evidence boolean", async () => {
     const { socket, connecting } = acceptedSocket();
     const client = await connecting;
@@ -1047,37 +999,6 @@ describe("RPC receive and observers", () => {
         setUnitsPreference: { value: "imperial", source: "cycling" },
         getLanguagePreference: { value: null },
         setLanguagePreference: { value: "it" },
-        configureTelegram: { outcome: "applied", current: telegramControlSnapshot },
-        enableTelegram: telegramControlSnapshot,
-        disableTelegram: telegramControlSnapshot,
-        suspendTelegramPolling: telegramControlSnapshot,
-        resumeTelegramPolling: telegramControlSnapshot,
-        drainTelegram: telegramControlSnapshot,
-        replaceTelegram: {
-          outcome: "refused",
-          reason: "invalid-token",
-          current: telegramControlSnapshot,
-        },
-        getTelegramStatus: telegramControlSnapshot,
-        reconcileTelegram: telegramControlSnapshot,
-        inspectTelegramCredential: {
-          status: "ready",
-          bot: { id: 10001, username: "sample_bot" },
-        },
-        deleteTelegramWebhook: {
-          status: "ready",
-          bot: { id: 10001, username: "sample_bot" },
-        },
-        forgetTelegramCredential: telegramControlSnapshot,
-        resetTelegramAccess: telegramControlSnapshot,
-        beginTelegramPairing: telegramControlSnapshot,
-        cancelTelegramPairing: telegramControlSnapshot,
-        listTelegramAllowedSenders: { senders: [] },
-        addTelegramAllowedSender: { outcome: "applied", current: { senders: [] } },
-        removeTelegramAllowedSender: {
-          outcome: "uncertain",
-          reason: "storage-uncertain",
-        },
         getSpendSummary: {
           localDate: "1998-07-06",
           timezone: "UTC",
@@ -1240,76 +1161,13 @@ describe("RPC receive and observers", () => {
       "getUnitsPreference",
       "setUnitsPreference",
     ]);
-    await expect(client.call("configureTelegram", { token: "bot-token" })).resolves.toEqual({
-      outcome: "applied",
-      current: telegramControlSnapshot,
-    });
-    await expect(client.call("enableTelegram", {})).resolves.toEqual(telegramControlSnapshot);
-    await expect(client.call("disableTelegram", {})).resolves.toEqual(telegramControlSnapshot);
-    await expect(client.call("suspendTelegramPolling", {})).resolves.toEqual(
-      telegramControlSnapshot,
-    );
-    await expect(client.call("resumeTelegramPolling", {})).resolves.toEqual(
-      telegramControlSnapshot,
-    );
-    await expect(client.call("drainTelegram", {})).resolves.toEqual(telegramControlSnapshot);
-    await expect(client.call("replaceTelegram", { token: "new-token" })).resolves.toEqual({
-      outcome: "refused",
-      reason: "invalid-token",
-      current: telegramControlSnapshot,
-    });
-    await expect(client.call("getTelegramStatus", {})).resolves.toEqual(telegramControlSnapshot);
-    await expect(client.call("reconcileTelegram", {})).resolves.toEqual(telegramControlSnapshot);
-    await expect(client.call("inspectTelegramCredential", { token: "bot-token" })).resolves.toEqual(
-      { status: "ready", bot: { id: 10001, username: "sample_bot" } },
-    );
-    await expect(client.call("deleteTelegramWebhook", { token: "bot-token" })).resolves.toEqual({
-      status: "ready",
-      bot: { id: 10001, username: "sample_bot" },
-    });
-    await expect(client.call("forgetTelegramCredential", {})).resolves.toEqual(
-      telegramControlSnapshot,
-    );
-    await expect(client.call("resetTelegramAccess", {})).resolves.toEqual(telegramControlSnapshot);
-    await expect(client.call("beginTelegramPairing", {})).resolves.toEqual(telegramControlSnapshot);
-    await expect(client.call("cancelTelegramPairing", {})).resolves.toEqual(
-      telegramControlSnapshot,
-    );
-    await expect(client.call("listTelegramAllowedSenders", {})).resolves.toEqual({ senders: [] });
-    await expect(client.call("addTelegramAllowedSender", { senderId: 123_456 })).resolves.toEqual({
-      outcome: "applied",
-      current: { senders: [] },
-    });
-    await expect(
-      client.call("removeTelegramAllowedSender", { senderId: 123_456 }),
-    ).resolves.toEqual({ outcome: "uncertain", reason: "storage-uncertain" });
-    expect(received.slice(-18).map((value) => (value as { method: string }).method)).toEqual([
-      "configureTelegram",
-      "enableTelegram",
-      "disableTelegram",
-      "suspendTelegramPolling",
-      "resumeTelegramPolling",
-      "drainTelegram",
-      "replaceTelegram",
-      "getTelegramStatus",
-      "reconcileTelegram",
-      "inspectTelegramCredential",
-      "deleteTelegramWebhook",
-      "forgetTelegramCredential",
-      "resetTelegramAccess",
-      "beginTelegramPairing",
-      "cancelTelegramPairing",
-      "listTelegramAllowedSenders",
-      "addTelegramAllowedSender",
-      "removeTelegramAllowedSender",
-    ]);
     await expect(client.call("getSpendSummary", {})).resolves.toMatchObject({
       dailyCapUsd: 0.5,
     });
     await expect(client.call("setDailySpendCap", { dailyCapUsd: 0.75 })).resolves.toMatchObject({
       dailyCapUsd: 0.75,
     });
-    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([36, 37]);
+    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([18, 19]);
     expect(received.slice(-2).map((value) => (value as { method: string }).method)).toEqual([
       "getSpendSummary",
       "setDailySpendCap",
@@ -1318,7 +1176,7 @@ describe("RPC receive and observers", () => {
       client.call("verify_intervals_credential", { api_key: "placeholder" }),
     ).resolves.toEqual({ approval: "a".repeat(64) });
     expect(received.at(-1)).toMatchObject({
-      id: 38,
+      id: 20,
       method: "verify_intervals_credential",
       params: { api_key: "placeholder" },
     });

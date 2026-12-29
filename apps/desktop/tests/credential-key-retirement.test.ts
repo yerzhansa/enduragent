@@ -25,13 +25,11 @@ import {
   type KeychainBindingRequest,
   type KeychainBindingResponse,
 } from "../src/main/keychain-binding.js";
-import {
-  createTelegramCredentialVault,
-  TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
-} from "../src/main/telegram-credential-vault.js";
+import { removeLegacyTelegramFiles } from "../src/main/legacy-telegram-cleanup.js";
+import { LEGACY_TELEGRAM_DIRECTORY_MODE } from "../src/main/legacy-telegram-files.js";
+import { cleanupInput, writeSealedToken } from "./helpers/legacy-telegram-home.js";
 
 const posixIt = it.skipIf(process.platform === "win32");
-const BOT = { id: 987654, username: "synthetic_bot" } as const;
 const fixtureRoots: string[] = [];
 
 afterEach(async () => {
@@ -147,7 +145,7 @@ describe("keychain key retirement call sites", () => {
 
   posixIt("keeps the key when credential tombstone cleanup is not durable", async () => {
     const roots = await fixture();
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const encryption = keychainPort(randomBytes(KEYCHAIN_KEY_BYTES));
     const transport = transportOf({ ok: true, op: "delete-key", deleted: true });
     const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
@@ -176,10 +174,7 @@ describe("keychain key retirement call sites", () => {
       applyCredential: vi.fn(async () => undefined),
       clearCredential: vi.fn(async () => "cleared" as const),
     });
-    await vault.writeCredential(
-      { slot: "anthropic", value: "sk-anthropic" },
-      { activate: false },
-    );
+    await vault.writeCredential({ slot: "anthropic", value: "sk-anthropic" }, { activate: false });
 
     deleting = true;
     await expect(vault.deleteCredential("anthropic")).resolves.toEqual({
@@ -221,88 +216,53 @@ describe("keychain key retirement call sites", () => {
     expect(transport.requests).toEqual([]);
   });
 
-  posixIt("retires the key when removing the Telegram profile envelope", async () => {
+  posixIt("retires the key once the Telegram cleanup removed the last envelope", async () => {
     const roots = await fixture();
     const encryption = keychainPort(randomBytes(KEYCHAIN_KEY_BYTES));
     const transport = transportOf({ ok: true, op: "delete-key", deleted: true });
     const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
-    const observeEnvelopeRemoved = vi.fn(async (proof: CredentialEnvelopeLockProof) => {
-      await retireKey(roots, transport, proof);
-    });
-    const vault = createTelegramCredentialVault({
-      root: roots.telegramRoot,
-      athleteHome: roots.athleteHome,
-      encryption,
-      serializeEnvelopeMutation,
-      revalidateEnvelopeRemoval: async () => true,
-      observeEnvelopeRemoved,
-    });
+    writeSealedToken(roots.telegramRoot, encryption);
     await expect(
-      vault.replaceProfile({
-        token: "123:synthetic",
-        bot: BOT,
-        authenticatedAthleteHome: roots.athleteHome,
-      }),
-    ).resolves.toMatchObject({ outcome: "applied" });
+      serializeEnvelopeMutation((proof) => retireKey(roots, transport, proof)),
+    ).resolves.toEqual({ status: "retained", envelopes: 1 });
 
-    await expect(vault.deleteProfile()).resolves.toMatchObject({ outcome: "applied" });
+    await removeLegacyTelegramFiles(cleanupInput(roots, { serializeEnvelopeMutation }));
+    await expect(
+      serializeEnvelopeMutation((proof) => retireKey(roots, transport, proof)),
+    ).resolves.toEqual({ status: "deleted" });
 
-    expect(observeEnvelopeRemoved).toHaveBeenCalledOnce();
     expect(transport.requests).toEqual([
       { op: "delete-key", service: KEYCHAIN_CREDENTIAL_SERVICE },
     ]);
   });
 
-  posixIt("keeps the key when Telegram tombstone cleanup is not durable", async () => {
+  posixIt("keeps the key when the Telegram cleanup is not durable", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
     const encryption = keychainPort(randomBytes(KEYCHAIN_KEY_BYTES));
     const transport = transportOf({ ok: true, op: "delete-key", deleted: true });
     const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
-    let deleting = false;
-    let deletionSyncs = 0;
-    const vault = createTelegramCredentialVault({
-      root: roots.telegramRoot,
-      athleteHome: roots.athleteHome,
-      encryption,
-      serializeEnvelopeMutation,
-      revalidateEnvelopeRemoval: async () => true,
-      observeEnvelopeRemoved: async (proof) => {
-        await retireKey(roots, transport, proof, async () => {
-          expect(
-            (await readdir(roots.telegramRoot)).some((entry) => entry.endsWith(".deleted")),
-          ).toBe(false);
-          throw new TypeError("synthetic retirement durability failure");
-        });
-      },
-      syncDirectory: async (root) => {
-        if (deleting) {
-          deletionSyncs += 1;
-          if (deletionSyncs === 2) throw new TypeError("synthetic final sync failure");
-        }
-        await syncDirectory(root);
-      },
-    });
-    await vault.replaceProfile({
-      token: "123:synthetic",
-      bot: BOT,
-      authenticatedAthleteHome: roots.athleteHome,
-    });
+    writeSealedToken(roots.telegramRoot, encryption);
+    const failingSync = async (root: string): Promise<void> => {
+      if (root === roots.telegramRoot) throw new TypeError("synthetic durability failure");
+      await syncDirectory(root);
+    };
 
-    deleting = true;
-    await expect(vault.deleteProfile()).resolves.toEqual({
-      outcome: "applied",
-      cleanupPending: true,
-    });
+    await removeLegacyTelegramFiles(
+      cleanupInput(roots, { serializeEnvelopeMutation, syncDirectory: failingSync }),
+    );
+    await expect(readdir(roots.telegramRoot)).resolves.toEqual([]);
+    await expect(
+      serializeEnvelopeMutation((proof) => retireKey(roots, transport, proof, failingSync)),
+    ).resolves.toEqual({ status: "failed", code: "unknown", keyCleanupPending: false });
 
-    expect(deletionSyncs).toBe(2);
     expect(transport.requests).toEqual([]);
   });
 
   posixIt("creates a zero proof only after syncing both existing vault roots", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const events: string[] = [];
     const inspector = createAutomaticKeyRetirementInspector(
       {
@@ -331,10 +291,7 @@ describe("keychain key retirement call sites", () => {
       `sync:${roots.credentialRoot}`,
       `sync:${roots.telegramRoot}`,
     ]);
-    expect(events.slice(2)).toEqual([
-      `scan:${roots.credentialRoot}`,
-      `scan:${roots.telegramRoot}`,
-    ]);
+    expect(events.slice(2)).toEqual([`scan:${roots.credentialRoot}`, `scan:${roots.telegramRoot}`]);
   });
 
   posixIt("never creates a zero proof while an unexplained vault entry remains", async () => {
@@ -344,15 +301,13 @@ describe("keychain key retirement call sites", () => {
     const transport = transportOf();
     const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
 
-    const result = await serializeEnvelopeMutation((proof) =>
-      retireKey(roots, transport, proof),
-    );
+    const result = await serializeEnvelopeMutation((proof) => retireKey(roots, transport, proof));
 
     expect(result).toEqual({ status: "retained", envelopes: 1 });
     expect(transport.requests).toEqual([]);
   });
 
-  posixIt("keeps the key when a credential envelope outlives the Telegram profile", async () => {
+  posixIt("keeps the key when a credential envelope outlives the Telegram token", async () => {
     const roots = await fixture();
     const encryption = keychainPort(randomBytes(KEYCHAIN_KEY_BYTES));
     const transport = transportOf();
@@ -369,25 +324,12 @@ describe("keychain key retirement call sites", () => {
         { activate: false },
       ),
     ).resolves.toMatchObject({ status: "configured" });
-    const vault = createTelegramCredentialVault({
-      root: roots.telegramRoot,
-      athleteHome: roots.athleteHome,
-      encryption,
-      serializeEnvelopeMutation,
-      revalidateEnvelopeRemoval: async () => true,
-      observeEnvelopeRemoved: async (proof) => {
-        await retireKey(roots, transport, proof);
-      },
-    });
-    await expect(
-      vault.replaceProfile({
-        token: "123:synthetic",
-        bot: BOT,
-        authenticatedAthleteHome: roots.athleteHome,
-      }),
-    ).resolves.toMatchObject({ outcome: "applied" });
+    writeSealedToken(roots.telegramRoot, encryption);
 
-    await expect(vault.deleteProfile()).resolves.toMatchObject({ outcome: "applied" });
+    await removeLegacyTelegramFiles(cleanupInput(roots, { serializeEnvelopeMutation }));
+    await expect(
+      serializeEnvelopeMutation((proof) => retireKey(roots, transport, proof)),
+    ).resolves.toEqual({ status: "retained", envelopes: 1 });
 
     expect(transport.requests).toEqual([]);
   });
@@ -416,7 +358,7 @@ describe("keychain key retirement call sites", () => {
     });
   });
 
-  posixIt("blocks a write in the other vault through the zero-envelope census", async () => {
+  posixIt("blocks a write in the other root through the zero-envelope census", async () => {
     const roots = await fixture();
     const key = randomBytes(KEYCHAIN_KEY_BYTES);
     const baseEncryption = keychainPort(key);
@@ -451,11 +393,11 @@ describe("keychain key retirement call sites", () => {
       applyCredential: vi.fn(async () => undefined),
       clearCredential: vi.fn(async () => "cleared" as const),
     });
-    const telegram = createTelegramCredentialVault({
+    const otherVault = createCredentialVault({
       root: roots.telegramRoot,
-      athleteHome: roots.athleteHome,
       encryption,
       serializeEnvelopeMutation,
+      applyCredential: vi.fn(async () => undefined),
     });
     await credentials.writeCredential(
       { slot: "anthropic", value: "sk-anthropic" },
@@ -465,18 +407,19 @@ describe("keychain key retirement call sites", () => {
 
     const deletion = credentials.deleteCredential("anthropic");
     await retirementStarted;
-    const write = telegram.replaceProfile({
-      token: "123:synthetic",
-      bot: BOT,
-      authenticatedAthleteHome: roots.athleteHome,
-    });
-    await Promise.resolve();
-    await Promise.resolve();
+    const write = otherVault.writeCredential(
+      { slot: "openai", value: "sk-openai" },
+      { activate: false },
+    );
+    await Promise.race([write, new Promise<void>((done) => setTimeout(done, 40))]);
 
     expect(seals).toBe(0);
     releaseRetirement?.();
     await expect(deletion).resolves.toMatchObject({ status: "deleted" });
-    await expect(write).resolves.toMatchObject({ outcome: "applied" });
+    await expect(write).resolves.toMatchObject({ status: "configured" });
     expect(seals).toBe(1);
+    expect(transport.requests).toEqual([
+      { op: "delete-key", service: KEYCHAIN_CREDENTIAL_SERVICE },
+    ]);
   });
 });

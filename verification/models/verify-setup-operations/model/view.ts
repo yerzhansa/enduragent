@@ -41,11 +41,9 @@ const OPERATIONS: Record<string, string> = {
   "key-write": "a Setup key save",
   "coach-save": "a Coach save",
   "key-delete": "a key delete",
-  "telegram-configure": "Telegram setup",
   "intervals-store": "the Intervals.icu key check",
   "openrouter-write": "the OpenRouter key save",
   reapply: "the restart's key replay",
-  "telegram-reconcile": "the restart's Telegram check",
 };
 
 function coachLabel(v: Vars): string {
@@ -138,18 +136,12 @@ export const step = (action: string, from: Vars, to: Vars): string => {
       return "the coach answers Setup's check";
     case "SetupReadTimesOut":
       return "the coach takes longer than 3 seconds to answer";
-    case "AthletePastesTelegramToken":
-      return "you click Use copied token for Telegram";
-    case "TelegramConfigureFinishes":
-      return "Telegram connects";
     case "CoachProcessExits":
       return "the coach process exits and the app restarts it";
     case "SuccessorStarts":
       return "the new coach process starts";
     case "ReapplyFinishes":
-      return "the restarted coach gets its keys back";
-    case "ReconcileFinishes":
-      return "the restarted coach is ready";
+      return "the restarted coach gets its keys back and is ready";
     case "ReadinessLimitPasses":
       return to.coach.lost === "behind-a-person"
         ? "5 seconds pass [while the replay waits behind the sign-in]"

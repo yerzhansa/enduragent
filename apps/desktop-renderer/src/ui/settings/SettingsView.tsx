@@ -12,7 +12,6 @@ import { PreferencesSection } from "./PreferencesSection";
 import { PrivacySection } from "./PrivacySection";
 import { takeTrainingRestrictionFocusRequest } from "./restriction-focus";
 import { SpendSection } from "./SpendSection";
-import { TelegramSection } from "./TelegramSection";
 import { TrainingRestrictionCard } from "./TrainingRestrictionCard";
 import { followFocus } from "../focus-landing";
 
@@ -46,7 +45,6 @@ export function SettingsView(): ReactElement {
       busy={busy}
     >
       <SettingsSetupPanel />
-      <TelegramSection />
       <CoachSection />
       <TrainingRestrictionCard restrictionCard={restrictionCard} />
       <CalendarSection />
