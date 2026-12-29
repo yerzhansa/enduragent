@@ -25,17 +25,27 @@ function answered<Value>(value: Value): WindowsStoreCall<Value> {
   };
 }
 
-function endsWhenCanceled(cancel: () => WindowsStoreAnswer<WindowsStoreCancel>) {
-  let end: (answer: { readonly status: "canceled" }) => void = () => undefined;
-  const answer = new Promise<{ readonly status: "canceled" }>((resolve) => {
-    end = resolve;
-  });
-  return {
-    answer,
-    cancel: () => {
-      end({ status: "canceled" });
-      return cancel();
-    },
+function startsAfter(
+  startMs: number,
+  cancelRunning = canceledBy("asked-windows"),
+): WindowsStore["getUpdates"] {
+  return (_ownerWindow, onStarted) => {
+    let cancel = canceledBy("ended-without-windows");
+    let end: (answer: { readonly status: "canceled" }) => void = () => undefined;
+    const answer = new Promise<{ readonly status: "canceled" }>((resolve) => {
+      end = resolve;
+    });
+    setTimeout(() => {
+      cancel = cancelRunning;
+      onStarted?.();
+    }, startMs);
+    return {
+      answer,
+      cancel: () => {
+        end({ status: "canceled" });
+        return cancel();
+      },
+    };
   };
 }
 
@@ -114,6 +124,7 @@ describe("packaged Windows Store module check", () => {
       restartFlags: { status: "completed", value: 11 },
       unregisterRestart: { status: "completed", value: null },
     });
+    expect(report).not.toHaveProperty("cancel");
     expect(registerRestart).toHaveBeenCalledWith('--probe "two words"');
   });
 
@@ -125,20 +136,16 @@ describe("packaged Windows Store module check", () => {
     expect(cancel).toHaveBeenCalledOnce();
   });
 
-  it("cancels again later until the cancel reaches Windows", async () => {
-    const cancels = [canceledBy("ended-without-windows"), canceledBy("asked-windows")];
+  it("cancels a call only when Windows has it, however long the Store takes to open", async () => {
     const getUpdates = vi
-      .fn<WindowsStore["getUpdates"]>(() => answered(listedUpdates))
+      .fn<WindowsStore["getUpdates"]>(startsAfter(250))
       .mockImplementationOnce(() => answered(listedUpdates));
-    for (const cancel of cancels) {
-      getUpdates.mockImplementationOnce(() => endsWhenCanceled(cancel));
-    }
     const report = await probe(fakeStore({ getUpdates }), 5_000);
     expect(report).toMatchObject({
       canceledUpdates: { status: "canceled" },
       cancel: { status: "completed", value: "asked-windows" },
     });
-    expect(getUpdates).toHaveBeenCalledTimes(3);
+    expect(getUpdates).toHaveBeenCalledTimes(2);
   });
 
   it("passes on the error when Windows refuses the cancel", async () => {
@@ -147,10 +154,9 @@ describe("packaged Windows Store module check", () => {
       hresult: 0x80004005,
     };
     const getUpdates = vi
-      .fn<WindowsStore["getUpdates"]>(() => endsWhenCanceled(() => refusal))
+      .fn<WindowsStore["getUpdates"]>(startsAfter(0, () => refusal))
       .mockImplementationOnce(() => answered(listedUpdates));
     const report = await probe(fakeStore({ getUpdates }), 5_000);
     expect(report).toMatchObject({ cancel: { status: "failed", hresult: "0x80004005" } });
-    expect(getUpdates).toHaveBeenCalledTimes(2);
   });
 });

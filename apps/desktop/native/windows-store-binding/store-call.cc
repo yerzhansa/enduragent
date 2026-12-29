@@ -6,7 +6,9 @@ namespace enduragent::store {
 
 void StoreCall::Attach(winrt::Windows::Foundation::IAsyncInfo const& running) {
   const std::lock_guard lock(mutex_);
-  if (!finished_) running_ = running;
+  if (finished_) return;
+  running_ = running;
+  Send(Event(Started{}));
 }
 
 void StoreCall::RunOnMainThread(MainThreadTask task) {

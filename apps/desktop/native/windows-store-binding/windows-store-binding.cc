@@ -170,6 +170,8 @@ Value ToValue(Env env, Event const& event) {
         if constexpr (std::is_same_v<Content, Progress>) {
           Set(env, message, "type", ToValue(env, "progress"));
           Set(env, message, "value", ToValue(env, content));
+        } else if constexpr (std::is_same_v<Content, Started>) {
+          Set(env, message, "type", ToValue(env, "started"));
         } else if constexpr (std::is_same_v<Content, Canceled>) {
           Set(env, message, "type", ToValue(env, "canceled"));
         } else if constexpr (std::is_same_v<Content, Failed>) {

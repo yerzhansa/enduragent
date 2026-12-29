@@ -165,6 +165,7 @@ describe("Windows Store calls", () => {
     const updates = { packages: [], handle: {} };
     const onProgress = vi.fn();
     const call = (await openStore(native))[name](ownerWindow, updates, onProgress);
+    emit({ type: "started" });
     emit({ type: "progress", value: { ...nativeStatus, state: 1 } });
     emit({ type: "progress", value: { ...nativeStatus, state: 99 } });
     emit({ type: "progress", value: "malformed" });
@@ -227,6 +228,17 @@ describe("Windows Store calls", () => {
     await expect(call.answer).resolves.toEqual({ status: "failed", hresult: 0x803fb112 });
     expect(formatHresult(0x803fb112)).toBe("0x803FB112");
     expect(formatHresult(5)).toBe("0x00000005");
+  });
+
+  it("says when Windows has the update question, before the answer", async () => {
+    const { native, emit } = fakeNative();
+    const onStarted = vi.fn();
+    const call = (await openStore(native)).getUpdates(ownerWindow, onStarted);
+    expect(onStarted).not.toHaveBeenCalled();
+    emit({ type: "started" });
+    expect(onStarted).toHaveBeenCalledOnce();
+    emit({ type: "completed", value: { packages: [], handle: undefined } });
+    await expect(call.answer).resolves.toMatchObject({ status: "completed" });
   });
 
   it("cancels exactly the running Windows call and waits for Windows to end it", async () => {

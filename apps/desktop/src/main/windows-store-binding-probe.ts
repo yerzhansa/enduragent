@@ -19,7 +19,6 @@ import {
 const ANSWER_TIMEOUT_MS = 30_000;
 const PAUSE_SAMPLE_MS = 5;
 const SETTLE_MS = 1_000;
-const CANCEL_AFTER_MS = [20, 60, 180] as const;
 
 export interface WindowsStoreProbeAnswer {
   readonly status: WindowsStoreAnswer<unknown>["status"] | "timed-out";
@@ -115,29 +114,17 @@ export async function probeWindowsStoreBinding(input: {
     }
   };
   const count = (updates: WindowsStoreUpdates): number => updates.packages.length;
-  const cancelUpdatesAfter = async (delayMs: number) => {
+  const cancelUpdates = async () => {
     const canceled: { by?: WindowsStoreAnswer<WindowsStoreCancel> } = {};
-    let timer: NodeJS.Timeout | undefined;
     const canceledUpdates = await ask(() => {
-      const call = store.getUpdates(ownerWindow);
-      timer = setTimeout(() => {
+      const call = store.getUpdates(ownerWindow, () => {
         canceled.by = call.cancel();
-      }, delayMs);
+      });
       return call;
     }, count);
-    clearTimeout(timer);
     return canceled.by === undefined
       ? { canceledUpdates }
       : { canceledUpdates, cancel: describe(canceled.by, (way) => way) };
-  };
-  const cancelUpdates = async () => {
-    const [first, ...later] = CANCEL_AFTER_MS;
-    let attempt = await cancelUpdatesAfter(first);
-    for (const delayMs of later) {
-      if (attempt.cancel?.value !== "ended-without-windows") break;
-      attempt = await cancelUpdatesAfter(delayMs);
-    }
-    return attempt;
   };
   const nothing = (): null => null;
   const idlePause = watchMainThreadPauses();

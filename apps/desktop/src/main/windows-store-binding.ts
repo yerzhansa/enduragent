@@ -84,7 +84,7 @@ export type WindowsStoreUpdateCall = (
 ) => WindowsStoreCall<WindowsStoreUpdateOutcome>;
 
 export interface WindowsStore {
-  getUpdates(ownerWindow: Buffer): WindowsStoreCall<WindowsStoreUpdates>;
+  getUpdates(ownerWindow: Buffer, onStarted?: () => void): WindowsStoreCall<WindowsStoreUpdates>;
   canSilentlyDownload(ownerWindow: Buffer): WindowsStoreCall<boolean>;
   readonly trySilentDownload: WindowsStoreUpdateCall;
   readonly requestDownload: WindowsStoreUpdateCall;
@@ -225,16 +225,21 @@ function createWindowsStore(native: NativeBinding): WindowsStore {
   const call = <Value>(
     start: (listener: (event: unknown) => void) => unknown,
     parse: (value: unknown) => Value | undefined,
-    onProgress?: (progress: WindowsStoreProgress) => void,
+    reports: {
+      readonly onStarted?: () => void;
+      readonly onProgress?: (progress: WindowsStoreProgress) => void;
+    } = {},
   ): WindowsStoreCall<Value> => {
     let running: unknown;
     const answer = new Promise<WindowsStoreAnswer<Value>>((resolve) => {
       const listener = (event: unknown): void => {
         if (!isRecord(event)) {
           resolve(UNEXPECTED);
+        } else if (event.type === "started") {
+          reports.onStarted?.();
         } else if (event.type === "progress") {
           const progress = parseProgress(event.value);
-          if (progress !== undefined) onProgress?.(progress);
+          if (progress !== undefined) reports.onProgress?.(progress);
         } else {
           resolve(parseAnswer(event, parse));
         }
@@ -254,18 +259,16 @@ function createWindowsStore(native: NativeBinding): WindowsStore {
   const updateCall =
     (name: NativeFunction): WindowsStoreUpdateCall =>
     (ownerWindow, updates, onProgress) =>
-      call(
-        (listener) => native[name](ownerWindow, updates.handle, listener),
-        parseOutcome,
+      call((listener) => native[name](ownerWindow, updates.handle, listener), parseOutcome, {
         onProgress,
-      );
+      });
   const restartAnswer = (hresult: unknown): WindowsStoreAnswer<undefined> => {
     if (hresult === S_OK) return { status: "completed", value: undefined };
     return isHresult(hresult) ? { status: "failed", hresult } : UNEXPECTED;
   };
   return {
-    getUpdates: (ownerWindow) =>
-      call((listener) => native.getUpdates(ownerWindow, listener), parseUpdates),
+    getUpdates: (ownerWindow, onStarted) =>
+      call((listener) => native.getUpdates(ownerWindow, listener), parseUpdates, { onStarted }),
     canSilentlyDownload: (ownerWindow) =>
       call(
         (listener) => native.canSilentlyDownload(ownerWindow, listener),

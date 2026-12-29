@@ -38,6 +38,9 @@ struct SilentPermission {
   bool allowed;
 };
 
+// Windows has the call, so a cancel from now on asks Windows.
+struct Started {};
+
 struct Canceled {};
 
 struct Failed {
@@ -53,7 +56,8 @@ struct UpdateOutcome {
   std::vector<Progress> packages;
 };
 
-using Event = std::variant<Progress, Canceled, Failed, SilentPermission, UpdateList, UpdateOutcome>;
+using Event =
+    std::variant<Progress, Started, Canceled, Failed, SilentPermission, UpdateList, UpdateOutcome>;
 using MainThreadTask = std::function<void()>;
 using Message = std::variant<Event, MainThreadTask>;
 
