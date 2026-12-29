@@ -2,7 +2,7 @@
 # No plan can pass 8 of the failures. All are of training-changes and of random 54, whose group ride takes all weekly hours.
 # For other random athletes, searches looked for a plan that passes and breaks no promise that today's plan keeps. They did not find one for every failure:
 # - More hours, a longer longest ride, more ride days and more hard sessions (12,000 athletes: 6,000 of seed 1661, 3,000 of seed 5150 and 3,000 of seed 919): no plan for 1 failure, of more-hard-sessions-are-used. The plan before the change already had more hard sessions than the promises allow. 5 more failures of that rule pass only with a shorter event ride than today's, which no promise forbids.
-# - training-changes and hard-group-ride-is-hard (1,500 athletes, seed 5150): no plan for 84 of 8,399 and 5 of 19 failures, all of athletes whose group rides leave no time for another ride.
+# - training-changes and hard-group-ride-is-hard (1,500 athletes, seed 5150): no plan for 84 of 8,399 and 5 of 19 failures, all of athletes whose group rides leave no room for another ride.
 # - longer-group-ride-is-kept, climbing-has-longer-efforts and flexible-rides-have-no-day (the same athletes): no plan found for 3 of 13, 0 of 212 and 0 of 2 failures. For the 3, only a few plans were tried.
 # - longer-plan-has-more-weeks (18,000 athletes, seeds 3101, 3102 and 3103): no plan for 13 failures, all with an event at most 5 days away.
 # Input and edit | rule | week and usual riding after the edit | results | random athletes that fail

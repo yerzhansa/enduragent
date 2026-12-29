@@ -17,7 +17,7 @@ interface OpenDays {
 
 const PLANNER_SEARCH_DAYS = 370;
 
-export const RIGHTLY_REFUSED = "RIGHT, no day is open";
+export const RIGHTLY_REFUSED = "RIGHT, no day to ride is open";
 
 function openDaysOf(input: CreationBuildInput): OpenDays {
   const { goal, overrides, today, firstDay } = input;

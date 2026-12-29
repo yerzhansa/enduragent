@@ -21,6 +21,8 @@ const REST = 2;
 const { mostRidesPerWeek, daysBetweenHardSessions } = PROVISIONAL_THRESHOLDS.promises;
 const MOST_HARD_RIDES = 3;
 const HARD = "Random hard ride";
+export const ONLY_WITHOUT_LIMITS =
+  "Random rides are built only for athletes without limits on days or dates, without group rides and without a fitness test first.";
 
 type Dice = (from: number, to: number) => number;
 
@@ -128,6 +130,7 @@ function weekFrom(
 
 export const randomRides: Planner = (input) => {
   const athlete = athleteCardOf(input);
+  if (athlete.rules.length > 0 || athlete.testFirst) throw new Error(ONLY_WITHOUT_LIMITS);
   const roll = diceFor(JSON.stringify(input));
   const weeks: PlanWeek[] = [];
   const count = athlete.goal.kind === "focus" ? athlete.goal.weeks : WEEKS;

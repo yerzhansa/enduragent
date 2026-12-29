@@ -28,10 +28,10 @@ export const comparedPeople = (): InputPopulation =>
 
 export const SETS: Readonly<Record<string, string>> = {
   [MERGE_SET]:
-    "2,000 random athletes of seed 20261228, one example of each finding, and the saved athletes: the athletes of athletes/merge-list.ts. The planner knows neither their recent riding nor the type of their event, so the rules that need these measure nobody here.",
+    "2,000 random athletes of seed 20261228, one example of each finding, and the saved athletes: the athletes of athletes/merge-list.ts. Their cards say neither how they rode in recent weeks nor what kind of event they have, so a rule that needs one of these measures fewer of them, or nobody.",
   [NAMED]:
     "the athletes of athletes/named-athletes.ts. The cards of some say how they rode in recent weeks and what kind of event they have.",
-  [EACH_PAIR]: `pairs of very different athletes among ${POPULATION_ATHLETES} random athletes without limits, seed ${POPULATION_SEED}. The rule judges each pair as if it were the only one, beside all almost identical pairs.`,
+  [EACH_PAIR]: `pairs of very different athletes among ${POPULATION_ATHLETES} random athletes, seed ${POPULATION_SEED}, after their limits on days and dates and their group rides are taken away. For plans-follow-goal-and-riding the second athlete is a copy of the first one with the goal and the usual riding of the other. The rule judges each pair as if it were the only one, beside all almost identical pairs.`,
   [ALL_PAIRS]: "the same pairs, judged together as the rule is meant.",
 };
 

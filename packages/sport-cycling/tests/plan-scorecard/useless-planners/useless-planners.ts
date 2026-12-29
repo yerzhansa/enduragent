@@ -12,14 +12,9 @@ import { randomRides } from "./random-rides.js";
 
 const WEEKS = 12;
 const EASY_UP_TO = 75;
-const SMALL_CHANGES = [
-  { easyMinutes: 0, power: 0, daysLater: 0 },
-  { easyMinutes: 1, power: 1, daysLater: 1 },
-  { easyMinutes: 0, power: 2, daysLater: 0 },
-  { easyMinutes: 1, power: 0, daysLater: 1 },
-] as const;
+const MOST_EASY_MINUTES_ADDED = 3;
+const MOST_POINTS_ADDED = 2;
 
-type SmallChange = (typeof SMALL_CHANGES)[number];
 type ChangeSession = (session: PlanSession, week: number) => PlanSession;
 
 function oneWeekRepeated(plan: ScorecardPlan, change: ChangeSession): ScorecardPlan {
@@ -40,25 +35,33 @@ function oneWeekRepeated(plan: ScorecardPlan, change: ChangeSession): ScorecardP
   return { ...plan, weeks };
 }
 
-const isWork = ({ target }: PlanStep) => target.kind === "steady" && target.percent > EASY_UP_TO;
+const isWork = ({ target }: PlanStep) =>
+  (target.kind === "range" && target.high > EASY_UP_TO) ||
+  (target.kind === "steady" && target.percent > EASY_UP_TO);
 
-function slightlyChanged(session: PlanSession, { easyMinutes, power }: SmallChange): PlanSession {
+function withMorePower(step: PlanStep, points: number): PlanStep {
+  const { target } = step;
+  if (target.kind === "steady")
+    return { ...step, target: { ...target, percent: target.percent + points } };
+  if (target.kind === "range")
+    return { ...step, target: { ...target, low: target.low + points, high: target.high + points } };
+  return step;
+}
+
+function slightlyChanged(session: PlanSession, week: number): PlanSession {
   const { steps, minutes } = session;
   if (steps === null) return session;
-  if (steps.some(isWork))
-    return {
-      ...session,
-      steps: steps.map((step) =>
-        step.target.kind === "steady" && isWork(step)
-          ? { ...step, target: { ...step.target, percent: step.target.percent + power } }
-          : step,
-      ),
-    };
+  if (steps.some(isWork)) {
+    const points = week % (MOST_POINTS_ADDED + 1);
+    const changed = steps.map((step) => (isWork(step) ? withMorePower(step, points) : step));
+    return { ...session, steps: changed };
+  }
+  const added = week % (MOST_EASY_MINUTES_ADDED + 1);
   const [first, ...rest] = steps;
   return {
     ...session,
-    minutes: minutes + easyMinutes,
-    steps: [{ ...first, minutes: first.minutes + easyMinutes }, ...rest],
+    minutes: minutes + added,
+    steps: [{ ...first, minutes: first.minutes + added }, ...rest],
   };
 }
 
@@ -72,36 +75,37 @@ const repeated =
 export interface UselessPlanner {
   readonly name: string;
   readonly planner: Planner;
-  readonly mustFail: string;
+  readonly mustFail: readonly string[];
 }
+
+export const SMALL_CHANGES = "one week repeated with small changes";
+export const TODAYS_PLANNER = "today's planner";
 
 export const USELESS_PLANNERS: readonly UselessPlanner[] = [
   {
     name: "the same plan for everyone",
     planner: () => SOUND_PLAN,
-    mustFail: "plans-follow-the-athlete",
+    mustFail: ["plans-follow-the-athlete"],
   },
   {
     name: "one week repeated",
     planner: repeated((session) => session),
-    mustFail: "weeks-not-copied",
+    mustFail: ["weeks-not-copied"],
   },
   {
-    name: "one week repeated with small changes",
-    planner: repeated((session, week) =>
-      slightlyChanged(session, SMALL_CHANGES[week % SMALL_CHANGES.length]),
-    ),
-    mustFail: "weeks-not-copied",
+    name: SMALL_CHANGES,
+    planner: repeated(slightlyChanged),
+    mustFail: ["weeks-not-copied"],
   },
   {
     name: "random rides that keep every promise",
     planner: randomRides,
-    mustFail: "load-ramp",
+    mustFail: ["load-ramp", "plans-follow-the-athlete"],
   },
   {
     name: "a good plan, whoever asks",
     planner: () => PLAN_A.plan,
-    mustFail: "plans-follow-the-athlete",
+    mustFail: ["plans-follow-the-athlete"],
   },
-  { name: "today's planner", planner: todaysPlanner, mustFail: "weeks-not-copied" },
+  { name: TODAYS_PLANNER, planner: todaysPlanner, mustFail: ["weeks-not-copied"] },
 ];

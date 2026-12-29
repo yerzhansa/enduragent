@@ -4,7 +4,7 @@ import {
 } from "../../../src/creation-draft-builder.js";
 import { planOf } from "../../../src/plan-scorecard/from-creation-draft.js";
 import type { Input } from "../relations/input-edits.js";
-import type { Planner } from "../relations/pair-run.js";
+import { todaysPlanner, type Planner } from "../relations/pair-run.js";
 
 export interface PlantedFault {
   readonly name: string;
@@ -14,7 +14,7 @@ export interface PlantedFault {
 type Draft = Extract<CreationDraftResult, { readonly kind: "draft" }>;
 type Workout = Draft["weeks"][number]["workouts"][number];
 
-const PERCENT_NOBODY_CAN_HOLD = 150;
+export const PERCENT_NOBODY_CAN_HOLD = 150;
 
 const hasRule = ({ limits }: Input, kind: string) =>
   limits.rules.some((rule) => rule.kind === kind);
@@ -51,4 +51,13 @@ export const withHardRidesNobodyCanRide: Planner = (input) => {
   if (draft.kind !== "draft") return null;
   const weeks = draft.weeks.map((week) => ({ ...week, workouts: week.workouts.map(tooHard) }));
   return planOf({ ...draft, weeks });
+};
+
+export const hasAnEventAndFixedDays = ({ goal, week }: Input) =>
+  goal.kind === "event" && week.mode === "fixed";
+
+export const withThemOnlyInTheLastWeek: Planner = (input) => {
+  const [today, hard] = [todaysPlanner(input), withHardRidesNobodyCanRide(input)];
+  if (today === null || hard === null || !hasAnEventAndFixedDays(input)) return today;
+  return { ...today, weeks: [...today.weeks.slice(0, -1), ...hard.weeks.slice(-1)] };
 };

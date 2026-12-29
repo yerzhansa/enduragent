@@ -3,7 +3,8 @@ import { notMeasurable } from "../../../src/plan-scorecard/outcome.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
 import type { InputPopulation } from "../population/athlete-pairs.js";
-import { todaysPlanner } from "../relations/pair-run.js";
+import type { Input } from "../relations/input-edits.js";
+import { remembering, todaysPlanner, type Planner } from "../relations/pair-run.js";
 import {
   BASELINE_COMMAND,
   reportOf,
@@ -13,7 +14,13 @@ import {
   textsOf,
 } from "./baseline-file.js";
 import { compare } from "./compare.js";
-import { HARD_RIDES_NOBODY_CAN_RIDE, withHardRidesNobodyCanRide } from "./planted-faults.js";
+import {
+  HARD_RIDES_NOBODY_CAN_RIDE,
+  hasAnEventAndFixedDays,
+  PERCENT_NOBODY_CAN_HOLD,
+  withHardRidesNobodyCanRide,
+  withThemOnlyInTheLastWeek,
+} from "./planted-faults.js";
 import {
   planRows,
   populationRows,
@@ -46,22 +53,33 @@ beforeAll(() => {
   today = athletes.map((athlete) => signsFor(athlete, todaysPlanner(athlete.input)));
 }, TIME_LIMIT_MS);
 
-const realNames = (set: string, rule: string) => namesIn(set, rule, people);
+const realNames = (set: string, rule: string) =>
+  set === MERGE_SET ? athletes.map(({ name }) => name) : namesIn(set, rule, people);
 const baselineOf = (...sets: readonly string[]) => baseline.filter(({ set }) => sets.includes(set));
+
+const mergeRows = (planner: Planner, hits: (input: Input) => boolean) =>
+  planRows(
+    MERGE_SET,
+    athletes.map((athlete, index) =>
+      hits(athlete.input) ? signsFor(athlete, planner(athlete.input)) : today[index],
+    ),
+  );
+
+const allRows = (planner: Planner, hits: (input: Input) => boolean) => [
+  ...mergeRows(planner, hits),
+  ...planRows(
+    NAMED,
+    NAMED_ATHLETES.map((athlete) => signsFor(athlete, planner(athlete.input))),
+  ),
+  ...populationRows(people, planner, { eachPair: EACH_PAIR, allPairs: ALL_PAIRS }),
+];
 
 describe("today's planner against the baseline", () => {
   it(
     "has no number that is worse",
     () => {
-      const named = NAMED_ATHLETES.map((athlete) =>
-        signsFor(athlete, todaysPlanner(athlete.input)),
-      );
       const { worse, other } = compare(
-        [
-          ...planRows(MERGE_SET, today),
-          ...planRows(NAMED, named),
-          ...populationRows(people, todaysPlanner, { eachPair: EACH_PAIR, allPairs: ALL_PAIRS }),
-        ],
+        allRows(todaysPlanner, () => false),
         baseline,
         realNames,
       );
@@ -91,15 +109,33 @@ describe("a planner that gets worse", () => {
   it.each(HARD_RIDES_NOBODY_CAN_RIDE)(
     "is seen when it plans hard rides that nobody can ride $name",
     ({ hits }) => {
-      const signs = athletes.map((athlete, index) =>
-        hits(athlete.input)
-          ? signsFor(athlete, withHardRidesNobodyCanRide(athlete.input))
-          : today[index],
-      );
-      const { worse } = compare(planRows(MERGE_SET, signs), baselineOf(MERGE_SET), realNames);
+      const rows = mergeRows(withHardRidesNobodyCanRide, hits);
+      const { worse } = compare(rows, baselineOf(MERGE_SET), realNames);
       expect(worse.find((line) => line.startsWith("load-ramp, "))).toMatch(
         /^load-ramp, merge set: fails \d+ -> \d+ of 2027\. \d+ changed that way, for example random \d+ \(passes -> fails\), random \d+ .+, random \d+ [^,]+$/u,
       );
+    },
+    TIME_LIMIT_MS,
+  );
+
+  it(
+    "is not seen when it plans them only in the last week before an event, as the file says",
+    () => {
+      const planner = remembering(withThemOnlyInTheLastWeek);
+      const planned = athletes.filter(({ input }) => hasAnEventAndFixedDays(input));
+      const efforts = planned.flatMap(({ input }) => {
+        const { sessions } = planner(input)?.weeks.at(-1) ?? { sessions: [] };
+        const steps = sessions.flatMap((session) => session.steps ?? []);
+        return steps.flatMap(({ target, minutes }) =>
+          target.kind === "steady" && target.percent === PERCENT_NOBODY_CAN_HOLD ? minutes : [],
+        );
+      });
+      expect(efforts.length).toBeGreaterThan(200);
+      expect(Math.max(...efforts)).toBeGreaterThanOrEqual(5);
+      expect(
+        compare(allRows(planner, hasAnEventAndFixedDays), baseline, realNames).worse,
+        "The baseline sees these rides now. Say so in the heading of baseline.txt.",
+      ).toEqual([]);
     },
     TIME_LIMIT_MS,
   );
