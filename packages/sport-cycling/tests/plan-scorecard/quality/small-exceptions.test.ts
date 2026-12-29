@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
-import { loadsInTheRoom } from "../../../src/plan-scorecard/quality/what-fits.js";
+import { loadsInTheRoom, percentThatFits } from "../../../src/plan-scorecard/quality/what-fits.js";
 import { inSessions, inWeeks } from "../faults/fault.js";
+import { ftpTest } from "../faults/proving-plan.js";
 import {
+  at,
   easyRide,
+  effort,
   eventRide,
+  keyRide,
   SATURDAY,
   SUNDAY,
   THURSDAY,
@@ -190,5 +194,99 @@ describe("a load that jumps", () => {
     expect(resultOf("load-ramp", riders([...weeks, [easy(105)]]))).toBe(
       "missing: the load the athlete can carry after weeks without rides",
     );
+  });
+});
+
+describe("a fitness test in the place of a key session of the same length", () => {
+  it("is another week, not a copy", () => {
+    const test = ftpTest(TUESDAY);
+    const key = keyRide(TUESDAY, "20 min", [effort(5, at(50)), effort(20, at(97))], {
+      warmUp: 15,
+      coolDown: 15,
+    });
+    const copies = (...rides: readonly WrittenRide[]) =>
+      resultOf("weeks-not-copied", riders(rides.map((ride) => [ride, long(100)])));
+    expect(key.minutes).toBe(test.minutes);
+    expect(copies(test, test)).toBe("fail 2");
+    expect(copies(key, test)).toBe("pass");
+    expect(copies(test, key)).toBe("pass");
+  });
+});
+
+describe("the usual number of rides", () => {
+  it("is the middle one of all loading weeks, not that of the week in the middle", () => {
+    const days = [TUESDAY, WEDNESDAY, THURSDAY, SATURDAY, SUNDAY] as const;
+    const week = (rides: number) =>
+      days.slice(-rides).map((day) => easyRide(day, Math.round(300 / rides)));
+    const raceWeek = [easyRide(THURSDAY, 60), eventRide(SUNDAY, "Synthetic Century", 330)];
+    const plan = riders([week(3), week(5), week(3), raceWeek], century("1999-01-31"));
+    expect(resultOf("taper-keeps-rides", plan)).toBe("pass");
+  });
+});
+
+describe("the longest ride of recent weeks", () => {
+  it("is not known when it is zero minutes", () => {
+    const start = (longestRecentRideMinutes: number) =>
+      resultOf("long-ride-start", riders([[long(100)]], { longestRecentRideMinutes }));
+    expect(start(0)).toBe("missing: the athlete's longest ride in the last 30 days");
+    expect(start(100)).toBe("pass");
+  });
+});
+
+describe("the work that the goal needs", () => {
+  const forAHigherFtp = (weeks: readonly (readonly WrittenRide[])[]) =>
+    riders(weeks, { goal: { kind: "focus", focus: "raise-ftp", weeks: weeks.length } });
+  const key = [intervals(3, 12, 97), long(100)];
+  const rest = [easy(60), long(100)];
+
+  it("is too late when only the first weeks have key sessions", () => {
+    const plan = forAHigherFtp([key, key, key, rest, rest, rest, rest, rest, rest]);
+    expect(runCheck("specific-work-late", plan)).toMatchObject({
+      violations: [{ place: { week: 6 }, measured: 0 }, { place: { week: 1 } }],
+    });
+  });
+
+  it("is not asked of a plan shorter than 8 weeks", () => {
+    expect(resultOf("specific-work-late", forAHigherFtp(Array(7).fill(key)))).toBe(
+      "not-applicable",
+    );
+    expect(resultOf("specific-work-late", forAHigherFtp(Array(8).fill(key)))).toBe("fail 1");
+  });
+});
+
+describe("a load that jumps in the fifth week", () => {
+  it("is compared with the last 4 weeks, and no longer with the weeks before the plan", () => {
+    const weeks = [100, 105, 110, 115, 200].map((minutes) => [long(minutes)]);
+    const jump = firstViolationOf("load-ramp", riders(weeks, { recentWeeklyLoad: 130 }));
+    expect(jump).toMatchObject({
+      place: { week: 5 },
+      problem: expect.stringContaining("the load of week 4, the heaviest of the 4 weeks before it"),
+    });
+  });
+});
+
+describe("a plan of three weeks before an event", () => {
+  it("is too short to place the longest ride", () => {
+    const week = [easy(60), long(200)];
+    const raceWeek = [eventRide(SUNDAY, "Synthetic Century", 330)];
+    const peakIn = (weeks: number, date: string) =>
+      resultOf("long-ride-peak", riders([...Array(weeks).fill(week), raceWeek], century(date)));
+    expect(peakIn(2, "1999-01-24")).toBe("not-applicable");
+    expect(peakIn(3, "1999-01-31")).toBe("fail 3");
+  });
+});
+
+describe("a limit that leaves fewer days than a week has rides", () => {
+  it("is thought to take the longest rides, whatever their order", () => {
+    const rides = [200, 60].map((minutes, index) => ({
+      weekday: null,
+      minutes,
+      load: { ownRide: null, least: index, most: index },
+    }));
+    const room = { roomPerDay: [300], roomOnWeekday: new Map() };
+    for (const each of [rides, [...rides].reverse()])
+      expect(
+        percentThatFits(room, { rides: each, roomPerDay: [300, 300], roomOnWeekday: new Map() }),
+      ).toBeCloseTo((60 * 100) / 260);
   });
 });

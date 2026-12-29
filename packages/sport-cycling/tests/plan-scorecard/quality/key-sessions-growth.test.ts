@@ -122,8 +122,29 @@ describe("a block whose key sessions do not grow", () => {
     ["two kinds in turn, back at the first", [[sweetSpot], [vo2max], [sweetSpot]], "fail 3"],
     ["less power in the same minutes", [[intervals(3, 12, 96)], [intervals(3, 12, 91)]], "fail 2"],
     ["more minutes of an easier kind", [[intervals(4, 5, 112)], [intervals(3, 15, 85)]], "fail 2"],
+    [
+      "a big ride that loses minutes next to a small one that loses power",
+      [
+        [intervals(3, 15, 88), intervals(2, 12, 93, THURSDAY)],
+        [intervals(2, 12, 88), intervals(4, 10, 93, THURSDAY)],
+      ],
+      "fail 2",
+    ],
+    [
+      "three kinds in turn that all come back the same",
+      [1, 2].flatMap(() => [
+        [intervals(8, 4, 110)],
+        [intervals(2, 10, 90)],
+        [intervals(2, 12, 97)],
+      ]),
+      "fail 6",
+    ],
   ])("fails: %s", (_name, weeks, result) => {
     expect(progressIn(...weeks)).toBe(result);
+  });
+
+  it("may turn between two kinds when only one comes back bigger", () => {
+    expect(progressIn([sweetSpot], [vo2max], [sweetSpot], [intervals(6, 4, 110)])).toBe("pass");
   });
 
   it("may turn between two kinds when each comes back bigger", () => {

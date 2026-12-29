@@ -234,6 +234,16 @@ describe("steady intervals whose power crosses the line between two types", () =
     expect(inTheNextBlock(intervals(3, 12, 94), rising(92, 99))).toEqual(NEW);
   });
 
+  it("are not the only work that can come back: over-unders and rising power can too", () => {
+    const rising = (from: number, to: number) => inThreeSets([12, { kind: "ramp", from, to }]);
+    for (const ride of [OVER_UNDERS, rising(90, 97)]) {
+      expect(inTheNextBlock(ride, ride)).toEqual(REPEATED);
+      expect(inTheSameBlock(ride, ride)).toBe("fail 2");
+    }
+    expect(inTheNextBlock(rising(82, 88), rising(82, 94))).toEqual(NEW);
+    expect(inTheNextBlock(rising(82, 94), rising(88, 94))).toEqual(NEW);
+  });
+
   it("are another session than sprints of the same length", () => {
     const { value } = PROVISIONAL_THRESHOLDS.intensity.allOutPercent;
     const sprints = inThreeSets([5, { kind: "all-out" }]);
@@ -343,6 +353,16 @@ describe("work that is new in a later block", () => {
     expect(twice(sweetSpot(90, 6), sweetSpot(92, 6))).toBe("fail 3");
     expect(twice(sweetSpot(90, 3), sweetSpot(90, 6))).toBe("fail 3");
     expect(twice(startingAfter(40), startingAfter(10))).toBe("fail 3");
+  });
+
+  it("is not made by less easy riding before and after the intervals", () => {
+    const work = sets(3, [effort(12, at(90))], 6);
+    const around = (minutes: number) => [
+      keyRide(TUESDAY, "3 x 12", work, { warmUp: minutes, coolDown: minutes }),
+      easy(60),
+      long(100),
+    ];
+    expect(twice(around(25), around(10))).toBe("fail 3");
   });
 
   it("is not made by shorter rests inside a block", () => {
