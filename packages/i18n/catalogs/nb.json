@@ -514,7 +514,6 @@
     },
     "preferences": "Innstillinger",
     "privacy": {
-      "bot": "Bryteren gjelder også Telegram-boten som denne appen kjører.",
       "more": "Hva vi sender",
       "sent": {
         "ip": "Landet ditt hentes fra IP-adressen din. Serveren vår leser den og sletter deretter IP-adressen."
@@ -822,7 +821,7 @@
       "repairRequired": "Statusen for lagrede tilgangsopplysninger må lastes inn på nytt før oppsettet kan fortsette.",
       "reset": {
         "confirm": "Fjern alle tilgangsopplysninger",
-        "detail": "Dette fjerner alle lagrede KI-tilgangsopplysninger, {{chatgpt}}-profiler, {{intervals}}-nøkler og {{telegram}}-tokener fra {{computer}}. Kontoer og importerte data beholdes.",
+        "detail": "Dette fjerner alle lagrede KI-tilgangsopplysninger, {{chatgpt}}-profiler og {{intervals}}-nøkler fra {{computer}}. Kontoer og importerte data beholdes.",
         "title": "Fjerne alle tilgangsopplysninger?"
       },
       "retry": "Prøv igjen",
@@ -910,186 +909,6 @@
       "today": "I dag",
       "todayDate": "I dag · {{date}}",
       "unavailable": "Kostnadsdata er utilgjengelige."
-    },
-    "telegram": {
-      "attention": {
-        "conflict": "En annen app bruker allerede denne boten. Stopp den der, og velg Sjekk igjen.",
-        "credentialUnavailable": "Det lagrede bottokenet kan ikke leses. Avslutt og åpne {{product}} igjen og velg Sjekk igjen, eller slett boten og koble den til på nytt.",
-        "daemonUnavailable": "Den lokale trenertjenesten er utilgjengelig. Hold {{product}} åpen, og velg Sjekk igjen.",
-        "drainRequired": "Et {{telegram}}-svar er fortsatt i ferd med å fullføres. Vent litt og prøv igjen.",
-        "encryption": "Sikker lagring av tokener er utilgjengelig. Avslutt og åpne {{product}} igjen, {{recoveryAction}}, og velg Sjekk igjen.",
-        "homeMismatch": "Skrivebordsappen er koblet til en annen utøvermappe. Start {{product}} på nytt og sjekk igjen.",
-        "identityUnknown": "Den lagrede {{telegram}}-tilkoblingen kunne ikke bekreftes. Velg Sjekk igjen før du prøver en annen handling.",
-        "invalidToken": "{{telegram}} avviste det lagrede tokenet. Slett denne tilkoblingen, og koble til en ny bot med et kopiert token fra {{botFather}}.",
-        "offline": "{{telegram}} er midlertidig frakoblet. {{product}} prøver igjen mens {{computer}} er våken og tilkoblet internett.",
-        "startFailed": "{{telegram}} kunne ikke starte. Hold {{product}} åpen, sjekk internettforbindelsen, og velg Sjekk igjen.",
-        "storageFailed": "De krypterte tilgangsopplysningene for boten kunne ikke lagres. Sjekk tilgangen til den lokale disken og prøv igjen.",
-        "storageUncertain": "{{telegram}}-innstillingene er kanskje ikke fullstendig lagret. La {{telegram}} være uendret, og velg Sjekk igjen før du prøver en annen handling.",
-        "transferRequired": "Denne boten tilhører en annen {{product}}-installasjon eller en driftet instans. Slett tilkoblingen der, og koble den til her igjen med et kopiert token.",
-        "unsafeBackend": "{{product}} leser ikke bottokenet uten sikker lagring. Avslutt og åpne {{product}} igjen, og velg Sjekk igjen."
-      },
-      "availability": "{{telegram}} fungerer bare mens {{product}} og den lokale trenertjenesten kjører, og {{computer}} er våken og tilkoblet internett.",
-      "channel": {
-        "conflict": "Konflikt ved meldingshenting",
-        "connecting": "Kobler til",
-        "failed": "Trenger oppfølging",
-        "off": "Av",
-        "online": "Tilkoblet",
-        "reconnecting": "Kobler til på nytt",
-        "suspended": "Satt på pause i dvale",
-        "tokenRejected": "Token avvist",
-        "transferRequired": "Overføring kreves",
-        "waitingForCredential": "Trenger bottoken"
-      },
-      "check": "Sjekk igjen",
-      "delete": {
-        "action": "Slett",
-        "confirm": "Slett tilkobling",
-        "detail": "Dette slår av boten og sletter det krypterte tokenet og tilgangen for tillatte brukere fra {{computer}}. {{telegram}}-boten og samtalen beholdes i {{telegram}}.",
-        "title": "Slette @{{botUsername}} fra {{computer}}?"
-      },
-      "detail": "En egen bot er best; den deler lagret informasjon om utøveren, treningsdata og planer. Chatthistorikk fra en tidligere bot flyttes ikke.",
-      "disable": "Slå av",
-      "enable": "Slå på",
-      "feedback": {
-        "failure": {
-          "change": "{{telegram}}-innstillingene kunne ikke endres. Prøv igjen.",
-          "changeStorageUnverified": "Endringen ble ikke tatt i bruk fordi lagringen ikke kunne bekreftes. Start {{product}} på nytt og sjekk denne innstillingen før du prøver igjen.",
-          "changeUncertain": "{{telegram}}-endringen kan ha startet, men {{product}} kunne ikke bekrefte om den ble fullført. Start {{product}} på nytt og sjekk denne innstillingen før du prøver igjen.",
-          "clipboardClearFailed": "Utklippstavlen kunne ikke tømmes, så det kopierte tokenet ble ikke brukt. Den nåværende {{telegram}}-boten er uendret.",
-          "clipboardUnavailable": "Utklippstavlen kunne ikke leses. Det ble ikke brukt noe {{telegram}}-token.",
-          "connectUncertain": "{{product}} kunne ikke bekrefte tilkoblingen til {{telegram}}. Start {{product}} på nytt og sjekk {{telegram}} før du prøver igjen.",
-          "invalidToken": "{{telegram}} avviste det kopierte tokenet. Den nåværende {{telegram}}-boten er uendret.",
-          "invalidTokenFormat": "Utklippstavlen inneholder ikke et gyldig {{telegram}}-bottoken. Den nåværende {{telegram}}-boten er uendret.",
-          "pairing": "Sammenkoblingen kunne ikke starte. Sjekk bottilkoblingen og prøv igjen.",
-          "pairingUncertain": "Hovedbrukeren i {{telegram}} kan ha blitt lagret, men {{product}} kunne ikke bekrefte lagringen. Start {{product}} på nytt og sjekk {{telegram}} før du kobler sammen igjen.",
-          "pasteToken": "Bottokenet kunne ikke bekreftes eller lagres. Kopier et nytt token fra {{botFather}} og prøv igjen.",
-          "removeStorageUnverified": "{{product}} kunne ikke bekrefte at {{telegram}}-tilkoblingen ble slettet. Start {{product}} på nytt og sjekk {{telegram}} før du prøver igjen.",
-          "removeUncertain": "Slettingen av {{telegram}}-tilkoblingen er kanskje ikke fullført. Start {{product}} på nytt og sjekk om boten fortsatt er tilkoblet før du prøver igjen.",
-          "senders": "Listen over tillatte brukere kunne ikke endres. Sjekk bruker-ID-en og prøv igjen.",
-          "storageFailed": "Det kopierte tokenet kunne ikke lagres. Den nåværende {{telegram}}-boten er uendret.",
-          "tokenNotApplied": "Det kopierte tokenet ble ikke tatt i bruk. Den nåværende {{telegram}}-boten er uendret.",
-          "tokenStorageUnverified": "Det kopierte tokenet ble ikke lagret; {{telegram}}-boten din er uendret. Start {{product}} på nytt og sjekk {{telegram}} før du prøver igjen.",
-          "unsafeAccess": "{{product}} leser ikke bottokenet uten sikker lagring. Avslutt og åpne {{product}} igjen, og velg Sjekk igjen.",
-          "unsafeToken": "{{product}} lagrer ikke bottokenet uten sikker lagring. Avslutt og åpne {{product}} igjen, kopier tokenet på nytt og prøv igjen.",
-          "unsafeTokenUnchanged": "Uten sikker lagring ble tokenet ikke lagret; {{telegram}}-boten din er uendret. Avslutt og åpne {{product}} igjen, og kopier det på nytt.",
-          "validationUnavailable": "{{telegram}} kunne ikke bekrefte det kopierte tokenet akkurat nå. Den nåværende {{telegram}}-boten er uendret.",
-          "webhook": "Webhooken kunne ikke fjernes. Sjekk internettforbindelsen og prøv igjen.",
-          "webhookRemovalRequired": "Boten du kopierte tokenet fra, bruker fortsatt en webhook. Fjern webhooken, slett den nåværende tilkoblingen og koble til denne boten."
-        },
-        "health": {
-          "conflict": "En annen tjeneste henter meldinger fra denne boten. Stopp den instansen, og sjekk igjen.",
-          "connecting": "{{telegram}} kobler til.",
-          "failed": "{{telegram}} trenger oppfølging. Hold appen åpen, sjekk tilkoblingen og prøv igjen.",
-          "gap": "{{telegram}} koblet til igjen etter et langt opphold. Noen meldinger har kanskje ikke kommet frem.",
-          "invalidToken": "{{telegram}} avviste dette tokenet. Slett tilkoblingen, og koble til en ny bot med et nytt token fra {{botFather}}.",
-          "off": "{{telegram}} er av.",
-          "online": "{{telegram}} er tilkoblet.",
-          "transferRequired": "Denne boten tilhører fortsatt en annen installasjon av skrivebordsappen. Slett tilkoblingen der før du kobler den til her.",
-          "waitingForToken": "Kopier et bottoken fra {{botFather}}, og lim det inn fra utklippstavlen."
-        },
-        "pairing": {
-          "cancelled": "Sammenkobling med {{telegram}} ble avbrutt.",
-          "connected": "{{telegram}} er koblet til @{{username}}. Sammenkobling må settes opp.",
-          "expired": "Sammenkoblingskoden utløp før den ble brukt. Opprett en ny kode når du er klar.",
-          "paired": "{{telegram}} er koblet sammen med hovedbrukeren.",
-          "ready": "Sammenkoblingskoden er klar. Send den til boten i {{telegram}}.",
-          "refused": "Sammenkobling ble avvist fordi denne boten allerede har en hovedbruker.",
-          "replaced": "En ny sammenkoblingskode for {{telegram}} er klar. Send den til boten i {{telegram}}.",
-          "storageFailed": "Hovedbrukeren i {{telegram}} kunne ikke lagres. Sjekk tilgangen til den lokale disken og prøv sammenkoblingen igjen.",
-          "unavailable": "Sammenkobling er utilgjengelig til {{telegram}}-boten kan koble til."
-        },
-        "platform": {
-          "encryptionAccess": "Sikker lagring av tokener er utilgjengelig. Avslutt og åpne {{product}} igjen, {{recoveryAction}}, og velg Sjekk igjen.",
-          "encryptionSave": "Sikker lagring av tokener er utilgjengelig. Avslutt og åpne {{product}} igjen, {{recoveryAction}}, kopier bottokenet på nytt og prøv igjen.",
-          "encryptionUnchanged": "Sikker lagring er utilgjengelig, så {{telegram}}-boten din er uendret. Avslutt og åpne {{product}} igjen, {{recoveryAction}}, og kopier tokenet på nytt.",
-          "offline": "{{telegram}} er frakoblet. {{product}} fortsetter å prøve mens {{computer}} er våken og tilkoblet internett.",
-          "removed": "{{telegram}}-tilkoblingen er slettet fra {{computer}}.",
-          "suspended": "Meldingshenting fra {{telegram}} er satt på pause mens {{computer}} er i dvale.",
-          "webhookConnect": "Boten du kopierte tokenet fra, bruker fortsatt en webhook. Fjern webhooken før du kobler den sammen med {{computer}}.",
-          "webhookVerified": "Boten er bekreftet. Fjern webhooken før du kobler den sammen med {{computer}}."
-        },
-        "sender": {
-          "added": "{{telegram}}-bruker lagt til.",
-          "daemonUncertain": "Listen over tillatte brukere kan ha blitt endret, men {{product}} kunne ikke bekrefte det. Start {{product}} på nytt og sjekk listen.",
-          "removed": "{{telegram}}-bruker fjernet.",
-          "storageUncertain": "Listen over tillatte brukere kan ha blitt endret, men {{product}} kunne ikke bekrefte lagringen. Start {{product}} på nytt og sjekk listen før du prøver igjen."
-        },
-        "unavailable": "{{telegram}}-innstillingene er ikke tilgjengelige. Hold appen åpen og prøv igjen.",
-        "working": {
-          "acknowledgeGap": "Fjerner leveringsadvarselen for {{telegram}}…",
-          "addSender": "Legger til en {{telegram}}-bruker…",
-          "beginPairing": "Oppretter en privat sammenkoblingskode…",
-          "cancelPairing": "Avbryter sammenkobling…",
-          "disable": "Slår av {{telegram}}…",
-          "enable": "Slår på {{telegram}}…",
-          "pasteToken": "Leser og bekrefter {{telegram}}-tokenet…",
-          "reconcile": "Sjekker {{telegram}}-tilkoblingen…",
-          "remove": "Sletter {{telegram}}-tilkoblingen…",
-          "removeSender": "Fjerner {{telegram}}-brukeren…",
-          "removeWebhook": "Fjerner botens webhook…"
-        }
-      },
-      "gap": {
-        "acknowledge": "Bekreft",
-        "detail": "Boten startet igjen etter et langt opphold, så meldinger sendt i denne perioden har kanskje ikke nådd {{product}}. Sjekk {{telegram}}-samtalen før du fjerner denne advarselen.",
-        "title": "Sjekk {{telegram}} for tapte meldinger"
-      },
-      "paired": "Koblet sammen med en hovedbruker i {{telegram}}",
-      "pairing": {
-        "cancel": "Avbryt sammenkobling",
-        "code": "Sammenkoblingskode for {{telegram}}",
-        "detail": "En kode som varer i ett minutt, sikrer at bare personen med tilgang til {{computer}} kan overta boten.",
-        "expired": "Sammenkoblingskoden utløp før den ble brukt. Opprett en ny kode når du er klar.",
-        "expires": "Utløper {{time}}",
-        "instruction": "Send denne koden som en privat melding til @{{username}}. Den første kontoen som sender den, blir hovedbruker, og boten forblir tilkoblet.",
-        "primary": "Koble til hovedbrukeren",
-        "refused": "Sammenkobling ble avvist fordi denne boten allerede har en hovedbruker.",
-        "restart": "Opprett ny kode og slå på",
-        "start": "Start sammenkobling og slå på",
-        "storageFailed": "Hovedbrukeren i {{telegram}} kunne ikke lagres. Sjekk tilgangen til den lokale disken og prøv sammenkoblingen igjen.",
-        "storageUncertain": "Hovedbrukeren i {{telegram}} kan ha blitt lagret, men {{product}} kunne ikke bekrefte lagringen. Start {{product}} på nytt og sjekk {{telegram}} før du kobler sammen igjen.",
-        "title": "Koble sammen {{telegram}}-kontoen din",
-        "unavailable": "Sammenkobling er utilgjengelig til {{telegram}}-boten kan koble til."
-      },
-      "reloadDetail": "Last inn den lagrede tilkoblingsstatusen på nytt før du prøver en annen handling.",
-      "retry": "Prøv igjen",
-      "sender": {
-        "add": "Legg til bruker",
-        "additional": "Ekstra tillatt bruker",
-        "addTitle": "Legg til en {{telegram}}-bruker-ID",
-        "advanced": "Avansert · tillatte brukere",
-        "help": "Legg bare til personer du stoler på til å bruke treneren din og delte utøverdata.",
-        "list": "Tillatte {{telegram}}-brukere",
-        "loadFailed": "Tillatte brukere kunne ikke lastes inn. {{product}} prøver igjen automatisk.",
-        "loading": "Laster inn tillatte brukere…",
-        "primary": "Hovedbruker · påkrevd",
-        "remove": "Fjern",
-        "removeAria": "Fjern {{telegram}}-bruker {{senderId}}",
-        "removeConfirm": "Fjern bruker",
-        "removeDetail": "Denne brukeren mister tilgangen til treneren din og utøverdataene dine til du legger til avsender-ID {{senderId}} igjen.",
-        "removeTitle": "Fjerne {{telegram}}-bruker {{senderId}}?",
-        "validation": "Skriv inn en numerisk {{telegram}}-bruker-ID med minst to sifre."
-      },
-      "setup": {
-        "afterBotfather": "om en bot, kopier tokenet og kom tilbake hit. {{product}} leser tokenet direkte fra utklippstavlen. Det finnes ikke noe tokenfelt.",
-        "ask": "Be",
-        "cancel": "Avbryt",
-        "cancelAria": "Avbryt oppsett av {{telegram}}-bot",
-        "connect": "Koble til",
-        "detail": "Koble til en {{telegram}}-bot med et kopiert token.",
-        "paste": "Lim inn token fra utklippstavlen",
-        "title": "Opprett en bot med {{botFather}}"
-      },
-      "suspended": "Meldingshenting fra {{telegram}} gjenopptas når {{computer}} våkner.",
-      "title": "Kanaler",
-      "unavailable": "{{telegram}}-status er utilgjengelig",
-      "verified": "Boten er bekreftet. Når du starter sammenkoblingen, slås {{telegram}} på",
-      "webhook": {
-        "detail": "{{telegram}} kan ikke levere til en webhook og {{computer}} samtidig. Denne handlingen beholder ventende oppdateringer og lar skrivebordsappen begynne å hente meldinger.",
-        "remove": "Fjern webhook",
-        "title": "Fjern den eksisterende webhooken"
-      }
     },
     "title": "Innstillinger"
   },
@@ -1229,7 +1048,6 @@
       "retryActivation": "Prøv aktivering igjen",
       "signIn": "Logg på med {{chatgpt}}"
     },
-    "chatSubtitle": "Koble til det treneren din trenger. {{telegram}} er valgfritt og blokkerer aldri Chat.",
     "checking": {
       "heading": "Sjekker oppsettet ditt",
       "rowSubtitle": "Sjekker hva som allerede er tilkoblet…",
@@ -1373,31 +1191,6 @@
     "settingsHeading": "Oppsett",
     "startCoaching": "Start veiledning",
     "statusUnavailable": "Oppsettstatusen kunne ikke lastes inn. Sjekk at {{product}} kjører, og prøv igjen.",
-    "telegram": {
-      "announcement": "Oppsett av {{telegram}}-bot er åpnet under denne raden.",
-      "ask": "Be",
-      "availability": "{{telegram}} fungerer mens {{product}} kjører, og {{computer}} er våken og tilkoblet internett.",
-      "cancelLabel": "Avbryt oppsett av {{telegram}}-bot",
-      "checkAgain": "Sjekk igjen",
-      "connecting": "Kobler til…",
-      "create": "Opprett",
-      "createAfterBotFather": "om en bot, kopier tokenet og kom tilbake hit. {{product}} leser og bekrefter tokenet direkte fra utklippstavlen. Tokenet vises aldri.",
-      "createCopy": "Be {{botFather}} om en bot, kopier tokenet og kom tilbake hit. {{product}} leser og bekrefter tokenet direkte fra utklippstavlen. Tokenet vises aldri.",
-      "createLabel": "Opprett {{telegram}}-bot",
-      "createTitle": "Opprett en bot med {{botFather}}",
-      "delete": "Slett",
-      "deleteConnection": "Slett tilkobling",
-      "deleteCopy": "Dette slår av {{telegram}} og sletter det krypterte tokenet og tilgangen for tillatte brukere fra {{computer}}. {{telegram}}-boten og samtalen beholdes i {{telegram}}.",
-      "deleteLabel": "Slett {{telegram}}-tilkoblingen",
-      "deleteTitle": "Slette {{telegram}}-tilkoblingen?",
-      "deleting": "Sletter…",
-      "notDeleted": "{{telegram}}-tilkoblingen ble ikke slettet fra {{computer}}.",
-      "optional": "Valgfritt",
-      "unappliedToken": "Det kopierte tokenet ble ikke tatt i bruk. Den nåværende {{telegram}}-boten er uendret.",
-      "useToken": "Bruk kopiert token",
-      "verified": "Bot bekreftet · @{{username}}",
-      "verifiedPrefix": "Bot bekreftet"
-    },
     "training": {
       "cancelLabel": "Avbryt {{intervals}}-oppsett",
       "cancelSignIn": "Avbryt pålogging",
@@ -1459,10 +1252,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "Kryptering i {{operatingSystem}} er utilgjengelig. Sørg for at {{keychain}} er tilgjengelig, og prøv igjen.",
         "windows": "Kryptering av tilgangsopplysninger i {{operatingSystem}} ({{encryption}}) er utilgjengelig. Avslutt og åpne {{product}} igjen, og prøv igjen."
-      },
-      "credentialRecoveryAction": {
-        "mac": "lås opp påloggingsnøkkelringen",
-        "windows": "sørg for at kryptering av tilgangsopplysninger i {{operatingSystem}} ({{encryption}}) er tilgjengelig"
       }
     }
   },
@@ -2535,10 +2324,8 @@
   },
   "desktop": {
     "credentials": {
-      "macRecovery": "lås opp påloggingsnøkkelringen",
       "macUnavailable": "Kryptering i {{operatingSystem}} er ikke tilgjengelig. Sørg for at Nøkkelring er tilgjengelig, og prøv igjen.",
       "windowsIdentityFailed": "Tilknytning av skrivebordsappens identitet i {{operatingSystem}} mislyktes",
-      "windowsRecovery": "sørg for at kryptering av tilgangsopplysninger (DPAPI) i {{operatingSystem}} er tilgjengelig",
       "windowsUnavailable": "Kryptering av tilgangsopplysninger (DPAPI) i {{operatingSystem}} er ikke tilgjengelig. Avslutt og åpne {{product}} på nytt, og prøv igjen.",
       "windowsUserDataFailed": "Tilknytning av brukerdata i {{operatingSystem}} mislyktes"
     },
@@ -2579,7 +2366,6 @@
       "restartPc": "start PC-en på nytt"
     },
     "tray": {
-      "checkingConnection": "Kontrollerer tilkoblingen",
       "closeHint": "Lukk vinduet uten å avslutte appen. Høyreklikk på ikonet i menylinjen for flere alternativer.",
       "coach": "Sykkeltrener",
       "menuBarStatus": "Status for {{product}} i menylinjen",
@@ -2592,28 +2378,7 @@
       "settings": "Innstillinger…",
       "startAtLogin": "Start i bakgrunnen ved pålogging",
       "tag": {
-        "active": "aktiv",
-        "attention": "krever tilsyn",
-        "checking": "kontrollerer",
-        "conflict": "konflikt",
-        "off": "av",
-        "online": "tilkoblet",
-        "paused": "satt på pause",
-        "retrying": "prøver igjen",
-        "starting": "starter",
-        "warning": "advarsel"
-      },
-      "telegram": {
-        "conflict": "En annen prosess henter meldinger for boten",
-        "connected": "Koblet til Telegram",
-        "connecting": "Kobler til Telegram",
-        "missedMessages": "Se etter meldinger du har gått glipp av",
-        "needsAttention": "Telegram krever tilsyn",
-        "off": "Telegram er slått av",
-        "reconnecting": "Telegram kobler til på nytt",
-        "suspended": "Telegram er satt på pause mens denne Macen er i dvale",
-        "tokenRejected": "Telegram-token avvist",
-        "transferRequired": "Boten må overføres"
+        "active": "aktiv"
       }
     }
   },

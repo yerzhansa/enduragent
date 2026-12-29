@@ -34,23 +34,6 @@ import {
 } from "@enduragent/coach-contract";
 import type { CyclingFtpAnchorResolver } from "@enduragent/kernel/anchors";
 
-const trustedLanguageRequests = new WeakSet<object>();
-
-export function withTrustedTurnLanguage(engine: CoachEngine): CoachEngine {
-  return {
-    ...engine,
-    async chat(request, onEvent) {
-      const trustedRequest = { ...request };
-      trustedLanguageRequests.add(trustedRequest);
-      try {
-        return await engine.chat(trustedRequest, onEvent);
-      } finally {
-        trustedLanguageRequests.delete(trustedRequest);
-      }
-    },
-  };
-}
-
 export interface SpendCapReader {
   getSpendSummary(): Promise<SpendSummary>;
 }
@@ -181,10 +164,7 @@ export function createCoachEngineAdapter(input: CoachEngineAdapterInput): CoachE
         effectiveAtEpochS: callEpochS,
         evaluatedAtEpochS: callEpochS,
       });
-      const language =
-        trustedLanguageRequests.has(request) && parsed.turn?.language !== undefined
-          ? { language: parsed.turn.language, source: parsed.turn.languageSource }
-          : await input.coachLanguage.resolveFor({ athleteText: parsed.message });
+      const language = await input.coachLanguage.resolveFor({ athleteText: parsed.message });
       const resolvedRequest = {
         ...parsed,
         turn: {

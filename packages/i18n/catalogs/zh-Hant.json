@@ -509,7 +509,6 @@
     },
     "preferences": "偏好設定",
     "privacy": {
-      "bot": "此開關也適用於此應用程式執行的 Telegram 機器人。",
       "more": "我們傳送的內容",
       "sent": {
         "ip": "所在國家/地區是根據 IP 位址判斷。我們的伺服器讀取後會刪除該 IP。"
@@ -815,7 +814,7 @@
       "repairRequired": "必須重新載入已儲存憑證的狀態，才能繼續初始設定。",
       "reset": {
         "confirm": "移除所有憑證",
-        "detail": "這會從 {{computer}} 移除所有已儲存的 AI 憑證、{{chatgpt}} 個人檔案、{{intervals}} 金鑰與 {{telegram}} 權杖。帳號與已匯入的資料會保留。",
+        "detail": "這會從 {{computer}} 移除所有已儲存的 AI 憑證、{{chatgpt}} 個人檔案與 {{intervals}} 金鑰。帳號與已匯入的資料會保留。",
         "title": "要移除所有憑證嗎？"
       },
       "retry": "重試",
@@ -904,187 +903,7 @@
       "todayDate": "今天 · {{date}}",
       "unavailable": "無法取得支出資料。"
     },
-    "title": "設定",
-    "telegram": {
-      "attention": {
-        "conflict": "另一個應用程式已在使用此機器人。請先在那裡停止，再選擇「再次檢查」。",
-        "credentialUnavailable": "無法讀取已儲存的機器人權杖。請結束並重新開啟 {{product}}，再選擇「再次檢查」；或刪除機器人後重新連結。",
-        "daemonUnavailable": "無法使用本機教練服務。請保持 {{product}} 開啟，再選擇「再次檢查」。",
-        "drainRequired": "一則 {{telegram}} 回覆尚未完成。請稍候再試。",
-        "encryption": "無法使用權杖安全儲存空間。請結束並重新開啟 {{product}}，{{recoveryAction}}，再選擇「再次檢查」。",
-        "homeMismatch": "桌面應用程式已連結至另一個運動員主目錄。請重新啟動 {{product}} 後再次檢查。",
-        "identityUnknown": "無法驗證已儲存的 {{telegram}} 連線。請先選擇「再次檢查」，再嘗試其他操作。",
-        "invalidToken": "{{telegram}} 拒絕了已儲存的權杖。請刪除此連線，再使用從 {{botFather}} 複製的權杖連結新的機器人。",
-        "offline": "{{telegram}} 暫時離線。只要 {{computer}} 保持喚醒並連上網路，{{product}} 就會重試。",
-        "startFailed": "無法啟動 {{telegram}}。請保持 {{product}} 開啟、檢查網路連線，再選擇「再次檢查」。",
-        "storageFailed": "無法儲存加密的機器人憑證。請檢查本機磁碟存取權限後重試。",
-        "storageUncertain": "{{telegram}} 設定可能未完整儲存。請保持 {{telegram}} 不變，先選擇「再次檢查」，再嘗試其他操作。",
-        "transferRequired": "此機器人屬於另一個 {{product}} 安裝或代管部署。請先在該處刪除連線，再使用複製的權杖在此重新連結。",
-        "unsafeBackend": "沒有安全儲存空間時，{{product}} 不會讀取機器人權杖。請結束並重新開啟 {{product}}，再選擇「再次檢查」。"
-      },
-      "availability": "{{telegram}} 只有在 {{product}} 與其本機教練服務執行中，且 {{computer}} 保持喚醒並連上網路時才能運作。",
-      "channel": {
-        "conflict": "輪詢衝突",
-        "connecting": "正在連線",
-        "failed": "需要處理",
-        "off": "已關閉",
-        "online": "線上",
-        "reconnecting": "正在重新連線",
-        "suspended": "睡眠期間暫停",
-        "tokenRejected": "權杖遭拒",
-        "transferRequired": "需要移轉",
-        "waitingForCredential": "需要機器人權杖"
-      },
-      "check": "再次檢查",
-      "delete": {
-        "action": "刪除",
-        "confirm": "刪除連線",
-        "detail": "這會關閉機器人，並從 {{computer}} 刪除其加密權杖與允許使用者的存取權限。{{telegram}} 機器人及其聊天仍會保留在 {{telegram}}。",
-        "title": "要從 {{computer}} 刪除 @{{botUsername}} 嗎？"
-      },
-      "detail": "最好使用專用機器人；它會共用你的運動員記憶、訓練資料與計畫。先前機器人的聊天記錄不會移轉。",
-      "disable": "關閉",
-      "enable": "開啟",
-      "feedback": {
-        "failure": {
-          "change": "無法變更 {{telegram}} 設定。請重試。",
-          "changeStorageUnverified": "無法驗證儲存狀態，因此未套用變更。請重新啟動 {{product}} 並檢查此設定後再試。",
-          "changeUncertain": "{{telegram}} 變更可能已開始，但 {{product}} 無法確認是否完成。請重新啟動 {{product}} 並檢查此設定後再試。",
-          "clipboardClearFailed": "無法清除剪貼簿，因此未使用複製的權杖。目前的 {{telegram}} 機器人未變更。",
-          "clipboardUnavailable": "無法讀取剪貼簿。未使用任何 {{telegram}} 權杖。",
-          "connectUncertain": "{{product}} 無法確認 {{telegram}} 連線。請重新啟動 {{product}} 並檢查 {{telegram}} 後再試。",
-          "invalidToken": "{{telegram}} 拒絕了複製的權杖。目前的 {{telegram}} 機器人未變更。",
-          "invalidTokenFormat": "剪貼簿中沒有有效的 {{telegram}} 機器人權杖。目前的 {{telegram}} 機器人未變更。",
-          "pairing": "無法開始配對。請檢查機器人連線後重試。",
-          "pairingUncertain": "主要 {{telegram}} 使用者可能已儲存，但 {{product}} 無法驗證儲存狀態。請重新啟動 {{product}} 並檢查 {{telegram}} 後再配對。",
-          "pasteToken": "無法驗證或儲存機器人權杖。請從 {{botFather}} 複製新的權杖後重試。",
-          "removeStorageUnverified": "{{product}} 無法確認 {{telegram}} 連線是否已刪除。請重新啟動 {{product}} 並檢查 {{telegram}} 後再試。",
-          "removeUncertain": "{{telegram}} 連線可能尚未刪除完成。請重新啟動 {{product}} 並檢查機器人是否仍連線，再重試。",
-          "senders": "無法變更允許使用者清單。請檢查使用者 ID 後重試。",
-          "storageFailed": "無法儲存複製的權杖。目前的 {{telegram}} 機器人未變更。",
-          "tokenNotApplied": "未套用複製的權杖。目前的 {{telegram}} 機器人未變更。",
-          "tokenStorageUnverified": "複製的權杖未儲存；你的 {{telegram}} 機器人未變更。請重新啟動 {{product}} 並檢查 {{telegram}} 後再試。",
-          "unsafeAccess": "沒有安全儲存空間時，{{product}} 不會讀取機器人權杖。請結束並重新開啟 {{product}}，再選擇「再次檢查」。",
-          "unsafeToken": "沒有安全儲存空間時，{{product}} 不會儲存機器人權杖。請結束並重新開啟 {{product}}，再次複製權杖後重試。",
-          "unsafeTokenUnchanged": "沒有安全儲存空間，權杖未儲存；你的 {{telegram}} 機器人未變更。請結束並重新開啟 {{product}}，再重新複製權杖。",
-          "validationUnavailable": "{{telegram}} 目前無法驗證複製的權杖。目前的 {{telegram}} 機器人未變更。",
-          "webhook": "無法移除 webhook。請檢查網路連線後重試。",
-          "webhookRemovalRequired": "複製權杖所屬的機器人仍在使用 webhook。請移除 webhook，再刪除目前的連線並連結此機器人。"
-        },
-        "health": {
-          "conflict": "另一個服務正在輪詢此機器人。請停止該部署後再次檢查。",
-          "connecting": "{{telegram}} 正在連線。",
-          "failed": "{{telegram}} 需要處理。請保持應用程式開啟、檢查連線後重試。",
-          "gap": "{{telegram}} 在長時間中斷後重新連線。部分訊息可能未送達。",
-          "invalidToken": "{{telegram}} 拒絕了此權杖。請刪除連線，再使用從 {{botFather}} 取得的新權杖連結新的機器人。",
-          "off": "{{telegram}} 已關閉。",
-          "online": "{{telegram}} 已上線。",
-          "transferRequired": "此機器人仍屬於另一個桌面應用程式安裝。請先在該處刪除連線，再於此處連結。",
-          "waitingForToken": "請從 {{botFather}} 複製機器人權杖，再從剪貼簿貼上。"
-        },
-        "pairing": {
-          "cancelled": "已取消 {{telegram}} 配對。",
-          "connected": "{{telegram}} 已連結至 @{{username}}。需要設定配對。",
-          "expired": "配對碼尚未使用就已過期。準備好後請建立新配對碼。",
-          "paired": "{{telegram}} 已與主要使用者配對。",
-          "ready": "配對碼已就緒。請在 {{telegram}} 中傳送給機器人。",
-          "refused": "此機器人已有主要使用者，因此已拒絕配對。",
-          "replaced": "新的 {{telegram}} 配對碼已就緒。請在 {{telegram}} 中傳送給機器人。",
-          "storageFailed": "無法儲存主要 {{telegram}} 使用者。請檢查本機磁碟存取權限後再次配對。",
-          "unavailable": "必須等 {{telegram}} 機器人能夠連線後，才能配對。"
-        },
-        "platform": {
-          "encryptionAccess": "無法使用權杖安全儲存空間。請結束並重新開啟 {{product}}，{{recoveryAction}}，再選擇「再次檢查」。",
-          "encryptionSave": "無法使用權杖安全儲存空間。請結束並重新開啟 {{product}}，{{recoveryAction}}，再次複製機器人權杖後重試。",
-          "encryptionUnchanged": "無法使用安全儲存空間，因此你的 {{telegram}} 機器人未變更。請結束並重新開啟 {{product}}，{{recoveryAction}}，再重新複製權杖。",
-          "offline": "{{telegram}} 已離線。只要 {{computer}} 保持喚醒並連上網路，{{product}} 就會持續重試。",
-          "removed": "已從 {{computer}} 刪除 {{telegram}} 連線。",
-          "suspended": "{{computer}} 睡眠期間，{{telegram}} 輪詢會暫停。",
-          "webhookConnect": "複製權杖所屬的機器人仍在使用 webhook。請先移除 webhook，再與 {{computer}} 配對。",
-          "webhookVerified": "機器人已驗證。請先移除其 webhook，再與 {{computer}} 配對。"
-        },
-        "sender": {
-          "added": "已新增 {{telegram}} 使用者。",
-          "daemonUncertain": "允許使用者清單可能已變更，但 {{product}} 無法確認。請重新啟動 {{product}} 並檢查清單。",
-          "removed": "已移除 {{telegram}} 使用者。",
-          "storageUncertain": "允許使用者清單可能已變更，但 {{product}} 無法驗證儲存狀態。請重新啟動 {{product}} 並檢查清單後再試。"
-        },
-        "unavailable": "無法使用 {{telegram}} 設定。請保持應用程式開啟後重試。",
-        "working": {
-          "acknowledgeGap": "正在清除 {{telegram}} 傳送警告…",
-          "addSender": "正在新增 {{telegram}} 使用者…",
-          "beginPairing": "正在建立私人配對碼…",
-          "cancelPairing": "正在取消配對…",
-          "disable": "正在關閉 {{telegram}}…",
-          "enable": "正在開啟 {{telegram}}…",
-          "pasteToken": "正在讀取並驗證 {{telegram}} 權杖…",
-          "reconcile": "正在檢查 {{telegram}} 連線…",
-          "remove": "正在刪除 {{telegram}} 連線…",
-          "removeSender": "正在移除 {{telegram}} 使用者…",
-          "removeWebhook": "正在移除機器人的 webhook…"
-        }
-      },
-      "gap": {
-        "acknowledge": "已知悉",
-        "detail": "機器人在長時間中斷後恢復，因此該段期間傳送的訊息可能未送達 {{product}}。清除此警告前，請先檢查 {{telegram}} 聊天。",
-        "title": "檢查 {{telegram}} 是否有遺漏的訊息"
-      },
-      "paired": "已與主要 {{telegram}} 使用者配對",
-      "pairing": {
-        "cancel": "取消配對",
-        "code": "{{telegram}} 配對碼",
-        "detail": "配對碼有效期限為一分鐘，確保只有能存取 {{computer}} 的人可以取得機器人的使用權。",
-        "expired": "配對碼尚未使用就已過期。準備好後請建立新配對碼。",
-        "expires": "於 {{time}} 到期",
-        "instruction": "請以私人訊息將此配對碼傳送給 @{{username}}。第一個傳送的帳號會成為主要使用者，機器人也會保持上線。",
-        "primary": "配對主要使用者",
-        "refused": "此機器人已有主要使用者，因此已拒絕配對。",
-        "restart": "建立新配對碼並開啟",
-        "start": "開始配對並開啟",
-        "storageFailed": "無法儲存主要 {{telegram}} 使用者。請檢查本機磁碟存取權限後再次配對。",
-        "storageUncertain": "主要 {{telegram}} 使用者可能已儲存，但 {{product}} 無法驗證儲存狀態。請重新啟動 {{product}} 並檢查 {{telegram}} 後再配對。",
-        "title": "配對 {{telegram}} 帳號",
-        "unavailable": "必須等 {{telegram}} 機器人能夠連線後，才能配對。"
-      },
-      "reloadDetail": "請先重新載入已儲存的連線狀態，再嘗試其他操作。",
-      "retry": "重試",
-      "sender": {
-        "add": "新增使用者",
-        "additional": "其他允許的使用者",
-        "addTitle": "新增 {{telegram}} 使用者 ID",
-        "advanced": "進階 · 允許的使用者",
-        "help": "僅新增您信任的人，讓他們使用教練與共用的運動員資料。",
-        "list": "允許的 {{telegram}} 使用者",
-        "loadFailed": "無法載入允許的使用者。{{product}} 將自動重試。",
-        "loading": "正在載入允許的使用者…",
-        "primary": "主要使用者 · 必填",
-        "remove": "移除",
-        "removeAria": "移除 {{telegram}} 使用者 {{senderId}}",
-        "removeConfirm": "移除使用者",
-        "removeDetail": "在你重新新增傳送者 ID {{senderId}} 之前，此使用者將無法使用你的教練與運動員資料。",
-        "removeTitle": "要移除 {{telegram}} 使用者 {{senderId}} 嗎？",
-        "validation": "請輸入至少兩位數字的 {{telegram}} 使用者 ID。"
-      },
-      "setup": {
-        "afterBotfather": "建立機器人，複製其權杖後返回這裡。{{product}} 會直接從剪貼簿讀取權杖；此處沒有權杖輸入欄位。",
-        "ask": "請",
-        "cancel": "取消",
-        "cancelAria": "取消 {{telegram}} 機器人設定",
-        "connect": "連結",
-        "detail": "使用複製的權杖連結 {{telegram}} 機器人。",
-        "paste": "從剪貼簿貼上權杖",
-        "title": "透過 {{botFather}} 建立機器人"
-      },
-      "suspended": "{{computer}} 喚醒後，{{telegram}} 輪詢將恢復。",
-      "title": "通訊管道",
-      "unavailable": "無法取得 {{telegram}} 狀態",
-      "verified": "機器人已驗證；開始配對將開啟 {{telegram}}",
-      "webhook": {
-        "detail": "{{telegram}} 無法同時傳送至 webhook 與 {{computer}}。此操作會保留待處理的更新，並讓桌面應用程式開始輪詢。",
-        "remove": "移除 webhook",
-        "title": "移除現有的 webhook"
-      }
-    }
+    "title": "設定"
   },
   "setup": {
     "ai": {
@@ -1222,7 +1041,6 @@
       "retryActivation": "重試啟用",
       "signIn": "使用 {{chatgpt}} 登入"
     },
-    "chatSubtitle": "連結教練需要的服務。{{telegram}} 為選用項目，不會影響聊天功能。",
     "checking": {
       "heading": "正在檢查初始設定",
       "rowSubtitle": "正在檢查已連結的項目…",
@@ -1365,31 +1183,6 @@
     "settingsHeading": "初始設定",
     "startCoaching": "開始接受指導",
     "statusUnavailable": "無法載入初始設定狀態。請確認 {{product}} 正在執行後重試。",
-    "telegram": {
-      "announcement": "{{telegram}} 機器人設定已在此列下方開啟。",
-      "ask": "請",
-      "availability": "{{product}} 執行中，且 {{computer}} 保持喚醒並連上網路時，{{telegram}} 才能運作。",
-      "cancelLabel": "取消 {{telegram}} 機器人設定",
-      "checkAgain": "再次檢查",
-      "connecting": "正在連線…",
-      "create": "建立",
-      "createAfterBotFather": "建立機器人，複製其權杖後返回這裡。{{product}} 會直接從剪貼簿讀取並驗證權杖，全程不會顯示權杖。",
-      "createCopy": "請 {{botFather}} 建立機器人，複製其權杖後返回這裡。{{product}} 會直接從剪貼簿讀取並驗證權杖，全程不會顯示權杖。",
-      "createLabel": "建立 {{telegram}} 機器人",
-      "createTitle": "透過 {{botFather}} 建立機器人",
-      "delete": "刪除",
-      "deleteConnection": "刪除連線",
-      "deleteCopy": "這會關閉 {{telegram}}，並從 {{computer}} 刪除加密權杖與允許使用者的存取權限。{{telegram}} 機器人與聊天會保留在 {{telegram}}。",
-      "deleteLabel": "刪除 {{telegram}} 連線",
-      "deleteTitle": "要刪除 {{telegram}} 連線嗎？",
-      "deleting": "正在刪除…",
-      "notDeleted": "未從 {{computer}} 刪除 {{telegram}} 連線。",
-      "optional": "選用",
-      "unappliedToken": "未套用複製的權杖。目前的 {{telegram}} 機器人未變更。",
-      "useToken": "使用複製的權杖",
-      "verified": "機器人已驗證 · @{{username}}",
-      "verifiedPrefix": "機器人已驗證"
-    },
     "training": {
       "cancelLabel": "取消 {{intervals}} 設定",
       "cancelSignIn": "取消登入",
@@ -1451,10 +1244,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "無法使用 {{operatingSystem}} 加密。請確認 {{keychain}} 可用後重試。",
         "windows": "無法使用 {{operatingSystem}} 憑證加密（{{encryption}}）。請結束並重新開啟 {{product}} 後重試。"
-      },
-      "credentialRecoveryAction": {
-        "mac": "解鎖登入鑰匙圈",
-        "windows": "確認 {{operatingSystem}} 憑證加密（{{encryption}}）可用"
       }
     }
   },
@@ -2469,10 +2258,8 @@
   },
   "desktop": {
     "credentials": {
-      "macRecovery": "解鎖登入鑰匙圈",
       "macUnavailable": "無法使用 {{operatingSystem}} 加密。請確認鑰匙圈可用後再試。",
       "windowsIdentityFailed": "{{operatingSystem}} 桌面應用程式身分繫結失敗",
-      "windowsRecovery": "確認 {{operatingSystem}} 憑證加密（DPAPI）可用",
       "windowsUnavailable": "無法使用 {{operatingSystem}} 憑證加密（DPAPI）。請結束並重新開啟 {{product}} 後再試。",
       "windowsUserDataFailed": "{{operatingSystem}} 使用者資料繫結失敗"
     },
@@ -2513,7 +2300,6 @@
       "restartPc": "重新啟動 PC"
     },
     "tray": {
-      "checkingConnection": "正在檢查連線",
       "closeHint": "關閉視窗，應用程式會繼續執行。以滑鼠右鍵按一下選單列圖示可查看更多選項。",
       "coach": "自行車教練",
       "menuBarStatus": "{{product}} 選單列狀態",
@@ -2526,28 +2312,7 @@
       "settings": "設定…",
       "startAtLogin": "登入時在背景啟動",
       "tag": {
-        "active": "執行中",
-        "attention": "需要處理",
-        "checking": "檢查中",
-        "conflict": "衝突",
-        "off": "已關閉",
-        "online": "線上",
-        "paused": "已暫停",
-        "retrying": "重試中",
-        "starting": "啟動中",
-        "warning": "警告"
-      },
-      "telegram": {
-        "conflict": "另一個輪詢程序正在使用此機器人",
-        "connected": "已連線至 Telegram",
-        "connecting": "正在連線至 Telegram",
-        "missedMessages": "檢查遺漏的訊息",
-        "needsAttention": "Telegram 需要處理",
-        "off": "Telegram 已關閉",
-        "reconnecting": "Telegram 正在重新連線",
-        "suspended": "這台 Mac 睡眠期間，Telegram 會暫停",
-        "tokenRejected": "Telegram 權杖遭拒",
-        "transferRequired": "需要移轉機器人"
+        "active": "執行中"
       }
     }
   },

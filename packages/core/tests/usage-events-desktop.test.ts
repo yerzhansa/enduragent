@@ -5,17 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createUsageEventClient, type UsageEventRequest } from "../src/usage-events/client.js";
-import {
-  createDesktopHostedBotUsage,
-  createDesktopUsageEvents,
-} from "../src/usage-events/desktop.js";
+import { createDesktopUsageEvents } from "../src/usage-events/desktop.js";
 import {
   DESKTOP_USAGE_EVENTS_STATE_FILE,
   readDesktopUsageEventsState,
   writeDesktopUsageEventsState,
 } from "../src/usage-events/desktop-state.js";
 import { resolveUsageEventsEndpoint } from "../src/usage-events/gate.js";
-import { USAGE_INSTALL_ID_FILE } from "../src/usage-events/install-id.js";
 
 const LOOPBACK = "http://127.0.0.1:43210/v1/events";
 const roots: string[] = [];
@@ -163,7 +159,7 @@ describe("desktop usage events", () => {
 
   it("drops every unsent event the moment sharing is turned off and resumes when turned back on", async () => {
     const { events, sent } = desktop(home());
-    events.record({ name: "conversation_started" });
+    events.record({ name: "intervals_connected" });
     events.setSharing(false);
     events.record({ name: "message_sent" });
     events.setSharing(true);
@@ -248,84 +244,6 @@ describe("desktop usage events", () => {
   });
 });
 
-describe("desktop-hosted bot usage", () => {
-  function bot(homeRoot: string, env: Record<string, string> = {}) {
-    const wire = recorder();
-    const usage = createDesktopHostedBotUsage({
-      homeRoot,
-      appVersion: "0.6.0",
-      env: { ENDURAGENT_USAGE_EVENTS_ENDPOINT: LOOPBACK, ...env },
-      request: wire.request,
-    });
-    return { usage, sent: wire.sent };
-  }
-
-  it("sends immediately on first launch and follows the Desktop switch from the shared state file", async () => {
-    const root = home();
-    const { usage, sent } = bot(root);
-    expect(usage.sharing()).toBe(true);
-    usage.recorder.record({ name: "conversation_started" });
-    await usage.settled();
-    expect(sent.map((body) => body.event)).toEqual(["conversation_started"]);
-    expect(sent[0]).toMatchObject({ surface: "telegram-desktop" });
-    expect(sent[0]).not.toHaveProperty("os");
-
-    writeDesktopUsageEventsState(root, { sharing: false });
-    usage.recorder.record({ name: "message_sent" });
-    await usage.settled();
-    expect(sent).toHaveLength(1);
-    expect(usage.sharing()).toBe(false);
-    usage.close();
-  });
-
-  it("drops an event already queued when the Desktop switch turns off before it is sent", async () => {
-    const root = home();
-    writeDesktopUsageEventsState(root, { sharing: true });
-    const { usage, sent } = bot(root);
-    usage.recorder.record({ name: "message_sent" });
-    writeDesktopUsageEventsState(root, { sharing: false });
-    await usage.settled();
-    expect(sent).toEqual([]);
-    usage.close();
-  });
-
-  it("shares the desktop install id", async () => {
-    const root = home();
-    const hosted = bot(root);
-    const app = desktop(root);
-    hosted.usage.recorder.record({ name: "message_sent" });
-    app.events.record({ name: "app_opened" });
-    await Promise.all([hosted.usage.settled(), app.events.settled()]);
-    expect(hosted.sent[0]?.install_id).toBe(app.sent[0]?.install_id);
-  });
-
-  it("sends nothing unless the loopback or official endpoint is set", async () => {
-    const root = home();
-    writeDesktopUsageEventsState(root, { sharing: true });
-    const usage = createDesktopHostedBotUsage({ homeRoot: root, appVersion: "0.6.0", env: {} });
-    usage.recorder.record({ name: "message_sent" });
-    await usage.settled();
-    expect(usage.sharing()).toBe(false);
-    expect(usage.usageLine()).toBeUndefined();
-    expect(() => readFileSync(join(root, USAGE_INSTALL_ID_FILE))).toThrow();
-  });
-
-  it("writes the same usage line the self-hosted bot prints", async () => {
-    const root = home();
-    expect(bot(root).usage.usageLine()).toMatchObject({ key: "telegram.usage.on" });
-    writeDesktopUsageEventsState(root, { sharing: false });
-    expect(bot(root).usage.usageLine()).toMatchObject({
-      key: "telegram.usage.off",
-      vars: { variable: "Settings › Privacy" },
-    });
-    expect(bot(root, { ENDURAGENT_NO_USAGE_PING: "1" }).usage.usageLine()).toMatchObject({
-      key: "telegram.usage.offNoCheck",
-      vars: { variable: "Settings › Privacy", checkVariable: "ENDURAGENT_NO_USAGE_PING=1" },
-    });
-    expect(bot(root, { CI: "true" }).usage.usageLine()).toMatchObject({ key: "telegram.usage.ci" });
-  });
-});
-
 describe("usage event transport", () => {
   async function fixtureServer(
     respond: (
@@ -399,8 +317,9 @@ describe("usage event transport", () => {
   it("gives up on a hung endpoint after the timeout without retrying", async () => {
     const fixture = await fixtureServer(() => "hang");
     const client = createUsageEventClient({
-      surface: "telegram-self-hosted",
+      surface: "cli",
       appVersion: "2026.5.10",
+      os: "linux",
       endpoint: fixture.endpoint,
       installId: () => "b".repeat(64),
       consent: () => "granted",
@@ -415,8 +334,9 @@ describe("usage event transport", () => {
   it("counts a rejected event and an unreachable endpoint without throwing", async () => {
     const fixture = await fixtureServer(() => ({ status: 400 }));
     const rejected = createUsageEventClient({
-      surface: "telegram-self-hosted",
+      surface: "cli",
       appVersion: "2026.5.10",
+      os: "linux",
       endpoint: fixture.endpoint,
       installId: () => "c".repeat(64),
       consent: () => "granted",
@@ -426,8 +346,9 @@ describe("usage event transport", () => {
     expect(rejected.stats().outcomes).toEqual({ rejected: 1 });
 
     const unreachable = createUsageEventClient({
-      surface: "telegram-self-hosted",
+      surface: "cli",
       appVersion: "2026.5.10",
+      os: "linux",
       endpoint: "http://127.0.0.1:9/v1/events",
       installId: () => "c".repeat(64),
       consent: () => "granted",
@@ -444,8 +365,9 @@ describe("usage event transport", () => {
     });
     let calls = 0;
     const client = createUsageEventClient({
-      surface: "telegram-self-hosted",
+      surface: "cli",
       appVersion: "2026.5.10",
+      os: "linux",
       endpoint: LOOPBACK,
       installId: () => "d".repeat(64),
       consent: () => "granted",

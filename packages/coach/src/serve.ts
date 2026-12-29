@@ -3,8 +3,6 @@ import { createDesktopDaemonUsage, withUsageTurnRecorder } from "@enduragent/cor
 import { createDaemonHealthState, createHealthzRequestHandler } from "./daemon/healthz-server.js";
 import { createCoachRpcServer, ensureDaemonToken } from "./daemon/rpc-server.js";
 import { createInvocationCoordinator } from "./daemon/invocation-coordinator.js";
-import { createDesktopTelegramController } from "./desktop-telegram-controller.js";
-import { createDesktopTelegramRuntimeFactory } from "./desktop-telegram-runtime.js";
 import type { LocalCoachLifecycle } from "./local-runner.js";
 import { createPackagedSelfTestOperation } from "./packaged-self-test.js";
 
@@ -21,8 +19,6 @@ export interface CoachServeDependencies {
   readonly createHealthzHandler: typeof createHealthzRequestHandler;
   readonly createHealthState: typeof createDaemonHealthState;
   readonly createInvocations: typeof createInvocationCoordinator;
-  readonly createTelegramController: typeof createDesktopTelegramController;
-  readonly createTelegramRuntimeFactory: typeof createDesktopTelegramRuntimeFactory;
   readonly createDesktopUsage?: typeof createDesktopDaemonUsage;
 }
 
@@ -32,8 +28,6 @@ const defaultDependencies: CoachServeDependencies = {
   createHealthzHandler: createHealthzRequestHandler,
   createHealthState: createDaemonHealthState,
   createInvocations: createInvocationCoordinator,
-  createTelegramController: createDesktopTelegramController,
-  createTelegramRuntimeFactory: createDesktopTelegramRuntimeFactory,
 };
 
 export async function runCoachServe(
@@ -61,14 +55,6 @@ export async function runCoachServe(
     const spendMeter = input.lifecycle.spendMeter;
     const healthState = dependencies.createHealthState();
     const invocations = dependencies.createInvocations();
-    const telegram = dependencies.createTelegramController({
-      dataDir: input.lifecycle.home.root,
-      createRuntime: dependencies.createTelegramRuntimeFactory({
-        lifecycle: input.lifecycle,
-        invocations,
-        appVersion: input.appVersion,
-      }),
-    });
     const owner = input.owner ?? "unmanaged-foreground";
     desktopUsage =
       owner === "app-supervised"
@@ -101,20 +87,14 @@ export async function runCoachServe(
         setDailySpendCap: ({ dailyCapUsd, mode }) => spendMeter.setDailySpendCap(dailyCapUsd, mode),
       },
       selfTestOperations: { selfTest: createPackagedSelfTestOperation() },
-      telegram,
       token: token.value,
       owner,
       athleteHome: input.lifecycle.home.root,
       healthState,
       invocations,
       desktopChat,
-      beforeInvocationDrain: async () => {
-        await telegram.stopPolling();
-        await telegram.drainPending();
-      },
       afterInvocationDrainRefusal: async () => {
         desktopChat?.changed("rest");
-        await telegram.resumePolling();
       },
       scheduleInitialRefresh,
     });
@@ -139,16 +119,6 @@ export async function runCoachServe(
           errors.push(error);
         }
         try {
-          await telegram.stopPolling();
-        } catch (error) {
-          errors.push(error);
-        }
-        try {
-          await telegram.drainPending();
-        } catch (error) {
-          errors.push(error);
-        }
-        try {
           await fence?.drain();
         } catch (error) {
           errors.push(error);
@@ -169,11 +139,6 @@ export async function runCoachServe(
       } catch (error) {
         cleanupErrors.push(error);
       }
-      try {
-        await telegram.close();
-      } catch (error) {
-        cleanupErrors.push(error);
-      }
       if (cleanupErrors.length > 0) throw cleanupErrors[0];
       return EXIT_SUCCESS;
     }
@@ -189,7 +154,6 @@ export async function runCoachServe(
     } catch (error) {
       await Promise.allSettled([quiesce()]);
       await Promise.allSettled([rpc.close()]);
-      await Promise.allSettled([telegram.close()]);
       throw error;
     }
     if (!aborted && owner !== "app-supervised") scheduleInitialRefresh();
@@ -217,11 +181,6 @@ export async function runCoachServe(
       } catch (error) {
         cleanupErrors.push(error);
       }
-    }
-    try {
-      await telegram.close();
-    } catch (error) {
-      cleanupErrors.push(error);
     }
     if (cleanupErrors.length > 0) throw cleanupErrors[0];
     return EXIT_SUCCESS;

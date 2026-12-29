@@ -13,10 +13,7 @@ import {
   credentialChangesBlocked,
   repairRequiredCredential,
 } from "../../settings/credential-controller";
-import {
-  nonTelegramSettingsMutationActive,
-  settingsMutationActive,
-} from "../../state/settings-slice";
+import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
 import { intervalsPastedKeyRetired } from "../../state/sync-slice";
 import {
@@ -136,11 +133,7 @@ export function TrainingRow(props: {
   const busy = wizard.busy;
   const credentialSettings = useEnduragentStore((state) => state.settings.credentials);
   const credentialPort = useEnduragentStore((state) => state.settingsPorts?.credentials ?? null);
-  const settingsMutating = useEnduragentStore((state) =>
-    props.placement === "settings"
-      ? settingsMutationActive(state.settings)
-      : nonTelegramSettingsMutationActive(state.settings),
-  );
+  const settingsMutating = useEnduragentStore((state) => settingsMutationActive(state.settings));
   const repairRequired = repairRequiredCredential(credentialSettings) !== null;
   const controlsDisabled =
     onboardingCredentialMutationActive(surface) ||

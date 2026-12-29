@@ -132,7 +132,7 @@ describe("settings privacy section", () => {
     );
     expect(section).not.toHaveTextContent("There is no Enduragent account");
     expect(section).toHaveTextContent(
-      "Your country comes from your IP address. Our server reads it, then deletes the IP. It goes through our server to PostHog, in the US. The switch also covers the Telegram bot this app runs.",
+      "Your country comes from your IP address. Our server reads it, then deletes the IP. It goes through our server to PostHog, in the US. What we send",
     );
     expect(within(section).getByRole("link", { name: "What we send" })).toHaveAttribute(
       "href",

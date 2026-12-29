@@ -2,17 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const electron = vi.hoisted(() => {
   class Emitter {
-    private readonly listeners = new Map<string, Set<(...args: any[]) => void>>();
-    on(name: string, listener: (...args: any[]) => void) {
+    private readonly listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+    on(name: string, listener: (...args: unknown[]) => void) {
       const listeners = this.listeners.get(name) ?? new Set();
       listeners.add(listener);
       this.listeners.set(name, listeners);
       return this;
     }
-    emit(name: string, ...args: any[]) {
+    emit(name: string, ...args: unknown[]) {
       for (const listener of this.listeners.get(name) ?? []) listener(...args);
     }
-    removeListener(name: string, listener: (...args: any[]) => void) {
+    removeListener(name: string, listener: (...args: unknown[]) => void) {
       this.listeners.get(name)?.delete(listener);
       return this;
     }
@@ -114,11 +114,10 @@ describe("tray popover", () => {
     ).toBe(508);
   });
 
-  it("creates one hardened narrow-preload window on the matching display", () => {
+  it("creates one hardened window without a preload on the matching display", () => {
     const bounds = { x: 500, y: 0, width: 16, height: 22 };
     const popover = createTrayPopover({
       url: "enduragent://app/tray.html",
-      preload: "/synthetic/tray.cjs",
       getTrayBounds: () => bounds,
     });
     expect(electron.FakeBrowserWindow.instances).toHaveLength(1);
@@ -136,7 +135,6 @@ describe("tray popover", () => {
       skipTaskbar: true,
       hasShadow: true,
       webPreferences: {
-        preload: "/synthetic/tray.cjs",
         contextIsolation: true,
         sandbox: true,
         nodeIntegration: false,
@@ -157,24 +155,9 @@ describe("tray popover", () => {
     expect(window.hide).toHaveBeenCalledOnce();
   });
 
-  it("publishes only after the isolated tray renderer finishes loading", () => {
-    const popover = createTrayPopover({
-      url: "enduragent://app/tray.html",
-      preload: "/synthetic/tray.cjs",
-      getTrayBounds: () => ({ x: 10, y: 10, width: 16, height: 16 }),
-    });
-    const window = electron.FakeBrowserWindow.instances[0]!;
-    const status = { channelState: "online", gapWarning: false };
-    popover.publishTelegramStatus(status);
-    expect(window.webContents.send).not.toHaveBeenCalled();
-    window.webContents.emit("did-finish-load");
-    expect(window.webContents.send).toHaveBeenCalledWith("desktop:tray:telegram-status", status);
-  });
-
   it("hides on blur and close before quit, then destroys once", () => {
     const popover = createTrayPopover({
       url: "enduragent://app/tray.html",
-      preload: "/synthetic/tray.cjs",
       getTrayBounds: () => ({ x: 10, y: 10, width: 16, height: 16 }),
     });
     const window = electron.FakeBrowserWindow.instances[0]!;

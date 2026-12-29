@@ -86,7 +86,7 @@ describe("control presses", () => {
     render(
       <div data-inline-confirmation="fixture">
         <button type="button">Cancel</button>
-        <button type="button" data-usage="settings.telegram.delete">
+        <button type="button" data-usage="settings.credentials.delete">
           Delete
         </button>
       </div>,
@@ -94,6 +94,6 @@ describe("control presses", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-    expect(pressed).toEqual(["settings.telegram.delete"]);
+    expect(pressed).toEqual(["settings.credentials.delete"]);
   });
 });

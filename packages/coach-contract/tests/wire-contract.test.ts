@@ -18,8 +18,6 @@ import {
   EmptyRpcParamsSchema,
   ConfigureRuntimeRpcParamsSchema,
   ConfigureRuntimeRpcResultSchema,
-  ConfigureTelegramRpcParamsSchema,
-  DeleteTelegramWebhookRpcParamsSchema,
   GetRuntimeConfigRpcParamsSchema,
   GetRuntimeConfigRpcResultSchema,
   GetSetupStatusRpcParamsSchema,
@@ -28,7 +26,6 @@ import {
   GetUnitsPreferenceRpcResultSchema,
   ImportFilesRpcParamsSchema,
   ImportFilesRpcResultSchema,
-  InspectTelegramCredentialRpcParamsSchema,
   IntervalsCredentialApprovalSchema,
   IntervalsCredentialVerificationRefusalReasonSchema,
   OperationProgressEventSchema,
@@ -47,7 +44,6 @@ import {
   ResetSessionRequestSchema,
   ResetSessionResponseSchema,
   RendererCapabilitySchema,
-  ReplaceTelegramRpcParamsSchema,
   SetUnitsPreferenceRpcParamsSchema,
   SetUnitsPreferenceRpcResultSchema,
   GetSpendSummaryRpcParamsSchema,
@@ -56,14 +52,6 @@ import {
   SelfTestRpcParamsSchema,
   SelfTestRpcResultSchema,
   SpendSummarySchema,
-  TelegramAllowedSenderRpcParamsSchema,
-  TelegramAllowedSendersMutationResultSchema,
-  TelegramAllowedSendersResultSchema,
-  TelegramControlMutationResultSchema,
-  TelegramControlSnapshotSchema,
-  TelegramClipboardCredentialSchema,
-  TelegramCredentialSchema,
-  TelegramCredentialInspectionSchema,
   ServerHandshakeFrameSchema,
   TurnEventSchema,
   UNKNOWN_CYCLING_TRAINING_CONTEXT,
@@ -113,35 +101,6 @@ const progressNotification = {
 } as const;
 
 const INTERVALS_APPROVAL = "b".repeat(64);
-
-describe("Telegram clipboard credentials", () => {
-  it("accepts representative bot-token syntax without claiming provenance or narrowing the wire credential", () => {
-    const token = "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi";
-    expect(TelegramClipboardCredentialSchema.parse(token)).toBe(token);
-    expect(TelegramClipboardCredentialSchema.parse(`12345:${"A".repeat(35)}`)).toBe(
-      `12345:${"A".repeat(35)}`,
-    );
-    expect(TelegramClipboardCredentialSchema.parse(`${"9".repeat(16)}:${"_".repeat(35)}`)).toBe(
-      `${"9".repeat(16)}:${"_".repeat(35)}`,
-    );
-    expect(TelegramCredentialSchema.parse("sk-unrelated-secret")).toBe("sk-unrelated-secret");
-
-    for (const value of [
-      "sk-unrelated-secret",
-      "password",
-      "bot-id:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi",
-      "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi",
-      "123456789:",
-      "1234:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi",
-      `123456789:${"A".repeat(34)}`,
-      `123456789:${"A".repeat(36)}`,
-      `${"9".repeat(17)}:${"A".repeat(35)}`,
-      "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg+i",
-    ]) {
-      expect(TelegramClipboardCredentialSchema.safeParse(value).success).toBe(false);
-    }
-  });
-});
 
 function roundTrip(value: unknown): CoachRpcEnvelope {
   const serialized = serializeCoachRpcEnvelope(value);
@@ -241,12 +200,6 @@ const spendSummary = SpendSummarySchema.parse({
   routes: [],
 });
 
-const telegramSnapshot = {
-  channel: { desiredState: "disabled", state: "disabled" },
-  bot: { state: "unconfigured" },
-  pairing: { state: "unpaired" },
-} as const;
-
 describe("coach request and event projection", () => {
   it("admits every strict method request", () => {
     const requests = [
@@ -284,44 +237,6 @@ describe("coach request and event projection", () => {
         params: { dailyCapUsd: 0.75 },
       },
       { jsonrpc: "2.0", id: 14, method: "selfTest", params: {} },
-      { jsonrpc: "2.0", id: 18, method: "configureTelegram", params: { token: "bot-token" } },
-      { jsonrpc: "2.0", id: 19, method: "enableTelegram", params: {} },
-      { jsonrpc: "2.0", id: 20, method: "disableTelegram", params: {} },
-      { jsonrpc: "2.0", id: 34, method: "suspendTelegramPolling", params: {} },
-      { jsonrpc: "2.0", id: 35, method: "resumeTelegramPolling", params: {} },
-      { jsonrpc: "2.0", id: 36, method: "drainTelegram", params: {} },
-      { jsonrpc: "2.0", id: 21, method: "replaceTelegram", params: { token: "new-token" } },
-      { jsonrpc: "2.0", id: 22, method: "getTelegramStatus", params: {} },
-      { jsonrpc: "2.0", id: 23, method: "reconcileTelegram", params: {} },
-      {
-        jsonrpc: "2.0",
-        id: 24,
-        method: "inspectTelegramCredential",
-        params: { token: "bot-token" },
-      },
-      {
-        jsonrpc: "2.0",
-        id: 25,
-        method: "deleteTelegramWebhook",
-        params: { token: "bot-token" },
-      },
-      { jsonrpc: "2.0", id: 26, method: "forgetTelegramCredential", params: {} },
-      { jsonrpc: "2.0", id: 32, method: "resetTelegramAccess", params: {} },
-      { jsonrpc: "2.0", id: 27, method: "beginTelegramPairing", params: {} },
-      { jsonrpc: "2.0", id: 28, method: "cancelTelegramPairing", params: {} },
-      { jsonrpc: "2.0", id: 29, method: "listTelegramAllowedSenders", params: {} },
-      {
-        jsonrpc: "2.0",
-        id: 30,
-        method: "addTelegramAllowedSender",
-        params: { senderId: 123_456 },
-      },
-      {
-        jsonrpc: "2.0",
-        id: 31,
-        method: "removeTelegramAllowedSender",
-        params: { senderId: 123_456 },
-      },
     ];
     for (const request of requests) {
       expect(CoachRpcRequestEnvelopeSchema.parse(request)).toEqual(request);
@@ -345,14 +260,6 @@ describe("coach request and event projection", () => {
         id: 5,
         method: "analyze",
         params: {},
-      }).success,
-    ).toBe(false);
-    expect(
-      CoachRpcRequestEnvelopeSchema.safeParse({
-        jsonrpc: "2.0",
-        id: 36,
-        method: "drainTelegram",
-        params: { stop: true },
       }).success,
     ).toBe(false);
   });
@@ -1134,33 +1041,6 @@ describe("coach request and event projection", () => {
       setUnitsPreference: async ({ value }) => ({ value, source: "cycling" }),
       getLanguagePreference: async () => ({ value: null }),
       setLanguagePreference: async ({ value }) => ({ value }),
-      configureTelegram: async () => ({ outcome: "applied", current: telegramSnapshot }),
-      enableTelegram: async () => telegramSnapshot,
-      disableTelegram: async () => telegramSnapshot,
-      suspendTelegramPolling: async () => telegramSnapshot,
-      resumeTelegramPolling: async () => telegramSnapshot,
-      drainTelegram: async () => telegramSnapshot,
-      replaceTelegram: async () => ({ outcome: "applied", current: telegramSnapshot }),
-      getTelegramStatus: async () => telegramSnapshot,
-      reconcileTelegram: async () => telegramSnapshot,
-      inspectTelegramCredential: async () => ({
-        status: "ready",
-        bot: { id: 10001, username: "sample_bot" },
-      }),
-      deleteTelegramWebhook: async () => ({
-        status: "ready",
-        bot: { id: 10001, username: "sample_bot" },
-      }),
-      forgetTelegramCredential: async () => telegramSnapshot,
-      resetTelegramAccess: async () => telegramSnapshot,
-      beginTelegramPairing: async () => telegramSnapshot,
-      cancelTelegramPairing: async () => telegramSnapshot,
-      listTelegramAllowedSenders: async () => ({ senders: [] }),
-      addTelegramAllowedSender: async () => ({ outcome: "applied", current: { senders: [] } }),
-      removeTelegramAllowedSender: async () => ({
-        outcome: "uncertain",
-        reason: "storage-uncertain",
-      }),
       getSpendSummary: async () => spendSummary,
       setDailySpendCap: async () => spendSummary,
       selfTest: async () => ({
@@ -1275,108 +1155,6 @@ describe("coach request and event projection", () => {
       responseSchema: SetUnitsPreferenceRpcResultSchema,
       eventSchema: NoRpcEventSchema,
     });
-    expect(COACH_RPC_METHOD_REGISTRY.configureTelegram).toEqual({
-      wireName: "configureTelegram",
-      requestSchema: ConfigureTelegramRpcParamsSchema,
-      responseSchema: TelegramControlMutationResultSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.enableTelegram).toEqual({
-      wireName: "enableTelegram",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramControlSnapshotSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.disableTelegram).toEqual({
-      wireName: "disableTelegram",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramControlSnapshotSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.suspendTelegramPolling).toEqual({
-      wireName: "suspendTelegramPolling",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramControlSnapshotSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.resumeTelegramPolling).toEqual({
-      wireName: "resumeTelegramPolling",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramControlSnapshotSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.drainTelegram).toEqual({
-      wireName: "drainTelegram",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramControlSnapshotSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.replaceTelegram).toEqual({
-      wireName: "replaceTelegram",
-      requestSchema: ReplaceTelegramRpcParamsSchema,
-      responseSchema: TelegramControlMutationResultSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.getTelegramStatus).toEqual({
-      wireName: "getTelegramStatus",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramControlSnapshotSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.reconcileTelegram).toEqual({
-      wireName: "reconcileTelegram",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramControlSnapshotSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.inspectTelegramCredential).toEqual({
-      wireName: "inspectTelegramCredential",
-      requestSchema: InspectTelegramCredentialRpcParamsSchema,
-      responseSchema: TelegramCredentialInspectionSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.deleteTelegramWebhook).toEqual({
-      wireName: "deleteTelegramWebhook",
-      requestSchema: DeleteTelegramWebhookRpcParamsSchema,
-      responseSchema: TelegramCredentialInspectionSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.forgetTelegramCredential).toEqual({
-      wireName: "forgetTelegramCredential",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramControlSnapshotSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.beginTelegramPairing).toEqual({
-      wireName: "beginTelegramPairing",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramControlSnapshotSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.cancelTelegramPairing).toEqual({
-      wireName: "cancelTelegramPairing",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramControlSnapshotSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.listTelegramAllowedSenders).toEqual({
-      wireName: "listTelegramAllowedSenders",
-      requestSchema: EmptyRpcParamsSchema,
-      responseSchema: TelegramAllowedSendersResultSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.addTelegramAllowedSender).toEqual({
-      wireName: "addTelegramAllowedSender",
-      requestSchema: TelegramAllowedSenderRpcParamsSchema,
-      responseSchema: TelegramAllowedSendersMutationResultSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.removeTelegramAllowedSender).toEqual({
-      wireName: "removeTelegramAllowedSender",
-      requestSchema: TelegramAllowedSenderRpcParamsSchema,
-      responseSchema: TelegramAllowedSendersMutationResultSchema,
-      eventSchema: NoRpcEventSchema,
-    });
     expect(COACH_RPC_METHOD_REGISTRY.getSpendSummary).toEqual({
       wireName: "getSpendSummary",
       requestSchema: GetSpendSummaryRpcParamsSchema,
@@ -1406,24 +1184,6 @@ describe("coach request and event projection", () => {
       "setUnitsPreference",
       "getLanguagePreference",
       "setLanguagePreference",
-      "configureTelegram",
-      "enableTelegram",
-      "disableTelegram",
-      "suspendTelegramPolling",
-      "resumeTelegramPolling",
-      "drainTelegram",
-      "replaceTelegram",
-      "getTelegramStatus",
-      "reconcileTelegram",
-      "inspectTelegramCredential",
-      "deleteTelegramWebhook",
-      "forgetTelegramCredential",
-      "resetTelegramAccess",
-      "beginTelegramPairing",
-      "cancelTelegramPairing",
-      "listTelegramAllowedSenders",
-      "addTelegramAllowedSender",
-      "removeTelegramAllowedSender",
       "getSpendSummary",
       "setDailySpendCap",
     ] as const) {
@@ -1435,126 +1195,6 @@ describe("coach request and event projection", () => {
     await expect(fake.chat({ chatId: "chat-1", message: "hello" })).resolves.toEqual({
       text: "ok",
     });
-  });
-
-  it("keeps Desktop Telegram snapshots and sender projections closed", () => {
-    expect(TelegramControlSnapshotSchema.parse(telegramSnapshot)).toEqual(telegramSnapshot);
-    expect(
-      TelegramControlSnapshotSchema.safeParse({ ...telegramSnapshot, token: "private" }).success,
-    ).toBe(false);
-    expect(
-      TelegramAllowedSendersResultSchema.safeParse({
-        senders: [
-          { senderId: 123_456, role: "primary" },
-          { senderId: 123_456, role: "additional" },
-        ],
-      }).success,
-    ).toBe(false);
-    expect(
-      TelegramAllowedSendersMutationResultSchema.safeParse({
-        outcome: "applied",
-        current: { senders: [] },
-      }).success,
-    ).toBe(true);
-    expect(
-      TelegramAllowedSendersMutationResultSchema.safeParse({
-        outcome: "uncertain",
-        reason: "storage-uncertain",
-      }).success,
-    ).toBe(true);
-    expect(
-      TelegramAllowedSendersMutationResultSchema.safeParse({
-        outcome: "uncertain",
-        reason: "control-uncertain",
-      }).success,
-    ).toBe(true);
-    expect(
-      TelegramAllowedSendersMutationResultSchema.safeParse({
-        outcome: "refused",
-        reason: "invalid-state",
-      }).success,
-    ).toBe(true);
-    expect(
-      TelegramControlSnapshotSchema.safeParse({
-        ...telegramSnapshot,
-        pairing: { state: "failed", errorCode: "telegram-pairing-storage-uncertain" },
-      }).success,
-    ).toBe(true);
-    for (const malformed of [
-      { outcome: "applied", senders: [] },
-      { outcome: "uncertain", reason: "storage-uncertain", current: { senders: [] } },
-      { outcome: "uncertain", reason: "storage-failed" },
-      { outcome: "refused", reason: "primary-removal" },
-      { outcome: "refused", reason: "invalid-state", current: { senders: [] } },
-      { outcome: "applied", current: { senders: [] }, privateDetail: "private" },
-    ]) {
-      expect(TelegramAllowedSendersMutationResultSchema.safeParse(malformed).success).toBe(false);
-    }
-    expect(
-      TelegramAllowedSendersResultSchema.safeParse({
-        senders: [{ senderId: 123_456, role: "additional" }],
-      }).success,
-    ).toBe(false);
-    expect(
-      TelegramControlSnapshotSchema.safeParse({
-        ...telegramSnapshot,
-        channel: {
-          desiredState: "enabled",
-          state: "online",
-          lastSuccessfulPollAt: "1998-06-01T12:00:00.000Z",
-        },
-      }).success,
-    ).toBe(true);
-    expect(
-      TelegramControlSnapshotSchema.safeParse({
-        ...telegramSnapshot,
-        channel: {
-          desiredState: "enabled",
-          state: "offline-retrying",
-          lastSuccessfulPollAt: "not-a-timestamp",
-        },
-      }).success,
-    ).toBe(false);
-  });
-
-  it("keeps Telegram configure and replacement outcomes closed and secret-safe", () => {
-    expect(
-      TelegramControlMutationResultSchema.parse({
-        outcome: "applied",
-        current: telegramSnapshot,
-      }),
-    ).toEqual({ outcome: "applied", current: telegramSnapshot });
-    for (const reason of [
-      "invalid-token",
-      "validation-unavailable",
-      "webhook-removal-required",
-      "invalid-state",
-      "release-refused",
-    ] as const) {
-      expect(
-        TelegramControlMutationResultSchema.parse({
-          outcome: "refused",
-          reason,
-          current: telegramSnapshot,
-        }),
-      ).toEqual({ outcome: "refused", reason, current: telegramSnapshot });
-    }
-    expect(TelegramControlMutationResultSchema.safeParse(telegramSnapshot).success).toBe(false);
-    expect(
-      TelegramControlMutationResultSchema.safeParse({
-        outcome: "refused",
-        reason: "private-token-leaked",
-        current: telegramSnapshot,
-      }).success,
-    ).toBe(false);
-    expect(
-      TelegramControlMutationResultSchema.safeParse({
-        outcome: "refused",
-        reason: "invalid-token",
-        current: telegramSnapshot,
-        token: "private",
-      }).success,
-    ).toBe(false);
   });
 
   it("validates strict self-test terminals and rejects contradictory resource results", () => {
@@ -1658,7 +1298,7 @@ describe("coach request and event projection", () => {
 });
 
 describe("handshake", () => {
-  it("round trips a protocol-42 accepted frame with its authenticated home and renderer capability", () => {
+  it("round trips a protocol-43 accepted frame with its authenticated home and renderer capability", () => {
     const accepted = createAcceptedServerHandshakeFrame("service-managed", PROTOCOL_VERSION, {
       ...acceptedHandshakeBinding,
     });
@@ -1666,8 +1306,8 @@ describe("handshake", () => {
     expect(ServerHandshakeFrameSchema.parse(JSON.parse(JSON.stringify(accepted)))).toEqual({
       type: "handshake",
       status: "accepted",
-      clientProtocolVersion: 42,
-      serverProtocolVersion: 42,
+      clientProtocolVersion: 43,
+      serverProtocolVersion: 43,
       owner: "service-managed",
       athleteHome: "/synthetic/athlete",
       rendererCapability: "A".repeat(43),
@@ -1676,7 +1316,7 @@ describe("handshake", () => {
 
   it("refuses a previous-protocol client with a version-mismatch frame instead of a parse error", () => {
     const previous = PROTOCOL_VERSION - 1;
-    expect(previous).toBe(41);
+    expect(previous).toBe(42);
     expect(() =>
       createAcceptedServerHandshakeFrame("service-managed", previous, {
         ...acceptedHandshakeBinding,
@@ -1749,9 +1389,9 @@ describe("handshake", () => {
     }
   });
 
-  it("accepts aligned protocol 42 peers and classifies mismatches in both directions", () => {
+  it("accepts aligned protocol 43 peers and classifies mismatches in both directions", () => {
     const client = createClientHandshakeFrame("synthetic-test-token");
-    expect(client.clientProtocolVersion).toBe(42);
+    expect(client.clientProtocolVersion).toBe(43);
     expect(ClientHandshakeFrameSchema.parse(JSON.parse(JSON.stringify(client)))).toEqual(client);
     const accepted = createAcceptedServerHandshakeFrame(
       "service-managed",
@@ -1888,8 +1528,8 @@ describe("additive protocol signals", () => {
     expect(AgentErrorKindSchema.safeParse("aborted").success).toBe(false);
   });
 
-  it("uses protocol version 42", () => {
-    expect(PROTOCOL_VERSION).toBe(42);
+  it("uses protocol version 43", () => {
+    expect(PROTOCOL_VERSION).toBe(43);
   });
 });
 

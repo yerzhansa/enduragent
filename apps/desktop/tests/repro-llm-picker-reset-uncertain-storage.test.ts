@@ -114,7 +114,6 @@ describe("llm-picker G5: Remove all credentials after a startup storage-uncertai
       currentRuntimeBinding: () => runtimeBinding,
       lifecycleSnapshot: () => ({ status: "ready", generation: 1 }),
       managedModelCredentials: new Set(["anthropic", "openrouter"]),
-      resetTelegramRuntime: async () => true,
       configDir,
       deleteChatGptProfile: () => {},
       credentialRoot,

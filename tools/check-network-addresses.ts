@@ -266,12 +266,6 @@ export const ADDRESS_PROBES: readonly AddressProbe[] = [
     "https://console.anthropic.com/settings/billing",
     PAGE,
   ),
-  get(
-    "https://t.me/BotFather",
-    "apps/desktop-renderer/src/ui/settings/TelegramSection.tsx",
-    "https://t.me/BotFather",
-    PAGE,
-  ),
 ];
 
 export function verdictFor(
