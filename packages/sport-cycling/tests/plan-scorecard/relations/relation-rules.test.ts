@@ -9,6 +9,7 @@ import { PAIR_RULES } from "../../../src/plan-scorecard/relations/index.js";
 import {
   blockedDaysBecomeFree,
   climbingHasLongerEfforts,
+  eventTypeChangesTraining,
   hardGroupRideIsHard,
   hardRidesLeaveEasyDays,
   longerLongestRideIsUsed,
@@ -391,11 +392,22 @@ describe("a missing input or an empty comparison never passes", () => {
   });
 
   it("when a plan on moved dates has no today, which only that rule needs", () => {
-    expect(judge(samePlanMoved, SOUND_PLAN, SOUND_PLAN)).toEqual({
-      result: "not-measurable",
-      missing: "today's date",
-    });
+    const today = { today: "1999-01-04" };
+    for (const answers of [{}, { before: today }, { after: today }])
+      expect(judge(samePlanMoved, SOUND_PLAN, SOUND_PLAN, answers)).toEqual({
+        result: "not-measurable",
+        missing: "today's date",
+      });
     expect(judge(samePlan, SOUND_PLAN, SOUND_PLAN).result).toBe("pass");
+  });
+
+  it("when only one of the two athletes says what kind of event it is", () => {
+    const century = { eventType: "century" } as const;
+    for (const answers of [{ before: century }, { after: century }])
+      expect(judge(eventTypeChangesTraining, SOUND_PLAN, SOUND_PLAN, answers)).toEqual({
+        result: "not-measurable",
+        missing: "the type of the event",
+      });
   });
 
   it("when no ride of the new plan has a day", () => {
