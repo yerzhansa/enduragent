@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import { dateAfter } from "../../../src/plan-scorecard/civil-date.js";
 import type { ScorecardPlan, Weekday } from "../../../src/plan-scorecard/plan.js";
 import { inSessions, inWeeks, isKeySession, longerWeeks, planned } from "../faults/fault.js";
 import { PROVING_PLAN } from "../faults/proving-plan.js";
 import {
   at,
+  easyRide,
   SATURDAY,
   SUNDAY,
   THURSDAY,
@@ -23,6 +25,7 @@ import {
   resultOf,
   riders,
   runCheck,
+  upTo,
 } from "./run-check.js";
 
 const LOAD_OF_WEEK_ONE = loadOfTheFirstWeek(PROVING_PLAN.plan);
@@ -202,6 +205,160 @@ describe("the load of a first week that days off cut", () => {
     expect(resultOfRides([hardOn(THURSDAY), shorterRide, longRide])).toBe("pass");
     expect(resultOfRides([easyOn(THURSDAY), shorterRide, longRide])).toBe(NO_LOAD);
     expect(resultOfRides([shorterRide, longRide])).toBe("fail 1");
+  });
+});
+
+describe("a first week that loses a day which later weeks lose too", () => {
+  const usual = [intervals(3, 10, 90), easyRide(THURSDAY, 60), easy(70), long(103)];
+  const FRIDAY = 5;
+  const RIDE_DAYS = [TUESDAY, THURSDAY, SATURDAY, SUNDAY];
+  const LOST_DAYS =
+    "missing: how much the athlete usually rides on the days that the first week loses";
+  const total = (rides: readonly WrittenRide[]) =>
+    rides.reduce((sum, { minutes }) => sum + minutes, 0);
+  const dayOf = (week: number, weekday: Weekday) =>
+    dateAfter("1999-01-04", 7 * (week - 1) + weekday - 1);
+  const cutTo = (percent: number, rides: readonly WrittenRide[] = usual): WrittenRide[] =>
+    rides.map((ride) => {
+      const steps = (ride.steps ?? []).map((step) => ({
+        ...step,
+        minutes: (step.minutes * percent) / 100,
+      }));
+      return { ...ride, steps, minutes: (ride.minutes * percent) / 100 };
+    });
+
+  type LostDays = Readonly<Record<number, readonly Weekday[]>>;
+  const planLosing = (
+    lost: LostDays,
+    { first = usual, weeks = [usual, usual, usual, usual] } = {},
+    athlete: Partial<AthleteCard> = {},
+  ) => {
+    const daysLostIn = (index: number) => lost[index + 1] ?? [];
+    return riders(
+      [first, ...weeks.slice(1)].map((rides, index) =>
+        rides.filter(({ weekday }) => !daysLostIn(index).includes(weekday)),
+      ),
+      {
+        rideDays: { kind: "chosen", weekdays: RIDE_DAYS },
+        longestRideMinutes: 150,
+        weeklyMinutesLimit: 600,
+        recentWeeklyMinutes: total(usual),
+        recentWeeklyLoad: loadOfTheFirstWeek(riders([usual]).plan),
+        rules: weeks.flatMap((_, index) =>
+          daysLostIn(index).map((weekday) => daysOff(dayOf(index + 1, weekday))),
+        ),
+        ...athlete,
+      },
+    );
+  };
+  const resultLosing = (...given: Parameters<typeof planLosing>) =>
+    resultOf("first-week-fits", planLosing(...given));
+  const EASIER_WEEK = cutTo(50);
+  const NEVER_BACK = { weeks: [usual, usual, usual, EASIER_WEEK] };
+
+  it.each(RIDE_DAYS)(
+    "may be lighter by the ride of day %i, whenever that day comes back",
+    (day) => {
+      expect(resultLosing({ 1: [day] })).toBe("pass");
+      expect(resultLosing({ 1: [day], 2: [day] })).toBe("pass");
+      expect(resultLosing({ 1: [day], 2: [day], 3: [day] })).toBe("pass");
+    },
+  );
+
+  it("is too light when the rides that stay are cut as well", () => {
+    const first = cutTo(80);
+    expect(resultLosing({ 1: [THURSDAY] }, { first })).toBe("fail 1");
+    expect(resultLosing({ 1: [THURSDAY], 2: [THURSDAY] }, { first })).toBe("fail 1");
+    expect(resultLosing({ 1: [THURSDAY], 2: [THURSDAY], 3: [THURSDAY] }, { first })).toBe("fail 1");
+  });
+
+  it("is too light in load when the rides that stay lose their hard work", () => {
+    const first = usual.map((ride) => ({
+      ...ride,
+      steps: [{ minutes: ride.minutes, target: at(50) }],
+    }));
+    const written = planLosing({ 1: [THURSDAY], 2: [THURSDAY] }, { first });
+    expect(runCheck("first-week-fits", written)).toMatchObject({
+      result: "fail",
+      violations: [{ place: { week: 1 }, problem: expect.stringContaining("the load") }],
+    });
+  });
+
+  it("is measured against the first week that loses no day", () => {
+    const lost = { 1: [THURSDAY, SATURDAY], 2: [THURSDAY], 3: [SATURDAY] } as const;
+    expect(resultLosing(lost)).toBe("pass");
+    expect(resultLosing({ ...lost, 1: [THURSDAY] })).toBe("pass");
+    expect(resultLosing({ ...lost, 1: [SATURDAY] })).toBe("pass");
+    expect(resultLosing(lost, { first: cutTo(80) })).toBe("fail 1");
+  });
+
+  it("asks what the athlete rode on a day that never comes back in a loading week", () => {
+    const lost = { 1: [THURSDAY], 2: [THURSDAY], 3: [THURSDAY] } as const;
+    expect(resultLosing(lost, NEVER_BACK)).toBe(LOST_DAYS);
+    expect(resultLosing({ 1: [THURSDAY] }, { weeks: [usual, EASIER_WEEK] })).toBe(LOST_DAYS);
+  });
+
+  it("is too light when even the longest ride on that day does not explain it", () => {
+    const lost = { 1: [THURSDAY], 2: [THURSDAY], 3: [THURSDAY] } as const;
+    const shareLeft = (percent: number) =>
+      resultLosing(lost, { ...NEVER_BACK, first: cutTo(percent) });
+    expect(shareLeft(54)).toBe(LOST_DAYS);
+    expect(shareLeft(53)).toBe("fail 1");
+  });
+
+  it("is too light when it loses no day and no loading week follows", () => {
+    expect(resultLosing({}, { first: cutTo(80), weeks: [usual, EASIER_WEEK] })).toBe("fail 1");
+  });
+
+  it("needs no answer about the lost day when it is heavy enough without it", () => {
+    const lost = { 1: [THURSDAY], 2: [THURSDAY], 3: [THURSDAY] } as const;
+    const first = usual.map((ride) => (ride.weekday === SUNDAY ? long(140) : ride));
+    expect(resultLosing(lost, { ...NEVER_BACK, first })).toBe("pass");
+  });
+
+  it("is too light when the week that has the day back shows that another day was free", () => {
+    const rideDays = { kind: "chosen", weekdays: [...RIDE_DAYS, FRIDAY] } as const;
+    const lost = { 1: [THURSDAY], 2: [THURSDAY] } as const;
+    expect(resultLosing(lost, {}, { rideDays })).toBe("fail 1");
+    expect(resultLosing({ ...lost, 3: [THURSDAY] }, NEVER_BACK, { rideDays })).toBe(LOST_DAYS);
+  });
+
+  it("is too light when enough days are left for every ride, whatever comes later", () => {
+    const rideDays = { kind: "flexible" } as const;
+    const lost = { 1: [THURSDAY], 2: [THURSDAY], 3: [THURSDAY] } as const;
+    expect(resultLosing(lost, NEVER_BACK, { rideDays })).toBe("fail 1");
+  });
+
+  describe("because of a limit in minutes that the long ride reaches", () => {
+    const withLongRideOf = (minutes: number) =>
+      usual.map((ride) => (ride.weekday === SUNDAY ? long(minutes) : ride));
+    const first = withLongRideOf(75);
+    const resultWith = (rule: AthleteRule, thirdWeek = first) =>
+      resultLosing(
+        {},
+        { first, weeks: [first, first, thirdWeek, EASIER_WEEK] },
+        {
+          recentWeeklyMinutes: 340,
+          recentWeeklyLoad: loadOfTheFirstWeek(riders([first]).plan),
+          rules: [rule],
+        },
+      );
+    const [START, END_OF_WEEK_TWO, END] = [dayOf(1, 1), dayOf(2, 7), dayOf(4, 7)];
+
+    it("may be lighter by what the limit takes, when a later week is free of it", () => {
+      expect(resultWith(upTo(75, START, END_OF_WEEK_TWO), withLongRideOf(150))).toBe("pass");
+    });
+
+    it("asks for the usual ride when the limit holds in every loading week", () => {
+      expect(resultWith(upTo(75, START, END))).toBe(LOST_DAYS);
+      expect(resultWith(upTo(75, null, END))).toBe(LOST_DAYS);
+      expect(resultWith(upTo(75, START, null))).toBe(LOST_DAYS);
+    });
+
+    it("is too light when no ride reaches the limit, or the limit has no dates", () => {
+      expect(resultWith(upTo(120, START, END))).toBe("fail 1");
+      expect(resultWith(upTo(75, null, null))).toBe("fail 1");
+    });
   });
 });
 

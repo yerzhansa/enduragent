@@ -1,11 +1,13 @@
 import type { AthleteCard } from "../athlete.js";
 import { daysFrom, DAYS_IN_A_WEEK, holdsDate } from "../civil-date.js";
 import { judged, notApplicable, notMeasurable, weekPlace } from "../outcome.js";
+import { loadAt } from "../intensity.js";
 import type { PlanWeek } from "../plan.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Thresholds } from "../thresholds/index.js";
 import { reaches, shownOutside, type Range } from "./amounts.js";
 import { growsAbove, knownLoad, staysBelow, type Answer, type RideLoad } from "./load-range.js";
+import { daysLostInTheFirstWeek, type LostDays } from "./lost-days.js";
 import { planFactsOf, STEPS_OF_EACH_RIDE, type PlanFacts, type WeekFacts } from "./plan-facts.js";
 import { TAPER_KIND_OF } from "./race-weeks.js";
 import { isBackFromTimeOff, RECENT_LOAD } from "./recent-riding.js";
@@ -13,9 +15,9 @@ import { roomInAWeek } from "./room.js";
 import { EVENT_TYPE } from "./taper-size.js";
 import { shareOfLoadThatFits, percentThatFits } from "./what-fits.js";
 
-const ALL_FITS: Range = { least: 1, most: 1 };
-
 const RECENT_MINUTES = "the athlete's weekly minutes in the last 4 to 6 weeks";
+const RIDING_ON_LOST_DAYS =
+  "how much the athlete usually rides on the days that the first week loses";
 
 interface Amount {
   readonly name: "minutes" | "load";
@@ -23,10 +25,11 @@ interface Amount {
   readonly totalOf: (week: WeekFacts) => number;
   readonly partsOf: (week: WeekFacts) => readonly RideLoad[];
   readonly shareThatFits: (first: WeekFacts, next: WeekFacts) => Range;
+  readonly mostPerMinute: number;
 }
 
 interface Finding {
-  readonly answer: Answer | "depends-on-the-event-type";
+  readonly answer: Answer | "depends-on-the-event-type" | "depends-on-the-lost-days";
   readonly violation: Violation;
 }
 
@@ -70,16 +73,19 @@ function answerForEach(answers: readonly Answer[]): Finding["answer"] {
 }
 
 function findingsAbout(
-  { name, recent, totalOf, partsOf, shareThatFits }: Amount,
-  { weeks, loading }: PlanFacts,
+  { name, recent, totalOf, partsOf, shareThatFits, mostPerMinute }: Amount,
+  { weeks }: PlanFacts,
+  { backIn, mostMinutes, mostShare }: LostDays,
   leastPercents: readonly number[],
   { quality }: Thresholds,
 ): Finding[] {
   const { firstWeekFrom, firstWeekUpTo } = quality;
   const [first] = weeks;
   const firstRidden = weeks.find(({ kind }) => kind !== "empty") ?? first;
-  const next = loading.find(({ week }) => week.number > first.week.number);
-  const { least, most } = next === undefined ? ALL_FITS : shareThatFits(first, next);
+  const { least, most } =
+    backIn === undefined
+      ? { least: 1 - Math.min(mostShare, (mostMinutes * mostPerMinute) / recent), most: 1 }
+      : shareThatFits(first, backIn);
   const thatFits: RideLoad = { ownRide: null, least: recent * least, most: recent * most };
   const findingAt = (
     week: WeekFacts,
@@ -102,8 +108,10 @@ function findingsAbout(
   const tooSmall = answerForEach(
     leastPercents.map((atLeast) => staysBelow([thatFits], partsOf(first), atLeast - 100)),
   );
+  const restsOnTheLostDays = tooSmall === "unclear" && backIn === undefined && mostMinutes > 0;
+  const smallAnswer = restsOnTheLostDays ? "depends-on-the-lost-days" : tooSmall;
   return [
-    ...(leastPercents.length === 0 ? [] : [findingAt(first, "small", tooSmall)]),
+    ...(leastPercents.length === 0 ? [] : [findingAt(first, "small", smallAnswer)]),
     findingAt(firstRidden, "big", tooBig),
   ];
 }
@@ -113,7 +121,7 @@ export const firstWeekFits: PlanCheck = {
   tier: "quality",
   safety: true,
   statement:
-    "The first week has 85 to 110 percent of the minutes and of the load that the athlete rode in recent weeks. When one of the two is missing, the other can still show that the week does not fit, but not that it does. When days off or limits leave less room than the next loading week needs, the 85 percent count only for the part that still fits: of the minutes for the minutes, of the load for the load. A first week that already belongs to the last 7 days before the event keeps 40 percent of that, and one in the first taper step of an ultra or a stage race 65 percent. There is no lower limit when the week fills the athlete's time or holds the event.",
+    "The first week has 85 to 110 percent of the minutes and of the load that the athlete rode in recent weeks. When one of the two is missing, the other can still show that the week does not fit, but not that it does. When days off or limits with dates take room from the first week, the first later loading week that loses no day to them shows what they took, and the 85 percent count only for the part of that week that still fits: of the minutes for the minutes, of the load for the load. A limit that no ride of the plan reaches takes nothing. When no later loading week is free of lost days, a week that is too light, and that the lost days could explain, is not measurable, because nothing shows how much the athlete usually rides on those days. A first week that already belongs to the last 7 days before the event keeps 40 percent of that, and one in the first taper step of an ultra or a stage race 65 percent. There is no lower limit when the week fills the athlete's time or holds the event.",
   run: (plan, athlete, thresholds) => {
     const { recentWeeklyMinutes, recentWeeklyLoad } = athlete;
     const facts = planFactsOf(plan, athlete, thresholds);
@@ -131,6 +139,7 @@ export const firstWeekFits: PlanCheck = {
               totalOf: (week) => week.trainingMinutes,
               partsOf: (week) => knownLoad(week.trainingMinutes),
               shareThatFits: shareOfMinutesThatFits,
+              mostPerMinute: 1,
             },
           ];
     const load: Amount[] =
@@ -143,17 +152,20 @@ export const firstWeekFits: PlanCheck = {
               totalOf: (week) => week.load,
               partsOf: (week) => week.rideLoads,
               shareThatFits: shareOfLoadThatFits,
+              mostPerMinute: loadAt(thresholds.intensity.thresholdUpTo.value, 1),
             },
           ];
     const leastPercents = leastPercentsOfRecent(facts, athlete, thresholds);
+    const lostDays = daysLostInTheFirstWeek(facts, athlete, thresholds);
     const findings = [...minutes, ...load].flatMap((amount) =>
-      findingsAbout(amount, facts, leastPercents, thresholds),
+      findingsAbout(amount, facts, lostDays, leastPercents, thresholds),
     );
     const answers = findings.map(({ answer }) => answer);
     const missing = [
       ...(minutes.length === 0 ? [RECENT_MINUTES] : []),
       ...(answers.includes("depends-on-the-event-type") ? [EVENT_TYPE] : []),
       ...(load.length === 0 ? [RECENT_LOAD] : []),
+      ...(answers.includes("depends-on-the-lost-days") ? [RIDING_ON_LOST_DAYS] : []),
       ...(answers.includes("unclear") ? [STEPS_OF_EACH_RIDE] : []),
     ];
     return judged(
