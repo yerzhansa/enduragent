@@ -161,7 +161,7 @@ describe("two own easy group rides without steps on different days", () => {
       daysOff("1999-01-05"),
       daysOff("1999-01-16"),
     ];
-    const weeks = [SATURDAY, TUESDAY].map((weekday) => [club(weekday), long(200)]);
+    const weeks = ([SATURDAY, TUESDAY] as const).map((weekday) => [club(weekday), long(200)]);
     const { plan, athlete } = riders(weeks, { rules });
     const isClub = (each: PlanSession) => each.role === "group-ride";
     const easyClubs = inSessions(

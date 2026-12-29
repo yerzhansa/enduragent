@@ -211,7 +211,7 @@ describe("the load of a first week that days off cut", () => {
 describe("a first week that loses a day which later weeks lose too", () => {
   const usual = [intervals(3, 10, 90), easyRide(THURSDAY, 60), easy(70), long(103)];
   const FRIDAY = 5;
-  const RIDE_DAYS = [TUESDAY, THURSDAY, SATURDAY, SUNDAY];
+  const RIDE_DAYS: readonly Weekday[] = [TUESDAY, THURSDAY, SATURDAY, SUNDAY];
   const LOST_DAYS =
     "missing: how much the athlete usually rides on the days that the first week loses";
   const total = (rides: readonly WrittenRide[]) =>
