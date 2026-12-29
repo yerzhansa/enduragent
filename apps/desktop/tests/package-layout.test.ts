@@ -14,6 +14,11 @@ import {
   PDFIUM_WASM_ASAR_PATH,
   REQUIRED_ASAR_UNPACK_PATTERNS,
 } from "../scripts/package-inventory.mjs";
+import {
+  LOGIN_CHECK_MARKER,
+  LOGIN_CHECK_PACKAGE_NAME,
+} from "../scripts/support/packaged-login-check/package-plan.js";
+import { ACCEPTANCE_OS_LOGIN_MARKER_ENV } from "../scripts/support/packaged-login-check/startup-mode.js";
 import { readBuilderAuthority, verifyPackageLayout } from "../scripts/verify-package-layout.mjs";
 import { MACOS_LOCALE_LPROJ_NAMES } from "../scripts/package-locales.mjs";
 
@@ -812,33 +817,32 @@ describe("desktop package layout", () => {
     ).rejects.toThrow("known plaintext secret marker");
   });
 
-  it.each([
-    "ENDURAGENT_ACCEPTANCE_TELEGRAM_BOT_API_ORIGIN",
-    "ENDURAGENT_ACCEPTANCE_OS_LOGIN_LAUNCH",
-  ])("rejects acceptance-only runtime marker %s from a canonical package", async (marker) => {
+  it("rejects the login check's startup marker from a canonical package", async () => {
     const fixture = await syntheticPackage();
-    await fixture.writeArchive("out/main/daemon-utility.js", marker);
+    await fixture.writeArchive("out/main/index.js", ACCEPTANCE_OS_LOGIN_MARKER_ENV);
     await fixture.rebuild();
     await expect(
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
     ).rejects.toThrow("acceptance-only package marker");
   });
 
-  it("rejects the acceptance ASAR metadata identity from a canonical package", async () => {
-    const fixture = await syntheticPackage();
-    await fixture.writeArchive(
-      "package.json",
-      `${JSON.stringify({
-        ...sourceManifest,
-        name: "enduragent-desktop-telegram-acceptance",
-        enduragentDesktopTelegramAcceptance: true,
-      })}\n`,
-    );
-    await fixture.rebuild();
-    await expect(
-      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-    ).rejects.toThrow("acceptance-only package marker");
-  });
+  it.each([{ name: LOGIN_CHECK_PACKAGE_NAME }, { [LOGIN_CHECK_MARKER]: true }])(
+    "rejects the login check metadata %o from a canonical package",
+    async (metadata) => {
+      const fixture = await syntheticPackage();
+      await fixture.writeArchive(
+        "package.json",
+        `${JSON.stringify({
+          ...sourceManifest,
+          ...metadata,
+        })}\n`,
+      );
+      await fixture.rebuild();
+      await expect(
+        verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+      ).rejects.toThrow("acceptance-only package marker");
+    },
+  );
 
   it("scans external and unpacked files for synthetic secret markers", async () => {
     const externalFixture = await syntheticPackage();

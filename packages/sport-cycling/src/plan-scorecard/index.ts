@@ -44,6 +44,33 @@ export {
   type WeekKind,
   type WeekStructure,
 } from "./plan-structure.js";
+export {
+  DISTANCE_PARTS,
+  planDistance,
+  TRAINING_PARTS,
+  type DistancePart,
+  type PartDistance,
+  type PlanDistance,
+  type TrainingPart,
+} from "./distance/plan-distance.js";
+export type { AthletePlan } from "./distance/structure-apart.js";
+export { PAIR_RULES } from "./relations/index.js";
+export type { PairRule, PairRuleKind, PlannedAthlete, PlanPair } from "./relations/pair-rule.js";
+export {
+  pairViolationText,
+  type InputChange,
+  type PairResult,
+  type PairViolation,
+  type RelationResult,
+} from "./relations/relation-result.js";
+export { POPULATION_RULES } from "./population/index.js";
+export {
+  populationViolationText,
+  type ComparedAthletes,
+  type Population,
+  type PopulationRule,
+  type PopulationViolation,
+} from "./population/population-rule.js";
 export { sourceText, violationText, WHOLE_PLAN } from "./outcome.js";
 export { PLAN_CHECKS, scorePlan, type ScoredCheck } from "./scorecard.js";
 export {

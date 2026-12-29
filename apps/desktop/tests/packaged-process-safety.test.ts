@@ -1,350 +1,142 @@
-import type { ChildProcess } from "node:child_process";
-import { EventEmitter } from "node:events";
+import { ChildProcess } from "node:child_process";
 import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import {
-  installTelegramAcceptanceQuitControl,
-  observeTelegramAcceptanceChild,
-  releaseAcceptanceStorage,
-  runTelegramAcceptanceBootstrap,
-  TELEGRAM_ACCEPTANCE_ACCOUNTING_NAME,
-  TELEGRAM_ACCEPTANCE_QUIT_FRAME,
-  telegramAcceptanceBundleTextIsClear,
-  telegramAcceptanceDebuggerListenerOwner,
-  telegramAcceptanceDirectExitIsClean,
-  telegramAcceptanceJsonDiagnostic,
-  telegramAcceptanceLaunchDiagnostic,
-  telegramAcceptanceProcessTableIsClear,
-  telegramAcceptanceShutdownIsProven,
-} from "../scripts/support/packaged-telegram/process-safety.js";
+  applicationExitIsClean,
+  installQuitControl,
+  LOGIN_CHECK_QUIT_FRAME,
+  observeApplicationExit,
+  packagedProcessIds,
+  remainingPackagedProcesses,
+  runLoginCheckStartup,
+} from "../scripts/support/packaged-login-check/process-safety.js";
 
-function processTable(source: string, overrides: { code?: number; stderr?: string } = {}) {
-  return {
-    code: overrides.code ?? 0,
-    signal: null,
-    stdout: Buffer.from(source),
-    stderr: Buffer.from(overrides.stderr ?? ""),
-  };
+const bundleRoot = "/tmp/Enduragent Login Check.app";
+const mainExecutable = `${bundleRoot}/Contents/MacOS/Enduragent Login Check`;
+const crashHandler = `${bundleRoot}/Contents/Frameworks/Helpers/chrome_crashpad_handler`;
+
+function scan(stdout: string, overrides: { code?: number | null; stderr?: string } = {}) {
+  return { code: 1, stderr: "", stdout, ...overrides };
 }
 
-const bundleRoot = "/tmp/Enduragent Telegram Acceptance.app";
+describe("packaged application exit", () => {
+  it("accepts only an exit with code zero and no signal", async () => {
+    const child = new ChildProcess();
+    const exit = observeApplicationExit(child);
+    child.emit("exit", 0, null);
+    expect(applicationExitIsClean(await exit)).toBe(true);
 
-function fakeChild(pid: number | undefined) {
-  const emitter = new EventEmitter();
-  Object.defineProperty(emitter, "pid", { configurable: true, value: pid });
-  return { child: emitter as unknown as ChildProcess, emitter };
-}
+    expect(applicationExitIsClean({ state: "exited", code: 1, signal: null })).toBe(false);
+    expect(applicationExitIsClean({ state: "exited", code: null, signal: "SIGTERM" })).toBe(false);
+  });
 
-describe("packaged direct-child lifecycle", () => {
-  it("settles both observations without rejection when spawn fails", async () => {
-    const { child, emitter } = fakeChild(undefined);
-    const lifecycle = observeTelegramAcceptanceChild(child);
+  it("reports a process that could not start as unclean", async () => {
+    const child = new ChildProcess();
+    const exit = observeApplicationExit(child);
     const error = new Error("spawn failed");
-    emitter.emit("error", error);
-    await expect(lifecycle.launch).resolves.toEqual({ state: "spawn-error", error });
-    await expect(lifecycle.terminal).resolves.toEqual({ state: "spawn-error", error });
-  });
-
-  it("requires spawn followed by close zero with no signal", async () => {
-    const { child, emitter } = fakeChild(123);
-    const lifecycle = observeTelegramAcceptanceChild(child);
-    emitter.emit("spawn");
-    emitter.emit("close", 0, null);
-    expect(
-      telegramAcceptanceDirectExitIsClean(await lifecycle.launch, await lifecycle.terminal),
-    ).toBe(true);
-
-    for (const terminal of [
-      { state: "closed" as const, code: 1, signal: null },
-      { state: "closed" as const, code: null, signal: "SIGTERM" as const },
-      { state: "child-error" as const, error: new Error("child error") },
-    ]) {
-      expect(telegramAcceptanceDirectExitIsClean({ state: "spawned", pid: 123 }, terminal)).toBe(
-        false,
-      );
-    }
-  });
-
-  it("records a post-spawn child error as an unclean terminal", async () => {
-    const { child, emitter } = fakeChild(123);
-    const lifecycle = observeTelegramAcceptanceChild(child);
-    const error = new Error("child error");
-    emitter.emit("spawn");
-    emitter.emit("error", error);
-    expect(await lifecycle.launch).toEqual({ state: "spawned", pid: 123 });
-    expect(await lifecycle.terminal).toEqual({ state: "child-error", error });
-  });
-
-  it("retains lifecycle and output diagnostics without exposing sensitive values", () => {
-    const sensitive = '123456789:line one\n"quoted"\\tail';
-    const escapedSensitive = JSON.stringify(sensitive).slice(1, -1);
-    const diagnostic = telegramAcceptanceLaunchDiagnostic({
-      pid: 123,
-      code: 1,
-      signal: null,
-      output: {
-        stdout: `before ${sensitive} after`,
-        stderr: `startup ${sensitive} failed`,
-      },
-      sensitiveValues: [sensitive],
-    });
-    expect(diagnostic).toContain("pid=123; exit=1; signal=null");
-    expect(diagnostic).toContain('stdout":"before <redacted> after');
-    expect(diagnostic).toContain('stderr":"startup <redacted> failed');
-    expect(diagnostic).not.toContain(sensitive);
-    expect(diagnostic).not.toContain(escapedSensitive);
-
-    const keyedDiagnostic = telegramAcceptanceJsonDiagnostic(
-      { [`prefix ${sensitive} suffix`]: "fixed value" },
-      [sensitive],
-    );
-    expect(keyedDiagnostic).toContain('"prefix <redacted> suffix":"fixed value"');
-    expect(keyedDiagnostic).not.toContain(sensitive);
-    expect(keyedDiagnostic).not.toContain(escapedSensitive);
-
-    expect(telegramAcceptanceJsonDiagnostic({ value: "abcdef" }, ["abc", "abcdef"])).toBe(
-      '{"value":"<redacted>"}',
-    );
-    expect(telegramAcceptanceJsonDiagnostic({ value: "redacted" }, ["redacted"])).toBe(
-      '{"value":""}',
-    );
+    child.emit("error", error);
+    expect(await exit).toEqual({ state: "failed", error });
+    expect(applicationExitIsClean(await exit)).toBe(false);
   });
 });
 
-describe("packaged application bootstrap control", () => {
+describe("packaged application startup", () => {
   it("registers an exact, fragmented stdin quit frame before production startup", async () => {
     const input = new PassThrough();
     const quit = vi.fn();
+    const report = vi.fn();
+    const exit = vi.fn();
     const importProduction = vi.fn(async () => {
       expect(input.listenerCount("data")).toBeGreaterThan(0);
       expect(input.listenerCount("end")).toBeGreaterThan(0);
     });
-
-    const bootstrap = runTelegramAcceptanceBootstrap({
+    await runLoginCheckStartup({
       input,
-      beforeImport: () => undefined,
+      beforeImport: vi.fn(),
       importProduction,
       quit,
-      report: vi.fn(),
-      exit: vi.fn(),
+      report,
+      exit,
     });
     expect(importProduction).toHaveBeenCalledOnce();
 
-    input.write(TELEGRAM_ACCEPTANCE_QUIT_FRAME.slice(0, 7));
+    input.write(LOGIN_CHECK_QUIT_FRAME.slice(0, 7));
     expect(quit).not.toHaveBeenCalled();
     const ended = new Promise<void>((resolve) => input.once("end", resolve));
-    input.end(TELEGRAM_ACCEPTANCE_QUIT_FRAME.slice(7));
-
-    await Promise.all([bootstrap, ended]);
+    input.end(LOGIN_CHECK_QUIT_FRAME.slice(7));
+    await ended;
     expect(quit).toHaveBeenCalledOnce();
+    expect(report).not.toHaveBeenCalled();
+    expect(exit).not.toHaveBeenCalled();
   });
 
-  it("ignores malformed, oversized, and repeated stdin commands", async () => {
-    for (const command of [
-      "quit\n",
-      `${TELEGRAM_ACCEPTANCE_QUIT_FRAME}again\n`,
-      "x".repeat(TELEGRAM_ACCEPTANCE_QUIT_FRAME.length + 1),
-    ]) {
+  it.each(["", "quit\n", `${LOGIN_CHECK_QUIT_FRAME}again\n`])(
+    "ignores the stdin command %j",
+    async (command) => {
       const input = new PassThrough();
       const quit = vi.fn();
-      installTelegramAcceptanceQuitControl(input, quit);
+      installQuitControl(input, quit);
       const ended = new Promise<void>((resolve) => input.once("end", resolve));
       input.end(command);
       await ended;
       expect(quit).not.toHaveBeenCalled();
-    }
-  });
+    },
+  );
 
-  it("contains production import rejection, reports only a sanitized class, and exits nonzero", async () => {
-    const input = new PassThrough();
-    const secret = "/private/tmp/athlete-secret\nsecond-line";
-    const error = Object.assign(new Error(`Cannot load ${secret}`), {
-      code: "ERR_MODULE_NOT_FOUND",
-    });
+  it("reports a failed production startup and exits with code one", async () => {
     const report = vi.fn();
     const exit = vi.fn();
-
-    await expect(
-      runTelegramAcceptanceBootstrap({
-        input,
-        beforeImport: () => undefined,
-        importProduction: async () => Promise.reject(error),
-        quit: vi.fn(),
-        report,
-        exit,
-      }),
-    ).resolves.toBeUndefined();
-
-    expect(report).toHaveBeenCalledOnce();
-    const diagnostic = String(report.mock.calls[0]?.[0]);
-    expect(diagnostic).toBe(
-      "packaged Desktop production startup failed; category=module-resolution",
-    );
-    expect(diagnostic).not.toContain(secret);
-    expect(diagnostic).not.toContain("athlete-secret");
-    expect(diagnostic).not.toMatch(/[\r\n]/u);
-    expect(exit).toHaveBeenCalledOnce();
-    expect(exit).toHaveBeenCalledWith(1);
-  });
-
-  it("does not echo safe-shaped attacker-controlled failure metadata", async () => {
-    const report = vi.fn();
-    await runTelegramAcceptanceBootstrap({
+    await runLoginCheckStartup({
       input: new PassThrough(),
-      beforeImport: () => undefined,
-      importProduction: async () =>
-        Promise.reject({ name: "AthleteSecret", code: "ATHLETE_SECRET" }),
-      quit: vi.fn(),
-      report,
-      exit: vi.fn(),
-    });
-    expect(report).toHaveBeenCalledWith(
-      "packaged Desktop production startup failed; category=unknown",
-    );
-  });
-
-  it("does not report or exit after successful production startup", async () => {
-    const report = vi.fn();
-    const exit = vi.fn();
-    await runTelegramAcceptanceBootstrap({
-      input: new PassThrough(),
-      beforeImport: () => undefined,
-      importProduction: async () => undefined,
+      beforeImport: vi.fn(),
+      importProduction: async () => Promise.reject(new Error("no such module")),
       quit: vi.fn(),
       report,
       exit,
     });
-    expect(report).not.toHaveBeenCalled();
-    expect(exit).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalledExactlyOnceWith(
+      "packaged login check could not start the app: Error: no such module",
+    );
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
   });
 });
 
-describe("packaged process-table release proof", () => {
-  it("recognizes every packaged app and helper by the dependable accounting name", () => {
-    expect(
-      telegramAcceptanceProcessTableIsClear(
-        processTable(`1 launchd\n123 ${TELEGRAM_ACCEPTANCE_ACCOUNTING_NAME}\n456 node\n`),
-      ),
-    ).toBe(false);
-    expect(telegramAcceptanceProcessTableIsClear(processTable("1 launchd\n456 node\n"))).toBe(true);
+describe("packaged process scan", () => {
+  it("names every process that runs from the test package", () => {
+    const output = `p123\0\nftxt\0n${mainExecutable}\0\nftxt\0n${bundleRoot}/Contents/a.dylib\0\np456\0\nftxt\0n${crashHandler}\0\n`;
+    expect(packagedProcessIds(scan(output), bundleRoot)).toEqual([123, 456]);
+    expect(packagedProcessIds(scan(output, { code: 0 }), bundleRoot)).toEqual([123, 456]);
+    expect(packagedProcessIds(scan(""), bundleRoot)).toEqual([]);
   });
 
-  it("fails closed on failed, diagnostic, empty, malformed, or ambiguous observations", () => {
-    for (const invalid of [
-      processTable("", { code: 1 }),
-      processTable("1 launchd\n", { stderr: "ps: diagnostic\n" }),
-      processTable(""),
-      processTable("not-a-process\n"),
-      processTable("1 launchd\n1 node\n"),
-    ]) {
-      expect(() => telegramAcceptanceProcessTableIsClear(invalid)).toThrow();
-    }
+  it.each([
+    ["a failed scan", scan("", { code: 2 })],
+    ["a scan stopped by a signal", scan("", { code: null })],
+    ["a diagnostic", scan("", { stderr: "lsof: diagnostic\n" })],
+    ["success without a process", scan("", { code: 0 })],
+    ["a path outside the package", scan("p123\0\nftxt\0n/usr/bin/other\0\n")],
+    ["a package with a longer name", scan(`p123\0\nftxt\0n${bundleRoot}.old/main\0\n`)],
+    ["a path without a process", scan(`ftxt\0n${mainExecutable}\0\n`)],
+  ])("refuses %s", (_case, result) => {
+    expect(() => packagedProcessIds(result, bundleRoot)).toThrow("packaged process scan");
   });
 
-  it("binds a debugger listener to exactly one kernel-reported process owner", () => {
-    expect(telegramAcceptanceDebuggerListenerOwner(processTable("p123\0\nf22\0\nf24\0\n"))).toBe(
-      123,
-    );
-    expect(telegramAcceptanceDebuggerListenerOwner(processTable("", { code: 1 }))).toBeUndefined();
-    for (const invalid of [
-      processTable(""),
-      processTable("p123\0\n"),
-      processTable("p123\0\nf22\0\np456\0\nf24\0\n"),
-      processTable("p123\0\nf22\0\np123\0\n"),
-      processTable("p123\0\nf22\0\nf22\0\n"),
-      processTable("n/tmp/socket\0\n"),
-      processTable("p123\0\nf22\0\n", { stderr: "lsof: diagnostic\n" }),
-    ]) {
-      expect(() => telegramAcceptanceDebuggerListenerOwner(invalid)).toThrow();
-    }
-  });
-
-  it("uses kernel-backed bundle text paths to catch generically named subprocesses", () => {
-    expect(
-      telegramAcceptanceBundleTextIsClear(
-        processTable(`p123\0\nftxt\0n${bundleRoot}/Contents/MacOS/chrome_crashpad_handler\0\n`),
-        bundleRoot,
-      ),
-    ).toBe(false);
-    expect(telegramAcceptanceBundleTextIsClear(processTable("", { code: 1 }), bundleRoot)).toBe(
-      true,
-    );
-  });
-
-  it("fails closed on malformed or outside-bundle text-path observations", () => {
-    for (const invalid of [
-      processTable("", { code: 0 }),
-      processTable("", { code: 2 }),
-      processTable(`p123\0\nftxt\0n/usr/bin/other\0\n`),
-      processTable(`p123\0\nftxt\0n${bundleRoot}/Contents/MacOS/main\0\np123\0`),
-      processTable(`ftxt\0n${bundleRoot}/Contents/MacOS/main\0`),
-    ]) {
-      expect(() => telegramAcceptanceBundleTextIsClear(invalid, bundleRoot)).toThrow();
-    }
-  });
-
-  it("permits release only after successful execution, clean direct exits, and a clear scan", () => {
-    const proven = {
-      executionSucceeded: true,
-      directApplicationsExitedCleanly: true,
-      processTableClear: true,
-    };
-    expect(telegramAcceptanceShutdownIsProven(proven)).toBe(true);
-    for (const key of Object.keys(proven) as (keyof typeof proven)[]) {
-      expect(telegramAcceptanceShutdownIsProven({ ...proven, [key]: false })).toBe(false);
-    }
-  });
-});
-
-describe("packaged storage release", () => {
-  it("does not restore the keychain or remove scratch while cleanup is unproven", async () => {
-    for (const input of [
-      { processesStopped: false, debuggerListenersClosed: true },
-      { processesStopped: true, debuggerListenersClosed: false },
-    ]) {
-      const restoreKeychain = vi.fn(async () => true);
-      const removeScratch = vi.fn(async () => undefined);
-      await expect(
-        releaseAcceptanceStorage({
-          ...input,
-          recoveryPath: "/tmp/recovery.keychain-db",
-          restoreKeychain,
-          removeScratch,
-        }),
-      ).rejects.toThrow("acceptance storage retained");
-      expect(restoreKeychain).not.toHaveBeenCalled();
-      expect(removeScratch).not.toHaveBeenCalled();
-    }
-  });
-
-  it("does not remove scratch when keychain restoration is not proven", async () => {
-    const removeScratch = vi.fn(async () => undefined);
-    await expect(
-      releaseAcceptanceStorage({
-        processesStopped: true,
-        debuggerListenersClosed: true,
-        recoveryPath: "/tmp/recovery.keychain-db",
-        restoreKeychain: async () => false,
-        removeScratch,
-      }),
-    ).rejects.toThrow("acceptance keychain retained");
-    expect(removeScratch).not.toHaveBeenCalled();
-  });
-
-  it("restores the keychain before removing scratch after every proof succeeds", async () => {
-    const calls: string[] = [];
-    await releaseAcceptanceStorage({
-      processesStopped: true,
-      debuggerListenersClosed: true,
-      recoveryPath: "/tmp/recovery.keychain-db",
-      restoreKeychain: async () => {
-        calls.push("restore");
-        return true;
-      },
-      removeScratch: async () => {
-        calls.push("remove");
-      },
+  async function remaining(scans: readonly (readonly number[])[]) {
+    const pending = [...scans];
+    const scanOnce = vi.fn(async () => pending.shift() ?? []);
+    const found = await remainingPackagedProcesses({
+      scan: scanOnce,
+      wait: async () => undefined,
+      attempts: scans.length,
     });
-    expect(calls).toEqual(["restore", "remove"]);
+    return { found, scans: scanOnce.mock.calls.length };
+  }
+
+  it("reports no leftover process only after three clear scans in a row", async () => {
+    expect(await remaining([[], [], [], [7]])).toEqual({ found: [], scans: 3 });
+    expect(await remaining([[7], [], [], [7], [], [], []])).toEqual({ found: [], scans: 7 });
+    expect(await remaining([[], [], [7], [], []])).toEqual({ found: [7], scans: 5 });
+    expect(await remaining([[7, 8], [7], [7]])).toEqual({ found: [7], scans: 3 });
+    await expect(remaining([[], []])).rejects.toThrow("did not finish");
   });
 });

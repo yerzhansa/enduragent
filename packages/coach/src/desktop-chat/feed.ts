@@ -11,6 +11,7 @@ import type { ChatPart, ChatSignals } from "./ports.js";
 import type { ChatStateReader } from "./state.js";
 
 const READ_AGAIN_MS = 1_000;
+const READ_FACTS_WITHOUT_A_SIGNAL_MS = 5_000;
 const REST = ["day", "queue", "workout", "plan", "waiting-cards"] as const;
 
 export interface ChatWatch {
@@ -180,10 +181,14 @@ export function createChatFeed(input: ChatFeedInput): ChatFeed {
   const stopListening = input.signals.listen((part) => {
     for (const watch of watches) watch.changed(part);
   });
-  const timer = setInterval(() => {
+  const readRest = () => input.signals.changed({ kind: "rest" });
+  const ticks = setInterval(() => {
     for (const watch of watches) watch.tick();
-    input.signals.changed({ kind: "rest" });
+    if (watches.size === 0) readRest();
   }, CHAT_WATCH_TICK_MS);
+  const readsWithoutASignal = setInterval(() => {
+    if (watches.size > 0) readRest();
+  }, READ_FACTS_WITHOUT_A_SIGNAL_MS);
   return {
     watch(send) {
       const watch = openWatch(input, send);
@@ -194,7 +199,8 @@ export function createChatFeed(input: ChatFeedInput): ChatFeed {
     },
     close() {
       closed = true;
-      clearInterval(timer);
+      clearInterval(ticks);
+      clearInterval(readsWithoutASignal);
       stopListening();
       for (const watch of watches) watch.end("closing");
     },

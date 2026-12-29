@@ -65,7 +65,6 @@ describe("Desktop acceptance support boundary", () => {
     const productionSources = [
       ...sourceFiles(resolve(desktopRoot, "scripts")),
       resolve(desktopRoot, "electron.vite.config.ts"),
-      resolve(desktopRoot, "electron.telegram-acceptance.vite.config.ts"),
     ];
     const violations = productionSources.flatMap((path) =>
       importedSpecifiers(path)

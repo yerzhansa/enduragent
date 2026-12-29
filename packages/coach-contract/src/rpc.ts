@@ -279,7 +279,6 @@ export {
 } from "./transcript-page.js";
 
 export const EmptyRpcParamsSchema = z.object({}).strict();
-export type EmptyRpcParams = z.infer<typeof EmptyRpcParamsSchema>;
 
 export const AbsoluteImportPathSchema = PlatformAbsolutePathSchema;
 

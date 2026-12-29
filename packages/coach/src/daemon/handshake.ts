@@ -8,12 +8,12 @@ import {
   EXIT_SUCCESS,
   EXIT_VERSION_MISMATCH,
   JsonRpcResponseEnvelopeSchema,
-  Protocol11AcceptedServerHandshakeFrameSchema,
   ServerHandshakeFrameSchema,
   compareProtocolVersions,
+  daemonControlAcceptedFrameSchema,
   type AcceptedServerHandshakeFrame,
+  type DaemonControlAcceptedFrame,
   type DaemonOwner,
-  type Protocol11AcceptedServerHandshakeFrame,
   type ServerHandshakeFrame,
   type VersionMismatchServerHandshakeFrame,
 } from "@enduragent/coach-contract";
@@ -122,7 +122,7 @@ export type CompatiblePeerWaitOutcome =
 
 export interface AuthenticatedDaemonControl {
   readonly port: number;
-  readonly accepted: AcceptedServerHandshakeFrame | Protocol11AcceptedServerHandshakeFrame;
+  readonly accepted: DaemonControlAcceptedFrame;
   reserveUpgrade(input: {
     readonly targetProtocolVersion: number;
     readonly handoffCapability: string;
@@ -311,9 +311,9 @@ export async function classifyPeerReadOnly(home: AthleteHome): Promise<ReadOnlyP
   return { status: "writer-clear" };
 }
 
-interface OpenHandshakeResult<
-  TFrame extends ServerHandshakeFrame | Protocol11AcceptedServerHandshakeFrame,
-> {
+type HandshakeFrame = ServerHandshakeFrame | DaemonControlAcceptedFrame;
+
+interface OpenHandshakeResult<TFrame extends HandshakeFrame> {
   readonly socket: WebSocket;
   readonly frame: TFrame;
 }
@@ -323,18 +323,12 @@ interface OpenHandshakeInput {
   readonly token: string;
   readonly clientProtocolVersion: number;
   readonly timeoutMs: number;
-  readonly acceptProtocol11Frame?: boolean;
 }
 
-function openHandshake(
-  input: OpenHandshakeInput & { readonly acceptProtocol11Frame: true },
-): Promise<OpenHandshakeResult<ServerHandshakeFrame | Protocol11AcceptedServerHandshakeFrame>>;
-function openHandshake(
-  input: OpenHandshakeInput & { readonly acceptProtocol11Frame?: false },
-): Promise<OpenHandshakeResult<ServerHandshakeFrame>>;
-function openHandshake(
+function openHandshake<TFrame extends HandshakeFrame>(
   input: OpenHandshakeInput,
-): Promise<OpenHandshakeResult<ServerHandshakeFrame | Protocol11AcceptedServerHandshakeFrame>> {
+  parseFrame: (value: unknown) => TFrame,
+): Promise<OpenHandshakeResult<TFrame>> {
   if (!Number.isInteger(input.port) || input.port < 1 || input.port > 65_535) {
     return Promise.reject(new Error("daemon handshake failed"));
   }
@@ -351,66 +345,53 @@ function openHandshake(
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(`ws://127.0.0.1:${input.port}/rpc`);
     let settled = false;
-    const timer = setTimeout(() => finish(new Error("daemon handshake failed")), input.timeoutMs);
+    const timer = setTimeout(() => fail(), input.timeoutMs);
     timer.unref?.();
-    const cleanup = (): void => {
+    const settle = (): boolean => {
+      if (settled) return false;
+      settled = true;
       clearTimeout(timer);
       socket.removeEventListener("open", onOpen);
       socket.removeEventListener("message", onMessage);
       socket.removeEventListener("error", onError);
       socket.removeEventListener("close", onClose);
+      return true;
     };
-    const finish = (
-      error?: Error,
-      frame?: ServerHandshakeFrame | Protocol11AcceptedServerHandshakeFrame,
-    ): void => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      if (error !== undefined) {
-        try {
-          socket.close();
-        } catch {}
-        reject(error);
-      } else {
-        resolve({ socket, frame: frame! });
+    const fail = (): void => {
+      if (!settle()) return;
+      const failure = new Error("daemon handshake failed");
+      try {
+        socket.close();
+      } catch (error) {
+        failure.cause = error;
       }
+      reject(failure);
     };
     const onOpen = (): void => {
       try {
         socket.send(JSON.stringify(firstFrame));
       } catch {
-        finish(new Error("daemon handshake failed"));
+        fail();
       }
     };
     const onMessage = (event: Event): void => {
       const data = (event as Event & { readonly data?: unknown }).data;
       if (typeof data !== "string") {
-        finish(new Error("daemon handshake failed"));
+        fail();
         return;
       }
       try {
-        const value: unknown = JSON.parse(data);
-        const current = ServerHandshakeFrameSchema.safeParse(value);
-        const legacy = input.acceptProtocol11Frame
-          ? Protocol11AcceptedServerHandshakeFrameSchema.safeParse(value)
-          : undefined;
-        const frame = current.success
-          ? current.data
-          : legacy?.success === true
-            ? legacy.data
-            : undefined;
-        if (frame === undefined) throw new Error("invalid frame");
+        const frame = parseFrame(JSON.parse(data));
         if (frame.clientProtocolVersion !== input.clientProtocolVersion) {
           throw new Error("invalid echo");
         }
-        finish(undefined, frame);
+        if (settle()) resolve({ socket, frame });
       } catch {
-        finish(new Error("daemon handshake failed"));
+        fail();
       }
     };
-    const onError = (): void => finish(new Error("daemon handshake failed"));
-    const onClose = (): void => finish(new Error("daemon handshake failed"));
+    const onError = (): void => fail();
+    const onClose = (): void => fail();
     socket.addEventListener("open", onOpen);
     socket.addEventListener("message", onMessage);
     socket.addEventListener("error", onError);
@@ -423,7 +404,9 @@ export async function observePeerHandshake(input: {
   readonly token: string;
   readonly clientProtocolVersion: number;
 }): Promise<ServerHandshakeFrame> {
-  const opened = await openHandshake({ ...input, timeoutMs: UPGRADE_CONTROL_TIMEOUT_MS });
+  const opened = await openHandshake({ ...input, timeoutMs: UPGRADE_CONTROL_TIMEOUT_MS }, (value) =>
+    ServerHandshakeFrameSchema.parse(value),
+  );
   try {
     return opened.frame;
   } finally {
@@ -444,22 +427,17 @@ export async function openAuthenticatedDaemonControl(
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
     throw new TypeError("invalid daemon control timeout");
   }
-  const handshakeInput = {
-    port: input.port,
-    token: input.token,
-    clientProtocolVersion: input.incumbentProtocolVersion,
-    timeoutMs,
-  };
-  const opened =
-    input.incumbentProtocolVersion === 11
-      ? await openHandshake({ ...handshakeInput, acceptProtocol11Frame: true })
-      : await openHandshake(handshakeInput);
-  if (
-    opened.frame.status !== "accepted" ||
-    opened.frame.clientProtocolVersion !== input.incumbentProtocolVersion ||
-    opened.frame.serverProtocolVersion !== input.incumbentProtocolVersion ||
-    opened.frame.owner !== input.expectedOwner
-  ) {
+  const acceptedSchema = daemonControlAcceptedFrameSchema(input.incumbentProtocolVersion);
+  const opened = await openHandshake<DaemonControlAcceptedFrame>(
+    {
+      port: input.port,
+      token: input.token,
+      clientProtocolVersion: input.incumbentProtocolVersion,
+      timeoutMs,
+    },
+    (value) => acceptedSchema.parse(value),
+  );
+  if (opened.frame.owner !== input.expectedOwner) {
     opened.socket.close();
     throw new Error("daemon control authentication failed");
   }
@@ -532,10 +510,7 @@ export async function openAuthenticatedDaemonControl(
   socket.addEventListener("close", onTerminal);
 
   const call = (
-    method:
-      | "daemon.reserveUpgrade"
-      | "daemon.shutdownForUpgrade"
-      | "daemon.startInitialRefresh",
+    method: "daemon.reserveUpgrade" | "daemon.shutdownForUpgrade" | "daemon.startInitialRefresh",
     params: unknown,
     expectedStatus: "reserved" | "accepted",
   ): Promise<{ readonly status: "reserved" | "accepted" }> => {
@@ -755,6 +730,9 @@ export async function resolveSecondStarter(
       handoffCapability,
     };
     try {
+      if ("athleteHome" in control.accepted && control.accepted.athleteHome !== input.home.root) {
+        throw new Error("daemon control serves another athlete home");
+      }
       await control.reserveUpgrade({
         targetProtocolVersion: input.clientProtocolVersion,
         handoffCapability,
@@ -764,7 +742,7 @@ export async function resolveSecondStarter(
         handoffCapability,
       });
     } catch (error) {
-      await control.close().catch(() => {});
+      await Promise.allSettled([control.close()]);
       await fence.release();
       if (errorCode(error) === -32_003) {
         return refusal(EXIT_DAEMON_UNAVAILABLE, HANDOFF_RESERVED_MESSAGE);
@@ -774,7 +752,7 @@ export async function resolveSecondStarter(
       }
       return refusal(EXIT_DAEMON_UNAVAILABLE, UNTRUSTED_PEER_MESSAGE);
     }
-    await control.close().catch(() => {});
+    await Promise.allSettled([control.close()]);
 
     let releaseOutcome: WriterReleaseWaitOutcome;
     try {
