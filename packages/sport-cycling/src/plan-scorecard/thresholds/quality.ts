@@ -98,6 +98,9 @@ const STEP_DOWN = draft(
 const SAME_POWER = draft(
   "a target that moves by 2 points of FTP or less is inside the error of a power meter",
 );
+const STEADY_INTERVALS = draft(
+  "a warm-up or a primer can hold a few hard minutes, so a session is steady when one target holds at least 80 percent of its hard minutes",
+);
 const SMALL_EASY_CHANGE = draft(
   "a ride that is 1 to 3 minutes longer or shorter is the same ride with a small change",
 );
@@ -190,6 +193,7 @@ export const QUALITY_THRESHOLDS = thresholdGroup({
   stepUpFrom: percent(5, STEP_UP),
   stepDownAbove: percent(10, STEP_DOWN),
   targetMovesAbove: percent(2, SAME_POWER),
+  steadyShareFrom: percent(80, STEADY_INTERVALS),
   smallEasyChangeUpTo: minutes(3, SMALL_EASY_CHANGE),
   laterInTheRideFrom: minutes(30, LATER_IN_THE_RIDE),
   phasesFrom: weeks(8, PLAN_WITH_PHASES),

@@ -148,6 +148,14 @@ const startingAfter = (minutes: number): WrittenRide => ({
   steps: [effort(minutes, at(65)), effort(40, at(SWEET_SPOT)), effort(45 - minutes, at(65))],
 });
 
+const afterAPrimerOf = (minutes: number, percent: number): WrittenRide => ({
+  ...steady(45 + minutes, percent),
+  steps: [effort(minutes, at(VO2MAX)), effort(5, at(65)), effort(40, at(percent))],
+});
+
+const twiceAfterAPrimerOf = (minutes: number) =>
+  simple([[afterAPrimerOf(minutes, 94)], [afterAPrimerOf(minutes, 95)]]);
+
 const COPYING: readonly Edge[] = [
   {
     threshold: "copiesUpTo",
@@ -176,6 +184,13 @@ const COPYING: readonly Edge[] = [
     week: 3,
     inside: planned(inSessions([3], (session) => harder(session, 2.1), COPIES)),
     outside: planned(inSessions([3], (session) => harder(session, 2), COPIES)),
+  },
+  {
+    threshold: "steadyShareFrom",
+    checkId: "weeks-not-copied",
+    week: 2,
+    inside: twiceAfterAPrimerOf(10.1),
+    outside: twiceAfterAPrimerOf(10),
   },
   {
     threshold: "smallEasyChangeUpTo",

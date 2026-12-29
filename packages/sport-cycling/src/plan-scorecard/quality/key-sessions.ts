@@ -18,19 +18,29 @@ interface Dose {
 
 export interface KeySession extends PlacedSession, Dose {}
 
-function haveOneSteadyTarget(steps: readonly PlanStep[], thresholds: Thresholds): boolean {
-  const targets = steps.map(({ target }) => ({ ...spanOf(target, thresholds), kind: target.kind }));
-  return targets.every(
-    ({ kind, from, to }) => kind !== "all-out" && from === to && from === targets[0].from,
-  );
-}
-
 function hardPartOf(step: PlanStep, thresholds: Thresholds) {
   const easyUpTo = thresholds.intensity.enduranceUpTo.value;
   const { from, to } = spanOf(step.target, thresholds);
   const minutes = minutesBetween([step], easyUpTo, Number.POSITIVE_INFINITY, thresholds);
   const percent = (Math.max(Math.min(from, to), easyUpTo) + Math.max(from, to)) / 2;
   return { minutes, percent };
+}
+
+interface WorkedStep {
+  readonly step: PlanStep;
+  readonly hard: ReturnType<typeof hardPartOf>;
+}
+
+function haveOneSteadyTarget(parts: readonly WorkedStep[], thresholds: Thresholds): boolean {
+  const steady = parts.filter(({ step: { target } }) => {
+    const { from, to } = spanOf(target, thresholds);
+    return target.kind !== "all-out" && from === to;
+  });
+  const minutesAt = (percent: number) =>
+    sum(steady.filter(({ hard }) => hard.percent === percent).map(({ hard }) => hard.minutes));
+  const enough =
+    (sum(parts.map(({ hard }) => hard.minutes)) * thresholds.quality.steadyShareFrom.value) / 100;
+  return steady.some(({ hard }) => reaches(minutesAt(hard.percent), enough));
 }
 
 function doseOf(steps: readonly PlanStep[], type: WorkTargetType, thresholds: Thresholds): Dose {
@@ -45,10 +55,7 @@ function doseOf(steps: readonly PlanStep[], type: WorkTargetType, thresholds: Th
     hardMinutes,
     intervalMinutes: hardMinutes / intervals,
     targetPercent: sum(parts.map(({ hard }) => hard.minutes * hard.percent)) / hardMinutes,
-    hasOneSteadyTarget: haveOneSteadyTarget(
-      parts.flatMap(({ step, hard }) => (hard.minutes > 0 ? [step] : [])),
-      thresholds,
-    ),
+    hasOneSteadyTarget: type !== "over-under" && haveOneSteadyTarget(parts, thresholds),
     restMinutes: intervals > 1 ? rest / (intervals - 1) : 0,
     startsAfterMinutes: sum(steps.slice(0, isHard.indexOf(true)).map(({ minutes }) => minutes)),
   };

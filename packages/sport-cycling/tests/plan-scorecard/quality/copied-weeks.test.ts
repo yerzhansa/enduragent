@@ -136,6 +136,20 @@ describe("steady intervals whose power crosses the line between two types", () =
       ),
       { warmUp: 15, coolDown: 10 },
     );
+  const startingWith = (warmUp: WrittenRide["steps"], ride: WrittenRide): WrittenRide => {
+    const steps = [...(warmUp ?? []), ...(ride.steps?.slice(1) ?? [])];
+    return { ...ride, steps, minutes: steps.reduce((sum, { minutes }) => sum + minutes, 0) };
+  };
+  const OVER_UNDERS = inThreeSets(
+    ...Array.from(
+      { length: 3 },
+      () =>
+        [
+          [2, at(95)],
+          [2, at(105)],
+        ] as const,
+    ).flat(),
+  );
   const REPEATED = ["fail 3", "fail 3"];
   const NEW = ["pass", "pass"];
 
@@ -161,19 +175,52 @@ describe("steady intervals whose power crosses the line between two types", () =
     expect(inTheSameBlock(before, after)).toBe("pass");
   });
 
+  const RAMP_TO_80: WrittenRide["steps"] = [
+    { minutes: 15, target: { kind: "ramp", from: 50, to: 80 } },
+  ];
+  const PRIMER = [effort(15, at(60)), effort(1, at(110)), effort(3, at(50))];
+
+  describe.each([
+    ["a warm-up ramp to 80 percent", RAMP_TO_80],
+    ["a primer of one minute at 110 percent", PRIMER],
+  ])("after %s", (_name, warmUp) => {
+    const after = (percent: number) => startingWith(warmUp, intervals(3, 12, percent));
+
+    it.each([
+      [94, 95],
+      [95, 94],
+      [87, 88],
+      [105, 106],
+      [94, 96],
+    ])("are still the same session at %i and at %i percent", (first, again) => {
+      expect(inTheNextBlock(after(first), after(again))).toEqual(REPEATED);
+      expect(inTheSameBlock(after(first), after(again))).toBe("fail 2");
+    });
+
+    it.each([
+      [94, 97],
+      [104, 107],
+    ])("are still a new session at %i and then at %i percent", (first, again) => {
+      expect(inTheNextBlock(after(first), after(again))).toEqual(NEW);
+      expect(inTheSameBlock(after(first), after(again))).toBe("pass");
+    });
+
+    it("are still another session than over-unders", () => {
+      const overUnders = startingWith(warmUp, OVER_UNDERS);
+      expect(inTheNextBlock(after(100), overUnders)).toEqual(NEW);
+      expect(inTheNextBlock(overUnders, after(100))).toEqual(NEW);
+    });
+  });
+
   it("are another session than over-unders with the same mean power", () => {
-    const overUnders = inThreeSets(
-      ...Array.from(
-        { length: 3 },
-        () =>
-          [
-            [2, at(95)],
-            [2, at(105)],
-          ] as const,
-      ).flat(),
-    );
-    expect(inTheNextBlock(intervals(3, 12, 100), overUnders)).toEqual(NEW);
-    expect(inTheNextBlock(overUnders, intervals(3, 12, 100))).toEqual(NEW);
+    expect(inTheNextBlock(intervals(3, 12, 100), OVER_UNDERS)).toEqual(NEW);
+    expect(inTheNextBlock(OVER_UNDERS, intervals(3, 12, 100))).toEqual(NEW);
+  });
+
+  it("are another session than over-unders that are mostly under", () => {
+    const mostlyUnder = inThreeSets([4, at(95)], [1, at(105)], [4, at(95)], [1, at(105)]);
+    expect(inTheNextBlock(intervals(3, 10, 97), mostlyUnder)).toEqual(NEW);
+    expect(inTheNextBlock(mostlyUnder, intervals(3, 10, 97))).toEqual(NEW);
   });
 
   it("are another session than intervals at two powers with the same mean", () => {
