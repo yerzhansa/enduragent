@@ -11,7 +11,6 @@ import type { Thresholds } from "../thresholds/index.js";
 import {
   longestPossibleRide,
   mostGroupRiding,
-  mostHardSessions,
   mostHardSessionsBesideGroupRides,
   mostRiding,
   mostRidingBesideGroupRides,
@@ -76,7 +75,7 @@ export const noRoomForALongerRide = roomHardlyGrows(
 );
 
 export const noRoomForMoreHardSessions = roomHardlyGrows(
-  mostHardSessions,
+  mostHardSessionsBesideGroupRides,
   "sessions",
   "The days of the plan can hold no more hard sessions than under the old limit.",
 );

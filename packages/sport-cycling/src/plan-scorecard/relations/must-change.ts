@@ -198,7 +198,7 @@ export const climbingHasLongerEfforts = mustMove(
     id: "climbing-has-longer-efforts",
     statement: "A focus on climbing gives longer hard efforts than a general plan.",
     limits:
-      "Only the longest hard effort of the whole plan counts, so one hard minute in one ride is enough to pass when the general plan has none.",
+      "Only the longest hard effort of the whole plan counts, so one hard minute in one ride is enough to pass when the general plan has none. Not asked when the athlete's days, hours and limit on hard sessions leave no place for a hard ride of at least 8 minutes beside the group rides: about 7 of 100 pairs from random athletes.",
   },
   noRoomForAHardRide,
 );
@@ -209,6 +209,7 @@ export const flexibleRidesHaveNoDay = mustMove(
   {
     id: "flexible-rides-have-no-day",
     statement: "A flexible week leaves the day of the rides open.",
+    limits: `${EVENT_TAKES_A_RIDE} Not asked when no day of the plan has room for a ride beside the group rides: about 1 of 100 pairs from random athletes.`,
   },
   noRoomForAPlannedRide,
 );
@@ -229,6 +230,8 @@ export const longerGroupRideIsKept = mustMove(
   {
     id: "longer-group-ride-is-kept",
     statement: "A longer group ride takes more time in the plan.",
+    limits:
+      "Not asked when the athlete's days, limits and hours can hold less than 5 percent more time in group rides, also when the old plan did not use all of that time: about 7 of 100 pairs from random athletes.",
   },
   noRoomForALongerGroupRide,
 );

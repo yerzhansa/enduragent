@@ -48,17 +48,11 @@ export function longestPossibleRide(athlete: AthletePlan, thresholds: Thresholds
   return Math.max(0, ...longest);
 }
 
-const placesForHardRides = ({ card, plan }: AthletePlan, thresholds: Thresholds) =>
-  plan.weeks.map((week) => hardRidePlacesIn(week, plan, card, thresholds));
-
 export const mostHardSessionsBesideGroupRides = (
-  athlete: AthletePlan,
+  { card, plan }: AthletePlan,
   thresholds: Thresholds,
-): number => hardRidesThatFit(placesForHardRides(athlete, thresholds), thresholds);
-
-export function mostHardSessions(athlete: AthletePlan, thresholds: Thresholds): number {
-  const places = placesForHardRides(athlete, thresholds);
-  return (
-    sum(places.map(({ hardGroupRides }) => hardGroupRides)) + hardRidesThatFit(places, thresholds)
+): number =>
+  hardRidesThatFit(
+    plan.weeks.map((week) => hardRidePlacesIn(week, plan, card, thresholds)),
+    thresholds,
   );
-}

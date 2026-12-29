@@ -123,13 +123,13 @@ describe("the places for hard rides", () => {
       Array.from({ length: weeks }, () => [easy(60)]),
       rider(answers),
     );
-    const { dates, most, hardGroupRides } = hardRidePlacesIn(
+    const { dates, most } = hardRidePlacesIn(
       plan.weeks[week],
       plan,
       athlete,
       PROVISIONAL_THRESHOLDS,
     );
-    return { dates: dates.map((date) => date.slice(-2)), most, hardGroupRides };
+    return { dates: dates.map((date) => date.slice(-2)), most };
   };
   const clubOn = (weekday: Weekday, effort: Effort = "hard") => groupRideRule(weekday, 60, effort);
   const daily = { rideDays: FLEXIBLE };
@@ -145,10 +145,9 @@ describe("the places for hard rides", () => {
 
   it("are two days away from each hard group ride, also from one in the next week", () => {
     const beside = placesFor({ ...daily, rules: [clubOn(WEDNESDAY)] });
-    expect(beside).toEqual({ dates: ["04", "08", "09", "10"], most: 4, hardGroupRides: 1 });
+    expect(beside).toEqual({ dates: ["04", "08", "09", "10"], most: 4 });
     expect(placesFor({ ...daily, rules: [clubOn(WEDNESDAY), noHardOn(WEDNESDAY)] })).toMatchObject({
       dates: ["04", "05", "07", "08", "09", "10"],
-      hardGroupRides: 0,
     });
     const sundays = { rideDays: onDays(SUNDAY), rules: [clubOn(MONDAY)] };
     expect([0, 1].map((week) => placesFor(sundays, 2, week).dates)).toEqual([[], ["17"]]);

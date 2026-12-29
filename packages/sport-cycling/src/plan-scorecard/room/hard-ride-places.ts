@@ -8,7 +8,6 @@ import { groupRideMinutes, weekRoom, type Days } from "./week-room.js";
 export interface HardRidePlaces {
   readonly dates: readonly string[];
   readonly most: number;
-  readonly hardGroupRides: number;
 }
 
 const earlierOf = (left: string, right: string): string => (left < right ? left : right);
@@ -58,7 +57,6 @@ export function hardRidePlacesIn(
   const allowed = athlete.maxHardSessionsPerWeek ?? Number.POSITIVE_INFINITY;
   return {
     dates,
-    hardGroupRides: hardGroupRidesHere,
     most: Math.max(
       0,
       Math.min(
