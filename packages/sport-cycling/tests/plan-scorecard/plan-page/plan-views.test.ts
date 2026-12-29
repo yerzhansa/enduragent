@@ -156,6 +156,12 @@ describe("the load of a week", () => {
       expect(sum(Object.values(loadPerBand))).toBeCloseTo(load, 6);
   });
 
+  it("is 0 in every band for a ride at no power", () => {
+    const coasting: WrittenRide = { ...easyRide(TUESDAY, 60), steps: [effort(60, at(0))] };
+    const nothing = { easy: 0, moderate: 0, hard: 0, estimated: 0 };
+    expect(loadPerBandOf(session(coasting))).toEqual(nothing);
+  });
+
   it("leaves out the event, which stands beside the bar", () => {
     const views = viewsOf(PLAN_A);
     expect(views.flatMap(({ number, events }) => events.map(({ name }) => [number, name]))).toEqual(
@@ -203,20 +209,24 @@ describe("the key sessions of a week", () => {
     expect(textsOf([intervals(4), again(THURSDAY), again(SATURDAY)])).toEqual([`${once}, 3 times`]);
   });
 
-  it("are joined by a fitness test and the athlete's own hard group ride", () => {
+  it("are joined by a fitness test, a hard ride without steps and an own hard group ride", () => {
     const test: WrittenRide = { ...intervals(4), role: "fitness-test" };
     expect(textsOf([test])).toEqual(["fitness test"]);
     const written = planOf([{ rides: [eventRide(SATURDAY, "Club ride", 90)] }], {
       rules: [{ kind: "group-ride", weekday: SATURDAY, minutes: 90, effort: "hard" }],
     });
     const [week] = written.plan.weeks;
-    const sessions = week.sessions.map((ride): PlanSession => ({
-      ...ride,
-      role: "group-ride",
-      statedEffort: "hard",
-    }));
-    const plan = { ...written.plan, weeks: [{ ...week, sessions }] };
-    expect(viewsOf({ ...written, plan })[0].keySessions).toEqual(["own hard group ride"]);
+    const textsWhenHard = (role: PlanSession["role"]) => {
+      const sessions = week.sessions.map((ride): PlanSession => ({
+        ...ride,
+        role,
+        statedEffort: "hard",
+      }));
+      const plan = { ...written.plan, weeks: [{ ...week, sessions }] };
+      return viewsOf({ ...written, plan })[0].keySessions;
+    };
+    expect(textsWhenHard("group-ride")).toEqual(["own hard group ride"]);
+    expect(textsWhenHard("training")).toEqual(["Club ride, hard"]);
   });
 });
 
@@ -303,6 +313,18 @@ describe("the answers of the athlete", () => {
     ],
   ])("say in words what the rule %o means", (rule, text) => {
     expect(athleteText(planOf(WEEKS, { rules: [rule] }))).toContain(`Also asked for: ${text}.`);
+  });
+
+  it("say one of a thing without an s", () => {
+    const answers: Partial<AthleteCard> = {
+      weeklyMinutesLimit: 60,
+      longestRideMinutes: 60,
+      maxHardSessionsPerWeek: 1,
+      weeksOff: 1,
+    };
+    expect(athleteText(planOf(WEEKS, answers))).toBe(
+      "Goal: general fitness. At most 1 hour a week and 1 hour a ride; rides on Tuesday, Thursday, Saturday and Sunday. Also asked for: at most 1 hard ride a week. The athlete rides regularly. Lately: 1 week off.",
+    );
   });
 
   it("name the goal, the hours, the days and the recent riding", () => {

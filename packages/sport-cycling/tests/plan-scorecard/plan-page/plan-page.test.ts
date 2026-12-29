@@ -3,6 +3,7 @@ import { sum } from "../../../src/plan-scorecard/quality/amounts.js";
 import { scorePlan } from "../../../src/plan-scorecard/scorecard.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
+import { plansForNamedAthletes } from "../athletes/todays-plans.js";
 import { KNOWN_BREAKS } from "../plans/known-breaks.js";
 import { PLAN_A } from "../plans/plan-a.js";
 import { PLAN_B } from "../plans/plan-b.js";
@@ -64,6 +65,13 @@ describe("the page of the fixed athletes", () => {
       "plan" in written ? written.plan.weeks.length : 0,
     );
     expect(countOf('<li class="week">', fixedPage)).toBe(sum(weeks));
+  });
+
+  it.each(plansForNamedAthletes())("shows the plan of the %s under that name", (name, written) => {
+    const shownUnderName = fixedPlans.find(
+      (plan) => plan.name.toLowerCase() === name.toLowerCase(),
+    );
+    expect(shownUnderName?.written).toEqual(written);
   });
 
   it("loads nothing, and tells the browser to refuse every request", () => {
@@ -148,6 +156,7 @@ describe("what a reader sees", () => {
     expect(judgedChecks(nothingFails).markup).toContain("No check fails");
     expect(judgedChecks(results).markup).not.toContain("No check fails");
     expect(judgedChecks(allDisputed).markup).toContain("Failed checks, all of them disputed");
+    expect(judgedChecks(allDisputed).markup).not.toContain("No check fails");
   });
 
   it("names the missing input of a check that is not measurable", () => {

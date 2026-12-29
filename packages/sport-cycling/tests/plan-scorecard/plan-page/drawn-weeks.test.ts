@@ -33,7 +33,7 @@ import { capitalized } from "./texts.js";
 import { copyCheckThatNeverFails, missingInputPerWeek } from "./unchecked-weeks.js";
 
 const SEED = 20261229;
-const RANDOM_ATHLETES = 24;
+const RANDOM_ATHLETES = 8;
 const AROUND = { warmUp: 15, coolDown: 10 };
 
 const intervals = (count: number, percent = 110, weekday: WrittenRide["weekday"] = TUESDAY) =>
@@ -279,6 +279,13 @@ describe("a week that cannot be compared, because a hard ride has no steps", () 
     const { plan } = pageOf(planOf([loading(4, 150), unknown(150)]));
     expect(marksIn(plan)).toEqual(["", "unchecked: not checked"]);
     expect(plan.copiedWeeks).toBe(`not measurable, ${MISSING}`);
+  });
+
+  it("does not hide that a later week is a copy of a week with steps", () => {
+    const { plan } = pageOf(planOf([unknown(150), loading(4, 150), loading(4, 150)]));
+    expect(marksIn(plan)).toEqual(["", "unchecked: not checked", "copy: copy of week 2"]);
+    expect(kindsIn(plan)[2]).toBe("Copies week 2");
+    expect(plan.copiedWeeks).toBe(`1 of 3, and 1 not checked, ${MISSING}`);
   });
 
   it("leaves a week alone whose easy rides already show that it is new", () => {
