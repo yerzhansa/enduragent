@@ -1,5 +1,6 @@
 import type { AthleteCard } from "../athlete.js";
 import { holdsDate } from "../civil-date.js";
+import { hardSessionTypeOf } from "../hard-session-type.js";
 import { judged, notApplicable, weekPlace } from "../outcome.js";
 import type { PlanCheck, Violation } from "../result.js";
 import type { Threshold, Thresholds } from "../thresholds/index.js";
@@ -34,13 +35,18 @@ function runsIn(block: readonly WeekFacts[], { structure }: Thresholds): Run[] {
 function longestRunFor(
   weeks: readonly WeekFacts[],
   { weeklyMinutesLimit }: AthleteCard,
-  { quality }: Thresholds,
+  thresholds: Thresholds,
 ): Threshold {
+  const { quality } = thresholds;
   if (weeklyMinutesLimit <= quality.flatHoursUpTo.value && weeks[0].isAtHoursLimit)
     return quality.flatLoadingWeeksInARow;
-  return weeks.every(({ hardTypes }) => hardTypes.length === 0)
-    ? quality.easyLoadingWeeksInARow
-    : quality.loadingWeeksInARow;
+  const holdsHardWork = weeks.some(({ week }) =>
+    week.sessions.some(
+      (session) =>
+        session.role !== "fitness-test" && hardSessionTypeOf(session, thresholds) !== null,
+    ),
+  );
+  return holdsHardWork ? quality.loadingWeeksInARow : quality.easyLoadingWeeksInARow;
 }
 
 export const recoveryWeeksExist: PlanCheck = {
@@ -48,7 +54,7 @@ export const recoveryWeeksExist: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "An easier week, a taper or a week off comes after at most 3 loading weeks in a row, 4 without key sessions, or 6 for an athlete who rides the same few hours every week. A week at least 30 percent lighter than the week before it is an easier week, also when it starts a lower load. So is a week with nothing but the athlete's own group rides, because the plan cannot make it lighter.",
+    "An easier week, a taper or a week off comes after at most 3 loading weeks in a row, 4 without key sessions or own hard rides, or 6 for an athlete who rides the same few hours every week. A week at least 30 percent lighter than the week before it is an easier week, also when it starts a lower load. A fitness test is no key session. A week with nothing but the athlete's own group rides is an easier week too, because the plan cannot make it lighter.",
   run: (plan, athlete, thresholds) => {
     const { blocks } = planFactsOf(plan, athlete, thresholds);
     if (blocks.length === 0) return notApplicable("The plan has no loading week.");

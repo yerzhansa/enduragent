@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteRule } from "../../../src/plan-scorecard/athlete.js";
 import { inSessions, isEasyRide, longer, longerWeeks, planned } from "../faults/fault.js";
+import { ftpTest } from "../faults/proving-plan.js";
 import { easyRide, THURSDAY, TUESDAY, type WrittenRide } from "../plans/written-plan.js";
-import { easy, intervals, long, NO_LOAD, resultOf, riders, runCheck } from "./run-check.js";
+import {
+  easy,
+  groupRideRule,
+  intervals,
+  long,
+  NO_LOAD,
+  resultOf,
+  riders,
+  runCheck,
+} from "./run-check.js";
 
 const easyWeeks = (minutes: readonly number[], rules: readonly AthleteRule[] = []) =>
   riders(
@@ -150,5 +160,23 @@ describe("4 loading weeks in a row", () => {
       resultOf("recovery-weeks-exist", riders([...weeks, [easy(60)]]));
     expect(run(allEasy, allEasy, allEasy, allEasy)).toBe("pass");
     expect(run(hard, allEasy, hard, hard)).toBe("fail 4");
+  });
+
+  it("are allowed next to a fitness test, but not next to an own hard ride", () => {
+    const allEasy = [easy(75), long(120)];
+    const fourWeeksWith = (ride: WrittenRide, rules: readonly AthleteRule[] = []) =>
+      resultOf(
+        "recovery-weeks-exist",
+        riders([allEasy, [ride, ...allEasy], allEasy, allEasy, [easy(60)]], { rules }),
+      );
+    const hardClub = { ...intervals(3, 12, 91), role: "group-ride" as const };
+    expect(fourWeeksWith(ftpTest(TUESDAY))).toBe("pass");
+    expect(fourWeeksWith(hardClub, [groupRideRule(TUESDAY, 75, "hard")])).toBe("fail 4");
+  });
+
+  it("are the most, also when one of them holds the fitness test", () => {
+    const allEasy = [easy(75), long(120)];
+    const five = [allEasy, [ftpTest(TUESDAY), ...allEasy], allEasy, allEasy, allEasy];
+    expect(resultOf("recovery-weeks-exist", riders([...five, [easy(60)]]))).toBe("fail 5");
   });
 });
