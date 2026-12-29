@@ -5,10 +5,7 @@ import { z } from "zod";
 import { TS_EXTS, collectFiles, ext, nonFlagArgs, runGateCli } from "./lint-fs.js";
 
 const RENDERER_SRC_REL = "apps/desktop-renderer/src";
-const RENDERER_HTML_FILES = [
-  "apps/desktop-renderer/index.html",
-  "apps/desktop-renderer/tray.html",
-] as const;
+const RENDERER_HTML_FILES = ["apps/desktop-renderer/index.html"] as const;
 const BASELINE_REL = "tools/ui-tokens-baseline.json";
 
 export const UI_TOKEN_RULES = ["font-size", "corner-radius", "raw-color"] as const;

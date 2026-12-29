@@ -2366,20 +2366,10 @@
       "restartPc": "reinicie seu PC"
     },
     "tray": {
-      "closeHint": "Feche a janela sem encerrar o aplicativo. Clique com o botão direito no ícone da barra de menus para ver mais opções.",
-      "coach": "Treinador de ciclismo",
-      "menuBarStatus": "Status de {{product}} na barra de menus",
       "open": "Abrir {{product}}",
       "quit": "Encerrar {{product}}",
-      "ready": "Podemos começar quando você quiser",
-      "residency": "Funcionamento em segundo plano",
-      "running": "{{product}} está em execução",
-      "runningInMenuBar": "Em execução na barra de menus",
       "settings": "Configurações…",
-      "startAtLogin": "Iniciar em segundo plano ao entrar",
-      "tag": {
-        "active": "ativo"
-      }
+      "startAtLogin": "Iniciar em segundo plano ao entrar"
     }
   },
   "workouts": {

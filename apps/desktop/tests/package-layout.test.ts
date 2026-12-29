@@ -314,7 +314,6 @@ async function syntheticPackage(): Promise<SyntheticPackage> {
     writeArchive("out/main/daemon-utility.js"),
     writeArchive("out/preload/index.cjs"),
     writeArchive("out/renderer/index.html", "<!doctype html>\n"),
-    writeArchive("out/renderer/tray.html", "<!doctype html>\n"),
     writeArchive("package.json", sourceManifestBytes),
     writeArchive(KEYCHAIN_BINDING_ASAR_PATH, machoBundle(stagedBindingUuid)),
     writeArchive("resources/self-test/matrix.json", matrix),
@@ -997,7 +996,6 @@ describe("desktop package layout", () => {
     "out/main/daemon-utility.js",
     "out/preload/index.cjs",
     "out/renderer/index.html",
-    "out/renderer/tray.html",
     "package.json",
     "resources/self-test/matrix.json",
     "resources/self-test/matrix.sha256",
@@ -1009,6 +1007,19 @@ describe("desktop package layout", () => {
     await expect(
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
     ).rejects.toThrow("required runtime file is missing from ASAR");
+  });
+
+  it.each([
+    "out/renderer/tray.html",
+    "out/renderer/other.html",
+    "out/renderer/assets/tray-Ck5naIW_.js",
+  ])("rejects a second page or the deleted menu bar popup: %s", async (path) => {
+    const fixture = await syntheticPackage();
+    await fixture.writeArchive(path);
+    await fixture.rebuild();
+    await expect(
+      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+    ).rejects.toThrow("unexpected renderer page or menu bar popup script in ASAR");
   });
 
   it("rejects stale ASAR staging bytes", async () => {
