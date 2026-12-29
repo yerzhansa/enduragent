@@ -240,10 +240,8 @@ jobs:
             apps/desktop/playwright-report/
             apps/desktop/test-results/
           if-no-files-found: warn
-      - run: pnpm --filter @enduragent/desktop package:telegram-acceptance:prepared
-      - run: pnpm --filter @enduragent/desktop test:telegram-packaged
-        env:
-          ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT: "1"
+      - run: pnpm --filter @enduragent/desktop package:login-check:prepared
+      - run: pnpm --filter @enduragent/desktop test:packaged-login-check
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22

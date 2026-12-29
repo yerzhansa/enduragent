@@ -62,13 +62,12 @@ describe("CI cost contract", () => {
     expect(native).toContain("ENDURAGENT_E2E_SCOPE: macos-only");
     expect(native).toContain("run: pnpm --filter @enduragent/desktop test:e2e");
     expect(native.indexOf("package:dir")).toBeLessThan(native.indexOf("test:e2e"));
-    expect(native.indexOf("test:e2e")).toBeLessThan(
-      native.indexOf("package:telegram-acceptance:prepared"),
-    );
+    expect(native.indexOf("test:e2e")).toBeLessThan(native.indexOf("package:login-check:prepared"));
     expect(native).not.toContain("pnpm check:ui-states");
     expect(job(ci, "check")).not.toContain("pnpm check:ui-states");
-    expect(native).toContain(
-      "run: pnpm --filter @enduragent/desktop package:telegram-acceptance:prepared",
+    expect(native).toContain("run: pnpm --filter @enduragent/desktop package:login-check:prepared");
+    expect(native.indexOf("package:login-check:prepared")).toBeLessThan(
+      native.indexOf("run: pnpm --filter @enduragent/desktop test:packaged-login-check"),
     );
     expect(native).toContain("Test macOS Keychain secrets");
     expect(native).toContain("node_version=\"$(node -p 'process.version')\"");
