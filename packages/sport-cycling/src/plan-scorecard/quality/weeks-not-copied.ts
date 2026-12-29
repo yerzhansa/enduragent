@@ -136,7 +136,7 @@ export const weeksNotCopied: PlanCheck = {
   tier: "quality",
   safety: false,
   statement:
-    "No loading week copies an earlier loading week. Inside a block a copy has the same key sessions, the same easy minutes and the same longest easy ride, on any day. In a later block a week is a repeat when one earlier week had all of its key sessions, whatever the easy riding does. A session is new there when its dose or power moves, its rests are shorter or it comes later in the ride. Growth below 5 percent, a cut of up to 10 percent, and up to 3 easy minutes count as the same. So do steady intervals whose power moves by at most 2 points of FTP, also when that turns sweet spot into threshold. Weeks without a planned key session are compared only inside their block, and a fitness test is no key session.",
+    "No loading week copies an earlier loading week. Inside a block a copy has the same key sessions, the same easy minutes and the same longest easy ride, on any day. In a later block a week is a repeat when one earlier week had all of its key sessions, whatever the easy riding does. A session is new there when its dose or power moves, its rests are shorter or it comes later in the ride. Growth below 5 percent, a cut of up to 10 percent, and up to 3 easy minutes count as the same. So does work whose power moves by at most 2 points of FTP, as the mean of all minutes above endurance, also when steady intervals turn from sweet spot into threshold that way. Weeks without a planned key session are compared only inside their block, and a fitness test is no key session.",
   run: (plan, athlete, thresholds) => {
     const weeks = planFactsOf(plan, athlete, thresholds)
       .loading.map((facts) => contentOf(facts, athlete, thresholds))

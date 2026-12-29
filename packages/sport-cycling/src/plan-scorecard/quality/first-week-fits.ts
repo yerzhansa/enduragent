@@ -108,7 +108,7 @@ function findingsAbout(
   const tooSmall = answerForEach(
     leastPercents.map((atLeast) => staysBelow([thatFits], partsOf(first), atLeast - 100)),
   );
-  const restsOnTheLostDays = tooSmall === "unclear" && backIn === undefined && mostMinutes > 0;
+  const restsOnTheLostDays = tooSmall === "unclear" && backIn === undefined && mostShare > 0;
   const smallAnswer = restsOnTheLostDays ? "depends-on-the-lost-days" : tooSmall;
   return [
     ...(leastPercents.length === 0 ? [] : [findingAt(first, "small", smallAnswer)]),
