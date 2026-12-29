@@ -244,8 +244,6 @@
     "tools/build-capability-fixture.ts": 59,
     "tools/build-dfa-fixture.ts": 70,
     "tools/build-running-fixture.ts": 86,
-    "tools/check-changeset-user-facing.test.ts": 18,
-    "tools/check-changeset-user-facing.ts": 27,
     "tools/check-contract-deps.test.ts": 1,
     "tools/check-contract-deps.ts": 7,
     "tools/check-fixture-privacy.test.ts": 2,
