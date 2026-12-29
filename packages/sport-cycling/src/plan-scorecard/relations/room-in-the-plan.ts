@@ -11,8 +11,11 @@ import {
   isHardGroupRide,
   longestPossibleRide,
   minutesAllowedOn,
+  mostGroupRiding,
   mostHardSessions,
+  mostHardSessionsBesideGroupRides,
   mostRiding,
+  mostRidingBesideGroupRides,
   weeksWithRoom,
 } from "./athlete-room.js";
 import { leastStep } from "./features.js";
@@ -35,11 +38,6 @@ function noDayGains(worth: WorthOfADay, reason: string): WhyNot {
 export const noDayForAGroupRide = noDayGains(
   (card, date) => Number(groupRideMinutes(card, date) > 0),
   "No date of the plan can take the group ride on its new weekday.",
-);
-
-export const noDayForALongerGroupRide = noDayGains(
-  groupRideMinutes,
-  "No date of the plan allows a longer group ride on that weekday.",
 );
 
 export const noDayForAHardGroupRide = noDayGains(
@@ -66,6 +64,12 @@ export const noRoomForMoreRiding = roomHardlyGrows(
   "The athlete's days, limits and hours can hold almost no more riding than before.",
 );
 
+export const noRoomForALongerGroupRide = roomHardlyGrows(
+  mostGroupRiding,
+  "minutes",
+  "The athlete's days, limits and hours can hold almost no more time in group rides than before.",
+);
+
 export const noRoomForALongerRide = roomHardlyGrows(
   longestPossibleRide,
   "minutes",
@@ -78,8 +82,15 @@ export const noRoomForMoreHardSessions = roomHardlyGrows(
   "The days of the plan can hold no more hard sessions than under the old limit.",
 );
 
-export const noDayMayBeHard: WhyNot = ({ after }, thresholds) =>
-  mostHardSessions(after, thresholds) === 0 ? "No day of the plan may hold a hard ride." : null;
+export const noRoomForAHardRide: WhyNot = ({ after }, thresholds) =>
+  mostHardSessionsBesideGroupRides(after, thresholds) === 0
+    ? "No day of the plan has room for a hard ride beside the group rides."
+    : null;
+
+export const noRoomForAPlannedRide: WhyNot = ({ after }, thresholds) =>
+  mostRidingBesideGroupRides(after, thresholds) === 0
+    ? "No day of the plan has room for a ride beside the group rides."
+    : null;
 
 const noDayCloses: WhyNot = ({ before, after }) =>
   weeksWithRoom(before)
@@ -112,6 +123,9 @@ export const startsOnAnotherDay: WhyNot = ({ before, after }) =>
   startOf(before) === startOf(after)
     ? null
     : "The two plans start on different days, so other weeks fall under the athlete's limits.";
+
+export const noNewDayGivesMoreRiding: WhyNot = (plans, thresholds) =>
+  startsOnAnotherDay(plans, thresholds) ?? noRoomForMoreRiding(plans, thresholds);
 
 export const noDayToRideCloses: WhyNot = (plans, thresholds) =>
   startsOnAnotherDay(plans, thresholds) ?? noDayCloses(plans, thresholds);

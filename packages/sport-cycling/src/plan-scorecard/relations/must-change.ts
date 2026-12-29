@@ -45,10 +45,12 @@ import {
   noDayToRideCloses,
   noDayForAGroupRide,
   noDayForAHardGroupRide,
-  noDayForALongerGroupRide,
   noDayForATest,
-  noDayMayBeHard,
+  noNewDayGivesMoreRiding,
+  noRoomForAHardRide,
+  noRoomForALongerGroupRide,
   noRoomForALongerRide,
+  noRoomForAPlannedRide,
   noRoomForMoreHardSessions,
   noRoomForMoreRiding,
   startIsPromised,
@@ -63,8 +65,12 @@ interface MovingWords extends Words {
   readonly limits?: string;
 }
 
-const notAsked = (whose: string, share: string) =>
-  `Not asked of athletes whose ${whose}: ${share} random athletes.`;
+const EVENT_DAY_IS_RIDING_TIME =
+  "The day of the event counts as riding time, with all the minutes that the athlete's limits allow on it.";
+const EVENT_TAKES_A_RIDE =
+  "The event takes one ride of its week but no time, because no promise says how long it must be.";
+const FIVE_RIDES_A_WEEK =
+  "The rule counts the most rides in each week of the plan, not from Monday to Sunday as one promise does, so it can expect more than a plan that starts on another day may hold.";
 
 const measuredIn = (unit: MeasureUnit) =>
   isCounted(unit)
@@ -116,10 +122,7 @@ export const moreHoursGiveMoreRiding = mustMove(
   {
     id: "more-hours-give-more-riding",
     statement: "Many more weekly hours give more riding time when the ride days can hold it.",
-    limits: `The day of the event counts as riding time, with all the minutes that the athlete's limits allow on it. ${notAsked(
-      "days, limits and hours can hold less than 5 percent more riding",
-      "about 30 of 100 pairs from",
-    )}`,
+    limits: `${EVENT_DAY_IS_RIDING_TIME} ${FIVE_RIDES_A_WEEK} Not asked when the athlete's days, limits and hours can hold less than 5 percent more riding: about 28 of 100 pairs from random athletes.`,
   },
   noRoomForMoreRiding,
 );
@@ -131,10 +134,7 @@ export const longerLongestRideIsUsed = mustMove(
     id: "longer-longest-ride-is-used",
     statement:
       "A longer longest ride gives a longer long ride when the weekly hours leave room for it.",
-    limits: `The rule counts a long ride as at most half of the weekly hours, which is a judgement too. The event takes one ride of its week but no time, because no promise says how long it must be. ${notAsked(
-      "days, limits and hours can hold a ride that is less than 5 percent longer",
-      "about 10 of 100 pairs from",
-    )}`,
+    limits: `The rule counts a long ride as at most half of the weekly hours, which is a judgement too. ${EVENT_TAKES_A_RIDE} Not asked when the athlete's days, limits and hours can hold a ride that is less than 5 percent longer: about 11 of 100 pairs from random athletes.`,
   },
   noRoomForALongerRide,
 );
@@ -145,12 +145,9 @@ export const moreRideDaysGiveMoreRiding = mustMove(
   {
     id: "more-ride-days-give-more-riding",
     statement: "One more ride day gives more riding time when the days hold the week back.",
-    limits: `The day of the event counts as riding time, with all the minutes that the athlete's limits allow on it. ${notAsked(
-      "days, limits and hours can hold less than 5 percent more riding",
-      "about 64 of 100 pairs from",
-    )}`,
+    limits: `${EVENT_DAY_IS_RIDING_TIME} ${FIVE_RIDES_A_WEEK} Not asked when the new day moves the start of the plan, or when the athlete's days, limits and hours can hold less than 5 percent more riding: about 67 of 100 pairs from random athletes.`,
   },
-  noRoomForMoreRiding,
+  noNewDayGivesMoreRiding,
 );
 
 export const moreHardSessionsAreUsed = mustMove(
@@ -159,10 +156,7 @@ export const moreHardSessionsAreUsed = mustMove(
   {
     id: "more-hard-sessions-are-used",
     statement: "A higher limit on hard sessions gives more hard sessions.",
-    limits: `The event takes one ride of its week but no time, because no promise says how long it must be. ${notAsked(
-      "days can hold no more hard sessions than under the old limit",
-      "about 16 of 100 pairs for a second hard session a week and 30 of 100 for a third, from",
-    )}`,
+    limits: `${EVENT_TAKES_A_RIDE} ${FIVE_RIDES_A_WEEK} Not asked when the athlete's days can hold no more hard sessions than under the old limit: for a second hard session a week about 15 of 100 pairs from random athletes, for a third 32 of 100.`,
   },
   noRoomForMoreHardSessions,
 );
@@ -206,13 +200,18 @@ export const climbingHasLongerEfforts = mustMove(
     limits:
       "Only the longest hard effort of the whole plan counts, so one hard minute in one ride is enough to pass when the general plan has none.",
   },
-  noDayMayBeHard,
+  noRoomForAHardRide,
 );
 
-export const flexibleRidesHaveNoDay = mustMove(RIDES_WITHOUT_A_DAY, "rises", {
-  id: "flexible-rides-have-no-day",
-  statement: "A flexible week leaves the day of the rides open.",
-});
+export const flexibleRidesHaveNoDay = mustMove(
+  RIDES_WITHOUT_A_DAY,
+  "rises",
+  {
+    id: "flexible-rides-have-no-day",
+    statement: "A flexible week leaves the day of the rides open.",
+  },
+  noRoomForAPlannedRide,
+);
 
 export const fitnessTestIsPlanned = mustMove(
   FITNESS_TESTS,
@@ -231,7 +230,7 @@ export const longerGroupRideIsKept = mustMove(
     id: "longer-group-ride-is-kept",
     statement: "A longer group ride takes more time in the plan.",
   },
-  noDayForALongerGroupRide,
+  noRoomForALongerGroupRide,
 );
 
 export const hardGroupRideIsHard = mustMove(

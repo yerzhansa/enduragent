@@ -74,6 +74,29 @@ function daysForTraining(week: readonly DayRoom[], { promises }: Thresholds): Da
     .slice(0, ridesLeft);
 }
 
+export function mostGroupRiding(athlete: AthletePlan): number {
+  const { weeklyMinutesLimit } = athlete.card;
+  return sum(
+    weeksWithRoom(athlete).map((week) =>
+      Math.min(weeklyMinutesLimit, minutesOf(week.filter(isGroupRide))),
+    ),
+  );
+}
+
+export function mostRidingBesideGroupRides(athlete: AthletePlan, thresholds: Thresholds): number {
+  return sum(
+    weeksWithRoom(athlete).map((week) =>
+      Math.max(
+        0,
+        Math.min(
+          timeBesideGroupRides(week, athlete.card),
+          minutesOf(daysForTraining(week, thresholds)),
+        ),
+      ),
+    ),
+  );
+}
+
 export function mostRiding(athlete: AthletePlan, thresholds: Thresholds): number {
   return sum(
     weeksWithRoom(athlete).map((week) => {
@@ -110,7 +133,12 @@ function hardSessionsLeft(
   );
 }
 
-export function mostHardSessions(athlete: AthletePlan, thresholds: Thresholds): number {
+interface HardSessions {
+  readonly groupRides: number;
+  readonly planned: number;
+}
+
+function hardSessionsIn(athlete: AthletePlan, thresholds: Thresholds): HardSessions {
   const { card } = athlete;
   const apart = thresholds.promises.daysBetweenHardSessions.value;
   const weeks = weeksWithRoom(athlete);
@@ -119,6 +147,7 @@ export function mostHardSessions(athlete: AthletePlan, thresholds: Thresholds): 
     .flat()
     .filter(isHardGroupDay)
     .map(({ date }) => dayNumber(date));
+  const groupRides = taken.length;
   for (const week of weeks) {
     const hardGroupRides = week.filter(isHardGroupDay).length;
     let left = hardSessionsLeft(week, card, hardGroupRides, thresholds);
@@ -133,5 +162,15 @@ export function mostHardSessions(athlete: AthletePlan, thresholds: Thresholds): 
       left -= 1;
     }
   }
-  return taken.length;
+  return { groupRides, planned: taken.length - groupRides };
 }
+
+export function mostHardSessions(athlete: AthletePlan, thresholds: Thresholds): number {
+  const { groupRides, planned } = hardSessionsIn(athlete, thresholds);
+  return groupRides + planned;
+}
+
+export const mostHardSessionsBesideGroupRides = (
+  athlete: AthletePlan,
+  thresholds: Thresholds,
+): number => hardSessionsIn(athlete, thresholds).planned;

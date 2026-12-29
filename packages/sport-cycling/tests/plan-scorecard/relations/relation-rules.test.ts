@@ -399,13 +399,13 @@ describe("the rules that ask for a reaction", () => {
   });
 
   it.each([
-    { rule: moreHoursGiveMoreRiding, share: "about 30 of 100 pairs" },
-    { rule: longerLongestRideIsUsed, share: "about 10 of 100 pairs" },
-    { rule: moreRideDaysGiveMoreRiding, share: "about 64 of 100 pairs" },
-    { rule: moreHardSessionsAreUsed, share: "about 16 of 100 pairs" },
+    { rule: moreHoursGiveMoreRiding, share: "about 28 of 100 pairs" },
+    { rule: longerLongestRideIsUsed, share: "about 11 of 100 pairs" },
+    { rule: moreRideDaysGiveMoreRiding, share: "about 67 of 100 pairs" },
+    { rule: moreHardSessionsAreUsed, share: "about 15 of 100 pairs" },
   ])("say which athletes they do not ask: $rule.id", ({ rule, share }) => {
     expect(rule.because).toMatch(
-      / Not asked of athletes whose .+: about \d+ of 100 pairs .*from random athletes\.$/u,
+      / Not asked when the .+: .*about \d+ of 100 pairs from random athletes(?:, .+)?\.$/u,
     );
     expect(rule.because).toContain(share);
   });
@@ -419,6 +419,13 @@ describe("the rules that ask for a reaction", () => {
     expect(rule.because).toMatch(/ The (?:day of the )?event .+\. Not asked /u);
     expect(rule.because).toContain(how);
   });
+
+  it.each([moreHoursGiveMoreRiding, moreRideDaysGiveMoreRiding, moreHardSessionsAreUsed])(
+    "say that they do not count the rides from Monday to Sunday: $id",
+    ({ because }) => {
+      expect(because).toContain("not from Monday to Sunday as one promise does");
+    },
+  );
 
   it("say that a long ride of more than half of the weekly hours is not asked for", () => {
     expect(longerLongestRideIsUsed.because).toContain("at most half of the weekly hours");

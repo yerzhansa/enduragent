@@ -1,9 +1,9 @@
 # Results of the pair rules that only measure, for 120 random athletes (seed 20261228). A line here blocks no release of the planner.
-# No plan can pass 10 of the failures. All are of random 54, whose group ride takes all weekly hours: 8 of training-changes, 1 of climbing-has-longer-efforts and 1 of flexible-rides-have-no-day. Random 29, 37, 59, 63 and 67 can pass climbing-has-longer-efforts only with a hard effort under 8 minutes.
+# No plan can pass 8 of the failures. All are of training-changes and of random 54, whose group ride takes all weekly hours.
 # For other random athletes, searches looked for a plan that passes and breaks no promise that today's plan keeps. They did not find one for every failure:
-# - More hours, a longer longest ride, more ride days and more hard sessions (12,000 athletes: 6,000 of seed 1661, 3,000 of seed 5150 and 3,000 of seed 919): no plan for 2 failures, both of more-hard-sessions-are-used. The plan before the change already had more hard sessions than the promises allow. 7 more failures of that rule pass only with a shorter event ride than today's, which no promise forbids.
-# - more-ride-days-give-more-riding can ask too much when the new day makes the plan start earlier, in weeks that cannot hold what it asks for: no plan for 2 failures (6,000 athletes, seed 77).
-# - training-changes, climbing-has-longer-efforts, flexible-rides-have-no-day, longer-group-ride-is-kept and hard-group-ride-is-hard (1,500 athletes, seed 5150): no plan for some failures, mostly when group rides fill the weekly hours.
+# - More hours, a longer longest ride, more ride days and more hard sessions (12,000 athletes: 6,000 of seed 1661, 3,000 of seed 5150 and 3,000 of seed 919): no plan for 1 failure, of more-hard-sessions-are-used. The plan before the change already had more hard sessions than the promises allow. 5 more failures of that rule pass only with a shorter event ride than today's, which no promise forbids.
+# - training-changes and hard-group-ride-is-hard (1,500 athletes, seed 5150): no plan for 84 of 8,399 and 5 of 19 failures, all of athletes whose group rides leave no time for another ride.
+# - longer-group-ride-is-kept, climbing-has-longer-efforts and flexible-rides-have-no-day (the same athletes): no plan found for 3 of 13, 0 of 212 and 0 of 2 failures. For the 3, only a few plans were tried.
 # - longer-plan-has-more-weeks (18,000 athletes, seeds 3101, 3102 and 3103): no plan for 13 failures, all with an event at most 5 days away.
 # Input and edit | rule | week and usual riding after the edit | results | random athletes that fail
 goal.kind: an event instead of a focus | event-is-in-the-plan | flexible, starting-again | 0 fail, 18 pass, 1 not-applicable, 0 not-measurable | none
@@ -61,11 +61,11 @@ goal[focus].focus: endurance to climbing | training-changes | fixed, starting-ag
 goal[focus].focus: endurance to climbing | training-changes | flexible, occasional | 5 fail, 18 pass, 0 not-applicable, 0 not-measurable | 56 63 67 90 112
 goal[focus].focus: endurance to climbing | training-changes | fixed, regular | 6 fail, 18 pass, 0 not-applicable, 0 not-measurable | 12 24 29 37 44 59
 goal[focus].focus: longer efforts for climbing | climbing-has-longer-efforts | flexible, starting-again | 7 fail, 12 pass, 0 not-applicable, 0 not-measurable | 1 2 17 32 45 98 103
-goal[focus].focus: longer efforts for climbing | climbing-has-longer-efforts | fixed, occasional | 3 fail, 18 pass, 1 not-applicable, 0 not-measurable | 54 78 120
+goal[focus].focus: longer efforts for climbing | climbing-has-longer-efforts | fixed, occasional | 2 fail, 18 pass, 2 not-applicable, 0 not-measurable | 78 120
 goal[focus].focus: longer efforts for climbing | climbing-has-longer-efforts | flexible, regular | 5 fail, 14 pass, 0 not-applicable, 0 not-measurable | 14 16 27 77 110
 goal[focus].focus: longer efforts for climbing | climbing-has-longer-efforts | fixed, starting-again | 5 fail, 8 pass, 0 not-applicable, 0 not-measurable | 8 9 39 80 94
-goal[focus].focus: longer efforts for climbing | climbing-has-longer-efforts | flexible, occasional | 4 fail, 19 pass, 0 not-applicable, 0 not-measurable | 56 63 67 112
-goal[focus].focus: longer efforts for climbing | climbing-has-longer-efforts | fixed, regular | 4 fail, 18 pass, 2 not-applicable, 0 not-measurable | 24 29 37 59
+goal[focus].focus: longer efforts for climbing | climbing-has-longer-efforts | flexible, occasional | 2 fail, 19 pass, 2 not-applicable, 0 not-measurable | 56 112
+goal[focus].focus: longer efforts for climbing | climbing-has-longer-efforts | fixed, regular | 1 fail, 18 pass, 5 not-applicable, 0 not-measurable | 24
 goal[focus].weeks: one more week | longer-plan-has-more-weeks | flexible, starting-again | 0 fail, 14 pass, 0 not-applicable, 0 not-measurable | none
 goal[focus].weeks: one more week | longer-plan-keeps-its-load | flexible, starting-again | 0 fail, 14 pass, 0 not-applicable, 0 not-measurable | none
 goal[focus].weeks: one more week | longer-plan-has-more-weeks | fixed, occasional | 0 fail, 11 pass, 0 not-applicable, 0 not-measurable | none
@@ -78,7 +78,7 @@ goal[focus].weeks: one more week | longer-plan-has-more-weeks | fixed, regular |
 goal[focus].weeks: one more week | longer-plan-keeps-its-load | fixed, regular | 1 fail, 10 pass, 0 not-applicable, 0 not-measurable | 62
 goal[focus].weeks: one more week | longer-plan-has-more-weeks | flexible, occasional | 0 fail, 10 pass, 0 not-applicable, 0 not-measurable | none
 goal[focus].weeks: one more week | longer-plan-keeps-its-load | flexible, occasional | 0 fail, 10 pass, 0 not-applicable, 0 not-measurable | none
-week.mode: flexible instead of fixed | flexible-rides-have-no-day | flexible, occasional | 1 fail, 21 pass, 0 not-applicable, 0 not-measurable | 54
+week.mode: flexible instead of fixed | flexible-rides-have-no-day | flexible, occasional | 0 fail, 21 pass, 1 not-applicable, 0 not-measurable | none
 week.mode: flexible instead of fixed | flexible-rides-have-no-day | flexible, starting-again | 0 fail, 13 pass, 0 not-applicable, 0 not-measurable | none
 week.mode: flexible instead of fixed | flexible-rides-have-no-day | flexible, regular | 0 fail, 24 pass, 0 not-applicable, 0 not-measurable | none
 week.weeklyHoursLimit: half an hour more | more-hours-keep-the-long-ride | flexible, starting-again | 0 fail, 19 pass, 0 not-applicable, 0 not-measurable | none
