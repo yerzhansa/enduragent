@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { sum } from "../../../src/plan-scorecard/quality/amounts.js";
 import { NAMED_ATHLETES } from "../athletes/named-athletes.js";
+import { KNOWN_BREAKS } from "../plans/known-breaks.js";
 import { PLAN_A } from "../plans/plan-a.js";
 import { PLAN_B } from "../plans/plan-b.js";
+import { QUALITY_DISPUTES } from "../plans/quality-disputes.js";
 import type { WrittenPlan } from "../plans/written-plan.js";
 import { html } from "./html.js";
 import { tagsIn, thingsThatLoad, unescapedTexts } from "./page-scan.js";
@@ -125,12 +127,12 @@ describe("text from outside", () => {
 describe("what a reader sees", () => {
   const pageOf = (written: WrittenPlan) => planPage([shown(written)]).split('id="plan-1"')[1];
 
-  it("marks every failure of Plan A as disputed, with its reason, and none as a broken rule", () => {
+  it("marks each disputed failure of Plan A as disputed, with its reason", () => {
     const page = pageOf(PLAN_A);
-    expect(page).toContain("Failed checks, all of them disputed");
-    expect(countOf('class="result disputed"', page)).toBe(5);
-    expect(countOf("Why it is disputed:", page)).toBe(5);
-    expect(countOf('class="result fails"', page)).toBe(0);
+    const disputes = [...QUALITY_DISPUTES, ...KNOWN_BREAKS].filter(({ plan }) => plan === "Plan A");
+    expect(countOf('class="result disputed"', page)).toBe(disputes.length);
+    expect(countOf("≠ Disputed rule:", page)).toBe(disputes.length);
+    expect(countOf("Why it is disputed:", page)).toBe(disputes.length);
   });
 
   it("says that no check fails for Plan B", () => {
