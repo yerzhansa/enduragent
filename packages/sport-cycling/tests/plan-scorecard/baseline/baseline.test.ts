@@ -1,3 +1,4 @@
+import { writeSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { notMeasurable } from "../../../src/plan-scorecard/outcome.js";
 import { QUALITY_CHECKS } from "../../../src/plan-scorecard/quality/index.js";
@@ -40,22 +41,26 @@ import {
 } from "./sets.js";
 
 const TIME_LIMIT_MS = 60_000;
+const STANDARD_ERROR = 2;
 
 const stored = storedTexts();
 const baseline = rowsIn(stored.results);
 let people: InputPopulation;
 let athletes: readonly Athlete[] = [];
 let today: readonly AthleteSigns[] = [];
+let todaysRows: readonly BaselineRow[] = [];
 
 beforeAll(() => {
   people = comparedPeople();
   athletes = mergeAthletes();
   today = athletes.map((athlete) => signsFor(athlete, todaysPlanner(athlete.input)));
+  todaysRows = allRows(todaysPlanner, () => false);
 }, TIME_LIMIT_MS);
 
 const realNames = (set: string, rule: string) =>
   set === MERGE_SET ? athletes.map(({ name }) => name) : namesIn(set, rule, people);
-const baselineOf = (...sets: readonly string[]) => baseline.filter(({ set }) => sets.includes(set));
+const rowsAbout = (rows: readonly BaselineRow[], about: string) =>
+  rows.filter(({ set }) => set === about);
 
 const mergeRows = (planner: Planner, hits: (input: Input) => boolean) =>
   planRows(
@@ -75,23 +80,16 @@ const allRows = (planner: Planner, hits: (input: Input) => boolean) => [
 ];
 
 describe("today's planner against the baseline", () => {
-  it(
-    "has no number that is worse",
-    () => {
-      const { worse, other } = compare(
-        allRows(todaysPlanner, () => false),
-        baseline,
-        realNames,
-      );
-      if (other.length > 0)
-        console.info([...reportOf({ worse: [], other }), `Run ${BASELINE_COMMAND}`].join("\n"));
-      expect(
-        worse,
-        `Fix the planner. If each change is meant, run ${BASELINE_COMMAND} and explain it in the pull request`,
-      ).toEqual([]);
-    },
-    TIME_LIMIT_MS,
-  );
+  it("has no number that is worse", () => {
+    const { worse, other } = compare(todaysRows, baseline, realNames);
+    const changes = reportOf({ worse: [], other });
+    if (worse.length === 0 && other.length > 0) changes.push(`Run ${BASELINE_COMMAND}`);
+    if (changes.length > 0) writeSync(STANDARD_ERROR, `${changes.join("\n")}\n`);
+    expect(
+      worse,
+      `Fix the planner. If each change is meant, run ${BASELINE_COMMAND} and explain it in the pull request`,
+    ).toEqual([]);
+  });
 
   it("has the numbers and the definitions that belong to the stored results", () => {
     expect(textsOf(baseline), `Run ${BASELINE_COMMAND}`).toEqual(stored);
@@ -99,8 +97,11 @@ describe("today's planner against the baseline", () => {
 
   it("fails the rules on copied weeks and on kinds of hard sessions", () => {
     for (const rule of ["weeks-not-copied", "hard-session-types"]) {
-      const row = baselineOf(MERGE_SET).find((each) => each.rule === rule);
-      expect(row !== undefined && "signs" in row && row.signs.includes("f")).toBe(true);
+      const row = rowsAbout(baseline, MERGE_SET).find((each) => each.rule === rule);
+      expect(
+        row !== undefined && "signs" in row && row.signs.includes("f"),
+        `Today's planner fails ${rule} for nobody any more. Take it off this list.`,
+      ).toBe(true);
     }
   });
 });
@@ -110,9 +111,14 @@ describe("a planner that gets worse", () => {
     "is seen when it plans hard rides that nobody can ride $name",
     ({ hits }) => {
       const rows = mergeRows(withHardRidesNobodyCanRide, hits);
-      const { worse } = compare(rows, baselineOf(MERGE_SET), realNames);
-      expect(worse.find((line) => line.startsWith("load-ramp, "))).toMatch(
-        /^load-ramp, merge set: fails \d+ -> \d+ of 2027\. \d+ changed that way, for example random \d+ \(passes -> fails\), random \d+ .+, random \d+ [^,]+$/u,
+      const { worse } = compare(rows, rowsAbout(todaysRows, MERGE_SET), realNames);
+      expect(
+        worse,
+        "load-ramp no longer sees these rides. Say so in headingsFor in baseline-file.ts.",
+      ).toContainEqual(
+        expect.stringMatching(
+          /^load-ramp, merge set: fails \d+ -> \d+ of \d+\. \d+ changed that way, for example random \d+ \(passes -> fails\), random \d+ .+, random \d+ [^,]+$/u,
+        ),
       );
     },
     TIME_LIMIT_MS,
@@ -130,11 +136,12 @@ describe("a planner that gets worse", () => {
           target.kind === "steady" && target.percent === PERCENT_NOBODY_CAN_HOLD ? minutes : [],
         );
       });
-      expect(efforts.length).toBeGreaterThan(200);
-      expect(Math.max(...efforts)).toBeGreaterThanOrEqual(5);
+      const help = "This fault says too little now. Plant a clearer one in planted-faults.ts.";
+      expect(efforts.length, help).toBeGreaterThan(200);
+      expect(Math.max(...efforts), help).toBeGreaterThanOrEqual(5);
       expect(
-        compare(allRows(planner, hasAnEventAndFixedDays), baseline, realNames).worse,
-        "The baseline sees these rides now. Say so in the heading of baseline.txt.",
+        compare(allRows(planner, hasAnEventAndFixedDays), todaysRows, realNames).worse,
+        "The baseline sees these rides now. Say so in headingsFor in baseline-file.ts.",
       ).toEqual([]);
     },
     TIME_LIMIT_MS,
@@ -147,9 +154,26 @@ describe("a planner that gets worse", () => {
     const signs = NAMED_ATHLETES.map((athlete) =>
       signsFor(athlete, todaysPlanner(athlete.input), checks),
     );
-    const { worse } = compare(planRows(NAMED, signs), baselineOf(NAMED), realNames);
+    const { worse } = compare(planRows(NAMED, signs), rowsAbout(todaysRows, NAMED), realNames);
     expect(worse).toHaveLength(1);
     expect(worse[0]).toMatch(/^load-ramp, named athletes: not measurable \d+ -> 6 of 6\. /u);
+  });
+});
+
+describe("a lost plan", () => {
+  it("is stored as no plan, for an athlete and for a pair", () => {
+    expect(signsFor(NAMED_ATHLETES[0], null).get("load-ramp")).toBe("n");
+    const [first] = people.veryDifferent;
+    const lost = (input: Input) => (input === first.one.input ? null : todaysPlanner(input));
+    const rows = populationRows(
+      { ...people, veryDifferent: [first], sameHours: people.sameHours.slice(0, 1) },
+      lost,
+      { eachPair: EACH_PAIR, allPairs: ALL_PAIRS },
+    );
+    expect(rowsAbout(rows, EACH_PAIR).map((row) => "signs" in row && row.signs)).toEqual([
+      "n",
+      "n",
+    ]);
   });
 });
 
@@ -201,6 +225,18 @@ describe("the comparison", () => {
     });
   });
 
+  it("lists each worse result of a rule, and its better ones beside them", () => {
+    expect(compared(result("pfmfp"), result("fpppp"))).toEqual({
+      worse: [
+        "a-rule, a set: fails 1 -> 2 of 5. 2 changed that way, for example Ben (passes -> fails), Dee (passes -> fails)",
+        "a-rule, a set: not measurable 0 -> 1 of 5. 1 changed that way, for example Cas (passes -> not measurable)",
+      ],
+      other: [
+        "a-rule, a set: passes 4 -> 2 of 5. 1 changed that way, for example Ann (fails -> passes)",
+      ],
+    });
+  });
+
   it("lets the same number pass for other athletes, and names them", () => {
     const { worse, other } = compared(result("pfppp"), result("fpppp"));
     expect(worse).toEqual([]);
@@ -219,6 +255,7 @@ describe("the comparison", () => {
     ]);
     expect(compared(weeks("210", "332"), weeks("210", "432")).worse).toHaveLength(1);
     expect(compared(weeks("310", "a32"), weeks("210", "432"))).toMatchObject({ worse: [] });
+    expect(compared(weeks("110", "220"), weeks("100", "200"))).toMatchObject({ worse: [] });
     expect(compared(weeks("110", "432"), weeks("210", "432"))).toMatchObject({
       worse: [],
       other: [expect.stringContaining("Ann (2 weeks -> 1 weeks)")],
@@ -226,13 +263,26 @@ describe("the comparison", () => {
   });
 
   it("finds it worse when no week is compared any more", () => {
-    expect(compared(weeks("---", "---"), weeks("210", "432")).worse).toHaveLength(1);
+    expect(compared(weeks("---", "---"), weeks("210", "432")).worse).toEqual([
+      "copies, a set: 3 of 9 weeks (33.3%) -> 0 of 0 weeks (none). Other weeks are compared now",
+    ]);
+  });
+
+  it("says that other weeks are compared when no athlete changed that way", () => {
+    expect(compared(weeks("210", "322"), weeks("210", "432")).worse).toEqual([
+      "copies, a set: 3 of 9 weeks (33.3%) -> 3 of 7 weeks (42.9%). Other weeks are compared now",
+    ]);
+    expect(compared(weeks("310", "a32"), weeks("210", "432")).other).toEqual([
+      "copies, a set: 3 of 9 weeks (33.3%) -> 4 of 15 weeks (26.7%). Other weeks are compared now",
+    ]);
   });
 
   it("finds a missing rule, a new rule and another number of athletes", () => {
     expect(compared(null, result("ppppp")).worse).toHaveLength(1);
     expect(compared(result("ppppp"), null).worse).toHaveLength(1);
-    expect(compared(result("pppp"), result("ppppp")).worse).toHaveLength(1);
+    expect(compared(result("pppp"), result("ppppp")).worse).toEqual([
+      "a-rule, a set: 5 -> 4 athletes, so nothing can be compared. Rewrite the baseline for the new athletes first, with the planner unchanged",
+    ]);
     expect(compared(weeks("1", "2"), { ...result("p"), rule: "copies" }).worse).toHaveLength(1);
   });
 });
@@ -251,21 +301,17 @@ describe("the command that rewrites the baseline", () => {
   });
 
   it("writes both files and prints what is worse and what is not", () => {
-    const changed = baseline.map((row) =>
-      row.set !== NAMED || !("signs" in row)
-        ? row
-        : row.rule === "weeks-not-copied"
-          ? { ...row, signs: row.signs.replace("f", "p") }
-          : row.rule === "days-not-alike"
-            ? { ...row, signs: row.signs.replace("p", "f") }
-            : row,
-    );
-    const { report, written } = rewrite(changed);
+    const named = (rule: string, signs: string): BaselineRow => ({ rule, set: NAMED, signs });
+    const before = [named("weeks-not-copied", "ffp"), named("days-not-alike", "ppp")];
+    const changed = [named("weeks-not-copied", "pfp"), named("days-not-alike", "fpp")];
+    const { report, written } = rewrite(changed, textsOf(before));
     const { numbers, results } = textsOf(changed);
     expect(written).toEqual([numbers, results]);
     expect(report).toHaveLength(3);
-    expect(report[0]).toMatch(/^WORSE days-not-alike, named athletes: fails 0 -> 1 of 6\. /u);
-    expect(report[1]).toMatch(/^CHANGED, NOT WORSE weeks-not-copied, named athletes: passes /u);
+    expect(report[0]).toMatch(/^WORSE days-not-alike, named athletes: fails 0 -> 1 of 3\. /u);
+    expect(report[1]).toMatch(
+      /^CHANGED, NOT WORSE weeks-not-copied, named athletes: passes 1 -> 2 of 3\. /u,
+    );
     expect(report[2]).toContain("Explain every line above in the pull request");
   });
 

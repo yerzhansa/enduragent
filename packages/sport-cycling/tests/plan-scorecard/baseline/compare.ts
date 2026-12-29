@@ -42,20 +42,21 @@ const keyOf = ({ rule, set }: BaselineRow) => `${rule}, ${set}`;
 const signsIn = (row: BaselineRow) => (isWeeksRow(row) ? row.copies + row.compared : row.signs);
 const sizeOf = (row: BaselineRow) => (isWeeksRow(row) ? row.copies : row.signs).length;
 
-function examples(
+const changesIn = (
   names: readonly string[],
   was: string,
   is: string,
   shows: (before: string, after: string) => boolean,
   text: (sign: string) => string,
-): string {
-  const changed = [...is].flatMap((sign, index) =>
+): string[] =>
+  [...is].flatMap((sign, index) =>
     sign !== was[index] && shows(was[index], sign)
       ? [`${names[index]} (${text(was[index])} -> ${text(sign)})`]
       : [],
   );
-  return `${changed.length} changed that way, for example ${changed.slice(0, MOST_NAMES).join(", ")}`;
-}
+
+const examplesOf = (changes: readonly string[]) =>
+  `${changes.length} changed that way, for example ${changes.slice(0, MOST_NAMES).join(", ")}`;
 
 const wordFor = (sign: string) => WORDS[sign] ?? sign;
 
@@ -63,22 +64,18 @@ function resultChanges(was: ResultRow, is: ResultRow, names: readonly string[]):
   const key = keyOf(is);
   const line = (sign: string) => {
     const [before, after] = [was, is].map(({ signs }) => countOf(signs, sign));
-    return `${key}: ${wordFor(sign)} ${before} -> ${after} of ${sizeOf(is)}. ${examples(
-      names,
-      was.signs,
-      is.signs,
-      (_before, now) => now === sign,
-      wordFor,
-    )}`;
+    const changes = changesIn(names, was.signs, is.signs, (_before, now) => now === sign, wordFor);
+    return `${key}: ${wordFor(sign)} ${before} -> ${after} of ${sizeOf(is)}. ${examplesOf(changes)}`;
   };
   const worse = WORSE_WHEN_MORE.filter(
     (sign) => countOf(is.signs, sign) > countOf(was.signs, sign),
   );
-  if (worse.length > 0) return { worse: worse.map(line), other: [] };
-  const more = Object.values(SIGNS).filter((sign) =>
-    [...is.signs].some((now, index) => now === sign && was.signs[index] !== sign),
+  const other = Object.values(SIGNS).filter(
+    (sign) =>
+      !worse.includes(sign) &&
+      [...is.signs].some((now, index) => now === sign && was.signs[index] !== sign),
   );
-  return { worse: [], other: more.map(line) };
+  return { worse: worse.map(line), other: other.map(line) };
 }
 
 function weekChanges(was: WeeksRow, is: WeeksRow, names: readonly string[]): Comparison {
@@ -92,13 +89,16 @@ function weekChanges(was: WeeksRow, is: WeeksRow, names: readonly string[]): Com
   const texts = [before, after].map(
     ({ copies, compared }) => `${copies} of ${compared} weeks (${shareText(copies, compared)})`,
   );
-  const line = `${keyOf(is)}: ${texts.join(" -> ")}. ${examples(
+  const changes = changesIn(
     names,
     was.copies,
     is.copies,
     (old, now) => weeksIn(now) > weeksIn(old) === isWorse,
     (sign) => (sign === NOT_COMPARED ? "not compared" : `${weeksIn(sign)} weeks`),
-  )}`;
+  );
+  const line = `${keyOf(is)}: ${texts.join(" -> ")}. ${
+    changes.length === 0 ? "Other weeks are compared now" : examplesOf(changes)
+  }`;
   return isWorse ? { worse: [line], other: [] } : { worse: [], other: [line] };
 }
 
@@ -116,7 +116,7 @@ export function compare(
     if (sizeOf(is) !== sizeOf(was))
       return {
         worse: [
-          `${keyOf(was)}: ${sizeOf(was)} -> ${sizeOf(is)} athletes, so nothing can be compared`,
+          `${keyOf(was)}: ${sizeOf(was)} -> ${sizeOf(is)} athletes, so nothing can be compared. Rewrite the baseline for the new athletes first, with the planner unchanged`,
         ],
         other: [],
       };

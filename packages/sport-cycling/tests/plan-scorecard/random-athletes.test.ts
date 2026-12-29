@@ -46,7 +46,7 @@ import { everyPromiseKept, sealedRun, seedFrom } from "./athletes/sealed-run.js"
 const TIME_LIMIT_MS = 30_000;
 
 const [FINDING] = PROMISE_FINDINGS;
-const MERGE_ATHLETES = 2_027;
+const RANDOM_ATHLETES = 2_000;
 const FAILURE: Failure = {
   checkId: FINDING.checkId,
   finding: FINDING.id,
@@ -75,9 +75,9 @@ const madeUp = (found: Partial<RunSummary>): RunSummary => ({ ...runOn([]), ...f
 
 describe("the random athletes", () => {
   it("are all in the merge set, also the last ones", () => {
-    const names = [...merged.values()];
-    expect(names).toHaveLength(MERGE_ATHLETES);
-    expect(names.filter((name) => name.startsWith("random ")).at(-1)).toBe("random 2000");
+    const names = [...merged.values()].filter((name) => name.startsWith("random "));
+    expect(names).toHaveLength(RANDOM_ATHLETES);
+    expect(names.at(-1)).toBe(`random ${RANDOM_ATHLETES}`);
   });
 
   it.each<[string, () => readonly CreationBuildInput[]]>([
