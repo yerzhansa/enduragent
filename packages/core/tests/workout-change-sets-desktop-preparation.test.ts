@@ -349,13 +349,20 @@ describe("how the Coach prepares the workout set of the desktop Chat", () => {
     expect((await pending()).changes.slice(1)).toEqual(before.changes.slice(1));
   });
 
-  it("a set of every kind writes each workout once, and has no limit on their number", async () => {
+  it("has no limit on the number of workouts in a set", async () => {
+    const rides = Array.from({ length: 80 }, (_, index) => ride({ name: `Ride ${index}` }));
+    expect((await chat.commit(rides)).changes.map(({ change }) => change)).toMatchObject(
+      rides.map((prepared) => ({ kind: "add", prepared })),
+    );
+  });
+
+  it("a set of every kind writes each workout once, in the order of the card", async () => {
     const [edited, deleted, other] = [
       sent({ startDateLocal: `${TODAY}T00:00:00` }),
       sent(),
       sent({ name: "Not the Coach's", tags: [] }),
     ];
-    const rides = Array.from({ length: 80 }, (_, index) => ride({ name: `Ride ${index}` }));
+    const rides = Array.from({ length: 10 }, (_, index) => ride({ name: `Ride ${index}` }));
     await chat.commit([
       ...rides,
       { ...ride({ name: "Strength" }), sport: "strength" },
@@ -364,10 +371,11 @@ describe("how the Coach prepares the workout set of the desktop Chat", () => {
     ]);
     expect(chat.calendar.tried).toEqual([]);
     expect(await chat.press("send")).toBe("decided");
-    expect(chat.calendar.tried.map(({ kind }) => kind)).toEqual([
-      ...Array(81).fill("create"),
-      "update",
-      "delete",
+    expect(chat.calendar.tried.map(({ kind, input }) => [kind, input?.name])).toEqual([
+      ...rides.map(({ name }) => ["create", name]),
+      ["create", "Strength"],
+      ["update", undefined],
+      ["delete", undefined],
     ]);
     expect(chat.calendar.tried[0]?.input).toMatchObject({
       name: "Ride 0",
@@ -376,7 +384,7 @@ describe("how the Coach prepares the workout set of the desktop Chat", () => {
       type: "Ride",
       startDateLocal: "1998-03-05T00:00:00",
     });
-    expect(chat.calendar.tried[80]?.input).toMatchObject({ type: "WeightTraining" });
+    expect(chat.calendar.tried[rides.length]?.input).toMatchObject({ type: "WeightTraining" });
     const left = new Map(chat.calendar.events().map((event) => [event.id, event]));
     expect(left.get(edited.id)?.movingTime).toBe(4_500);
     expect(left.has(deleted.id)).toBe(false);
