@@ -14,6 +14,7 @@ import {
   planned,
   riddenEasily,
   weekOf,
+  withPower,
   withRide,
   withSessionsOf,
   type Fault,
@@ -62,6 +63,23 @@ const moreEasyRiding = (keySessionsFrom: Readonly<Record<number, number>>): Scor
     Object.keys(keySessionsFrom).map(Number),
     (session) => (isEasyRide(session) ? longer(session, 1.1) : session),
     withSessionsOf(keySessionsFrom, isKeySession),
+  );
+
+const sweetSpotAt = (power: number, weeks: readonly number[], plan?: ScorecardPlan) =>
+  inSessions(
+    weeks,
+    (session) =>
+      session.name.startsWith("Sweet spot")
+        ? withPower(session, (percent) => (percent > 75 ? power : percent))
+        : session,
+    plan,
+  );
+
+const repeatedAcrossATypeBorder = (): ScorecardPlan =>
+  sweetSpotAt(
+    95,
+    [5, 6, 7],
+    withSessionsOf({ 5: 1, 6: 2, 7: 3 }, isKeySession, sweetSpotAt(94, [1, 2, 3])),
   );
 
 const COPYING: readonly Fault[] = [
@@ -133,6 +151,14 @@ const COPYING: readonly Fault[] = [
       {
         strength: "one block",
         broken: planned(withSessionsOf({ 5: 1, 6: 2, 7: 3 }, isKeySession)),
+        mustFire: [
+          ...fires("later-blocks-bring-new-work", 5),
+          ...fires("weeks-not-copied", 5, 6, 7),
+        ],
+      },
+      {
+        strength: "one block, its sweet spot at 95 percent of FTP and not at 94",
+        broken: planned(repeatedAcrossATypeBorder()),
         mustFire: [
           ...fires("later-blocks-bring-new-work", 5),
           ...fires("weeks-not-copied", 5, 6, 7),
