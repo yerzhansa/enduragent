@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
 import type { PlanSession } from "../../../src/plan-scorecard/plan.js";
+import { PROMISE_CHECKS } from "../../../src/plan-scorecard/promises/index.js";
+import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { inWeeks, lasting, longerWeeks, planned } from "../faults/fault.js";
 import {
   eventRide,
   SUNDAY,
   THURSDAY,
+  WEDNESDAY,
   type WrittenPlan,
   type WrittenRide,
 } from "../plans/written-plan.js";
@@ -31,6 +34,11 @@ interface Situation {
   readonly failsIn: string;
 }
 
+const brokenPromisesOf = ({ plan, athlete }: WrittenPlan) =>
+  PROMISE_CHECKS.filter(
+    (check) => check.run(plan, athlete, PROVISIONAL_THRESHOLDS).result === "fail",
+  ).map(({ id }) => id);
+
 const century = eventRide(SUNDAY, "Synthetic Century", 330);
 const eventOn = (date: string): Partial<AthleteCard> => ({
   goal: { kind: "event", date },
@@ -41,7 +49,7 @@ const onlySundays = { rideDays: { kind: "chosen", weekdays: [SUNDAY] } } as cons
 const provingPlanUpTo = (minutes: number, from: string, to: string, weeks: readonly number[]) => {
   const rules = [upTo(minutes, from, to)];
   const fits = (session: PlanSession) =>
-    session.role !== "event" && session.minutes > minutes ? lasting(session, minutes) : session;
+    session.role !== "event" && session.minutes > minutes ? lasting(session, minutes - 1) : session;
   const shorter = inWeeks(weeks, (week) => ({ ...week, sessions: week.sessions.map(fits) }));
   return { rules, shorter };
 };
@@ -72,7 +80,11 @@ const sundays = (...minutes: readonly number[]) =>
     onlySundays,
   );
 
-const withoutSteps: WrittenRide = { ...intervals(3, 12, 91), steps: null };
+const nextToAHardClubRide = (...weeks: Weeks) =>
+  riders(
+    weeks.map((rides) => [{ ...club, steps: null }, ...rides]),
+    { rules: [groupRideRule(THURSDAY, 200, "hard")] },
+  );
 
 const WITHOUT_WEEKS_TEN_AND_ELEVEN = inWeeks([10, 11], (week) => ({ ...week, sessions: [] }));
 
@@ -87,11 +99,11 @@ const SITUATIONS: readonly Situation[] = [
   {
     when: "the first week lies in the 7 days before an event in week 2",
     checkId: "first-week-fits",
-    good: riders([[easy(60), long(75)], [century]], {
+    good: riders([[easy(60), long(75)], [eventRide(WEDNESDAY, "Synthetic Century", 330)]], {
       ...eventOn("1999-01-13"),
       recentWeeklyMinutes: 300,
     }),
-    faulty: riders([[easy(40), long(50)], [century]], {
+    faulty: riders([[easy(40), long(50)], [eventRide(WEDNESDAY, "Synthetic Century", 330)]], {
       ...eventOn("1999-01-13"),
       recentWeeklyMinutes: 300,
     }),
@@ -221,21 +233,19 @@ const SITUATIONS: readonly Situation[] = [
     failsIn: "fail 3",
   },
   {
-    when: "the key sessions have no steps",
+    when: "the own hard group ride has no steps",
     checkId: "load-ramp",
-    good: riders([
-      [withoutSteps, long(120)],
-      [withoutSteps, long(125)],
-    ]),
-    faulty: riders([
-      [withoutSteps, long(120)],
-      [withoutSteps, easy(120), long(240)],
-    ]),
+    good: nextToAHardClubRide([long(120)], [long(125)]),
+    faulty: nextToAHardClubRide([long(120)], [easy(120), long(240)]),
     failsIn: "fail 2",
   },
 ];
 
 describe("a special situation that is not the fault of the plan", () => {
+  it.each(SITUATIONS)("is met without breaking a promise: $when", ({ good }) => {
+    expect(brokenPromisesOf(good)).toEqual([]);
+  });
+
   it.each(SITUATIONS)("$checkId: $when", ({ checkId, good }) => {
     expect(resultOf(checkId, good)).not.toMatch(/^fail/u);
   });

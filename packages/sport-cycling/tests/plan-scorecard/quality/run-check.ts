@@ -59,7 +59,11 @@ export const riders = (
     "Plan for a test",
     weeks.map((rides) => ({ rides })),
   ),
-  athlete: { ...RIDER, ...athlete },
+  athlete: {
+    ...RIDER,
+    goal: { kind: "focus", focus: "general", weeks: weeks.length },
+    ...athlete,
+  },
 });
 
 export const intervals = (
