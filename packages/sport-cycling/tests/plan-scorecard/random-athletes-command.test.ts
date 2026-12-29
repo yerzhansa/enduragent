@@ -30,6 +30,13 @@ const failuresOf = (inputs: Athletes, finding: string | null): Failure[] =>
 const without = (inputs: Athletes) =>
   inputs.map((input) => ({ input, reason: "a made-up reason" }));
 
+const tooManyWithTheFinding = (inputs: Athletes): Partial<RunSummary> => ({
+  failures: failuresOf(inputs.slice(1, MOST_WITH_THE_FINDING + 2), FINDING.id),
+});
+const tooManyWithoutPlan = (inputs: Athletes): Partial<RunSummary> => ({
+  withoutPlan: without(inputs.slice(1, MOST_WITHOUT_PLAN + 2)),
+});
+
 const { argv, exitCode } = process;
 const saveAthletes = vi.fn(() => ["a made-up file"]);
 
@@ -81,16 +88,8 @@ describe("the exit code of the random command", () => {
       "a failure that no finding explains",
       (inputs) => ({ failures: failuresOf(inputs.slice(0, 1), null) }),
     ],
-    [
-      "a finding that appears too often",
-      (inputs) => ({
-        failures: failuresOf(inputs.slice(0, MOST_WITH_THE_FINDING + 1), FINDING.id),
-      }),
-    ],
-    [
-      "too many athletes without a plan",
-      (inputs) => ({ withoutPlan: without(inputs.slice(0, MOST_WITHOUT_PLAN + 1)) }),
-    ],
+    ["a finding that appears too often", tooManyWithTheFinding],
+    ["too many athletes without a plan", tooManyWithoutPlan],
   ])("is 1 for %s", async (_name, found) => {
     const code = await exitCodeAfter((inputs) => ({
       ...runOn([]),
@@ -98,5 +97,20 @@ describe("the exit code of the random command", () => {
       ...found(inputs),
     }));
     expect(code).toBe(1);
+  });
+
+  it.each<[string, (inputs: Athletes) => Partial<RunSummary>]>([
+    [FINDING.id, tooManyWithTheFinding],
+    ["no-plan", tooManyWithoutPlan],
+  ])("prints three example athletes when %s is too often", async (name, found) => {
+    let answers = "";
+    await exitCodeAfter((inputs) => {
+      answers = JSON.stringify(inputs[1]);
+      return { ...runOn([]), athletes: inputs.length, ...found(inputs) };
+    });
+    const printed = vi.mocked(console.log).mock.calls.map(([line]) => String(line));
+    const lines = printed.find((each) => each.startsWith(`TOO OFTEN ${name}: `))?.split("\n") ?? [];
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toBe(`  example: athlete 2, ${answers}`);
   });
 });

@@ -118,4 +118,22 @@ export const NAMED_ATHLETES: readonly NamedAthlete[] = [
       longestRecentRideMinutes: 180,
     },
   },
+  {
+    name: "climber who rides three days in a row and tests first",
+    input: inputOf({
+      goal: { kind: "event", name: "Synthetic Hill Climb", date: "1998-08-02" },
+      week: {
+        mode: "fixed",
+        weeklyHoursLimit: 6,
+        longestWorkoutHours: 2,
+        usableWeekdays: [1, 2, 3],
+        baseline: "regular",
+      },
+      limits: { rules: [{ kind: "max-duration", minutes: 45, end: "1998-07-13" }] },
+      ftp: 248,
+      overrides: { start: "1998-07-07", ftp: { kind: "test-first" } },
+      today: "1998-07-07",
+    }),
+    known: {},
+  },
 ];

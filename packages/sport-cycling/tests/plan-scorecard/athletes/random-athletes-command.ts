@@ -1,18 +1,21 @@
 import { randomInt } from "node:crypto";
 import { parseArgs } from "node:util";
+import type { CreationBuildInput } from "../../../src/creation-build-input.js";
 import { violationText } from "../../../src/plan-scorecard/outcome.js";
 import { plansPerFinding, runOn, withoutFinding, type RunSummary } from "./athlete-run.js";
 import {
-  findingsTooOften,
   HOW_THE_LIMIT_IS_SET,
+  LOST_PLANS,
   mostPlansIn,
   mostWithoutPlanIn,
+  tooOftenIn,
 } from "./finding-rates.js";
 import { PROMISE_FINDINGS, WHAT_STILL_HIDES } from "./promise-findings.js";
 import { sampleAthletes } from "./random-athletes.js";
 import { saveAthletes } from "./saved-athletes.js";
 
 const LARGEST_SEED = 2_147_483_647;
+const EXAMPLES = 3;
 const USAGE = "Use --seed <whole number> and --count <whole number above 0>.";
 
 function wholeNumber(text: string, least: number): number {
@@ -21,10 +24,8 @@ function wholeNumber(text: string, least: number): number {
   return value;
 }
 
-function lines(
-  { athletes, withoutPlan, results }: RunSummary,
-  perFinding: ReadonlyMap<string, number>,
-): string[] {
+function lines({ athletes, withoutPlan, results, failures }: RunSummary): string[] {
+  const perFinding = plansPerFinding(failures);
   return [
     `Athletes: ${athletes}, of which ${withoutPlan.length} got no plan, at most ${mostWithoutPlanIn(athletes)}.`,
     ...[...results].map(
@@ -41,6 +42,20 @@ function lines(
   ];
 }
 
+function examplesOf(
+  finding: string,
+  { failures, withoutPlan }: RunSummary,
+  inputs: readonly CreationBuildInput[],
+): string[] {
+  const among =
+    finding === LOST_PLANS
+      ? withoutPlan
+      : failures.filter((failure) => failure.finding === finding);
+  return [...new Set(among.map(({ input }) => input))]
+    .slice(0, EXAMPLES)
+    .map((input) => `  example: athlete ${inputs.indexOf(input) + 1}, ${JSON.stringify(input)}`);
+}
+
 const { values } = parseArgs({
   args: process.argv.slice(2).filter((argument) => argument !== "--"),
   options: { seed: { type: "string" }, count: { type: "string", default: "2000" } },
@@ -48,16 +63,17 @@ const { values } = parseArgs({
 const seed =
   values.seed === undefined ? randomInt(LARGEST_SEED) : wholeNumber(values.seed, -LARGEST_SEED - 1);
 console.log(`Seed: ${seed}`);
-const summary = runOn(sampleAthletes(seed, wholeNumber(values.count, 1)));
-const perFinding = plansPerFinding(summary.failures);
-console.log(lines(summary, perFinding).join("\n"));
-const tooOften = findingsTooOften(perFinding, summary.athletes);
+const inputs = sampleAthletes(seed, wholeNumber(values.count, 1));
+const summary = runOn(inputs);
+console.log(lines(summary).join("\n"));
+const tooOften = tooOftenIn(summary);
 for (const { finding, plans, atMost } of tooOften)
-  console.log(`TOO OFTEN ${finding}: ${plans} plans, at most ${atMost} expected.`);
-const lost = summary.withoutPlan.length;
-const mostLost = mostWithoutPlanIn(summary.athletes);
-if (lost > mostLost)
-  console.log(`TOO OFTEN no plan: ${lost} athletes, at most ${mostLost} expected.`);
+  console.log(
+    [
+      `TOO OFTEN ${finding}: ${plans} plans, at most ${atMost} expected.`,
+      ...examplesOf(finding, summary, inputs),
+    ].join("\n"),
+  );
 const unexplained = withoutFinding(summary.failures);
 if (unexplained.length > 0) {
   for (const { violation } of unexplained.slice(0, 20))
@@ -65,4 +81,4 @@ if (unexplained.length > 0) {
   const files = saveAthletes(unexplained);
   console.log(`Saved ${files.length} athletes that break a promise:\n${files.join("\n")}`);
 }
-if (lost > mostLost || tooOften.length + unexplained.length > 0) process.exitCode = 1;
+if (tooOften.length + unexplained.length > 0) process.exitCode = 1;
