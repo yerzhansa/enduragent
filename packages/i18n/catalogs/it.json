@@ -524,12 +524,12 @@
         "managedNoCheckIn": "Disattivato perché su questo computer è impostata {{variable}}. Anche il segnale giornaliero è disattivato ({{checkInVariable}}). Modificalo al di fuori di {{product}}.",
         "off": "Disattivato. Viene ancora inviato solo un segnale giornaliero: la versione dell’app, il tuo OS e un ID casuale.",
         "offNoCheckIn": "Disattivato. Anche il segnale giornaliero è disattivato ({{variable}}).",
-        "on": "Conteggi anonimi che ci mostrano cosa migliorare.",
+        "on": "Dati anonimi su come usi l’app, ad esempio schermate, pulsanti, impostazioni e il tuo modello di IA.",
         "title": "Condividi dati di utilizzo"
       },
       "where": "I dati passano dal nostro server a PostHog, negli Stati Uniti.",
       "never": {
-        "content": "I dati di utilizzo non includono mai quello che scrivete tu o il coach, il tuo piano, le tue uscite, la potenza, la frequenza cardiaca o altri dati di allenamento.",
+        "content": "I dati di utilizzo non includono mai dati delle uscite, potenza, frequenza cardiaca, fasi dell’allenamento o quello che scrivete tu o il coach.",
         "identity": "Non includono mai chiavi API, token di accesso, password, il tuo nome o la tua email."
       }
     },

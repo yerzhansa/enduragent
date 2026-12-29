@@ -524,12 +524,12 @@
         "managedNoCheckIn": "Désactivé, car {{variable}} est définie sur cet ordinateur. Le signal quotidien est aussi désactivé ({{checkInVariable}}). Modifie-la en dehors de {{product}}.",
         "off": "Désactivé. Seul un signal quotidien est encore envoyé : la version de l’application, ton OS et un ID aléatoire.",
         "offNoCheckIn": "Désactivé. Le signal quotidien est aussi désactivé ({{variable}}).",
-        "on": "Des comptages anonymes qui nous montrent ce qu’il faut améliorer.",
+        "on": "Des données anonymes sur ta façon d’utiliser l’application, comme les écrans, les boutons, les paramètres et ton modèle d’IA.",
         "title": "Partager les données d’utilisation"
       },
       "where": "Les données passent par notre serveur jusqu’à PostHog, aux États-Unis.",
       "never": {
-        "content": "Les données d’utilisation ne contiennent jamais ce que toi ou le coach écrivez, ton plan, tes sorties, ta puissance, ta fréquence cardiaque ni d’autres données d’entraînement.",
+        "content": "Les données d’utilisation ne contiennent jamais les données de tes sorties, ta puissance, ta fréquence cardiaque, les étapes de tes entraînements, ni ce que toi ou le coach écrivez.",
         "identity": "Elles ne contiennent jamais de clés API, de jetons de connexion, de mots de passe, ton nom ni ton e-mail."
       }
     },

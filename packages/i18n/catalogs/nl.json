@@ -524,12 +524,12 @@
         "managedNoCheckIn": "Uit omdat {{variable}} op deze computer is ingesteld. Het dagelijkse signaal staat ook uit ({{checkInVariable}}). Wijzig dit buiten {{product}}.",
         "off": "Uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
         "offNoCheckIn": "Uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
-        "on": "Anonieme tellingen die ons laten zien wat we kunnen verbeteren.",
+        "on": "Anonieme gegevens over hoe je de app gebruikt, zoals schermen, knoppen, instellingen en je AI-model.",
         "title": "Gebruiksgegevens delen"
       },
       "where": "De gegevens gaan via onze server naar PostHog, in de VS.",
       "never": {
-        "content": "Gebruiksgegevens bevatten nooit wat jij of de coach schrijft, je trainingsschema, je ritten, vermogen, hartslag of andere trainingsgegevens.",
+        "content": "Gebruiksgegevens bevatten nooit ritgegevens, vermogen, hartslag, trainingsstappen of wat jij of de coach schrijft.",
         "identity": "Ze bevatten nooit API-sleutels, aanmeldtokens, wachtwoorden, je naam of je e-mailadres."
       }
     },

@@ -524,12 +524,12 @@
         "managedNoCheckIn": "Desactivado porque {{variable}} está definida en este ordenador. La señal diaria también está desactivada ({{checkInVariable}}). Cámbialo fuera de {{product}}.",
         "off": "Desactivado. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
         "offNoCheckIn": "Desactivado. La señal diaria también está desactivada ({{variable}}).",
-        "on": "Recuentos anónimos que nos muestran qué mejorar.",
+        "on": "Datos anónimos sobre cómo usas la aplicación, por ejemplo pantallas, botones, ajustes y tu modelo de IA.",
         "title": "Compartir datos de uso"
       },
       "where": "Los datos pasan por nuestro servidor hasta PostHog, en EE. UU.",
       "never": {
-        "content": "Los datos de uso nunca incluyen lo que tú o el entrenador escribís, tu plan, tus salidas, potencia, frecuencia cardiaca ni otros datos de entrenamiento.",
+        "content": "Los datos de uso nunca incluyen datos de tus salidas, potencia, frecuencia cardiaca, pasos del entrenamiento ni lo que tú o el entrenador escribís.",
         "identity": "Nunca incluyen claves de API, tokens de inicio de sesión, contraseñas, tu nombre ni tu correo electrónico."
       }
     },

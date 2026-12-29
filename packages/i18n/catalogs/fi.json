@@ -524,12 +524,12 @@
         "managedNoCheckIn": "Pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella. Myös päivittäinen tilaviesti on pois käytöstä ({{checkInVariable}}). Muuta sitä sovelluksen {{product}} ulkopuolella.",
         "off": "Pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
         "offNoCheckIn": "Pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
-        "on": "Nimettömiä lukumääriä, jotka näyttävät meille, mitä parantaa.",
+        "on": "Nimettömiä tietoja siitä, miten käytät sovellusta, kuten näkymistä, painikkeista, asetuksista ja tekoälymallistasi.",
         "title": "Jaa käyttötiedot"
       },
       "where": "Tiedot kulkevat palvelimemme kautta PostHog-palveluun Yhdysvalloissa.",
       "never": {
-        "content": "Käyttötiedot eivät koskaan sisällä sitä, mitä sinä tai valmentaja kirjoitatte, suunnitelmaasi, ajojasi, tehoasi, sykettäsi tai muita harjoitustietojasi.",
+        "content": "Käyttötiedot eivät koskaan sisällä lenkkitietoja, tehoa, sykettä, harjoituksen vaiheita tai sitä, mitä sinä tai valmentaja kirjoitatte.",
         "identity": "Ne eivät koskaan sisällä API-avaimia, kirjautumistunnisteita, salasanoja, nimeäsi tai sähköpostiosoitettasi."
       }
     },
