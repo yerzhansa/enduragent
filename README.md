@@ -143,11 +143,12 @@ hours. The request contains the product, version, platform, and a random install
 athlete data, messages, or credentials. Set `ENDURAGENT_NO_USAGE_PING=1` to switch it off. Update
 checks are separate and go to `https://updates.enduragent.icu/`.
 
-Official Desktop releases also send anonymous usage data to `events.enduragent.icu`: counts such as
-pages opened, message sent and coach reply finished, with a random installation ID that is separate
-from the one above. Never chat text, your Plan, your rides or keys. Turn it off in the desktop
-app's Settings › Privacy, or set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is always off on
-CI. Turning it off leaves the daily request above running. What is sent:
+Official Desktop releases also send usage data to `events.enduragent.icu`: anonymous data about how
+you use the app, such as screens, buttons, settings and your AI model, with a random installation ID
+that is separate from the one above. Usage data never includes ride data, power, heart rate, workout
+steps, what you or the coach write, or keys. Turn it off in the desktop app's Settings › Privacy, or
+set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is always off on CI. Turning it off leaves the
+daily request above running. What is sent:
 [enduragent.icu/privacy.html](https://enduragent.icu/privacy.html).
 
 Tracing is separate and off by default. Only when the coach starts with both `ENDURAGENT_OTEL=1`
