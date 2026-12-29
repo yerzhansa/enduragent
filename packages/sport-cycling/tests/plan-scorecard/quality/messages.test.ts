@@ -203,6 +203,12 @@ const LOAD_AND_REST: readonly Message[] = [
     says: "Week 1: the minutes of the first week are too small a share of the athlete's recent weekly minutes; measured 80%, expected at least 85% and at most 110%",
     source: `${DRAFT}week 1 carries 85 to 110 percent of the average of the last 4 to 6 weeks`,
   },
+  {
+    checkId: "first-week-fits",
+    written: riders([[easyRide(TUESDAY, 120)]], { recentWeeklyLoad: 169 }),
+    says: "Week 1: the load of the first week is too small a share of the athlete's recent weekly load; measured 50%, expected at least 85% and at most 110%",
+    source: `${DRAFT}week 1 carries 85 to 110 percent of the average of the last 4 to 6 weeks`,
+  },
 ];
 
 const TAPER: readonly Message[] = [

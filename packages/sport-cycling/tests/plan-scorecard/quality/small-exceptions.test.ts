@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { AthleteCard } from "../../../src/plan-scorecard/athlete.js";
-import { loadsInTheRoom, percentThatFits } from "../../../src/plan-scorecard/quality/what-fits.js";
+import type { AthleteCard, AthleteRule } from "../../../src/plan-scorecard/athlete.js";
+import {
+  loadsInTheRoom,
+  percentThatFits,
+  shareOfLoadThatFits,
+} from "../../../src/plan-scorecard/quality/what-fits.js";
 import { inSessions, inWeeks } from "../faults/fault.js";
 import { ftpTest } from "../faults/proving-plan.js";
 import {
@@ -288,5 +292,76 @@ describe("a limit that leaves fewer days than a week has rides", () => {
       expect(
         percentThatFits(room, { rides: each, roomPerDay: [300, 300], roomOnWeekday: new Map() }),
       ).toBeCloseTo((60 * 100) / 260);
+  });
+});
+
+describe("a block that starts right after a week with less room", () => {
+  const plan = (limit: AthleteRule, ...later: readonly (readonly WrittenRide[])[]) =>
+    resultOf(
+      "load-rises",
+      riders([[easy(100), long(200)], [easy(60)], [easy(90), long(150)], ...later], {
+        rideDays: { kind: "chosen", weekdays: [SATURDAY, SUNDAY] },
+        rules: [limit],
+      }),
+    );
+  const inTheSecondWeek = (minutes: number) => upTo(minutes, "1999-01-11", "1999-01-17");
+  const heavyWeek = [easy(200), long(400)];
+
+  it("is not compared when that week could hold 30 percent less than the loading week before", () => {
+    expect(plan(inTheSecondWeek(100))).toBe("not-applicable");
+  });
+
+  it("is compared when that week could hold more, however heavy the later weeks are", () => {
+    expect(plan(inTheSecondWeek(130))).toBe("fail 3");
+    expect(plan(inTheSecondWeek(130), heavyWeek)).toBe("fail 3");
+  });
+
+  it("is compared when only the week after its start is limited", () => {
+    expect(plan(upTo(100, "1999-01-25", "1999-01-31"), [easy(100), long(160)])).toBe("fail 3");
+  });
+});
+
+describe("an easy ride without steps that the plan calls easy", () => {
+  it("cannot hide a key session, so a copy is still a copy", () => {
+    const { plan, athlete } = riders([[long(100)], [long(100)]]);
+    const statedEasy = inSessions(
+      [1, 2],
+      (session) => ({ ...session, steps: null, statedEffort: "easy" }),
+      plan,
+    );
+    expect(resultOf("weeks-not-copied", { plan: statedEasy, athlete })).toBe("fail 2");
+  });
+});
+
+describe("three key sessions of a week without a reason", () => {
+  it("are three sessions without a reason, and do not share one", () => {
+    const { plan, athlete } = riders([
+      [intervals(3, 12, 91), intervals(3, 12, 91, THURSDAY), intervals(3, 12, 91, SATURDAY)],
+      [long(100)],
+    ]);
+    const silent = inSessions(
+      [1, 2],
+      (session, week) => ({ ...session, claimedPurpose: week.number === 1 ? "" : "Endurance" }),
+      plan,
+    );
+    expect(runCheck("key-sessions-say-why", { plan: silent, athlete })).toMatchObject({
+      violations: [1, 2, 3].map(() => ({ problem: "the key session states no reason" })),
+    });
+  });
+});
+
+describe("the load that fits when the rides have no day", () => {
+  it("is that of the shortest rides, because the longer ones lose their day", () => {
+    const rides = [60, 200].map((minutes) => ({
+      weekday: null,
+      minutes,
+      load: { ownRide: null, least: minutes, most: minutes },
+    }));
+    const reference = { rides, roomPerDay: [300, 300], roomOnWeekday: new Map() };
+    const { least, most } = shareOfLoadThatFits(
+      { roomPerDay: [300], roomOnWeekday: new Map() },
+      reference,
+    );
+    expect([least, most]).toEqual([60 / 260, 60 / 260]);
   });
 });
