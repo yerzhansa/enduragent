@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDesktopUsageEvents } from "@enduragent/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createDesktopHeartbeat } from "../src/main/desktop-heartbeat.js";
 import {
   createDesktopUsagePingController,
   DESKTOP_USAGE_PING_ENDPOINT,
@@ -43,6 +44,39 @@ describe("desktop heartbeat stays independent of usage data", () => {
     controller.close();
     expect(request).toHaveBeenCalledOnce();
     expect(request.mock.calls[0]?.[0]).toBe(DESKTOP_USAGE_PING_ENDPOINT);
+  });
+
+  it.each([
+    {
+      release: "an official release with every usage-data switch off",
+      official: true,
+      environment: USAGE_OFF_ENVIRONMENT,
+      requests: 1,
+    },
+    {
+      release: "an official release with ENDURAGENT_NO_USAGE_PING=1",
+      official: true,
+      environment: { ENDURAGENT_NO_USAGE_PING: "1" },
+      requests: 0,
+    },
+    {
+      release: "a release that is not official",
+      official: false,
+      environment: {},
+      requests: 0,
+    },
+  ])("sends $requests heartbeats from $release", async ({ official, environment, requests }) => {
+    const root = await mkdtemp(join(tmpdir(), "desktop-heartbeat-independent-"));
+    roots.push(root);
+    const request = vi.fn(async () => new Response(null, { status: 204 }));
+    const heartbeat = createDesktopHeartbeat(
+      { official, environment, platform: "darwin", appVersion: "0.6.0", request },
+      root,
+    );
+    expect(heartbeat).toBeDefined();
+    await heartbeat?.start();
+    heartbeat?.close();
+    expect(request).toHaveBeenCalledTimes(requests);
   });
 
   it("keeps usage data on when only the heartbeat is off", async () => {
