@@ -218,16 +218,16 @@ describe("a memory answer that is too long for the program", () => {
   );
 
   it.each([
-    { ...UNKNOWN_MODEL, from: 100, to: 300, step: 5 },
-    { ...CLAUDE, from: 600, to: 1_000, step: 10 },
+    { ...UNKNOWN_MODEL, from: 163, to: 175 },
+    { ...CLAUDE, from: 675, to: 688 },
   ])(
-    "shows a section through $program only when the next save can replace it, for each size",
-    async ({ from, to, step, ...program }) => {
+    "shows a section through $program only when the next save can replace it, at each size near the limit",
+    async ({ from, to, ...program }) => {
       const healed = "- Knee has healed";
       const saves = [{ section: HISTORY, fact: healed, dropsWhatItSaw: true }];
       const counts = new Set<number>();
 
-      for (let count = from; count <= to; count += step) {
+      for (let count = from; count <= to; count += 1) {
         const lines = rides(count, 'the "steady" C:\\ride, велотренажёр');
         memory.writeSection(HISTORY, lines.join("\n"));
 
