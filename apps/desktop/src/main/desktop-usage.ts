@@ -75,7 +75,8 @@ export interface DesktopUsage {
   view(): UsageEventsView;
   record(event: DesktopMainUsageEvent): void;
   recordFeedbackSent(feedbackId: string): void;
-  expectUpdate(toVersion: string, how: PendingAppUpdateHow): void;
+  expectUpdate(toVersion: string | undefined, how: PendingAppUpdateHow): void;
+  forgetUpdate(): void;
   settled(timeoutMs?: number): Promise<void>;
   change(change: UsageEventsChange): UsageEventsView;
   installIpc(
@@ -204,6 +205,9 @@ export function createDesktopUsage(
     },
     expectUpdate(toVersion, how) {
       if (!closed && endpoint !== undefined) updates.expect(toVersion, how);
+    },
+    forgetUpdate() {
+      if (!closed && endpoint !== undefined) updates.forget();
     },
     async settled(timeoutMs = DESKTOP_USAGE_SETTLE_MS) {
       let timer: ReturnType<typeof setTimeout> | undefined;

@@ -378,6 +378,7 @@ describe("desktop preload ChatGPT auth", () => {
         "initialSetupStatusSettled",
         "llmConfiguration",
         "checkForUpdates",
+        "downloadUpdate",
         "onChatgptLoginProgress",
         "onDroppedChatAttachments",
         "onDroppedImportFiles",
@@ -1442,7 +1443,7 @@ describe("desktop preload ChatGPT auth", () => {
       version: "2026.7.23",
       downloadedFile: "/private/update.zip",
     });
-    onState(undefined, { status: "failed", stage: "install" });
+    onState(undefined, { status: "failed", stage: "shutdown" });
     expect(listener).toHaveBeenCalledOnce();
     expect(listener).toHaveBeenCalledWith({
       status: "downloaded",
@@ -1557,7 +1558,7 @@ describe("desktop preload ChatGPT auth", () => {
         },
       },
       { status: "downloaded", version: " 2026.7.23" },
-      { status: "failed", stage: "install" },
+      { status: "failed", stage: "shutdown" },
       { status: "failed", stage: "check", error: "Authorization: secret" },
       { status: "restart-required", stage: "install" },
       { status: "restart-required", stage: "check", extra: true },

@@ -113,7 +113,27 @@ describe("desktop update IPC", () => {
 
     state.dispose();
     state.dispose();
-    expect(state.ipcMain.removeHandler).toHaveBeenCalledTimes(3);
+    expect(state.ipcMain.removeHandler).toHaveBeenCalledTimes(4);
+    expect(state.handlers.size).toBe(0);
+  });
+
+  it.each(["silent", "window"] as const)(
+    "still answers a reloaded window during a Store install (%s), and takes no new request",
+    (installCall) => {
+      const state = setup();
+      vi.mocked(state.controller.state).mockReturnValue({ status: "installing", installCall });
+      state.dispose();
+      expect([...state.handlers.keys()]).toEqual([DESKTOP_UPDATE_GET_CHANNEL]);
+      const answer = state.handlers.get(DESKTOP_UPDATE_GET_CHANNEL)!;
+      expect(answer(state.trusted)).toEqual({ status: "installing", installCall });
+      expect(() => answer({ sender: {}, senderFrame: {} })).toThrow();
+    },
+  );
+
+  it("answers nothing more when a Mac installs", () => {
+    const state = setup();
+    vi.mocked(state.controller.state).mockReturnValue({ status: "installing", version: "1.2.3" });
+    state.dispose();
     expect(state.handlers.size).toBe(0);
   });
 

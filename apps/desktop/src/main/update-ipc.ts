@@ -1,6 +1,7 @@
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from "electron";
 import {
   DESKTOP_UPDATE_CHECK_CHANNEL,
+  DESKTOP_UPDATE_DOWNLOAD_CHANNEL,
   DESKTOP_UPDATE_GET_CHANNEL,
   DESKTOP_UPDATE_RESTART_CHANNEL,
   DESKTOP_UPDATE_STATE_CHANNEL,
@@ -42,6 +43,13 @@ export function installDesktopUpdateIpc(input: {
       },
     ],
     [
+      DESKTOP_UPDATE_DOWNLOAD_CHANNEL,
+      (event: IpcMainInvokeEvent, ...args: unknown[]): DesktopUpdateState => {
+        trustedZeroArgument(event, args);
+        return copyDesktopUpdateState(input.controller.download?.() ?? input.controller.state());
+      },
+    ],
+    [
       DESKTOP_UPDATE_RESTART_CHANNEL,
       (event: IpcMainInvokeEvent, ...args: unknown[]): DesktopUpdateState => {
         trustedZeroArgument(event, args);
@@ -67,6 +75,11 @@ export function installDesktopUpdateIpc(input: {
     if (disposed) return;
     disposed = true;
     unsubscribe();
-    for (const [channel] of handlers) input.ipcMain.removeHandler(channel);
+    const state = input.controller.state();
+    const storeInstalls = state.status === "installing" && state.installCall !== undefined;
+    for (const [channel] of handlers) {
+      if (storeInstalls && channel === DESKTOP_UPDATE_GET_CHANNEL) continue;
+      input.ipcMain.removeHandler(channel);
+    }
   };
 }
