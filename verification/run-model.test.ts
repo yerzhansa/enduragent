@@ -13,10 +13,16 @@ import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runModel } from "./run-model.ts";
 import { parseArguments } from "./run-model/arguments.ts";
-import { createSource } from "./run-model/code-facts.ts";
-import type { ModelSpec } from "./run-model/options.ts";
+import { createSource, readCodeFacts } from "./run-model/code-facts.ts";
+import type { ModelOptions, ModelSpec } from "./run-model/options.ts";
 import { Stop } from "./run-model/stop.ts";
 import { parseTrace, startTlc } from "./run-model/tlc.ts";
+
+// Java is a shell script in this file, so no test needs the real TLC or its download.
+vi.mock("./run-model/tlc.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./run-model/tlc.ts")>()),
+  findTlc: () => "tla2tools.jar",
+}));
 
 let root = "";
 beforeEach(() => {
@@ -32,6 +38,12 @@ const write = (file: string, text: string): string => {
   const path = join(root, file);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
+  return path;
+};
+
+const fakeJava = (script: string): string => {
+  const path = write("java", `#!/bin/sh\n${script}\n`);
+  chmodSync(path, 0o755);
   return path;
 };
 
@@ -166,11 +178,6 @@ describe("startTlc", () => {
       workers: 2,
       label: "verify-queue",
     });
-  const fakeJava = (script: string): string => {
-    const path = write("java", `#!/bin/sh\n${script}\n`);
-    chmodSync(path, 0o755);
-    return path;
-  };
   const tempFolders = (output: string): string[] =>
     [...output.matchAll(/^-Djava\.io\.tmpdir=(.*)$/gm)].map((match) => match[1] ?? "");
 
@@ -234,20 +241,122 @@ describe("parseTrace", () => {
 });
 
 describe("runModel", () => {
-  const run = (argv: readonly string[]) => {
-    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const exitCode = runModel(
+  const skill = "verification/models/verify-queue";
+  const { rules, ...queue } = model("queue", "NoLoss");
+  const options: Omit<ModelOptions, "script"> = {
+    models: [
       {
-        script: pathToFileURL(join(root, "verification/models/verify-queue/scripts/check.ts")).href,
-        models: [model("queue", "NoLoss")],
-        covered: [{ file: "src/queue.ts", kind: "block", needle: "send(", models: "queue" }],
-        blockStart: "needle-brace",
-        skillNamesSyncCommit: true,
+        ...queue,
+        flags: [
+          {
+            name: "Guarded",
+            says: "send() checks that the queue is open.",
+            read: (source) => source.block("src/queue.ts", "send(").includes("if (open)"),
+          },
+        ],
+        rules: rules.map((rule) => ({ ...rule, breakWith: [{ Guarded: false }] })),
       },
-      argv,
-    );
+    ],
+    covered: [{ file: "src/queue.ts", kind: "block", needle: "send(", models: "queue" }],
+    blockStart: "needle-brace",
+    skillNamesSyncCommit: true,
+  };
+
+  /**
+   * Puts a stand-in for Java and TLC in place. It looks for modules where TLC does, and then
+   * only the witness and the broken variant break. The `fault` comes before these answers.
+   */
+  const useTlc = (fault = ""): void => {
+    const java = fakeJava(`
+      [ "$1" = -version ] && exit 0
+      has() { grep -q "$1" MC.cfg; }
+      holds() { echo "Model checking completed. No error has been found."; exit 0; }
+      breaks() { echo "Error: Invariant $1 is violated."; exit 12; }
+      stops() { printf "%s\\n" "$@"; exit 1; }
+      library=$(printf "%s\\n" "$@" | sed -n "s/^-DTLA-Library=//p")
+      for module in $(sed -n "s/^EXTENDS //p" Queue.tla); do
+        [ -f "$module.tla" ] || [ -f "$library/$module.tla" ] || stops \\
+          "Cannot find source file for module $module imported in module Queue." \\
+          "Error: Parsing or semantic analysis failed."
+      done
+      ${fault}
+      has NoLossWitness && breaks NoLossWitness
+      has "Guarded = FALSE" && breaks NoLoss
+      holds`);
+    vi.stubEnv("JAVA", java);
+  };
+
+  beforeEach(() => {
+    write("src/queue.ts", "send(turn) {\n  if (open) push(turn);\n}\n");
+    write(`${skill}/SKILL.md`, "Sync commit: abc123456.\n");
+    write(`${skill}/model/queue/Queue.tla`, "---- MODULE Queue ----\n");
+    write(`${skill}/model/queue/Queue.cfg`, "CONSTANTS\n  Guarded = TRUE\n");
+    const { fingerprints } = readCodeFacts(createSource(root, options.blockStart), options);
+    const coverage = JSON.stringify({ syncCommit: "abc123456", fingerprints });
+    write(`${skill}/references/coverage.json`, coverage);
+    useTlc();
+  });
+
+  const run = (argv: readonly string[] = [], changes: Partial<ModelOptions> = {}) => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const script = pathToFileURL(join(root, skill, "scripts/check.ts")).href;
+    const exitCode = runModel({ script, ...options, ...changes }, argv);
     return { exitCode, errors: errors.mock.calls.flat() };
   };
+
+  it("returns exit code 0 when only the witness and the broken variant break", () => {
+    expect(run()).toEqual({ exitCode: 0, errors: [] });
+  });
+
+  it("returns exit code 1 when a rule breaks", () => {
+    useTlc("has TypeOK && breaks NoLoss");
+    expect(run()).toEqual({
+      exitCode: 1,
+      errors: ["PROBLEM: queue: NoLoss broke with no known cause."],
+    });
+  });
+
+  it("returns exit code 1 when a broken variant does not break its rule", () => {
+    useTlc('has "Guarded = FALSE" && holds');
+    expect(run()).toEqual({
+      exitCode: 1,
+      errors: ['PROBLEM: queue: NoLoss did not break with {"Guarded":false}.'],
+    });
+  });
+
+  it("returns exit code 3 when covered code changed and every rule still holds", () => {
+    write("src/queue.ts", "send(turn) {\n  if (open) unshift(turn);\n}\n");
+    const { exitCode, errors } = run();
+    expect(exitCode).toBe(3);
+    expect(errors[0]).toBe("STALE: covered code changed since sync commit abc123456:");
+  });
+
+  // The runner throws after a TLC error, and node then ends check.ts with exit code 1.
+  it("throws when TLC does not finish", () => {
+    useTlc('has TypeOK && stops "Error: Java ran out of memory."');
+    expect(() => run()).toThrow("TLC did not finish cleanly on queue (TypeOK, NoLoss)");
+  });
+
+  it("throws on a deadlock, but only when the model reports deadlocks", () => {
+    useTlc('has "CHECK_DEADLOCK FALSE" || stops "Error: Deadlock reached."');
+    expect(run().exitCode).toBe(0);
+    expect(() => run([], { reportDeadlocks: true })).toThrow("TLC did not finish cleanly on queue");
+  });
+
+  it("lets TLC find a second module beside the model", () => {
+    write(`${skill}/model/queue/Queue.tla`, "---- MODULE Queue ----\nEXTENDS Lanes\n");
+    write(`${skill}/model/queue/Lanes.tla`, "---- MODULE Lanes ----\n");
+    expect(run()).toEqual({ exitCode: 0, errors: [] });
+  });
+
+  it("throws when a module is missing", () => {
+    write(`${skill}/model/queue/Queue.tla`, "---- MODULE Queue ----\nEXTENDS Lanes\n");
+    expect(() => run()).toThrow("TLC did not finish cleanly on queue");
+    expect(vi.mocked(console.error).mock.calls.flat().join("\n")).toContain(
+      "Cannot find source file for module Lanes imported in module Queue.",
+    );
+  });
 
   it("returns exit code 1 for a wrong argument", () => {
     expect(run(["--fast"])).toEqual({
