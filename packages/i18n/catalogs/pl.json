@@ -574,6 +574,7 @@
       "restartRequired": "Uruchom ponownie {{product}}, aby wznowić aktualizacje",
       "retry": "Ponów aktualizację",
       "startFailed": "Nie udało się uruchomić aktualizacji. Zamknij i otwórz ponownie {{product}}, aby spróbować jeszcze raz.",
+      "storeManaged": "Microsoft Store aktualizuje aplikację {{product}}",
       "title": "Aplikacja",
       "unavailable": "Aktualizacje niedostępne",
       "version": "Wersja {{version}}",
@@ -1334,9 +1335,8 @@
       "unknownTimestamp": "Nieznany czas synchronizacji"
     },
     "update": {
-      "available": "Aktualizacja dostępna",
       "availableVersion": "Dostępna jest aktualizacja do wersji {{version}}",
-      "installVersion": "Zainstaluj aktualizację do wersji {{version}}",
+      "installVersion": "Uruchom ponownie, aby zaktualizować do wersji {{version}}",
       "restarting": "Ponowne uruchamianie…",
       "restartingVersion": "Ponowne uruchamianie w celu instalacji aktualizacji do wersji {{version}}"
     },

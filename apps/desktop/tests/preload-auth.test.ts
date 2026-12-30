@@ -1351,6 +1351,15 @@ describe("desktop preload ChatGPT auth", () => {
     ]);
   });
 
+  it("accepts a Store-managed update state with no extra fields", async () => {
+    mocks.invoke
+      .mockResolvedValueOnce({ status: "store-managed" })
+      .mockResolvedValueOnce({ status: "store-managed", version: "2026.7.23" });
+
+    await expect(bridge.getUpdateState()).resolves.toEqual({ status: "store-managed" });
+    await expect(bridge.getUpdateState()).rejects.toBeInstanceOf(TypeError);
+  });
+
   it("reads and sets Start at login with strict arguments and copied states", async () => {
     mocks.invoke
       .mockResolvedValueOnce({ kind: "known", enabled: false })

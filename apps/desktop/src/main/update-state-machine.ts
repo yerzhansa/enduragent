@@ -16,6 +16,7 @@ export interface DesktopUpdateDownloadProgress {
 
 export type DesktopUpdateState =
   | { readonly status: "disabled" }
+  | { readonly status: "store-managed" }
   | { readonly status: "idle" }
   | { readonly status: "checking" }
   | { readonly status: "current" }
@@ -127,6 +128,7 @@ export type ActiveOperationPhase = CheckingPhase | DownloadingPhase | PreparingP
 
 export type ControllerPhase =
   | { readonly kind: "disabled" }
+  | { readonly kind: "store-managed" }
   | { readonly kind: "idle"; readonly status: "idle" | "current" }
   | { readonly kind: "failed"; readonly stage: "check" | "download" }
   | ActiveOperationPhase
@@ -220,6 +222,8 @@ export function projectPhaseState(phase: ControllerPhase): DesktopUpdateState {
   switch (phase.kind) {
     case "disabled":
       return { status: "disabled" };
+    case "store-managed":
+      return { status: "store-managed" };
     case "idle":
       return { status: phase.status };
     case "failed":

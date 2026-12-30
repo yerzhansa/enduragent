@@ -564,6 +564,7 @@
       "restartRequired": "Genstart {{product}} for at genoptage opdateringer",
       "retry": "Prøv opdateringen igen",
       "startFailed": "Opdateringer kunne ikke starte. Luk og åbn {{product}} igen for at prøve igen.",
+      "storeManaged": "Microsoft Store opdaterer {{product}}",
       "title": "Program",
       "unavailable": "Opdateringer er utilgængelige",
       "version": "Version {{version}}",
@@ -1310,9 +1311,8 @@
       "unknownTimestamp": "Ukendt synkroniseringstidspunkt"
     },
     "update": {
-      "available": "Opdatering tilgængelig",
       "availableVersion": "Opdatering til version {{version}} er tilgængelig",
-      "installVersion": "Installér opdatering til version {{version}}",
+      "installVersion": "Genstart for at opdatere til version {{version}}",
       "restarting": "Genstarter…",
       "restartingVersion": "Genstarter for at installere opdatering til version {{version}}"
     },
