@@ -64,6 +64,7 @@ async function openCoach({
   intervalsKey = INTERVALS_KEY,
   ownerFailsFirst = false,
   claim,
+  download = async () => undefined,
   useTools = [],
 }: {
   readonly root?: string;
@@ -71,6 +72,7 @@ async function openCoach({
   readonly intervalsKey?: string;
   readonly ownerFailsFirst?: boolean;
   readonly claim?: () => Promise<void>;
+  readonly download?: () => Promise<void>;
   readonly useTools?: readonly ToolUse[];
 } = {}) {
   const root = givenRoot ?? (await makeRoot());
@@ -116,6 +118,7 @@ async function openCoach({
   let whenBuilt = (): void => undefined;
   let runtime: StoreRuntime | undefined;
   let ownerAsked = 0;
+  let downloads = 0;
   let modelAsked = 0;
   const model: ModelTransportDecorator = () => {
     bundlesBuilt += 1;
@@ -168,6 +171,13 @@ async function openCoach({
     },
     {
       bootstrap: async () => reference,
+      runtimeDependencies: {
+        capture: async () => {
+          downloads += 1;
+          await download();
+          return undefined;
+        },
+      },
       createRuntime: (options) => (runtime = createStoreRuntime({ ...options, reference })),
       modelTransportDecorator: model,
       assertRuntimeAthleteOwner: async () => {
@@ -186,6 +196,11 @@ async function openCoach({
   });
   if (chat === undefined) throw new Error("the desktop Chat is missing");
   closeChat = () => chat.close();
+  cleanups.push(async () => {
+    ownerAnswer.open();
+    modelAnswer.open();
+    if (!closed) await coach.close();
+  });
   const builtAtStart = bundlesBuilt;
   const act = (actionId: string, action: ChatActParams["action"]) =>
     chat.act({ chatId: "desktop", actionId, action });
@@ -219,12 +234,20 @@ async function openCoach({
       vi.waitFor(() => expect(ownerAsked).toBeGreaterThan(1), { timeout: REPLY_MUST_END_MS }),
     modelAsked: () => vi.waitFor(() => expect(modelAsked).toBeGreaterThan(0)),
     timesModelAsked: () => modelAsked,
+    downloads: () => downloads,
     isQueued: (text: string) =>
       vi.waitFor(async () =>
         expect((await firstState(chat)).waiting).toEqual([expect.objectContaining({ text })]),
       ),
     replyRuns: () => vi.waitFor(async () => expect((await firstState(chat)).reply).not.toBeNull()),
     swapWaits: () => vi.waitFor(() => expect(bundlesBuilt).toBeGreaterThan(builtAtStart)),
+    swapIsDone: () =>
+      vi.waitFor(async () =>
+        expect((await coach.operations.getRuntimeConfig({})).intervals).toMatchObject({
+          credential_configured: true,
+          credential_verification_pending: false,
+        }),
+      ),
     refresh: () => {
       const refreshed = coach.startInitialRefresh();
       void refreshed.catch(() => undefined);
@@ -248,6 +271,7 @@ async function openCoach({
 
 const sameKey = { intervals: { api_key: INTERVALS_KEY } };
 const sameTimezone = { session: { timezone: "UTC" } };
+const disconnect = { intervals: { clear_credential: true } } as const;
 const firstKey = { intervals: { api_key: "synthetic-first-key", athlete_id: "synthetic" } };
 
 describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, () => {
@@ -394,6 +418,44 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.replyEnds();
   });
 });
+
+describe(
+  "a change of intervals.icu while the first refresh waits for a reply",
+  {
+    timeout: 15_000,
+  },
+  () => {
+    it.each([
+      ["a disconnect", disconnect],
+      ["a new key", { intervals: { api_key: "synthetic-other-key" } }],
+      ["another athlete", { intervals: { athlete_id: "synthetic-other" } }],
+    ])("refuses %s at once, and the refresh still finishes", async (_name, change) => {
+      const app = await openCoach();
+      await app.send("early");
+      await app.modelAsked();
+      const refreshed = app.refresh();
+      app.ownerAnswer.open();
+      await app.swapWaits();
+      let answer: unknown;
+      void app.coach.operations.configureRuntime(change).then((result) => {
+        answer = result;
+      });
+      await vi.waitFor(() =>
+        expect(answer).toEqual({ schemaVersion: 3, status: "refused", reason: "busy-replying" }),
+      );
+      const settings = await app.coach.operations.getRuntimeConfig({});
+      expect(settings.intervals).toMatchObject({
+        athlete_id: "synthetic",
+        credential_configured: true,
+        credential_verification_pending: true,
+      });
+      app.modelAnswer.open();
+      await app.replyEnds();
+      await expect(refreshed).resolves.toBeUndefined();
+      await app.swapIsDone();
+    });
+  },
+);
 
 describe("a tried again Delete everything", { timeout: 15_000 }, () => {
   const erasedAt = Date.parse("1998-03-02T08:00:00Z");
