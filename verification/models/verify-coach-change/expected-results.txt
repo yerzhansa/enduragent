@@ -6,6 +6,18 @@ CoachChange FailedChangeLeavesCoachUnchanged holds
 CoachChange FailedChangeLeavesWindowUnchanged holds
 CoachChange NoSwapUnderARunningReply holds
 CoachChange NoDeadlock holds
+SwapLanes code TypeOK holds
+SwapLanes code StoreLaneIsTheLastLock holds
+SwapLanes code NoCallRunsAtTheSwap holds
+SwapLanes code ClaimIsWrittenOnTheStoreLane holds
+SwapLanes code NoDeadlock holds
+SwapLanes code EverythingEnds holds
+SwapLanes check-on-the-store-lane StoreLaneIsTheLastLock breaks
+SwapLanes swap-on-the-store-lane StoreLaneIsTheLastLock breaks
+SwapLanes swap-on-the-store-lane NoDeadlock breaks
+SwapLanes claim-without-the-store-lane ClaimIsWrittenOnTheStoreLane breaks
+SwapLanes reply-calls-back NoDeadlock breaks
+SwapLanes reply-waits-for-the-window NoDeadlock breaks
 SummaryModel SummaryModelIsChosen openai holds
 SummaryModel SummaryModelIsChosen openrouter holds
 SummaryModel SummaryModelIsChosen anthropic holds

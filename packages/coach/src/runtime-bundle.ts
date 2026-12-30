@@ -31,13 +31,11 @@ export type RuntimeReplacement = "replaced" | "busy-replying";
 
 export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
   readonly current: () => RuntimeBundle;
+  readonly replying: () => boolean;
   readonly intentTranslator: IntentTranslationPort;
   readonly coachText: RideVerdictModel & MorningCheckWriterPort & WeekReviewWriterPort;
   readonly engine: CoachEngine;
   readonly spendMeter: SpendMeterService;
-  readonly withChatStore: <T>(
-    operation: (store: ConversationStorePort) => Promise<T>,
-  ) => Promise<T>;
   replace<T>(
     prepare: () => T | Promise<T>,
     commit: (prepared: T) => RuntimeBundle | Promise<RuntimeBundle>,
@@ -78,6 +76,7 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
 
   return {
     current: () => active,
+    replying: () => runningTurns > 0,
     intentTranslator: {
       translateIntent: (text, schema, context) =>
         runTurn(
@@ -126,7 +125,6 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
       setDailySpendCap: (dailyCapUsd, mode) =>
         run((bundle) => bundle.spendMeter.setDailySpendCap(dailyCapUsd, mode)),
     },
-    withChatStore: (operation) => run((bundle) => operation(bundle.chatStore)),
     async replace(prepare, commit, whileReplying = "wait") {
       if (whileReplying === "refuse" && runningTurns > 0) return "busy-replying";
       const previousAdmission = admission;

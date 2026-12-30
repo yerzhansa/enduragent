@@ -20,6 +20,7 @@ import {
   intervalsWorkoutInputSchema,
   InvalidWorkoutError,
 } from "./index.js";
+import { feasibilityAnswer } from "./feasibility-answer.js";
 import { CYCLING_PRESCRIPTION_CAPABILITY } from "./prescription-posture.js";
 import type {
   AthleteProfile,
@@ -42,9 +43,7 @@ export const buildPlanSkeletonInputSchema = z.object({
   keySessionDay: daysEnum.optional(),
   sessionsPerWeek: z.number().int().min(3).max(6).optional(),
   goalType: z.enum(["race", "general"]),
-  raceType: z
-    .enum(["century", "gran_fondo", "criterium", "time_trial", "other"])
-    .optional(),
+  raceType: z.enum(["century", "gran_fondo", "criterium", "time_trial", "other"]).optional(),
   raceDate: dateKeySchema.optional().describe("Target race date, YYYY-MM-DD"),
   targetTime: z.string().optional().describe("Goal finish time, e.g. 5:30:00"),
   generalGoal: z.string().optional(),
@@ -58,13 +57,6 @@ export const cyclingCreateWorkoutInputSchema = z.object({
   ),
 });
 
-/**
- * Pure-Sport cycling tools per ADR-0004 — sport-specific math (FTP zones,
- * periodized plan-skeleton) + the cycling-flavored intervals.icu workout
- * creator (hardcoded `type: "Ride"`). Pure-Core and Core-with-sport-config
- * intervals tools live in the engine's `createPureCoreIntervalsTools`
- * and `createCoreToolsWithSportConfig`.
- */
 export function createCyclingTools(
   _memory: MemoryStore,
   intervals: IntervalsClient | null,
@@ -119,26 +111,33 @@ export function createCyclingTools(
 
     assess_feasibility: tool({
       description:
-        "Assess whether an FTP or W/kg target is realistic given current fitness and experience level",
+        "Assess whether an FTP or W/kg target is realistic given current fitness and experience level. When the answer says that a goal was not checked, get what is missing and call this again before you say if that goal is realistic",
       inputSchema: zodSchema(
         z.object({
-          currentFtp: z.number().int().min(50).max(600),
+          currentFtp: z
+            .number()
+            .int()
+            .min(50)
+            .max(600)
+            .optional()
+            .describe("Current FTP in watts. Every check needs it"),
           targetFtp: z.number().int().optional(),
           targetWkg: z.number().optional(),
-          currentWeightKg: z.number().positive().optional(),
+          currentWeightKg: z
+            .number()
+            .positive()
+            .optional()
+            .describe("Current weight in kg. A goal in W/kg cannot be checked without it"),
           experienceLevel: z.enum(["beginner", "intermediate", "advanced", "elite"]),
         }),
       ),
       execute: async (params: {
-        currentFtp: number;
+        currentFtp?: number;
         targetFtp?: number;
         targetWkg?: number;
         currentWeightKg?: number;
         experienceLevel: ExperienceLevel;
-      }) => {
-        const result = assessGoalFeasibility(params);
-        return result ?? { message: "Goal appears achievable within one plan cycle." };
-      },
+      }) => feasibilityAnswer(assessGoalFeasibility(params)),
     }),
 
     get_sample_week: tool({
@@ -206,10 +205,16 @@ export function createCyclingTools(
                 return { created: true, event };
               } catch (error) {
                 if ((error as { name?: unknown })?.name === "PlatformCredentialsRequiredError") {
-                  return { error: "platform_credentials_required", message: "Calendar changes need platform credentials." };
+                  return {
+                    error: "platform_credentials_required",
+                    message: "Calendar changes need platform credentials.",
+                  };
                 }
                 const candidate = error as { name?: unknown; apiError?: { kind?: unknown } };
-                if (candidate?.name === "PlatformApiError" && typeof candidate.apiError?.kind === "string") {
+                if (
+                  candidate?.name === "PlatformApiError" &&
+                  typeof candidate.apiError?.kind === "string"
+                ) {
                   return { error: candidate.apiError.kind };
                 }
                 throw error;

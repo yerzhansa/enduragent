@@ -36,8 +36,8 @@ function fakeBundle(name: string, hold: Promise<void>): RuntimeBundle {
       answerCoachDecision: () => held({ from: name }),
       resumeCoachDecision: () => held({ from: name }),
       getCoachDecision: () => held({ from: name }),
+      getAthleteState: async () => ({ from: name }),
     },
-    chatStore: { from: name },
     timezone: "UTC",
   } as unknown as RuntimeBundle;
 }
@@ -123,29 +123,27 @@ describe("reconfigurable runtime bundle", () => {
       expect(commit).not.toHaveBeenCalled();
 
       const stop = runtime.engine.stopChat!({ chatId: "desktop", turnId: "turn-1" });
-      const store = runtime.withChatStore(async (chatStore) => chatStore);
+      const athlete = runtime.engine.getAthleteState();
       const queue = runtime.engine.getChatQueue!({ chatId: "desktop" });
       expect({
         stop: await settledSoon(stop),
-        store: await settledSoon(store),
+        athlete: await settledSoon(athlete),
         queue: await settledSoon(queue),
         turn: await settledSoon(running),
       }).toEqual({
         stop: "settled",
-        store: "settled",
+        athlete: "settled",
         queue: "settled",
         turn: "pending",
       });
       await expect(stop).resolves.toEqual({ stopped: true, from: "old" });
-      await expect(store).resolves.toMatchObject({ from: "old" });
+      await expect(athlete).resolves.toMatchObject({ from: "old" });
 
       turn.open();
       await running;
       await expect(runtime.replace(prepare, commit, "refuse")).resolves.toBe("replaced");
       expect(commit).toHaveBeenCalledOnce();
-      await expect(runtime.withChatStore(async (chatStore) => chatStore)).resolves.toMatchObject({
-        from: "new",
-      });
+      await expect(runtime.engine.getAthleteState()).resolves.toMatchObject({ from: "new" });
     },
   );
 

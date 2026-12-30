@@ -53,6 +53,7 @@ import {
 } from "./initial-refresh.js";
 import { createIntervalsSignInRetry } from "./intervals-sign-in-retry.js";
 import { bindDesktopAppUserModelId, createDesktopActivationRelay } from "./desktop-lifecycle.js";
+import { createAbortableScheduler } from "./abortable-scheduler.js";
 import { installDesktopAppearanceIpc } from "./appearance-ipc.js";
 import { installDesktopExternalLinkIpc } from "./external-link-ipc.js";
 import {
@@ -108,7 +109,7 @@ import {
   prepareDesktopCredentialEncryption,
 } from "./desktop-credential-encryption.js";
 import { createDesktopCredentialReset } from "./credential-reset-orchestration.js";
-import { runKeychainBindingProbe } from "./keychain-binding-probe.js";
+import { startRequestedPackagedProbe } from "./packaged-probe.js";
 import {
   DesktopDaemonLifecycle,
   type DesktopDaemonConnection,
@@ -167,6 +168,7 @@ import {
 } from "./quit-coordinator.js";
 import { installDesktopProcessGuards } from "./process-guards.js";
 import { runDesktopRuntimeSmoke } from "./runtime-smoke.js";
+import { openStoreUpdates } from "./store-updates.js";
 import { createDesktopUpdateController } from "./update-controller.js";
 import { isDesktopUpdateReleaseEligible, isOfficialDesktopRelease } from "./update-eligibility.js";
 import { installDesktopAthleteFeedbackIpc } from "./athlete-feedback-ipc.js";
@@ -242,7 +244,6 @@ async function runDesktop(): Promise<void> {
     app.getPath("userData"),
     BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME,
   );
-  const updateVersionFloor = createDesktopUpdateVersionFloor({ root: desktopPreferencesRoot });
   const backgroundAtLoginPreference = createBackgroundAtLoginPreferenceStore({
     root: desktopPreferencesRoot,
   });
@@ -250,15 +251,7 @@ async function runDesktop(): Promise<void> {
   desktopStartedInBackground =
     !securitySmokeMode && (await shouldStartInBackgroundAtLogin(app, backgroundAtLoginPreference));
   const controller = new AbortController();
-  const scheduleInitialRefreshOperation = (delayMs: number, operation: () => void): void => {
-    if (controller.signal.aborted) return;
-    const timer = setTimeout(() => {
-      controller.signal.removeEventListener("abort", cancel);
-      operation();
-    }, delayMs);
-    const cancel = (): void => clearTimeout(timer);
-    controller.signal.addEventListener("abort", cancel, { once: true });
-  };
+  const scheduleInitialRefreshOperation = createAbortableScheduler(controller.signal);
   const environment = { ...process.env };
   const intervalsPortGate = { app, hidden: desktopAcceptanceHidden, environment };
   const rendererSource = resolveDesktopRendererSource(
@@ -332,7 +325,15 @@ async function runDesktop(): Promise<void> {
     if (!securitySmokeShutdownAccepted) return;
     await writeSecuritySmokeShutdownStage(process.stdout, stage);
   };
-  const updateController = createDesktopUpdateController({
+  let window: BrowserWindow | null = null;
+  const currentWindow = (): BrowserWindow | null =>
+    window !== null && !window.isDestroyed() && !window.webContents.isDestroyed() ? window : null;
+  const storeUpdates = openStoreUpdates(app, {
+    securitySmokeMode,
+    root: desktopPreferencesRoot,
+    mainWindow: currentWindow,
+  });
+  const feedUpdates = createDesktopUpdateController({
     releaseEligible: isDesktopUpdateReleaseEligible({
       isPackaged: app.isPackaged,
       platform: process.platform,
@@ -342,7 +343,7 @@ async function runDesktop(): Promise<void> {
     }),
     currentVersion: app.getVersion(),
     platform: process.platform,
-    versionFloor: updateVersionFloor,
+    versionFloor: createDesktopUpdateVersionFloor({ root: desktopPreferencesRoot }),
     loadUpdater: async () => {
       const { default: electronUpdater } = await import("electron-updater");
       return electronUpdater.autoUpdater;
@@ -350,6 +351,7 @@ async function runDesktop(): Promise<void> {
     nativeUpdater: autoUpdater,
     requestQuit: () => app.quit(),
   });
+  const updateController = storeUpdates ?? feedUpdates;
   const desktopRelease: DesktopRelease = {
     official:
       !desktopAcceptanceHidden &&
@@ -536,11 +538,8 @@ async function runDesktop(): Promise<void> {
           : `desktop-credential-backend ${selected.status}\n`,
       );
     }
-    let window: BrowserWindow | null = null;
     let windowCreation: Promise<BrowserWindow> | undefined;
     const rendererNavigationTracker = createDesktopRendererNavigationTracker<BrowserWindow>();
-    const currentWindow = (): BrowserWindow | null =>
-      window !== null && !window.isDestroyed() && !window.webContents.isDestroyed() ? window : null;
     const startRendererNavigation = (
       target: BrowserWindow,
       navigationUrl: string,
@@ -1283,6 +1282,7 @@ async function runDesktop(): Promise<void> {
         process.stderr.write(`desktop-residency-failure ${operation}\n`);
       },
       onTrayItem: usageFollow.trayItem,
+      holdMainWindow: storeUpdates?.isInstallRequested,
     });
     if (process.platform === "win32") {
       traceDesktopStartupStage("bind-activation");
@@ -1433,9 +1433,7 @@ async function exitSecondaryDesktop(): Promise<void> {
   }
 }
 
-if (process.argv.includes("--desktop-keychain-binding-probe")) {
-  void runKeychainBindingProbe().catch(() => app.exit(1));
-} else {
+if (!startRequestedPackagedProbe(process.argv)) {
   traceDesktopStartupStage("single-instance-lock");
   const primaryInstance = app.requestSingleInstanceLock();
   if (!primaryInstance) {

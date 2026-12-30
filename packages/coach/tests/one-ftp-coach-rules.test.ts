@@ -196,6 +196,42 @@ describe("the desktop coach's one-FTP rules", () => {
     );
   });
 
+  it("keeps an older injury, shows it without the stored FTP, and keeps that FTP in the next save", async () => {
+    const memory = new OneFtpMemory(await memoryRoot());
+    const deps = { memory, tz: "UTC" };
+    const knee = "- Left knee hurts above 90 rpm (athlete, 1998-03-03)";
+    const back = "- Lower back hurts on long climbs (athlete, 1998-03-09)";
+    const test = "- FTP 282W in a ramp test (athlete, 1998-02-01)";
+    memory.writeSection("cycling-history", `${knee}\n${test}`, "chat-tool");
+    const save = (content: string, experimental_context: object) =>
+      desktopTool(deps, "memory_write")(
+        { type: "memory", section: "cycling-history", content },
+        { toolCallId: "call-1", messages: [], experimental_context },
+      );
+
+    const refusing = {};
+    const refused = (await save(back, refusing)) as { readonly currentContent: string };
+    expect(refused).toMatchObject({ saved: false });
+    expect(refused.currentContent).toContain(knee);
+    expect(refused.currentContent).toContain("FTP (see intervals.icu) in a ramp test");
+    expect(JSON.stringify(refused)).not.toContain("282");
+    expect(memory.readSection("cycling-history")).not.toContain(back);
+
+    const facts = refused.currentContent.split("\n").filter((line) => line.startsWith("- "));
+    expect(await save([...facts, back].join("\n"), refusing)).toEqual({ saved: true });
+    expect(memory.readSection("cycling-history")).toContain(`${knee}\n${test}\n${back}`);
+
+    const reading = {};
+    await desktopTool(deps, "memory_read")(
+      {},
+      { toolCallId: "call-1", messages: [], experimental_context: reading },
+    );
+    expect(await save(back, reading), "a read in the same reply is enough").toEqual({
+      saved: true,
+    });
+    expect(memory.readSection("cycling-history")).not.toContain(knee);
+  });
+
   it("keeps the provenance of the whole stored memory, within the same size limit", async () => {
     const root = await memoryRoot();
     const desktop = new OneFtpMemory(root);

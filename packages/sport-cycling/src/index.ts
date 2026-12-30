@@ -20,7 +20,13 @@ export {
 export type { PeriodizationModel } from "./periodization.js";
 
 export { assessGoalFeasibility } from "./feasibility.js";
-export type { FeasibilityInput, FeasibilityResult } from "./feasibility.js";
+export type {
+  FeasibilityCheck,
+  FeasibilityInput,
+  FeasibilityNeed,
+  FeasibilityResult,
+  UncheckedTarget,
+} from "./feasibility.js";
 
 export { getSampleWeek } from "./templates.js";
 export type { SampleWorkout, WorkoutType } from "./templates.js";

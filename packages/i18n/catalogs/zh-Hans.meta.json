@@ -184,6 +184,10 @@
       "sourceHash": "3f46f99ad3ee1d0515beaac13b9b01ab796a69f258123808015259baeff44f8e",
       "translatedBy": "model"
     },
+    "settings.application.storeManaged": {
+      "sourceHash": "2ca28a61b031dd7bda5f4af52be9edc81c375e1a51f2e4e3d1f2bee53c01f430",
+      "translatedBy": "model"
+    },
     "settings.application.title": {
       "sourceHash": "e7ad522ea327e5ba95534ef8355038ef7f7b86328c7cf9175886f60464c40d28",
       "translatedBy": "model"
@@ -2048,16 +2052,12 @@
       "sourceHash": "3edbd8bf707b3ef355dbf2b2495311177d7874cc0ba96b0a0bff57d15009d940",
       "translatedBy": "model"
     },
-    "sidebar.update.available": {
-      "sourceHash": "ff8b555d818f0b25bbdd1bec8b479660bac7fc276acbe993e759bf67fed32c34",
-      "translatedBy": "model"
-    },
     "sidebar.update.availableVersion": {
       "sourceHash": "2c5892d56bd89020eccb41db893bd5e7ea5403e9e222c0829dbb8fc1f675b9ca",
       "translatedBy": "model"
     },
     "sidebar.update.installVersion": {
-      "sourceHash": "378d2825feb12b43c3f541b9fbfef902c1072ca10a2d9d61c83f5444cb15db3c",
+      "sourceHash": "51a43bbfde1bc4cc67f86e0dccd6dca02b026c090f4a3e4c41b43c13dd755597",
       "translatedBy": "model"
     },
     "sidebar.update.restarting": {

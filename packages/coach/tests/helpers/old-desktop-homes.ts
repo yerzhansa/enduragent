@@ -60,6 +60,7 @@ export async function openOldDesktopHome(
     readonly llm?: Config["llm"];
     readonly athleteData?: NonNullable<Parameters<typeof openCoach>[2]>["athleteData"];
     readonly prepare?: (home: AthleteHome) => void;
+    readonly sendsRealRequests?: boolean;
   } = {},
 ) {
   const { home, remove } = copyOldDesktopHome(name);
@@ -70,6 +71,7 @@ export async function openOldDesktopHome(
     intervalsKey: options.intervalsKey ?? "",
     ...(options.llm === undefined ? {} : { llm: options.llm }),
     ...(options.athleteData === undefined ? {} : { athleteData: options.athleteData }),
+    sendsRealRequests: options.sendsRealRequests ?? false,
   });
   const invocations = createInvocationCoordinator();
   const chat = coach.desktopChat?.({ invocations, recorded: (target) => target });
