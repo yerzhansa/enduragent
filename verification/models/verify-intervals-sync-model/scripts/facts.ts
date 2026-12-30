@@ -1458,6 +1458,25 @@ export const COVERED: readonly Covered[] = [
     models: "CoachAppliesClear; CoachDeadlinePasses",
   },
   {
+    file: OPERATIONS,
+    needle: "const downloadAgain = async (",
+    kind: "block",
+    models:
+      "DownloadAfterDisconnect DisconnectLeaves (only with a key, never while the coach closes)",
+  },
+  {
+    file: OPERATIONS,
+    needle: "const windowWithPendingHistory =",
+    kind: "statement",
+    models: "DownloadAfterDisconnect: the download that runs again also goes on with older data",
+  },
+  {
+    file: STORE_RUNTIME,
+    needle: "abortActiveWindow(",
+    kind: "block",
+    models: "DownloadAfterDisconnect AthleteDisconnects; LaneGrants (a pending Disconnect)",
+  },
+  {
     file: RPC_SERVER,
     needle: 'case "sync":',
     kind: "block",
@@ -1621,6 +1640,18 @@ export const COVERED: readonly Covered[] = [
     needle: "async clearCredential(credential) {",
     kind: "block",
     models: "AthleteDisconnects; MainClientTimesOut",
+  },
+  {
+    file: RUNTIME,
+    needle: "const clearCredential = async (",
+    kind: "block",
+    models: "MainClientTimesOut (what counts as cleared, refused and an error)",
+  },
+  {
+    file: RUNTIME,
+    needle: "const saysThatItHasNoKey = async (",
+    kind: "block",
+    models: "MainClientTimesOut (the question after an error; here the coach still has a key)",
   },
   {
     file: VAULT,
