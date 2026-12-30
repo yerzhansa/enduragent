@@ -2603,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Diese Antwort ist nicht vollständig.",
-      "readingData": "Deine Trainingsdaten werden geprüft…",
       "stopFailed": "Die Antwort konnte nicht gestoppt werden. Drück noch einmal auf Stoppen.",
       "thinking": "Der Coach antwortet…"
     },

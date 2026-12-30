@@ -135,7 +135,6 @@ describe.skipIf(!runsDesktop)("Chat attachment production lifecycle", () => {
           turnId: action.turnId,
           messages,
           text: "",
-          activity: "thinking",
         } as const;
         feed.show({ stopped: null, reply: { ...retried, stopError: false } });
         feed.show({ reply: null, items: [storedTurn(action.turnId)] });

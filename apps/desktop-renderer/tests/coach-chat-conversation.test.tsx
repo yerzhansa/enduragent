@@ -31,7 +31,6 @@ const REPLY: RunningReply = {
   turnId: "turn-9",
   messages: [{ messageId: "one", text: "How far?", attachments: [] }],
   text: "",
-  activity: "thinking",
   stopError: false,
 };
 const STOPPED: StoppedReply = { ...REPLY, reason: "stopped" };

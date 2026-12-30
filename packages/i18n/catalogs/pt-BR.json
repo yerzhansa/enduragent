@@ -2603,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Esta resposta não está completa.",
-      "readingData": "Verificando seus dados de treinamento…",
       "stopFailed": "Não foi possível parar a resposta. Aperte Parar de novo.",
       "thinking": "O treinador está respondendo…"
     },

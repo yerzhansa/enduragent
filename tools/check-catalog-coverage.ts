@@ -47,12 +47,7 @@ export const UnshippedFlagsSchema = z
   .strict();
 export type UnshippedFlags = z.infer<typeof UnshippedFlagsSchema>;
 const translatedTags = LanguageTagSchema.options.filter((tag) => tag !== "en");
-const RUNTIME_BUILT_PREFIXES = [
-  "coachChat.message.",
-  "coachChat.reply.",
-  "coachChat.waiting.",
-  "coachChat.workout.",
-];
+const RUNTIME_BUILT_PREFIXES = ["coachChat.message.", "coachChat.waiting.", "coachChat.workout."];
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/u;
 
 function pluralBase(key: string): string | undefined {

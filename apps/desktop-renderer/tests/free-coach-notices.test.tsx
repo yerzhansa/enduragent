@@ -635,7 +635,6 @@ describe("after Choose another AI", () => {
         { messageId: "m1", text: message?.kind === "message" ? message.text : "", attachments: [] },
       ],
       text: "",
-      activity: "thinking" as const,
       stopError: false,
     };
     await act(() =>
@@ -674,7 +673,6 @@ describe("after Choose another AI", () => {
       turnId: "t-free",
       messages: [{ messageId: "m2", text: "And tomorrow?", attachments: [] }],
       text: "",
-      activity: "thinking" as const,
       stopError: false,
     };
     await act(() => chat.show({ ...low, reply }));

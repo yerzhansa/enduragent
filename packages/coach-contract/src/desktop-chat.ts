@@ -64,7 +64,6 @@ export const RunningReplySchema = z
     turnId: Id,
     messages: z.array(ReplyMessageSchema),
     text: z.string(),
-    activity: z.enum(["thinking", "reading-data", "checking-plan", "preparing-workout"]),
     stopError: z.boolean(),
   })
   .strict();

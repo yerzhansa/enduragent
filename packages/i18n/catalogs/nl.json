@@ -2603,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Dit antwoord is niet volledig.",
-      "readingData": "Je trainingsgegevens controleren…",
       "stopFailed": "Kan het antwoord niet stoppen. Druk nogmaals op Stoppen.",
       "thinking": "De coach antwoordt…"
     },

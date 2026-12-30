@@ -125,7 +125,6 @@ describe("the places and the count of the cards that wait", () => {
       turnId: "turn-1",
       messages: [],
       text: "",
-      activity: "checking-plan",
       stopError: false,
     };
     expect(await placeOf(CHANGE)).toBeNull();

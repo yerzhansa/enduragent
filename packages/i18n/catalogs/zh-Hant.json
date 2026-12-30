@@ -2528,7 +2528,6 @@
     },
     "reply": {
       "notComplete": "這則回覆不完整。",
-      "readingData": "正在檢查訓練資料…",
       "stopFailed": "無法停止回覆，請再按一次「停止」。",
       "thinking": "教練正在回覆…"
     },

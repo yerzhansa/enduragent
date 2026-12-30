@@ -1195,7 +1195,6 @@
     },
     "reply": {
       "notComplete": "This reply is not complete.",
-      "readingData": "Checking your training data…",
       "stopFailed": "Couldn’t stop the reply. Press Stop again.",
       "thinking": "Coach is replying…"
     },
