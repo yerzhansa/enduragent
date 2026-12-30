@@ -315,7 +315,6 @@ describe.skipIf(!hasLoopback)("production peer observations", () => {
         resumeCoachDecision: async () => {
           throw new Error("Coach decisions are not used in this test.");
         },
-        hasSession: async () => ({ hasSession: false }),
         getAthleteState: async () => ({
           schemaVersion: "3",
           lastUpdated: "2026-01-01T00:00:00.000Z",

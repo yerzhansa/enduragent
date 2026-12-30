@@ -30,7 +30,6 @@ import {
   ChatRequestSchema,
   ChatResponseSchema,
   StopChatRequestSchema,
-  HasSessionResponseSchema,
   type CoachEngine,
   CACHING_UNAVAILABLE_DISCLOSURE,
   GetSpendSummaryRpcParamsSchema,
@@ -876,11 +875,6 @@ describe("responses", () => {
     expect(ChatResponseSchema.safeParse({ text: "ok" }).success).toBe(true);
     expect(ChatResponseSchema.safeParse({ text: "ok", extra: 1 }).success).toBe(false);
   });
-
-  it("HasSessionResponse parses its valid sample and rejects an extra key", () => {
-    expect(HasSessionResponseSchema.safeParse({ hasSession: false }).success).toBe(true);
-    expect(HasSessionResponseSchema.safeParse({ hasSession: false, extra: 1 }).success).toBe(false);
-  });
 });
 
 describe("CoachEngine", () => {
@@ -897,7 +891,6 @@ describe("CoachEngine", () => {
       resumeCoachDecision: async () => {
         throw new Error("Coach decisions are not used in this test.");
       },
-      hasSession: async () => ({ hasSession: false }),
       getAthleteState: async () => AthleteStateSchema.parse(validState),
     };
     await expect(fake.chat({ chatId: "telegram:12345", message: "hi" })).resolves.toEqual({

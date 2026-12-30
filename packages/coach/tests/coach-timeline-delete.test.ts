@@ -249,7 +249,6 @@ describe.runIf(fixtureRunsHere("three-conversations"))("Delete history", () => {
     expect(listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all).toEqual([]);
     expect(existsSync(chatQueuePath(fixture.home))).toBe(false);
     expect(readFileSync(join(fixture.home, "memory", "1998-03-12.md"), "utf8")).toBe("");
-    expect(timeline.conversation.hasSession()).toBe(false);
     expect((await timeline.conversation.load()).messages).toEqual([]);
   });
 

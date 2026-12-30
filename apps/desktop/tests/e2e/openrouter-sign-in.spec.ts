@@ -107,8 +107,6 @@ class OpenRouterCoach {
         case "selectChatAttachmentWorkout":
         case "clearChatAttachmentDraft":
           return response(emptyAttachmentComposer);
-        case "hasSession":
-          return response({ hasSession: false });
         case "getCoachDecision":
           return response({ decision: null });
         case "getTimelinePage":

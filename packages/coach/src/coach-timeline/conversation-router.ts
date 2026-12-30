@@ -9,7 +9,6 @@ type Port = ConversationStorePort;
 export function routeConversationStore(jsonl: Port, timeline: SqliteConversationStore): Port {
   const isTimeline = (chatId: string): boolean => chatId === TIMELINE_CHAT_ID;
   const routed: Port = {
-    hasSession: (chatId) => (isTimeline(chatId) ? timeline.hasSession() : jsonl.hasSession(chatId)),
     conversationContext: timeline.context,
     load: (chatId) => (isTimeline(chatId) ? timeline.load() : jsonl.load(chatId)),
     appendTurn: (

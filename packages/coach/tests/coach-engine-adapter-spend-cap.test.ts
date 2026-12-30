@@ -116,7 +116,6 @@ function harness(spendCap: SpendCapReader) {
       decision: decisionId === "decision-pending" ? pending : unanswered,
     }),
     skipCoachDecision: async () => ({ decision: { ...unanswered, status: "skipped" } }),
-    hasSession: async () => ({ hasSession: false }),
     getAthleteState: async () => state,
   };
   const engine = createCoachEngineAdapter({

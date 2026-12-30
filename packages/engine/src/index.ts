@@ -178,7 +178,6 @@ export function createCoachEngine(
     resumeCoachDecision: (request, onEvent) =>
       agent.decisions.resumeCoachDecision(request, onEvent),
     settle: (request) => agent.settle(request?.chatId),
-    hasSession: async (request) => ({ hasSession: agent.hasSession(request.chatId) }),
     getAthleteState: () => agent.getAthleteState(),
     replacePlanChatHistory: async (request) => {
       for (const [key, turn] of deferredPlanTurns) {

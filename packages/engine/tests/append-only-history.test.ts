@@ -114,7 +114,6 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>, continuousChatId: 
   const overwriteHistory = vi.fn(inner.overwriteHistory.bind(inner));
   const archivePreCompact = vi.fn(inner.archivePreCompact.bind(inner));
   const chatStore: ChatStorePort = {
-    hasSession: (chatId) => inner.hasSession(chatId),
     ...(continuousChatId === "desktop" ? { conversationContext: desktopContext() } : {}),
     load: (chatId) => inner.load(chatId),
     appendTurn: (...args) => inner.appendTurn(...args),

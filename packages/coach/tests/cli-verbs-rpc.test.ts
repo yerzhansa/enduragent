@@ -231,7 +231,6 @@ describe.skipIf(!hasLoopback)("CLI verbs over real RPC framing", () => {
         throw new Error("Coach decisions are not used in this test.");
       },
       getAthleteState,
-      hasSession: async () => ({ hasSession: false }),
     };
     const running = await startRpc(engine);
     const transports: CoachVerbTransport[] = [];
@@ -363,7 +362,6 @@ describe.skipIf(!hasLoopback)("CLI verbs over real RPC framing", () => {
         throw new Error("Coach decisions are not used in this test.");
       },
       getAthleteState: async () => state,
-      hasSession: async () => ({ hasSession: false }),
     };
     const running = await startRpc(engine);
     const clients: CoachClient[] = [];

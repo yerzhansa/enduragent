@@ -345,7 +345,6 @@ describe("Plan inspection live fixture", () => {
     expect(
       GetRuntimeConfigRpcResultSchema.parse(await result(script, "getRuntimeConfig")),
     ).toMatchObject({ llm: { provider: "codex-agent", credential_configured: true } });
-    expect(await result(script, "hasSession")).toEqual({ hasSession: true });
     expect(
       ChatAttachmentComposerReadModelSchema.parse(
         await result(script, "getChatAttachmentComposer"),

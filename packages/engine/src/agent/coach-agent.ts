@@ -1274,10 +1274,6 @@ export class CoachAgent {
     return { config: this.config, english: this.english, freeCoach: this.ports.freeCoach };
   }
 
-  hasSession(chatId: string): boolean {
-    return this.chatStore.hasSession(chatId);
-  }
-
   async getAthleteState() {
     return await this.ports.stateReader.getAthleteState();
   }

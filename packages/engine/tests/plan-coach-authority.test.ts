@@ -338,7 +338,7 @@ describe("Plan coach authority", () => {
       ),
     ).resolves.toBe("What is your weekly availability?");
 
-    expect(ports.chatStore.hasSession(chatId)).toBe(false);
+    expect((await ports.chatStore.load(chatId)).messages).toEqual([]);
     expect(deferred).toMatchObject({
       chatId,
       turnId: "deferred-plan-turn",

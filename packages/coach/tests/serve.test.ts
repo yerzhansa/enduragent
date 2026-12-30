@@ -66,7 +66,6 @@ const engine: CoachEngine = {
   resumeCoachDecision: async () => {
     throw new Error("Coach decisions are not used in this test.");
   },
-  hasSession: async () => ({ hasSession: false }),
   getAthleteState: async () => state,
 };
 

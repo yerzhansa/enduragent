@@ -32,8 +32,6 @@ import {
   Protocol11AcceptedServerHandshakeFrameSchema,
   SyncRpcParamsSchema,
   SyncRpcResultSchema,
-  HasSessionRequestSchema,
-  HasSessionResponseSchema,
   JsonRpcErrorResponseEnvelopeSchema,
   JsonRpcProtocolErrorResponseEnvelopeSchema,
   JsonRpcResponseEnvelopeSchema,
@@ -202,7 +200,6 @@ describe("coach request and event projection", () => {
   it("admits every strict method request", () => {
     const requests = [
       { jsonrpc: "2.0", id: 1, method: "chat", params: { chatId: "chat-1", message: "hello" } },
-      { jsonrpc: "2.0", id: 3, method: "hasSession", params: { chatId: "chat-1" } },
       { jsonrpc: "2.0", id: 4, method: "getAthleteState", params: {} },
       { jsonrpc: "2.0", id: 5, method: "importFiles", params: { paths: ["/synthetic/ride.fit"] } },
       { jsonrpc: "2.0", id: 6, method: "sync", params: {} },
@@ -288,7 +285,7 @@ describe("coach request and event projection", () => {
     expect(
       CoachTurnEventNotificationEnvelopeSchema.safeParse({
         ...notification,
-        params: { ...notification.params, requestMethod: "hasSession" },
+        params: { ...notification.params, requestMethod: "getAthleteState" },
       }).success,
     ).toBe(false);
   });
@@ -822,7 +819,6 @@ describe("coach request and event projection", () => {
       selectChatAttachmentWorkout: async () =>
         fake.getChatAttachmentComposer!({ chatId: "desktop" }),
       clearChatAttachmentDraft: async () => fake.getChatAttachmentComposer!({ chatId: "desktop" }),
-      hasSession: async () => ({ hasSession: false }),
       getCoachDecision: async () => ({ decision: null }),
       answerCoachDecision: async ({ chatId, decisionId, answer }) => ({
         decision: {
@@ -1085,12 +1081,6 @@ describe("coach request and event projection", () => {
       responseSchema: ChatResponseSchema,
       eventSchema: TurnEventSchema,
     });
-    expect(COACH_RPC_METHOD_REGISTRY.hasSession).toEqual({
-      wireName: "hasSession",
-      requestSchema: HasSessionRequestSchema,
-      responseSchema: HasSessionResponseSchema,
-      eventSchema: NoRpcEventSchema,
-    });
     expect(COACH_RPC_METHOD_REGISTRY.getAthleteState).toEqual({
       wireName: "getAthleteState",
       requestSchema: EmptyRpcParamsSchema,
@@ -1164,7 +1154,6 @@ describe("coach request and event projection", () => {
       eventSchema: OperationProgressEventSchema,
     });
     for (const method of [
-      "hasSession",
       "getAthleteState",
       "configureRuntime",
       "verify_intervals_credential",

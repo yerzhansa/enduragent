@@ -251,9 +251,6 @@ describe("Coach with no AI credential saved", () => {
       await expect(engine.getCoachDecision({ chatId: "desktop" })).resolves.toEqual({
         decision: null,
       });
-      await expect(engine.hasSession({ chatId: "desktop" })).resolves.toEqual({
-        hasSession: false,
-      });
       await expect(
         operations.getTimelinePage?.({ anchor: { kind: "latest" }, limit: 20 }),
       ).resolves.toMatchObject({ status: "page" });

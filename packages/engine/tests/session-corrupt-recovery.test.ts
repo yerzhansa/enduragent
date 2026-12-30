@@ -159,7 +159,7 @@ describe("CoachAgent corrupt-session recovery", () => {
     expect(complete).not.toHaveBeenCalled();
     expect(readFileSync(session, "utf-8")).toBe(`${stale}\n`);
     expect(listArchives("shared")).toHaveLength(0);
-    expect(() => agent.hasSession("shared")).toThrow(
+    await expect(agent.chat("shared", "hello again")).rejects.toThrow(
       "Conversation storage recovery could not be completed.",
     );
   });

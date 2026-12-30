@@ -20,7 +20,6 @@ export const COACH_RPC_CALL_TIMEOUT_MS: Record<CoachRpcMethodName, number | null
   resumeCoachDecision: 11 * 60_000,
   "chat.watch": null,
   "chat.act": 30_000,
-  hasSession: 30_000,
   getTimelinePage: 30_000,
   getConversationHistory: 30_000,
   deleteConversationHistory: 120_000,

@@ -12,8 +12,6 @@ describe("createCoachEngine delegates verbatim to CoachAgent", () => {
   async function setup() {
     const chatResponse = { text: "canned-reply" };
     const chat = vi.fn(async () => chatResponse);
-    const hasSessionResponse = { hasSession: true };
-    const hasSession = vi.fn(async () => hasSessionResponse);
     const athleteState = { sentinel: "athlete-state" };
     const getAthleteState = vi.fn(async () => athleteState);
     const memorySentinel = { sentinel: "memory" };
@@ -22,7 +20,6 @@ describe("createCoachEngine delegates verbatim to CoachAgent", () => {
     vi.doMock("../src/agent/coach-agent.js", () => ({
       CoachAgent: class {
         chat = chat;
-        hasSession = hasSession;
         getAthleteState = getAthleteState;
         getMemory = () => memorySentinel;
         constructor(...args: unknown[]) {
@@ -36,8 +33,6 @@ describe("createCoachEngine delegates verbatim to CoachAgent", () => {
       createCoachEngine,
       chat,
       chatResponse,
-      hasSession,
-      hasSessionResponse,
       getAthleteState,
       athleteState,
       memorySentinel,
@@ -80,15 +75,6 @@ describe("createCoachEngine delegates verbatim to CoachAgent", () => {
     expect(chat).toHaveBeenCalledWith(request);
   });
 
-  it("hasSession forwards and returns the delegate's exact response", async () => {
-    const { createCoachEngine, hasSession, hasSessionResponse } = await setup();
-    const engine = createCoachEngine({} as never, {} as never, { catalog: {} as never });
-    const request = { chatId: "chat-2" };
-    await expect(engine.hasSession(request)).resolves.toBe(hasSessionResponse);
-    expect(hasSession).toHaveBeenCalledTimes(1);
-    expect(hasSession).toHaveBeenCalledWith(request);
-  });
-
   it("getAthleteState returns the delegate's exact response", async () => {
     const { createCoachEngine, getAthleteState, athleteState } = await setup();
     const engine = createCoachEngine({} as never, {} as never, { catalog: {} as never });
@@ -104,7 +90,6 @@ describe("createCoachEngine delegates verbatim to CoachAgent", () => {
 
   it("CoachAgent and LocalCoachEngine implement the canonical contract (compile-time)", () => {
     expectTypeOf<CoachAgent["chat"]>().toEqualTypeOf<CoachEngine["chat"]>();
-    expectTypeOf<CoachAgent["hasSession"]>().toEqualTypeOf<CoachEngine["hasSession"]>();
     expectTypeOf<CoachAgent["getAthleteState"]>().toEqualTypeOf<CoachEngine["getAthleteState"]>();
     const agentToEngine = (agent: CoachAgent): CoachEngine => agent;
     const localToEngine = (engine: LocalCoachEngine): CoachEngine => engine;

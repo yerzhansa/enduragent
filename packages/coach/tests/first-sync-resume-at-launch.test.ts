@@ -211,7 +211,6 @@ async function relaunchedCoach(
         ({
           chat: async () => ({ text: "ok" }),
           getCoachDecision: async () => ({ decision: null }),
-          hasSession: async () => ({ hasSession: false }),
         }) as never,
       createRepository: () => ({
         insertIfAbsent: async () => false,

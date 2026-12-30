@@ -443,7 +443,6 @@ describe("local projection and auto-start", () => {
         throw new Error("Coach decisions are not used in this test.");
       },
       getAthleteState,
-      hasSession: vi.fn(async () => ({ hasSession: false })),
     };
     const chatIo = terminal();
     await expect(
@@ -491,7 +490,6 @@ describe("local projection and auto-start", () => {
         throw new Error("Coach decisions are not used in this test.");
       },
       getAthleteState: async () => state,
-      hasSession: async () => ({ hasSession: false }),
     };
     const controller = new AbortController();
     const io = terminal();

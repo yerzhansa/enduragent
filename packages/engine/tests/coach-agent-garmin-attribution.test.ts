@@ -164,7 +164,6 @@ async function setupAgentWithStore(
   const appended: ChatLineage[] = [];
   const chatStore: FakeChatStore = {
     appended,
-    hasSession: () => messages.length > 0,
     load: () => ({
       messages: [...messages],
       lastMessageTime: messages.length === 0 ? null : new Date().toISOString(),

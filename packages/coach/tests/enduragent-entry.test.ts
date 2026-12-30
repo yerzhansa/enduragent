@@ -184,9 +184,6 @@ function mockEngine(
   readonly chat: ReturnType<typeof vi.fn<CoachEngine["chat"]>>;
 } {
   const chat = vi.fn<CoachEngine["chat"]>(implementation);
-  const hasSession = vi.fn<CoachEngine["hasSession"]>(async () => ({
-    hasSession: false,
-  }));
   const getAthleteState = vi.fn<CoachEngine["getAthleteState"]>(async () => state);
   return {
     engine: {
@@ -201,7 +198,6 @@ function mockEngine(
       resumeCoachDecision: async () => {
         throw new Error("Coach decisions are not used in this test.");
       },
-      hasSession,
       getAthleteState,
     },
     chat,

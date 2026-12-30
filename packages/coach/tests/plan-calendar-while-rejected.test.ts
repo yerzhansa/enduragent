@@ -127,7 +127,6 @@ function backend(): CoachEngine {
     resumeCoachDecision: async () => {
       throw new Error("not implemented");
     },
-    hasSession: async () => ({ hasSession: false }),
     getAthleteState: async () => ({}) as never,
   };
 }

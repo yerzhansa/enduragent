@@ -425,11 +425,6 @@ export async function launchDesktopFixture(input: {
         0,
       )) as Awaited<ReturnType<CoachEngine["resumeCoachDecision"]>>;
     },
-    async hasSession(request) {
-      return finalFrame(await invoke("hasSession", request)) as Awaited<
-        ReturnType<CoachEngine["hasSession"]>
-      >;
-    },
     async getAthleteState() {
       return finalFrame(await invoke("getAthleteState", {})) as Awaited<
         ReturnType<CoachEngine["getAthleteState"]>

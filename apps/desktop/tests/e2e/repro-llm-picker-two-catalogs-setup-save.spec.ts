@@ -86,7 +86,6 @@ class ScriptedCoach {
   private llm = { provider: "anthropic", model: "claude-sonnet-5-6", configured: false };
   private revision = 0;
   private queued: QueuedMessage[] = [];
-  private hasSession = false;
   private releaseReply: (() => void) | undefined;
   private releaseClear: (() => void) | undefined;
   replyStreaming = false;
@@ -107,7 +106,6 @@ class ScriptedCoach {
         this.unexpected.push(`stream:${request.method}`);
         throw new Error(`Unexpected streamed Coach request: ${request.method}`);
       }
-      this.hasSession = true;
       emitFrame(JSON.stringify({ type: "turn-start", turnId: TURN_ID, chatId: "desktop" }));
       emitFrame(
         JSON.stringify({ type: "text_delta", turnId: TURN_ID, delta: "Here is your plan for" }),
@@ -164,8 +162,6 @@ class ScriptedCoach {
         }
         case "stopChat":
           return response({ stopped: false });
-        case "hasSession":
-          return response({ hasSession: this.hasSession });
         case "getCoachDecision":
           return response({ decision: null });
         case "getTimelinePage":

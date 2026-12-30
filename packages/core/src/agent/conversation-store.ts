@@ -131,11 +131,6 @@ export class ConversationStore implements ConversationStorePort {
     }
   }
 
-  hasSession(chatId: string): boolean {
-    this.recoverBeforeAccess(chatId);
-    return this.chatStore.hasSession(chatId);
-  }
-
   load(chatId: string): { messages: ModelMessage[]; lastMessageTime: string | null } {
     this.recoverBeforeAccess(chatId);
     return this.chatStore.load(chatId);

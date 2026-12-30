@@ -113,7 +113,6 @@ function engine(readFailure: () => unknown): CoachEngine {
     resumeCoachDecision: async () => {
       throw readFailure();
     },
-    hasSession: async () => ({ hasSession: false }),
     getAthleteState: async () => state,
   };
 }

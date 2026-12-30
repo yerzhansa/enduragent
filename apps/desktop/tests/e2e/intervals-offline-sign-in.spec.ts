@@ -127,8 +127,6 @@ class OfflineSignInCoach {
         case "selectChatAttachmentWorkout":
         case "clearChatAttachmentDraft":
           return response(emptyAttachmentComposer);
-        case "hasSession":
-          return response({ hasSession: true });
         case "getCoachDecision":
           return response({ decision: null });
         case "getTimelinePage":
