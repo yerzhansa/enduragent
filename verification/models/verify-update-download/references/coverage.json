@@ -1,5 +1,5 @@
 {
-  "syncCommit": "ed29c743",
+  "syncCommit": "d3fe6813",
   "fingerprints": {
     "apps/desktop/src/main/update-controller.ts :: const canCheck =": "d35b14ac61fd",
     "apps/desktop/src/main/update-controller.ts :: const isCurrent =": "2fab6590ccf5",
@@ -84,10 +84,16 @@
     "apps/desktop/src/main/store-update-adapter.ts :: function progressStep(": "4ed235a76564",
     "apps/desktop/src/main/store-update-adapter.ts :: function eachPackageCompleted(": "57cad77c9334",
     "apps/desktop/src/main/store-update-adapter.ts :: const outcomeOf =": "623e69bb88b3",
-    "apps/desktop/src/main/store-update-phase.ts :: export function projectStoreUpdate(": "1eafdebeb929",
+    "apps/desktop/src/main/store-update-phase.ts :: export function projectStoreUpdate(": "89c7310f4130",
     "apps/desktop/src/main/store-update-record.ts :: export function createStoreUpdateRecord(": "6b07605865c3",
     "apps/desktop/src/main/store-updates.ts :: showWindow() {": "3bf676adfa6a",
     "apps/desktop/src/main/residency.ts :: window.on(\"close\"": "9e163ba5395f",
-    "apps/desktop/src/main/index.ts :: const updateController =": "5afd5734270c"
+    "apps/desktop/src/main/index.ts :: const updateController =": "5afd5734270c",
+    "apps/desktop-renderer/src/update/controller.ts :: const CLICK_ACTIONS": "f866c94ea97c",
+    "apps/desktop-renderer/src/update/controller.ts :: switch (action) {": "18398585d0ab",
+    "apps/desktop-renderer/src/update/controller.ts :: export function storeInstallCall(": "978667862e43",
+    "apps/desktop-renderer/src/update/update-copy.ts :: export function settingsUpdateState(": "484081d27882",
+    "apps/desktop-renderer/src/update/update-copy.ts :: export function settingsUpdateCopy(": "968c35887581",
+    "apps/desktop-renderer/src/update/update-copy.ts :: export function sidebarUpdateCopy(": "716ae040be8b"
   }
 }
