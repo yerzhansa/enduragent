@@ -63,7 +63,7 @@ async function answer(subject: StoreSubject, pick: number): Promise<void> {
 
 function shape(state: DesktopUpdateState): string {
   const { status } = state;
-  const parts = ["notice", "stage", "installCall", "afterClick"] as const;
+  const parts = ["notice", "stage", "installCall", "afterClick", "store"] as const;
   return [
     status,
     ...parts.flatMap((part) => (part in state ? [Reflect.get(state, part)] : [])),
@@ -128,9 +128,9 @@ it(
       "available not-started",
       "checking",
       "current",
-      "downloaded",
-      "downloaded not-installed",
-      "downloaded not-started",
+      "downloaded not-installed true",
+      "downloaded not-started true",
+      "downloaded true",
       "downloading",
       "downloading true",
       "failed check",

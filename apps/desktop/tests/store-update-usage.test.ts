@@ -81,7 +81,11 @@ describe("the end of a check of the Store", () => {
     const { subject, usage } = open({ disk: createFakeRecord({ downloaded: true }) });
     await subject.advance(MINUTE);
     await subject.fake.call("list").answer(NEWER);
-    expect(subject.controller.state()).toEqual({ status: "downloaded", version: "0.19.0" });
+    expect(subject.controller.state()).toEqual({
+      status: "downloaded",
+      version: "0.19.0",
+      store: true,
+    });
     expect(usage.take()).toEqual([checked("available")]);
   });
 
@@ -232,7 +236,11 @@ describe("a click that ends without an update", () => {
     usage.take();
     subject.restart();
     await subject.fake.call("list").answer(answer);
-    expect(subject.controller.state()).toEqual({ status: "downloaded", notice: "not-started" });
+    expect(subject.controller.state()).toEqual({
+      status: "downloaded",
+      notice: "not-started",
+      store: true,
+    });
     expect(usage.take()).toEqual([]);
     expect(usage.clicks).toEqual([]);
   });

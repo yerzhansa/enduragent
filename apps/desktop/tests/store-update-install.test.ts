@@ -284,7 +284,11 @@ describe("the next start of the old version", () => {
       expect(subject.controller.state()).toEqual({ status: "failed", stage: "check" });
       await subject.advance(6 * HOUR);
       await subject.fake.call("list").answer(LISTED);
-      expect(subject.controller.state()).toEqual({ status: "downloaded", notice: "not-installed" });
+      expect(subject.controller.state()).toEqual({
+        status: "downloaded",
+        notice: "not-installed",
+        store: true,
+      });
       expect(subject.disk.kept()).toEqual({ downloaded: true, install });
     },
   );
@@ -294,7 +298,7 @@ describe("the next start of the old version", () => {
     expect(subject.controller.state()).toEqual({ status: "idle" });
     await subject.advance(MINUTE);
     await subject.fake.call("list").answer(LISTED);
-    expect(subject.controller.state()).toEqual({ status: "downloaded" });
+    expect(subject.controller.state()).toEqual({ status: "downloaded", store: true });
   });
 
   it("keeps the text over a silent download, until a click", async () => {

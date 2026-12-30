@@ -31,7 +31,11 @@ describe("a click on Download update", () => {
       afterClick: true,
     });
     await download.answer("done");
-    expect(subject.controller.state()).toEqual({ status: "downloaded", version: "0.19.0" });
+    expect(subject.controller.state()).toEqual({
+      status: "downloaded",
+      version: "0.19.0",
+      store: true,
+    });
     expect(subject.disk.kept()).toEqual({ downloaded: true });
     expect(subject.steps).toEqual([]);
   });
@@ -105,7 +109,7 @@ describe("the end of a download", () => {
     const subject = openStoreApp();
     const download = await toPermission(subject);
     await download.answer("done");
-    expect(subject.controller.state()).toEqual({ status: "downloaded" });
+    expect(subject.controller.state()).toEqual({ status: "downloaded", store: true });
     expect(subject.disk.kept()).toEqual({ downloaded: true });
   });
 

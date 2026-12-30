@@ -152,7 +152,11 @@ describe("the updates of a Store install", () => {
       expect(updates?.state()).toEqual({ status: "available", version: "0.19.0" });
       updates?.download?.();
       await vi.advanceTimersByTimeAsync(0);
-      expect(updates?.state()).toEqual({ status: "downloaded", version: "0.19.0" });
+      expect(updates?.state()).toEqual({
+        status: "downloaded",
+        version: "0.19.0",
+        store: true,
+      });
       expect(subject.app.quit).not.toHaveBeenCalled();
       updates?.restart();
       await vi.advanceTimersByTimeAsync(0);
