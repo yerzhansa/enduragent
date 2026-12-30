@@ -24,7 +24,9 @@ import {
 const SYNCED = { resolved: true, backfill: "completed", referenceSucceeded: true };
 const NOTE = "Synthetic legs felt heavy";
 const RIDE = "i82";
+const OTHER_RIDE = "i81";
 const START_S = Date.parse("1998-07-14T06:00:00Z") / 1_000;
+const DAY_S = 86_400;
 const RIDE_ROWS = [
   "ride_file_read",
   "ride_file_lap",
@@ -54,7 +56,7 @@ const DOWNLOADS: readonly Download[] = [
   "the streams",
 ];
 
-describe("a download that ends after its ride left the app", () => {
+describe("a download that ends after its ride left the app", { timeout: 60_000 }, () => {
   const roots: string[] = [];
   const open: SyncingCoach[] = [];
   beforeEach(() => {
@@ -72,7 +74,7 @@ describe("a download that ends after its ride left the app", () => {
   });
 
   async function syncedRide(files = createFakeRideFiles()) {
-    const listed = [rideWithFile("i81", "1998-07-13"), rideWithFile(RIDE, "1998-07-14")];
+    const listed = [rideWithFile(OTHER_RIDE, "1998-07-13"), rideWithFile(RIDE, "1998-07-14")];
     const intervals = Object.assign(fakeIntervals(listed), { rideFile: files.port });
     const coach = await openSyncingCoach(syncHome(roots, "late-ride-download-"), intervals);
     open.push(coach);
@@ -94,8 +96,8 @@ describe("a download that ends after its ride left the app", () => {
     };
   }
 
-  async function rideKey(coach: SyncingCoach): Promise<string> {
-    const key = await coach.sessionOf(RIDE);
+  async function rideKey(coach: SyncingCoach, id = RIDE): Promise<string> {
+    const key = await coach.sessionOf(id);
     if (key === null) throw new TypeError("the ride has no session");
     return key;
   }
@@ -278,6 +280,39 @@ describe("a download that ends after its ride left the app", () => {
     });
   });
 
+  it("shows a note that is hidden although its ride is in the app once an unchanged sync runs", async () => {
+    const { coach, activityId, leaves, returns } = await syncedRide();
+    await saveNote(coach, activityId, NOTE);
+    await writeVerdict(coach, activityId);
+    await leaves();
+    const aside = await coach.store.get(
+      "SELECT parking_key, origin_key, candidate_ids_json FROM parked_ride_review",
+    );
+    if (aside === undefined) throw new TypeError("the note is not kept aside");
+    await returns();
+    await coach.store.run("UPDATE activity_review SET activity_id = ? WHERE activity_id = ?", [
+      String(aside.parking_key),
+      activityId,
+    ]);
+    await coach.store.run(
+      "INSERT INTO parked_ride_review (parking_key, origin_key, candidate_ids_json) VALUES (?, ?, ?)",
+      [String(aside.parking_key), String(aside.origin_key), String(aside.candidate_ids_json)],
+    );
+    await createRideIntervalRepository(coach.store).save(activityId, {
+      readAtMs: SYNC_NOW,
+      intervals: [],
+    });
+    expect(await reviewOf(coach, activityId), "the note is hidden").toMatchObject({
+      review: { verdict: { state: "not-written" }, note: null },
+    });
+
+    await returns();
+
+    expect(await reviewOf(coach, activityId)).toMatchObject({
+      review: { verdict: { state: "kept" }, note: { text: NOTE } },
+    });
+  });
+
   it("keeps the newer note of a ride that came back, and never puts the older one over it", async () => {
     const ride = await syncedRide();
     await saveNote(ride.coach, ride.activityId, "Synthetic older note");
@@ -308,10 +343,18 @@ describe("a download that ends after its ride left the app", () => {
   it("writes no verdict for a ride that left while the coach waited for its laps", async () => {
     const files = createFakeRideFiles();
     files.seed(RIDE, { startS: START_S, movingS: 3_600 }, { laps: [1_800, 1_800], held: true });
+    files.seed(
+      OTHER_RIDE,
+      { startS: START_S - DAY_S, movingS: 3_600 },
+      { laps: [1_800, 1_800], held: true },
+    );
     const ride = await syncedRide(files);
     const { coach, activityId } = ride;
-    await landIcuStreams(coach.store, RIDE, { time: [0, 1, 2], watts: [150, 152, 151] });
-    await confirmPlannedWorkout(coach, activityId);
+    const otherId = await rideKey(coach, OTHER_RIDE);
+    for (const id of [RIDE, OTHER_RIDE]) {
+      await landIcuStreams(coach.store, id, { time: [0, 1, 2], watts: [150, 152, 151] });
+    }
+    await confirmPlannedWorkouts(coach, [otherId, activityId]);
     await saveNote(coach, activityId, NOTE);
     await coach.calendar({
       action: "write-verdict",
@@ -326,47 +369,70 @@ describe("a download that ends after its ride left the app", () => {
 
     await ride.leaves();
     files.release(RIDE);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await writeVerdictOnceLapsArrive(coach, files, otherId);
     expect(await rowsOf(coach, activityId), "rows of the ride that is gone").toEqual([]);
 
     await ride.returns();
     expect(await reviewOf(coach, activityId)).toMatchObject({ review: { note: { text: NOTE } } });
   });
 
-  async function confirmPlannedWorkout(coach: SyncingCoach, activityId: string) {
+  async function writeVerdictOnceLapsArrive(
+    coach: SyncingCoach,
+    files: ReturnType<typeof createFakeRideFiles>,
+    otherId: string,
+  ) {
+    await coach.calendar({
+      action: "write-verdict",
+      activityId: otherId,
+      event: "opens",
+      expected: { state: "not-written", replies: 0 },
+    });
+    expect(await reviewOf(coach, otherId), "this verdict waits for its laps too").toMatchObject({
+      review: { verdict: { state: "writing" } },
+    });
+    files.release(OTHER_RIDE);
+    await expect
+      .poll(() => reviewOf(coach, otherId), { timeout: 30_000 })
+      .toMatchObject({ review: { verdict: { state: "kept" } } });
+  }
+
+  async function confirmPlannedWorkouts(coach: SyncingCoach, activityIds: readonly string[]) {
     const step = (part: string, seconds: number, percent: number) => ({
       kind: "step",
       step: { part, seconds, target: { kind: "steady", percent } },
     });
-    await activatePlan(coach.store, 19980713, [
-      {
-        dateKey: 19980714,
-        content: {
-          version: 1,
-          zone: "sweet-spot",
-          load: 50,
-          why: "sustained-power",
-          blocks: [step("warm-up", 1_800, 60), step("cool-down", 1_800, 45)],
-        },
-      },
-    ]);
-    await createPlanWorkoutMatchRepository(coach.store).observe({
-      id: `${"0".repeat(24)}M1`,
-      planId: ACTIVE_PLAN_ID,
-      planWorkoutId: plannedWorkoutId(0),
-      activityId,
-      providerActivityId: null,
-      providerEventId: null,
-      source: "heuristic",
-      decision: "confirmed",
-      activityDateKey: 19980714,
-      activitySport: "cycling",
-      activityDurationS: 3_600,
-      observedAtMs: 1,
-      decidedAtMs: 1,
-      deviceId: "late-ride-download-test",
-      hlcPhysicalMs: 1,
-      hlcCounter: 0,
-    });
+    const content = {
+      version: 1,
+      zone: "sweet-spot",
+      load: 50,
+      why: "sustained-power",
+      blocks: [step("warm-up", 1_800, 60), step("cool-down", 1_800, 45)],
+    };
+    const firstDay = 19980713;
+    await activatePlan(
+      coach.store,
+      firstDay,
+      activityIds.map((_id, index) => ({ dateKey: firstDay + index, content })),
+    );
+    for (const [index, activityId] of activityIds.entries()) {
+      await createPlanWorkoutMatchRepository(coach.store).observe({
+        id: `${"0".repeat(24)}M${String(index)}`,
+        planId: ACTIVE_PLAN_ID,
+        planWorkoutId: plannedWorkoutId(index),
+        activityId,
+        providerActivityId: null,
+        providerEventId: null,
+        source: "heuristic",
+        decision: "confirmed",
+        activityDateKey: firstDay + index,
+        activitySport: "cycling",
+        activityDurationS: 3_600,
+        observedAtMs: 1,
+        decidedAtMs: 1,
+        deviceId: "late-ride-download-test",
+        hlcPhysicalMs: 1,
+        hlcCounter: 0,
+      });
+    }
   }
 });
