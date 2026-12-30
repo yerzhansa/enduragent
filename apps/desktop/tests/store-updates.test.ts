@@ -90,6 +90,15 @@ describe("the switch of the Windows Store updates", () => {
   });
 });
 
+describe("the main window during a Store install", () => {
+  it("is held by the controller of the Store updates", () => {
+    const source = readFileSync(new URL("../src/main/index.ts", import.meta.url), "utf8");
+    const start = source.indexOf("residency = createDesktopResidency({");
+    const wiring = source.slice(start, source.indexOf("\n    });", start));
+    expect(wiring).toContain("holdMainWindow: storeUpdates?.isInstallRequested,");
+  });
+});
+
 describe("the updates of a Store install", () => {
   it("load the module of the package and ask with the main window as the owner", async () => {
     vi.useFakeTimers();

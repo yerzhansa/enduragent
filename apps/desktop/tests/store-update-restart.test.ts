@@ -104,6 +104,15 @@ describe("the second silent download", () => {
     expect(subject.steps).toEqual(["show installing started", "quit installing started"]);
   });
 
+  it("is no download when Windows only reports Deploying", async () => {
+    const [subject, stepOne] = await toStepOne();
+    stepOne.report({ step: "deploying", downloadedBytes: 300, packageBytes: 300 });
+    expect(subject.controller.state()).toEqual({ status: "asking-restart" });
+    expect(subject.disk.kept()).toEqual({ downloaded: true });
+    await stepOne.answer("done");
+    expect(subject.controller.state()).toEqual({ status: "installing" });
+  });
+
   it("becomes a download, then waits for a new click that leaves it out", async () => {
     const [subject, stepOne] = await toStepOne(NEWER);
     stepOne.report({ step: "downloading", downloadedBytes: 1, packageBytes: 300 });
