@@ -130,7 +130,7 @@ const onlyClickRestarts = (s: Source): boolean => {
 export const STORE_ASK_FACTS: readonly StoreFact<StoreAskFlag>[] = [
   {
     name: "ReadPackages",
-    says: "a call worked only if each package says Completed",
+    says: "a call worked only if each package says Completed, and an install also needs a package",
     read: (s) =>
       has(
         block(s, "function eachPackageCompleted(", ADAPTER),
@@ -138,7 +138,7 @@ export const STORE_ASK_FACTS: readonly StoreFact<StoreAskFlag>[] = [
       ) &&
       has(
         block(s, "const outcomeOf =", ADAPTER),
-        'return eachPackageCompleted(answer.value) ? "done" : "failed";',
+        'if (kind === "install" && packages.length === 0) return "failed"; return eachPackageCompleted(answer.value) ? "done" : "failed";',
       ),
   },
   {
@@ -317,6 +317,10 @@ export const STORE_ASK_FACTS: readonly StoreFact<StoreAskFlag>[] = [
         block(s, "const mustDownload ="),
         "remember({ ...memory, downloaded: false });",
         'enter({ kind: "download", tracker, fromStepOne: true });',
+      ) &&
+      has(
+        block(s, "const downloadReports ="),
+        'if (phase.kind === "stepOne" && progress.step === "downloading") mustDownload(tracker);',
       ),
   },
   {
@@ -419,7 +423,7 @@ export const STORE_INSTALL_FACTS: readonly StoreFact<StoreInstallFlag>[] = [
     read: (s) =>
       inOrder(
         block(s, "const startShutdown ="),
-        'if (!remember({ ...memory, install: "started" })) return errorAfterClick();',
+        'if (!remember({ ...memory, install: "started" })) return shutdownNotStarted();',
         "input.requestQuit();",
       ) && /atomicWriteFileSync\(/.test(file(s, RECORD)),
   },
@@ -512,7 +516,8 @@ export const STORE_INSTALL_FACTS: readonly StoreFact<StoreInstallFlag>[] = [
         'install.limit("install", STORE_INSTALL_LIMIT_MS, installLimit);',
       ) &&
       has(block(s, "const installLimit ="), 'activity.end("cancel"); installEnds("limit");') &&
-      has(block(s, "close() {"), 'if (phase.kind !== "installing") giveUp();'),
+      has(block(s, "close() {"), 'if (phase.kind !== "installing") giveUp(); }') &&
+      !/\bphase = |\benter\(/.test(block(s, "close() {")),
   },
   {
     name: "ClickNeeded",
@@ -530,6 +535,10 @@ export const STORE_INSTALL_FACTS: readonly StoreFact<StoreInstallFlag>[] = [
       ) &&
       has(block(s, "const askInstall ="), "store.install(update, how)") &&
       has(block(s, "const startShutdown ="), 'enter({ kind: "installing", update, how });') &&
+      has(
+        block(s, "const listAfterRestartClick ="),
+        'waitForSixtySeconds(update, allowed ? "silent" : "window");',
+      ) &&
       has(
         block(s, "export function projectStoreUpdate(", PHASE),
         '(phase.how === "window" ? { mayAsk: true } : {})',
@@ -582,6 +591,7 @@ export const STORE_COVERED: readonly Covered[] = [
   controllerBlock("const mustDownload =", "StoreAsk MustDownload"),
   controllerBlock("const waitForSixtySeconds =", "StoreInstall MinutePasses, StartShutdown"),
   controllerBlock("const startShutdown =", "StoreInstall StartShutdown, RegistrationRefused"),
+  controllerBlock("const shutdownNotStarted =", "StoreInstall RegistrationRefused"),
   controllerBlock("const askInstall =", "StoreInstall AskInstall, InstallSaysDone"),
   controllerBlock("const installLimit =", "StoreInstall LimitComes"),
   controllerBlock("const installEnds =", "StoreInstall InstallFails, AthleteSaysNo, LimitComes"),

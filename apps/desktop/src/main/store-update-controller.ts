@@ -358,9 +358,14 @@ export function createStoreUpdateController(input: {
     if (ranSixtySeconds) startShutdown(update, how);
   };
 
+  const shutdownNotStarted = (): void => {
+    remember({ downloaded: memory.downloaded });
+    errorAfterClick();
+  };
+
   const startShutdown = (update: StoreUpdate, how: StoreCallStyle): void => {
     if (!store.registerRestart()) return errorAfterClick();
-    if (!remember({ ...memory, install: "started" })) return errorAfterClick();
+    if (!remember({ ...memory, install: "started" })) return shutdownNotStarted();
     enter({ kind: "installing", update, how });
     try {
       input.showWindow();
@@ -370,8 +375,7 @@ export function createStoreUpdateController(input: {
     try {
       input.requestQuit();
     } catch {
-      remember({ downloaded: memory.downloaded });
-      errorAfterClick();
+      shutdownNotStarted();
     }
   };
 
