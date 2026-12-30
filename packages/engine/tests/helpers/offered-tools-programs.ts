@@ -34,6 +34,7 @@ export interface ProgramRequest {
 export interface ProgramReply {
   readonly calls?: readonly WantedCall[];
   readonly text: string;
+  readonly diesAfterItsCalls?: boolean;
 }
 
 export type ProgramModel = (request: ProgramRequest) => ProgramReply;
@@ -132,6 +133,7 @@ async function* claudeSession(
     };
   }
   note(request, made, options.persistSession !== false);
+  if (reply.diesAfterItsCalls === true) throw new Error("Claude Code process exited with code 1");
   yield {
     type: "result",
     subtype: "success",

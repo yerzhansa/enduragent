@@ -5,7 +5,12 @@ import { codexGenerateText } from "../../src/agent/codex-bridge.js";
 import { codexResponses } from "../../src/agent/codex/responses.js";
 import type { LLM } from "../../src/llm.js";
 import type { GenerateOpts, GenerateResult } from "../../src/llm-types.js";
-import type { ScriptedCall, ScriptedModel } from "./scripted-cli-programs.js";
+import {
+  generateThroughClaudeCli,
+  generateThroughCodexApp,
+  type ScriptedCall,
+  type ScriptedModel,
+} from "./scripted-cli-programs.js";
 
 type Route = (model: ScriptedModel) => LLM;
 
@@ -96,7 +101,15 @@ const throughCodexApi: Route = (scripted) => {
   );
 };
 
+const throughClaudeCode: Route = (scripted) =>
+  llmOf((opts) => generateThroughClaudeCli(scripted, opts));
+
+const throughCodexApp: Route = (scripted) =>
+  llmOf((opts) => generateThroughCodexApp(scripted, opts));
+
 export const FLUSH_ROUTES = [
   { route: "the AI SDK", llmFor: throughAiSdk },
   { route: "the Codex API", llmFor: throughCodexApi },
+  { route: "Claude Code", llmFor: throughClaudeCode },
+  { route: "the Codex app", llmFor: throughCodexApp },
 ] as const;

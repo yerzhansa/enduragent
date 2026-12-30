@@ -36,6 +36,7 @@ export interface CoachToolContext {
   readonly messages: ModelMessage[];
   readonly signal?: AbortSignal;
   readonly context?: unknown;
+  readonly onToolRun?: () => void;
 }
 
 function passthroughSchema(): CoachToolInputSchema {
@@ -87,6 +88,7 @@ export function buildCoachToolDefinitions(
         );
       }
       try {
+        ctx.onToolRun?.();
         const result = await tool.execute(validation.value, {
           ...log.callOptions(toolCallId),
           abortSignal: ctx.signal,

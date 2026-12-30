@@ -41,7 +41,7 @@ import {
   type ClaudeCliSessionPool,
 } from "./agent/claude-cli/session-pool.js";
 import { ensureClaudeCliReady } from "./agent/claude-cli/probe.js";
-import type { GenerateOpts, GenerateResult, UsageFieldsSource } from "./llm-types.js";
+import type { GenerateOpts, GenerateResult, RouteResult, UsageFieldsSource } from "./llm-types.js";
 import { cacheTokenDetails, usageFieldsFromResult } from "./llm-types.js";
 import type { FinishedStepUsage, ModelStreamActivity, ReplyStep } from "./sport.js";
 import { reportsProviderCost } from "./provider-cost.js";
@@ -182,7 +182,7 @@ export class LLM {
     return result;
   }
 
-  private async dispatch(opts: GenerateOpts): Promise<GenerateResult> {
+  private async dispatch(opts: GenerateOpts): Promise<RouteResult> {
     if (this.profile.provider === "openai-codex") {
       return codexGenerateText(
         {
@@ -324,6 +324,7 @@ export class LLM {
       onStepFinish: (step: FinishedAiSdkStep) =>
         notifyStepUsage(opts.onStepUsage, this.finishedStepUsage(step)),
     };
+    const toolsOffered = Object.keys(base.tools ?? {});
     if (opts.caller === "chat") {
       const chat = { ...base, model: runsOnlyWholeSteps(this.aiSdkModel, provider) };
       const result =
@@ -398,6 +399,7 @@ export class LLM {
         usage,
         totalUsage,
         steps: steps.length,
+        toolsOffered,
         replySteps: replyStepsOf(steps),
         answeredByFallback: this.answeredByFallback(steps),
         providerReportedCostUsd: reportsProviderCost(this.profile.provider)
@@ -419,6 +421,7 @@ export class LLM {
       usage: result.usage,
       totalUsage: result.totalUsage,
       steps: result.steps.length,
+      toolsOffered,
       replySteps: replyStepsOf(result.steps),
       answeredByFallback: this.answeredByFallback(result.steps),
       providerReportedCostUsd: reportsProviderCost(this.profile.provider)

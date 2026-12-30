@@ -3,6 +3,7 @@ import type { GenerateOptions, GenerateResult } from "./sport.js";
 
 export type { GenerateOptions, GenerateResult } from "./sport.js";
 export type GenerateOpts = GenerateOptions;
+export type RouteResult = GenerateResult & Required<Pick<GenerateResult, "toolsOffered">>;
 
 export function cacheTokenDetails(
   usage: GenerateResult["totalUsage"],

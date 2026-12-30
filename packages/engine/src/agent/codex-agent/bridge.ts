@@ -1,6 +1,7 @@
 import type { FinishReason, LanguageModelUsage, ModelMessage } from "ai";
 
-import type { GenerateOpts, GenerateResult } from "../../llm-types.js";
+import { callerCanUseTools } from "../../caller-options.js";
+import type { GenerateOpts, GenerateResult, RouteResult } from "../../llm-types.js";
 import { isProviderAuthFailure } from "../../provider-auth-failure.js";
 import type { ModelStreamActivity } from "../../sport.js";
 import { CODEX_APP_ROUTE, ToolCallLog } from "../tool-call-log.js";
@@ -15,6 +16,7 @@ import {
   normalizeCodexAgentError,
   unsupportedPlatformError,
 } from "./errors.js";
+import { renderDeveloperInstructions } from "./instructions.js";
 import { startCoachMcpEndpoint, type CoachMcpEndpoint } from "./mcp-endpoint.js";
 import { ensureCodexAgentReady, invalidateCodexAgentProbeCache } from "./probe.js";
 import {
@@ -23,6 +25,7 @@ import {
   type CodexNotificationCollector,
 } from "./protocol.js";
 import { noteSeenAnswers } from "./seen-answers.js";
+import { StepCount } from "./step-count.js";
 import { startAppServer, type CodexAppServerSession } from "./session.js";
 import { verifySpawnedChild } from "./verify.js";
 
@@ -47,20 +50,6 @@ export const CODEX_REASONING_NOTIFICATION_METHODS: readonly string[] = [
 
 const TRANSCRIPT_OPEN = "<conversation-transcript>";
 const TRANSCRIPT_CLOSE = "</conversation-transcript>";
-const PERSONA_OPEN = "<coach-persona>";
-const PERSONA_CLOSE = "</coach-persona>";
-
-const PERSONA_PREAMBLE = [
-  "The block below is your operating persona for this conversation; adopt it completely and answer in its voice.",
-  "You are talking with an endurance athlete, not working on a codebase: never mention files, repositories, patches or shell commands.",
-  `Everything you may do is exposed as a tool by the "${CODEX_MCP_SERVER_NAME}" MCP server.`,
-].join(" ");
-
-const STATELESS_PREAMBLE = [
-  "The block below is your instruction set for a single non-conversational request.",
-  "Return exactly the artifact it asks for and nothing else: no preamble, no planning narration, no commentary, no closing summary.",
-  "You have no tools for this request and there is nobody to ask.",
-].join(" ");
 
 export type CodexReasoningEffort = "low" | "medium" | "high" | "ultra";
 
@@ -102,6 +91,8 @@ export interface CodexAgentBridgePorts {
 }
 
 export type CodexAgentGenerateOpts = GenerateOpts & { modelId: string };
+
+export { renderDeveloperInstructions };
 
 export function isStatelessCaller(caller: GenerateOpts["caller"]): boolean {
   return caller === "flush" || caller === "compact" || caller === "intent-translation";
@@ -151,15 +142,6 @@ export function renderPrompt(opts: Pick<GenerateOpts, "prompt" | "messages">): s
     .map((message) => `${message.role}: ${messageText(message)}`)
     .join("\n\n");
   return `${TRANSCRIPT_OPEN}\n${transcript}\n${TRANSCRIPT_CLOSE}\n\n${live}`;
-}
-
-export function renderDeveloperInstructions(
-  system: string | undefined,
-  stateless: boolean,
-): string | undefined {
-  if (system === undefined || system === "") return undefined;
-  const preamble = stateless ? STATELESS_PREAMBLE : PERSONA_PREAMBLE;
-  return `${preamble}\n\n${PERSONA_OPEN}\n${system}\n${PERSONA_CLOSE}`;
 }
 
 export interface CodexTokenUsageBreakdown {
@@ -484,6 +466,7 @@ async function collectTurn(args: {
   readonly bounds: CollectorBounds;
   readonly stateless: boolean;
   readonly interrupt: () => void;
+  readonly steps: StepCount;
   readonly noteNotification: (notification: CodexNotification) => void;
 }): Promise<TurnOutcome> {
   const { collector, opts, bounds, session } = args;
@@ -527,7 +510,7 @@ async function collectTurn(args: {
       continue;
     }
 
-    if (outcome === "bounded") {
+    if (outcome === "bounded" || args.steps.reachesLimit(step.value)) {
       args.interrupt();
       return { text: boundedText(collector), finishReason: "stop" };
     }
@@ -550,7 +533,8 @@ async function collectTurn(args: {
 
     const text = assembledText(collector);
     if (status === "interrupted") return { text, finishReason: "stop" };
-    if (text === "") throw emptyTextError();
+    const hasOnlySaved = args.stateless && collector.toolCalls.length > 0;
+    if (text === "" && !hasOnlySaved) throw emptyTextError();
     return { text, finishReason: "stop" };
   }
 }
@@ -580,7 +564,7 @@ interface AttemptInput {
 }
 
 type AttemptOutcome =
-  | { readonly kind: "result"; readonly result: GenerateResult }
+  | { readonly kind: "result"; readonly result: RouteResult }
   | { readonly kind: "stale-census"; readonly servers: readonly string[] };
 
 function logFailedInterrupt(error: unknown): void {
@@ -649,7 +633,7 @@ async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
     const thread = await session.client.request<{ thread?: { id?: unknown } }>("thread/start", {
       ephemeral: true,
       model: opts.modelId,
-      developerInstructions: renderDeveloperInstructions(opts.system, stateless),
+      developerInstructions: renderDeveloperInstructions(opts.system, stateless, endpoint !== null),
       approvalPolicy: CODEX_APPROVAL_POLICY,
       approvalsReviewer: CODEX_APPROVALS_REVIEWER,
       sandbox: CODEX_THREAD_SANDBOX,
@@ -669,6 +653,7 @@ async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
     turnId = typeof turn?.turn?.id === "string" ? turn.turn.id : "";
 
     const collector = newCollector();
+    const steps = new StepCount(session.userAgent, stateless ? opts.maxSteps : undefined);
     const outcome = await collectTurn({
       session,
       reader,
@@ -677,6 +662,7 @@ async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
       bounds,
       stateless,
       interrupt,
+      steps,
       noteNotification: noteSeenAnswers(input.log, session.userAgent),
     });
 
@@ -689,7 +675,8 @@ async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
         finishReason: outcome.finishReason,
         usage,
         totalUsage: usage,
-        steps: collector.itemsCompleted,
+        steps: stateless ? steps.finished || collector.itemsCompleted : collector.itemsCompleted,
+        toolsOffered: endpoint?.toolNames ?? [],
         costBasis: "notional",
       },
     };
@@ -705,7 +692,7 @@ async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
 export async function codexAgentGenerateText(
   opts: CodexAgentGenerateOpts,
   ports: CodexAgentBridgePorts,
-): Promise<GenerateResult> {
+): Promise<RouteResult> {
   if (opts.modelId === "gpt-6-astra") {
     throw new Error("GPT-6 Astra is not enabled for this connection; use the public OpenAI API.");
   }
@@ -736,7 +723,7 @@ export async function codexAgentGenerateText(
     opts.prompt === undefined ? (opts.messages ?? []) : [{ role: "user", content: opts.prompt }];
   const log = new ToolCallLog(CODEX_APP_ROUTE, historyMessages);
   const endpoint =
-    stateless || tools === undefined || Object.keys(tools).length === 0
+    !callerCanUseTools(opts.caller) || tools === undefined || Object.keys(tools).length === 0
       ? null
       : await startEndpoint({
           tools,

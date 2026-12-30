@@ -185,6 +185,16 @@ function scanForStuckChronic(memory: MemoryStorePort): void {
   );
 }
 
+function requireOfferedTools(
+  asked: readonly string[],
+  offered: GenerateResult["toolsOffered"],
+): void {
+  const missing = asked.filter((name) => offered?.includes(name) === false);
+  if (missing.length > 0) {
+    throw new Error(`The memory save got no tools to save with: ${missing.join(", ")}`);
+  }
+}
+
 export async function runMemoryFlush(params: {
   llm: LLM;
   messages: ModelMessage[];
@@ -261,6 +271,7 @@ export async function runMemoryFlush(params: {
     signal: params.signal,
     ...(params.onStepFinish === undefined ? {} : { onStepUsage: () => params.onStepFinish?.() }),
   });
+  requireOfferedTools(Object.keys(flushTools), result.toolsOffered);
 
   params.memory.reload();
   scanForStuckChronic(params.memory);
