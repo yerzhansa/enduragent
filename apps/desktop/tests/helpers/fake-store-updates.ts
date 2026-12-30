@@ -58,7 +58,7 @@ export function createFakeClock() {
     for (;;) {
       const next = [...timers]
         .filter(([, timer]) => timer.at <= end)
-        .toSorted(([, a], [, b]) => a.at - b.at || a.order - b.order)
+        .sort(([, a], [, b]) => a.at - b.at || a.order - b.order)
         .at(0);
       if (next === undefined) break;
       const [handle, timer] = next;

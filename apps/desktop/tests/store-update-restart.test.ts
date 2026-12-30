@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { StoreUpdateRecord } from "../src/main/store-update-record.js";
 import {
   clickRestart,
   createFakeRecord,
@@ -229,6 +230,21 @@ describe("an error directly before the shutdown", () => {
     expect(subject.controller.state()).toEqual(NOT_STARTED);
     expect(subject.controller.isInstallRequested?.()).toBe(false);
     expect(subject.steps).toEqual([]);
+  });
+
+  it("leaves no started install when the write lands but reports a failure", async () => {
+    const disk = createFakeRecord();
+    const write = disk.record.write;
+    const landsButFails: StoreUpdateRecord = {
+      ...disk.record,
+      write: (memory) => write(memory) && memory.install !== "started",
+    };
+    const subject = openStoreApp({ disk: { ...disk, record: landsButFails } });
+    await toReady(subject);
+    await clickRestart(subject);
+    expect(subject.controller.state()).toEqual(NOT_STARTED);
+    expect(subject.steps).toEqual([]);
+    expect(disk.kept()).toEqual({ downloaded: true });
   });
 
   it("keeps the app open when it cannot quit, and leaves no started install", async () => {
