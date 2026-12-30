@@ -36,6 +36,14 @@ const HISTORY_IN_PROGRESS = JSON.stringify({
   last_key: "synthetic-activity-0420",
   complete: false,
 });
+const HISTORY_COMPLETE_LONG_AGO = JSON.stringify({
+  v: 1,
+  cycle: 0,
+  window_start: "1998-01-01",
+  window_end: "1998-12-31",
+  last_key: null,
+  complete: true,
+});
 
 useCoachClock();
 closeCoachesAfterEachTest();
@@ -339,27 +347,40 @@ describe(
   "the download of the older training data, stopped by a disconnect that fails",
   { timeout: 30_000 },
   () => {
-    async function isInProgress(app: Coach): Promise<void> {
+    async function historyIs(app: Coach, cursor: string): Promise<void> {
       await app.store.run(
         "INSERT INTO source_watermark (source, lane, watermark) VALUES ('intervals-icu', 'bulk-fit', ?)",
-        [HISTORY_IN_PROGRESS],
+        [cursor],
       );
     }
 
     async function afterTheStart(app: Coach): Promise<void> {
-      await isInProgress(app);
+      await historyIs(app, HISTORY_IN_PROGRESS);
       await app.refresh();
     }
 
     async function afterSyncNow(app: Coach): Promise<void> {
       await app.refresh();
-      await isInProgress(app);
+      await historyIs(app, HISTORY_IN_PROGRESS);
+      await app.coach.operations.sync({});
+    }
+
+    async function onTheFirstPageOfTheFirstSync(app: Coach): Promise<void> {
+      await app.refresh();
+      await app.coach.operations.sync({});
+    }
+
+    async function onTheFirstPageAfterALongTime(app: Coach): Promise<void> {
+      await app.refresh();
+      await historyIs(app, HISTORY_COMPLETE_LONG_AGO);
       await app.coach.operations.sync({});
     }
 
     it.each([
       ["after the start", afterTheStart],
       ["after Sync now", afterSyncNow],
+      ["on the first page of the first Sync now", onTheFirstPageOfTheFirstSync],
+      ["on the first page of a Sync now after a long time", onTheFirstPageAfterALongTime],
     ])("goes on by itself: %s", async (_name, start) => {
       const provider = gate();
       const ends: string[] = [];
