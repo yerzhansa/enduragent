@@ -235,6 +235,20 @@ describe("an intervals.icu sign-in that meets a reply", () => {
     expect(app.waits()).toBe(false);
   });
 
+  it("tells the window when another part of the app sends it and it works", async () => {
+    const app = await desktop();
+    app.coach().replying = true;
+    await app.signIn(NEWER);
+    app.coach().replying = false;
+    const read = vi.fn();
+    app.settled.mockImplementation(() => void app.state().then(read));
+
+    await app.vault.retryFailed();
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+    expect(read).toHaveBeenCalledWith(saved("active"));
+    expect(app.waits()).toBe(false);
+  });
+
   it("gives way to a newer sign-in", async () => {
     const app = await desktop();
     app.coach().replying = true;

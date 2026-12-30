@@ -116,6 +116,16 @@ export function createIntervalsSignInRetry(
     else wait(plan, delays[Math.min(plan.attempt, delays.length - 1)] ?? offlineRecheckMs);
   };
 
+  const currentPlan = (): Plan | undefined =>
+    state.kind === "waiting" || state.kind === "retrying" ? state.plan : undefined;
+
+  const settle = (next: Plan | undefined, outcome: Outcome): void => {
+    const plan = currentPlan();
+    follow(next);
+    const waitEnded = plan?.kind === "after-reply" && next?.kind !== "after-reply";
+    if (waitEnded || (plan !== undefined && outcome === "works")) input.onSettled?.();
+  };
+
   const fire = async (plan: Plan): Promise<void> => {
     if (plan.kind === "slow" && !input.net.isOnline()) {
       wait(plan, offlineRecheckMs);
@@ -128,10 +138,7 @@ export function createIntervalsSignInRetry(
       () => "failed" as const,
     );
     if (state !== attempt) return;
-    const next = nextPlan(plan, outcome);
-    follow(next);
-    const waitEnded = plan.kind === "after-reply" && next?.kind !== "after-reply";
-    if (waitEnded || outcome === "works") input.onSettled?.();
+    settle(nextPlan(plan, outcome), outcome);
   };
 
   const resume = (): void => {
@@ -193,14 +200,13 @@ export function createIntervalsSignInRetry(
         () => (slot === "intervals-icu" ? withNewApproval(value, reapply) : reapply()),
         (outcome) => {
           if (state.kind === "retrying") state.outcome = outcome;
-          else follow(firstPlan(outcome));
+          else settle(firstPlan(outcome), outcome);
         },
       ),
     observeFirstSend: (slot, send) =>
       watch(slot, send, (outcome) => {
         if (outcome !== "refused-for-good") follow(firstPlan(outcome));
       }),
-    waitsForReply: () =>
-      (state.kind === "waiting" || state.kind === "retrying") && state.plan.kind === "after-reply",
+    waitsForReply: () => currentPlan()?.kind === "after-reply",
   };
 }

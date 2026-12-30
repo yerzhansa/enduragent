@@ -62,6 +62,9 @@ function subject(outcomes: Outcome[] = []) {
     async launchRefused(reason: Outcome = "ownership-unavailable") {
       await expect(retry.observe("intervals-icu", KEY, () => reapply(reason))).rejects.toThrow();
     },
+    async anotherPartSends(outcome: Outcome) {
+      await retry.observe("intervals-icu", KEY, () => reapply(outcome)).catch(() => undefined);
+    },
     async firstSendRefused(reason: Outcome) {
       await expect(
         retry.observeFirstSend("intervals-icu", () => reapply(reason)),
@@ -148,6 +151,24 @@ describe("intervals.icu sign-in retry", () => {
     expect(test.settled).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(60 * MINUTE);
     expect(test.settled).toHaveBeenCalledOnce();
+  });
+
+  it("reports a sign-in that another part of the app sends and that works before the next attempt", async () => {
+    const test = subject();
+    await test.launchRefused();
+    await test.anotherPartSends("ownership-unavailable");
+    expect(test.settled).not.toHaveBeenCalled();
+    await test.anotherPartSends("active");
+
+    expect(test.settled).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(test.attempts).toEqual([]);
+  });
+
+  it("reports nothing when the first send at the app start works", async () => {
+    const test = subject();
+    await test.anotherPartSends("active");
+    expect(test.settled).not.toHaveBeenCalled();
   });
 
   describe("when the sign-in meets a reply", () => {
@@ -269,6 +290,32 @@ describe("intervals.icu sign-in retry", () => {
       expect(test.retry.waitsForReply()).toBe(true);
       await vi.advanceTimersByTimeAsync(1);
       expect(test.retry.waitsForReply()).toBe(false);
+    });
+
+    it.each([
+      ["works", "active", 1],
+      ["fails for another reason", "ownership-unavailable", 1],
+      ["meets the reply too", "busy-replying", 0],
+    ] as const)(
+      "reports the end of the wait when another part of the app sends the sign-in and it %s",
+      async (_name, outcome, reports) => {
+        const test = subject(["busy-replying"]);
+        await test.launchRefused("busy-replying");
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        await test.anotherPartSends(outcome);
+        expect(test.retry.waitsForReply()).toBe(reports === 0);
+        expect(test.settled).toHaveBeenCalledTimes(reports);
+      },
+    );
+
+    it("does not report a send after a coach restart, because the new coach is not in use yet", async () => {
+      const test = subject();
+      await test.launchRefused("busy-replying");
+      await test.retry.observeFirstSend("intervals-icu", async () => undefined);
+
+      expect(test.retry.waitsForReply()).toBe(false);
+      expect(test.settled).not.toHaveBeenCalled();
     });
 
     it("leaves nothing behind at shutdown", async () => {
