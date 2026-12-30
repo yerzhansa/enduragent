@@ -36,7 +36,10 @@ export type FlagName =
   | "ChecksAgain"
   | "TellsWindow"
   | "TellsOfAnySend"
-  | "TriesDisconnectAgain";
+  | "TriesDisconnectAgain"
+  | "DownloadsAgain"
+  | "ReadsKeyAtStart"
+  | "StopsAtQuit";
 
 export type Flags = Record<FlagName, boolean>;
 
@@ -278,6 +281,35 @@ export const DURING_REPLY_FLAGS: readonly FlagFact[] = [
     name: "TriesDisconnectAgain",
     says: "main hands a Disconnect to the retry",
     read: (s) => /\bsignInRetry\b/.test(s.code(s.statement(MAIN, "clearCredential: (slot) =>"))),
+  },
+];
+
+const disconnectDownloadsAgain = (s: Source): boolean =>
+  /\bconfigured\.finally\(\s*\(\)\s*=>\s*\{[^}]*\bdownloadAgain\(\)/.test(
+    s.code(s.block(OPERATIONS, "configureRuntime(\n      request: ConfigureRuntimeRpcParams,")),
+  );
+
+// DownloadAfterDisconnect.tla: the download that a Disconnect stopped.
+export const AFTER_DISCONNECT_FLAGS: readonly FlagFact[] = [
+  {
+    name: "DownloadsAgain",
+    says: "every way out of a Disconnect starts the download again that it stopped, when the key is still there",
+    read: disconnectDownloadsAgain,
+  },
+  {
+    name: "ReadsKeyAtStart",
+    says: "a download reads the key when it starts",
+    read: (s) =>
+      /\bconst config = this\.currentConfig\(\)/.test(
+        s.code(s.block(STORE_RUNTIME, "private async runWindowInternal(")),
+      ),
+  },
+  {
+    name: "StopsAtQuit",
+    says: "no download starts again once the coach process was told to stop",
+    read: (s) =>
+      !disconnectDownloadsAgain(s) ||
+      /\bclosing\b/.test(s.code(s.block(OPERATIONS, "const downloadAgain = "))),
   },
 ];
 
@@ -1140,6 +1172,63 @@ export interface ModelFacts {
   readonly steps: Record<string, string>;
 }
 
+export const AFTER_DISCONNECT_RULES: readonly RuleFact[] = [
+  {
+    name: "StoppedDownloadRunsAgain",
+    says: "A download that a Disconnect stopped runs again by itself when the Disconnect did not remove the key.",
+    harm: "Intervals.icu stays connected, but new rides stay away until the next automatic sync, Sync now or a new start, and the older ones until Sync now or a new start.",
+    breaksWhen: [
+      {
+        when: (f) => !f.DownloadsAgain,
+        fixedWith: { DownloadsAgain: true },
+        issue: "592",
+        because: "a Disconnect that is refused or fails leaves the download stopped",
+      },
+    ],
+    breakWith: [{ DownloadsAgain: false }],
+    witness: "WitnessBothDisconnectsStopped",
+  },
+  {
+    name: "NoDownloadUsesARemovedKey",
+    says: "After a Disconnect that removed the key, no download runs with it, also when an earlier Disconnect started one again.",
+    harm: "The app keeps reading an intervals.icu account that the athlete disconnected.",
+    breaksWhen: [
+      {
+        when: (f) => !f.ReadsKeyAtStart,
+        fixedWith: { ReadsKeyAtStart: true },
+        because: "a download takes the key from before the Disconnect",
+      },
+    ],
+    breakWith: [{ DownloadsAgain: true, ReadsKeyAtStart: false }],
+    witness: "WitnessRemovedAfterAFailure",
+  },
+  {
+    name: "NoDownloadStartsAfterQuit",
+    says: "No download starts again once the coach process was told to stop.",
+    harm: "The app takes longer to quit, or a download writes while the store closes.",
+    breaksWhen: [
+      {
+        when: (f) => !f.StopsAtQuit,
+        fixedWith: { StopsAtQuit: true },
+        because: "the download that starts again does not know that the coach process stops",
+      },
+    ],
+    breakWith: [{ DownloadsAgain: true, StopsAtQuit: false }],
+    witness: "WitnessQuitWithAStoppedDownload",
+  },
+];
+
+export const AFTER_DISCONNECT_STEPS: Record<string, string> = {
+  Initial: "intervals.icu is connected",
+  SyncStarts: "a sync asks for its turn",
+  LaneGrants: "the next in line gets its turn",
+  DownloadLeaves: "the download ends",
+  AthleteDisconnects: "the athlete presses Disconnect, which stops a running download",
+  DisconnectEnds: "the Disconnect removes the key, is refused or fails",
+  DisconnectLeaves: "the Disconnect gives its answer",
+  CoachQuits: "the coach process is told to stop",
+};
+
 export const MODELS: readonly ModelFacts[] = [
   { module: "CoachConnection", flags: FLAGS, rules: RULES, steps: STEPS },
   {
@@ -1147,6 +1236,12 @@ export const MODELS: readonly ModelFacts[] = [
     flags: DURING_REPLY_FLAGS,
     rules: DURING_REPLY_RULES,
     steps: DURING_REPLY_STEPS,
+  },
+  {
+    module: "DownloadAfterDisconnect",
+    flags: AFTER_DISCONNECT_FLAGS,
+    rules: AFTER_DISCONNECT_RULES,
+    steps: AFTER_DISCONNECT_STEPS,
   },
   {
     module: "RideRetirement",
