@@ -1,6 +1,6 @@
 import type { Phrasebook } from "@enduragent/i18n/messages";
 import type { UpdateSurfaceState } from "../state/settings-slice";
-import type { DesktopUpdateState } from "./controller";
+import type { DesktopUpdateState, InstallCall } from "./controller";
 import { formatUpdateDownloadAnnouncement, formatUpdateDownloadDetail } from "./progress-format";
 
 type Say = Phrasebook["say"];
@@ -17,6 +17,11 @@ export interface SettingsUpdateCopy {
   readonly announcement: string;
   readonly numericDetail?: boolean;
   readonly progressBar?: UpdateProgressBar;
+}
+
+export interface InstallWindowCopy {
+  readonly text: string;
+  readonly detail?: string;
 }
 
 export interface SidebarUpdateCopy {
@@ -64,6 +69,13 @@ function failedText(stage: "check" | "download" | "install", say: Say): string {
     case "install":
       return say("settings.application.notInstalled");
   }
+}
+
+export function installWindowCopy(installCall: InstallCall, say: Say): InstallWindowCopy {
+  const text = say("settings.application.restartingUpdate");
+  return installCall === "window"
+    ? { text, detail: say("settings.application.installWindowDetail") }
+    : { text };
 }
 
 function copyOfRow(detail: string, action: string, label: string): SettingsUpdateCopy {

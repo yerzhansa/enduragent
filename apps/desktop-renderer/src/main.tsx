@@ -3,11 +3,13 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { bootRenderer, type Disposer } from "./boot";
 import { bootTheme, useEnduragentStore } from "./state/store";
+import { storeInstallCall } from "./update/controller";
 
 bootTheme();
 
 const disposeOpenSettings = window.enduragentAuth.onOpenSettings(() => {
-  useEnduragentStore.getState().setActiveView("settings");
+  const { settings, setActiveView } = useEnduragentStore.getState();
+  if (storeInstallCall(settings.update.state) === null) setActiveView("settings");
 });
 window.addEventListener("beforeunload", disposeOpenSettings, { once: true });
 window.addEventListener("beforeunload", () =>

@@ -5,6 +5,8 @@ export interface DesktopUpdateDownloadProgress {
   readonly bytesPerSecond: number;
 }
 
+export type InstallCall = "silent" | "window";
+
 export type DesktopUpdateState =
   | { readonly status: "disabled" | "store-managed" | "idle" | "checking" | "current" }
   | {
@@ -32,7 +34,7 @@ export type DesktopUpdateState =
   | {
       readonly status: "installing";
       readonly version?: string;
-      readonly installCall: "silent" | "window";
+      readonly installCall: InstallCall;
     }
   | { readonly status: "restart-required"; readonly stage: "check" | "download" }
   | { readonly status: "failed"; readonly stage: "check" | "download" | "install" };
@@ -89,6 +91,10 @@ const CLICK_ACTIONS: Readonly<Record<DesktopUpdateState["status"], DesktopUpdate
 
 export function updateClickAction(state: DesktopUpdateState): DesktopUpdateAction | null {
   return CLICK_ACTIONS[state.status] ?? null;
+}
+
+export function storeInstallCall(state: DesktopUpdateState): InstallCall | null {
+  return state.status === "installing" && "installCall" in state ? state.installCall : null;
 }
 
 function requestFor(
