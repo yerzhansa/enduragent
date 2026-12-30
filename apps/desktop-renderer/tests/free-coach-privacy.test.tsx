@@ -17,7 +17,7 @@ import {
 afterEach(stopFreeCoach);
 
 const NEVER_LINE =
-  "Usage data never includes what you or the coach write, your Plan, your rides, power, heart rate or other training data. It never includes API keys, sign-in tokens, passwords, your name or your email.";
+  "Usage data never includes ride data, power, heart rate, workout steps, or what you or the coach write. It never includes API keys, sign-in tokens, passwords, your name or your email.";
 
 function account(): HTMLElement | null {
   return document.querySelector<HTMLElement>("[data-free-coach-account]");

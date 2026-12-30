@@ -524,12 +524,12 @@
         "managedNoCheckIn": "Av fordi {{variable}} er satt på denne datamaskinen. Det daglige signalet er også av ({{checkInVariable}}). Endre det utenfor {{product}}.",
         "off": "Av. Bare et daglig signal sendes fortsatt: appversjonen, ditt OS og en tilfeldig ID.",
         "offNoCheckIn": "Av. Det daglige signalet er også av ({{variable}}).",
-        "on": "Anonyme tellinger som viser oss hva vi kan forbedre.",
+        "on": "Anonyme data om hvordan du bruker appen, for eksempel skjermer, knapper, innstillinger og KI-modellen din.",
         "title": "Del bruksdata"
       },
       "where": "Dataene går via serveren vår til PostHog i USA.",
       "never": {
-        "content": "Bruksdata inneholder aldri det du eller treneren skriver, planen din, turene dine, watt, puls eller andre treningsdata.",
+        "content": "Bruksdata inneholder aldri data fra turene dine, watt, puls, treningstrinn eller det du eller treneren skriver.",
         "identity": "De inneholder aldri API-nøkler, påloggingstokener, passord, navnet ditt eller e-postadressen din."
       }
     },
@@ -1885,9 +1885,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "Hvile"
-      },
       "date": {
         "dayMonth": "{{day}} {{month}}",
         "shortWeekdayDate": "{{weekday}} {{date}}",
@@ -1918,201 +1915,16 @@
         "timeout": "Eksporten tok for lang tid. Prøv igjen.",
         "writeFailed": "Eksporten kunne ikke lagres på den plasseringen."
       }
-    },
-    "response": {
-      "seconds": "{{value}} sek"
-    },
-    "ride": {
-      "zone": "Sone"
     }
   },
-  "telegram": {
-    "capture": {
-      "code": "Registrerer for {{username}}. Paringskode: {{code}}",
-      "invalidBot": "Bot-tokenet tilhører ikke en gyldig {{service}}-bot.",
-      "sendCode": "Send denne koden til boten fra din egen konto."
-    },
-    "confirmation": {
-      "cancel": "Avbryt",
-      "canceled": "Avbrutt — ingenting ble endret.",
-      "confirm": "Bekreft",
-      "expired": "Forslaget har utløpt — spør meg igjen, så lager jeg et nytt."
-    },
-    "error": {
-      "delivery": "Svaret er klart, men {{service}} hadde problemer med å levere det. Send «{{keyword}}», så sender jeg det samme svaret på nytt.",
-      "transport": "Beklager, noe gikk galt. Prøv igjen."
-    },
-    "language": {
-      "automatic": "Automatisk",
-      "choose": "Velg språket ditt",
-      "environment": "Språket er satt til {{language}} av {{variable}}. Valgene nedenfor lagres, men aktiveres først når variabelen fjernes.",
-      "environmentWins": "Lagret. {{variable}} har forrang nå."
-    },
-    "menu": {
-      "plan": "Lag en treningsplan",
-      "review": "Se gjennom den siste treningsøkten din",
-      "start": "Start en ny samtale",
-      "status": "Sjekk kondisjon, tretthet og form",
-      "sync": "Hent oppdaterte treningsdata fra {{service}}",
-      "update": "Se etter og installer oppdateringer",
-      "version": "Vis nåværende versjon",
-      "whatsnew": "Se hva som er nytt i den nyeste versjonen",
-      "workout": "Hent dagens treningsøkt",
-      "feedback": "Send et notat til forfatterne av Enduragent"
-    },
-    "pairing": {
-      "askOwner": "Ellers: be eieren av boten om å godkjenne bruker-ID-en din.",
-      "desktopApproval": "Åpne {{product}} → Innstillinger → Telegram for å godkjenne den.",
-      "desktopIdentity": "Bruker-ID-en din i {{service}} er",
-      "identity": "Hei {{name}} — bruker-ID-en din i {{service}} er",
-      "owner": "Hvis du eier boten:",
-      "private": "Denne boten er privat.",
-      "run": "kjør",
-      "shell": "i en terminal på vertsmaskinen der boten kjører, og send deretter meldingen din på nytt.",
-      "unnamed": "du"
-    },
-    "plan": {
-      "failed": "Beklager, noe gikk galt da jeg laget planen din. Prøv igjen.",
-      "working": "Analyserer dataene dine og lager en plan…"
-    },
-    "release": {
-      "desktopReleaseNotes": "Åpne skrivebordsappen for å se versjonsnotatene.",
-      "desktopUpdateDescription": "Se etter oppdateringer i skrivebordsappen",
-      "desktopUpdateNotice": "Oppdateringer installeres fra skrivebordsappen.",
-      "failed": "Beklager, jeg kunne ikke hente versjonsnotatene. Prøv igjen.",
-      "fetchUnavailable": "Kunne ikke hente versjonsnotater fra {{service}}. Se {{url}}",
-      "fullNotes": "Fullstendige versjonsnotater: {{url}}",
-      "heading": "**Nytt i {{version}}**",
-      "install": "Du bruker {{current}}. Send {{command}} for å installere {{latest}}.",
-      "noSummary": "_Det er ikke skrevet noe sammendrag for utøvere for denne versjonen._",
-      "repositoryMissing": "Kunne ikke finne {{service}}-kodelageret for {{binary}}.",
-      "unavailable": "Kunne ikke nå {{service}} for å sjekke den nyeste versjonen. Prøv igjen senere.",
-      "upToDate": "Du er oppdatert.",
-      "working": "Henter versjonsnotater…"
-    },
-    "resend": {
-      "missing": "Jeg har ikke noe nylig svar å sende på nytt."
-    },
-    "review": {
-      "failed": "Beklager, noe gikk galt da jeg gikk gjennom treningsøkten din. Prøv igjen.",
-      "working": "Går gjennom den siste treningsøkten din…",
-      "workingWithArgs": "Går gjennom den siste treningsøkten din ({{args}})…"
-    },
-    "security": {
-      "allowlist_one": "[security] {{service}}-tillatelsesliste: {{policy}}-modus ({{formattedCount}} tillatt avsender, primær: {{primary}}). Kilde: {{source}}.",
-      "allowlist_other": "[security] {{service}}-tillatelsesliste: {{policy}}-modus ({{formattedCount}} tillatte avsendere, primær: {{primary}}). Kilde: {{source}}.",
-      "authorization": "Godkjenning av {{service}}-avsendere",
-      "commitUncertain": "Det er usikkert om godkjenningen av {{service}}-avsendere er lagret.",
-      "commitUncertainAt": "Det er usikkert om godkjenningen av {{service}}-avsendere er lagret i {{path}}.",
-      "emptyAllowlist": "[security] {{diagnostic}}: tillatelseslistemodus uten gyldige {{field}}-oppføringer; bruker standardparing.",
-      "invalidEntry": "[security] {{diagnostic}}: forkastet ugyldig {{field}}-oppføring {{entry}}.",
-      "invalidEntryPrivate": "[security] {{diagnostic}}: forkastet ugyldig {{field}}-oppføring.",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" er ikke en gyldig bruker-ID for {{service}} (må være et positivt heltall med ≥ {{minimumDigits}} sifre, uten innledende null). Bruker standardverdien.",
-      "invalidField": "[security] {{diagnostic}}: ugyldig {{field}}; bruker standardparing.",
-      "invalidJson": "[security] {{path}} er ikke gyldig {{format}} ({{error}}); bruker standardparing.",
-      "invalidSender": "Ugyldig avsender-ID {{id}}: må være et positivt heltall (≥ {{minimumDigits}} sifre, uten innledende null).",
-      "lockFailed": "Kunne ikke låse {{path}} etter nytt forsøk på å overta en foreldet lås.",
-      "lockHeld": "Låsen for godkjenning av {{service}}-avsendere er i bruk.",
-      "lockHeldByProcess": "En annen {{process}}-prosess holder låsen på {{path}}; prøv igjen om litt.",
-      "middlewareError": "[security] mellomvarefeil: {{error}}",
-      "mutationNotWritten": "Endringen av avsender i skrivebordsappen ble avsluttet uten å bli skrevet.",
-      "none": "ingen",
-      "noSenders": "[security] Ingen tillatte avsendere er konfigurert. Send en privat melding til boten for å få bruker-ID-en din, og kjør deretter `{{command}}` for å gi deg selv tilgang.",
-      "open_one": "[security] ADVARSEL: Reglene for private meldinger er ÅPNE — denne boten svarer ALLE {{service}}-brukere som finner den.\n[security] ADVARSEL: Fjern {{variable}} for å gjenopprette tillatelsesliste/paring.\n[security] Lagret tillatelsesliste: {{formattedCount}} avsender (primær: {{primary}}). Kilde: {{source}}.",
-      "open_other": "[security] ADVARSEL: Reglene for private meldinger er ÅPNE — denne boten svarer ALLE {{service}}-brukere som finner den.\n[security] ADVARSEL: Fjern {{variable}} for å gjenopprette tillatelsesliste/paring.\n[security] Lagret tillatelsesliste: {{formattedCount}} avsendere (primær: {{primary}}). Kilde: {{source}}.",
-      "permissions": "[security] Strammet inn rettighetene for {{path}} fra {{previous}} til {{next}}.",
-      "recoveryRequired": "Godkjenningen av {{service}}-avsendere må gjenopprettes.",
-      "recoveryRequiredAt": "Godkjenningen av {{service}}-avsendere må gjenopprettes for {{path}}.",
-      "serving": "[security] Åpne regler for private meldinger: svarer avsender {{senderId}} som ikke er på tillatelseslisten."
-    },
-    "session": {
-      "resetCaveat": "Merk: Jeg kunne ikke nullstille hele den forrige samtalen vår, så noe av den tidligere konteksten kan fortsatt gjelde.",
-      "resetFailed": "Noe gikk galt da jeg nullstilte samtalen din — historikken er uendret. Prøv {{command}} igjen."
-    },
-    "snapshot": {
-      "failed": "Beklager, noe gikk galt da jeg skulle vise øyeblikksbildet.",
-      "help": "{{raw}}    — vis {{file}} før bearbeiding (eller én del)\n{{help}}             — vis denne listen\n\nFremtidige varianter av {{command}} vil vise måleverdier, aktiviteter, velvære,\nintervaller, ruter, historikk, FTP og valideringsutvalg. Foreløpig er bare\n{{rawCommand}} koblet til.",
-      "interrupted": "Øyeblikksbildet ble avbrutt ved del {{chunk}} av {{total}}. Kjør {{command}} igjen — eller {{sectionCommand}} for å vise bare én del.",
-      "notSynced": "Reference er ikke synkronisert ennå — prøv `{{command}}` først.",
-      "operatorOnly": "Rå øyeblikksbilder er bare tilgjengelige for primæroperatøren.",
-      "unknownSection": "Ukjent del: `{{section}}`.\n\nGyldige deler: {{sections}}."
-    },
-    "status": {
-      "working": "Henter data om kondisjonen din…"
-    },
-    "sync": {
-      "complete": "Synkronisert ✅",
-      "cooldown": "Nettopp synkronisert — vent {{seconds}} s før du tvinger frem en ny oppdatering.",
-      "desktopComplete": "Synkroniseringen er fullført — treningsdataene dine er oppdatert.",
-      "desktopReferenceFailed": "Treningsdataene er synkronisert, men trenerdataene kunne ikke oppdateres. Prøv {{command}} igjen.",
-      "desktopUnchanged": "Allerede oppdatert — fant ingen nye treningsdata.",
-      "elapsed": "{{timestamp}} ({{elapsed}})",
-      "failed": "Beklager, noe gikk galt under synkroniseringen. Prøv igjen.",
-      "future": "{{timestamp}} (i fremtiden — sjekk systemklokken)",
-      "hoursAgo": "for {{hours}} t siden",
-      "lastSync": "Sist synkronisert: {{timestamp}}",
-      "minutesAgo": "for {{minutes}} min siden",
-      "refreshed": "Oppdatert: {{sections}}",
-      "restricted_one": "{{number}} av {{total}} aktivitet er skjult av {{source}}, og er derfor ikke med. {{source}} tillater ikke at AI-verktøy fra tredjeparter bruker data fra API-et. For fremtidige turer kan du koble enheten eller tjenesten som registrerer turene dine, direkte til {{service}}, og beholde tilkoblingen til {{source}}. For tidligere turer kan du bruke {{importAction}} i innstillingene i {{service}}; det krever et støtteabonnement på {{service}}.",
-      "restricted_other": "{{number}} av {{total}} aktiviteter er skjult av {{source}}, og er derfor ikke med. {{source}} tillater ikke at AI-verktøy fra tredjeparter bruker data fra API-et. For fremtidige turer kan du koble enheten eller tjenesten som registrerer turene dine, direkte til {{service}}, og beholde tilkoblingen til {{source}}. For tidligere turer kan du bruke {{importAction}} i innstillingene i {{service}}; det krever et støtteabonnement på {{service}}.",
-      "running": "En synkronisering pågår allerede — den blir ferdig innen omtrent {{minutes}} minutter. Da er dataene dine oppdatert.",
-      "secondsAgo": "for {{seconds}} s siden",
-      "unchanged": "Allerede oppdatert — ingenting har endret seg siden forrige synkronisering.",
-      "unreachable": "Jeg får ikke kontakt med {{service}} akkurat nå.",
-      "working": "Synkroniserer treningsdata fra {{service}}…"
-    },
-    "update": {
-      "available": "Oppdatering tilgjengelig: {{current}} → {{latest}}\n{{updateInstruction}}\n\nSkrivebordsappen for {{platform}} er tilgjengelig: {{desktopUrl}}",
-      "checkFailed": "Kunne ikke se etter oppdateringer. Prøv igjen senere.",
-      "checking": "Ser etter oppdateringer…",
-      "failed": "Oppdateringen mislyktes. Kjør `{{command}}` manuelt.",
-      "installing": "Oppdaterer {{current}} → {{latest}}…\nBoten stopper etter installasjonen. Kjør `{{command}}` for å starte den igjen.",
-      "instruction": "Send {{whatsnew}} for å se hva som er nytt, og {{update}} for å installere.",
-      "latest": "Du bruker den nyeste versjonen ({{version}}).",
-      "managedInstruction": "Send {{whatsnew}} for å se hva som er nytt. {{notice}}",
-      "operatorOnly": "Bare eieren av boten kan installere oppdateringer.",
-      "prepareFailed": "Kunne ikke klargjøre oppdateringen trygt akkurat nå. Prøv {{command}} igjen om litt."
-    },
-    "welcome": "Velkommen til {{product}}!\n\nJeg er KI-sykkeltreneren din. Jeg kan lage treningsplaner, foreslå treningsøkter og følge med på kondisjonen din med data fra {{service}}.\n\nKommandoer:\n{{plan}} — Lag en treningsplan\n{{workout}} — Hent dagens treningsøkt\n{{status}} — Sjekk kondisjon, tretthet og form\n{{review}} — Se gjennom den siste treningsøkten din\n{{feedback}} — Send et notat til forfatterne av Enduragent\n{{sync}} — Hent oppdaterte treningsdata fra {{service}}\n{{version}} — Vis nåværende versjon\n{{whatsnew}} — Se hva som er nytt i den nyeste versjonen\n{{update}} — {{updateDescription}}\n\nDu kan også bare prate med meg om treningen din!",
-    "workout": {
-      "working": "Sjekker formen og planen din…"
-    },
-    "feedback": {
-      "failed": "Notatet kunne ikke sendes. Prøv igjen om et øyeblikk.",
-      "sent": "Takk — vi har mottatt notatet ditt.",
-      "tooLong": "Hold notatet på {{limit}} tegn eller færre. Ingenting ble sendt.",
-      "usage": "Send /feedback etterfulgt av notatet ditt. Eksempel: /feedback planskjermen er vanskelig å lese."
-    },
-    "usage": {
-      "on": "[usage] Anonyme bruksdata er på. Ingen meldingstekst eller treningsdata sendes. Slå av: {{telemetryVariable}} eller {{doNotTrackVariable}}",
-      "off": "[usage] Bruksdata er av ({{variable}}). Den daglige versjonssjekken kjører fortsatt.",
-      "offNoCheck": "[usage] Bruksdata er av ({{variable}}). Den daglige versjonssjekken er også av ({{checkVariable}}).",
-      "ci": "[usage] Bruksdata er av på CI."
-    },
-    "welcomeUsage": "Denne boten sender anonyme bruksdata til {{product}}, for eksempel hvor mange meldinger som sendes. Aldri det du skriver, planen din eller turene dine. Den som driver boten, kan slå det av."
-  },
   "coach": {
-    "confirmation": {
-      "executed": "Ferdig — {{summary}}.",
-      "expired": "Forslaget har utløpt — spør meg igjen, så lager jeg et nytt.",
-      "failed": "Det gikk ikke gjennom — {{message}}",
-      "refused": "Ingenting ble endret — {{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}} avviste forespørselen — sjekk tilkoblingen eller API-nøkkelen din for {{service}}.",
-      "intervalsTransient": "Jeg fikk ikke kontakt med {{service}} akkurat nå — prøv igjen om litt.",
       "modelUnavailable": "{{provider}} tilbyr ikke lenger denne modellen. Velg en annen modell under Innstillinger, Trener, og send deretter meldingen din på nytt.",
       "openRouterCredits": "{{openrouter}}-kontoen din har ikke nok kreditter. Legg til kreditter hos {{openrouter}}, og send deretter meldingen din på nytt.",
       "providerCredentials": "Modellleverandøren avviste API-nøkkelen — sjekk tilgangsopplysningene dine hos leverandøren.",
       "providerCredits": "{{provider}}-kontoen din har ikke nok kreditter. Legg til kreditter hos {{provider}}, og send deretter meldingen din på nytt.",
       "providerDown": "Modellleverandøren har problemer — prøv igjen om noen minutter.",
       "rateLimit": "Grensen for forespørsler er nådd — prøv igjen om litt.",
-      "rateLimitDefault": "Grensen for forespørsler er nådd — prøv igjen om omtrent ett minutt.",
-      "rateLimitMinutes_one": "Grensen for forespørsler er nådd — prøv igjen om ca. {{minutes}} minutt.",
-      "rateLimitMinutes_other": "Grensen for forespørsler er nådd — prøv igjen om ca. {{minutes}} minutter.",
-      "rateLimitSeconds_one": "Grensen for forespørsler er nådd — prøv igjen om ca. {{seconds}} sekund.",
-      "rateLimitSeconds_other": "Grensen for forespørsler er nådd — prøv igjen om ca. {{seconds}} sekunder.",
-      "reauth": "Innloggingen din hos {{provider}} er ikke lenger gyldig. Logg inn igjen for å fortsette.",
       "reauthSetup": "Innloggingen din hos {{provider}} er ikke lenger gyldig. Åpne Oppsett og logg inn igjen.",
       "unknown": "Beklager, noe gikk galt. Prøv igjen.",
       "keyRateLimited": "Denne nøkkelen blir begrenset akkurat nå.",
@@ -2139,25 +1951,6 @@
       "failed": "Jeg kunne ikke klargjøre denne treningsgjennomgangen. Ingen endringer ble utført.",
       "prepared": "Treningsgjennomgangen er klar for godkjenning.",
       "savedInformationFailed": "Jeg lagret informasjonen din, men kunne ikke klargjøre treningsgjennomgangen."
-    },
-    "proposal": {
-      "create": "Opprett treningsøkten «{{name}}» den {{date}}",
-      "createFallback": "Opprett en treningsøkt",
-      "createStrength": "Opprett styrkeøkten «{{name}}» den {{date}}",
-      "createStrengthFallback": "Opprett en styrkeøkt",
-      "date": "dato til {{date}}",
-      "delete": "Slett treningsøkten «{{name}}» den {{date}}",
-      "description": "beskrivelse",
-      "duration_one": "varighet til {{seconds}} sekund",
-      "duration_other": "varighet til {{seconds}} sekunder",
-      "name": "navn til «{{name}}»",
-      "savePlan": "Lagre treningsplanen — erstatter den lagrede planen",
-      "savePlanDetail": "Lagre treningsplanen — erstatter den lagrede planen — {{detail}}",
-      "selectedFields": "valgte felt",
-      "structure": "treningsøktens oppbygging",
-      "trainingLoad": "treningsbelastning til {{load}}",
-      "unnamed": "Treningsøkt uten navn",
-      "update": "Oppdater treningsøkten «{{name}}» den {{date}} — {{detail}}"
     },
     "refusal": {
       "spendCapReached": "Dagens kostnader til språkmodellen har nådd den daglige grensen din på {{cap}}, så coachen svarte ikke. For å fortsette i dag kan du heve grensen eller bytte til Varsle under Innstillinger › Kostnader."
@@ -2313,9 +2106,7 @@
       "unknownCommand": "Ukjent kommando: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Bruk: {{binaryName}} [command]\n\nKommandoer:\n  {{setup}}                     Interaktiv veiviser for å opprette konfigurasjonsfilen\n  {{version}}                   Vis nåværende versjon\n  {{addSender}}       Gi en {{telegram}}-bruker-ID tilgang til boten\n  {{removeSender}}    Trekk tilbake tilgangen for en tidligere godkjent {{telegram}}-bruker-ID\n  {{listSenders}}              Vis gjeldende tillatelsesliste og kjente samtalekandidater\n  (none)                    Start treneragenten ({{telegram}}- eller CLI-modus)\n\nValg:\n  {{help}}                    Vis denne hjelpeteksten",
       "usageUserid": "Bruk: {{binaryName}} {{command}} <userId>",
-      "userId": "  Bruker-ID:      {{capturedId}}",
-      "usageNotice": "{{displayName}} sender anonyme bruksdata. Aldri chattekst eller treningsdata. Slå av: {{telemetryVariable}} eller {{doNotTrackVariable}}",
-      "usagePrivacy": "Bruksdata: anonyme, aldri chattekst eller treningsdata. Slå av: {{telemetryVariable}} eller {{doNotTrackVariable}}. Hva vi sender: {{url}}"
+      "userId": "  Bruker-ID:      {{capturedId}}"
     },
     "update": {
       "installing": "Installerer {{package}}…",
@@ -2366,92 +2157,10 @@
       "restartPc": "start PC-en på nytt"
     },
     "tray": {
-      "closeHint": "Lukk vinduet uten å avslutte appen. Høyreklikk på ikonet i menylinjen for flere alternativer.",
-      "coach": "Sykkeltrener",
-      "menuBarStatus": "Status for {{product}} i menylinjen",
       "open": "Åpne {{product}}",
       "quit": "Avslutt {{product}}",
-      "ready": "Klar når du er",
-      "residency": "Kjøring i bakgrunnen",
-      "running": "{{product}} kjører",
-      "runningInMenuBar": "Kjører i menylinjen",
       "settings": "Innstillinger…",
-      "startAtLogin": "Start i bakgrunnen ved pålogging",
-      "tag": {
-        "active": "aktiv"
-      }
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "Bruke alle gjennomgåtte endringer?",
-      "dismissPrompt": "Avbryte de gjenstående endringene?",
-      "retryPrompt": "Prøve gjenstående endringer på nytt?",
-      "retryRemaining": "Prøv gjenstående på nytt",
-      "terminalDismissPrompt": "Skriv {{cancel}} for å avbryte eller en melding til coachen.",
-      "terminalPrompt": "Skriv {{action}} for å bruke disse endringene, {{cancel}} for å avbryte eller en melding for å endre forslaget."
-    },
-    "outcome": {
-      "accountChanged": "Kalenderkontoen er endret; denne godkjenningen kan ikke brukes.",
-      "canceled": "De gjenstående endringene ble avbrutt.",
-      "cannotVerify": "Kalenderen kunne ikke bekreftes.",
-      "coachOnly": "Bare treningsøkter opprettet av coachen kan endres.",
-      "complete": "Alle gjennomgåtte endringer er fullført.",
-      "incomplete": "Det fullstendige forslaget kunne ikke klargjøres. Ingen godkjenning er tilgjengelig. Be coachen om å klargjøre hele settet på nytt.",
-      "invalidAction": "Denne godkjenningen er ikke lenger aktiv.",
-      "noAdditional": "Ingen ytterligere endringer ble utført.",
-      "noChanges": "Ingen endringer ble utført.",
-      "pastProtected": "Tidligere treningsøkter er beskyttet.",
-      "recoveredDeleteAbsent": "Treningsøkten {{label}} mangler i intervals.icu, men svaret på slettingen ble ikke lagret. Dette er ikke en bekreftet sletting fra coachen. Se gjennom gjenstående arbeid før du prøver på nytt.",
-      "recoveredObserved": "Den ønskede treningsøkten finnes, men det opprinnelige svaret ble ikke lagret. Se gjennom gjenstående arbeid før du prøver på nytt.",
-      "recoveredStopped": "Utførelsen stoppet før neste lagrede forsøk. Se gjennom de gjenstående endringene.",
-      "recoveredUncertain": "Et kalendersvar ble ikke lagret. Nye forsøk er deaktivert så lenge resultatet er usikkert. Det lagrede resultatet blir kontrollert ved omstart.",
-      "refresh": "Se gjennom det oppdaterte forslaget før du godkjenner igjen.",
-      "rejected": "Kalenderen avviste {{label}}. Det gjenstående arbeidet ble stoppet; se gjennom det før du prøver på nytt.",
-      "supersededApproval": "Den forrige godkjenningen er ikke lenger aktiv. Se gjennom det gjeldende forslaget.",
-      "uncertain": "Resultatet for {{label}} er usikkert. Ingen flere endringer ble forsøkt. Nye forsøk er deaktivert til resultatet kan bekreftes. Det lagrede resultatet blir kontrollert ved omstart.",
-      "workoutOnly": "Bare planlagte treningsøkter kan endres.",
-      "wrongAction": "Bruk handlingen som tilbys med denne gjennomgangen."
-    },
-    "review": {
-      "action": {
-        "add": "Legg til",
-        "delete": "Slett",
-        "edit": "Rediger"
-      },
-      "add": "{{index}}. Legg til: {{details}}\n{{effort}}",
-      "alreadyCompleted": "Allerede fullført:",
-      "changed": "{{name}} ble endret i intervals.icu: {{changes}}.",
-      "confirmed": "bekreftet",
-      "descriptionUnavailable": "Beskrivelse utilgjengelig",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\nEstimert treningsbelastning: {{load}}\n{{structure}}",
-      "durationUnavailable": "varighet utilgjengelig",
-      "edit": "{{index}}. Endre treningsøkt\nNåværende: {{current}}\nForeslått: {{proposed}}",
-      "estimatedLoad": "Estimert treningsbelastning: {{load}}.",
-      "field": {
-        "date": "dato",
-        "description": "beskrivelse",
-        "duration": "varighet",
-        "name": "navn",
-        "structure": "belastningsstruktur",
-        "trainingLoad": "treningsbelastning",
-        "effort": "innsats"
-      },
-      "fieldChanged": "{{field}} endret",
-      "kept": "Eksisterende treningsøkter beholdes:",
-      "minutes": "{{minutes}} min",
-      "observed": "ønsket tilstand observert; svar ikke mottatt",
-      "position": "{{current}} av {{total}}",
-      "remove": "{{index}}. Fjern denne treningsøkten:\n{{details}}",
-      "summary": "{{adds}} tillegg, {{edits}} endringer, {{deletions}} slettinger · {{duration}} for nye eller endrede treningsøkter",
-      "title": "Se gjennom alle treningsendringer",
-      "totalUnavailable": "Samlet varighet utilgjengelig",
-      "unavailable": "utilgjengelig",
-      "structureDetails": "Treningstrinn:\n{{steps}}",
-      "structureUnavailable": "Treningstrinn er ikke tilgjengelige",
-      "structureChanged": "Detaljene for treningstrinnene er endret",
-      "proposedRevision": "Endringer i dette forslaget:\n{{changes}}\nAlle andre foreslåtte treningsøkter forblir uendret.",
-      "revised": "{{name}}: {{changes}}"
+      "startAtLogin": "Start i bakgrunnen ved pålogging"
     }
   },
   "coachChat": {

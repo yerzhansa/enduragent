@@ -94,7 +94,6 @@ const receiptSchema = z.strictObject({
   eventId: z.number().int().nullable(),
   isTwice: z.literal(true).optional(),
 });
-export type Receipt = z.infer<typeof receiptSchema>;
 export const noticeSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("none") }),
   z.strictObject({

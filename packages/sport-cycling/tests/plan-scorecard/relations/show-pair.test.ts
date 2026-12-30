@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LARGE_JUMPS } from "./jump-list.js";
 import { listedIn } from "./list-file.js";
 import { HOW_TO_NAME_A_PAIR, shownPair } from "./show-pair.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 
 describe("the command that shows both plans of a pair", () => {
   const PAIR = "random 3 | week.weeklyHoursLimit: twice the hours";
@@ -48,22 +49,42 @@ describe("the command that shows both plans of a pair", () => {
     expect(shownPair(`CHANGED ${line("31 48")}`)).toEqual(shownPair(`${name} | ${edit}`));
   });
 
-  it("takes an athlete of the group when nobody in a measured line fails", () => {
+  it("shows the athlete whose result changed for a changed line of the measured list", () => {
     const edit = "week.weeklyHoursLimit: twice the hours";
-    const line = `${edit} | more-hours-give-more-riding | flexible, regular | 0 fail, 9 pass | none`;
-    const [first, , after] = shownPair(line) ?? [];
-    expect(first).toMatch(/^random \d+, /u);
-    expect(after).toContain('"mode":"flexible"');
-    expect(after).toContain('"baseline":"regular"');
-    expect(shownPair(line.replace("flexible, regular", "flexible, never"))).toBeNull();
+    const line = (failing: string) =>
+      `${edit} | more-hours-give-more-riding | flexible, occasional | some counts | ${failing}`;
+    const shownFor = (now: string, listed: string) =>
+      shownPair(`CHANGED ${line(now)}\n  listed as ${line(listed)}`)?.[0].split(",")[0];
+    expect(shownFor("31 48 49", "31 49")).toBe("random 48");
+    expect(shownFor("31", "31 48 49")).toBe("random 48");
+    expect(shownFor("31 48", "31 48")).toBe("random 31");
+    expect(shownFor("none", "49")).toBe("random 49");
   });
 
-  it("finds nothing for another name", () => {
-    expect(shownPair("random 999 | week.weeklyHoursLimit: twice the hours")).toBeNull();
-    expect(shownPair("random 1 | week.weeklyHoursLimit: no such edit")).toBeNull();
-    expect(shownPair("week.weeklyHoursLimit | nobody | 6 hours to 6.5 hours")).toBeNull();
-    expect(shownPair("")).toBeNull();
-  });
+  it(
+    "takes an athlete of the group when nobody in a measured line fails",
+    () => {
+      const edit = "week.weeklyHoursLimit: twice the hours";
+      const line = `${edit} | more-hours-give-more-riding | flexible, regular | 0 fail, 9 pass | none`;
+      const [first, , after] = shownPair(line) ?? [];
+      expect(first).toMatch(/^random \d+, /u);
+      expect(after).toContain('"mode":"flexible"');
+      expect(after).toContain('"baseline":"regular"');
+      expect(shownPair(line.replace("flexible, regular", "flexible, never"))).toBeNull();
+    },
+    HANG_LIMIT_MS,
+  );
+
+  it(
+    "finds nothing for another name",
+    () => {
+      expect(shownPair("random 999 | week.weeklyHoursLimit: twice the hours")).toBeNull();
+      expect(shownPair("random 1 | week.weeklyHoursLimit: no such edit")).toBeNull();
+      expect(shownPair("week.weeklyHoursLimit | nobody | 6 hours to 6.5 hours")).toBeNull();
+      expect(shownPair("")).toBeNull();
+    },
+    HANG_LIMIT_MS,
+  );
 
   it("does not take the lines that count steps, and its help says so", () => {
     const [counted] = listedIn(LARGE_JUMPS).filter((line) => line.endsWith(" | count"));

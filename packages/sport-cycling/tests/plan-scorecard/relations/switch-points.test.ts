@@ -5,6 +5,7 @@ import type { ScorecardPlan } from "../../../src/plan-scorecard/plan.js";
 import { smallStepSmallChange } from "../../../src/plan-scorecard/relations/stability.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { differences } from "../athletes/merge-list.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import {
   hardRide,
   rideChanged,
@@ -33,7 +34,6 @@ import { HOW_TO_READ_A_MEASURED_CHANGE, PAIR_LIST_COMMAND } from "./pair-list.js
 import { todaysPlanner, type Planner } from "./pair-run.js";
 import { SWITCH_POINTS, switchPointFor } from "./switch-points.js";
 
-const TIME_LIMIT_MS = 30_000;
 const GROUP_RIDE_SWEEP = "limits.rules[fixed-ride].minutes";
 
 let steps: readonly SweptPair[] = [];
@@ -42,7 +42,7 @@ let lines: readonly string[] = [];
 beforeAll(() => {
   steps = sweptSteps();
   lines = jumpLines(steps);
-}, TIME_LIMIT_MS);
+}, HANG_LIMIT_MS);
 
 const withHardParts = (plan: ScorecardPlan | null, percent: number): ScorecardPlan | null =>
   plan && {
@@ -95,33 +95,45 @@ describe("one small step in one answer", () => {
     },
   );
 
-  it("makes a jump without a name when the planner reacts too much to one more minute", () => {
-    const found = linesAfterTwoHours(todaysPlanner, ONE_RIDE);
-    expect(found.length).toBeGreaterThanOrEqual(Object.keys(SWEPT_ATHLETES).length);
-    expect(found.filter((line) => !line.endsWith(LARGE_JUMPS.nameless))).toEqual([]);
-  });
+  it(
+    "makes a jump without a name when the planner reacts too much to one more minute",
+    () => {
+      const found = linesAfterTwoHours(todaysPlanner, ONE_RIDE);
+      expect(found.length).toBeGreaterThanOrEqual(Object.keys(SWEPT_ATHLETES).length);
+      expect(found.filter((line) => !line.endsWith(LARGE_JUMPS.nameless))).toEqual([]);
+    },
+    HANG_LIMIT_MS,
+  );
 
-  it("makes other jumps when hard rides are too hard for riders with fixed days who test first", () => {
-    const sweep = "week.longestWorkoutHours";
-    const linesOf = (planner: Planner) =>
-      jumpLines(stepsOf(sweep, INPUT_SWEEPS[sweep], planner)).slice(
-        Object.keys(INPUT_SWEEPS).length,
-      );
-    const tooHard: Planner = (input) => {
-      const plan = todaysPlanner(input);
-      return input.week.mode === "fixed" && input.overrides.ftp?.kind === "test-first"
-        ? withHardParts(plan, 150)
-        : plan;
-    };
-    expect(differences(linesOf(tooHard), linesOf(todaysPlanner))).not.toEqual([]);
-  });
+  it(
+    "makes other jumps when hard rides are too hard for riders with fixed days who test first",
+    () => {
+      const sweep = "week.longestWorkoutHours";
+      const linesOf = (planner: Planner) =>
+        jumpLines(stepsOf(sweep, INPUT_SWEEPS[sweep], planner)).slice(
+          Object.keys(INPUT_SWEEPS).length,
+        );
+      const tooHard: Planner = (input) => {
+        const plan = todaysPlanner(input);
+        return input.week.mode === "fixed" && input.overrides.ftp?.kind === "test-first"
+          ? withHardParts(plan, 150)
+          : plan;
+      };
+      expect(differences(linesOf(tooHard), linesOf(todaysPlanner))).not.toEqual([]);
+    },
+    HANG_LIMIT_MS,
+  );
 
-  it("makes a line without a name when the planner suddenly gives no plan", () => {
-    const found = linesAfterTwoHours(todaysPlanner, null);
-    expect(found).toHaveLength(Object.keys(SWEPT_ATHLETES).length);
-    for (const line of found)
-      expect(line).toMatch(/, whole plan \| no plan after the step \| NO SWITCH POINT$/u);
-  });
+  it(
+    "makes a line without a name when the planner suddenly gives no plan",
+    () => {
+      const found = linesAfterTwoHours(todaysPlanner, null);
+      expect(found).toHaveLength(Object.keys(SWEPT_ATHLETES).length);
+      for (const line of found)
+        expect(line).toMatch(/, whole plan \| no plan after the step \| NO SWITCH POINT$/u);
+    },
+    HANG_LIMIT_MS,
+  );
 });
 
 const ONE_RIDE = writtenPlan("One ride", [{ rides: [easyRide(TUESDAY, 5)] }]);

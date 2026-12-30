@@ -176,7 +176,6 @@ async function relaunchedCoach(
     dataSource: "store",
     llm: { provider: "anthropic", model: "synthetic", apiKey: "" },
     intervals: { apiKey: "", athleteId: "" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

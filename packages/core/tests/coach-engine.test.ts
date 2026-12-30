@@ -18,7 +18,6 @@ describe("createCoachEngine delegates verbatim to CoachAgent", () => {
     const athleteState = { sentinel: "athlete-state" };
     const getAthleteState = vi.fn(async () => athleteState);
     const memorySentinel = { sentinel: "memory" };
-    const confirmationsSentinel = { sentinel: "confirmations" };
     const ctorArgs: unknown[][] = [];
     const instances: unknown[] = [];
     vi.doMock("../src/agent/coach-agent.js", () => ({
@@ -28,7 +27,6 @@ describe("createCoachEngine delegates verbatim to CoachAgent", () => {
         resetSession = resetSession;
         getAthleteState = getAthleteState;
         getMemory = () => memorySentinel;
-        confirmations = confirmationsSentinel;
         constructor(...args: unknown[]) {
           ctorArgs.push(args);
           instances.push(this);
@@ -46,7 +44,6 @@ describe("createCoachEngine delegates verbatim to CoachAgent", () => {
       getAthleteState,
       athleteState,
       memorySentinel,
-      confirmationsSentinel,
       ctorArgs,
       instances,
     };
@@ -117,12 +114,6 @@ describe("createCoachEngine delegates verbatim to CoachAgent", () => {
     const { createCoachEngine, memorySentinel } = await setup();
     const engine = createCoachEngine({} as never, {} as never, { catalog: {} as never });
     expect(engine.getMemory()).toBe(memorySentinel);
-  });
-
-  it("exposes the delegate's confirmation gate", async () => {
-    const { createCoachEngine, confirmationsSentinel } = await setup();
-    const engine = createCoachEngine({} as never, {} as never, { catalog: {} as never });
-    expect(engine.confirmations).toBe(confirmationsSentinel);
   });
 
   it("CoachAgent and LocalCoachEngine implement the canonical contract (compile-time)", () => {

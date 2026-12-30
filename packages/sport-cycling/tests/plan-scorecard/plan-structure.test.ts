@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { AthleteCard } from "../../src/plan-scorecard/athlete.js";
 import { hardSessionTypeOf } from "../../src/plan-scorecard/hard-session-type.js";
@@ -174,6 +175,7 @@ describe("the kind of a week", () => {
     ["a rest inside the new load is found", [100, 60, 60, 60, 40, 60], "llllrl"],
     ["a rest that opens the new load is found", [100, 40, 65, 65, 65, 65], "lrllll"],
     ["the load may drop twice", [200, 90, 90, 90, 90, 60, 60, 60, 60], "lllllllll"],
+    ["the load may drop twice at once", [200, 60, 60, 60, 60, 90], "llllll"],
     ["empty weeks do not end the run", [100, 60, 60, 0, 60, 60], "lllell"],
     ["empty weeks do not count in it", [100, 60, 60, 0, 60, 100], "lrrerl"],
   ])("follows a load that stays lower: %s", (_name, minutes, kinds) => {
@@ -184,6 +186,67 @@ describe("the kind of a week", () => {
     expect(kindsText([100, 100, 60, 50, 40], event("1999-02-07"))).toBe("llttt");
     expect(kindsText([100, 60, 60, 60, 60], event("1999-02-07"))).toBe("lllll");
     expect(kindsText([132, ...repeated(6, 90), 60, 40], event("1999-03-07"))).toBe("llllllltt");
+  });
+
+  it.each([
+    ["a first step of 25 percent", [100, 100, 75, 55], "lltt"],
+    ["a first step of 15 percent", [100, 100, 85, 55], "lltt"],
+    ["a first step of 14 percent", [100, 100, 86, 55], "lllt"],
+    ["a small cut in the event's own week", [100, 60, 100, 80], "lrlt"],
+    ["a week that is heavier than the easier week before it", [100, 60, 80, 50], "lrlt"],
+    ["no more than three small steps", [100, 84, 70, 58, 48], "llttt"],
+    ["three small steps", [100, 100, 85, 73, 60], "llttt"],
+    ["two equal weeks after the first step", [100, 100, 75, 75, 50], "llttt"],
+    ["four weeks after a first step of 30 percent", [100, 60, 50, 40, 30], "ltttt"],
+    ["a small fall before the first step", [100, 95, 92, 90, 60], "llllt"],
+    ["a heavier week long ago", [132, 90, 90, 88, 60], "llllt"],
+  ])("finds a taper that steps down: %s", (_name, minutes, kinds) => {
+    const date = minutes.length === 4 ? "1999-01-31" : "1999-02-07";
+    expect(kindsText(minutes, event(date))).toBe(kinds);
+  });
+
+  it("measures every week of the taper against the last loading week before it", () => {
+    const { weeks } = structureOf(planOfMinutes([100, 100, 85, 73, 60], event("1999-02-07")));
+    const below = weeks.map(({ percentBelowLoading }) => percentBelowLoading ?? 0);
+    expect(below.map(Math.round)).toEqual([0, 0, 15, 27, 40]);
+  });
+
+  it("does not change the weeks up to the event when weeks follow it", () => {
+    const inWeekFour = event("1999-01-31");
+    expect(kindsText([100, 100, 60, 40], inWeekFour)).toBe("lltt");
+    expect(kindsText([100, 100, 60, 40, 40, 40], inWeekFour).slice(0, 4)).toBe("lltt");
+    const minutes = fc.integer({ min: 0, max: 200 });
+    const upTo = fc.array(minutes, { minLength: 4, maxLength: 4 });
+    fc.assert(
+      fc.property(upTo, fc.array(minutes, { maxLength: 5 }), (before, after) => {
+        const alone = kindsText(before, inWeekFour);
+        expect(kindsText([...before, ...after], inWeekFour).slice(0, 4)).toBe(alone);
+      }),
+      { seed: 20_261_228, numRuns: 500 },
+    );
+  });
+
+  it.each([0, -10, 0.5, 99, 100, 200, Number.NaN])(
+    "ends for a light week from %d percent below, whatever the number of light weeks",
+    (value) => {
+      const { structure } = PROVISIONAL_THRESHOLDS;
+      const { plan, athlete } = planOfMinutes([100, ...repeated(6, 60), 0, 60, 30]);
+      for (const most of [-1, 0, 3, 50]) {
+        const thresholds = {
+          ...PROVISIONAL_THRESHOLDS,
+          structure: {
+            ...structure,
+            lightWeekBelowLoading: { ...structure.lightWeekBelowLoading, value },
+            mostLightWeeksInARow: { ...structure.mostLightWeeksInARow, value: most },
+          },
+        };
+        expect(planStructureOf(plan, athlete, thresholds).weeks).toHaveLength(10);
+      }
+    },
+  );
+
+  it("keeps a week that steps down as a loading week when no event follows", () => {
+    expect(kindsText([100, 100, 75, 55])).toBe("llll");
   });
 
   it("is empty without a ride, which ends a block and is no recovery week", () => {
@@ -264,18 +327,40 @@ describe("a new phase", () => {
   const phasesOfWeeks = (weeks: Parameters<typeof writtenPlan>[1]) =>
     structureOf({ plan: writtenPlan("Test", weeks), athlete: SOUND_ATHLETE }).phases;
   const easy = { rides: [easyRide(TUESDAY, 60)] };
+  const repeatedWeeks = (count: number, minutes: number) =>
+    Array.from({ length: count }, () => ({ rides: [easyRide(TUESDAY, minutes)] }));
   const intervals = { rides: [work(90)] };
 
   it.each<[string, Parameters<typeof writtenPlan>[1], readonly (readonly number[])[]]>([
     ["intervals, then a test", [intervals, { rides: [work(90), test] }], [[1, 2]]],
     ["a test, then intervals", [{ rides: [test] }, intervals, intervals], [[1, 2, 3]]],
-    ["easy weeks with a test, then intervals", [easy, { rides: [test] }, intervals], [[1, 2, 3]]],
+    ["easy weeks with a test, then intervals", [easy, { rides: [test] }, intervals], [[1, 2], [3]]],
     [
       "a test in an easier week, then intervals",
-      [{ rides: [easyRide(TUESDAY, 120)] }, { rides: [test] }, intervals],
-      [[1, 2, 3]],
+      [{ rides: [easyRide(TUESDAY, 120)] }, { rides: [test] }, { rides: [work(90, 30)] }],
+      [[1, 2], [3]],
+    ],
+    [
+      "three easy weeks, a test in an easier week, then intervals",
+      [...repeatedWeeks(3, 120), { rides: [test] }, { rides: [work(90, 30)] }],
+      [[1, 2, 3, 4], [5]],
+    ],
+    [
+      "intervals that first appear in an easier week",
+      [{ rides: [easyRide(TUESDAY, 120)] }, { rides: [work(90, 5)] }, { rides: [work(90, 30)] }],
+      [[1, 2], [3]],
+    ],
+    [
+      "a new kind that first appears in an easier week",
+      [{ rides: [work(90, 30)] }, { rides: [work(110, 5)] }, { rides: [work(110, 30)] }],
+      [[1, 2], [3]],
     ],
     ["easy weeks, then intervals", [easy, easy, intervals], [[1, 2], [3]]],
+    [
+      "a test, an easier week, then intervals",
+      [{ rides: [easyRide(TUESDAY, 90), test] }, easy, { rides: [work(90, 30)] }],
+      [[1, 2, 3]],
+    ],
     [
       "a test, intervals, then a new kind",
       [{ rides: [test] }, intervals, { rides: [work(110)] }],
@@ -286,15 +371,31 @@ describe("a new phase", () => {
   });
 
   it("does not end when the first known kind follows hard rides of an unknown kind", () => {
-    const plan = writtenPlan("Group ride", [easy, intervals]);
-    const [first, ...rest] = plan.weeks;
-    const unknown = first.sessions.map((ride) => ({
-      ...ride,
-      steps: null,
-      statedEffort: "hard" as const,
-    }));
-    const changed = { ...plan, weeks: [{ ...first, sessions: unknown }, ...rest] };
-    expect(structureOf({ plan: changed, athlete: SOUND_ATHLETE }).phases).toEqual([[1, 2]]);
+    const phasesWithUnknownWeek = (
+      unknownWeek: number,
+      weeks: Parameters<typeof writtenPlan>[1],
+    ) => {
+      const plan = writtenPlan("Group ride", weeks);
+      const changed = plan.weeks.map((week) =>
+        week.number === unknownWeek
+          ? {
+              ...week,
+              sessions: week.sessions.map((ride) => ({
+                ...ride,
+                steps: null,
+                statedEffort: "hard" as const,
+              })),
+            }
+          : week,
+      );
+      return structureOf({ plan: { ...plan, weeks: changed }, athlete: SOUND_ATHLETE }).phases;
+    };
+    expect(phasesWithUnknownWeek(1, [easy, intervals])).toEqual([[1, 2]]);
+    expect(phasesWithUnknownWeek(2, [easy, easy, intervals])).toEqual([[1, 2, 3]]);
+    const longWeek = { rides: [easyRide(TUESDAY, 120)] };
+    expect(phasesWithUnknownWeek(2, [longWeek, easy, { rides: [work(90, 30)] }])).toEqual([
+      [1, 2, 3],
+    ]);
   });
 });
 

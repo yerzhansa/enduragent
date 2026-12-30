@@ -219,6 +219,8 @@ describe("a ride the plan calls the event", () => {
     expect(weeksIn(onTheDay(another, EVENT_GOAL))).toEqual([2]);
     const moved = rideChanged(SOUND_PLAN, 3, SUNDAY, event());
     expect(weeksIn(onTheDay(moved, EVENT_GOAL))).toEqual([3, 4]);
+    const dayBefore = rideChanged(SOUND_PLAN, 4, THURSDAY, event());
+    expect(weeksIn(onTheDay(dayBefore, EVENT_GOAL))).toEqual([4, 4]);
     const twice = rideAdded(planned, 4, SUNDAY, event());
     expect(textsOf(onTheDay(twice, EVENT_GOAL))).toEqual([
       expect.stringContaining(`is not on ${EVENT_DATE} exactly once; measured 2 sessions`),

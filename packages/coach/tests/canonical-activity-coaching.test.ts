@@ -25,7 +25,6 @@ const config = (root: string): Config => ({
   dataSource: "store",
   llm: { provider: "openai-codex", model: "gpt-5.4", apiKey: "" },
   intervals: { apiKey: "", athleteId: "" },
-  telegram: { botToken: "" },
   session: {
     historyTokenBudgetRatio: 0.3,
     idleMinutes: 0,

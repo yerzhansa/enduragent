@@ -61,6 +61,9 @@ if (log !== undefined && log !== "" && globals[installed] !== true) {
     app.on("session-created", (session) =>
       session.setSpellCheckerDictionaryDownloadURL("http://127.0.0.1:9/"),
     );
+    if (process.platform === "linux") {
+      app.on("browser-window-created", (_event, window) => window.setIgnoreMouseEvents(true));
+    }
   }
   const fetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {

@@ -20,8 +20,6 @@ import {
 } from "../../packages/engine/src/agent/compaction.js";
 import { SUMMARY_PREFIX } from "../../packages/engine/src/agent/history-limit.js";
 import { parseLedger } from "../usage-baseline.js";
-// The built package, not src: sport.ts imports SOUL.md via tsup's text loader,
-// which tsx cannot resolve; the dist bundle carries the text inlined.
 import { cyclingSport } from "@enduragent/sport-cycling";
 
 import {
@@ -71,7 +69,6 @@ function makeConfig(model: string, apiKey: string, dataDir: string): Config {
     dataSource: "platform",
     llm: { provider: "anthropic", model, apiKey },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,
@@ -215,8 +212,6 @@ async function main(): Promise<void> {
       ? `EXISTING SUMMARY:\n${t.previousSummary}\n\n${formatTranscript(t.messages)}`
       : formatTranscript(t.messages);
 
-    // The summarizer samples, so the Tier-J verdict is a majority over
-    // independent draws; MUST-PRESERVE stays strict on every draw.
     const diff: string[] = [];
     const drawPasses: boolean[] = [];
     const drawFactScores: number[] = [];
@@ -226,10 +221,6 @@ async function main(): Promise<void> {
       const drawDiff = mustPreserveDiff({ tokens, sourceText, summary });
       for (const tok of drawDiff) if (!diff.includes(tok)) diff.push(tok);
 
-      // Judge calls are independent and their small rubric prompt is below the
-      // provider's cacheable-prefix minimum, so unlike the draw loop (whose
-      // first compact call must WRITE the cache before later draws read it)
-      // there is no ordering to protect — run the 3 judges concurrently.
       const runs = await Promise.all(
         Array.from({ length: JUDGE_RUNS_PER_TRANSCRIPT }, () =>
           judgeOnce(judgeLlm, { transcript: judgeTranscript, facts: t.facts, summary }),
@@ -252,8 +243,6 @@ async function main(): Promise<void> {
     });
   }
 
-  // Cache exerciser — oversized synthetic pass forces >= 2 sequential compact
-  // calls sharing one byte-identical system block.
   const ledgerBefore = readLedger(tempDir).length;
   const exTokens = ["FTP 262W", "sweet spot", "TTE"];
   const exMessages = exerciserMessages();

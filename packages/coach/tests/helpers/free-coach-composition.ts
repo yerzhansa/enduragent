@@ -51,7 +51,6 @@ const ENV_KEYS = [
   "CONTEXT_WINDOW_TOKENS",
   "INTERVALS_API_KEY",
   "INTERVALS_ATHLETE_ID",
-  "TELEGRAM_BOT_TOKEN",
   "COACH_TZ",
   "ENDURAGENT_CLAUDE_CLI_DISABLED",
 ] as const;
@@ -381,7 +380,6 @@ export async function openFreeCoachApp(options: FreeCoachAppOptions = {}) {
       baseUrl: openRouter.baseUrl,
     },
     intervals: { apiKey: "", athleteId: "synthetic" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

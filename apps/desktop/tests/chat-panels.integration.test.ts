@@ -524,6 +524,15 @@ async function bottomGap(chat: ChatWindow): Promise<number> {
   return chat.log.evaluate((view) => view.scrollHeight - view.scrollTop - view.clientHeight);
 }
 
+async function drawnFrame(chat: ChatWindow): Promise<void> {
+  await chat.page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
+
 async function stackedComposerGeometry(page: Page) {
   return page.evaluate(async () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -726,6 +735,7 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
     const before = await chat.log.evaluate((view) => view.scrollHeight);
     feed.write(firstStreamDelta);
     await chat.coachMessages.getByText("Following update 28", { exact: false }).waitFor();
+    await drawnFrame(chat);
     await expect.poll(() => bottomGap(chat)).toBeLessThanOrEqual(AT_END);
     expect(await chat.log.evaluate((view) => view.scrollHeight)).toBeGreaterThan(before);
 
@@ -741,6 +751,7 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
 
     feed.write(`\n\n${secondStreamDelta}`);
     await chat.coachMessages.getByText("Reading update 12", { exact: false }).waitFor();
+    await drawnFrame(chat);
     const afterReading = {
       scrollTop: await chat.log.evaluate((view) => view.scrollTop),
       anchorTop: (await anchor.boundingBox())?.y ?? Number.NaN,
@@ -762,6 +773,7 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
       .toBe(true);
     await navigation.getByRole("button", { name: "Coach" }).click();
     await chat.coachMessages.getByText("Hidden update 12", { exact: false }).waitFor();
+    await drawnFrame(chat);
     const returned = {
       scrollTop: await chat.log.evaluate((view) => view.scrollTop),
       anchorTop: (await anchor.boundingBox())?.y ?? Number.NaN,
@@ -774,6 +786,7 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
 
     feed.finishReply();
     await expect.poll(() => chat.log.locator("[data-chat-reply]").count()).toBe(0);
+    await drawnFrame(chat);
     expect(
       Math.abs((await chat.log.evaluate((view) => view.scrollTop)) - reading),
     ).toBeLessThanOrEqual(1);

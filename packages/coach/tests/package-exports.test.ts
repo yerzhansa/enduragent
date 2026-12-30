@@ -51,8 +51,6 @@ describe("coach package handoff", () => {
       "local-bundle-producer",
       "store-runtime",
       "local-bot",
-      "soak-record",
-      "store-gate-command",
       "season-review-command",
       "local-runner",
       "serve",

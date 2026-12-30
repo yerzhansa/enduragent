@@ -1,6 +1,6 @@
 import type { AthleteCard } from "../athlete.js";
 import { dateAfter, datesOf, DAYS_IN_A_WEEK, daysFrom, weekdayOf } from "../civil-date.js";
-import { blockedBy } from "../day-limits.js";
+import { blockedBy, isRideDay } from "../day-limits.js";
 import { appPromise, judged, notApplicable, notMeasurable, WHOLE_PLAN } from "../outcome.js";
 import type { EvidenceSource, PlanCheck, Violation } from "../result.js";
 
@@ -31,11 +31,8 @@ function wantedStart(today: string, athlete: AthleteCard): WantedStart | null {
 }
 
 function hasADayToRide(start: string, athlete: AthleteCard): boolean {
-  const { rideDays } = athlete;
   return datesOf({ start, end: dateAfter(start, DAYS_IN_A_WEEK - 1) }).some(
-    (date) =>
-      blockedBy(athlete, date) === null &&
-      (rideDays.kind === "flexible" || rideDays.weekdays.includes(weekdayOf(date))),
+    (date) => blockedBy(athlete, date) === null && isRideDay(athlete, date),
   );
 }
 

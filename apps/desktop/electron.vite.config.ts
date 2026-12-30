@@ -60,7 +60,6 @@ export function createDesktopViteConfig(): UserConfig {
         rollupOptions: {
           input: {
             index: resolve(desktopRoot, "../desktop-renderer/index.html"),
-            tray: resolve(desktopRoot, "../desktop-renderer/tray.html"),
           },
         },
       },

@@ -90,6 +90,7 @@ export async function launch(
     readonly proactiveCards?: boolean;
     readonly calendarConnected?: boolean;
     readonly chatFeed?: NewChatFeed;
+    readonly inspectMain?: boolean;
   } = {},
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
@@ -119,6 +120,7 @@ export async function launch(
       colorScheme,
       reducedMotion: true,
       hidden: true,
+      inspectMain: options.inspectMain ?? false,
       routeChatAttachmentComposer: true,
       ...(options.extraEnv === undefined ? {} : { extraEnv: options.extraEnv }),
       chatFeed: options.chatFeed ?? followed,
