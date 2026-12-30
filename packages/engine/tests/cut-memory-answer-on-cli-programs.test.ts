@@ -188,6 +188,129 @@ describe("a memory answer that is too long for the program", () => {
     });
   });
 
+  describe.each([
+    { ...UNKNOWN_MODEL, count: 300 },
+    { ...KNOWN_MODEL, count: 300 },
+    { ...CLAUDE, count: 900 },
+  ])("puts a new line in its place, through $program,", ({ count, ...program }) => {
+    const storedWithoutRides = (): string[] =>
+      linesStoredIn(memory, HISTORY).filter((line) => !line.includes(RIDE));
+
+    const store = (lines: readonly string[]): void =>
+      memory.writeSection(HISTORY, [...lines, ...rides(count)].join("\n"));
+
+    const save = (lines: readonly string[]): Promise<string[]> =>
+      reply(
+        {
+          saves: [{ section: HISTORY, fact: lines.join("\n"), dropsWhatItSaw: true }],
+          messages: 1,
+        },
+        program,
+      );
+
+    it.each([
+      {
+        under: "another label",
+        stored: ["Left knee:", "- hurts"],
+        sent: ["Right knee:", "- hurts"],
+      },
+      {
+        under: "a heading with a new date",
+        stored: ["### 1998-11-02", "- Left knee hurts on climbs"],
+        sent: ["### 1998-12-28", "- Left knee hurts on climbs"],
+      },
+      {
+        under: "another line of an indented list",
+        stored: ["- Left knee", "  - hurts"],
+        sent: ["- Right knee", "  - hurts"],
+      },
+      {
+        under: "another heading, two levels down",
+        stored: ["### Left knee", "- Pain", "  - on climbs"],
+        sent: ["### Right knee", "- Pain", "  - on climbs"],
+      },
+      {
+        under: "another label, without list marks",
+        stored: ["Left knee:", "hurts"],
+        sent: ["Right knee:", "hurts"],
+      },
+      {
+        under: "another label of a list that is not indented",
+        stored: ["- Left knee:", "- hurts"],
+        sent: ["- Right knee:", "- hurts"],
+      },
+      {
+        under: "another heading, with the same heading between them",
+        stored: ["### Left knee", "### Pain", "- hurts"],
+        sent: ["### Right knee", "### Pain", "- hurts"],
+      },
+    ])("also when the same words are stored under $under", async ({ stored, sent }) => {
+      store(stored);
+
+      const answers = await save(sent);
+
+      expect(answers).toEqual([expect.stringContaining('"saved":true')]);
+      expect(storedWithoutRides()).toEqual([...stored, ...sent]);
+    });
+
+    it("under its own heading, not at the end", async () => {
+      store(["### Left knee", "- hurts", "### Right knee", "- fine"]);
+
+      await save(["### Left knee", "- swollen"]);
+
+      expect(storedWithoutRides()).toEqual([
+        "### Left knee",
+        "- hurts",
+        "- swollen",
+        "### Right knee",
+        "- fine",
+      ]);
+    });
+
+    it("under no heading when the AI sent it without one", async () => {
+      store(["### Right knee", "- fine"]);
+
+      await save([BACK]);
+
+      expect(storedWithoutRides()).toEqual([BACK, "### Right knee", "- fine"]);
+    });
+
+    it("under the heading that the AI wrote before, stored once", async () => {
+      store(["- Rides since 1998"]);
+
+      for (const weight of [79, 78, 77]) await save(["## Body", `- Weight ${weight} kg`]);
+
+      expect(storedWithoutRides()).toEqual([
+        "- Rides since 1998",
+        "### Body",
+        "- Weight 79 kg",
+        "- Weight 78 kg",
+        "- Weight 77 kg",
+      ]);
+    });
+
+    it("and names each line that it did not add", async () => {
+      store(["### Left knee", "- hurts"]);
+
+      const [answer = ""] = await save(["### Left knee", "- hurts", "- swollen"]);
+
+      const { data } = JSON.parse(answer);
+      expect(data).toMatchObject({ saved: true, notAdded: ["### Left knee", "- hurts"] });
+      expect(data.note).not.toContain("Your new lines were added");
+      expect(storedWithoutRides()).toEqual(["### Left knee", "- hurts", "- swollen"]);
+    });
+
+    it("and says how many lines it did not add when the names do not fit", async () => {
+      store([]);
+
+      const [answer = ""] = await save([...rides(count).slice(1), BACK]);
+
+      expect(program.cut(answer)).toBe(answer);
+      expect(JSON.parse(answer).data).toMatchObject({ saved: true, notAddedCount: count - 1 });
+      expect(storedWithoutRides()).toEqual([BACK]);
+    });
+  });
+
   const NOTES_OF_TODAY = {
     reason: "the notes of today are long",
     fill: (count: number) => memory.appendDailyNote(rides(count).join("\n")),
