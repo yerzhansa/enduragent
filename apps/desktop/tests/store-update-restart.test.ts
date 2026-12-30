@@ -125,7 +125,7 @@ describe("the second silent download", () => {
     await subject.advance(6 * HOUR);
     await subject.fake.call("list").answer(LISTED);
     expect(subject.controller.state()).toEqual({ status: "available", notice: "download-failed" });
-    expect(subject.fake.count("download-silent")).toBe(2);
+    expect(subject.fake.names().at(-1)).toBe("list");
   });
 
   it("stays left out after its download failed and the update was downloaded again", async () => {

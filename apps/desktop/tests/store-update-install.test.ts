@@ -103,6 +103,22 @@ describe("the install after the shutdown", () => {
     expect(allowFinalQuit).not.toHaveBeenCalled();
   });
 
+  it("reports a failure once, although Windows answers again", async () => {
+    const subject = openStoreApp();
+    await toReady(subject);
+    await clickRestart(subject);
+    const onInstallError = vi.fn(() => {
+      throw new Error("synthetic reopening failure");
+    });
+    subject.controller.completeInstallAfterDrain(() => undefined, onInstallError);
+    const call = subject.fake.call("install-window");
+    await call.answer("failed");
+    await call.answer("failed");
+    await subject.advance(HOUR);
+    expect(onInstallError).toHaveBeenCalledOnce();
+    expect(subject.disk.kept()).toEqual({ downloaded: true, install: "failed" });
+  });
+
   it("does not run when the shutdown failed, and the app opens again", async () => {
     const app = openWithCoordinator({
       drain: () => Promise.reject(new Error("synthetic drain failure")),

@@ -205,6 +205,8 @@ describe("the memory of a silent download that failed", () => {
     const list = await nextCheck(subject);
     await list.answer({ kind: "empty" });
     await (await nextCheck(subject)).answer(LISTED);
+    await subject.fake.call("silent-allowed").answer(false);
+    await (await nextCheck(subject)).answer(LISTED);
     await subject.fake.call("silent-allowed").answer(true);
     expect(subject.fake.count("download-silent")).toBe(2);
   });
