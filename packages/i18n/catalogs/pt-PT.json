@@ -1885,9 +1885,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "Descanso"
-      },
       "date": {
         "dayMonth": "{{day}} {{month}}",
         "shortWeekdayDate": "{{weekday}} {{date}}",
@@ -1918,12 +1915,6 @@
         "timeout": "A exportação demorou demasiado tempo. Tenta novamente.",
         "writeFailed": "Não foi possível guardar a exportação nessa localização."
       }
-    },
-    "response": {
-      "seconds": "{{value}} s"
-    },
-    "ride": {
-      "zone": "Zona"
     }
   },
   "cli": {
@@ -2076,9 +2067,7 @@
       "unknownCommand": "Comando desconhecido: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Utilização: {{binaryName}} [command]\n\nComandos:\n  {{setup}}                     Assistente interativo para criar o ficheiro de configuração\n  {{version}}                   Mostrar a versão atual\n  {{addSender}}       Autorizar um ID de utilizador do {{telegram}} a interagir com o bot\n  {{removeSender}}    Revogar a autorização de um ID de utilizador do {{telegram}}\n  {{listSenders}}              Mostrar a lista de permissões atual e as sessões candidatas conhecidas\n  (nenhum)                    Iniciar o agente de treino (modo {{telegram}} ou CLI)\n\nOpções:\n  {{help}}                    Mostrar esta mensagem de ajuda",
       "usageUserid": "Utilização: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID de utilizador:      {{capturedId}}",
-      "usageNotice": "{{displayName}} envia dados de utilização anónimos. Nunca o texto do chat nem dados de treino. Desativar: {{telemetryVariable}} ou {{doNotTrackVariable}}",
-      "usagePrivacy": "Dados de utilização: anónimos, nunca o texto do chat nem dados de treino. Desativar: {{telemetryVariable}} ou {{doNotTrackVariable}}. O que enviamos: {{url}}"
+      "userId": "  ID de utilizador:      {{capturedId}}"
     },
     "update": {
       "installing": "A instalar {{package}}...",
@@ -2086,27 +2075,13 @@
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "Feito. {{summary}}.",
-      "expired": "Essa proposta expirou. Pede-me novamente e volto a propô-la.",
-      "failed": "Não consegui concluir. {{message}}",
-      "refused": "Nada foi alterado. {{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}} rejeitou o pedido. Verifica a tua ligação a {{service}} ou a chave de API.",
-      "intervalsTransient": "Não consegui contactar {{service}} agora. Tenta novamente daqui a pouco.",
       "modelUnavailable": "{{provider}} já não disponibiliza este modelo. Escolhe outro modelo em Definições, Treinador, e envia a tua mensagem novamente.",
       "openRouterCredits": "A tua conta de {{openrouter}} não tem créditos suficientes. Adiciona créditos em {{openrouter}} e envia a tua mensagem novamente.",
       "providerCredentials": "O fornecedor do modelo rejeitou a chave de API. Verifica as tuas credenciais do fornecedor.",
       "providerCredits": "A tua conta de {{provider}} não tem créditos suficientes. Adiciona créditos em {{provider}} e envia a tua mensagem novamente.",
       "providerDown": "O fornecedor do modelo está com dificuldades. Tenta novamente daqui a uns minutos.",
       "rateLimit": "Limite de pedidos atingido. Tenta novamente daqui a pouco.",
-      "rateLimitDefault": "Limite de pedidos atingido. Tenta novamente dentro de cerca de um minuto.",
-      "rateLimitMinutes_one": "Limite de pedidos atingido. Tenta novamente dentro de cerca de {{minutes}} minuto.",
-      "rateLimitMinutes_other": "Limite de pedidos atingido. Tenta novamente dentro de cerca de {{minutes}} minutos.",
-      "rateLimitSeconds_one": "Limite de pedidos atingido. Tenta novamente dentro de cerca de {{seconds}} segundo.",
-      "rateLimitSeconds_other": "Limite de pedidos atingido. Tenta novamente dentro de cerca de {{seconds}} segundos.",
-      "reauth": "A tua sessão de {{provider}} já não é válida. Inicia sessão novamente para continuar.",
       "reauthSetup": "A tua sessão de {{provider}} já não é válida. Abre a Configuração e inicia sessão novamente.",
       "unknown": "Desculpa, algo correu mal. Tenta novamente.",
       "keyRateLimited": "Esta chave está a ser limitada neste momento.",
@@ -2134,193 +2109,9 @@
       "prepared": "A tua revisão de treinos está pronta para aprovação.",
       "savedInformationFailed": "Guardei as tuas informações, mas não consegui preparar a revisão de treinos."
     },
-    "proposal": {
-      "create": "Criar o treino \"{{name}}\" em {{date}}",
-      "createFallback": "Criar um treino",
-      "createStrength": "Criar o treino de força \"{{name}}\" em {{date}}",
-      "createStrengthFallback": "Criar um treino de força",
-      "date": "data para {{date}}",
-      "delete": "Eliminar o treino \"{{name}}\" em {{date}}",
-      "description": "descrição",
-      "duration_one": "duração para {{seconds}} segundo",
-      "duration_other": "duração para {{seconds}} segundos",
-      "name": "nome para \"{{name}}\"",
-      "savePlan": "Guardar o plano de treino. Substitui o plano atualmente guardado",
-      "savePlanDetail": "Guardar o plano de treino. Substitui o plano atualmente guardado. {{detail}}",
-      "selectedFields": "campos selecionados",
-      "structure": "estrutura do treino",
-      "trainingLoad": "carga de treino para {{load}}",
-      "unnamed": "Treino sem nome",
-      "update": "Atualizar o treino \"{{name}}\" em {{date}}. {{detail}}"
-    },
     "refusal": {
       "spendCapReached": "A despesa de hoje com o modelo de linguagem atingiu o teu limite diário de {{cap}}, por isso o treinador não respondeu. Para continuares hoje, aumenta o limite ou muda para Avisar em Definições › Gastos."
     }
-  },
-  "telegram": {
-    "capture": {
-      "code": "A capturar para {{username}}. Código de emparelhamento: {{code}}",
-      "invalidBot": "O token do bot não corresponde a um bot válido do {{service}}.",
-      "sendCode": "Envia este código ao bot a partir da tua própria conta."
-    },
-    "confirmation": {
-      "cancel": "Cancelar",
-      "canceled": "Cancelado. Nada foi alterado.",
-      "confirm": "Confirmar",
-      "expired": "Essa proposta expirou. Pede-me novamente e volto a propô-la."
-    },
-    "error": {
-      "delivery": "Preparei a resposta, mas o {{service}} teve dificuldade em entregá-la. Envia \"{{keyword}}\" e volto a enviar a mesma resposta.",
-      "transport": "Desculpa, algo correu mal. Tenta novamente."
-    },
-    "language": {
-      "automatic": "Automático",
-      "choose": "Escolhe o teu idioma",
-      "environment": "O idioma está definido como {{language}} por {{variable}}. As escolhas abaixo ficam guardadas, mas só se tornam ativas quando a variável for removida.",
-      "environmentWins": "Guardado. {{variable}} tem prioridade neste momento."
-    },
-    "menu": {
-      "plan": "Gerar um plano de treino",
-      "review": "Rever o teu último treino",
-      "start": "Iniciar uma nova conversa",
-      "status": "Ver a condição física, a fadiga e a forma atuais",
-      "sync": "Forçar a atualização dos dados de treino de {{service}}",
-      "update": "Procurar e instalar atualizações",
-      "version": "Mostrar a versão atual",
-      "whatsnew": "Ver o que mudou na versão mais recente",
-      "workout": "Ver o treino de hoje",
-      "feedback": "Envia uma nota às autoras e aos autores da Enduragent"
-    },
-    "pairing": {
-      "askOwner": "Caso contrário, pede ao proprietário do bot que autorize o teu ID de utilizador.",
-      "desktopApproval": "Abre {{product}} → Definições → Telegram para aprovar.",
-      "desktopIdentity": "O teu ID de utilizador do {{service}} é",
-      "identity": "Olá, {{name}}. O teu ID de utilizador do {{service}} é",
-      "owner": "Se fores o proprietário do bot:",
-      "private": "Este bot é privado.",
-      "run": "executa",
-      "shell": "num terminal no computador onde o bot está a correr e volta a enviar a tua mensagem.",
-      "unnamed": "atleta"
-    },
-    "plan": {
-      "failed": "Desculpa, algo correu mal ao criar o teu plano. Tenta novamente.",
-      "working": "A analisar os teus dados e a criar um plano..."
-    },
-    "release": {
-      "desktopReleaseNotes": "Abre a aplicação de computador para veres as notas da versão.",
-      "desktopUpdateDescription": "Procurar atualizações na aplicação de computador",
-      "desktopUpdateNotice": "As atualizações são instaladas a partir da aplicação de computador.",
-      "failed": "Desculpa, não consegui obter as notas da versão. Tenta novamente.",
-      "fetchUnavailable": "Não consegui obter as notas da versão de {{service}}. Consulta {{url}}",
-      "fullNotes": "Notas completas: {{url}}",
-      "heading": "**Novidades da versão {{version}}**",
-      "install": "Estás na versão {{current}}. Envia {{command}} para instalar {{latest}}.",
-      "noSummary": "_Esta versão não tem um resumo das novidades para atletas._",
-      "repositoryMissing": "Não consegui encontrar o repositório de {{binary}} em {{service}}.",
-      "unavailable": "Não consegui contactar {{service}} para verificar a versão mais recente. Tenta mais tarde.",
-      "upToDate": "Tens a versão mais recente.",
-      "working": "A obter as notas da versão..."
-    },
-    "resend": {
-      "missing": "Não tenho nenhuma resposta recente para reenviar."
-    },
-    "review": {
-      "failed": "Desculpa, algo correu mal ao rever o teu treino. Tenta novamente.",
-      "working": "A rever o teu último treino...",
-      "workingWithArgs": "A rever o teu último treino ({{args}})..."
-    },
-    "security": {
-      "allowlist_one": "[security] Lista de permissões de {{service}}: modo {{policy}} ({{formattedCount}} remetente autorizado, principal: {{primary}}). Origem: {{source}}.",
-      "allowlist_other": "[security] Lista de permissões de {{service}}: modo {{policy}} ({{formattedCount}} remetentes autorizados, principal: {{primary}}). Origem: {{source}}.",
-      "authorization": "Autorização de remetentes de {{service}}",
-      "commitUncertain": "Não foi possível confirmar a gravação da autorização de remetentes de {{service}}.",
-      "commitUncertainAt": "Não foi possível confirmar a gravação da autorização de remetentes de {{service}} em {{path}}.",
-      "emptyAllowlist": "[security] {{diagnostic}}: modo de lista de permissões sem entradas válidas em {{field}}; a usar default-pairing.",
-      "invalidEntry": "[security] {{diagnostic}}: descartada a entrada inválida {{entry}} de {{field}}.",
-      "invalidEntryPrivate": "[security] {{diagnostic}}: descartada uma entrada inválida de {{field}}.",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" não é um ID de utilizador válido do {{service}} (tem de ser um número inteiro positivo com ≥ {{minimumDigits}} algarismos, sem zero inicial). A usar a predefinição.",
-      "invalidField": "[security] {{diagnostic}}: {{field}} inválido; a usar default-pairing.",
-      "invalidJson": "[security] {{path}} não é {{format}} válido ({{error}}); a usar default-pairing.",
-      "invalidSender": "ID de remetente {{id}} inválido: tem de ser um número inteiro positivo (≥ {{minimumDigits}} algarismos, sem zero inicial).",
-      "lockFailed": "Não foi possível obter o bloqueio de {{path}} após nova tentativa de recuperar um bloqueio obsoleto.",
-      "lockHeld": "O bloqueio da autorização de remetentes de {{service}} está ocupado.",
-      "lockHeldByProcess": "Outro processo {{process}} detém {{path}}; tenta novamente daqui a pouco.",
-      "middlewareError": "[security] Erro de middleware: {{error}}",
-      "mutationNotWritten": "A alteração do remetente na aplicação de computador terminou sem guardar.",
-      "none": "nenhum",
-      "noSenders": "[security] Não há remetentes autorizados configurados. Envia uma mensagem privada ao bot para receberes o teu ID de utilizador e executa `{{command}}` para te autorizares.",
-      "open_one": "[security] AVISO: a política de mensagens privadas é OPEN. Este bot responderá a QUALQUER utilizador do {{service}} que o encontre.\n[security] AVISO: remove {{variable}} para repor a lista de permissões e o emparelhamento.\n[security] Lista de permissões registada: {{formattedCount}} remetente (principal: {{primary}}). Origem: {{source}}.",
-      "open_other": "[security] AVISO: a política de mensagens privadas é OPEN. Este bot responderá a QUALQUER utilizador do {{service}} que o encontre.\n[security] AVISO: remove {{variable}} para repor a lista de permissões e o emparelhamento.\n[security] Lista de permissões registada: {{formattedCount}} remetentes (principal: {{primary}}). Origem: {{source}}.",
-      "permissions": "[security] Permissões de {{path}} restringidas de {{previous}} para {{next}}.",
-      "recoveryRequired": "É necessário recuperar a autorização de remetentes de {{service}}.",
-      "recoveryRequiredAt": "É necessário recuperar a autorização de remetentes de {{service}} em {{path}}.",
-      "serving": "[security] Política de mensagens privadas aberta: a responder ao remetente {{senderId}}, que não consta da lista de permissões."
-    },
-    "session": {
-      "resetCaveat": "Nota: não consegui reiniciar completamente a nossa conversa anterior, por isso algum contexto anterior pode continuar a aplicar-se.",
-      "resetFailed": "Algo correu mal ao reiniciar a tua conversa. O teu histórico mantém-se. Tenta {{command}} novamente."
-    },
-    "snapshot": {
-      "failed": "Desculpa, algo correu mal ao apresentar o retrato dos dados.",
-      "help": "{{raw}}    : mostrar {{file}} antes da seleção dos dados (ou uma secção)\n{{help}}             : mostrar esta lista\n\nAs futuras variantes de {{command}} mostrarão métricas, atividades, bem-estar,\nintervalos, percursos, histórico, FTP e recortes de validação. Por agora, apenas\n{{rawCommand}} está disponível.",
-      "interrupted": "O retrato dos dados foi interrompido na parte {{chunk}} de {{total}}. Executa {{command}} novamente ou {{sectionCommand}} para mostrar apenas uma parte.",
-      "notSynced": "A Referência ainda não sincronizou. Tenta primeiro `{{command}}`.",
-      "operatorOnly": "Os retratos dos dados em bruto estão disponíveis apenas para o operador principal.",
-      "unknownSection": "Secção desconhecida: `{{section}}`.\n\nSecções válidas: {{sections}}."
-    },
-    "status": {
-      "working": "A obter os teus dados de condição física..."
-    },
-    "sync": {
-      "complete": "Sincronização ✅",
-      "cooldown": "Acabei de sincronizar. Espera {{seconds}}s antes de forçares outra atualização.",
-      "desktopComplete": "Sincronização concluída. Os teus dados de treino estão atualizados.",
-      "desktopReferenceFailed": "Os dados de treino foram sincronizados, mas não foi possível atualizar os dados do treinador. Tenta {{command}} novamente.",
-      "desktopUnchanged": "Já está atualizado. Não foram encontrados novos dados de treino.",
-      "elapsed": "{{timestamp}} ({{elapsed}})",
-      "failed": "Desculpa, algo correu mal ao sincronizar. Tenta novamente.",
-      "future": "{{timestamp}} (no futuro; verifica o relógio do sistema)",
-      "hoursAgo": "há {{hours}} h",
-      "lastSync": "Última sincronização: {{timestamp}}",
-      "minutesAgo": "há {{minutes}} min",
-      "refreshed": "Atualizado: {{sections}}",
-      "restricted_one": "{{number}} de {{total}} atividade está oculta pelo {{source}}, por isso não está incluída. O {{source}} não permite que ferramentas de IA de terceiros usem dados da sua API. Para voltas futuras, liga a tua fonte de registo diretamente a {{service}} e mantém {{source}} ligado. Para voltas anteriores, usa {{importAction}} nas definições de {{service}}; requer uma subscrição de apoiante de {{service}}.",
-      "restricted_other": "{{number}} de {{total}} atividades estão ocultas pelo {{source}}, por isso não estão incluídas. O {{source}} não permite que ferramentas de IA de terceiros usem dados da sua API. Para voltas futuras, liga a tua fonte de registo diretamente a {{service}} e mantém {{source}} ligado. Para voltas anteriores, usa {{importAction}} nas definições de {{service}}; requer uma subscrição de apoiante de {{service}}.",
-      "running": "Já está uma sincronização em curso. Termina dentro de cerca de {{minutes}} minutos; nessa altura os teus dados estarão atualizados.",
-      "secondsAgo": "há {{seconds}}s",
-      "unchanged": "Já está atualizado. Nada mudou desde a última sincronização.",
-      "unreachable": "Não consigo contactar {{service}} agora.",
-      "working": "A sincronizar dados de treino de {{service}}..."
-    },
-    "update": {
-      "available": "Atualização disponível: {{current}} → {{latest}}\n{{updateInstruction}}\n\nAplicação de computador para {{platform}} disponível: {{desktopUrl}}",
-      "checkFailed": "Não foi possível procurar atualizações. Tenta mais tarde.",
-      "checking": "A procurar atualizações...",
-      "failed": "A atualização falhou. Executa `{{command}}` manualmente.",
-      "installing": "A atualizar {{current}} → {{latest}}...\nO bot vai parar após a instalação. Executa `{{command}}` para o iniciares novamente.",
-      "instruction": "Envia {{whatsnew}} para veres o que mudou ou {{update}} para instalar.",
-      "latest": "Tens a versão mais recente ({{version}}).",
-      "managedInstruction": "Envia {{whatsnew}} para veres o que mudou. {{notice}}",
-      "operatorOnly": "Apenas o proprietário do bot pode instalar atualizações.",
-      "prepareFailed": "Não consegui preparar a atualização em segurança agora. Tenta {{command}} novamente daqui a pouco."
-    },
-    "welcome": "Boas-vindas ao {{product}}!\n\nSou o teu treinador de ciclismo com IA. Posso criar planos de treino, sugerir treinos e acompanhar a tua condição física com os dados de {{service}}.\n\nComandos:\n{{plan}} : Gerar um plano de treino\n{{workout}} : Ver o treino de hoje\n{{status}} : Ver a condição física, a fadiga e a forma atuais\n{{review}} : Rever o teu último treino\n{{feedback}} : Envia uma nota às autoras e aos autores da Enduragent\n{{sync}} : Forçar a atualização dos dados de treino de {{service}}\n{{version}} : Mostrar a versão atual\n{{whatsnew}} : Ver o que mudou na versão mais recente\n{{update}} : {{updateDescription}}\n\nOu fala comigo sobre o teu treino!",
-    "workout": {
-      "working": "A verificar a tua forma e o teu plano..."
-    },
-    "feedback": {
-      "failed": "Não foi possível enviar essa nota. Tenta daqui a pouco.",
-      "sent": "Obrigado — recebemos a tua nota.",
-      "tooLong": "Mantém a nota em {{limit}} caracteres ou menos. Nada foi enviado.",
-      "usage": "Envia /feedback seguido da tua nota. Exemplo: /feedback o ecrã do plano é difícil de ler."
-    },
-    "usage": {
-      "on": "[usage] Os dados de utilização anónimos estão ativados. Não é enviado texto de mensagens nem dados de treino. Desativar: {{telemetryVariable}} ou {{doNotTrackVariable}}",
-      "off": "[usage] Os dados de utilização estão desativados ({{variable}}). A verificação diária da versão continua ativa.",
-      "offNoCheck": "[usage] Os dados de utilização estão desativados ({{variable}}). A verificação diária da versão também está desativada ({{checkVariable}}).",
-      "ci": "[usage] Os dados de utilização estão desativados na CI."
-    },
-    "welcomeUsage": "Este bot envia dados de utilização anónimos para {{product}}, como o número de mensagens enviadas. Nunca o que escreves, o teu plano ou os teus treinos. Quem gere este bot pode desativá-los."
   },
   "desktop": {
     "credentials": {
@@ -2370,78 +2161,6 @@
       "quit": "Encerrar {{product}}",
       "settings": "Definições…",
       "startAtLogin": "Iniciar em segundo plano ao iniciar sessão"
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "Aplicar todas as alterações revistas?",
-      "dismissPrompt": "Cancelar as alterações restantes?",
-      "retryPrompt": "Tentar novamente as alterações restantes?",
-      "retryRemaining": "Tentar os restantes novamente",
-      "terminalDismissPrompt": "Escreve {{cancel}} para cancelar ou uma mensagem para o treinador.",
-      "terminalPrompt": "Escreva {{action}} para aplicar estas alterações, {{cancel}} para cancelar ou uma mensagem para modificar a proposta."
-    },
-    "outcome": {
-      "accountChanged": "A conta do calendário mudou; esta aprovação não pode ser usada.",
-      "canceled": "As alterações restantes foram canceladas.",
-      "cannotVerify": "Não foi possível verificar o calendário.",
-      "coachOnly": "Só podem ser alterados os treinos criados pelo treinador.",
-      "complete": "Todas as alterações revistas estão concluídas.",
-      "incomplete": "Não foi possível preparar a proposta completa. Não há aprovação disponível. Peça ao treinador para preparar novamente o conjunto completo.",
-      "invalidAction": "Esta aprovação já não está ativa.",
-      "noAdditional": "Não foram aplicadas alterações adicionais.",
-      "noChanges": "Não foram aplicadas alterações.",
-      "pastProtected": "Os treinos passados estão protegidos.",
-      "recoveredDeleteAbsent": "O treino {{label}} está ausente do intervals.icu, mas a resposta à eliminação não foi registada. Não é uma eliminação confirmada pelo treinador. Reveja o trabalho restante antes de tentar novamente.",
-      "recoveredObserved": "O treino pretendido está presente, mas a resposta original não foi registada. Reveja o trabalho restante antes de tentar novamente.",
-      "recoveredStopped": "A execução parou antes da próxima tentativa guardada. Reveja as alterações restantes.",
-      "recoveredUncertain": "Uma resposta do calendário não foi registada. Uma nova tentativa está desativada enquanto o resultado for incerto. O resultado guardado será verificado ao reiniciar.",
-      "refresh": "Reveja a proposta atualizada antes de aprovar novamente.",
-      "rejected": "O calendário rejeitou {{label}}. O trabalho restante foi interrompido; reveja-o antes de tentar novamente.",
-      "supersededApproval": "A aprovação anterior já não está ativa. Reveja a proposta atual.",
-      "uncertain": "O resultado de {{label}} é incerto. Não foram tentadas mais alterações. Uma nova tentativa está desativada até ser possível verificar o resultado. O resultado guardado será verificado ao reiniciar.",
-      "workoutOnly": "Só podem ser alterados os treinos programados.",
-      "wrongAction": "Use a ação apresentada com esta revisão."
-    },
-    "review": {
-      "action": {
-        "add": "Adicionar",
-        "delete": "Remover",
-        "edit": "Editar"
-      },
-      "add": "{{index}}. Adicionar: {{details}}\n{{effort}}",
-      "alreadyCompleted": "Já concluído:",
-      "changed": "{{name}} mudou no intervals.icu: {{changes}}.",
-      "confirmed": "confirmado",
-      "descriptionUnavailable": "Descrição indisponível",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\nCarga de treino estimada: {{load}}\n{{structure}}",
-      "durationUnavailable": "duração indisponível",
-      "edit": "{{index}}. Editar treino\nAtual: {{current}}\nProposto: {{proposed}}",
-      "estimatedLoad": "Carga de treino estimada: {{load}}.",
-      "field": {
-        "date": "data",
-        "description": "descrição",
-        "duration": "duração",
-        "name": "nome",
-        "structure": "estrutura do esforço",
-        "trainingLoad": "carga de treino",
-        "effort": "esforço"
-      },
-      "fieldChanged": "{{field}} alterado",
-      "kept": "Treinos existentes mantidos:",
-      "minutes": "{{minutes}} min",
-      "observed": "estado pretendido observado; resposta não recebida",
-      "position": "{{current}} de {{total}}",
-      "remove": "{{index}}. Remover este treino:\n{{details}}",
-      "summary": "{{adds}} adições, {{edits}} edições, {{deletions}} eliminações · {{duration}} para treinos adicionados ou editados",
-      "title": "Reveja todas as alterações aos treinos",
-      "totalUnavailable": "Duração total indisponível",
-      "unavailable": "indisponível",
-      "structureDetails": "Etapas do treino:\n{{steps}}",
-      "structureUnavailable": "Etapas do treino indisponíveis",
-      "structureChanged": "Os detalhes das etapas do treino foram alterados",
-      "proposedRevision": "Alterações a esta proposta:\n{{changes}}\nTodos os outros treinos propostos permanecem inalterados.",
-      "revised": "{{name}}: {{changes}}"
     }
   },
   "coachChat": {

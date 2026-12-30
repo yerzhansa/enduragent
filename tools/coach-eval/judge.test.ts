@@ -47,8 +47,6 @@ function observation(reply: string): TurnObservation {
     attempts: [],
     results: [],
     proposals: [],
-    pendingProposal: false,
-    approvalCodes: [],
     writes: [],
   };
 }

@@ -5,11 +5,11 @@ import { discoverModelSuites, selectAffectedSuites } from "./run-local-tla.js";
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 
 describe("tools/run-local-tla", () => {
-  it("discovers all 14 TLA+ model suites covering 35 models in verification/models", () => {
+  it("discovers all 13 TLA+ model suites covering 32 models in verification/models", () => {
     const suites = discoverModelSuites(REPO_ROOT);
-    expect(suites.length).toBeGreaterThanOrEqual(14);
+    expect(suites.length).toBeGreaterThanOrEqual(13);
     const totalModels = suites.reduce((sum, suite) => sum + suite.tlaCount, 0);
-    expect(totalModels).toBeGreaterThanOrEqual(35);
+    expect(totalModels).toBeGreaterThanOrEqual(32);
     expect(
       suites.every((suite) => suite.coveredFiles.length > 0 || suite.coveredPrefixes.length > 1),
     ).toBe(true);

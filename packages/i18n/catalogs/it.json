@@ -1885,9 +1885,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "Riposo"
-      },
       "date": {
         "dayMonth": "{{day}} {{month}}",
         "shortWeekdayDate": "{{weekday}} {{date}}",
@@ -1918,12 +1915,6 @@
         "timeout": "L’esportazione ha impiegato troppo tempo. Riprova.",
         "writeFailed": "Impossibile salvare l’esportazione in quella posizione."
       }
-    },
-    "response": {
-      "seconds": "{{value}} s"
-    },
-    "ride": {
-      "zone": "Zona"
     }
   },
   "cli": {
@@ -2076,9 +2067,7 @@
       "unknownCommand": "Comando sconosciuto: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Uso: {{binaryName}} [command]\n\nComandi:\n  {{setup}}                     Configurazione guidata interattiva per creare il file di configurazione\n  {{version}}                   Mostra la versione attuale\n  {{addSender}}       Autorizza un ID utente {{telegram}} a interagire con il bot\n  {{removeSender}}    Revoca un ID utente {{telegram}} precedentemente autorizzato\n  {{listSenders}}              Mostra l’elenco autorizzati e le sessioni candidate note\n  (nessuno)                 Avvia l’agente di coaching (modalità {{telegram}} o CLI)\n\nOpzioni:\n  {{help}}                    Mostra questo messaggio di aiuto",
       "usageUserid": "Uso: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID utente:   {{capturedId}}",
-      "usageNotice": "{{displayName}} invia dati di utilizzo anonimi. Mai il testo della chat né i dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}",
-      "usagePrivacy": "Dati di utilizzo: anonimi, mai il testo della chat né i dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}. Cosa inviamo: {{url}}"
+      "userId": "  ID utente:   {{capturedId}}"
     },
     "update": {
       "installing": "Installazione di {{package}}...",
@@ -2086,27 +2075,13 @@
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "Fatto: {{summary}}.",
-      "expired": "La proposta è scaduta. Chiedimelo di nuovo e la riproporrò.",
-      "failed": "Non è riuscito: {{message}}",
-      "refused": "Non è cambiato nulla: {{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}} ha rifiutato la richiesta. Controlla la connessione a {{service}} o la chiave API.",
-      "intervalsTransient": "Non riesco a raggiungere {{service}} in questo momento. Riprova tra poco.",
       "modelUnavailable": "{{provider}} non offre più questo modello. Scegli un altro modello in Impostazioni, Coach, poi invia di nuovo il tuo messaggio.",
       "openRouterCredits": "Il tuo account {{openrouter}} non ha crediti sufficienti. Aggiungi crediti su {{openrouter}}, poi invia di nuovo il tuo messaggio.",
       "providerCredentials": "Il fornitore del modello ha rifiutato la chiave API. Controlla le credenziali del fornitore.",
       "providerCredits": "Il tuo account {{provider}} non ha crediti sufficienti. Aggiungi crediti con {{provider}}, poi invia di nuovo il tuo messaggio.",
       "providerDown": "Il fornitore del modello sta avendo problemi. Riprova tra qualche minuto.",
       "rateLimit": "Limite di richieste raggiunto. Riprova tra poco.",
-      "rateLimitDefault": "Limite di richieste raggiunto. Riprova tra circa un minuto.",
-      "rateLimitMinutes_one": "Limite di richieste raggiunto. Riprova tra circa {{minutes}} minuto.",
-      "rateLimitMinutes_other": "Limite di richieste raggiunto. Riprova tra circa {{minutes}} minuti.",
-      "rateLimitSeconds_one": "Limite di richieste raggiunto. Riprova tra circa {{seconds}} secondo.",
-      "rateLimitSeconds_other": "Limite di richieste raggiunto. Riprova tra circa {{seconds}} secondi.",
-      "reauth": "Il tuo accesso a {{provider}} non è più valido. Accedi di nuovo per continuare.",
       "reauthSetup": "Il tuo accesso a {{provider}} non è più valido. Apri la configurazione e accedi di nuovo.",
       "unknown": "Mi dispiace, qualcosa è andato storto. Riprova.",
       "keyRateLimited": "Questa chiave è limitata in questo momento.",
@@ -2134,193 +2109,9 @@
       "prepared": "La revisione dei tuoi allenamenti è pronta per l'approvazione.",
       "savedInformationFailed": "Ho salvato le tue informazioni, ma non sono riuscito a preparare la revisione degli allenamenti."
     },
-    "proposal": {
-      "create": "Crea l’allenamento \"{{name}}\" il {{date}}",
-      "createFallback": "Crea un allenamento",
-      "createStrength": "Crea l’allenamento di forza \"{{name}}\" il {{date}}",
-      "createStrengthFallback": "Crea un allenamento di forza",
-      "date": "data al {{date}}",
-      "delete": "Elimina l’allenamento \"{{name}}\" del {{date}}",
-      "description": "descrizione",
-      "duration_one": "durata a {{seconds}} secondo",
-      "duration_other": "durata a {{seconds}} secondi",
-      "name": "nome in \"{{name}}\"",
-      "savePlan": "Salva il piano di allenamento. Sostituisce il piano attualmente salvato",
-      "savePlanDetail": "Salva il piano di allenamento. Sostituisce il piano attualmente salvato. {{detail}}",
-      "selectedFields": "campi selezionati",
-      "structure": "struttura dell’allenamento",
-      "trainingLoad": "carico di allenamento a {{load}}",
-      "unnamed": "Allenamento senza nome",
-      "update": "Aggiorna l’allenamento \"{{name}}\" del {{date}}: {{detail}}"
-    },
     "refusal": {
       "spendCapReached": "La spesa di oggi per il modello linguistico ha raggiunto il tuo limite giornaliero di {{cap}}, quindi il coach non ha risposto. Per continuare oggi, alza il limite o passa ad Avvisa in Impostazioni › Spesa."
     }
-  },
-  "telegram": {
-    "capture": {
-      "code": "Acquisizione per {{username}}. Codice di abbinamento: {{code}}",
-      "invalidBot": "Il token non corrisponde a un bot {{service}} valido.",
-      "sendCode": "Invia questo codice al bot dal tuo account."
-    },
-    "confirmation": {
-      "cancel": "Annulla",
-      "canceled": "Annullato. Non è cambiato nulla.",
-      "confirm": "Conferma",
-      "expired": "La proposta è scaduta. Chiedimelo di nuovo e la riproporrò."
-    },
-    "error": {
-      "delivery": "Ho generato la risposta, ma {{service}} ha avuto problemi a consegnarla. Invia \"{{keyword}}\" e ti rimanderò la stessa risposta.",
-      "transport": "Mi dispiace, qualcosa è andato storto. Riprova."
-    },
-    "language": {
-      "automatic": "Automatico",
-      "choose": "Scegli la tua lingua",
-      "environment": "{{variable}} imposta la lingua su {{language}}. Le scelte qui sotto vengono salvate, ma restano inattive finché la variabile non viene rimossa.",
-      "environmentWins": "Salvato. Al momento {{variable}} ha la precedenza."
-    },
-    "menu": {
-      "plan": "Genera un piano di allenamento",
-      "review": "Rivedi la tua ultima sessione",
-      "start": "Inizia una nuova sessione",
-      "status": "Controlla fitness, fatica e forma attuali",
-      "sync": "Forza l’aggiornamento dei dati di allenamento da {{service}}",
-      "update": "Cerca e installa aggiornamenti",
-      "version": "Mostra la versione attuale",
-      "whatsnew": "Scopri le novità dell’ultima versione",
-      "workout": "Mostra l’allenamento di oggi",
-      "feedback": "Invia una nota alle autrici e agli autori di Enduragent"
-    },
-    "pairing": {
-      "askOwner": "Altrimenti, chiedi al proprietario del bot di autorizzare il tuo ID utente.",
-      "desktopApproval": "Apri {{product}} → Impostazioni → Telegram per approvarlo.",
-      "desktopIdentity": "Il tuo ID utente {{service}} è",
-      "identity": "Ciao {{name}}, il tuo ID utente {{service}} è",
-      "owner": "Se sei il proprietario del bot:",
-      "private": "Questo bot è privato.",
-      "run": "esegui",
-      "shell": "da una shell sul computer che esegue il bot, poi invia di nuovo il messaggio.",
-      "unnamed": "atleta"
-    },
-    "plan": {
-      "failed": "Mi dispiace, qualcosa è andato storto nella creazione del tuo piano. Riprova.",
-      "working": "Sto analizzando i tuoi dati e creando un piano..."
-    },
-    "release": {
-      "desktopReleaseNotes": "Apri l’app desktop per leggere le note di rilascio.",
-      "desktopUpdateDescription": "Cerca aggiornamenti nell’app desktop",
-      "desktopUpdateNotice": "Gli aggiornamenti si installano dall’app desktop.",
-      "failed": "Mi dispiace, non ho potuto recuperare le note di rilascio. Riprova.",
-      "fetchUnavailable": "Impossibile recuperare le note di rilascio da {{service}}. Vedi {{url}}",
-      "fullNotes": "Note complete: {{url}}",
-      "heading": "**Novità della versione {{version}}**",
-      "install": "Stai usando {{current}}. Invia {{command}} per installare {{latest}}.",
-      "noSummary": "_Nessun riepilogo per gli atleti disponibile per questa versione._",
-      "repositoryMissing": "Impossibile trovare il repository {{service}} per {{binary}}.",
-      "unavailable": "Impossibile raggiungere {{service}} per controllare l’ultima versione. Riprova più tardi.",
-      "upToDate": "Hai la versione più recente.",
-      "working": "Recupero delle note di rilascio..."
-    },
-    "resend": {
-      "missing": "Non ho una risposta recente da inviare di nuovo."
-    },
-    "review": {
-      "failed": "Mi dispiace, qualcosa è andato storto nell’analisi della tua sessione. Riprova.",
-      "working": "Sto analizzando la tua ultima sessione...",
-      "workingWithArgs": "Sto analizzando la tua ultima sessione ({{args}})..."
-    },
-    "security": {
-      "allowlist_one": "[security] Elenco autorizzati {{service}}: modalità {{policy}} ({{formattedCount}} mittente autorizzato, principale: {{primary}}). Fonte: {{source}}.",
-      "allowlist_other": "[security] Elenco autorizzati {{service}}: modalità {{policy}} ({{formattedCount}} mittenti autorizzati, principale: {{primary}}). Fonte: {{source}}.",
-      "authorization": "Autorizzazione dei mittenti {{service}}",
-      "commitUncertain": "Salvataggio dell’autorizzazione dei mittenti {{service}} incerto.",
-      "commitUncertainAt": "Salvataggio dell’autorizzazione dei mittenti {{service}} incerto per {{path}}.",
-      "emptyAllowlist": "[security] {{diagnostic}}: modalità elenco autorizzati senza voci {{field}} valide; ripristino di default-pairing.",
-      "invalidEntry": "[security] {{diagnostic}}: voce {{field}} non valida {{entry}} scartata.",
-      "invalidEntryPrivate": "[security] {{diagnostic}}: voce {{field}} non valida scartata.",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" non è un ID utente {{service}} valido (deve essere un intero positivo di almeno {{minimumDigits}} cifre, senza zero iniziale). Uso del valore predefinito.",
-      "invalidField": "[security] {{diagnostic}}: {{field}} non valido; ripristino di default-pairing.",
-      "invalidJson": "[security] {{path}} non è in formato {{format}} valido ({{error}}); ripristino di default-pairing.",
-      "invalidSender": "ID mittente {{id}} non valido: deve essere un intero positivo (almeno {{minimumDigits}} cifre, senza zero iniziale).",
-      "lockFailed": "Impossibile acquisire {{path}} dopo il tentativo di recupero del blocco scaduto.",
-      "lockHeld": "Il blocco dell’autorizzazione dei mittenti {{service}} è occupato.",
-      "lockHeldByProcess": "Un altro processo {{process}} detiene {{path}}; riprova tra poco.",
-      "middlewareError": "[security] Errore del middleware: {{error}}",
-      "mutationNotWritten": "La modifica dei mittenti nell’app desktop è terminata senza salvare.",
-      "none": "nessuno",
-      "noSenders": "[security] Nessun mittente autorizzato configurato. Scrivi al bot in privato per ricevere il tuo ID utente, poi esegui `{{command}}` per autorizzarti.",
-      "open_one": "[security] ATTENZIONE: il criterio per i messaggi privati è OPEN. Questo bot risponderà a QUALSIASI utente {{service}} che lo trovi.\n[security] ATTENZIONE: rimuovi {{variable}} per ripristinare l’elenco autorizzati/l’abbinamento.\n[security] Elenco autorizzati salvato: {{formattedCount}} mittente (principale: {{primary}}). Fonte: {{source}}.",
-      "open_other": "[security] ATTENZIONE: il criterio per i messaggi privati è OPEN. Questo bot risponderà a QUALSIASI utente {{service}} che lo trovi.\n[security] ATTENZIONE: rimuovi {{variable}} per ripristinare l’elenco autorizzati/l’abbinamento.\n[security] Elenco autorizzati salvato: {{formattedCount}} mittenti (principale: {{primary}}). Fonte: {{source}}.",
-      "permissions": "[security] Permessi di {{path}} limitati da {{previous}} a {{next}}.",
-      "recoveryRequired": "È necessario ripristinare l’autorizzazione dei mittenti {{service}}.",
-      "recoveryRequiredAt": "È necessario ripristinare l’autorizzazione dei mittenti {{service}} per {{path}}.",
-      "serving": "[security] Criterio aperto per i messaggi privati: risposta al mittente {{senderId}}, non presente nell’elenco autorizzati."
-    },
-    "session": {
-      "resetCaveat": "Nota: non ho potuto azzerare del tutto la sessione precedente, quindi parte del contesto passato potrebbe ancora essere usata.",
-      "resetFailed": "Qualcosa è andato storto nel reimpostare la sessione. La cronologia è intatta. Riprova con {{command}}."
-    },
-    "snapshot": {
-      "failed": "Mi dispiace, qualcosa è andato storto nel visualizzare l’istantanea.",
-      "help": "{{raw}}    — mostra {{file}} prima della selezione dei dati (o una sua sezione)\n{{help}}             — mostra questo elenco\n\nLe future varianti di {{command}} mostreranno metriche, attività, benessere,\nintervalli, percorsi, cronologia, FTP e filtri di validazione. Per ora è\nimplementato solo {{rawCommand}}.",
-      "interrupted": "Istantanea interrotta al blocco {{chunk}} di {{total}}. Esegui di nuovo {{command}} oppure {{sectionCommand}} per mostrare solo una parte.",
-      "notSynced": "Reference non è ancora sincronizzato. Prova prima `{{command}}`.",
-      "operatorOnly": "Le istantanee dei dati grezzi sono disponibili solo all’operatore principale.",
-      "unknownSection": "Sezione sconosciuta: `{{section}}`.\n\nSezioni valide: {{sections}}."
-    },
-    "status": {
-      "working": "Sto recuperando i tuoi dati di fitness..."
-    },
-    "sync": {
-      "complete": "Sincronizzazione ✅",
-      "cooldown": "Sincronizzazione appena completata. Attendi {{seconds}} s prima di forzare un altro aggiornamento.",
-      "desktopComplete": "Sincronizzazione completata. I tuoi dati di allenamento sono aggiornati.",
-      "desktopReferenceFailed": "Dati di allenamento sincronizzati, ma non è stato possibile aggiornare i dati per il coaching. Riprova con {{command}}.",
-      "desktopUnchanged": "Tutto già aggiornato. Nessun nuovo dato di allenamento trovato.",
-      "elapsed": "{{timestamp}} ({{elapsed}})",
-      "failed": "Mi dispiace, qualcosa è andato storto nella sincronizzazione. Riprova.",
-      "future": "{{timestamp}} (nel futuro, controlla l’orologio di sistema)",
-      "hoursAgo": "{{hours}} h fa",
-      "lastSync": "Ultima sincronizzazione: {{timestamp}}",
-      "minutesAgo": "{{minutes}} min fa",
-      "refreshed": "Aggiornato: {{sections}}",
-      "restricted_one": "{{number}} attività su {{total}} è nascosta da {{source}}, quindi non è inclusa. {{source}} non consente agli strumenti di IA di terze parti di usare i dati della sua API. Per le prossime uscite, collega la fonte di registrazione direttamente a {{service}} e mantieni {{source}} collegato. Per le uscite passate, usa {{importAction}} nelle impostazioni di {{service}}; richiede un abbonamento sostenitore di {{service}}.",
-      "restricted_other": "{{number}} attività su {{total}} sono nascoste da {{source}}, quindi non sono incluse. {{source}} non consente agli strumenti di IA di terze parti di usare i dati della sua API. Per le prossime uscite, collega la fonte di registrazione direttamente a {{service}} e mantieni {{source}} collegato. Per le uscite passate, usa {{importAction}} nelle impostazioni di {{service}}; richiede un abbonamento sostenitore di {{service}}.",
-      "running": "Una sincronizzazione è già in corso. Finirà entro circa {{minutes}} minuti e i tuoi dati saranno aggiornati.",
-      "secondsAgo": "{{seconds}} s fa",
-      "unchanged": "Tutto già aggiornato. Nessuna modifica dall’ultima sincronizzazione.",
-      "unreachable": "Non riesco a raggiungere {{service}} in questo momento.",
-      "working": "Sincronizzazione dei dati di allenamento da {{service}}..."
-    },
-    "update": {
-      "available": "Aggiornamento disponibile: {{current}} → {{latest}}\n{{updateInstruction}}\n\nApp desktop per {{platform}} disponibile: {{desktopUrl}}",
-      "checkFailed": "Impossibile cercare aggiornamenti. Riprova più tardi.",
-      "checking": "Ricerca di aggiornamenti...",
-      "failed": "Aggiornamento non riuscito. Esegui `{{command}}` manualmente.",
-      "installing": "Aggiornamento {{current}} → {{latest}}...\nIl bot si fermerà dopo l’installazione. Esegui `{{command}}` per riavviarlo.",
-      "instruction": "Invia {{whatsnew}} per vedere le novità, {{update}} per installare.",
-      "latest": "Stai usando l’ultima versione ({{version}}).",
-      "managedInstruction": "Invia {{whatsnew}} per vedere le novità. {{notice}}",
-      "operatorOnly": "Solo il proprietario del bot può installare gli aggiornamenti.",
-      "prepareFailed": "Non è stato possibile preparare l’aggiornamento in sicurezza. Riprova con {{command}} tra poco."
-    },
-    "welcome": "Ti do il benvenuto su {{product}}!\n\nSono il tuo coach di ciclismo con IA. Posso creare piani di allenamento, suggerire allenamenti e seguire il tuo fitness con i dati di {{service}}.\n\nComandi:\n{{plan}} — Genera un piano di allenamento\n{{workout}} — Mostra l’allenamento di oggi\n{{status}} — Controlla fitness, fatica e forma attuali\n{{review}} — Rivedi la tua ultima sessione\n{{feedback}} — Invia una nota alle autrici e agli autori di Enduragent\n{{sync}} — Forza l’aggiornamento dei dati di allenamento da {{service}}\n{{version}} — Mostra la versione attuale\n{{whatsnew}} — Scopri le novità dell’ultima versione\n{{update}} — {{updateDescription}}\n\nOppure parlami del tuo allenamento!",
-    "workout": {
-      "working": "Sto controllando la tua forma e il piano..."
-    },
-    "feedback": {
-      "failed": "Impossibile inviare quella nota. Riprova tra un momento.",
-      "sent": "Grazie: abbiamo ricevuto la tua nota.",
-      "tooLong": "Tieni la nota entro {{limit}} caratteri. Non è stato inviato nulla.",
-      "usage": "Invia /feedback seguito dalla tua nota. Esempio: /feedback la schermata del piano è difficile da leggere."
-    },
-    "usage": {
-      "on": "[usage] I dati di utilizzo anonimi sono attivi. Non vengono inviati testo dei messaggi né dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}",
-      "off": "[usage] I dati di utilizzo sono disattivati ({{variable}}). Il controllo giornaliero della versione resta attivo.",
-      "offNoCheck": "[usage] I dati di utilizzo sono disattivati ({{variable}}). Anche il controllo giornaliero della versione è disattivato ({{checkVariable}}).",
-      "ci": "[usage] I dati di utilizzo sono disattivati sulla CI."
-    },
-    "welcomeUsage": "Questo bot invia dati di utilizzo anonimi a {{product}}, ad esempio quanti messaggi vengono inviati. Mai quello che scrivi, il tuo piano o le tue uscite. Chi gestisce questo bot può disattivarli."
   },
   "desktop": {
     "credentials": {
@@ -2370,78 +2161,6 @@
       "quit": "Esci da {{product}}",
       "settings": "Preferenze…",
       "startAtLogin": "Avvia in background all'accesso"
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "Applicare tutte le modifiche controllate?",
-      "dismissPrompt": "Annullare le modifiche rimanenti?",
-      "retryPrompt": "Riprovare le modifiche rimanenti?",
-      "retryRemaining": "Riprova i rimanenti",
-      "terminalDismissPrompt": "Digita {{cancel}} per annullare o un messaggio per il coach.",
-      "terminalPrompt": "Digita {{action}} per applicare queste modifiche, {{cancel}} per annullare o un messaggio per modificare la proposta."
-    },
-    "outcome": {
-      "accountChanged": "L’account del calendario è cambiato; questa approvazione non può essere usata.",
-      "canceled": "Le modifiche rimanenti sono state annullate.",
-      "cannotVerify": "Non è stato possibile verificare il calendario.",
-      "coachOnly": "Si possono modificare solo gli allenamenti creati dal coach.",
-      "complete": "Tutte le modifiche controllate sono complete.",
-      "incomplete": "Non è stato possibile preparare la proposta completa. Non è disponibile alcuna approvazione. Chiedi al coach di preparare di nuovo l’intero insieme.",
-      "invalidAction": "Questa approvazione non è più attiva.",
-      "noAdditional": "Non è stata applicata alcuna modifica aggiuntiva.",
-      "noChanges": "Non è stata applicata alcuna modifica.",
-      "pastProtected": "Gli allenamenti passati sono protetti.",
-      "recoveredDeleteAbsent": "L’allenamento {{label}} è assente da intervals.icu, ma la risposta alla cancellazione non è stata registrata. Non è una cancellazione confermata del coach. Controlla il lavoro rimanente prima di riprovare.",
-      "recoveredObserved": "L’allenamento desiderato è presente, ma la risposta originale non è stata registrata. Controlla il lavoro rimanente prima di riprovare.",
-      "recoveredStopped": "L’esecuzione si è fermata prima del prossimo tentativo salvato. Controlla le modifiche rimanenti.",
-      "recoveredUncertain": "Una risposta del calendario non è stata registrata. Un nuovo tentativo è disabilitato finché il risultato è incerto. Il risultato salvato verrà controllato al riavvio.",
-      "refresh": "Controlla la proposta aggiornata prima di approvarla di nuovo.",
-      "rejected": "Il calendario ha rifiutato {{label}}. Il lavoro rimanente è stato interrotto; controllalo prima di scegliere Riprova i rimanenti.",
-      "supersededApproval": "La precedente approvazione non è più attiva. Controlla la proposta attuale.",
-      "uncertain": "Il risultato per {{label}} è incerto. Non sono state tentate altre modifiche. Un nuovo tentativo è disabilitato finché il risultato non può essere verificato. Il risultato salvato verrà controllato al riavvio.",
-      "workoutOnly": "Si possono modificare solo gli allenamenti programmati.",
-      "wrongAction": "Usa l’azione offerta con questa revisione."
-    },
-    "review": {
-      "action": {
-        "add": "Aggiungi",
-        "delete": "Elimina",
-        "edit": "Modifica"
-      },
-      "add": "{{index}}. Aggiungi: {{details}}\n{{effort}}",
-      "alreadyCompleted": "Già completato:",
-      "changed": "{{name}} è cambiato su intervals.icu: {{changes}}.",
-      "confirmed": "confermato",
-      "descriptionUnavailable": "Descrizione non disponibile",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\nCarico di allenamento stimato: {{load}}\n{{structure}}",
-      "durationUnavailable": "durata non disponibile",
-      "edit": "{{index}}. Modifica allenamento\nAttuale: {{current}}\nProposto: {{proposed}}",
-      "estimatedLoad": "Carico di allenamento stimato: {{load}}.",
-      "field": {
-        "date": "data",
-        "description": "descrizione",
-        "duration": "durata",
-        "name": "nome",
-        "structure": "struttura dello sforzo",
-        "trainingLoad": "carico di allenamento",
-        "effort": "sforzo"
-      },
-      "fieldChanged": "{{field}} modificato",
-      "kept": "Allenamenti esistenti mantenuti:",
-      "minutes": "{{minutes}} min",
-      "observed": "stato desiderato osservato; risposta non ricevuta",
-      "position": "{{current}} di {{total}}",
-      "remove": "{{index}}. Rimuovi questo allenamento:\n{{details}}",
-      "summary": "{{adds}} aggiunte, {{edits}} modifiche, {{deletions}} eliminazioni · {{duration}} per gli allenamenti aggiunti o modificati",
-      "title": "Controlla tutte le modifiche agli allenamenti",
-      "totalUnavailable": "Durata totale non disponibile",
-      "unavailable": "non disponibile",
-      "structureDetails": "Fasi dell’allenamento:\n{{steps}}",
-      "structureUnavailable": "Fasi dell’allenamento non disponibili",
-      "structureChanged": "I dettagli delle fasi dell’allenamento sono cambiati",
-      "proposedRevision": "Modifiche a questa proposta:\n{{changes}}\nTutti gli altri allenamenti proposti restano invariati.",
-      "revised": "{{name}}: {{changes}}"
     }
   },
   "coachChat": {

@@ -330,11 +330,11 @@ async function productComposition(input: SeasonReviewCompositionInput): Promise<
   const llmApiKey = await resolveSeasonReviewLlmApiKey(loaded);
   if (loaded.dataSource !== "store") throw new TypeError("Season review requires the configured store data source.");
   const config: Config = { ...loaded, dataDir: input.agentData,
-    intervals: { ...loaded.intervals, apiKey: "" }, telegram: { botToken: "" },
+    intervals: { ...loaded.intervals, apiKey: "" },
     llm: { ...loaded.llm, apiKey: llmApiKey }, session: { ...loaded.session } };
   const manifest = await selectedCaptureManifest(input.athleteHome);
   const env: Record<string, string | undefined> = { ...process.env, ENDURAGENT_HOME: input.athleteHome,
-    INTERVALS_API_KEY: undefined, TELEGRAM_BOT_TOKEN: undefined };
+    INTERVALS_API_KEY: undefined };
   let reference: ReferenceRuntime | undefined, runtime: StoreRuntime | undefined;
   try {
     const prepared = await prepareStoreCoachComposition({ config, sport: cyclingSport }, {

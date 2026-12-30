@@ -115,7 +115,6 @@ describe("a 401 while the sync downloads ride streams", () => {
       dataSource: "store",
       llm: { provider: "openai-codex", model: "gpt-5.4", apiKey: "" },
       intervals: { apiKey: credential, athleteId: ATHLETE_ID },
-      telegram: { botToken: "" },
       session: {
         historyTokenBudgetRatio: 0.3,
         idleMinutes: 0,

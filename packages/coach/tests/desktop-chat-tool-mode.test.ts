@@ -26,10 +26,6 @@ const DIRECT_WRITES = [
   "intervals_delete_workout",
   "intervals_update_workout",
 ];
-const WORKOUT = {
-  date: "1998-03-05",
-  workout: { name: "Easy ride", steps: [{ duration: 2_700, target: { type: "zone", zone: 2 } }] },
-};
 
 describe("the workout tools of each chat", () => {
   let home: Awaited<ReturnType<typeof openOldDesktopHome>> | undefined;
@@ -64,14 +60,14 @@ describe("the workout tools of each chat", () => {
       .filter((name) => DIRECT_WRITES.includes(name))
       .sort();
 
-  it("only `telegram:` chats can get direct tools with confirmation", () => {
+  it("only the desktop Chat can prepare a workout, and an old `telegram:` chat gets no calendar tools", () => {
     const { workoutToolPolicy } = createWorkoutCard(() => {
       throw new Error("The mode needs no open Chat.");
     }, "/no-data-folder").enginePorts;
     const modes = ["desktop", "telegram:1", "cli", "cli:1", "plan:1", "telegram", "Telegram:1", ""];
     expect(modes.map((chatId) => [chatId, workoutToolPolicy?.modeFor(chatId)])).toEqual([
       ["desktop", "review-card"],
-      ["telegram:1", "direct-with-confirmation"],
+      ["telegram:1", "none"],
       ["cli", "none"],
       ["cli:1", "none"],
       ["plan:1", "none"],
@@ -94,31 +90,22 @@ describe("the workout tools of each chat", () => {
     }
   });
 
-  it.each(["desktop", "cli"])("%s has no tool that writes at once", async (chatId) => {
-    expect(directWritesOf(await requestOf(chatId))).toEqual([]);
-  });
+  it.each(["desktop", "cli", "telegram:1"])(
+    "%s has no tool that writes at once",
+    async (chatId) => {
+      expect(directWritesOf(await requestOf(chatId))).toEqual([]);
+      expect(calls).toEqual([]);
+    },
+  );
 
-  it("a Telegram chat keeps its tools, and a write waits for a confirmation", async () => {
-    const request = await requestOf("telegram:1");
-    expect(directWritesOf(request)).toEqual(DIRECT_WRITES);
-    await request.options.tools?.intervals_create_workout?.execute?.(WORKOUT, {
-      toolCallId: "call-1",
-      messages: [],
-      experimental_context: request.options.context,
-    });
-    expect(home?.coach.confirmations.peek("telegram:1")?.summary).toContain("Easy ride");
-    expect(calls).toEqual([]);
-  });
-
-  it("a Telegram chat keeps the Plan change tool of the command-line chat, and only the desktop Chat checks in the reply (C-008)", async () => {
+  it("only the desktop Chat checks a Plan change in the reply (C-008)", async () => {
     const textOf = async (chatId: string) => {
       const { options } = await requestOf(chatId);
       await home?.close();
       return options.tools?.request_plan_change?.description;
     };
-    const today = await textOf("cli");
-    expect(today).toContain("Plan");
-    expect(await textOf("telegram:1")).toBe(today);
-    expect(await textOf("desktop")).not.toBe(today);
+    const commandLine = await textOf("cli");
+    expect(commandLine).toContain("Plan");
+    expect(await textOf("desktop")).not.toBe(commandLine);
   });
 });

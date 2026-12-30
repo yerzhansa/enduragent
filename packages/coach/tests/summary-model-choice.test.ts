@@ -43,7 +43,6 @@ const ENV_KEYS = [
   "CONTEXT_WINDOW_TOKENS",
   "INTERVALS_API_KEY",
   "INTERVALS_ATHLETE_ID",
-  "TELEGRAM_BOT_TOKEN",
   "HISTORY_TOKEN_BUDGET_RATIO",
   "SESSION_IDLE_MINUTES",
   "SESSION_DAILY_RESET_HOUR",
@@ -184,7 +183,6 @@ function baseConfig(home: AthleteHome, llm: Config["llm"]): Config {
     dataSource: "store",
     llm,
     intervals: { apiKey: "", athleteId: "synthetic" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

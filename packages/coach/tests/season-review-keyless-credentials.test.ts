@@ -19,7 +19,6 @@ afterAll(() => {
 function configured(provider: LlmProvider, apiKey: string): Config {
   return {
     dataSource: "store",
-    telegram: { botToken: "" },
     dataDir: join(home, "data"),
     llm: { provider, model: "synthetic-model", apiKey },
     intervals: { apiKey: "", athleteId: "0" },

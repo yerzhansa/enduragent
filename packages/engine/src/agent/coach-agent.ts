@@ -116,8 +116,6 @@ import { assembleCoachTools, REPLAY_UNSAFE_TOOL_NAMES } from "./coach-tool-assem
 import { attachNativeMediaToCurrentUserMessage } from "../native-media-message.js";
 import { assertPlanCoachReplyAuthority } from "./plan-coach-authority.js";
 
-export { gateMutatingTool } from "./coach-tool-assembly.js";
-
 const MAX_OVERFLOW_ATTEMPTS = 3;
 const MAX_TIMEOUT_ATTEMPTS = 2;
 const MAX_PLAIN_TIMEOUT_ATTEMPTS = 1;
