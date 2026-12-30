@@ -79,6 +79,9 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
     const LEFT = lines(6, "The left knee");
     const RIGHT = lines(7, "The right knee");
     const PILLS = lines(12, "Pill", "- ");
+    const LEFT_ITEMS = lines(6, "The left knee", "- ");
+    const RIGHT_ITEMS = lines(4, "The right knee", "- ");
+    const indented = (item: string): string => `  ${item}`;
     it.each([
       {
         block: "a block of plain lines below a heading",
@@ -109,6 +112,44 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         stored: ["Left knee", ...LEFT],
         cutAt: LEFT[2],
         kept: ["Left knee", ...LEFT],
+      },
+      {
+        block: "a list with the name of an injury in it",
+        stored: ["- Right knee", "- hurts"],
+        cutAt: "- hurts",
+        kept: ["- Right knee", "- hurts"],
+      },
+      {
+        block: "a list with two names in it, and never the name of the first part",
+        stored: ["- Left knee", ...LEFT_ITEMS, "- Right knee", ...RIGHT_ITEMS],
+        cutAt: RIGHT_ITEMS[3],
+        kept: [LEFT_ITEMS[5], "- Right knee", ...RIGHT_ITEMS],
+      },
+      {
+        block: "a list with an empty line after each item",
+        stored: ["- Left knee", ...LEFT_ITEMS, "- Right knee", ...RIGHT_ITEMS].map(
+          (item) => `${item}\n`,
+        ),
+        cutAt: RIGHT_ITEMS[3],
+        kept: [LEFT_ITEMS[5], "- Right knee", ...RIGHT_ITEMS],
+      },
+      {
+        block: "an indented list, with the line that its first item belongs to",
+        stored: [
+          "### Knees",
+          "- Left knee",
+          ...LEFT_ITEMS.map(indented),
+          "- Right knee",
+          ...RIGHT_ITEMS.map(indented),
+        ],
+        cutAt: RIGHT_ITEMS.map(indented)[3],
+        kept: [
+          "### Knees",
+          "- Left knee",
+          LEFT_ITEMS.map(indented)[5],
+          "- Right knee",
+          ...RIGHT_ITEMS.map(indented),
+        ],
       },
     ])("of $block", async ({ stored, cutAt, kept }) => {
       storeWithTheCutAt(cutAt ?? "", stored);

@@ -238,7 +238,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
 
       await flush({ saves: [BACK_IS_NEW] });
 
-      expectStoredLines(HILLS, BACK, EARLIER, KNEE);
+      expectStoredLines(HILLS, BACK, EARLIER, HILLS, KNEE);
     });
 
     it("when the AI knows the injury from the conversation", async () => {
@@ -246,7 +246,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
 
       await flush({ saves: [{ section: HISTORY, fact: KNEE }] });
 
-      expectStoredLines(HILLS, KNEE, EARLIER, KNEE);
+      expectStoredLines(HILLS, KNEE, EARLIER, HILLS, KNEE);
     });
 
     it("when two lines of the section have the same words", async () => {
@@ -268,7 +268,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
 
       await flush({ saves: [{ section: HISTORY, fact, dropsWhatItSaw: true }] });
 
-      const kept = ["### Monday", "- Rode 40 km"];
+      const kept = ["### Monday", "- Rode 40 km", "- Rode 40 km"];
       expectStoredLines("### Monday", "- Rode 40 km", BACK, EARLIER, ...kept);
     });
 
@@ -279,7 +279,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         saves: [{ section: HISTORY, fact: HILLS_IN_NEW_WORDS, dropsWhatItSaw: true }],
       });
 
-      expectStoredLines(HILLS_IN_NEW_WORDS, EARLIER, KNEE);
+      expectStoredLines(HILLS_IN_NEW_WORDS, EARLIER, HILLS, KNEE);
     });
 
     it("when a second save writes the line of the first save in new words", async () => {
@@ -289,7 +289,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         saves: [BACK_IS_NEW, { section: HISTORY, fact: HILLS_IN_NEW_WORDS, dropsWhatItSaw: true }],
       });
 
-      expectStoredLines(HILLS_IN_NEW_WORDS, EARLIER, KNEE);
+      expectStoredLines(HILLS_IN_NEW_WORDS, EARLIER, HILLS, KNEE);
     });
 
     it("when the AI writes its own heading in two saves", async () => {
@@ -303,7 +303,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         ],
       });
 
-      expectStoredLines("### Injuries", SADDLE, EARLIER, KNEE);
+      expectStoredLines("### Injuries", SADDLE, EARLIER, HILLS, KNEE);
     });
   });
 
@@ -328,14 +328,14 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         stored: ["### Healed", "- Broken arm", "### Now", "- Asthma", "- Inhaler every day"],
         cutAt: "- Inhaler every day",
         sent: ["### Now", "- Asthma", "### Healed", "- Broken arm"],
-        kept: ["### Now", "- Inhaler every day"],
+        kept: ["### Now", "- Asthma", "- Inhaler every day"],
       },
       {
         when: "the AI takes out its heading",
         stored: ["### Now", "- Asthma", "- Inhaler every day"],
         cutAt: "- Inhaler every day",
         sent: ["- No asthma any more"],
-        kept: ["### Now", "- Inhaler every day"],
+        kept: ["### Now", "- Asthma", "- Inhaler every day"],
       },
       {
         when: "the AI writes a list under the label that it had for plain text",
@@ -370,7 +370,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         stored: [HILLS, KNEE],
         cutAt: KNEE,
         sent: ["## Now", BACK],
-        kept: [KNEE],
+        kept: [HILLS, KNEE],
       },
     ])("when $when", async ({ stored, cutAt, sent, kept }) => {
       store([
@@ -425,7 +425,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
       ],
     });
 
-    expectStoredLines(BACK, EARLIER, "### Now", "- Asthma", "- Inhaler");
+    expectStoredLines(BACK, EARLIER, "### Now", "- Inhaler", "- Asthma", "- Inhaler");
   });
 
   describe("replaces a section that it showed in full", () => {
