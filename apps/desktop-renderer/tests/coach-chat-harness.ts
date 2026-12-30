@@ -11,9 +11,9 @@ import type {
 import { createCoachChat } from "../src/coach-chat/actions";
 import { EMPTY_CHAT, type ChatSurface } from "../src/coach-chat/state";
 import type { DesktopCoachClient, DesktopCoachClientProvider } from "../src/coach-client";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { recordUsage } from "../src/usage-events/record";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 export const EMPTY_CHAT_STATE: ChatState = {
   today: "2031-05-14",

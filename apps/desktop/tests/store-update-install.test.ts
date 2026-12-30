@@ -139,6 +139,44 @@ describe("the install after the shutdown", () => {
   });
 });
 
+describe("an install without a click", () => {
+  it.each([undefined, "failed", "limit", "started", "declined"] as const)(
+    "never starts, not after a finished download and not every 6 hours, last install: %s",
+    async (install) => {
+      const subject = openStoreApp({
+        disk: createFakeRecord({
+          downloaded: false,
+          ...(install === undefined ? {} : { install }),
+        }),
+      });
+      await toReady(subject);
+      expect(subject.controller.state()).toMatchObject({ status: "downloaded" });
+      expect(subject.steps).toEqual([]);
+      await subject.advance(18 * HOUR);
+      expect(subject.controller.state()).toMatchObject({ status: "downloaded" });
+      expect(subject.controller.isInstallRequested?.()).toBe(false);
+      expect(subject.steps).toEqual([]);
+    },
+  );
+});
+
+describe("the install call when the second silent download is left out", () => {
+  it.each([
+    [false, "window"],
+    [true, "silent"],
+  ])("follows the answer of this click, silent allowed: %s", async (allowed, installCall) => {
+    const app = openWithCoordinator();
+    await toReady(app.subject);
+    await clickRestart(app.subject, true);
+    await app.subject.fake.call("download-silent").answer("failed");
+    await clickRestart(app.subject, allowed);
+    await settle();
+    expect(app.subject.fake.count("download-silent")).toBe(2);
+    expect(app.subject.controller.state()).toEqual({ status: "installing", installCall });
+    expect(app.subject.fake.names().at(-1)).toBe(`install-${installCall}`);
+  });
+});
+
 describe("a quit that throws after the shutdown began", () => {
   it("goes on to the install, and never ends the app for good", async () => {
     const app = openWithCoordinator({ quitThrows: true });

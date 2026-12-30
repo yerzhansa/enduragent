@@ -16,7 +16,7 @@ export interface AiCheck {
   blockedHold(): HeldTurnFailureKind | null;
   run(mode: "at-open" | "if-unchecked" | "again"): Promise<void>;
   replied(): void;
-  failed(kind: AgentErrorKind): void;
+  failed(kind: AgentErrorKind | "stopped"): void;
   close(): void;
 }
 
@@ -50,7 +50,7 @@ const HELD = {
   model: "model",
 } as const satisfies Partial<Record<AiCheckStatus, HeldTurnFailureKind>>;
 
-const ASK_AGAIN_AFTER: ReadonlySet<AgentErrorKind> = new Set([
+const ASK_AGAIN_AFTER: ReadonlySet<AgentErrorKind | "stopped"> = new Set([
   "provider-auth",
   "subscription-signed-out",
   "provider-credits",
@@ -59,7 +59,7 @@ const ASK_AGAIN_AFTER: ReadonlySet<AgentErrorKind> = new Set([
   "provider-refused",
 ]);
 
-const MAY_REFUSE_ONLY_REPLIES: ReadonlySet<AgentErrorKind> = new Set([
+const MAY_REFUSE_ONLY_REPLIES: ReadonlySet<AgentErrorKind | "stopped"> = new Set([
   "model-unavailable",
   "provider-refused",
 ]);
@@ -158,7 +158,7 @@ export function createAiCheck(input: AiCheckInput): AiCheck {
         remember({ access, works: true, replyRefused: false });
       }
       const answered = STATUS_OF_RESULT[result];
-      const status = answered === "works" && replyRefused ? "not-answering" : answered;
+      const status = answered === "works" && replyRefused ? "refused" : answered;
       show({ access, view: { provider, status } });
     },
     replied() {
@@ -172,10 +172,12 @@ export function createAiCheck(input: AiCheckInput): AiCheck {
     },
     failed(kind) {
       const route = identity();
-      if (route === null || !ASK_AGAIN_AFTER.has(kind)) return;
+      if (route === null) return;
       const { access } = route;
-      const replyRefused = MAY_REFUSE_ONLY_REPLIES.has(kind) || replyWasRefused(access);
+      if (!ASK_AGAIN_AFTER.has(kind) && !replyWasRefused(access)) return;
+      const replyRefused = MAY_REFUSE_ONLY_REPLIES.has(kind);
       remember({ access, works: false, replyRefused });
+      if (!replyRefused && current()?.status === "refused") show(null);
     },
     close() {
       running?.abort();

@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
 import { startCalendarPages } from "../src/page-wiring";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore as store } from "../src/state/store";
 import { EMPTY_TRAINING_SURFACE } from "../src/state/training-slice";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
 import { TODAY, ride, rideId, rides } from "./activity-review-fixture";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized as render } from "./language-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const SETTLED = { timeout: 5_000 };
 
@@ -67,7 +67,6 @@ function started() {
 beforeEach(() => {
   store.setState({
     activeView: "chat",
-    runtimeReady: true,
     firstSync: { status: "idle" },
     training: EMPTY_TRAINING_SURFACE,
     planLibrary: { status: "loading", value: null },

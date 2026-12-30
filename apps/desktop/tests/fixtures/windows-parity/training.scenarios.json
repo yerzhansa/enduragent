@@ -135,8 +135,7 @@
         "apps/desktop-renderer/tests/ride-import.test.ts > setup ride import messages > preserves the existing English for every status and both count forms",
         "apps/desktop-renderer/tests/onboarding-surface.test.tsx > owns drops whenever Setup is open and gates on returned imported counts",
         "apps/desktop-renderer/tests/ride-import.test.ts > uses returned partial and zero-import counts, retaining prior success without stale state",
-        "apps/desktop-renderer/tests/ride-import.test.ts > keeps durable ingestion across an idempotent publication retry",
-        "apps/desktop-renderer/tests/ride-import-adapter.test.ts > walks the picker, import and success stages into the store"
+        "apps/desktop-renderer/tests/ride-import.test.ts > keeps durable ingestion across an idempotent publication retry"
       ]
     },
     {
@@ -148,15 +147,6 @@
         "apps/desktop-renderer/tests/training-context.test.ts > uses the explicit fallback for an older state and retains it on refresh failure",
         "apps/desktop-renderer/tests/training-context.test.ts > reconnects the next athlete-state read after a disconnect",
         "apps/desktop-renderer/tests/training-context.test.ts > asks the provider to replace the failed client and continues on the recovered one"
-      ]
-    },
-    {
-      "id": "training.export.activity-formats",
-      "surface": "training-export",
-      "expected": "The retained ride export contract sends a closed ride request, reports a saved export, and lets the trusted main process add the destination through the native save dialog.",
-      "automation": "deterministic",
-      "tests": [
-        "apps/desktop-renderer/tests/training-export.test.ts > sends a closed ride request and publishes a saved result"
       ]
     },
     {

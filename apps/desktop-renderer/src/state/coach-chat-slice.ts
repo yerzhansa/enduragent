@@ -12,6 +12,7 @@ export interface CoachChatActions {
   send(text: string, attachmentIds: readonly string[]): boolean;
   remove(submissionId: string): void;
   act(key: string, action: ChatAction): Promise<boolean>;
+  checkAi(): Promise<void>;
   ask<T>(key: string, request: (client: DesktopCoachClient) => Promise<T>): Promise<T | null>;
   readPlanChange(changeId: string): Promise<ReadPlanChangeResult | null>;
   startPlanCreation(): void;

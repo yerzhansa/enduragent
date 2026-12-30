@@ -6,7 +6,6 @@ import { EMPTY_CHAT } from "../src/coach-chat/state";
 import {
   coachSetup,
   intervalsConnectedNow,
-  READY_ONBOARDING,
   RIDES_CHIP_DISMISSED_KEY,
 } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
@@ -24,6 +23,7 @@ import {
   TEST_LLM_CONFIGURATION,
   type TestBridge,
 } from "./onboarding-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 function noAiBridge(): TestBridge {
   const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
@@ -89,7 +89,6 @@ describe("Coach Setup card", () => {
     expect(within(card()).getByRole("button", { name: "Connect intervals.icu" })).toBeEnabled();
     expect(within(card()).getByRole("button", { name: "Import ride files" })).toBeEnabled();
     expect(chooseAiButtons()).toHaveLength(1);
-    expect(document.querySelector('[data-setup-row="telegram"]')).toBeNull();
     expect(document.querySelector("[data-setup-readiness]")).toBeNull();
     expect(screen.queryByRole("button", { name: "Start coaching" })).toBeNull();
     wizard.controller.dispose();
@@ -260,7 +259,6 @@ describe("Coach Setup card", () => {
     useEnduragentStore.setState({
       onboarding: {
         ...READY_ONBOARDING,
-        open: true,
         loadUnavailable: true,
         readiness: { provider: false, trainingData: false },
       },
@@ -345,7 +343,6 @@ describe("Coach Setup card", () => {
 describe("Coach timeline setup surfaces", () => {
   const noAi: OnboardingSurfaceState = {
     ...READY_ONBOARDING,
-    open: true,
     readiness: { provider: false, trainingData: false },
   };
 
@@ -391,14 +388,13 @@ describe("Coach timeline setup surfaces", () => {
     useEnduragentStore.setState({
       activeView: "chat",
       coachChat: OPEN_CHAT,
-      onboarding: { ...READY_ONBOARDING, open: true },
+      onboarding: READY_ONBOARDING,
     });
     renderLocalized(<ChatView />);
     expect(document.querySelector('[data-coach-card="setup"]')).toBeNull();
 
     setOnboarding({
       ...READY_ONBOARDING,
-      open: true,
       readiness: { provider: false, trainingData: true },
     });
 
@@ -414,14 +410,13 @@ describe("Coach timeline setup surfaces", () => {
     useEnduragentStore.setState({
       activeView: "chat",
       coachChat: OPEN_CHAT,
-      onboarding: { ...READY_ONBOARDING, open: true },
+      onboarding: READY_ONBOARDING,
       ridesChipDismissed: true,
     });
     renderLocalized(<ChatView />);
 
     setOnboarding({
       ...READY_ONBOARDING,
-      open: true,
       readiness: { provider: true, trainingData: false },
     });
 
@@ -457,7 +452,6 @@ describe("Coach timeline setup surfaces", () => {
       coachChat: OPEN_CHAT,
       onboarding: {
         ...READY_ONBOARDING,
-        open: true,
         readiness: { provider: true, trainingData: false },
       },
       ridesChipDismissed: false,

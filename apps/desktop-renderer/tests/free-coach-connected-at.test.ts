@@ -2,9 +2,9 @@ import type { FreeCoachView } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_CHAT } from "../src/coach-chat/state";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { chatState } from "./coach-chat-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const NOT_CONNECTED = { ai: null, training: null } as const;
 const SIGNING_IN: FreeCoachView = {

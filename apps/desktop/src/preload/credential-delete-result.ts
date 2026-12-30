@@ -1,3 +1,4 @@
+import { UnusableKeyFolderSchema } from "@enduragent/coach-contract";
 import { CREDENTIALS, exactKeys, record, SLOTS } from "./shape.js";
 
 const DELETE_REASONS: ReadonlySet<unknown> = new Set([
@@ -7,6 +8,7 @@ const DELETE_REASONS: ReadonlySet<unknown> = new Set([
   "storage-failed",
   "runtime-unavailable",
   "runtime-state-diverged",
+  ...UnusableKeyFolderSchema.options,
 ]);
 const REVOKE_RESULTS: ReadonlySet<unknown> = new Set([
   "revoked",

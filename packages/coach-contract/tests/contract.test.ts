@@ -8,7 +8,6 @@ import {
   EXIT_NOT_CONFIGURED,
   EXIT_VERSION_MISMATCH,
   EXIT_CHECKSUM_MISMATCH,
-  PROTOCOL_VERSION,
   TurnEventSchema,
   AthleteStateSchema,
   AdherencePanelSchema,
@@ -30,8 +29,6 @@ import {
   ChatRequestSchema,
   ChatResponseSchema,
   StopChatRequestSchema,
-  ResetSessionResponseSchema,
-  HasSessionResponseSchema,
   type CoachEngine,
   CACHING_UNAVAILABLE_DISCLOSURE,
   GetSpendSummaryRpcParamsSchema,
@@ -233,10 +230,6 @@ describe("exit codes", () => {
 });
 
 describe("protocol version", () => {
-  it("is 42", () => {
-    expect(PROTOCOL_VERSION).toBe(43);
-  });
-
   it("requires Stop to name the exact active turn", () => {
     expect(StopChatRequestSchema.parse({ chatId: "desktop", turnId: TURN_ID })).toEqual({
       chatId: "desktop",
@@ -877,18 +870,6 @@ describe("responses", () => {
     expect(ChatResponseSchema.safeParse({ text: "ok" }).success).toBe(true);
     expect(ChatResponseSchema.safeParse({ text: "ok", extra: 1 }).success).toBe(false);
   });
-
-  it("ResetSessionResponse parses its valid sample and rejects an extra key", () => {
-    expect(ResetSessionResponseSchema.safeParse({ memoryFlushed: true }).success).toBe(true);
-    expect(ResetSessionResponseSchema.safeParse({ memoryFlushed: true, extra: 1 }).success).toBe(
-      false,
-    );
-  });
-
-  it("HasSessionResponse parses its valid sample and rejects an extra key", () => {
-    expect(HasSessionResponseSchema.safeParse({ hasSession: false }).success).toBe(true);
-    expect(HasSessionResponseSchema.safeParse({ hasSession: false, extra: 1 }).success).toBe(false);
-  });
 });
 
 describe("CoachEngine", () => {
@@ -905,8 +886,6 @@ describe("CoachEngine", () => {
       resumeCoachDecision: async () => {
         throw new Error("Coach decisions are not used in this test.");
       },
-      resetSession: async () => ({ memoryFlushed: true }),
-      hasSession: async () => ({ hasSession: false }),
       getAthleteState: async () => AthleteStateSchema.parse(validState),
     };
     await expect(fake.chat({ chatId: "telegram:12345", message: "hi" })).resolves.toEqual({

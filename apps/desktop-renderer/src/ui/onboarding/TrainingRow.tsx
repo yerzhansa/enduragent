@@ -4,10 +4,10 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactEleme
 import { Button, InfoTooltip } from "@enduragent/ui";
 import {
   onboardingCredentialMutationActive,
-  setupStatusKnown,
   type OnboardingActions,
   type OnboardingSurfaceState,
 } from "../../onboarding/controller";
+import { setupStatusKnown } from "../../onboarding/status-read";
 import { errorSection } from "../../onboarding/lanes";
 import {
   credentialChangesBlocked,
@@ -53,6 +53,7 @@ type TrainingRowState =
   | "missing"
   | "saved-rides"
   | "connected"
+  | "completing"
   | "not-working"
   | "rejected"
   | "pasted-key";
@@ -79,6 +80,11 @@ const TRAINING_ROW_STATES: Readonly<
   connected: {
     disc: "ready",
     subtitle: TRAINING_ROW_SUBTITLES.connected,
+    actions: ["disconnect"],
+  },
+  completing: {
+    disc: "none",
+    subtitle: TRAINING_SIGN_IN_PHASE_COPY["completing-sign-in"].status,
     actions: ["disconnect"],
   },
   "not-working": {
@@ -110,11 +116,13 @@ function trainingRowState(input: {
   readonly statusKnown: boolean;
   readonly connected: boolean;
   readonly signInWorking: boolean;
+  readonly signInWaiting: boolean;
   readonly rejected: boolean;
   readonly pastedKey: boolean;
   readonly trainingDataReady: boolean;
 }): TrainingRowState {
   if (!input.statusKnown) return "checking";
+  if (input.signInWaiting) return "completing";
   if (input.pastedKey) return "pasted-key";
   if (input.rejected) return "rejected";
   if (input.connected) return input.signInWorking ? "connected" : "not-working";
@@ -228,6 +236,7 @@ export function TrainingRow(props: {
     statusKnown: setupStatusKnown(surface),
     connected,
     signInWorking,
+    signInWaiting: recovery.waiting,
     rejected,
     pastedKey,
     trainingDataReady: surface.readiness.trainingData,

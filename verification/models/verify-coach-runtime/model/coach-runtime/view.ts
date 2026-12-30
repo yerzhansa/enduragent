@@ -57,7 +57,7 @@ const STEP: Record<string, string> = {
   StaleResetArchivesDisk: "Stale session reset archives remaining messages to a .flush-pending disk file",
   RecoveryFlushRuns: "Next turn runs recovery flush over RAM buffer and disk archive",
   PreCompactionTurnFails: "In-turn pre-compaction flush runs with [userTurnMessage], then the turn fails before appendTurn",
-  ExplicitResetCrashesMidIntent: "Explicit resetSession fails pre-reset flush, writes reset intent, and crashes before finishReset",
+  StaleResetCrashesMidIntent: "A turn resets a stale session, writes the reset intent, and crashes before finishReset",
   CloseStarts: "The coach shuts down (engine.settle -> drainSessionLocks)",
   ProcessExits: "The drain settles and the process exits",
   Reboot: "The next start recovers any pending reset intent",

@@ -13,10 +13,6 @@ import type {
   CoachEngine,
   GetCoachDecisionRpcParams,
   GetCoachDecisionRpcResult,
-  HasSessionRequest,
-  HasSessionResponse,
-  ResetSessionRequest,
-  ResetSessionResponse,
   ResumeCoachDecisionRpcParams,
   ResumeCoachDecisionRpcResult,
   SettleRequest,
@@ -92,14 +88,6 @@ export class CoachAgent implements CoachEngine {
     onEvent?: (event: TurnEvent) => void,
   ): Promise<ResumeCoachDecisionRpcResult> {
     return this.engine.resumeCoachDecision(request, onEvent);
-  }
-
-  hasSession(request: HasSessionRequest): Promise<HasSessionResponse> {
-    return this.engine.hasSession(request);
-  }
-
-  resetSession(request: ResetSessionRequest): Promise<ResetSessionResponse> {
-    return this.engine.resetSession(request);
   }
 
   getAthleteState(): Promise<AthleteState> {

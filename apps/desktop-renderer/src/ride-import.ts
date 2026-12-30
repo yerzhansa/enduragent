@@ -71,15 +71,15 @@ function report(how: RideImportHow, attempt: "cancelled" | "failed" | "succeeded
   });
 }
 
-const IDLE_STATE: RideImportState = {
+export const IDLE_RIDE_IMPORT: RideImportState = Object.freeze({
   status: "idle",
   owner: null,
   progress: null,
   result: null,
-};
+});
 
 export function createRideImportController(transport: RideImportTransport): RideImportController {
-  let state = IDLE_STATE;
+  let state = IDLE_RIDE_IMPORT;
   let attempt = 0;
   let importedFileCount = 0;
   const held: { readonly owner: RideImportOwner; readonly paths: readonly string[] }[] = [];
@@ -206,7 +206,7 @@ export function createRideImportController(transport: RideImportTransport): Ride
       try {
         const paths = await transport.chooseImportFiles();
         if (paths.length === 0) {
-          finish(IDLE_STATE);
+          finish(IDLE_RIDE_IMPORT);
           report("button", "cancelled");
           return thenImportHeld("cancelled");
         }
@@ -271,31 +271,6 @@ function combine(before: RideImportState, after: RideImportState): RideImportSta
     : { status: "failed", owner: after.owner, progress: null, result };
 }
 
-function rideFileCount(count: number): string {
-  return `${count} ride file${count === 1 ? "" : "s"}`;
-}
-
-export function rideImportStatusCopy(state: RideImportState): string {
-  if (state.status === "idle") return "";
-  if (state.status === "running") {
-    return state.stage === "choosing"
-      ? "Waiting for ride file selection…"
-      : "Importing ride files…";
-  }
-  if (state.result === null) {
-    return "Local library import failed. The result could not be confirmed; check the library before trying again.";
-  }
-  const counts = `${rideFileCount(state.result.files.imported)} imported. ${rideFileCount(state.result.files.quarantined)} quarantined.`;
-  if (state.status === "failed") {
-    return `Local library import failed. ${counts} No new ride files are available for coaching.`;
-  }
-  const availability =
-    state.result.publication.status === "available"
-      ? "Coaching access to activities and streams is available."
-      : "Coaching access to activities and streams is temporarily unavailable; retry the import.";
-  return `Local library import: ${counts} ${availability}`;
-}
-
 export function rideFileCountMessage(count: number, formattedCount: string): Message {
   const vars = { count, formattedCount };
   return msg("setup.import.fileCount", { ...vars, count: count });
@@ -320,6 +295,7 @@ export function rideImportStatusMessage(
 
 interface DroppedRideImportRouterOptions {
   readonly subscribe: (listener: (paths: readonly string[]) => void) => () => void;
+  readonly windowTaken: () => boolean;
   readonly onboarding: {
     ownsDroppedImportFiles(): boolean;
     importDroppedFiles(paths: readonly string[]): void;
@@ -331,6 +307,7 @@ interface DroppedRideImportRouterOptions {
 
 export function subscribeToDroppedRideImports(options: DroppedRideImportRouterOptions): () => void {
   return options.subscribe((paths) => {
+    if (options.windowTaken()) return;
     if (options.onboarding.ownsDroppedImportFiles()) {
       options.onboarding.importDroppedFiles(paths);
     } else {

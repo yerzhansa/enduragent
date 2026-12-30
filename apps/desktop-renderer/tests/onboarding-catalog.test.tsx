@@ -1,10 +1,10 @@
 import { screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { SettingsSetupPanel } from "../src/ui/onboarding/SettingsSetupPanel";
 import { renderWithCatalog } from "./language-harness";
 import { CoachSetupHost, resetOnboardingStore } from "./onboarding-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 afterEach(resetOnboardingStore);
 

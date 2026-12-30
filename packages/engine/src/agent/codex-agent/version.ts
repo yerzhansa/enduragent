@@ -1,5 +1,6 @@
 export const CODEX_VERSION_FLOOR = "0.46.0";
 export const CODEX_SCHEMA_PIN = "0.146.0";
+export const CODEX_TOKEN_COUNT_WAITS_FOR_TOOLS = "0.131.0";
 
 interface ParsedVersion {
   readonly release: readonly number[];

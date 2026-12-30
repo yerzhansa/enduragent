@@ -12,7 +12,7 @@ import { realCoachAppTest, type RealCoachApp } from "../helpers/real-coach-app.j
 const REFUSED_QUESTION = "How should I ride tomorrow?";
 const SECOND_QUESTION = "And how should I ride on Sunday?";
 const ANSWER = "Ride easy for an hour.";
-const WARNING = "ChatGPT didn’t answer a test message, so replies may fail.";
+const WARNING = "ChatGPT refused your last message, so send another one to try again.";
 
 const chatGpt = new ChatGptStandIn(ANSWER);
 
@@ -45,13 +45,13 @@ async function expectChecksSent(count: number): Promise<void> {
 
 async function expectWarning(page: Page): Promise<void> {
   const { notice } = newChatPage(page);
-  await expect(notice, "Chat warns that replies may fail").toHaveAttribute(
+  await expect(notice, "Chat says that the AI refused the last message").toHaveAttribute(
     "data-chat-notice",
     "ai-check",
     { timeout: 15_000 },
   );
   await expect(notice).toContainText(WARNING);
-  await expect(notice.getByRole("button")).toHaveText(["Choose another AI", "Check again"]);
+  await expect(notice.getByRole("button")).toHaveText(["Choose another AI"]);
 }
 
 test("a passed test message does not hide a refused reply, and a completed reply clears the warning", async ({
@@ -77,14 +77,6 @@ test("a passed test message does not hide a refused reply, and a completed reply
   await expect(settingsSetup(page).locator('[data-setup-row="ai"]')).toContainText(WARNING);
   await openView(page, "Coach");
 
-  const answerCheck = chatGpt.holdAnswers();
-  await chat.notice.getByRole("button", { name: "Check again" }).click();
-  await expectChecksSent(2);
-  await expect(chat.notice, "the old warning goes away while the check runs").toHaveCount(0);
-  answerCheck();
-  await expectWarning(page);
-  await expect(chat.notice.getByRole("button", { name: "Check again" })).toBeEnabled();
-
   chatGpt.refuseWith(null);
   await expect(chat.box, "the athlete can still send a message").toBeEditable();
   await chat.say(SECOND_QUESTION);
@@ -94,5 +86,5 @@ test("a passed test message does not hide a refused reply, and a completed reply
   await startCoachAgain(app);
   await expect(chat.coachMessages).toContainText([ANSWER], { timeout: 30_000 });
   await expect(chat.notice, "the warning does not come back").toHaveCount(0);
-  expect(chatGpt.connectionChecks()).toHaveLength(2);
+  expect(chatGpt.connectionChecks()).toHaveLength(1);
 });

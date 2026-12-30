@@ -140,7 +140,6 @@ describe("keyboard focus after a busy Calendar action", () => {
       useEnduragentStore.setState({
         trainingExport: IDLE_TRAINING_EXPORT,
         trainingExportActions: {
-          exportActivity: vi.fn(async () => undefined),
           exportWorkoutArchive: vi.fn(async () =>
             useEnduragentStore.setState({
               trainingExport: { status: "running", target: "workout-archive" },

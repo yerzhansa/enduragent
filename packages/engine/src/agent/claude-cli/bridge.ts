@@ -1,19 +1,19 @@
-import { ToolCallLog } from "../tool-call-log.js";
-import { markTurnToolFailure } from "../turn-context.js";
-import { asSchema, safeValidateTypes } from "@ai-sdk/provider-utils";
-import { createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
 import type {
-  CanUseTool,
-  McpSdkServerConfigWithInstance,
   SDKMessage,
   SDKResultMessage,
   query as sdkQuery,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { FinishReason, LanguageModelUsage, ModelMessage, ToolSet } from "ai";
-import { z } from "zod";
+import type { FinishReason, LanguageModelUsage, ModelMessage } from "ai";
 
 import type { GenerateOpts, GenerateResult } from "../../llm-types.js";
 import type { ModelStreamActivity } from "../../sport.js";
+import {
+  CLAUDE_CLI_MCP_SERVER_NAME,
+  CLAUDE_CLI_TOOL_PREFIX,
+  buildCanUseTool,
+  buildCoachToolSurface,
+  type CoachToolSurface,
+} from "./coach-tools.js";
 import type { ClaudeCliBilling, ClaudeCliRuntime } from "./env.js";
 import { ClaudeCliConfigError, binaryMissingError, normalizeClaudeCliError } from "./errors.js";
 import { resolveClaudeBinary } from "./executable.js";
@@ -26,9 +26,6 @@ import {
   type SessionKey,
 } from "./session-pool.js";
 import type { ClaudeLaunchPurpose, ClaudeWorkingAreaPort } from "./working-area.js";
-
-export const CLAUDE_CLI_MCP_SERVER_NAME = "coach";
-export const CLAUDE_CLI_TOOL_PREFIX = `mcp__${CLAUDE_CLI_MCP_SERVER_NAME}__`;
 
 const DEFAULT_STEP_LIMIT = 10;
 const INTER_FRAME_STALL_MS = 120_000;
@@ -66,115 +63,6 @@ export type ClaudeCliGenerateOpts = GenerateOpts & {
   modelId: string;
   stepLimit?: number;
 };
-
-export type CoachToolInputSchema = Record<string, unknown> | z.ZodType;
-
-export interface CoachToolDefinition {
-  name: string;
-  description: string;
-  inputSchema: CoachToolInputSchema;
-  handler: (args: Record<string, unknown>, extra: unknown) => Promise<CoachToolResult>;
-}
-
-export interface CoachToolResult {
-  content: Array<{ type: "text"; text: string }>;
-  isError?: boolean;
-}
-
-export interface CoachToolContext {
-  readonly messages: ModelMessage[];
-  readonly signal?: AbortSignal;
-  readonly context?: unknown;
-}
-
-function passthroughSchema(): CoachToolInputSchema {
-  return z.looseObject({});
-}
-
-function toolInputSchema(tool: ToolSet[string]): CoachToolInputSchema {
-  try {
-    const jsonSchema = asSchema(tool.inputSchema).jsonSchema;
-    const converted = z.fromJSONSchema(jsonSchema as never, { defaultTarget: "draft-7" });
-    const shape = (converted as { shape?: Record<string, unknown> }).shape;
-    if (shape !== undefined && Object.keys(shape).length > 0) return shape;
-  } catch {
-    return passthroughSchema();
-  }
-  return passthroughSchema();
-}
-
-function textResult(text: string, isError?: boolean): CoachToolResult {
-  return isError === true
-    ? { content: [{ type: "text", text }], isError: true }
-    : { content: [{ type: "text", text }] };
-}
-
-export function buildCoachToolDefinitions(
-  tools: ToolSet,
-  ctx: CoachToolContext,
-): CoachToolDefinition[] {
-  const log = new ToolCallLog("claude-cli", ctx.messages);
-  return Object.entries(tools).map(([name, tool]) => ({
-    name,
-    description: tool.description ?? name,
-    inputSchema: toolInputSchema(tool),
-    handler: async (args: Record<string, unknown>): Promise<CoachToolResult> => {
-      const toolCallId = log.nextCallId();
-      if (typeof tool.execute !== "function") {
-        markTurnToolFailure(ctx.context, name);
-        return textResult(`Tool "${name}" is not executable`, true);
-      }
-      const validation = await safeValidateTypes({
-        value: args,
-        schema: asSchema(tool.inputSchema),
-      });
-      if (!validation.success) {
-        markTurnToolFailure(ctx.context, name);
-        return textResult(
-          `Invalid arguments for tool "${name}": ${validation.error.message}`,
-          true,
-        );
-      }
-      try {
-        const result = await tool.execute(validation.value, {
-          toolCallId,
-          messages: log.seenByModel(),
-          abortSignal: ctx.signal,
-          experimental_context: ctx.context,
-        });
-        return textResult(log.answer(toolCallId, name, result));
-      } catch (err) {
-        markTurnToolFailure(ctx.context, name);
-        return textResult(err instanceof Error ? err.message : String(err), true);
-      }
-    },
-  }));
-}
-
-export interface CoachToolSurface {
-  readonly server: McpSdkServerConfigWithInstance;
-  readonly toolNames: string[];
-}
-
-export function buildCoachToolSurface(tools: ToolSet, ctx: CoachToolContext): CoachToolSurface {
-  const definitions = buildCoachToolDefinitions(tools, ctx);
-  const server = createSdkMcpServer({
-    name: CLAUDE_CLI_MCP_SERVER_NAME,
-    tools: definitions as never,
-  });
-  return {
-    server,
-    toolNames: definitions.map((definition) => `${CLAUDE_CLI_TOOL_PREFIX}${definition.name}`),
-  };
-}
-
-export function buildCanUseTool(allowed: readonly string[]): CanUseTool {
-  const permitted = new Set(allowed);
-  return async (toolName, input) =>
-    permitted.has(toolName)
-      ? { behavior: "allow", updatedInput: input }
-      : { behavior: "deny", message: `${toolName} is not permitted` };
-}
 
 function messageText(message: ModelMessage): string {
   const content = message.content;
@@ -549,6 +437,7 @@ export function buildGenerationOptions(
     tools: toolNames,
     allowedTools: toolNames,
     canUseTool: buildCanUseTool(toolNames),
+    hooks: surface?.hooks,
     maxTurns:
       opts.stepLimit === Number.POSITIVE_INFINITY
         ? undefined

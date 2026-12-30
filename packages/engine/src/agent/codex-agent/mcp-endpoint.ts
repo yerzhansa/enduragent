@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { asSchema, safeValidateTypes } from "@ai-sdk/provider-utils";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { ModelMessage, ToolSet } from "ai";
+import type { ToolSet } from "ai";
 import { z } from "zod";
 
 import { CODEX_MCP_BEARER_ENV_NAME, CODEX_MCP_SERVER_NAME } from "./config-overrides.js";
@@ -35,7 +35,7 @@ export interface CoachMcpEndpointOptions {
   readonly tools: ToolSet;
   readonly ctx: unknown;
   readonly abortSignal?: AbortSignal;
-  readonly messages?: readonly ModelMessage[];
+  readonly log?: ToolCallLog;
 }
 
 export interface CoachMcpEndpoint {
@@ -67,7 +67,7 @@ function toolInputSchema(tool: ToolSet[string]): z.ZodType {
 export function buildCoachMcpToolDefinitions(
   options: CoachMcpEndpointOptions,
 ): CoachMcpToolDefinition[] {
-  const log = new ToolCallLog("codex-agent", options.messages ?? []);
+  const log = options.log ?? new ToolCallLog("codex-agent", []);
   return Object.entries(options.tools).map(([name, tool]) => ({
     name,
     description: tool.description ?? name,

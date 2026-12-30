@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -122,7 +123,7 @@ describe("ChatStore.load corrupt-line tolerance", () => {
     const result = store.load("123");
 
     expect(result).toEqual({ messages: [], lastMessageTime: null });
-    expect(store.hasSession("123")).toBe(false);
+    expect(existsSync(join(sessionsDir, "123.jsonl"))).toBe(false);
 
     const side = sidecars("123");
     expect(side).toHaveLength(1);

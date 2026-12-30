@@ -48,6 +48,7 @@ const AI_RECEIPT_TONES = {
   checking: "neutral",
   "not-answering": "warning",
   unreachable: "warning",
+  refused: "warning",
   "other-device": "warning",
   "key-failed": "warning",
   "no-credits-yet": "warning",

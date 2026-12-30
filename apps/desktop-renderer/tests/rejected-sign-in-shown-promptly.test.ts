@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDesktopCoachClientProvider } from "../src/coach-client";
 import { createIntervalsSignInHealth } from "../src/intervals-sign-in-health";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { intervalsSignInNeedsRenewal } from "../src/state/sync-slice";
 import { createTrainingSyncCoordinator } from "../src/training-sync";
 import { runtimeSnapshot, startFakeCoachSocket } from "./fake-coach-socket";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 afterEach(() => {
   vi.useRealTimers();

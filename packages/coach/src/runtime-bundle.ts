@@ -117,9 +117,7 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
       skipCoachDecision: (request) => run((bundle) => bundle.engine.skipCoachDecision(request)),
       resumeCoachDecision: (request, onEvent) =>
         runTurn((bundle) => bundle.engine.resumeCoachDecision(request, onEvent)),
-      resetSession: (request) => run((bundle) => bundle.engine.resetSession(request)),
       settle: (request) => run(async (bundle) => bundle.engine.settle?.(request)),
-      hasSession: (request) => run((bundle) => bundle.engine.hasSession(request)),
       getAthleteState: () => run((bundle) => bundle.engine.getAthleteState()),
     },
     spendMeter: {

@@ -67,6 +67,7 @@ export function createStoreUpdateController(input: {
   const listeners = new Set<(state: DesktopUpdateState) => void>();
 
   let memory: StoreUpdateMemory = record.read();
+  const lastInstallDeclined = memory.install === "declined";
   let notice: DesktopUpdateNotice | undefined = NOT_INSTALLED.includes(memory.install)
     ? "not-installed"
     : undefined;
@@ -457,6 +458,7 @@ export function createStoreUpdateController(input: {
 
   return {
     state,
+    lastInstallDeclined,
     start() {
       if (started || closed) return Promise.resolve();
       started = true;

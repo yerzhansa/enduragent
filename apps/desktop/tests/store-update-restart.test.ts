@@ -75,7 +75,7 @@ describe("a click on Restart to update", () => {
     expect(subject.controller.state()).toEqual({
       status: "installing",
       version: "0.19.0",
-      mayAsk: true,
+      installCall: "window",
     });
     expect(subject.steps).toEqual(["show installing started", "quit installing started"]);
   });
@@ -88,7 +88,7 @@ describe("a click on Restart to update", () => {
     const allowed = subject.fake.call("silent-allowed");
     await subject.advance(2 * MINUTE);
     expect(allowed.gaveUp).toEqual(["cancel"]);
-    expect(subject.controller.state()).toEqual({ status: "installing", mayAsk: true });
+    expect(subject.controller.state()).toEqual({ status: "installing", installCall: "window" });
   });
 });
 
@@ -100,7 +100,7 @@ describe("the second silent download", () => {
     stepOne.report({ step: "waiting", state: "completed", downloadedBytes: 9, packageBytes: 9 });
     expect(subject.controller.state()).toEqual({ status: "asking-restart" });
     await stepOne.answer("done");
-    expect(subject.controller.state()).toEqual({ status: "installing" });
+    expect(subject.controller.state()).toEqual({ status: "installing", installCall: "silent" });
     expect(subject.steps).toEqual(["show installing started", "quit installing started"]);
   });
 
@@ -110,7 +110,7 @@ describe("the second silent download", () => {
     expect(subject.controller.state()).toEqual({ status: "asking-restart" });
     expect(subject.disk.kept()).toEqual({ downloaded: true });
     await stepOne.answer("done");
-    expect(subject.controller.state()).toEqual({ status: "installing" });
+    expect(subject.controller.state()).toEqual({ status: "installing", installCall: "silent" });
   });
 
   it("becomes a download, then waits for a new click that leaves it out", async () => {
@@ -124,7 +124,11 @@ describe("the second silent download", () => {
     expect(subject.steps).toEqual([]);
     await clickRestart(subject, true, NEWER);
     expect(subject.fake.count("download-silent")).toBe(2);
-    expect(subject.controller.state()).toEqual({ status: "installing", version: "0.19.0" });
+    expect(subject.controller.state()).toEqual({
+      status: "installing",
+      version: "0.19.0",
+      installCall: "silent",
+    });
   });
 
   it("shows Download update when its download fails, and stops silent downloads", async () => {
@@ -147,7 +151,7 @@ describe("the second silent download", () => {
     await subject.fake.call("download-window").answer("done");
     await clickRestart(subject, true);
     expect(subject.fake.count("download-silent")).toBe(2);
-    expect(subject.controller.state()).toEqual({ status: "installing" });
+    expect(subject.controller.state()).toEqual({ status: "installing", installCall: "silent" });
   });
 
   it("is left out at the next click after an error", async () => {
@@ -157,7 +161,7 @@ describe("the second silent download", () => {
     expect(subject.disk.kept()).toEqual({ downloaded: true });
     await clickRestart(subject, true);
     expect(subject.fake.count("download-silent")).toBe(2);
-    expect(subject.controller.state()).toEqual({ status: "installing" });
+    expect(subject.controller.state()).toEqual({ status: "installing", installCall: "silent" });
   });
 
   it("ends after 2 minutes without a report, and is left out at the next click", async () => {
@@ -234,7 +238,7 @@ describe("the 10 minutes of the second silent download", () => {
     await subject.advance(10 * MINUTE);
     await clickRestart(subject, true);
     expect(subject.fake.count("download-silent")).toBe(2);
-    expect(subject.controller.state()).toEqual({ status: "installing" });
+    expect(subject.controller.state()).toEqual({ status: "installing", installCall: "silent" });
   });
 
   it("do not end a download that starts in them, only its 60 minutes do", async () => {
@@ -284,7 +288,7 @@ describe("the wait before the shutdown", () => {
     expect(subject.controller.isInstallRequested()).toBe(false);
     expect(subject.steps).toEqual([]);
     await subject.advance(SECOND);
-    expect(subject.controller.state()).toEqual({ status: "installing", mayAsk: true });
+    expect(subject.controller.state()).toEqual({ status: "installing", installCall: "window" });
     expect(subject.steps).toEqual(["show installing started", "quit installing started"]);
     expect(subject.fake.count("list")).toBe(2);
   });
@@ -357,7 +361,7 @@ describe("an error directly before the shutdown", () => {
     });
     await toReady(subject);
     await clickRestart(subject);
-    expect(subject.controller.state()).toEqual({ status: "installing", mayAsk: true });
+    expect(subject.controller.state()).toEqual({ status: "installing", installCall: "window" });
     expect(subject.steps).toEqual(["show installing started", "quit installing started"]);
   });
 

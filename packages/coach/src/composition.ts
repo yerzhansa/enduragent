@@ -91,6 +91,7 @@ import {
 import {
   changesRuntimeConfig,
   clearsChatGptProfile,
+  refusalWhileReplying,
   runtimeConfigRefusal,
 } from "./runtime-config-refusal.js";
 import {
@@ -994,17 +995,10 @@ export async function createLocalCoachComposition(
       runtime.startScheduler();
       schedulerStarted = true;
     };
-    const refuseDisconnectWhileReplying = (request: ConfigureRuntimeRpcParams) => {
-      if (request.intervals?.clear_credential !== true || !reconfigurable.replying()) {
-        return undefined;
-      }
-      const refusal = runtimeConfigRefusal(request, unapprovedConfig, input.env);
-      if (refusal !== undefined) return refusal;
-      const candidate = mergedRuntimeConfig(unapprovedConfig, request);
-      return changesRuntimeConfig(request, unapprovedConfig, openRouterFreeRoute, candidate)
-        ? "busy-replying"
+    const refuseWhileReplying = (request: ConfigureRuntimeRpcParams) =>
+      reconfigurable.replying()
+        ? refusalWhileReplying(request, unapprovedConfig, input.env, openRouterFreeRoute)
         : undefined;
-    };
     const applyRuntimeConfig = async (
       request: ConfigureRuntimeRpcParams,
       signal: AbortSignal,
@@ -1370,7 +1364,7 @@ export async function createLocalCoachComposition(
         intervalsCredentials: options.liveIntervals,
         historyNewestDate: () => referencePlan(approvedConfig()).window.newest,
         calendarTimeZone: () => resolveUserTimezone(approvedConfig().session.timezone),
-        refuseDisconnectWhileReplying,
+        refuseWhileReplying,
         applyRuntimeConfig,
         verifyIntervalsCredential,
         intervalsVerificationPending,

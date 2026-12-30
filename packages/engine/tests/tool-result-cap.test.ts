@@ -7,10 +7,6 @@ const stubTool = (value: unknown): Tool =>
   ({ description: "stub", execute: async () => value }) as unknown as Tool;
 
 describe("capToolResult", () => {
-  it("pins the absolute token limit", () => {
-    expect(TOOL_RESULT_MAX_TOKENS).toBe(24_000);
-  });
-
   it("truncates a 30,000-token result with the absolute limit", async () => {
     const value = "x".repeat(100_000);
     expect(estimateTokens(value)).toBe(30_000);

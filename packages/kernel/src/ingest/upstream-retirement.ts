@@ -3,6 +3,7 @@ import type { SqlReadStore, SqlStore } from "../store/ports.js";
 import type { ImportBatch } from "./import-report.js";
 import { parseEnvelope } from "./source-ledger.js";
 import type { SelectedSourceRow } from "./source-rows.js";
+import { moveMatchesToRideDaysInTransaction } from "./stored-ride-day.js";
 
 export interface UpstreamActivityList {
   readonly source: "intervals-icu";
@@ -437,6 +438,7 @@ export async function settleRideStateInTransaction(
     await clearRideState(store, next, ["activity_review"]);
     await moveRows(store, parking, next, ["activity_review"]);
   }
+  await moveMatchesToRideDaysInTransaction(store);
 }
 
 export async function holdsRideState(store: Pick<SqlReadStore, "get">): Promise<boolean> {

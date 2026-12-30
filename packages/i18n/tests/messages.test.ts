@@ -6,14 +6,13 @@ import { createPhrasebook, loadCatalog } from "../src/messages.js";
 import english from "../catalogs/en.json";
 
 describe("phrasebooks", () => {
-  it("renders fixed coach and CLI copy from the Italian catalog", async () => {
+  it("renders fixed coach copy from the Italian catalog", async () => {
     const italian = await createPhrasebook({ tag: "it", locale: "it-IT" });
     const catalog = (await loadCatalog("it")) as {
-      coach: { fallback: { stepLimit: string } };
-      cli: { language: { choose: string } };
+      coach: { fallback: { stepLimit: string; writesSaved: string } };
     };
     expect(italian.say("coach.fallback.stepLimit")).toBe(catalog.coach.fallback.stepLimit);
-    expect(italian.say("cli.language.choose")).toBe(catalog.cli.language.choose);
+    expect(italian.say("coach.fallback.writesSaved")).toBe(catalog.coach.fallback.writesSaved);
     expect(italian.say("coach.fallback.stepLimit")).not.toBe(english.coach.fallback.stepLimit);
   });
   it("does not write startup copy to the terminal", async () => {

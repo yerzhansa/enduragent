@@ -172,7 +172,6 @@ describe("authoritative setup readiness", () => {
     setSavingOwners(["session"]);
     wizard.rendered.rerender(<SettingsSetupPanel />);
     expect(document.querySelector('[data-setup-host="settings"]')).not.toBeNull();
-    expect(document.querySelector('[data-setup-row="telegram"]')).toBeNull();
     expect(screen.queryByText("Your training data stays on this Mac.")).toBeNull();
     expect(document.querySelector('[data-setup-trigger="ai"]')).toBeDisabled();
     expect(document.querySelector('[data-setup-trigger="training"]')).toBeDisabled();

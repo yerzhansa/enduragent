@@ -7,9 +7,7 @@ import { createFirstSyncController } from "./first-sync";
 import { createIntervalsSignInHealth } from "./intervals-sign-in-health";
 import { createFirstSyncViewAdapter } from "./state/adapters/first-sync";
 import { createOnboardingViewAdapter } from "./state/adapters/onboarding";
-import { createRideImportAdapter } from "./state/adapters/ride-import";
 import {
-  createAthleteSettingsAdapter,
   createConversationSettingsAdapter,
   createCoachSettingsAdapter,
   createCredentialSettingsAdapter,
@@ -38,11 +36,10 @@ import { createTrainingContextController } from "./training-context/controller";
 import { createManualSyncController } from "./training-context/manual-sync";
 import { createTrainingSyncCoordinator } from "./training-sync";
 import { createSpendMeterController } from "./spend-meter/controller";
-import { createDesktopUpdateController } from "./update/controller";
+import { createDesktopUpdateController, storeInstallCall } from "./update/controller";
 import { createProviderModelSettingsController } from "./settings/provider-model-controller";
 import { createSettingsPanes } from "./settings/panes";
 import { createLanguageSettingsController } from "./settings/language-controller";
-import { createAthleteSettingsController } from "./settings/athlete-controller";
 import { createSessionSettingsController } from "./settings/session-controller";
 import { createCredentialSettingsController } from "./settings/credential-controller";
 import { credentialSettingsBridge } from "./settings/credential-bridge";
@@ -208,14 +205,9 @@ export function bootRenderer(): Disposer {
   const onboardingBridge = createClientOnboardingBridge(clients, signInHealth);
 
   const rideImports = createRideImportController(onboardingBridge);
-  const rideImportAdapter = createRideImportAdapter({
-    imports: rideImports,
-    publish: (next) => store.getState().setRideImport(next),
-    onSucceeded: () => {
-      void trainingContextController.refresh();
-    },
+  const stopRideImportRefresh = rideImports.subscribe((state) => {
+    if (state.status === "succeeded") void trainingContextController.refresh();
   });
-  store.getState().bindRideImportActions(rideImportAdapter.port);
   const onboardingCompletion = createOnboardingCompletionController({
     storage: () => window.localStorage,
     onComplete: (completion) => void firstSyncController.start(completion),
@@ -228,8 +220,6 @@ export function bootRenderer(): Disposer {
     credentials: credentialDrafts,
     view: onboardingAdapter.view,
     rideImports,
-    onRideImportPresentationChange: (presenting) =>
-      store.getState().setRideImportSuppressed(presenting),
     onActiveSelectionChanged: () => settingsPanes.reloadAfterSetup(),
     ownsDroppedImportFiles: () => setupSurfaceOnScreen(store.getState()),
     credentialMutationsBlocked: () => onboardingCredentialMutationsBlocked(store.getState()),
@@ -239,6 +229,9 @@ export function bootRenderer(): Disposer {
   const disposeFirstSyncStart = store.subscribe((state, previousState) => {
     if (!intervalsConnectedNow(previousState.onboarding, state.onboarding)) return;
     onboardingCompletion.complete(toOnboardingCompletion(state.onboarding.wizard));
+  });
+  const disposeSignInSettled = window.enduragentAuth.onIntervalsSignInSettled(() => {
+    void signInHealth.refresh().then(onboarding.refreshSignInStatus);
   });
   const openSetupFromSettings = (): void => {
     const heading = document.querySelector<HTMLElement>("#setup-panel-title-settings");
@@ -250,9 +243,6 @@ export function bootRenderer(): Disposer {
   });
   const credentialAdapter = createCredentialSettingsAdapter({
     publish: (state) => store.getState().patchSettings({ credentials: state }),
-  });
-  const athleteAdapter = createAthleteSettingsAdapter({
-    publish: (state) => store.getState().patchSettings({ athlete: state }),
   });
   const conversationAdapter = createConversationSettingsAdapter({
     publish: (state) => store.getState().patchSettings({ conversation: state }),
@@ -269,19 +259,12 @@ export function bootRenderer(): Disposer {
   const credentialSettingsController = createCredentialSettingsController({
     clients,
     ...credentialSettingsBridge(window.enduragentAuth),
-    openSetup: openSetupFromSettings,
     onDeleted: refreshOnboardingCredentials,
     onReconciled: refreshOnboardingCredentials,
     credentialMutationsBlocked: () =>
       onboardingCredentialMutationActive(store.getState().onboarding),
     beginMutation: () => store.getState().beginSettingsMutation("credential"),
     view: credentialAdapter.view,
-  });
-  const athleteSettingsController = createAthleteSettingsController({
-    clients,
-    openSetup: openSetupFromSettings,
-    beginMutation: () => store.getState().beginSettingsMutation("athlete"),
-    view: athleteAdapter.view,
   });
   const providerModelSettingsController = createProviderModelSettingsController({
     load: () => window.enduragentAuth.llmConfiguration(),
@@ -297,7 +280,7 @@ export function bootRenderer(): Disposer {
   const settingsPanes = createSettingsPanes({
     coach: providerModelSettingsController,
     credentials: credentialSettingsController,
-    others: [athleteSettingsController, sessionSettingsController],
+    others: [sessionSettingsController],
     onActivate: () => {
       void languageSettingsController.refresh();
       onboarding.refreshSignInStatus();
@@ -307,7 +290,6 @@ export function bootRenderer(): Disposer {
     panes: settingsPanes,
     coach: coachAdapter.port,
     credentials: credentialAdapter.port,
-    athlete: athleteAdapter.port,
     conversation: conversationAdapter.port,
     spend: spendAdapter.port,
     update: updateAdapter.port,
@@ -315,10 +297,10 @@ export function bootRenderer(): Disposer {
     units: {
       set: (value) => void trainingContextController.setUnitsPreference(value),
     },
-    openSetup: openSetupFromSettings,
   });
   const disposeDroppedRideImports = subscribeToDroppedRideImports({
     subscribe: onboardingBridge.onDroppedImportFiles,
+    windowTaken: () => storeInstallCall(store.getState().settings.update.state) !== null,
     onboarding,
     resident: {
       importDroppedFiles: (paths) => void rideImports.importPaths("resident", paths),
@@ -356,13 +338,13 @@ export function bootRenderer(): Disposer {
     disposed = true;
     store.getState().bindSettingsPorts(null);
     store.getState().bindSyncActions(null);
-    store.getState().bindRideImportActions(null);
     store.getState().bindTrainingExportActions(null);
     store.getState().bindOnboardingActions(null);
     stopAppState();
     usageEvents.dispose();
     disposeFreeCoach();
     disposeFirstSyncStart();
+    disposeSignInSettled();
     disposeHistoryRefresh();
     store.getState().bindConversationHistoryActions(null);
     conversationHistory.dispose();
@@ -375,13 +357,12 @@ export function bootRenderer(): Disposer {
     desktopUpdateController.dispose();
     providerModelSettingsController.dispose();
     credentialSettingsController.dispose();
-    athleteSettingsController.dispose();
     sessionSettingsController.dispose();
     disposeDroppedRideImports();
     disposeDroppedChatAttachments();
     onboarding.dispose();
     onboardingAdapter.dispose();
-    rideImportAdapter.dispose();
+    stopRideImportRefresh();
     firstSyncController.dispose();
     manualSyncController.dispose();
     trainingSyncCoordinator.dispose();
