@@ -222,6 +222,7 @@ export interface RealCoachAppOptions {
   readonly launch?: () => {
     readonly environment: Record<string, string>;
     readonly nodeArguments: readonly string[];
+    readonly appRoot?: string;
   };
 }
 
@@ -281,7 +282,7 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
             executablePath: resolveElectronBinary(),
             args: [
               ...(extra?.nodeArguments ?? []),
-              desktopRoot,
+              extra?.appRoot ?? desktopRoot,
               ...desktopFixtureLaunchArgs(process.platform, process.env.CI),
             ],
             cwd: desktopRoot,
