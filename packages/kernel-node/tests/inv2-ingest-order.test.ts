@@ -122,6 +122,34 @@ function matchingPlatformArtifact(): PlatformImportArtifact {
   };
 }
 
+function swimArtifact(id: string, start: number): PlatformImportArtifact {
+  const activity = { id, start, duration: 4, distance: 100 };
+  return {
+    source: "intervals-icu",
+    activity_id: id,
+    activity,
+    dedup: {
+      sport_family: "swimming",
+      is_transition: false,
+      start_utc: start,
+      duration_s: 4,
+      distance_m: 100,
+    },
+    concerns: {
+      "session.sport": "swimming",
+      "session.start_utc": start,
+      "session.local_date_key": 19980705,
+      "session.elapsed_s": 4,
+      "session.distance_m": 100,
+      "session.is_transition": false,
+      "session.summary_json": JSON.stringify(sortKeys(activity)),
+      "stream:time": { timestamps: [start, start + 4], values: [start, start + 4] },
+    },
+    raw_snapshot_address: null,
+    raw_snapshot_rel_path: null,
+  };
+}
+
 const streamChannelGroups = [
   [
     "time",
@@ -388,6 +416,43 @@ describe("real SQLite dedup ordering", () => {
           })
         ).clusters,
       ).toHaveLength(2);
+    } finally {
+      await value.store.close();
+    }
+  });
+  it("imports a ride next to a saved pair that only overlaps and a saved pair from two devices", async () => {
+    const value = await fresh();
+    try {
+      const swimStart = Date.parse("1998-07-05T05:13:20Z") / 1_000;
+      const runtime = createNodeImportRuntime(value);
+      const savedPairs = () =>
+        value.store.all(
+          "SELECT * FROM ingest_dedup_pair_state ORDER BY candidate_a ASC, candidate_b ASC",
+        );
+      await importFilesWithReport({ ...value, inputPaths: differentSerialFitPaths(value.root) });
+      await runtime.importBatchWithReport({
+        files: [],
+        platform_records: [swimArtifact("ten-minutes-later", swimStart + 600)],
+      });
+      const before = await savedPairs();
+      expect(before.filter((pair) => pair.confirm_queue_json !== null)).toHaveLength(1);
+      expect(
+        before.filter(
+          (pair) =>
+            pair.overlap_watchlist_json !== null &&
+            pair.edge_tier === null &&
+            pair.threshold_near_miss_json === null &&
+            pair.confirm_queue_json === null,
+        ),
+      ).toHaveLength(2);
+
+      await runtime.importBatchWithReport({
+        files: [],
+        platform_records: [swimArtifact("twenty-minutes-later", swimStart + 1_200)],
+      });
+
+      expect(await savedPairs()).toEqual(expect.arrayContaining([...before]));
+      expect(await value.store.get("SELECT count(*) c FROM session")).toEqual({ c: 4 });
     } finally {
       await value.store.close();
     }
