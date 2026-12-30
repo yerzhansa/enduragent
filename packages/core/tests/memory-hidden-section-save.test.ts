@@ -336,7 +336,7 @@ describe("a blind save that keeps every stored line of a section that the coach 
       "a new line before and between them",
       `${BACK}\n- Left knee hurts above 90 rpm\n- New\n- Saddle raised 5 mm`,
     ],
-    ["other spaces", "  -  Left knee  hurts above 90 rpm \r\n\t- Saddle raised 5 mm"],
+    ["other spaces", "  -  Left knee  hurts above 90 rpm \r\n  - Saddle raised 5 mm"],
     ["empty lines between them", "- Left knee hurts above 90 rpm\n\n \n- Saddle raised 5 mm\n"],
     ["other list marks", "* Left knee hurts above 90 rpm\n• Saddle raised 5 mm"],
     ["no list marks", "Left knee hurts above 90 rpm\nSaddle raised 5 mm"],
@@ -367,6 +367,7 @@ describe("a blind save that keeps every stored line of a section that the coach 
     ["a line that says more", `- Left knee hurts above 90 rpm, less now\n- Saddle raised 5 mm`],
     ["another number", "- Left knee hurts above 80 rpm\n- Saddle raised 5 mm"],
     ["only one of the lines", "- Saddle raised 5 mm"],
+    ["a line moved under another one", "- Left knee hurts above 90 rpm\n  - Saddle raised 5 mm"],
   ])("is refused with %s", async (_what, content) => {
     memory.writeSection(HISTORY, OLD);
 
