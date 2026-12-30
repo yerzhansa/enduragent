@@ -71,7 +71,6 @@ Each row names the property and the rules that were taken out to show that it ca
 | `AnswerHadSeenTheQuestion` | ChatQueue | A message is the answer only if this question was on the screen, not none and not an older one | FR-022, edge case | `answer-names-the-question`, `answer-names-which-question` |
 | `OneAnswer` | ChatQueue | A question has one answer and one reply | FR-021, FR-022, edge case | `first-answer-counts` |
 | `OneCardPerTurn` | ChatQueue | Retry makes no second card or question | Edge case | `one-card-per-turn` |
-| `NothingIsSavedTwice` | ChatQueue | A new try of a turn (Retry, or a try after the AI refused the key) does not save the note of an earlier try again, because the claim keeps the note and the Coach is told of it | Issue 519 | `tell-the-saved-note`, `claim-keeps-the-note` |
 | `TurnKeepsItsCards` | ChatQueue | A turn that stops, is refused or loses one message stays the same turn, so it knows the cards that it made | Edge case | `remove-keeps-the-turn`, `retried-turn-goes-first` |
 | `CheckLivesInsideTheReply` | ChatFeed | Stop ends the Plan Change check, and no card comes later | FR-017, edge case | `stop-ends-the-check` |
 | `PlanChangeWaitsForTheAthlete` | ChatFeed | A waiting Plan Change ends only with a press, or when a sync finds another Plan | FR-018, FR-037 | `delete-keeps-plan-change` |
@@ -112,6 +111,8 @@ Each row names the property and the rules that were taken out to show that it ca
 
 It also has a reply that was cut off before its end (`CutOff`). Its written part goes into the history as a try that did not finish. When that save fails, the part is lost: it is not kept in memory, so it never becomes `kept`, and Retry asks the AI again. The claim keeps how the reply ended (`ended`), and `truth` is how it really ended.
 
+The note that the Coach saves during a reply (`SaveNote`) is here too, and not in `ChatQueue.tla`: with it, that model did not finish in 5 minutes. Nothing is lost by that. `ChatQueue.tla` lets every running reply be refused or stop, with or without a note, and in both cases the turn keeps its place in the queue.
+
 | Property | Plain meaning | Spec 004 | Breaks without |
 | --- | --- | --- | --- |
 | `SavedAtMostOnce` | The history has a reply at most once, also when the app quits right after the save | FR-004, SC-001 | `forget-after-saving`, `close-saved-turns` |
@@ -120,6 +121,7 @@ It also has a reply that was cut off before its end (`CutOff`). Its written part
 | `LaterMessagesWait` | A later message goes only after the earlier ones are saved or discarded | FR-004 | `unsaved-holds-the-queue`, `send-in-order` |
 | `OnlyAFinishedReplyIsSaved` | The written part of a cut reply never comes into the history as the answer | Issue 516 | `part-is-no-reply` |
 | `EndIsTrue` | What the window says after a restart about how the reply ended is how the last try ended. When the app closed during the reply, it says nothing of an end. | Issue 516 | `new-try-forgets-the-end` |
+| `NothingIsSavedTwice` | A new try of a turn does not save the note of an earlier try again, because the claim keeps the note and the Coach is told of it. This is true after Retry, after the AI refused the turn, and after a restart. | Issue 519 | `tell-the-saved-note`, `claim-keeps-the-note`, `restart-keeps-the-note` |
 | `KeptReplyEnds` | A kept reply does not stay for ever. It is saved without a press when the disk has room again. | FR-004 | `save-again-without-a-press` |
 | `NextMessageGoes` | When the kept reply is saved or discarded, the next message goes by itself | FR-004 | `saving-wakes-the-queue` |
 
@@ -140,6 +142,8 @@ It leaves out a write that lands while its answer is lost, an edit in intervals.
 
 - **How a reply ends for each AI.** Which answer counts as cut, empty or failed is in `reply-end-on-every-route.test.ts`.
 - **A note without its claim.** The model saves the note and its line in the claim in one step. When the app quits between the two, or the claim cannot be written, Retry can save the note again.
+- **A message that counts as sent.** A note counts as an answer of the AI, so a refusal after it is a failure that waits for Retry, and the message counts as sent one time. The models have both ends of a refused reply, but not the rule that chooses between them. `reply-after-a-saved-note.test.ts` has it.
+- **A note on a full disk.** The memory is on the same disk, so the model saves no note while the disk is full.
 - **A second note in the same try.** After the Coach was told of the saved note, it can still save a different one. If the two notes say the same is the Coach's judgement.
 - **A failure and a Stop are one end.** `ended` has `stopped` for both. `desktop-chat-sender.test.ts` checks each word that the claim keeps.
 - **The text box.** The model has no text box, so it does not check that it stays on (FR-001, FR-002, C-005). It checks only that a card never stops the queue. `coach-chat-composer.test.tsx` checks the text box.

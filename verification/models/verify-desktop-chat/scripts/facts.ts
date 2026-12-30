@@ -225,7 +225,7 @@ const FACTS: readonly Fact[] = [
   {
     file: `${QUEUE}/chat-queue-record.ts`,
     code: "withSavedNote",
-    rules: ["claim-keeps-the-note"],
+    rules: ["claim-keeps-the-note", "restart-keeps-the-note"],
     sha: "4fefb57f3380",
   },
   {

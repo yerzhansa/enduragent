@@ -16,6 +16,10 @@ EXTENDS Integers, FiniteSets, TLC
   full. It is never kept as a reply, so Retry asks the AI again. The claim keeps how
   the reply ended, and the window reads it after a restart.
 
+  During its reply the Coach can save a note in the memory. The note stays when the
+  reply fails. The claim keeps that the note was saved, and a new try of the turn is
+  told so. The note is here and not in ChatQueue.tla, which is too large for it.
+
   From a saved reply on, the steps are the same as in DesktopChat.tla, so cards
   and questions are not here.
 
@@ -24,14 +28,15 @@ EXTENDS Integers, FiniteSets, TLC
 
 CONSTANTS
   Msgs,       \* messages that the athlete can send, in this order
-  MaxEvents,  \* how many times the disk can fill or the app can quit in one run
+  MaxEvents,  \* how many times the disk can fill, the app can quit or the AI can refuse
   Without     \* the design rules that are taken out
 
 AllRules == {
   "keep-the-reply", "retry-only-saves", "forget-after-saving", "save-only-this-turn",
   "one-save-at-a-time", "close-saved-turns", "send-in-order", "unsaved-holds-the-queue",
   "save-again-without-a-press", "saving-wakes-the-queue", "part-is-no-reply",
-  "new-try-forgets-the-end" }
+  "new-try-forgets-the-end", "tell-the-saved-note", "claim-keeps-the-note",
+  "restart-keeps-the-note" }
 
 ASSUME Without \subseteq AllRules
 
@@ -52,10 +57,14 @@ VARIABLES
   ended,     \* how the last try ended, as the claim keeps it: none, cut, or stopped
              \* (by the athlete, or by a failure without text)
   truth,     \* how the last try really ended: none, cut, stopped, or quit
+  noted,     \* a note that the claimed turn saved: if the claim still has it, and how
+             \* many times the memory got it
   events
 
-vars == <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, events>>
-ending == <<ended, truth>>
+vars == <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, noted, events>>
+ending == <<ended, truth, noted>>
+
+NoNote == [claim |-> FALSE, times |-> 0]
 
 Claim == {m \in Msgs : msg[m] = "claimed"}
 Waiting == {m \in Msgs : msg[m] = "waiting"}
@@ -80,6 +89,7 @@ Init ==
   /\ finished = {}
   /\ ended = "none"
   /\ truth = "none"
+  /\ noted = NoNote
   /\ events = 0
 
 (* ---- the athlete ---- *)
@@ -96,6 +106,12 @@ BeginSave(saver, turn) ==
   /\ saving[saver] = {}
   /\ saving' = [saving EXCEPT ![saver] = turn]
 
+(* The same turn tries again: the claim keeps its note. *)
+NextTry ==
+  /\ truth' = "none"
+  /\ ended' = IF On("new-try-forgets-the-end") THEN "none" ELSE ended
+  /\ noted' = IF On("claim-keeps-the-note") THEN noted ELSE [noted EXCEPT !.claim = FALSE]
+
 (* Retry on a kept reply is one more try to save. On an ordinary stopped reply it
    lets the turn go again. *)
 Retry ==
@@ -104,13 +120,10 @@ Retry ==
   /\ NoSaveRuns
   /\ IF IsKept /\ On("retry-only-saves")
        THEN BeginSave("retry", kept) /\ UNCHANGED <<again, ending>>
-       ELSE /\ again' = TRUE
-            /\ truth' = "none"
-            /\ ended' = IF On("new-try-forgets-the-end") THEN "none" ELSE ended
-            /\ UNCHANGED saving
+       ELSE again' = TRUE /\ NextTry /\ UNCHANGED saving
   /\ UNCHANGED <<up, full, msg, reply, kept, saves, finished, events>>
 
-NoEnding == ended' = "none" /\ truth' = "none"
+NewClaim == ended' = "none" /\ truth' = "none" /\ noted' = NoNote
 
 (* The dropped reply can stay in memory: it belongs to a turn that is over. *)
 Discard ==
@@ -118,7 +131,7 @@ Discard ==
   /\ Settled
   /\ NoSaveRuns
   /\ msg' = [m \in Msgs |-> IF m \in Claim THEN "dropped" ELSE msg[m]]
-  /\ NoEnding
+  /\ NewClaim
   /\ UNCHANGED <<up, full, reply, again, kept, saving, saves, finished, events>>
 
 (* ---- the coach process ---- *)
@@ -137,7 +150,7 @@ StartNext ==
   /\ \E turn \in NextTurns :
        msg' = [m \in Msgs |-> IF m \in turn THEN "claimed" ELSE msg[m]]
   /\ reply' = "thinking"
-  /\ NoEnding
+  /\ NewClaim
   /\ UNCHANGED <<up, full, again, kept, saving, saves, finished, events>>
 
 StartAgain ==
@@ -153,14 +166,37 @@ Finish ==
   /\ finished' = finished \cup Claim
   /\ UNCHANGED <<up, full, msg, again, kept, saving, saves, ending, events>>
 
-(* When the disk is full, the claim perhaps cannot keep how the reply ended. *)
+(* The note goes into the memory at once, and not at the end of the reply. When an
+   earlier try of this turn saved a note, the Coach is told so and nothing is saved. *)
+SaveNote ==
+  /\ reply = "thinking"
+  /\ ~full
+  /\ noted.times < 2
+  /\ On("tell-the-saved-note") => ~noted.claim
+  /\ noted' = [claim |-> TRUE, times |-> noted.times + 1]
+  /\ UNCHANGED <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, events>>
+
+(* The AI refuses the key, the credit or the model before it does anything. The turn
+   goes again by itself, and a note of an earlier try stays in the claim. After a note
+   in the same try, a refusal is a failure: StopOrFail. *)
+Refuse ==
+  /\ reply = "thinking"
+  /\ events < MaxEvents
+  /\ reply' = "none"
+  /\ again' = TRUE
+  /\ NextTry
+  /\ events' = events + 1
+  /\ UNCHANGED <<up, full, msg, kept, saving, saves, finished>>
+
+(* When the disk is full, the claim perhaps cannot keep how the reply ended, and the
+   written part of a cut reply is lost. *)
 EndsEarly(how) ==
   /\ reply = "thinking"
   /\ reply' = "none"
   /\ truth' = how
   /\ ended' \in IF full THEN {ended, how} ELSE {how}
-  /\ kept' = IF how = "cut" /\ ~On("part-is-no-reply") THEN Claim ELSE kept
-  /\ UNCHANGED <<up, full, msg, again, saving, saves, finished, events>>
+  /\ kept' = IF how = "cut" /\ full /\ ~On("part-is-no-reply") THEN Claim ELSE kept
+  /\ UNCHANGED <<up, full, msg, again, saving, saves, finished, noted, events>>
 
 StopOrFail == EndsEarly("stopped")
 CutOff == EndsEarly("cut")
@@ -199,7 +235,7 @@ CloseTurn ==
   /\ Stopped
   /\ InHistory(Claim)
   /\ msg' = [m \in Msgs |-> IF m \in Claim THEN "saved" ELSE msg[m]]
-  /\ NoEnding
+  /\ NewClaim
   /\ UNCHANGED <<up, full, reply, again, kept, saving, saves, finished, events>>
 
 (* ---- outside events ---- *)
@@ -225,6 +261,7 @@ Quit ==
   /\ kept' = {}
   /\ saving' = Nobody
   /\ finished' = {}
+  /\ noted' = IF On("restart-keeps-the-note") THEN noted ELSE [noted EXCEPT !.claim = FALSE]
   /\ truth' = IF truth = "none" /\ Claim # {} /\ ~again THEN "quit" ELSE truth
   /\ events' = events + 1
   /\ UNCHANGED <<full, msg, again, saves, ended>>
@@ -238,6 +275,7 @@ Next ==
   \/ \E m \in Msgs : Send(m)
   \/ Retry \/ Discard
   \/ StartNext \/ StartAgain \/ Finish \/ StopOrFail \/ CutOff
+  \/ SaveNote \/ Refuse
   \/ FirstSave \/ TickSaves \/ (\E s \in Savers : EndSave(s)) \/ CloseTurn
   \/ Fill \/ Free \/ Quit \/ Start
 
@@ -257,6 +295,9 @@ SavedAtMostOnce == \A m \in Msgs : saves[m] <= 1
 (* What the window says about a stopped reply after a restart is true. When the app
    closed during the reply, the claim says nothing about its end. *)
 EndIsTrue == (Stopped /\ ~IsKept /\ ~InHistory(Claim)) => ended \in {"none", truth}
+
+(* Issue 519: a new try of the same turn does not save the note of an earlier try. *)
+NothingIsSavedTwice == noted.times <= 1
 
 DiscardedIsNeverSaved == \A m \in Msgs : msg[m] = "dropped" => saves[m] = 0
 
