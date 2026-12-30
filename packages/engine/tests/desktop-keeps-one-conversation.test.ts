@@ -46,16 +46,6 @@ async function createAgent() {
     return reply(turn === 1 ? "Ride easy, 45 minutes in zone 2." : "Keep tomorrow easy too.");
   });
   vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   const base = baseAgentConfig(dataDir);
   return new CoachAgent(cyclingSport as unknown as Sport, {
