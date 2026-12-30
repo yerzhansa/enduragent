@@ -217,9 +217,6 @@ function makeScript(): DesktopFixtureScript {
       if (request.method === "getUnitsPreference") {
         return response({ value: "metric", source: "default" });
       }
-      if (request.method === "hasSession") {
-        return response({ hasSession: false });
-      }
       if (request.method === "getCoachDecision") return response({ decision: null });
       if (request.method === "getChatQueue") return response(queueSnapshot());
       if (request.method === "enqueueChatMessage") {

@@ -226,9 +226,9 @@ describe("ConversationStore reset transaction recovery", () => {
     seedSession(chat, reset.chatId);
     transcript.createResetIntent(reset);
 
-    const recovered = new ConversationStore(chat, transcript);
+    new ConversationStore(chat, transcript);
 
-    expect(recovered.hasSession(reset.chatId)).toBe(false);
+    expect(existsSync(sessionPath(dataDir, reset.chatId))).toBe(false);
     expect(transcript.readResetIntent(reset.chatId)).toBeNull();
     expect(boundaryCount(dataDir, reset.chatId)).toBe(1);
     expect(resetArchives(dataDir, reset.chatId)).toHaveLength(1);
@@ -251,9 +251,9 @@ describe("ConversationStore reset transaction recovery", () => {
     appendFileSync(transcriptPath(dataDir, reset.chatId), '{"version":1,"kind":"conversation');
     const torn = readFileSync(transcriptPath(dataDir, reset.chatId));
 
-    const recovered = new ConversationStore(chat, transcript);
+    new ConversationStore(chat, transcript);
 
-    expect(recovered.hasSession(reset.chatId)).toBe(false);
+    expect(existsSync(sessionPath(dataDir, reset.chatId))).toBe(false);
     expect(readFileSync(transcriptPath(dataDir, reset.chatId)).subarray(0, torn.length)).toEqual(
       torn,
     );
@@ -271,7 +271,7 @@ describe("ConversationStore reset transaction recovery", () => {
 
     new ConversationStore(chat, transcript);
 
-    expect(chat.hasSession(reset.chatId)).toBe(false);
+    expect(existsSync(sessionPath(dataDir, reset.chatId))).toBe(false);
     expect(boundaryCount(dataDir, reset.chatId)).toBe(1);
     expect(resetArchives(dataDir, reset.chatId)).toHaveLength(1);
   });
@@ -368,10 +368,10 @@ describe("ConversationStore reset transaction recovery", () => {
     const temp = intentTempPath(dataDir, reset.chatId, reset.resetId);
     writeFileSync(temp, '{"version":1', { mode: 0o600 });
 
-    const recovered = new ConversationStore(chat, transcript);
+    new ConversationStore(chat, transcript);
 
     expect(existsSync(temp)).toBe(false);
-    expect(recovered.hasSession(reset.chatId)).toBe(true);
+    expect(existsSync(sessionPath(dataDir, reset.chatId))).toBe(true);
     expect(boundaryCount(dataDir, reset.chatId)).toBe(0);
     expect(resetArchives(dataDir, reset.chatId)).toHaveLength(0);
   });
@@ -405,7 +405,7 @@ describe("ConversationStore reset transaction recovery", () => {
         reason: "explicit-reset",
       }),
     ).toThrow(platformError("Transcript append was incomplete."));
-    expect(chat.hasSession(chatId)).toBe(true);
+    expect(existsSync(sessionPath(dataDir, chatId))).toBe(true);
     expect(transcript.readResetIntent(chatId)).toBeNull();
     expect(boundaryCount(dataDir, chatId)).toBe(0);
     expect(resetArchives(dataDir, chatId)).toHaveLength(0);
@@ -442,7 +442,7 @@ describe("ConversationStore reset transaction recovery", () => {
         reason: "explicit-reset",
       }),
     ).toThrow(platformError("Transcript append was incomplete."));
-    expect(chat.hasSession(chatId)).toBe(true);
+    expect(existsSync(sessionPath(dataDir, chatId))).toBe(true);
     expect(transcript.readResetIntent(chatId)).not.toBeNull();
     expect(boundaryCount(dataDir, chatId)).toBe(0);
     expect(new TranscriptStore(dataDir).readCurrentConversation(chatId)).toEqual([]);
@@ -450,7 +450,7 @@ describe("ConversationStore reset transaction recovery", () => {
 
     expect(store.load(chatId).messages).toEqual([]);
 
-    expect(chat.hasSession(chatId)).toBe(false);
+    expect(existsSync(sessionPath(dataDir, chatId))).toBe(false);
     expect(transcript.readResetIntent(chatId)).toBeNull();
     expect(boundaryCount(dataDir, chatId)).toBe(1);
     expect(transcript.readCurrentConversation(chatId)).toEqual([]);
@@ -490,7 +490,7 @@ describe("ConversationStore reset transaction recovery", () => {
     ).toThrow(platformError("Transcript append was incomplete."));
     expect(() => store.load(chatId)).toThrow(ConversationRecoveryError);
 
-    expect(chat.hasSession(chatId)).toBe(true);
+    expect(existsSync(sessionPath(dataDir, chatId))).toBe(true);
     expect(transcript.readResetIntent(chatId)).not.toBeNull();
     expect(boundaryCount(dataDir, chatId)).toBe(0);
     expect(new TranscriptStore(dataDir).readCurrentConversation(chatId)).toEqual([]);
@@ -519,47 +519,47 @@ describe("ConversationStore reset transaction recovery", () => {
         reason: "explicit-reset",
       }),
     ).toThrow(platformError("synthetic archive failure"));
-    expect(chat.hasSession(chatId)).toBe(true);
+    expect(existsSync(sessionPath(dataDir, chatId))).toBe(true);
     expect(transcript.readResetIntent(chatId)).not.toBeNull();
     expect(boundaryCount(dataDir, chatId)).toBe(1);
 
     expect(store.load(chatId).messages).toEqual([]);
-    expect(chat.hasSession(chatId)).toBe(false);
+    expect(existsSync(sessionPath(dataDir, chatId))).toBe(false);
     expect(transcript.readResetIntent(chatId)).toBeNull();
     expect(boundaryCount(dataDir, chatId)).toBe(1);
     expect(resetArchives(dataDir, chatId)).toHaveLength(1);
     expect(fileSyncs).toBe(2);
   });
 
-  it("keeps an unflushed explicit reset flush-pending when recovery finishes the archive", () => {
-    const dataDir = makeDataDir();
-    let fileSyncs = 0;
-    const chat = createChatStoreWithHooks(dataDir, 0, {
-      syncFile: (descriptor) => {
-        fileSyncs += 1;
-        if (fileSyncs === 1) throw new Error("synthetic archive failure");
-        fsyncSync(descriptor);
-      },
-    });
-    const transcript = new TranscriptStore(dataDir);
-    const store = new ConversationStore(chat, transcript, () => RESET_ID);
-    const chatId = "unflushed-explicit";
-    seedSession(chat, chatId);
+  it.each(["stale-reset", "explicit-reset"] as const)(
+    "keeps an interrupted %s flush-pending when recovery finishes the archive",
+    (reason) => {
+      const dataDir = makeDataDir();
+      let fileSyncs = 0;
+      const chat = createChatStoreWithHooks(dataDir, 0, {
+        syncFile: (descriptor) => {
+          fileSyncs += 1;
+          if (fileSyncs === 1) throw new Error("synthetic archive failure");
+          fsyncSync(descriptor);
+        },
+      });
+      const transcript = new TranscriptStore(dataDir);
+      const store = new ConversationStore(chat, transcript, () => RESET_ID);
+      const chatId = "unflushed-reset";
+      seedSession(chat, chatId);
 
-    expect(() =>
-      store.resetConversation(
-        { chatId, boundaryAt: "2026-07-22T01:02:03.000Z", reason: "explicit-reset" },
-        { flushPending: true },
-      ),
-    ).toThrow(platformError("synthetic archive failure"));
-    expect(transcript.readResetIntent(chatId)).not.toBeNull();
+      expect(() =>
+        store.resetConversation({ chatId, boundaryAt: "2026-07-22T01:02:03.000Z", reason }),
+      ).toThrow(platformError("synthetic archive failure"));
+      expect(transcript.readResetIntent(chatId)).not.toBeNull();
 
-    const recovered = new ConversationStore(chat, transcript);
-    expect(transcript.readResetIntent(chatId)).toBeNull();
-    expect(
-      recovered.loadUnflushedResetArchive(chatId)?.messages.map((message) => message.content),
-    ).toEqual(["athlete", "coach"]);
-  });
+      const recovered = new ConversationStore(chat, transcript);
+      expect(transcript.readResetIntent(chatId)).toBeNull();
+      expect(
+        recovered.loadUnflushedResetArchive(chatId)?.messages.map((message) => message.content),
+      ).toEqual(["athlete", "coach"]);
+    },
+  );
 
   it("never cleans an intent when a valid but duplicate reset boundary is present", () => {
     const dataDir = makeDataDir();
@@ -580,7 +580,7 @@ describe("ConversationStore reset transaction recovery", () => {
       }),
     ).toThrow(platformError("Transcript contains duplicate reset boundaries."));
     expect(transcript.readResetIntent(chatId)).toEqual(reset);
-    expect(chat.hasSession(chatId)).toBe(true);
+    expect(existsSync(sessionPath(dataDir, chatId))).toBe(true);
     expect(() => store.load(chatId)).toThrow(ConversationRecoveryError);
     expect(boundaryCount(dataDir, chatId)).toBe(2);
   });
@@ -607,12 +607,12 @@ describe("ConversationStore reset transaction recovery", () => {
         reason: "explicit-reset",
       }),
     ).toThrow(platformError("synthetic boundary fsync failure"));
-    expect(chat.hasSession(chatId)).toBe(true);
+    expect(existsSync(sessionPath(dataDir, chatId))).toBe(true);
     expect(transcript.readResetIntent(chatId)).not.toBeNull();
     expect(boundaryCount(dataDir, chatId)).toBe(1);
 
     expect(store.readCurrentConversation(chatId)).toEqual([]);
-    expect(chat.hasSession(chatId)).toBe(false);
+    expect(existsSync(sessionPath(dataDir, chatId))).toBe(false);
     expect(transcript.readResetIntent(chatId)).toBeNull();
     expect(fileSyncs).toBe(3);
   });
@@ -659,7 +659,7 @@ describe("ConversationStore reset transaction recovery", () => {
       expect(directorySyncsAtRemoval).toBe(4);
       expect(directorySyncs).toBe(5);
       expect(transcript.readResetIntent(chatId)).toBeNull();
-      expect(chat.hasSession(chatId)).toBe(false);
+      expect(existsSync(sessionPath(dataDir, chatId))).toBe(false);
     },
   );
 
@@ -695,7 +695,7 @@ describe("ConversationStore reset transaction recovery", () => {
           reason: "explicit-reset",
         }),
       ).toThrow("synthetic post-unlink directory sync failure");
-      expect(chat.hasSession(chatId)).toBe(false);
+      expect(existsSync(sessionPath(dataDir, chatId))).toBe(false);
       expect(resetArchives(dataDir, chatId)).toHaveLength(1);
       expect(transcript.readResetIntent(chatId)).not.toBeNull();
       expect(directorySyncs).toBe(2);
@@ -765,7 +765,7 @@ describe("ConversationStore reset transaction recovery", () => {
       }),
     ).toThrow(ConversationRecoveryError);
     expect(() => store.readCurrentConversation(reset.chatId)).toThrow(ConversationRecoveryError);
-    expect(chat.hasSession(reset.chatId)).toBe(true);
+    expect(existsSync(sessionPath(dataDir, reset.chatId))).toBe(true);
     expect(boundaryCount(dataDir, reset.chatId)).toBe(0);
   });
 });
@@ -780,10 +780,10 @@ describe("ConversationStore Windows restart recovery", () => {
     const temp = intentTempPath(dataDir, reset.chatId, reset.resetId);
     writeFileSync(temp, '{"version":1', { mode: 0o600 });
 
-    const recovered = new ConversationStore(chat, transcript);
+    new ConversationStore(chat, transcript);
 
     expect(existsSync(temp)).toBe(false);
-    expect(recovered.hasSession(reset.chatId)).toBe(true);
+    expect(existsSync(windowsSessionPath(dataDir, reset.chatId))).toBe(true);
     expect(windowsResetArchives(dataDir, reset.chatId)).toHaveLength(0);
   });
 
@@ -822,9 +822,9 @@ describe("ConversationStore Windows restart recovery", () => {
       canonical.subarray(0, Math.floor(canonical.length / 2)),
     );
 
-    const recovered = new ConversationStore(chat, transcript);
+    new ConversationStore(chat, transcript);
 
-    expect(recovered.hasSession(reset.chatId)).toBe(false);
+    expect(existsSync(windowsSessionPath(dataDir, reset.chatId))).toBe(false);
     expect(transcript.readResetIntent(reset.chatId)).toBeNull();
     expect(boundaryCount(dataDir, reset.chatId)).toBe(1);
     expect(transcript.readCurrentConversation(reset.chatId)).toEqual([]);
@@ -1007,7 +1007,7 @@ describe("ConversationStore Windows restart recovery", () => {
       new TranscriptStore(dataDir, { platform: "win32" }),
     );
 
-    expect(reopened.hasSession(chatId)).toBe(false);
+    expect(existsSync(windowsSessionPath(dataDir, chatId))).toBe(false);
     expect(reopened.readCurrentConversation(chatId)).toEqual([]);
     expect(windowsResetArchives(dataDir, chatId)).toHaveLength(1);
     expect(boundaryCount(dataDir, chatId)).toBe(1);
@@ -1049,7 +1049,7 @@ describe("ConversationStore Windows restart recovery", () => {
     expect(existsSync(corruptActive)).toBe(true);
     expect(existsSync(intentPath(dataDir, corrupt.chatId))).toBe(true);
     expect(windowsResetArchives(dataDir, corrupt.chatId)).toHaveLength(0);
-    expect(recovered.hasSession(unrelated.chatId)).toBe(false);
+    expect(existsSync(windowsSessionPath(dataDir, unrelated.chatId))).toBe(false);
     expect(existsSync(intentPath(dataDir, unrelated.chatId))).toBe(false);
     expect(windowsResetArchives(dataDir, unrelated.chatId)).toHaveLength(1);
   });

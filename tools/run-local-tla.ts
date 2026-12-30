@@ -12,10 +12,6 @@ const CoverageSchema = z.object({
 const SOURCE_PATH_RE = /\b(?:packages|apps)\/[A-Za-z0-9_./-]+\.tsx?\b/gu;
 
 const FALLBACK_PREFIXES: Readonly<Record<string, readonly string[]>> = {
-  "verify-calendar-machines": [
-    "apps/desktop-renderer/src/calendar/",
-    "apps/desktop-renderer/src/state/calendar-",
-  ],
   "verify-desktop-chat": [
     "packages/coach/src/desktop-chat/",
     "packages/coach/src/custom-workouts/",
