@@ -184,11 +184,12 @@ describe("saving to a memory section that the coach does not see", () => {
 
   it.each([
     ["a new fact", BACK, isAddedOnTop],
-    ["only what is stored already", "- Two knees", { saved: false }],
+    ["only what is stored already", "- Two knees (athlete, 1998-03-08)", { saved: false }],
   ])(
     "does not take the answer to a save of %s for the refusal of a failed call with the same id",
     async (_what, second, answer) => {
-      memory.writeSection(HISTORY, "- Two knees\n- Left knee hurts\n- Sleeps well");
+      const dated = "- Two knees (athlete, 1998-03-08)";
+      memory.writeSection(HISTORY, `${dated}\n- Left knee hurts\n- Sleeps well`);
       const coach = reply();
       expect(await coach.step(save("- Bee allergy"))).toMatchObject([
         isRefusalWith("Left knee hurts"),

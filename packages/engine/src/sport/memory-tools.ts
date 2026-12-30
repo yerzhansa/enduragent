@@ -15,16 +15,18 @@ import {
 } from "./ledger-event.js";
 import type { SourceProvenance } from "../provenance.js";
 import { UNKNOWN_PROVENANCE, unionProvenance } from "../provenance.js";
-import { addedOn, withNewTextOnTop } from "./memory-parts.js";
+import { addedOn, SEND_ONLY_WHAT_IS_NEW, withNewTextOnTop } from "./memory-parts.js";
 import {
   dropsUnseenText,
   fitsInToolAnswer,
   forgetTextWithoutItsAnswer,
   isCutInInstructions,
+  isOnlyAddedTo,
   recordGrown,
   recordRefused,
   recordSaved,
   recordShown,
+  refusalToReplace,
   textForCoach,
   wasRefusedInReply,
   type ToolCall,
@@ -47,7 +49,7 @@ function bindMemoryToolResult(
 function buildMemoryWriteDescription(sections: readonly MemorySectionSpec[]): string {
   const sectionList = sections.map((s) => `${s.name} (${s.hint ?? s.description})`).join("; ");
   return (
-    "Write to long-term memory (replaces section content) or daily notes. " +
+    "Write to long-term memory (replaces section content, unless your instructions name the section as only added to) or daily notes. " +
     "If saved: false, save again and keep the currentContent facts that still hold. " +
     `Sections: ${sectionList}.`
   );
@@ -68,7 +70,8 @@ function addOnTop({ memory, section, content, call }: UnseenSave, today: string)
     today,
   );
   const unchanged = `No stored text of "${section}" was changed or removed.`;
-  const howToCorrect = "If one of these lines corrects a newer stored note, save that line alone.";
+  const howToCorrect =
+    "If one of these lines corrects a newer stored note or was said again today, save that line alone.";
   if (!hasNewText) {
     return {
       saved: false,
@@ -81,7 +84,7 @@ function addOnTop({ memory, section, content, call }: UnseenSave, today: string)
   );
   memory.writeSection(section, text, "chat-tool", provenance);
   recordGrown(memory, section, stored, call);
-  const note = `${unchanged} Your text now stands above it, under "${addedOn(today)}". Next time send only what is new or changed.`;
+  const note = `${unchanged} Your text now stands above it, under "${addedOn(today)}". Next time ${SEND_ONLY_WHAT_IS_NEW}.`;
   if (leftOut.length === 0) return { saved: true, note };
   const naming = (count: number) => ({
     saved: true,
@@ -100,13 +103,7 @@ function refuseOrAddOnTop(
 ): unknown {
   const { memory, section, call } = save;
   const currentContent = textForCoach(memory, section);
-  const refusal = {
-    saved: false,
-    reason:
-      `Nothing was replaced: "${section}" holds facts that you had not seen when you wrote this save. ` +
-      "Save again with the facts that still hold.",
-    currentContent,
-  };
+  const refusal = refusalToReplace(section, currentContent);
   if (call.answerFits?.(refusal) === false) return addOnTop(save, today);
   if (currentContent === undefined || !fitsInToolAnswer(currentContent)) {
     return {
@@ -131,7 +128,7 @@ export function buildMemoryWriteInputSchema(sectionNames: [string, ...string[]])
       .enum(sectionNames)
       .optional()
       .describe(
-        "Memory section to write to. REQUIRED when type='memory' — the write replaces the section content.",
+        "Memory section to write to. REQUIRED when type='memory' — the write replaces the section content, unless your instructions name the section as only added to.",
       ),
     content: z.string().describe("The information to save"),
   });
@@ -392,9 +389,11 @@ export function createMemoryTools(
         if (input.type === "memory" && input.section !== undefined) {
           const hidden =
             hiddenNames.includes(input.section) || isCutInInstructions(input.section, call);
+          const save = { memory, section: input.section, content: input.content, call };
+          const today = todayInTZ(opts?.tz ?? "UTC");
+          if (isOnlyAddedTo(input.section, call)) return addOnTop(save, today);
           if (hidden && dropsUnseenText(memory, input.section, input.content, call)) {
-            const save = { memory, section: input.section, content: input.content, call };
-            return refuseOrAddOnTop(save, { today: todayInTZ(opts?.tz ?? "UTC"), bindProvenance });
+            return refuseOrAddOnTop(save, { today, bindProvenance });
           }
           memory.writeSection(input.section, input.content, "chat-tool");
           if (hidden) recordSaved(memory, input.section, call);

@@ -16,6 +16,11 @@ export type ToolCall = Partial<ToolExecutionOptions> & {
   readonly answerFits?: (answer: unknown) => boolean;
 };
 
+export interface SectionsNotShown {
+  readonly cut: ReadonlySet<string>;
+  readonly onlyAddedTo: ReadonlySet<string>;
+}
+
 interface ShownText {
   readonly body: string;
   readonly toolName: MemoryToolName;
@@ -28,7 +33,7 @@ const SECTION_START = /(?=^## )/mu;
 
 const shownInReply = new WeakMap<object, Map<string, ShownText>>();
 const refusedInReply = new WeakMap<object, Set<string>>();
-const cutInInstructions = new WeakMap<object, ReadonlySet<string>>();
+const sectionsOfReply = new WeakMap<object, SectionsNotShown>();
 
 export function fitsInToolAnswer(text: string): boolean {
   return JSON.stringify(text).length <= SHOWN_TEXT_MAX_SERIALIZED_CHARS;
@@ -62,8 +67,8 @@ function shownTexts(memory: MemoryStorePort, call: ToolCall): Map<string, ShownT
   return texts;
 }
 
-export function recordCutSections(reply: object, sections: ReadonlySet<string>): void {
-  cutInInstructions.set(reply, sections);
+export function recordNotShown(reply: object, sections: SectionsNotShown): void {
+  sectionsOfReply.set(reply, sections);
 }
 
 export function recordRefused(section: string, call: ToolCall): void {
@@ -79,7 +84,22 @@ export function wasRefusedInReply(section: string, call: ToolCall): boolean {
 
 export function isCutInInstructions(section: string, call: ToolCall): boolean {
   const reply = replyOf(call);
-  return reply !== undefined && cutInInstructions.get(reply)?.has(section) === true;
+  return reply !== undefined && sectionsOfReply.get(reply)?.cut.has(section) === true;
+}
+
+export function isOnlyAddedTo(section: string, call: ToolCall): boolean {
+  const reply = replyOf(call);
+  return reply !== undefined && sectionsOfReply.get(reply)?.onlyAddedTo.has(section) === true;
+}
+
+export function refusalToReplace(section: string, currentContent: string | undefined) {
+  return {
+    saved: false,
+    reason:
+      `Nothing was replaced: "${section}" holds facts that you had not seen when you wrote this save. ` +
+      "Save again with the facts that still hold.",
+    currentContent,
+  };
 }
 
 function savesTo(section: string, input: unknown): boolean {

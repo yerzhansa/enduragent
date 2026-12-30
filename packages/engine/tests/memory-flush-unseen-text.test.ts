@@ -30,6 +30,7 @@ const PEDALS = "- New pedals since Friday";
 const ASTHMA = "- Asthma, uses an inhaler before hard rides";
 const IRON = "- Low iron in the last blood test";
 
+const ADDED = expect.stringMatching(/^### Added \d{4}-\d{2}-\d{2}$/u) as string;
 const EARLIER = "### Earlier notes";
 
 const BACK_IS_NEW = { section: HISTORY, fact: BACK };
@@ -381,7 +382,9 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
       await flush({ saves: [{ section: HISTORY, fact: sent.join("\n"), dropsWhatItSaw: true }] });
 
       const fromTheAi = sent.map((line) => line.replace(/^## /u, "### "));
-      expectStoredLines(...fromTheAi, EARLIER, ...kept);
+      const isNothingShown = cutAt === stored[0];
+      const marker = isNothingShown ? [ADDED] : [];
+      expectStoredLines(...marker, ...fromTheAi, EARLIER, ...kept);
     });
   });
 
@@ -403,8 +406,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
       ],
     });
 
-    const added = expect.stringMatching(/^### Added \d{4}-\d{2}-\d{2}$/u) as string;
-    expectStoredLines(added, SADDLE, added, "### Back", BACK, EARLIER, HILLS, KNEE);
+    expectStoredLines(ADDED, SADDLE, ADDED, "### Back", BACK, EARLIER, HILLS, KNEE);
   });
 
   it("keeps the line that it did not show when a later save drops an equal line with details", async () => {

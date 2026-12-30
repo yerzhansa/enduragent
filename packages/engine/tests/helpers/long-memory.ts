@@ -11,7 +11,7 @@ import type { LLM } from "../../src/llm.js";
 import type { GenerateOpts } from "../../src/llm-types.js";
 import type { MemorySectionSpec } from "../../src/sport.js";
 import { createMemoryTools } from "../../src/sport/memory-tools.js";
-import { recordCutSections } from "../../src/sport/shown-sections.js";
+import { recordNotShown } from "../../src/sport/shown-sections.js";
 import { linesStoredIn, RepeatingAi } from "./repeating-ai.js";
 import {
   replyThroughClaudeCli,
@@ -55,6 +55,7 @@ const SECTIONS: readonly MemorySectionSpec[] = [
   { name: FILLER, description: "Anything else", inject: false },
   { name: HISTORY, description: "Cycling injuries", inject: false },
   { name: MEDICAL, description: "Chronic conditions", inject: true },
+  { name: "goals", description: "Goals", inject: true },
 ];
 
 export async function replyThrough(
@@ -70,7 +71,8 @@ export async function replyThrough(
   const left = [...messagesOfTheAi];
   const answers: string[] = [];
   const context = {};
-  recordCutSections(context, sectionsCutInInstructions(memory.getContext()));
+  const cut = sectionsCutInInstructions(memory.getContext());
+  recordNotShown(context, { cut, onlyAddedTo: new Set() });
   await run({
     tools,
     messages: [{ role: "user", content: "Something new happened on the ride." }],

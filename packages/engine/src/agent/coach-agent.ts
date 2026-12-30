@@ -32,14 +32,14 @@ import type {
 } from "../host-ports.js";
 import type { Sport } from "../sport.js";
 import { getEffectiveSections } from "../sport/effective-sections.js";
-import { holdsText, recordCutSections } from "../sport/shown-sections.js";
+import { holdsText, recordNotShown } from "../sport/shown-sections.js";
 import {
   ATHLETE_CONTEXT_MAX_CHARS,
   buildPlanCoachSystemPrompt,
   buildSystemPrompt,
   PLAN_COACH_AUTHORITY_RULES,
   planCoachRuleBlocks,
-  sectionsCutInInstructions,
+  sectionsNotShown,
   staticRuleBlocks,
   type WorkoutRuleOptions,
 } from "./system-prompt.js";
@@ -298,13 +298,10 @@ export class CoachAgent {
   }
 
   private toolsForTurn({ tools }: ChatTools): ToolSet {
-    if (!("memory_read" in tools) || this.hasUnshownMemorySection()) return tools;
+    const hidden = this.excludedSectionNames.map((name) => this.memory.readSection(name));
+    if (!("memory_read" in tools) || hidden.some(holdsText)) return tools;
     const { memory_read: _unshown, ...rest } = tools;
     return rest;
-  }
-
-  private hasUnshownMemorySection(): boolean {
-    return this.excludedSectionNames.some((name) => holdsText(this.memory.readSection(name)));
   }
 
   async buildChatSystemPrompt(
@@ -348,7 +345,9 @@ export class CoachAgent {
         })
       : await loadAthleteSnapshotBlock(read);
     const context = this.memory.getContext({ excludeSections: this.excludedSectionNames });
-    if (reply !== undefined) recordCutSections(reply, sectionsCutInInstructions(context));
+    const { provider } = this.config.models.chat;
+    const notShown = sectionsNotShown(this.memory, context, this.excludedSectionNames, provider);
+    if (reply !== undefined) recordNotShown(reply, notShown);
     const systemPrompt = buildSystemPrompt(
       this.sport,
       this.memory,
@@ -358,6 +357,7 @@ export class CoachAgent {
         outputLanguage: language,
         excludeSections: this.excludedSectionNames,
         context,
+        onlyAddedTo: notShown.onlyAddedTo,
         ...rules,
         athleteSnapshot: athleteSnapshot ?? ATHLETE_SNAPSHOT_FALLBACK,
         planNone,

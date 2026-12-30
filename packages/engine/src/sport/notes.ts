@@ -5,6 +5,7 @@ const END_OF_A_SENTENCE = /[.!?…。！？]$/u;
 const MAX_NAMES_WITHOUT_A_LABEL = 2;
 
 export interface Note {
+  readonly label: PlacedLine | undefined;
   readonly names: readonly PlacedLine[];
   readonly lines: readonly PlacedLine[];
 }
@@ -16,6 +17,8 @@ const isFlatItem = (line: PlacedLine): boolean =>
   line.level === LIST_LEVEL && isListLine(line) && !line.isParent;
 
 export const isFlatList = ({ lines }: Note): boolean => lines.length > 0 && lines.every(isFlatItem);
+
+export const isLabel = ({ lines }: Note): boolean => lines[0]?.isHeadingOrLabel === true;
 
 const endsItsNote = (line: PlacedLine | undefined): boolean =>
   line === undefined || line.isHeadingOrLabel || line.text.includes("\n");
@@ -48,15 +51,22 @@ export function notesIn(text: string): Note[] {
   const starts = [...lines.keys()].filter(
     (at) => lines[at]?.isHeadingOrLabel === true || endsItsNote(lines[at - 1]),
   );
-  return starts.map((start, index) => ({
-    names: namesAbove(lines, start),
-    lines: lines.slice(start, starts[index + 1]),
-  }));
+  let label: PlacedLine | undefined;
+  return starts.map((start, index) => {
+    const note = {
+      label,
+      names: namesAbove(lines, start),
+      lines: lines.slice(start, starts[index + 1]),
+    };
+    if (isLabel(note)) label = lines[start];
+    return note;
+  });
 }
 
-export function restOfNote({ names, lines }: Note, row: number): Note {
-  if (!lines.every(isListLine)) return { names, lines };
+export function restOfNote(note: Note, row: number): Note {
+  const { lines } = note;
+  if (!lines.every(isListLine)) return note;
   const items = lines.filter((line) => line.level === LIST_LEVEL && line.row <= row);
   const start = items.at(-1);
-  return { names, lines: start === undefined ? lines : lines.slice(lines.indexOf(start)) };
+  return start === undefined ? note : { ...note, lines: lines.slice(lines.indexOf(start)) };
 }

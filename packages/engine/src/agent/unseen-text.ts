@@ -10,6 +10,8 @@ export interface ShownText {
   readonly maxChars: number;
 }
 
+const BLANK_ENDS = /^(?:[^\S\n]*\n)+|\s+$/gu;
+
 interface ShownRow {
   readonly text: string;
   readonly isShown: boolean;
@@ -31,9 +33,19 @@ function rowsOf({ text, maxChars }: ShownText, section: string): ShownRow[] {
   return next < 0 ? body : body.slice(0, next);
 }
 
+const holdsWords = ({ text }: ShownRow): boolean => sanitizeUntrustedText(text).trim() !== "";
+
+const isStamp = ({ text }: ShownRow): boolean => text.startsWith("_updated: ");
+
+export function amountShown(shown: ShownText, section: string): "all" | "start" | "none" {
+  const notes = rowsOf(shown, section).filter((row) => holdsWords(row) && !isStamp(row));
+  if (notes.every(({ isShown }) => isShown)) return "all";
+  return notes[0]?.isShown === true ? "start" : "none";
+}
+
 function partNotShown(shown: ShownText, section: string): string {
   const all = rowsOf(shown, section);
-  const start = all.findIndex(({ text }) => !text.startsWith("_updated: "));
+  const start = all.findIndex((row) => !isStamp(row));
   const rows = start < 0 ? [] : all.slice(start);
   const textFrom = (row: number): string =>
     rows
@@ -41,7 +53,6 @@ function partNotShown(shown: ShownText, section: string): string {
       .map(({ text }) => text)
       .join("\n")
       .trimEnd();
-  const holdsWords = ({ text }: ShownRow): boolean => sanitizeUntrustedText(text).trim() !== "";
   const cut = rows.findIndex((row) => !row.isShown && holdsWords(row));
   if (cut < 0) return "";
   const isMarker = (row: number): boolean => markerOf(rows[row]?.text ?? "") !== undefined;
@@ -65,29 +76,32 @@ export function keepingUnseenText(
   const lastKnown = new Map<string, string>();
 
   const storedIn = (section: string): string =>
-    withoutStamp(memory.readSection(section) ?? "").trim();
+    withoutStamp(memory.readSection(section) ?? "").replace(BLANK_ENDS, "");
 
   const shownFrom = (section: string): string =>
     withoutStamp(
       rowsOf(shown, section)
         .map(({ text }) => text)
         .join("\n"),
-    ).trim();
+    ).replace(BLANK_ENDS, "");
+
+  const isOnlyAddedTo = (section: string): boolean => amountShown(shown, section) === "none";
+
+  function textToKeep(section: string): string {
+    const stored = storedIn(section);
+    const isChangedElsewhere = stored !== (lastKnown.get(section) ?? shownFrom(section));
+    if (isChangedElsewhere) return stored && asOldPart(stored, addedOn(today));
+    if (isOnlyAddedTo(section)) return asOldPart(stored);
+    return notShown.get(section) ?? partNotShown(shown, section);
+  }
 
   return {
     writeSection(section, content, source, provenance) {
-      const stored = storedIn(section);
-      const isChangedElsewhere = stored !== (lastKnown.get(section) ?? shownFrom(section));
-      const kept = isChangedElsewhere
-        ? stored && asOldPart(stored, addedOn(today))
-        : (notShown.get(section) ?? partNotShown(shown, section));
+      const kept = textToKeep(section);
       notShown.set(section, kept);
-      memory.writeSection(
-        section,
-        kept === "" ? content : above(content, kept),
-        source,
-        provenance,
-      );
+      const day = isOnlyAddedTo(section) ? today : undefined;
+      const text = kept === "" ? content : above(content, kept, day);
+      memory.writeSection(section, text, source, provenance);
       lastKnown.set(section, storedIn(section));
     },
   };

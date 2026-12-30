@@ -14,11 +14,15 @@ import {
   unionProvenance,
   type SourceProvenance,
 } from "../provenance.js";
-import { WHICH_NOTE_COUNTS } from "../sport/memory-parts.js";
+import {
+  HOW_TO_COPY_A_NOTE,
+  SEND_ONLY_WHAT_IS_NEW,
+  WHICH_NOTE_COUNTS,
+} from "../sport/memory-parts.js";
 import { todayInTZ } from "../sport/user-time.js";
 import { wrapAthleteContextFence } from "./prompt-fence.js";
 import { ATHLETE_CONTEXT_MAX_CHARS } from "./system-prompt.js";
-import { keepingUnseenText, type ShownText } from "./unseen-text.js";
+import { amountShown, keepingUnseenText, type ShownText } from "./unseen-text.js";
 
 export const SOFT_THRESHOLD_RATIO = 0.8;
 
@@ -65,7 +69,8 @@ export interface MemoryFlushOutcome {
 const MEMORY_FLUSH_SYSTEM_PROMPT = `You are reviewing a conversation to extract and save important athlete
 information before it is summarized. Use the memory_write tool to save
 details into the appropriate section. Each section is fully replaced on
-write, so include ALL current facts for that section, not just new ones.
+write, so include ALL current facts for that section, not just new ones. The
+request names the sections, if there are any, where a save works in another way.
 Use the ledger_append tool to record dated events (decisions, overrides,
 illness, experiment outcomes); ledger entries are appended, never replaced.`;
 
@@ -76,9 +81,27 @@ function renderCurrentMemory(memory: MemoryStorePort): { fenced: string; shown: 
   return { fenced: wrapAthleteContextFence(shown), shown };
 }
 
+function sectionsNotShownInFull(shown: ShownText, sections: readonly MemorySectionSpec[]): string {
+  const namesOf = (amount: "start" | "none"): string =>
+    sections
+      .filter(({ name }) => amountShown(shown, name) === amount)
+      .map(({ name }) => name)
+      .join(", ");
+  const cut = namesOf("start");
+  const notShown = namesOf("none");
+  const exceptions = [
+    cut &&
+      `- Only the start is shown: ${cut}. A save replaces that start and nothing else: include ALL facts that you see there and that still hold, and the new ones. The rest stays stored below your text: do not repeat it and do not guess it.`,
+    notShown &&
+      `- Not shown at all: ${notShown}. A save is added on top of the stored notes and removes nothing: ${SEND_ONLY_WHAT_IS_NEW}.`,
+  ].filter((exception) => exception !== "");
+  if (exceptions.length === 0) return "";
+  return `\nThe memory below is too long to show in full. For these sections this rule counts instead:\n${exceptions.join("\n")}\n`;
+}
+
 function buildFlushUserPrompt(
   sections: readonly MemorySectionSpec[],
-  currentMemory: string,
+  { fenced, shown }: { readonly fenced: string; readonly shown: ShownText },
   today: string,
 ): string {
   const sectionList = sections.map((s) => `- "${s.name}": ${s.description}`).join("\n");
@@ -95,20 +118,21 @@ ${sectionList}
 For each section you write, include ALL current facts for that section
 (both from memory and from the conversation). This fully replaces the
 section content — omitted facts will be lost.
-
+${sectionsNotShownInFull(shown, sections)}
 Dating discipline for durable facts:
 - Append "(<source>, <YYYY-MM-DD>)" to each material fact — who stated it
   (athlete, coach, intervals.icu) and the date it was last confirmed.
   Example: "${example}".
 - When carrying an unchanged fact forward, keep its existing source and date;
-  re-date a fact only when this conversation re-confirmed it. A fact without its
-  own date that stands below an "### Added YYYY-MM-DD" line gets that date.
+  re-date a fact only when this conversation re-confirmed it.
 - If a fact's date is more than 6 months before today, keep the fact and
   append "(re-confirm)" so it can be verified with the athlete.
 - Never write "_updated:" lines yourself; the system stamps each section's
   update date automatically.
 
 ${WHICH_NOTE_COUNTS}
+
+${HOW_TO_COPY_A_NOTE}
 
 Keep each section under ~${MEMORY_SECTION_BUDGET_CHARS} characters. When a
 section would grow past that, do NOT let it balloon: move the dated or episodic
@@ -132,7 +156,7 @@ Only write sections that have new or changed information.
 
 Current memory:
 
-${currentMemory}`;
+${fenced}`;
 }
 
 function createFlushMemoryWriteTool(
@@ -144,13 +168,16 @@ function createFlushMemoryWriteTool(
 ) {
   const sectionNames = sections.map((s) => s.name) as [string, ...string[]];
   return tool({
-    description: "Write to a memory section (replaces entire section content)",
+    description:
+      "Write to a memory section (replaces its content, unless the request says that a save to it works in another way)",
     inputSchema: zodSchema(
       z.object({
         section: z.enum(sectionNames).describe("Which section to write"),
         content: z
           .string()
-          .describe("Complete section content — include ALL facts for this section"),
+          .describe(
+            "Complete section content — include ALL facts for this section, unless the request asks only for what is new",
+          ),
       }),
     ),
     execute: async (input: { section: string; content: string }) => {
@@ -250,7 +277,7 @@ export async function runMemoryFlush(params: {
       ...params.messages,
       {
         role: "user" as const,
-        content: buildFlushUserPrompt(params.memorySections, currentMemory.fenced, today),
+        content: buildFlushUserPrompt(params.memorySections, currentMemory, today),
       },
     ],
     tools: flushTools,

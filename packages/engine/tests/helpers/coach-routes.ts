@@ -1,8 +1,13 @@
 import { cyclingSport } from "@enduragent/sport-cycling";
+import type { Tool } from "ai";
+import { z } from "zod";
 import type { Config } from "../../../core/src/config.js";
 import type { Memory } from "../../../core/src/memory/store.js";
 import { CoachAgent } from "../../src/agent/coach-agent.js";
 import type { GenerateOpts, GenerateResult } from "../../src/llm-types.js";
+import type { Sport } from "../../src/sport.js";
+import { getEffectiveSections } from "../../src/sport/effective-sections.js";
+import { createMemoryTools } from "../../src/sport/memory-tools.js";
 import { baseAgentConfig } from "./base-agent-config.js";
 import { FLUSH_ROUTES } from "./flush-routes.js";
 import {
@@ -85,13 +90,26 @@ export const CLAUDE_CLI: ChatRoute = {
   answer: throughAProgram((reply) => replyThroughClaudeCli(reply)),
 };
 
+const sport: Sport = {
+  ...cyclingSport,
+  tools: ({ memory, tz }) => {
+    const tools = createMemoryTools(memory, getEffectiveSections(cyclingSport), { tz });
+    return (["memory_read", "memory_write"] as const).map((name) => ({
+      name,
+      description: tools[name].description ?? "",
+      inputSchema: z.unknown(),
+      tool: tools[name] as Tool,
+    }));
+  },
+};
+
 export async function chatThrough(
   { llm, answer }: ChatRoute,
   { root, memory }: { readonly root: string; readonly memory: Memory },
   model: ScriptedModel,
 ): Promise<string> {
   let instructions = "";
-  const agent = new CoachAgent(cyclingSport, {
+  const agent = new CoachAgent(sport, {
     ...baseAgentConfig(root, llm),
     memory,
     modelTransportDecorator: () => ({

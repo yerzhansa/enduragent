@@ -44,7 +44,13 @@ describe("the memory save before a summary, with one FTP", () => {
         memorySections: getEffectiveSections(oneFtpCyclingSport),
       });
 
-      expect(linesStoredIn(memory, PROFILE)).toEqual([hiddenFtp, MAX_HR, "### Earlier notes", FTP]);
+      expect(linesStoredIn(memory, PROFILE)).toEqual([
+        expect.stringMatching(/^### Added \d{4}-\d{2}-\d{2}$/u),
+        hiddenFtp,
+        MAX_HR,
+        "### Earlier notes",
+        FTP,
+      ]);
     },
   );
 

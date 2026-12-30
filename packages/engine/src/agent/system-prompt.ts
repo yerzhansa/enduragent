@@ -3,9 +3,20 @@ import type { SportPersona } from "../sport.js";
 import type { MemoryStorePort } from "../host-ports.js";
 import { LAYER_3_PROMPT_RULES } from "@enduragent/kernel/reference/validation";
 import { describeLanguage, type LanguageResolution } from "@enduragent/i18n";
-import { WHICH_NOTE_COUNTS } from "../sport/memory-parts.js";
-import { holdsText, sectionIn } from "../sport/shown-sections.js";
+import {
+  HOW_TO_COPY_A_NOTE,
+  SEND_ONLY_WHAT_IS_NEW,
+  WHICH_NOTE_COUNTS,
+} from "../sport/memory-parts.js";
+import {
+  holdsText,
+  refusalToReplace,
+  sectionIn,
+  textForCoach,
+  type SectionsNotShown,
+} from "../sport/shown-sections.js";
 import { sanitizeUntrustedText, wrapAthleteContextFence } from "./prompt-fence.js";
+import { answerFitsThrough } from "./tool-call-log.js";
 
 export const ATHLETE_CONTEXT_MAX_CHARS = 20_000;
 
@@ -27,15 +38,42 @@ export function sectionsCutInInstructions(context: string): ReadonlySet<string> 
   return new Set(names.filter((name) => sectionIn(shown, name) !== sectionIn(whole, name)));
 }
 
+export function sectionsNotShown(
+  memory: MemoryStorePort,
+  context: string,
+  hidden: readonly string[],
+  provider: string,
+): SectionsNotShown {
+  const cut = sectionsCutInInstructions(context);
+  const names = [...hidden.filter((name) => holdsText(memory.readSection(name))), ...cut];
+  const cannotBeShown = (name: string): boolean =>
+    !answerFitsThrough(provider, refusalToReplace(name, textForCoach(memory, name)));
+  return { cut, onlyAddedTo: new Set(names.filter(cannotBeShown)) };
+}
+
 function hiddenSectionNote(
   memory: MemoryStorePort,
   hiddenSections: readonly string[] = [],
+  onlyAddedTo: ReadonlySet<string> = new Set(),
 ): string | undefined {
   const names = hiddenSections.filter((name) => holdsText(memory.readSection(name)));
   if (names.length === 0) return undefined;
+  const isReplaced = names.some((name) => !onlyAddedTo.has(name));
+  const exception = names.some((name) => onlyAddedTo.has(name))
+    ? " that is not named as only added to"
+    : "";
+  const beforeASave = isReplaced ? `, and before you save to one of them${exception}` : "";
   return `# Saved But Not Shown
 
-These memory sections hold facts that Athlete Context does not show: ${names.join(", ")}. Call memory_read to read them before you give advice that they can change, and before you save to one of them.`;
+These memory sections hold facts that Athlete Context does not show: ${names.join(", ")}. Call memory_read to read them before you give advice that they can change${beforeASave}.`;
+}
+
+function onlyAddedToNote(sections: ReadonlySet<string> = new Set()): string | undefined {
+  if (sections.size === 0) return undefined;
+  return `# Sections That Are Only Added To
+
+A save to one of these sections is added on top of the stored notes and removes nothing: ${[...sections].join(", ")}.
+For them, ${SEND_ONLY_WHAT_IS_NEW}.`;
 }
 
 export const SYSTEM_PROMPT_CACHE_BOUNDARY =
@@ -149,6 +187,8 @@ been climbing") rather than manufacturing a figure.
 const MEMORY_RECALL_RULES = `# Recall Before Answering
 
 ${WHICH_NOTE_COUNTS}
+
+${HOW_TO_COPY_A_NOTE}
 
 Long-term memory is for current facts. The dated record of past coaching — earlier
 decisions, plan overrides, illness and injury mentions, experiments and their outcomes,
@@ -387,6 +427,7 @@ export function buildSystemPrompt(
   opts?: {
     excludeSections?: readonly string[];
     context?: string;
+    onlyAddedTo?: ReadonlySet<string>;
     outputLanguage?: LanguageResolution;
     athleteSnapshot?: string;
     planNone?: boolean;
@@ -413,8 +454,10 @@ export function buildSystemPrompt(
         wrapAthleteContextFence({ text: context, maxChars: ATHLETE_CONTEXT_MAX_CHARS }),
     );
   }
-  const hiddenSections = hiddenSectionNote(memory, opts?.excludeSections);
+  const hiddenSections = hiddenSectionNote(memory, opts?.excludeSections, opts?.onlyAddedTo);
   if (hiddenSections !== undefined) volatileParts.push(hiddenSections);
+  const addedSections = onlyAddedToNote(opts?.onlyAddedTo);
+  if (addedSections !== undefined) volatileParts.push(addedSections);
   if (opts?.athleteSnapshot) {
     volatileParts.push(opts.athleteSnapshot);
   }
