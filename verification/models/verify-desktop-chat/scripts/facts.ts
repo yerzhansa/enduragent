@@ -226,7 +226,7 @@ const FACTS: readonly Fact[] = [
     file: `${QUEUE}/chat-queue-record.ts`,
     code: "withSavedNote",
     rules: ["claim-keeps-the-note", "restart-keeps-the-note"],
-    sha: "4fefb57f3380",
+    sha: "b0a4569f51a3",
   },
   {
     file: `${QUEUE}/chat-queue-record.ts`,
@@ -273,8 +273,20 @@ const FACTS: readonly Fact[] = [
   {
     file: `${ENGINE}/agent/saved-notes.ts`,
     code: "answerSavedBefore",
-    rules: ["tell-the-saved-note"],
-    sha: "edd0efada094",
+    rules: ["same-note-is-not-written", "write-every-other-save"],
+    sha: "95f80b2a71e3",
+  },
+  {
+    file: `${ENGINE}/agent/saved-notes.ts`,
+    code: "isSameNote",
+    rules: ["same-note-is-not-written", "write-every-other-save"],
+    sha: "0097ee08b13e",
+  },
+  {
+    file: `${ENGINE}/agent/saved-notes.ts`,
+    code: "plainWords",
+    rules: ["same-note-is-not-written", "write-every-other-save"],
+    sha: "32d7f65abcfa",
   },
   {
     file: `${ENGINE}/whole-steps.ts`,
