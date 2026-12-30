@@ -112,7 +112,14 @@ dataset. The operator deletes a note after reading, and in any case within twelv
 
 The heartbeat endpoint stores those four fields, a count, and the time the request was received for
 up to three months so the project can estimate active installations. Like any HTTPS service, its
-hosting provider can receive ordinary network metadata such as an IP address and user agent. The
-Desktop updater remains separate: it checks `https://updates.enduragent.icu/` for the latest
-GitHub release artifacts and never depends on the heartbeat endpoint. That host can receive the
-same ordinary network metadata as the heartbeat endpoint.
+hosting provider can receive ordinary network metadata such as an IP address and user agent.
+
+Updates are separate and never depend on the heartbeat endpoint. On a Mac, the desktop app checks
+for updates at launch and every six hours, over HTTPS, against `updates.enduragent.icu` (which
+serves our GitHub release artifacts). That update request carries no athlete data and no
+credentials. It does carry a random ID that the update library makes once and stores on your Mac.
+Our update server does not use this ID, and it is not the ID of the heartbeat or of the usage
+events. The server can receive the same ordinary network metadata as the heartbeat endpoint. The
+app installs a downloaded update when you choose **Restart to update**, or when you quit the app.
+It never installs a prerelease or a downgrade. On Windows, the Microsoft Store updates the app, and
+the app itself asks no update server.

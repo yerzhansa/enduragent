@@ -9,6 +9,7 @@ import {
   followAppState,
   type AppStateReads,
 } from "../src/usage-events/followers/app-state";
+import type { DesktopUpdateState } from "../src/update/controller";
 import type { RendererUsageEvent, UsageEventsView } from "../src/usage-events/types";
 
 const START = useEnduragentStore.getState();
@@ -156,6 +157,37 @@ describe("app state facts", () => {
     });
     expect(appStateOf(useEnduragentStore.getState())).toMatchObject({ updates: "off" });
   });
+
+  const EVERY_UPDATE_STATE: Readonly<
+    Record<DesktopUpdateState["status"], readonly [DesktopUpdateState, "on" | "off"]>
+  > = {
+    disabled: [{ status: "disabled" }, "off"],
+    "store-managed": [{ status: "store-managed" }, "off"],
+    idle: [{ status: "idle" }, "on"],
+    checking: [{ status: "checking" }, "on"],
+    current: [{ status: "current" }, "on"],
+    available: [{ status: "available", notice: "not-installed" }, "on"],
+    "asking-store": [{ status: "asking-store" }, "on"],
+    "asking-permission": [{ status: "asking-permission" }, "on"],
+    downloading: [{ status: "downloading", afterClick: true }, "on"],
+    preparing: [{ status: "preparing", version: "0.18.0" }, "on"],
+    downloaded: [{ status: "downloaded" }, "on"],
+    "asking-restart": [{ status: "asking-restart" }, "on"],
+    installing: [{ status: "installing", installCall: "window" }, "on"],
+    "restart-required": [{ status: "restart-required", stage: "check" }, "on"],
+    failed: [{ status: "failed", stage: "install" }, "on"],
+  };
+
+  it.each(Object.values(EVERY_UPDATE_STATE))(
+    "with %j says that updates are %s",
+    (state, updates) => {
+      settle();
+      useEnduragentStore.setState({
+        settings: { ...START.settings, update: { state, pendingAction: "none" } },
+      });
+      expect(appStateOf(useEnduragentStore.getState())).toMatchObject({ updates });
+    },
+  );
 });
 
 describe("app state follower", () => {
