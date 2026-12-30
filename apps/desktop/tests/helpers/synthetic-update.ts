@@ -63,7 +63,7 @@ export async function syntheticUpdate(
     publish,
     requests: async () =>
       (await application.evaluate(
-        () => (globalThis as SyntheticUpdateGlobal).syntheticUpdate?.requests.splice(0) ?? [],
+        () => (globalThis as SyntheticUpdateGlobal).syntheticUpdate?.requests ?? [],
       )) as UpdateRequest[],
     askForSettings: () =>
       application.evaluate(({ BrowserWindow }, channel) => {

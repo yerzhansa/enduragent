@@ -264,12 +264,14 @@ test("a click on each button sends its own message, and a button that is off sen
     [{ status: "downloaded" }, "restart", [button, sidebar]],
     [{ status: "downloaded", notice: "not-installed" }, "restart", [button, sidebar]],
   ];
+  const sent: UpdateRequest[] = [];
   for (const [state, request, places] of clicks) {
     await update.publish(state);
     for (const place of places) {
       await expect(place).toBeEnabled();
       await place.click();
-      await expect.poll(update.requests, JSON.stringify(state)).toEqual([request]);
+      sent.push(request);
+      await expect.poll(update.requests, JSON.stringify(state)).toEqual(sent);
     }
   }
   for (const state of [
@@ -283,7 +285,7 @@ test("a click on each button sends its own message, and a button that is off sen
       await place.click({ force: true });
     }
   }
-  expect(await update.requests()).toEqual([]);
+  expect(await update.requests()).toEqual(sent);
 });
 
 test("the focus stays on a button that turns off, and goes to the menu when the button goes away", async ({
