@@ -143,7 +143,16 @@ describe("core tool schema portability", () => {
   });
 });
 
+const DESKTOP_SETS = ["none chat", "none plan", "review-card chat", "review-card plan"];
+
 describe("the form of every tool the desktop sends", () => {
+  it("checks every tool set that the desktop builds", () => {
+    expect(
+      Object.keys(assembledSets()).sort(),
+      "DESKTOP_SETS must name each set of the desktop, so that the form of its tools is checked",
+    ).toEqual(DESKTOP_SETS);
+  });
+
   it("holds every tool of a normal desktop message", () => {
     const names = Object.keys(assembledSets()["review-card chat"] ?? {});
     expect(names).toEqual(
@@ -161,14 +170,7 @@ describe("the form of every tool the desktop sends", () => {
     );
   });
 
-  it.each([
-    "review-card chat",
-    "review-card plan",
-    "none chat",
-    "none plan",
-    "direct-with-confirmation chat",
-    "direct-with-confirmation plan",
-  ])("is one object with no choice at its top: %s", async (set) => {
+  it.each(DESKTOP_SETS)("is one object with no choice at its top: %s", async (set) => {
     const tools = assembledSets()[set] ?? {};
     expect(Object.keys(tools)).not.toEqual([]);
     expect(await formsWithoutObject(tools)).toEqual([]);
