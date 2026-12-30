@@ -299,6 +299,6 @@ describe("closing the app", () => {
     await subject.controller.start();
     subject.controller.subscribe(() => undefined)();
     expect(subject.fake.names()).toHaveLength(calls);
-    expect(subject.controller.isInstallRequested?.()).toBe(false);
+    expect(subject.controller.isInstallRequested()).toBe(false);
   });
 });

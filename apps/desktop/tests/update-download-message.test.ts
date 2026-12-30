@@ -40,6 +40,7 @@ function macController(): DesktopUpdateController {
     check: vi.fn(async () => ({ status: "current" as const })),
     restart: vi.fn(() => ({ status: "installing" as const, version: "0.19.0" })),
     subscribe: () => () => undefined,
+    isInstallRequested: () => false,
     completeInstallAfterDrain: vi.fn(() => "not-requested" as const),
     close: vi.fn(),
   };

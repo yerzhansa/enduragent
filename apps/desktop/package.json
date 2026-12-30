@@ -29,10 +29,8 @@
     "verify:package-layout": "node scripts/verify-package-layout.mjs",
     "verify:mac-release": "node scripts/verify-macos-release.mjs",
     "verify:mac-backend-selection": "node scripts/verify-macos-backend-selection.mjs",
-    "smoke:runtime": "node scripts/electron-smoke.mjs runtime",
     "smoke:security": "node scripts/electron-smoke.mjs security",
     "accept:residency": "node ./scripts/accept-residency.mjs",
-    "test:safe-storage-packaged": "node scripts/test-safe-storage-packaged.mjs",
     "test:packaged-login-check": "tsx scripts/test-packaged-login-check.ts",
     "test": "vitest run"
   },

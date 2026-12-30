@@ -45,7 +45,7 @@ describe("desktop quit coordinator", () => {
     const beforeQuitEvent = { preventDefault: vi.fn() };
     const coordinator = createDesktopQuitCoordinator({
       drain,
-      updateController: { completeInstallAfterDrain: install },
+      updateController: { completeInstallAfterDrain: install, isInstallRequested: () => false },
       exit,
       ...deadline,
     });
@@ -82,7 +82,7 @@ describe("desktop quit coordinator", () => {
     const exit = vi.fn();
     const coordinator = createDesktopQuitCoordinator({
       drain: () => gate.promise,
-      updateController: { completeInstallAfterDrain: install },
+      updateController: { completeInstallAfterDrain: install, isInstallRequested: () => false },
       exit,
       ...deadline,
     });
@@ -122,7 +122,7 @@ describe("desktop quit coordinator", () => {
     });
     coordinator = createDesktopQuitCoordinator({
       drain,
-      updateController: { completeInstallAfterDrain },
+      updateController: { completeInstallAfterDrain, isInstallRequested: () => false },
       exit,
       ...deadline,
     });
@@ -158,6 +158,7 @@ describe("desktop quit coordinator", () => {
         order.push("drain");
       },
       updateController: {
+        isInstallRequested: () => false,
         completeInstallAfterDrain: () => {
           order.push("no-install");
           return "not-requested";
@@ -184,7 +185,7 @@ describe("desktop quit coordinator", () => {
       drain: async () => {
         throw new Error("synthetic drain failure");
       },
-      updateController: { completeInstallAfterDrain: install },
+      updateController: { completeInstallAfterDrain: install, isInstallRequested: () => false },
       allowFinalQuit: vi.fn(),
       exit,
       ...deadline,
@@ -204,7 +205,7 @@ describe("desktop quit coordinator", () => {
       drain: () => {
         throw new Error("synthetic synchronous drain failure");
       },
-      updateController: { completeInstallAfterDrain: install },
+      updateController: { completeInstallAfterDrain: install, isInstallRequested: () => false },
       allowFinalQuit: vi.fn(),
       exit,
       ...deadline,
@@ -223,7 +224,7 @@ describe("desktop quit coordinator", () => {
     const exit = vi.fn();
     const coordinator = createDesktopQuitCoordinator({
       drain: () => gate.promise,
-      updateController: { completeInstallAfterDrain: install },
+      updateController: { completeInstallAfterDrain: install, isInstallRequested: () => false },
       exit,
       ...deadline,
     });
@@ -261,7 +262,7 @@ describe("desktop quit coordinator", () => {
     });
     coordinator = createDesktopQuitCoordinator({
       drain: () => gate.promise,
-      updateController: { completeInstallAfterDrain: install },
+      updateController: { completeInstallAfterDrain: install, isInstallRequested: () => false },
       exit,
       setTimeout,
       clearTimeout,

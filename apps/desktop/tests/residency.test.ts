@@ -94,7 +94,6 @@ vi.mock("../src/main/security.js", () => ({
 
 vi.mock("../src/main/supervisor.js", () => ({
   DesktopDaemonSupervisor: mocks.supervisor,
-  isUtilityTerminalFrame: vi.fn(),
 }));
 
 vi.mock("../src/main/credential-vault.js", () => ({
