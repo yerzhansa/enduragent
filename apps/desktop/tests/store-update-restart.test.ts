@@ -178,6 +178,73 @@ describe("the second silent download", () => {
   });
 });
 
+describe("the 10 minutes of the second silent download", () => {
+  const STILL_RESTARTING = { status: "asking-restart" };
+
+  it("end it after Deploying that never ends, not one second before", async () => {
+    const [subject, stepOne] = await toStepOne();
+    await subject.advance(MINUTE);
+    stepOne.report({ step: "deploying" });
+    await subject.advance(9 * MINUTE - SECOND);
+    expect(stepOne.gaveUp).toEqual([]);
+    expect(subject.controller.state()).toEqual(STILL_RESTARTING);
+    await subject.advance(SECOND);
+    expect(stepOne.gaveUp).toEqual(["cancel"]);
+    expect(subject.controller.state()).toEqual(NOT_STARTED);
+    expect(subject.disk.kept()).toEqual({ downloaded: true });
+  });
+
+  it("end it although Windows sends a new report each minute", async () => {
+    const [subject, stepOne] = await toStepOne();
+    for (let minute = 1; minute < 10; minute += 1) {
+      await subject.advance(MINUTE);
+      stepOne.report({ step: "waiting", state: "pending", totalProgress: minute / 100 });
+    }
+    await subject.advance(MINUTE - SECOND);
+    expect(subject.controller.state()).toEqual(STILL_RESTARTING);
+    await subject.advance(SECOND);
+    expect(stepOne.gaveUp).toEqual(["cancel"]);
+    expect(subject.controller.state()).toEqual(NOT_STARTED);
+  });
+
+  it("leave nothing that a later answer can close the app with", async () => {
+    const [subject, stepOne] = await toStepOne();
+    stepOne.report({ step: "deploying" });
+    await subject.advance(10 * MINUTE);
+    stepOne.report({ step: "downloading", downloadedBytes: 1, packageBytes: 300 });
+    await stepOne.answer("done");
+    expect(subject.controller.state()).toEqual(NOT_STARTED);
+    expect(subject.disk.kept()).toEqual({ downloaded: true });
+    expect(subject.controller.isInstallRequested?.()).toBe(false);
+    expect(subject.steps).toEqual([]);
+  });
+
+  it("leave it out at the next click", async () => {
+    const [subject, stepOne] = await toStepOne();
+    stepOne.report({ step: "deploying" });
+    await subject.advance(10 * MINUTE);
+    await clickRestart(subject, true);
+    expect(subject.fake.count("download-silent")).toBe(2);
+    expect(subject.controller.state()).toEqual({ status: "installing" });
+  });
+
+  it("do not end a download that starts in them, only its 60 minutes do", async () => {
+    const [subject, stepOne] = await toStepOne();
+    stepOne.report({ step: "deploying" });
+    await subject.advance(9 * MINUTE);
+    for (let minute = 9; minute < 60; minute += 1) {
+      stepOne.report({ step: "downloading", downloadedBytes: minute, packageBytes: 300 });
+      expect(subject.controller.state()).toMatchObject({ status: "downloading", afterClick: true });
+      await subject.advance(minute === 59 ? MINUTE - SECOND : MINUTE);
+    }
+    expect(stepOne.gaveUp).toEqual([]);
+    expect(subject.controller.state()).toMatchObject({ status: "downloading", afterClick: true });
+    await subject.advance(SECOND);
+    expect(stepOne.gaveUp).toEqual(["cancel"]);
+    expect(subject.controller.state()).toEqual({ status: "available", notice: "download-failed" });
+  });
+});
+
 describe("the wait before the shutdown", () => {
   async function clickInTheFirstMinute(): Promise<StoreSubject> {
     const subject = openStoreApp({ disk: createFakeRecord({ downloaded: true }) });

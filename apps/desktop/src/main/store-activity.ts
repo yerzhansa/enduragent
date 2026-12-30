@@ -18,7 +18,7 @@ export const SYSTEM_STORE_CLOCK: StoreClock = Object.freeze({
     globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>),
 });
 
-export type StoreLimit = "question" | "permission" | "stall" | "download" | "install";
+export type StoreLimit = "question" | "permission" | "stall" | "download" | "stepOne" | "install";
 
 export interface StoreActivity {
   run<Value>(call: StoreCall<Value>, onAnswer: (value: Value) => void): void;

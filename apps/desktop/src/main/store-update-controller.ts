@@ -35,6 +35,7 @@ export const STORE_QUESTION_LIMIT_MS = 2 * 60_000;
 export const STORE_STALL_LIMIT_MS = 2 * 60_000;
 export const STORE_DOWNLOAD_LIMIT_MS = 60 * 60_000;
 export const STORE_PERMISSION_LIMIT_MS = 60 * 60_000;
+export const STORE_STEP_ONE_LIMIT_MS = 10 * 60_000;
 export const STORE_INSTALL_LIMIT_MS = 10 * 60_000;
 
 const NOT_INSTALLED: readonly (StoreInstallRecord | undefined)[] = ["started", "failed", "limit"];
@@ -253,6 +254,9 @@ export function createStoreUpdateController(input: {
     const download = beginActivity();
     if (how === "silent") startDownloadLimits();
     else download.limit("permission", STORE_PERMISSION_LIMIT_MS, permissionWaitEnds);
+    if (phase.kind === "stepOne") {
+      download.limit("stepOne", STORE_STEP_ONE_LIMIT_MS, downloadLimit);
+    }
     const onProgress = download.whileOpen<StoreProgress>((progress) =>
       downloadReports(progress, tracker),
     );
@@ -348,6 +352,7 @@ export function createStoreUpdateController(input: {
   };
 
   const mustDownload = (tracker: StoreDownloadTracker): void => {
+    activity.clearLimit("stepOne");
     skipStepOne = true;
     remember({ ...memory, downloaded: false });
     enter({ kind: "download", tracker, fromStepOne: true });
