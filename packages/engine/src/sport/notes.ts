@@ -86,8 +86,8 @@ export function restOfNote(note: Note, row: number): Note {
   const { names, lines } = note;
   const above = lines.filter((line) => line.row <= row);
   if (lines.every(isListLine)) {
-    const start = above.findLastIndex(({ level }) => level === LIST_LEVEL);
-    return start < 0 ? note : { ...note, lines: lines.slice(start) };
+    const item = above.filter(({ level }) => level === LIST_LEVEL).at(-1);
+    return item === undefined ? note : { ...note, lines: lines.slice(lines.indexOf(item)) };
   }
   const start = startAFewLinesAbove(lines, above.length - 1);
   const inside = parentsInside(lines, lines[start]);
