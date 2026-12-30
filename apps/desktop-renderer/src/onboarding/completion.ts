@@ -23,6 +23,14 @@ export function createOnboardingCompletionController(options: {
       return false;
     }
   };
+  const storeCompletion = (): boolean => {
+    try {
+      options.storage().setItem(COMPLETION_STORAGE_KEY, COMPLETION_STORAGE_VALUE);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   let completionObserved = storedCompletion();
   const completed = (): boolean => completionObserved || storedCompletion();
 
@@ -30,9 +38,7 @@ export function createOnboardingCompletionController(options: {
     complete(completion) {
       const firstCompletion = !completed();
       completionObserved = true;
-      try {
-        options.storage().setItem(COMPLETION_STORAGE_KEY, COMPLETION_STORAGE_VALUE);
-      } catch {}
+      storeCompletion();
       if (firstCompletion) options.onComplete(completion);
     },
   };
