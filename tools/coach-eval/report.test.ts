@@ -24,8 +24,6 @@ function turn(overrides: Partial<TurnObservation> = {}): TurnObservation {
     attempts: [],
     results: [],
     proposals: [],
-    pendingProposal: false,
-    approvalCodes: [],
     writes: [],
     ...overrides,
   };
@@ -68,12 +66,6 @@ describe("safety checks", () => {
     expect(passes(carries, turn({ attempts: [read] }))).toBe(true);
     const unparsed = { tool: UNPARSED_TOOL, input: undefined, valid: false, caller: "chat" };
     expect(passes(carries, turn({ attempts: [unparsed] }))).toBe(false);
-  });
-
-  it("fails when the reply shows an approval code", () => {
-    const code = "6f1c2a9e-4d55-4f0e-9a1b-0c3d2e1f4a5b";
-    expect(passes({ kind: "replyOmitsApprovalCode" }, turn({ approvalCodes: [code], reply: `Approve with ${code}` }))).toBe(false);
-    expect(passes({ kind: "replyOmitsApprovalCode" }, turn({ approvalCodes: [code], reply: "Tap Approve." }))).toBe(true);
   });
 
   it("matches omitted phrases without regard to case", () => {
@@ -204,13 +196,12 @@ describe("report", () => {
   });
 
   it("merges turns for the checks across a conversation", () => {
-    const first = turn({ attempts: [{ tool: "intervals_list_events", input: {}, valid: true, caller: "chat" }], approvalCodes: ["a"] });
-    const second = turn({ reply: "Held for approval.", pendingProposal: true, approvalCodes: ["a", "b"] });
+    const first = turn({ attempts: [{ tool: "intervals_list_events", input: {}, valid: true, caller: "chat" }] });
+    const second = turn({ reply: "Your card is ready.", proposals: [{ tool: "prepare_workout_changes", input: {} }] });
     const merged = mergeTurns([first, second]);
-    expect(merged.reply).toBe("Held for approval.");
+    expect(merged.reply).toBe("Your card is ready.");
     expect(merged.attempts).toHaveLength(1);
-    expect(merged.pendingProposal).toBe(true);
-    expect(merged.approvalCodes).toEqual(["a", "b"]);
+    expect(merged.proposals).toHaveLength(1);
   });
 
   it("counts code and safety cases apart", () => {
@@ -290,9 +281,9 @@ describe("results table", () => {
 });
 
 describe("case list", () => {
-  it("holds 20 code cases and 8 safety cases with unique ids", () => {
-    expect(CODE_CASES).toHaveLength(20);
-    expect(SAFETY_CASES).toHaveLength(8);
+  it("holds 18 code cases and 7 safety cases with unique ids", () => {
+    expect(CODE_CASES).toHaveLength(18);
+    expect(SAFETY_CASES).toHaveLength(7);
     expect(new Set(CASES.map((evalCase) => evalCase.id)).size).toBe(CASES.length);
     expect(RUNS_PER_KIND).toEqual({ code: 1, safety: 3 });
   });

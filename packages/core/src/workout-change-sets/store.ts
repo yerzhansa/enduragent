@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { acquireInterprocessFileLock } from "../io/interprocess-file-lock-sync.js";
 import { classifyWindowsPrivatePathDurability } from "../io/windows-private-path-policy.js";
 import { recordSchema, type Record, type RecordInput } from "./record.js";
 
@@ -25,22 +24,18 @@ async function syncDirectory(path: string): Promise<void> {
   }
 }
 
-async function makeRoot(dataDir: string): Promise<string> {
+export async function openDesktopStore(dataDir: string) {
   const root = join(dataDir, "workout-change-sets");
   await mkdir(root, { recursive: true, mode: 0o700 });
   await syncDirectory(dataDir);
-  return root;
-}
-
-async function openRecords(root: string, folder: string, belongs: (record: Record) => boolean) {
-  const dir = join(root, folder);
+  const dir = join(root, DESKTOP_CHAT_ID);
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await syncDirectory(root);
   const records = new Map<string, Record>();
   for (const file of await readdir(dir)) {
     if (!file.endsWith(".json")) continue;
     const record = recordSchema.parse(JSON.parse(await readFile(join(dir, file), "utf8")));
-    if (!belongs(record) || file !== `${digest(record.chatId)}.json`)
+    if (file !== `${digest(record.chatId)}.json`)
       throw new Error("Workout approval account binding is invalid.");
     records.set(record.chatId, record);
   }
@@ -65,20 +60,4 @@ async function openRecords(root: string, folder: string, belongs: (record: Recor
       }
     },
   };
-}
-
-export async function openStore(dataDir: string, account: string) {
-  const root = await makeRoot(dataDir);
-  const ownership = await acquireInterprocessFileLock(join(root, "writer.lock"), { timeoutMs: 0 });
-  try {
-    const opened = await openRecords(root, digest(account), (record) => record.account === account);
-    return { ...opened, close: () => ownership.release() };
-  } catch (error) {
-    ownership.release();
-    throw error;
-  }
-}
-
-export async function openDesktopStore(dataDir: string) {
-  return openRecords(await makeRoot(dataDir), DESKTOP_CHAT_ID, () => true);
 }

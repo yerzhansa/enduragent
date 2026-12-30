@@ -214,12 +214,6 @@ describe.skipIf(!hasLoopback)("local CLI redaction boundary", () => {
             }),
           },
           spendMeter,
-          confirmations: {
-            peek: () => undefined,
-            confirm: async () => ({ status: "none" }),
-            cancel: () => "none",
-            clear: () => {},
-          },
           listener: context.listener,
           startInitialRefresh: async () => {},
           close: async () => {},

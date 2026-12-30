@@ -5,7 +5,7 @@
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                          You                            │
-│                 Desktop app / Telegram                  │
+│                       Desktop app                       │
 └────────────────────────────┬────────────────────────────┘
                              │
                              ▼
@@ -31,7 +31,7 @@
 └─────────────────────────────────────────────────────────┘
 ```
 
-1. **You send a message** — in the desktop app or Telegram ("Build me a 12-week gran fondo plan", "What should I ride today?")
+1. **You send a message** — in the desktop app ("Build me a 12-week gran fondo plan", "What should I ride today?")
 2. **The coach reads your history** — goals, past conversations, injury notes, and preferences stored locally on your machine
 3. **It pulls your real data** — current fitness, fatigue, form, recent rides, FTP, and zones from intervals.icu
 4. **It runs cycling logic** — zone calculations, periodization models, feasibility checks, workout structure — all deterministic, no guessing
@@ -67,12 +67,12 @@ Conversations with the coach live in the local database under `~/.enduragent/sto
 ## Repository layout
 
 A monorepo. Sport-agnostic infrastructure lives in `core`; each sport implements the Sport contract
-it publishes; the desktop app and its Telegram bot are front ends over the same engine.
+it publishes; the desktop app is a front end over the engine.
 
 ```
 packages/
   core/                # Sport-agnostic infrastructure: agent loop, memory, secrets,
-                       # channels, LLM, intervals.icu. Publishes the Sport contract.
+                       # LLM, intervals.icu. Publishes the Sport contract.
   kernel/              # Portable compute, store and Reference kernel; I/O via injected ports
   kernel-node/         # Node host adapter for the kernel (node:sqlite / node:fs / WebCrypto)
   engine/              # Coaching engine boundary and sport contract
@@ -104,7 +104,6 @@ pnpm test    # vitest
 |-----------|---------|---------|
 | [Vercel AI SDK](https://sdk.vercel.ai/) | 6.x | Model-agnostic LLM interface with tool calling |
 | [intervals-icu-api](https://github.com/yerzhansa/intervals-icu-api) | local | TypeScript client for intervals.icu |
-| [grammY](https://grammy.dev/) | 1.x | Telegram bot framework |
 | [Zod](https://zod.dev/) | 4.x | Schema validation |
 | [oxlint](https://oxc.rs/) | 1.x | Linter |
 | [oxfmt](https://oxc.rs/) | 0.x | Formatter |

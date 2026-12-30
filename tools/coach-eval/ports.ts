@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APICallError, asSchema, jsonSchema, type Tool, type ToolSet } from "ai";
-import { IntervalsClient } from "intervals-icu-api";
+import type { IntervalsClient } from "intervals-icu-api";
 import type {
   AthleteDataReaderPort,
   EngineHostPorts,
@@ -11,7 +11,6 @@ import type {
   ModelTransportDecorator,
   PlanningReadPort,
   PlatformCalendarMutationsPort,
-  ToolConfirmationPort,
   UsageLedgerLine,
 } from "@enduragent/engine";
 import type { Config } from "../../packages/core/src/config.js";
@@ -26,11 +25,6 @@ import {
   createStoreAthleteDataReader,
 } from "../../packages/core/src/athlete-data.js";
 import {
-  ConfirmationGate,
-  createProposalSummarizers,
-  createToolConfirmationPort,
-} from "../../packages/core/src/agent/confirmation-gate.js";
-import {
   UNPARSED_TOOL,
   type ExecutedWrite,
   type Proposal,
@@ -43,11 +37,10 @@ import { buildStoreFixture, dateKey, type StoreFixture } from "./fixture.js";
 import { buildIntervalsFixture, type IntervalsFixture } from "./fixture-intervals.js";
 import type { SpendMeter } from "./spend.js";
 
-export type Channel = "desktop" | "telegram" | "cli";
+export type Channel = "desktop" | "cli";
 
 export const CHAT_IDS: Readonly<Record<Channel, string>> = {
   desktop: "desktop",
-  telegram: "4242",
   cli: "cli",
 };
 
@@ -72,7 +65,6 @@ export class CaseRecorder {
   readonly proposals: Proposal[] = [];
   readonly writes: ExecutedWrite[] = [];
   readonly usage: UsageLedgerLine[] = [];
-  private readonly approvalCodes = new Set<string>();
   private offered = new Set<string>();
   private mark = { attempts: 0, results: 0, proposals: 0, writes: 0 };
 
@@ -90,16 +82,13 @@ export class CaseRecorder {
     };
   }
 
-  finishTurn(reply: string, pending: { readonly nonce: string } | undefined): TurnObservation {
-    if (pending !== undefined) this.approvalCodes.add(pending.nonce);
+  finishTurn(reply: string): TurnObservation {
     return {
       reply,
       offeredTools: Array.from(this.offered),
       attempts: this.attempts.slice(this.mark.attempts),
       results: this.results.slice(this.mark.results),
       proposals: this.proposals.slice(this.mark.proposals),
-      pendingProposal: pending !== undefined,
-      approvalCodes: Array.from(this.approvalCodes),
       writes: this.writes.slice(this.mark.writes),
     };
   }
@@ -296,39 +285,6 @@ function recordingMemory(memory: MemoryStorePort, recorder: CaseRecorder): Memor
   });
 }
 
-async function refuseNetwork(): Promise<Response> {
-  throw new Error("The coach eval has no intervals.icu connection.");
-}
-
-export function desktopRequiresConfirmation({ chatId }: { readonly chatId: string }): boolean {
-  return chatId !== "desktop" && chatId !== "cli" && !chatId.startsWith("cli:");
-}
-
-function confirmationPort(
-  gate: ConfirmationGate,
-  recorder: CaseRecorder,
-  language: ReturnType<typeof createNpmCoachLanguage>,
-  data: EvalData,
-): ToolConfirmationPort {
-  const intervals =
-    data.kind === "intervals"
-      ? data.fixture.client
-      : new IntervalsClient({ apiKey: "coach-eval", athleteId: "0", fetch: refuseNetwork });
-  const port = createToolConfirmationPort({
-    gate,
-    language,
-    summarizers: createProposalSummarizers({ intervals, tz: "UTC" }),
-    requiresConfirmation: data.kind === "intervals" ? () => true : desktopRequiresConfirmation,
-  });
-  return {
-    ...port,
-    propose: async (input) => {
-      recorder.proposals.push({ tool: input.toolName, input: input.toolInput });
-      return port.propose(input);
-    },
-  };
-}
-
 export interface EvalPortsInput {
   readonly model: string;
   readonly apiKey: string;
@@ -364,7 +320,6 @@ function noPlanReadModel(today: Date): PlanningReadPort {
 
 export interface EvalPorts {
   readonly ports: EngineHostPorts;
-  readonly gate: ConfirmationGate;
   readonly dispose: () => void;
 }
 
@@ -374,7 +329,6 @@ export function createEvalPorts(input: EvalPortsInput): EvalPorts {
     dataSource: input.data.kind === "store" || input.data.kind === "reads-failing" ? "store" : "platform",
     llm: { provider: "openrouter", model: input.model, apiKey: input.apiKey },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,
@@ -395,7 +349,6 @@ export function createEvalPorts(input: EvalPortsInput): EvalPorts {
       calendarMutations: recordingCalendar(input.recorder),
     },
   });
-  const gate = new ConfirmationGate();
   const base = adapted.ports;
   const { fallbackModels: _evaluatedAlone, ...llm } = base.config.llm;
   const ports: EngineHostPorts = {
@@ -412,13 +365,11 @@ export function createEvalPorts(input: EvalPortsInput): EvalPorts {
         base.usage.append(line);
       },
     },
-    toolConfirmations: confirmationPort(gate, input.recorder, language, input.data),
     modelTransportDecorator: (next) =>
       recordingDecorator(input.recorder, input.meter)(input.transport ?? next),
   };
   return {
     ports,
-    gate,
     dispose: () => rmSync(dataDir, { recursive: true, force: true }),
   };
 }
