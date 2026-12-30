@@ -163,10 +163,10 @@ export const MODELS: readonly ModelSpec[] = [
           const recover = s.code(s.block(CONVERSATION_STORE, "private recoverIntent("));
           const finish = s.code(s.block(CONVERSATION_STORE, "private finishReset("));
           return (
-            /\bfinishReset\(\s*intent\s*,\s*\{\s*flushPending:\s*(?:true|intent\.reason\s*===\s*"stale-reset")\s*\}/.test(
+            /\bfinishReset\(\s*intent\s*,\s*\{\s*flushPending:\s*(?:true|intent\.reason\s*===\s*"stale-reset")\s*,?\s*\}/.test(
               live,
             ) &&
-            /\bfinishReset\(\s*intent\s*,\s*\{\s*flushPending:\s*true\s*\}/.test(recover) &&
+            /\bfinishReset\(\s*intent\s*,\s*\{\s*flushPending:\s*true\s*,?\s*\}/.test(recover) &&
             /\barchiveAndResetDurably\([^;]*[{,]\s*flushPending\s*[,}]/.test(finish)
           );
         },
