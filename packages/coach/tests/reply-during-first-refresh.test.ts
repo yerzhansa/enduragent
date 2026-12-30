@@ -580,7 +580,7 @@ describe("a first intervals.icu key", { timeout: 15_000 }, () => {
     app.ownerAnswer.open();
     const save = app.save(firstKey);
     await vi.waitFor(() => expect(steps).toEqual(["claim starts"]));
-    const otherWork = app.coach.operations.getLanguagePreference({}).then(() => {
+    const otherWork = app.coach.operations.getLanguagePreference!({}).then(() => {
       steps.push("other work ends");
     });
     await afterAllReadyWork();
