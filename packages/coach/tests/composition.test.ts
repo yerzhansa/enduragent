@@ -61,6 +61,7 @@ import {
 import { INTERVALS_CREDENTIAL_APPROVAL_TTL_MS } from "../src/intervals-credential-approval.js";
 import { checkHomeReadiness } from "../src/readiness.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
+import { holdsNoStoreLane } from "../src/store-runtime.js";
 import { seedReviewRide } from "./helpers/review-ride.js";
 import type { PlanCreationInputValue } from "../src/plan-creation-input.js";
 import { activatePlanCreation, FITNESS_GOAL } from "./helpers/plan-creation-v2.js";
@@ -297,16 +298,20 @@ function runtime(
       trace.push("run-window");
       return { published: true, counts: ledger.snapshot(), legacySucceeded: true };
     });
-  let admission = Promise.resolve();
-  const runExclusive: LocalStoreRuntime["runExclusive"] = (work) => {
-    const run = () => work(new AbortController().signal);
-    const task = admission.then(run, run);
-    admission = task.then(
-      () => undefined,
-      () => undefined,
-    );
-    return task;
+  const lane = (): LocalStoreRuntime["runExclusive"] => {
+    let admission = Promise.resolve();
+    return (work) => {
+      const run = () => work(new AbortController().signal);
+      const task = admission.then(run, run);
+      admission = task.then(
+        () => undefined,
+        () => undefined,
+      );
+      return task;
+    };
   };
+  const runExclusive = lane();
+  const onWindowLane = lane();
   return {
     athleteData: athleteData(),
     currentDroppedActivities: () => EMPTY_DROPPED_ACTIVITIES,
@@ -320,7 +325,7 @@ function runtime(
       return { ...(await runWindow()), droppedActivities: EMPTY_DROPPED_ACTIVITIES };
     },
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => onWindowLane((signal) => work(signal, holdsNoStoreLane)),
     abortActiveWindow: () => () => {},
     async runActivityWrite(work) {
       return {

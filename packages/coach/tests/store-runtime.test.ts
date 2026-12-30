@@ -1169,7 +1169,7 @@ describe("StoreRuntime", () => {
     const { runtime } = await makeRuntime();
     const trace: string[] = [];
     const window = runtime.runWindowAfter(async (_signal, _fetchOffStoreLane, offStoreLane) => {
-      await offStoreLane(async () => {
+      await offStoreLane?.(async () => {
         await runtime.runExclusive(async () => {
           trace.push("read:during-wait");
         });

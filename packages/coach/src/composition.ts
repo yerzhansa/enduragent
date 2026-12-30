@@ -131,6 +131,7 @@ import {
 } from "./plan-creation-composition.js";
 import {
   createStoreRuntime,
+  holdsNoStoreLane,
   type StoreRuntime,
   type StoreRuntimeDependencies,
   type StoreRuntimeOptions,
@@ -1022,6 +1023,7 @@ export async function createLocalCoachComposition(
     const applyRuntimeConfig = async (
       request: ConfigureRuntimeRpcParams,
       signal: AbortSignal,
+      offStoreLane = holdsNoStoreLane,
     ): Promise<ConfigureRuntimeRpcRefusalReason | void> => {
       signal.throwIfAborted();
       if (
@@ -1167,77 +1169,90 @@ export async function createLocalCoachComposition(
         nextFreeRoute === openRouterFreeRoute &&
         runtimeConfigUnchanged(unapprovedConfig, candidate);
       signal.throwIfAborted();
-      const replacement = await reconfigurable.replace(
-        async () => {
-          signal.throwIfAborted();
-          if (pinnedCatalog !== undefined) {
-            catalogSession = CatalogSession.pin(pinnedCatalog);
-          }
-          const latestCandidate = mergedRuntimeConfig(unapprovedConfig, effectiveRequest);
-          if (
-            intervalsOwnerApproved &&
-            (latestCandidate.intervals.apiKey !== candidate.intervals.apiKey ||
-              latestCandidate.intervals.athleteId !== candidate.intervals.athleteId)
-          ) {
-            throw new Error("Intervals configuration changed during ownership verification.");
-          }
-          const latestIntervalsChanged =
-            latestCandidate.intervals.apiKey !== unapprovedConfig.intervals.apiKey ||
-            latestCandidate.intervals.athleteId !== unapprovedConfig.intervals.athleteId;
-          const replacementOwnerReady =
-            latestCandidate.intervals.apiKey.length === 0 ||
-            intervalsOwnerApproved ||
-            (!latestIntervalsChanged && intervalsOwnerReady);
-          return {
+      const replacement = await offStoreLane(() =>
+        reconfigurable.replace(
+          async () => {
+            signal.throwIfAborted();
+            if (pinnedCatalog !== undefined) {
+              catalogSession = CatalogSession.pin(pinnedCatalog);
+            }
+            const latestCandidate = mergedRuntimeConfig(unapprovedConfig, effectiveRequest);
+            if (
+              intervalsOwnerApproved &&
+              (latestCandidate.intervals.apiKey !== candidate.intervals.apiKey ||
+                latestCandidate.intervals.athleteId !== candidate.intervals.athleteId)
+            ) {
+              throw new Error("Intervals configuration changed during ownership verification.");
+            }
+            const latestIntervalsChanged =
+              latestCandidate.intervals.apiKey !== unapprovedConfig.intervals.apiKey ||
+              latestCandidate.intervals.athleteId !== unapprovedConfig.intervals.athleteId;
+            const replacementOwnerReady =
+              latestCandidate.intervals.apiKey.length === 0 ||
+              intervalsOwnerApproved ||
+              (!latestIntervalsChanged && intervalsOwnerReady);
+            return {
+              latestCandidate,
+              latestIntervalsChanged,
+              replacementOwnerReady,
+              replacement: await buildBundle(
+                routedRuntimeConfig(
+                  approvedRuntimeConfig(latestCandidate, replacementOwnerReady),
+                  nextFreeRoute,
+                ),
+              ),
+            };
+          },
+          async ({
             latestCandidate,
             latestIntervalsChanged,
             replacementOwnerReady,
-            replacement: await buildBundle(
-              routedRuntimeConfig(
-                approvedRuntimeConfig(latestCandidate, replacementOwnerReady),
-                nextFreeRoute,
-              ),
-            ),
-          };
-        },
-        async ({ latestCandidate, latestIntervalsChanged, replacementOwnerReady, replacement }) => {
-          signal.throwIfAborted();
-          const previousConfigFile =
-            pendingOwnerClaim === undefined && !chatGptProfileClear
-              ? undefined
-              : captureRuntimeConfigFile(input.home.configDir);
-          try {
-            persistConfig(
-              input.home.configDir,
-              latestCandidate,
-              effectiveRequest,
-              unapprovedConfig,
-            );
-            if (chatGptProfileClear) {
-              deleteStoredProfile(join(input.home.configDir, "auth-profiles.json"), "openai-codex");
-            }
-            await pendingOwnerClaim?.claim();
-          } catch (error) {
-            if (previousConfigFile !== undefined) {
-              try {
-                restoreRuntimeConfigFile(input.home.configDir, previousConfigFile);
-              } catch (rollbackError) {
-                throw new AggregateError(
-                  [error, rollbackError],
-                  "Runtime account claim failed and configuration rollback was unsuccessful.",
+            replacement,
+          }) => {
+            signal.throwIfAborted();
+            const previousConfigFile =
+              pendingOwnerClaim === undefined && !chatGptProfileClear
+                ? undefined
+                : captureRuntimeConfigFile(input.home.configDir);
+            try {
+              persistConfig(
+                input.home.configDir,
+                latestCandidate,
+                effectiveRequest,
+                unapprovedConfig,
+              );
+              if (chatGptProfileClear) {
+                deleteStoredProfile(
+                  join(input.home.configDir, "auth-profiles.json"),
+                  "openai-codex",
                 );
               }
+              if (pendingOwnerClaim !== undefined) {
+                const ownerClaim = pendingOwnerClaim;
+                await runtime.runExclusive(() => ownerClaim.claim());
+              }
+            } catch (error) {
+              if (previousConfigFile !== undefined) {
+                try {
+                  restoreRuntimeConfigFile(input.home.configDir, previousConfigFile);
+                } catch (rollbackError) {
+                  throw new AggregateError(
+                    [error, rollbackError],
+                    "Runtime account claim failed and configuration rollback was unsuccessful.",
+                  );
+                }
+              }
+              throw error;
             }
-            throw error;
-          }
-          unapprovedConfig = latestCandidate;
-          openRouterFreeRoute = nextFreeRoute;
-          if (latestIntervalsChanged) intervalsConfigRevision += 1;
-          intervalsOwnerReady = replacementOwnerReady;
-          activeTimezone = replacement.timezone;
-          return replacement;
-        },
-        changesNothing ? "wait" : "refuse",
+            unapprovedConfig = latestCandidate;
+            openRouterFreeRoute = nextFreeRoute;
+            if (latestIntervalsChanged) intervalsConfigRevision += 1;
+            intervalsOwnerReady = replacementOwnerReady;
+            activeTimezone = replacement.timezone;
+            return replacement;
+          },
+          changesNothing ? "wait" : "refuse",
+        ),
       );
       if (replacement === "busy-replying") return "busy-replying";
       if (request.llm !== undefined) chatWiring.recheck();
@@ -1298,38 +1313,38 @@ export async function createLocalCoachComposition(
       let ownerSucceeded = false;
       initialRefreshPromise = initialPlanCompletion
         .then(() =>
-          runtime.runWindowAfter(async (signal) => {
+          runtime.runWindowAfter(async (signal, _fetch, offStoreLane = holdsNoStoreLane) => {
             const initializationSignal = AbortSignal.any([signal, initialRefreshController.signal]);
             initializationSignal.throwIfAborted();
             initialRefreshConfigCaptured = true;
             const initialConfig = copyConfig(unapprovedConfig);
             if (initialConfig.intervals.apiKey.length > 0 && !intervalsOwnerReady) {
-              const ownerClaim = await assertIntervalsOwner(
-                initialConfig,
-                initialConfig,
-                initializationSignal,
+              const ownerClaim = await offStoreLane(() =>
+                assertIntervalsOwner(initialConfig, initialConfig, initializationSignal),
               );
               initializationSignal.throwIfAborted();
               await ownerClaim?.claim();
               initializationSignal.throwIfAborted();
             }
-            await reconfigurable.replace(
-              () => {
-                initializationSignal.throwIfAborted();
-                return buildBundle(
-                  routedRuntimeConfig(
-                    approvedRuntimeConfig(unapprovedConfig, true),
-                    openRouterFreeRoute,
-                  ),
-                );
-              },
-              (replacement) => {
-                initializationSignal.throwIfAborted();
-                intervalsOwnerReady = true;
-                activeTimezone = replacement.timezone;
-                ownerSucceeded = true;
-                return replacement;
-              },
+            await offStoreLane(() =>
+              reconfigurable.replace(
+                () => {
+                  initializationSignal.throwIfAborted();
+                  return buildBundle(
+                    routedRuntimeConfig(
+                      approvedRuntimeConfig(unapprovedConfig, true),
+                      openRouterFreeRoute,
+                    ),
+                  );
+                },
+                (replacement) => {
+                  initializationSignal.throwIfAborted();
+                  intervalsOwnerReady = true;
+                  activeTimezone = replacement.timezone;
+                  ownerSucceeded = true;
+                  return replacement;
+                },
+              ),
             );
           }),
         )

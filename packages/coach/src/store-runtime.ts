@@ -97,7 +97,14 @@ interface Lane {
   readonly waiting: Array<() => void>;
 }
 
-type OffStoreLane = <T>(wait: () => Promise<T>) => Promise<T>;
+/**
+ * Gives the store lane back during a wait, and takes it again after it. The store
+ * lane is the last lock: work that holds it must not wait for a reply or for a call
+ * that a settings swap keeps out, because these may need the store lane to end.
+ */
+export type OffStoreLane = <T>(wait: () => Promise<T>) => Promise<T>;
+
+export const holdsNoStoreLane: OffStoreLane = (wait) => wait();
 
 const BODILESS_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
 
@@ -264,7 +271,11 @@ export class StoreRuntime {
   }
 
   runWindowAfter(
-    work: (signal: AbortSignal, fetchOffStoreLane: typeof globalThis.fetch) => Promise<void>,
+    work: (
+      signal: AbortSignal,
+      fetchOffStoreLane: typeof globalThis.fetch,
+      offStoreLane?: OffStoreLane,
+    ) => Promise<void>,
   ): Promise<StoreWindowResult> {
     if (typeof work !== "function")
       return Promise.reject(new TypeError("Window work must be a function."));
@@ -272,7 +283,7 @@ export class StoreRuntime {
     const task = this.admit(
       [this.windowLane, this.storeLane],
       async (signal, offStoreLane) => {
-        await work(signal, this.fetchOffStoreLane(offStoreLane));
+        await work(signal, this.fetchOffStoreLane(offStoreLane), offStoreLane);
         signal.throwIfAborted();
         return await this.runWindowInternal(signal, offStoreLane);
       },

@@ -61,6 +61,7 @@ import { readBackfillState } from "./backfill-state.js";
 import type { LocalStoreRuntime } from "./composition.js";
 import { isIntervalsCredentialUsable } from "./intervals-credential-usable.js";
 import type { CoachStoreWriterContext } from "./runtime.js";
+import type { OffStoreLane } from "./store-runtime.js";
 import { createUnitsPreferenceService } from "./units-preference.js";
 
 import {
@@ -90,6 +91,7 @@ export interface CreateCoachOperationsInput {
   readonly applyRuntimeConfig: (
     request: ConfigureRuntimeRpcParams,
     signal: AbortSignal,
+    offStoreLane?: OffStoreLane,
   ) => Promise<ConfigureRuntimeRpcRefusalReason | void>;
   readonly verifyIntervalsCredential?: (
     request: VerifyIntervalsCredentialRpcParams,
@@ -325,7 +327,10 @@ export function createCoachOperations(
           ? input.runtime.abortActiveWindow(new Error("intervals.icu credential cleared"))
           : undefined;
       const configured = enqueueRuntimeConfiguration(async () => {
-        const apply = async (admissionSignal?: AbortSignal): Promise<ConfigureRuntimeRpcResult> => {
+        const apply = async (
+          admissionSignal?: AbortSignal,
+          offStoreLane?: OffStoreLane,
+        ): Promise<ConfigureRuntimeRpcResult> => {
           const signal =
             admissionSignal === undefined
               ? requestSignal
@@ -334,7 +339,7 @@ export function createCoachOperations(
           if (parsedRequest.intervals?.api_key !== undefined) {
             offeredIntervalsCredential = parsedRequest.intervals.api_key;
           }
-          const refusal = await input.applyRuntimeConfig(parsedRequest, signal);
+          const refusal = await input.applyRuntimeConfig(parsedRequest, signal, offStoreLane);
           releaseWindow?.();
           if (refusal === undefined && parsedRequest.intervals?.clear_credential === true) {
             offeredIntervalsCredential = "";
