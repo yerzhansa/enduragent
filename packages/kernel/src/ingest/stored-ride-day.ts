@@ -2,7 +2,6 @@ import type { MigratorStore } from "../store/migrator.js";
 import type { Row, SqlStore } from "../store/ports.js";
 import { knownDayFirst, type RideDaySource } from "./canonical-pick.js";
 
-// MATERIALIZED keeps the large payloads out of the grouping, which makes this three times as fast.
 const RIDES_LISTED_ON_ANOTHER_DAY = `WITH listed AS MATERIALIZED (
   SELECT sr.session_key, json_extract(r.payload_json, '$.concerns."session.local_date_key"') AS day
   FROM source_record AS sr
@@ -60,11 +59,6 @@ WHERE decision = 'suggested' AND activity_date_key <> ${DAY_OF_RIDE}`);
 WHERE activity_date_key <> ${DAY_OF_RIDE}`);
 }
 
-/**
- * Up to desktop 0.17.0 a file without a local time gave its ride the day in UTC, also when
- * intervals.icu named another day. An import never looks at such a ride again until something about
- * it changes, so this puts it on the day that an import would give it now.
- */
 export async function correctStoredRideDays(
   store: SqlStore & Pick<MigratorStore, "transaction">,
 ): Promise<number> {

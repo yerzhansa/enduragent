@@ -17,10 +17,6 @@ function sourceOf(report: ClusterReport, concern: string): CanonicalSource | und
   return report.canonical_sources.find((source) => source.concern === concern);
 }
 
-/**
- * Stores each ride day the way desktop 0.17.0 did: a FIT file gave the day also when it has no local
- * time, and then the day is the one in UTC. Returns the keys of the rides whose day this moved.
- */
 export async function storeRideDaysLikeDesktop0170(store: SqlStore): Promise<readonly string[]> {
   const moved: string[] = [];
   const clusters = await store.all(
