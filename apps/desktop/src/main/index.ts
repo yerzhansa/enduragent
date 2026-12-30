@@ -108,7 +108,7 @@ import {
   prepareDesktopCredentialEncryption,
 } from "./desktop-credential-encryption.js";
 import { createDesktopCredentialReset } from "./credential-reset-orchestration.js";
-import { runKeychainBindingProbe } from "./keychain-binding-probe.js";
+import { startRequestedPackagedProbe } from "./packaged-probe.js";
 import {
   DesktopDaemonLifecycle,
   type DesktopDaemonConnection,
@@ -1433,9 +1433,7 @@ async function exitSecondaryDesktop(): Promise<void> {
   }
 }
 
-if (process.argv.includes("--desktop-keychain-binding-probe")) {
-  void runKeychainBindingProbe().catch(() => app.exit(1));
-} else {
+if (!startRequestedPackagedProbe(process.argv)) {
   traceDesktopStartupStage("single-instance-lock");
   const primaryInstance = app.requestSingleInstanceLock();
   if (!primaryInstance) {

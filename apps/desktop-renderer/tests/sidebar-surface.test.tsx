@@ -105,6 +105,7 @@ describe("sidebar update action", () => {
 
     const hiddenStates = [
       { status: "disabled" },
+      { status: "store-managed" },
       { status: "idle" },
       { status: "checking" },
       { status: "current" },
@@ -130,7 +131,7 @@ describe("sidebar update action", () => {
           update: { state, pendingAction: "none" },
         },
       });
-      expect(screen.queryByText("Update available")).not.toBeInTheDocument();
+      expect(screen.queryByText("Restart to update")).not.toBeInTheDocument();
     }
 
     update({
@@ -144,8 +145,8 @@ describe("sidebar update action", () => {
     });
 
     expect(
-      screen.getByRole("button", { name: "Install update version 1998.7.7" }),
-    ).toHaveTextContent("Update available");
+      screen.getByRole("button", { name: "Restart to update to version 1998.7.7" }),
+    ).toHaveTextContent("Restart to update");
   });
 
   it("activates the existing updater port once", async () => {
@@ -163,7 +164,7 @@ describe("sidebar update action", () => {
     });
     render(<Sidebar />);
 
-    await user.click(screen.getByRole("button", { name: "Install update version 1998.7.7" }));
+    await user.click(screen.getByRole("button", { name: "Restart to update to version 1998.7.7" }));
 
     expect(activate).toHaveBeenCalledOnce();
   });
@@ -217,12 +218,12 @@ describe("sidebar update action", () => {
     });
     render(<Sidebar />);
 
-    const button = screen.getByRole("button", { name: "Install update version 1998.7.7" });
-    expect(button).toHaveTextContent("Update available");
+    const button = screen.getByRole("button", { name: "Restart to update to version 1998.7.7" });
+    expect(button).toHaveTextContent("Restart to update");
     expect(button).toBeDisabled();
     expect(button).not.toHaveAttribute("aria-busy", "true");
     expect(document.querySelector(".update-announcement")).toHaveTextContent(
-      "Update version 1998.7.7 is available",
+      "Restart to update to version 1998.7.7",
     );
   });
 
@@ -246,8 +247,10 @@ describe("sidebar update action", () => {
       },
       onboarding: { ...CLOSED_ONBOARDING, open: true },
     });
-    expect(announcement).toHaveTextContent("Update version 1998.7.7 is available");
-    expect(screen.getByRole("button", { name: "Install update version 1998.7.7" })).toBeEnabled();
+    expect(announcement).toHaveTextContent("Restart to update to version 1998.7.7");
+    expect(
+      screen.getByRole("button", { name: "Restart to update to version 1998.7.7" }),
+    ).toBeEnabled();
 
     update({
       onboarding: CLOSED_ONBOARDING,
@@ -261,7 +264,9 @@ describe("sidebar update action", () => {
         },
       },
     });
-    expect(screen.getByRole("button", { name: "Install update version 1998.7.7" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Restart to update to version 1998.7.7" }),
+    ).toBeDisabled();
   });
 });
 

@@ -36,6 +36,10 @@ function updateCopy(
       const text = say("settings.application.unavailable");
       return { action: text, label: text, detail: text, announcement: text };
     }
+    case "store-managed": {
+      const text = say("settings.application.storeManaged", { product: "Enduragent" });
+      return { action: null, label: text, detail: text, announcement: text };
+    }
     case "current": {
       const action = say("settings.application.check");
       const detail = say("settings.application.current", { product: "Enduragent" });

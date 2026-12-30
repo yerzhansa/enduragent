@@ -10,6 +10,7 @@ import {
   isStableDesktopVersion,
 } from "./desktop-version.js";
 import { createSafeLog } from "./safe-log.js";
+import { isStoreInstall } from "./update-eligibility.js";
 import { createSafeUpdaterLogger } from "./updater-logger.js";
 import {
   DESKTOP_UPDATE_PROGRESS_THROTTLE_MS,
@@ -58,6 +59,7 @@ export const DESKTOP_UPDATE_DOWNLOAD_ABSOLUTE_TIMEOUT_MS = 60 * 60 * 1_000;
 
 export function createDesktopUpdateController(input: {
   readonly releaseEligible: boolean;
+  readonly storeOwnsUpdates?: boolean;
   readonly currentVersion: string;
   readonly versionFloor: DesktopUpdateVersionFloor;
   readonly loadUpdater: () => Promise<DesktopAutoUpdater>;
@@ -91,7 +93,9 @@ export function createDesktopUpdateController(input: {
     ((handle) => globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>));
   const log = createSafeLog(input.log);
 
-  let phase: ControllerPhase = active ? { kind: "idle", status: "idle" } : { kind: "disabled" };
+  let phase: ControllerPhase = active
+    ? { kind: "idle", status: "idle" }
+    : { kind: (input.storeOwnsUpdates ?? isStoreInstall()) ? "store-managed" : "disabled" };
   let updater: DesktopAutoUpdater | undefined;
   let intervalTimer: TimerHandle | undefined;
   let started = false;

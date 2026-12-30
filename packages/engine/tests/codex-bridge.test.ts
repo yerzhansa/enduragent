@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { zodSchema } from "ai";
+import { zodSchema, type ModelMessage } from "ai";
 import { z } from "zod";
 import type { EngineHostPorts } from "../src/host-ports.js";
 import { codexFailureDetails, normalizeError } from "../src/agent/codex-bridge.js";
@@ -611,6 +611,43 @@ describe("codex-bridge", () => {
     expect(toolMsg).toBeDefined();
     expect(JSON.stringify(toolMsg!.content)).toContain("error-text");
     expect(JSON.stringify(toolMsg!.content)).toContain("Invalid arguments");
+  });
+
+  it("gives a tool the answers of earlier steps, and none of the step it runs in", async () => {
+    const answered: string[][] = [];
+    const execute = vi.fn(async (_input: unknown, options: { messages: ModelMessage[] }) => {
+      answered.push(
+        options.messages.flatMap((message) =>
+          message.role === "tool"
+            ? message.content.flatMap((part) =>
+                part.type === "tool-result" ? [part.toolCallId] : [],
+              )
+            : [],
+        ),
+      );
+      return "ok";
+    });
+    const tools = {
+      note: { description: "note", inputSchema: zodSchema(z.object({})), execute },
+    };
+    const steps = [["c1", "c2"], ["c3"], []];
+    const complete = vi.fn(async () => {
+      const ids = steps.shift() ?? [];
+      return asstMsg({
+        stopReason: ids.length > 0 ? "toolUse" : "stop",
+        toolCalls: ids.map((id) => ({ id, name: "note", arguments: {} })),
+      });
+    });
+    const { codexGenerateText } = await loadBridgeWithMocks({ complete });
+
+    await codexGenerateText({
+      messages: [{ role: "user", content: "hi" }],
+      tools: tools as never,
+      modelId: "gpt-5.4",
+      profileName: "openai-codex",
+    });
+
+    expect(answered).toEqual([[], [], ["c1", "c2"]]);
   });
 
   it("executes the tool with validated arguments when the schema matches", async () => {

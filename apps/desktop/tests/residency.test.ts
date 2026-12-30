@@ -833,7 +833,7 @@ describe("desktop residency", () => {
   it("keeps the production failure adapter closed and gates the loser before bootstrap", async () => {
     const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
     expect(source).toContain("desktop-residency-failure ${operation}\\n");
-    expect(source).toContain('if (process.argv.includes("--desktop-keychain-binding-probe")) {');
+    expect(source).toContain("if (!startRequestedPackagedProbe(process.argv)) {");
     expect(source).toContain("const primaryInstance = app.requestSingleInstanceLock();");
     expect(source).toMatch(/if \(!primaryInstance\) \{\s+void exitSecondaryDesktop\(\);/u);
     mocks.app.requestSingleInstanceLock.mockReturnValueOnce(false);
