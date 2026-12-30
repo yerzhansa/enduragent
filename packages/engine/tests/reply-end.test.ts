@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { reachedStepLimit, replyEnd } from "../src/reply-end.js";
+import { reachedStepLimit, replyEnd, textOfReply } from "../src/reply-end.js";
 import {
   livenessFetch,
   withProviderStreamWatch,
@@ -53,6 +53,63 @@ describe("how a reply ended", () => {
     expect(reachedStepLimit({ ...asksForTools, steps: 9 }, 10)).toBe(false);
     expect(reachedStepLimit(asksForTools, Number.POSITIVE_INFINITY)).toBe(false);
     expect(reachedStepLimit({ finishReason: "stop", steps: 10 }, 10)).toBe(false);
+  });
+});
+
+describe("the text of a reply whose last step is empty", () => {
+  const SAID = "Noted, Thursdays stay free.";
+  const step = (text: string, ...toolCallIds: readonly string[]) => ({ text, toolCallIds });
+  type Reply = Parameters<typeof textOfReply>[0];
+  const textOf = (replySteps: Reply["replySteps"], given: Partial<Reply> = {}) =>
+    textOfReply(
+      { text: "", finishReason: "stop", replySteps, ...given },
+      new Set(["saves", "saves too"]),
+    );
+
+  it.each<[string, Reply["replySteps"], string]>([
+    ["a tool that saved", [step(SAID, "saves"), step("")], SAID],
+    ["two tools that saved", [step(SAID, "saves", "saves too"), step(" \n")], SAID],
+    [
+      "a tool that saved, and another one later",
+      [step(SAID, "saves"), step("", "saves too"), step("")],
+      SAID,
+    ],
+    [
+      "a tool that saved, after a step that read",
+      [step("Let me look.", "reads"), step(SAID, "saves"), step("")],
+      SAID,
+    ],
+    ["a tool that read", [step(SAID, "reads"), step("")], ""],
+    ["one tool that saved and one that read", [step(SAID, "saves", "reads"), step("")], ""],
+    [
+      "a tool that saved, and one that read later",
+      [step(SAID, "saves"), step("", "reads"), step("")],
+      "",
+    ],
+    [
+      "a tool that read with the call id of an earlier one that saved",
+      [step("Noted.", "saves"), step(SAID, "saves"), step("")],
+      "",
+    ],
+    ["no text at all", [step("", "saves"), step("")], ""],
+    ["no steps that the route reports", undefined, ""],
+  ])("beside %s", (_what, steps, is) => {
+    expect(textOf(steps)).toBe(is);
+  });
+
+  it("is the text of the last step when it has one", () => {
+    expect(textOf([step(SAID, "saves"), step(HALF)], { text: HALF })).toBe(HALF);
+  });
+
+  it.each<[string, Partial<Reply>, string]>([
+    ["with a word that nobody knows", { finishReason: "other", rawFinishReason: "eos" }, SAID],
+    ["with only the end mark", { finishReason: "other", endMark: true }, SAID],
+    ["in the middle", { finishReason: "other", endMark: false }, ""],
+    ["at the limit of the reply", { finishReason: "length" }, ""],
+    ["with an error", { finishReason: "error" }, ""],
+    ["with another tool step", { finishReason: "tool-calls" }, ""],
+  ])("counts only when the AI ended its turn: %s", (_how, end, is) => {
+    expect(textOf([step(SAID, "saves"), step("")], end)).toBe(is);
   });
 });
 

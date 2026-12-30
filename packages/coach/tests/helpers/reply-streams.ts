@@ -37,6 +37,7 @@ export type Ending =
 export interface StreamedReply {
   readonly text?: string;
   readonly tool?: {
+    readonly id?: string;
     readonly name: string;
     readonly input: unknown;
     readonly stopsMidArguments?: true;
@@ -49,6 +50,8 @@ const argumentsOf = ({ input, stopsMidArguments }: NonNullable<StreamedReply["to
   const whole = JSON.stringify(input);
   return stopsMidArguments === true ? whole.slice(0, Math.ceil(whole.length / 2)) : whole;
 };
+
+const callIdOf = ({ tool }: StreamedReply): string => tool?.id ?? `call_${answers}`;
 
 const REASONS: Record<WireFormat, Partial<Record<Ending, string>>> = {
   messages: { finished: "end_turn", "reply-limit": "max_tokens", withheld: "refusal" },
@@ -81,7 +84,8 @@ const ENDS_WITHOUT_A_MARK: ReadonlySet<Ending> = new Set([
 
 let answers = 0;
 
-function chatCompletions(model: string, { text, tool }: StreamedReply, reason?: string): object[] {
+function chatCompletions(model: string, reply: StreamedReply, reason?: string): object[] {
+  const { text, tool } = reply;
   const chunk = (delta: object, finish_reason: string | null = null, rest: object = {}) => ({
     id: `answer-${answers}`,
     object: "chat.completion.chunk",
@@ -91,7 +95,7 @@ function chatCompletions(model: string, { text, tool }: StreamedReply, reason?: 
     ...rest,
   });
   const name = tool?.name;
-  const call = { index: 0, id: `call-${answers}`, type: "function" };
+  const call = { index: 0, id: callIdOf(reply), type: "function" };
   const usage = { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 };
   return [
     ...(text === undefined ? [] : [chunk({ role: "assistant", content: text })]),
@@ -108,7 +112,8 @@ function chatCompletions(model: string, { text, tool }: StreamedReply, reason?: 
   ];
 }
 
-function messages(model: string, { text, tool }: StreamedReply, reason?: string): object[] {
+function messages(model: string, reply: StreamedReply, reason?: string): object[] {
+  const { text, tool } = reply;
   const index = text === undefined ? 0 : 1;
   const start = {
     id: `answer-${answers}`,
@@ -134,7 +139,7 @@ function messages(model: string, { text, tool }: StreamedReply, reason?: string)
       ? []
       : block(
           index,
-          { type: "tool_use", id: `call_${answers}`, name: tool.name, input: {} },
+          { type: "tool_use", id: callIdOf(reply), name: tool.name, input: {} },
           { type: "input_json_delta", partial_json: argumentsOf(tool) },
           tool.stopsMidArguments !== true,
         )),
@@ -172,14 +177,15 @@ function generateContent({ text, tool }: StreamedReply, reason?: string): object
   ];
 }
 
-function responses(model: string, { text, tool, ending }: StreamedReply): object[] {
+function responses(model: string, reply: StreamedReply): object[] {
+  const { text, tool, ending } = reply;
   const id = `resp_${answers}`;
   const ends = ending === "finished" || ending === "reply-limit" || ending === "withheld";
   const reason = REASONS.responses[ending];
   const call = {
     type: "function_call",
     id: `fc_${answers}`,
-    call_id: `call_${answers}`,
+    call_id: callIdOf(reply),
     name: tool?.name,
   };
   const input = tool === undefined ? "" : argumentsOf(tool);
@@ -369,8 +375,8 @@ function plainAnswer(route: Route, text: string): object {
   };
 }
 
-export const checkAnswer = (route: Route): Response =>
-  new Response(JSON.stringify(plainAnswer(route, "OK")), {
+export const checkAnswer = (route: Route, text = "OK"): Response =>
+  new Response(JSON.stringify(plainAnswer(route, text)), {
     status: 200,
     headers: { "content-type": "application/json" },
   });

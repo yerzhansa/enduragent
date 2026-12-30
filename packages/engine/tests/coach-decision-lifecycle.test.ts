@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { markActed } from "../src/agent/turn-context.js";
 import { createCoachEngine } from "../src/index.js";
 import type { CoachDecisionReadModel, TurnEvent } from "@enduragent/coach-contract";
 import type { GenerateResult, Sport } from "../src/sport.js";
@@ -51,7 +52,8 @@ function setup(language?: EngineHostPorts["language"]) {
     athleteText: string;
     coachText: string;
   }> = [];
-  const generate = vi.fn(async (_request: unknown): Promise<GenerateResult> => ({
+  type Request = { readonly options?: { readonly context?: unknown } };
+  const generate = vi.fn(async (_request: Request): Promise<GenerateResult> => ({
     text: "Keep tomorrow easy, then reassess.",
     toolCalls: [],
     finishReason: "stop",
@@ -202,6 +204,42 @@ describe("coach decision lifecycle", () => {
     expect(decision).toMatchObject({
       continuation: { status: "completed", coachText: whole.text },
     });
+  });
+
+  it.each([
+    ["is the answer when the tool saved", true],
+    ["is not the answer when the tool read", false],
+  ])("a text beside a tool, with nothing after it, %s", async (_what, saved) => {
+    const { engine, generate, store } = setup();
+    const chatId = "chat-beside";
+    const said = "Tomorrow is a rest day, and I saved that.";
+    store.appendDecisionRequested({
+      turnId: "turn-decision",
+      decision: makeDecision(chatId),
+      toolCallId: "tool-1",
+      athleteText: "What should I do tomorrow?",
+      requestedAt: "1998-08-24T00:00:00.000Z",
+    });
+    const whole = await generate({});
+    generate.mockImplementationOnce(async ({ options }) => {
+      if (saved) markActed({ toolCallId: "call-1", experimental_context: options?.context });
+      const replySteps = [
+        { text: said, toolCallIds: ["call-1"] },
+        { text: "", toolCallIds: [] },
+      ];
+      return { ...whole, text: "", finishReason: "stop", replySteps };
+    });
+    const answered = engine
+      .answerCoachDecision({
+        chatId,
+        decisionId: "decision-1",
+        answer: { kind: "option", optionId: "recovery" },
+      })
+      .then(
+        ({ decision }) => decision.continuation?.coachText,
+        () => "failed",
+      );
+    expect(await answered).toBe(saved ? said : "failed");
   });
 
   it("persists one continuation and returns it on an identical duplicate answer", async () => {

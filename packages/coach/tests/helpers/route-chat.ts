@@ -45,12 +45,17 @@ export const repliesOf = ({ items }: Pick<ChatState, "items">) =>
 export async function chatOnRoute(
   route: Route,
   answer: (request: number, signal: AbortSignal) => Response,
+  answersWithoutAStream = "OK",
 ) {
   const requests: string[] = [];
+  const requestsWithoutAStream: string[] = [];
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     const body = typeof init?.body === "string" ? init.body : "";
-    if (!asksForAStream(url, body)) return checkAnswer(route);
+    if (!asksForAStream(url, body)) {
+      requestsWithoutAStream.push(body);
+      return checkAnswer(route, answersWithoutAStream);
+    }
     requests.push(body);
     return answer(requests.length, init?.signal ?? new AbortController().signal);
   });
@@ -81,6 +86,7 @@ export async function chatOnRoute(
   return {
     live,
     requests,
+    requestsWithoutAStream,
     notes: () => memory((name) => /^\d{4}-\d{2}-\d{2}\.md$/u.test(name)),
     ledger: () => memory((name) => name === "events.jsonl"),
     restart: () => live.restart(llmOf(route)),
