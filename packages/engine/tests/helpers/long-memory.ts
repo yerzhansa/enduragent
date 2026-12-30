@@ -45,8 +45,8 @@ export const PROGRAMS: readonly Program[] = [
   { program: "the Claude CLI", rides: 900, run: (reply) => replyThroughClaudeCli(reply) },
 ];
 
-export const rides = (count: number): string[] =>
-  Array.from({ length: count }, (_, ride) => `- ${ride + 1}: ${RIDE}`);
+export const rides = (count: number, mark = "-"): string[] =>
+  Array.from({ length: count }, (_, ride) => `${mark} ${ride + 1}: ${RIDE}`);
 
 export const withoutRides = (lines: readonly string[]): string[] =>
   lines.filter((line) => !line.includes(RIDE));

@@ -44,7 +44,7 @@ function storeALongSection(section: string): void {
 async function chat(
   route: ChatRoute,
   firstMessages: ConstructorParameters<typeof RepeatingAi>[1]["firstMessages"],
-): Promise<{ answers: readonly string[]; turn: TurnContext }> {
+): Promise<{ answers: readonly string[]; turn: TurnContext; instructions: string }> {
   const ai = new RepeatingAi(memory, { saves: [], firstMessages });
   const turns: TurnContext[] = [];
   const watched: ChatRoute = {
@@ -54,56 +54,63 @@ async function chat(
       return route.answer(model, opts, read);
     },
   };
-  await chatThrough(watched, { root, memory }, ai);
-  return { answers: ai.answers, turn: turns[0]! };
+  const instructions = await chatThrough(watched, { root, memory }, ai);
+  return { answers: ai.answers, turn: turns[0]!, instructions };
 }
 
-describe.each([API_KEY, CODEX_API])("a save in Chat through $route", (route) => {
-  it.each([
-    { kind: "a section that is never in the instructions", section: HISTORY },
-    { kind: "a section that was cut in the instructions", section: MEDICAL },
-  ])("to $kind is refused from 60,000 characters on, each time", async ({ section }) => {
-    storeALongSection(section);
-    const save = [saveTo(section, [BACK])];
+function expectRefusals(answers: readonly string[], count: number): void {
+  expect(answers).toHaveLength(count);
+  for (const answer of answers) {
+    expect(answer).toMatch(/saved\W+false/u);
+    expect(answer).toContain("cannot be shown here in full");
+    expect(answer).toContain("Save the new fact with type='daily'");
+    expect(answer.length).toBeLessThan(500);
+  }
+}
 
-    const { answers, turn } = await chat(route, [save, save]);
+describe.each([API_KEY, CODEX_API, CODEX_APP, CLAUDE_CLI])(
+  "a save in Chat through $route",
+  (route) => {
+    it.each([
+      { kind: "a section that is never in the instructions", section: HISTORY },
+      { kind: "a section that was cut in the instructions", section: MEDICAL },
+    ])("to $kind is refused from 60,000 characters on, each time", async ({ section }) => {
+      storeALongSection(section);
+      const save = [saveTo(section, [BACK])];
 
-    expect(answers).toHaveLength(2);
-    for (const answer of answers) {
-      expect(answer).toMatch(/saved\W+false/u);
-      expect(answer).toContain("cannot be shown here in full");
-      expect(answer).toContain("Save the new fact with type='daily'");
-    }
-    expect(linesStoredIn(memory, section)).toEqual(LONG);
-    expect(turn.turnWrites).toEqual({ writesCommitted: 0, notesSaved: 0 });
-  });
+      const { answers, turn, instructions } = await chat(route, [save, save]);
 
-  it("can go to the notes of today instead, and then counts as saved", async () => {
-    storeALongSection(HISTORY);
-    const daily = { name: "memory_write", input: { type: "daily", content: BACK } };
+      expectRefusals(answers, 2);
+      expect(linesStoredIn(memory, section)).toEqual(LONG);
+      expect(turn.turnWrites).toEqual({ writesCommitted: 0, notesSaved: 0 });
+      expect(instructions).toContain(section);
+      expect(instructions).not.toContain("# Sections That Are Only Added To");
+    });
 
-    const { answers, turn } = await chat(route, [[saveTo(HISTORY, [BACK])], [daily]]);
+    it("never grows a section past 60,000 characters", async () => {
+      const stored = rides(1_100);
+      memory.writeSection(HISTORY, stored.join("\n"));
+      const save = [saveTo(HISTORY, rides(300, "- Copy"))];
 
-    expect(answers[1]).toMatch(/saved\W+true/u);
-    expect(memory.getContext()).toContain(BACK);
-    expect(turn.turnWrites).toMatchObject({ writesCommitted: 1, notesSaved: 1 });
-  });
-});
+      const { answers, turn } = await chat(route, [save, save]);
 
-describe.each([CODEX_APP, CLAUDE_CLI])("a save in Chat through $route", (route) => {
-  it.each([
-    { kind: "a section that is never in the instructions", section: HISTORY },
-    { kind: "a section that was cut in the instructions", section: MEDICAL },
-  ])("has no size limit: it adds to $kind of more than 60,000 characters", async ({ section }) => {
-    storeALongSection(section);
+      expectRefusals(answers.slice(-1), 1);
+      expect(linesStoredIn(memory, HISTORY)).toEqual(stored);
+      expect(turn.turnWrites).toEqual({ writesCommitted: 0, notesSaved: 0 });
+    });
 
-    const { answers, turn } = await chat(route, [[saveTo(section, [BACK])]]);
+    it("can go to the notes of today instead, and then counts as saved", async () => {
+      storeALongSection(HISTORY);
+      const daily = { name: "memory_write", input: { type: "daily", content: BACK } };
 
-    expect(answers).toEqual([expect.stringMatching(/saved\W+true/u)]);
-    expect(linesStoredIn(memory, section).slice(1)).toEqual([BACK, "### Earlier notes", ...LONG]);
-    expect(turn.turnWrites).toMatchObject({ writesCommitted: 1, notesSaved: 1 });
-  });
-});
+      const { answers, turn } = await chat(route, [[saveTo(HISTORY, [BACK])], [daily]]);
+
+      expect(answers[1]).toMatch(/saved\W+true/u);
+      expect(memory.getContext()).toContain(BACK);
+      expect(turn.turnWrites).toMatchObject({ writesCommitted: 1, notesSaved: 1 });
+    });
+  },
+);
 
 describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", ({ llmFor }) => {
   it("has no size limit: it adds to a section of more than 60,000 characters", async () => {
