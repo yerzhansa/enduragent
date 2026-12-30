@@ -3,8 +3,13 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ConfigureRuntimeRpcParams } from "@enduragent/coach-contract";
+import type {
+  ConfigureRuntimeRpcParams,
+  IntervalsCredentialVerificationRefusalReason,
+  VerifyIntervalsCredentialRpcResult,
+} from "@enduragent/coach-contract";
 import {
+  applyExplicitCredentialToRuntime,
   createCredentialRuntimeApplication,
   runtimeConfigurationForCredentialDeletion,
 } from "../src/main/credential-runtime.js";
@@ -32,14 +37,41 @@ const encryption: CredentialEncryptionPort = {
 class Coach {
   replying = false;
   key = "";
+  savedAthleteIdWorks = true;
+  checkRefuses: IntervalsCredentialVerificationRefusalReason | undefined;
+  whenChecked = (): void => undefined;
+  losesNextSend = false;
+  readonly checked: string[] = [];
   readonly applied: ConfigureRuntimeRpcParams[] = [];
+  private approved: { readonly key: string; readonly approval: string } | undefined;
+
+  async check(key: string): Promise<VerifyIntervalsCredentialRpcResult> {
+    this.checked.push(key);
+    this.whenChecked();
+    if (this.checkRefuses !== undefined) return { reason: this.checkRefuses };
+    const approval = this.checked.length.toString(16).padStart(64, "0");
+    this.approved = { key, approval };
+    return { approval };
+  }
 
   async configure(request: ConfigureRuntimeRpcParams): Promise<void> {
+    if (this.losesNextSend) {
+      this.losesNextSend = false;
+      throw new TypeError("synthetic lost connection");
+    }
     const next = request.intervals?.clear_credential ? "" : (request.intervals?.api_key ?? "");
     if (this.replying && next === "" && this.key === "") {
       throw new CredentialRuntimeRefusal("credential-required");
     }
     if (this.replying) throw new CredentialRuntimeRefusal("busy-replying");
+    if (next !== "" && !this.savedAthleteIdWorks) {
+      const approval = request.intervals?.verification_approval;
+      if (approval === undefined || approval !== this.approved?.approval) {
+        throw new CredentialRuntimeRefusal("ownership-unavailable");
+      }
+      if (next !== this.approved.key) throw new Error("an approval was used for another key");
+      this.savedAthleteIdWorks = true;
+    }
     this.applied.push(request);
     this.key = next;
   }
@@ -77,12 +109,18 @@ async function desktop() {
     root,
     encryption,
     runtimeState,
-    applyCredential: (slot, value) =>
+    applyCredential: (slot, value, _selection, _catalog, approval) =>
       signInRetry.observeFirstSend(slot, () =>
-        runtime.applyExplicit(runtimeConfigurationForCredential(slot, value)),
+        applyExplicitCredentialToRuntime(
+          runtime,
+          runtimeConfigurationForCredential(slot, value),
+          approval,
+        ),
       ),
     reapplyCredential: (slot, value, stored) =>
-      signInRetry.observe(slot, () => runtime.reapplyStoredCredential(slot, value, stored)),
+      signInRetry.observe(slot, value, (approval) =>
+        runtime.reapplyStoredCredential(slot, value, stored, approval),
+      ),
     clearCredential: (slot) => runtime.clearCredential(slot),
   });
   const settled = vi.fn();
@@ -91,6 +129,7 @@ async function desktop() {
       vault,
       net: { isOnline: () => true },
       powerMonitor: new EventEmitter(),
+      check: (value) => coach.check(value),
       onSettled: settled,
     },
     shutdown.signal,
@@ -105,10 +144,23 @@ async function desktop() {
     coach: () => coach,
     signIn: (value: string) =>
       vault.writeCredential({ slot: "intervals-icu", value }, { rollbackOnRuntimeRefusal: true }),
+    signInChecked: async (value: string) => {
+      const answer = await coach.check(value);
+      if (!("approval" in answer)) throw new Error("the check of a new sign-in must work");
+      return vault.writeCredential(
+        { slot: "intervals-icu", value },
+        { rollbackOnRuntimeRefusal: true, verificationApproval: answer.approval },
+      );
+    },
     disconnect: () => vault.deleteCredential("intervals-icu"),
+    restartCoach: async () => {
+      coach = new Coach();
+      runtime = coach.runtime();
+    },
     restartCoachDuringReply: async () => {
       const next = new Coach();
       next.replying = true;
+      next.savedAthleteIdWorks = coach.savedAthleteIdWorks;
       const successor = createSuccessorCredentialVault({
         root,
         encryption,
@@ -125,8 +177,8 @@ async function desktop() {
         if (value !== null) runtimeState.set(slot, value);
       }
     },
-    nextTry: async () => {
-      await vi.advanceTimersByTimeAsync(5_000);
+    nextTry: async (after = 5_000) => {
+      await vi.advanceTimersByTimeAsync(after);
       await vault.credentialStatuses();
     },
   };
@@ -225,5 +277,155 @@ describe("an intervals.icu sign-in that meets a reply", () => {
     await vi.waitFor(() => expect(app.settled).toHaveBeenCalledOnce());
     expect(await app.state()).toEqual(saved("active"));
     expect(app.coach().applied).toEqual([{ intervals: { api_key: OLDER } }]);
+  });
+
+  describe("when intervals.icu refuses the saved athlete ID", () => {
+    const MINUTE = 60_000;
+
+    async function signInDuringReply() {
+      const app = await desktop();
+      app.coach().savedAthleteIdWorks = false;
+      app.coach().replying = true;
+      await expect(app.signInChecked(NEWER)).resolves.toMatchObject({
+        status: "configured",
+        runtimeReady: false,
+      });
+      return app;
+    }
+
+    it("connects by itself when the reply has ended", async () => {
+      const app = await signInDuringReply();
+      await app.nextTry();
+      expect(app.coach().checked, "no check while the reply runs").toEqual([NEWER]);
+
+      app.coach().replying = false;
+      await app.nextTry();
+      await vi.waitFor(() => expect(app.settled).toHaveBeenCalledOnce());
+      expect(await app.state()).toEqual(saved("active"));
+      expect(app.coach().key).toBe(NEWER);
+      expect(app.coach().checked).toEqual([NEWER, NEWER]);
+    });
+
+    it("connects by itself after a reply of more than 10 minutes", async () => {
+      const app = await signInDuringReply();
+      for (let tries = 0; tries < 121; tries += 1) await app.nextTry();
+      expect(app.waits()).toBe(false);
+
+      app.coach().replying = false;
+      await app.nextTry(MINUTE);
+      expect(await app.state()).toEqual(saved("active"));
+      expect(app.coach().key).toBe(NEWER);
+    });
+
+    it("connects by itself after a restart of the coach during the reply", async () => {
+      const app = await signInDuringReply();
+      await app.restartCoachDuringReply();
+
+      app.coach().replying = false;
+      await app.nextTry();
+      expect(await app.state()).toEqual(saved("active"));
+      expect(app.coach().key).toBe(NEWER);
+    });
+
+    it("connects after the next reply when that one starts during the check", async () => {
+      const app = await signInDuringReply();
+      app.coach().replying = false;
+      app.coach().whenChecked = () => (app.coach().replying = true);
+      await app.nextTry();
+      expect(app.waits()).toBe(true);
+      expect(app.settled).not.toHaveBeenCalled();
+
+      app.coach().replying = false;
+      app.coach().whenChecked = () => undefined;
+      await app.nextTry();
+      expect(await app.state()).toEqual(saved("active"));
+      expect(app.coach().key).toBe(NEWER);
+    });
+
+    it.each([
+      [
+        "intervals.icu did not answer",
+        (coach: Coach) => (coach.checkRefuses = "validation-unavailable"),
+      ],
+      [
+        "a network sign-in page answered instead of",
+        (coach: Coach) => (coach.checkRefuses = "malformed-athlete-response"),
+      ],
+      [
+        "the coach did not answer",
+        (coach: Coach) => {
+          coach.whenChecked = () => {
+            throw new Error("synthetic lost connection");
+          };
+        },
+      ],
+    ])("checks the key again later when %s the check", async (_name, breakCheck) => {
+      const app = await signInDuringReply();
+      app.coach().replying = false;
+      breakCheck(app.coach());
+      await app.nextTry();
+      expect(await app.state()).toEqual(saved("failed"));
+      expect(app.waits()).toBe(false);
+
+      app.coach().checkRefuses = undefined;
+      app.coach().whenChecked = () => undefined;
+      await app.nextTry(15_000);
+      expect(await app.state()).toEqual(saved("active"));
+      expect(app.coach().key).toBe(NEWER);
+    });
+
+    it("checks the key again later when the send with the new approval got lost", async () => {
+      const app = await signInDuringReply();
+      app.coach().replying = false;
+      app.coach().whenChecked = () => {
+        app.coach().losesNextSend = true;
+        app.coach().whenChecked = () => undefined;
+      };
+      await app.nextTry();
+      expect(await app.state()).toEqual(saved("failed"));
+      expect(app.coach().applied).toEqual([]);
+
+      await app.nextTry(15_000);
+      expect(await app.state()).toEqual(saved("active"));
+      expect(app.coach().key).toBe(NEWER);
+    });
+
+    it.each(["training-account-mismatch", "credential-rejected", "owner-unresolved"] as const)(
+      "never connects after the check says %s, and does not check again",
+      async (reason) => {
+        const app = await signInDuringReply();
+        app.coach().replying = false;
+        app.coach().checkRefuses = reason;
+        await app.nextTry();
+        for (let tries = 0; tries < 5; tries += 1) await app.nextTry(15 * MINUTE);
+
+        expect(await app.state()).toEqual(saved("failed"));
+        expect(app.coach().applied).toEqual([]);
+        expect(app.coach().checked).toEqual([NEWER, NEWER]);
+      },
+    );
+
+    it("does not check a saved sign-in that never met a reply", async () => {
+      const app = await desktop();
+      await app.signIn(OLDER);
+      await app.restartCoach();
+      app.coach().savedAthleteIdWorks = false;
+      await app.vault.reapplyConfigured();
+      for (let tries = 0; tries < 5; tries += 1) await app.nextTry(15 * MINUTE);
+
+      expect(await app.state()).toEqual(saved("failed"));
+      expect(app.coach().checked).toEqual([]);
+    });
+  });
+
+  it("is not checked again when the saved athlete ID works", async () => {
+    const app = await desktop();
+    app.coach().replying = true;
+    await app.signInChecked(NEWER);
+    app.coach().replying = false;
+    await app.nextTry();
+
+    expect(await app.state()).toEqual(saved("active"));
+    expect(app.coach().checked).toEqual([NEWER]);
   });
 });

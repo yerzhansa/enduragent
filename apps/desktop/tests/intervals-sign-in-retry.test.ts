@@ -4,6 +4,8 @@ import { CoachClientCallTimeoutError } from "@enduragent/coach-client";
 import { CredentialRuntimeRefusal } from "../src/main/credential-vault.js";
 import { createIntervalsSignInRetry } from "../src/main/intervals-sign-in-retry.js";
 
+const KEY = "intervals-oauth:synthetic-token";
+
 type Outcome =
   | "active"
   | "ownership-unavailable"
@@ -37,16 +39,18 @@ function subject(outcomes: Outcome[] = []) {
       const outcome = outcomes.shift() ?? "ownership-unavailable";
       if (outcome === "vault-failed") throw new Error("synthetic vault failure");
       if (outcome === "nothing-saved") return;
-      await retry.observe("intervals-icu", () => reapply(outcome)).catch(() => undefined);
+      await retry.observe("intervals-icu", KEY, () => reapply(outcome)).catch(() => undefined);
     }),
   };
+  const check = vi.fn(async () => undefined);
   const settled = vi.fn();
   const retry = createIntervalsSignInRetry(
-    { vault, net: { isOnline: () => online }, powerMonitor, onSettled: settled },
+    { vault, net: { isOnline: () => online }, powerMonitor, check, onSettled: settled },
     shutdown.signal,
   );
   return {
     retry,
+    check,
     settled,
     vault,
     attempts,
@@ -56,7 +60,7 @@ function subject(outcomes: Outcome[] = []) {
       online = next;
     },
     async launchRefused(reason: Outcome = "ownership-unavailable") {
-      await expect(retry.observe("intervals-icu", () => reapply(reason))).rejects.toThrow();
+      await expect(retry.observe("intervals-icu", KEY, () => reapply(reason))).rejects.toThrow();
     },
     async firstSendRefused(reason: Outcome) {
       await expect(
@@ -241,7 +245,7 @@ describe("intervals.icu sign-in retry", () => {
       await test.launchRefused("busy-replying");
       let stored = (): void => undefined;
       test.vault.retryFailed.mockImplementationOnce(async () => {
-        await test.retry.observe("intervals-icu", async () => "active");
+        await test.retry.observe("intervals-icu", KEY, async () => "active");
         await new Promise<void>((done) => (stored = done));
       });
 
@@ -423,14 +427,25 @@ describe("intervals.icu sign-in retry", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("never checks another key at intervals.icu, also while a sign-in waits", async () => {
+    const test = subject();
+    await test.launchRefused("busy-replying");
+    const refused = () => Promise.reject(new CredentialRuntimeRefusal("ownership-unavailable"));
+
+    await expect(test.retry.observe("anthropic", "synthetic-ai-key", refused)).rejects.toThrow();
+    expect(test.check).not.toHaveBeenCalled();
+    await expect(test.retry.observe("intervals-icu", KEY, refused)).rejects.toThrow();
+    expect(test.check).toHaveBeenCalledExactlyOnceWith(KEY, test.shutdown.signal);
+  });
+
   it("passes other credential slots through untouched", async () => {
     const test = subject();
     await expect(
-      test.retry.observe("anthropic", async () => {
+      test.retry.observe("anthropic", KEY, async () => {
         throw new CredentialRuntimeRefusal("ownership-unavailable");
       }),
     ).rejects.toBeInstanceOf(CredentialRuntimeRefusal);
-    await expect(test.retry.observe("anthropic", async () => "active" as const)).resolves.toBe(
+    await expect(test.retry.observe("anthropic", KEY, async () => "active" as const)).resolves.toBe(
       "active",
     );
 

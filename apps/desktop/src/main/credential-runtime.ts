@@ -41,6 +41,7 @@ export interface CredentialRuntimeApplication {
     slot: DesktopCredentialSlot,
     value: string,
     storedCredentialSlots: readonly DesktopCredentialSlot[],
+    verificationApproval?: string,
   ): Promise<Exclude<CredentialRuntimeState, "failed" | "retired">>;
   clearCredential(
     credential: DesktopManagedCredential,
@@ -257,6 +258,20 @@ export function createConnectionRuntimeAuthority(
   };
 }
 
+function withApproval(
+  request: ConfigureRuntimeRpcParams,
+  verificationApproval: string | undefined,
+): ConfigureRuntimeRpcParams {
+  if (verificationApproval === undefined) return request;
+  if (!/^[0-9a-f]{64}$/.test(verificationApproval) || request.intervals?.api_key === undefined) {
+    throw new TypeError();
+  }
+  return {
+    ...request,
+    intervals: { ...request.intervals, verification_approval: verificationApproval },
+  };
+}
+
 export function createCredentialRuntimeApplication(
   options: CredentialRuntimeApplicationOptions,
 ): CredentialRuntimeApplication {
@@ -294,23 +309,7 @@ export function createCredentialRuntimeApplication(
     applyExplicit(request, signal, verificationApproval) {
       return serialize(() => {
         signal?.throwIfAborted();
-        if (verificationApproval === undefined) return options.configureRuntime(request, signal);
-        if (
-          !/^[0-9a-f]{64}$/.test(verificationApproval) ||
-          request.intervals?.api_key === undefined
-        ) {
-          throw new TypeError();
-        }
-        return options.configureRuntime(
-          {
-            ...request,
-            intervals: {
-              ...request.intervals,
-              verification_approval: verificationApproval,
-            },
-          },
-          signal,
-        );
+        return options.configureRuntime(withApproval(request, verificationApproval), signal);
       });
     },
     applyExistingLlmSelection(provider, request, signal) {
@@ -332,7 +331,7 @@ export function createCredentialRuntimeApplication(
         return true;
       });
     },
-    reapplyStoredCredential(slot, value, storedCredentialSlots) {
+    reapplyStoredCredential(slot, value, storedCredentialSlots, verificationApproval) {
       return serialize(async () => {
         const request = runtimeConfigurationForCredential(slot, value);
         if (request.llm !== undefined) {
@@ -341,7 +340,7 @@ export function createCredentialRuntimeApplication(
             return "stored-inactive";
           }
         }
-        await options.configureRuntime(request);
+        await options.configureRuntime(withApproval(request, verificationApproval));
         return "active";
       });
     },

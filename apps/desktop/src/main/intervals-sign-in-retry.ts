@@ -1,4 +1,6 @@
 import { CoachClientCallTimeoutError } from "@enduragent/coach-client";
+import type { IntervalsCredentialVerificationRefusalReason } from "@enduragent/coach-contract";
+import type { createActiveIntervalsCredentialPreflight } from "./credential-runtime.js";
 import {
   CredentialRuntimeRefusal,
   type CredentialVault,
@@ -17,6 +19,16 @@ export const INTERVALS_SIGN_IN_OFFLINE_RECHECK_MS = 15_000;
 export const INTERVALS_SIGN_IN_REPLY_RECHECK_MS = 5_000;
 export const INTERVALS_SIGN_IN_REPLY_WAIT_LIMIT_MS = 10 * 60_000;
 
+const CHECK_WITHOUT_ANSWER: ReadonlySet<IntervalsCredentialVerificationRefusalReason> = new Set([
+  "malformed-athlete-response",
+  "store-unavailable",
+  "validation-aborted",
+  "validation-timeout",
+  "validation-unavailable",
+]);
+
+const CHECK_FAILED = { reason: "validation-unavailable" } as const;
+
 type Outcome = "works" | "met-reply" | "failed" | "refused-for-good";
 
 type Plan =
@@ -34,7 +46,11 @@ type RetryState =
   | { readonly kind: "closed" };
 
 export interface IntervalsSignInRetry {
-  observe<T>(slot: DesktopCredentialSlot, reapply: () => Promise<T>): Promise<T>;
+  observe<T>(
+    slot: DesktopCredentialSlot,
+    value: string,
+    reapply: (approval?: string) => Promise<T>,
+  ): Promise<T>;
   observeFirstSend<T>(slot: DesktopCredentialSlot, send: () => Promise<T>): Promise<T>;
   waitsForReply(): boolean;
 }
@@ -69,6 +85,7 @@ export function createIntervalsSignInRetry(
     readonly vault: Pick<CredentialVault, "retryFailed">;
     readonly net: { isOnline(): boolean };
     readonly powerMonitor: PowerMonitorLike;
+    readonly check: ReturnType<typeof createActiveIntervalsCredentialPreflight>;
     readonly onSettled?: () => void;
     readonly delaysMs?: readonly number[];
     readonly offlineRecheckMs?: number;
@@ -78,6 +95,7 @@ export function createIntervalsSignInRetry(
   const delays = input.delaysMs ?? INTERVALS_SIGN_IN_RETRY_DELAYS_MS;
   const offlineRecheckMs = input.offlineRecheckMs ?? INTERVALS_SIGN_IN_OFFLINE_RECHECK_MS;
   let state: RetryState = { kind: "idle" };
+  let approvalLost = false;
 
   const transition = (next: RetryState): void => {
     if (state.kind === "closed") return;
@@ -91,8 +109,10 @@ export function createIntervalsSignInRetry(
   };
 
   const follow = (plan: Plan | undefined): void => {
-    if (plan === undefined) transition({ kind: "idle" });
-    else if (plan.kind === "after-reply") wait(plan, INTERVALS_SIGN_IN_REPLY_RECHECK_MS);
+    if (plan === undefined) {
+      approvalLost = false;
+      transition({ kind: "idle" });
+    } else if (plan.kind === "after-reply") wait(plan, INTERVALS_SIGN_IN_REPLY_RECHECK_MS);
     else wait(plan, delays[Math.min(plan.attempt, delays.length - 1)] ?? offlineRecheckMs);
   };
 
@@ -140,17 +160,42 @@ export function createIntervalsSignInRetry(
       record("works");
       return result;
     } catch (error) {
-      record(failureOutcome(error));
+      const outcome = failureOutcome(error);
+      if (outcome === "met-reply") approvalLost = true;
+      record(outcome);
       throw error;
     }
   };
 
+  const withNewApproval = async <T>(
+    value: string,
+    reapply: (approval?: string) => Promise<T>,
+  ): Promise<T> => {
+    try {
+      return await reapply();
+    } catch (error) {
+      const refused =
+        error instanceof CredentialRuntimeRefusal && error.reason === "ownership-unavailable";
+      if (!approvalLost || !refused) throw error;
+      const checked = (await input.check(value, signal).catch(() => CHECK_FAILED)) ?? CHECK_FAILED;
+      if ("reason" in checked) {
+        approvalLost = CHECK_WITHOUT_ANSWER.has(checked.reason);
+        throw error;
+      }
+      return await reapply(checked.approval);
+    }
+  };
+
   return {
-    observe: (slot, reapply) =>
-      watch(slot, reapply, (outcome) => {
-        if (state.kind === "retrying") state.outcome = outcome;
-        else follow(firstPlan(outcome));
-      }),
+    observe: (slot, value, reapply) =>
+      watch(
+        slot,
+        () => (slot === "intervals-icu" ? withNewApproval(value, reapply) : reapply()),
+        (outcome) => {
+          if (state.kind === "retrying") state.outcome = outcome;
+          else follow(firstPlan(outcome));
+        },
+      ),
     observeFirstSend: (slot, send) =>
       watch(slot, send, (outcome) => {
         if (outcome !== "refused-for-good") follow(firstPlan(outcome));

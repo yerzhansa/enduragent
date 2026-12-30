@@ -547,6 +547,34 @@ describe("desktop credential runtime precedence", () => {
     expect(JSON.stringify(configureRuntime.mock.calls[1])).not.toContain(VERIFICATION_APPROVAL);
   });
 
+  it("sends a stored Intervals key with the approval of a new check, and refuses a broken one", async () => {
+    const configureRuntime = vi.fn(async () => {});
+    const runtime = createCredentialRuntimeApplication({
+      selectedLlmProvider: async () => undefined,
+      configureRuntime,
+    });
+    const send = (approval: string) =>
+      runtime.reapplyStoredCredential(
+        "intervals-icu",
+        "synthetic-intervals-key",
+        ["intervals-icu"],
+        approval,
+      );
+
+    await expect(send(VERIFICATION_APPROVAL)).resolves.toBe("active");
+    await expect(send("not-an-approval")).rejects.toThrow(TypeError);
+    expect(configureRuntime.mock.calls).toEqual([
+      [
+        {
+          intervals: {
+            api_key: "synthetic-intervals-key",
+            verification_approval: VERIFICATION_APPROVAL,
+          },
+        },
+      ],
+    ]);
+  });
+
   it("keeps legacy activation tokenless and forwards an approval only when present", async () => {
     const applyExplicit = vi.fn(async () => {});
     const runtime = { applyExplicit };

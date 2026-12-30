@@ -756,7 +756,7 @@ async function runDesktop(): Promise<void> {
       }
       return snapshot;
     };
-    const verifyActiveIntervalsCredential = createActiveIntervalsCredentialPreflight({
+    const checkIntervalsKey = createActiveIntervalsCredentialPreflight({
       currentBinding: () => activeRuntimeBinding,
       lifecycleSnapshot: () => daemonLifecycle?.snapshot(),
     });
@@ -848,9 +848,9 @@ async function runDesktop(): Promise<void> {
         );
       },
       reapplyCredential(slot, value, stored) {
-        return signInRetry.observe(slot, () =>
+        return signInRetry.observe(slot, value, (approval) =>
           onReadyCoach(slot, ({ credentials }) =>
-            credentials.reapplyStoredCredential(slot, value, stored),
+            credentials.reapplyStoredCredential(slot, value, stored, approval),
           ),
         );
       },
@@ -858,7 +858,7 @@ async function runDesktop(): Promise<void> {
         onReadyCoach(slot, ({ credentials }) => credentials.clearCredential(slot)),
     });
     const signInRetry = createIntervalsSignInRetry(
-      { vault, net, powerMonitor, onSettled: announceSignInSettled },
+      { vault, net, powerMonitor, check: checkIntervalsKey, onSettled: announceSignInSettled },
       controller.signal,
     );
     const reapplyCredentials = async (
@@ -1260,7 +1260,7 @@ async function runDesktop(): Promise<void> {
       verifyCredential: createDesktopIntervalsCredentialVerifier({
         storePath: intervalsStorePath,
         readRuntimeConfig: readActiveRuntimeConfig,
-        verifyWithDaemon: verifyActiveIntervalsCredential,
+        verifyWithDaemon: checkIntervalsKey,
       }),
     });
     desktopUsage.installIpc(ipcMain, mainWindow.current);
