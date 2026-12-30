@@ -39,6 +39,7 @@ interface EnduragentAuth {
   onIntervalsSignInProgress(
     listener: (phase: "waiting-for-browser" | "completing-sign-in") => void,
   ): () => void;
+  onIntervalsSignInSettled(listener: () => void): () => void;
   openRouterSignIn(input: OpenRouterSignInInput): Promise<OpenRouterSignInResult>;
   startOpenRouterCodeSignIn(input: OpenRouterSignInInput): Promise<OpenRouterSignInResult>;
   useCopiedOpenRouterCode(operationId: string): Promise<OpenRouterSignInResult>;
@@ -252,7 +253,7 @@ type OnboardingLlmSelectionResult =
     };
 
 type CredentialState = "missing" | "configured" | "re-prompt";
-type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
+type CredentialRuntimeState = "active" | "waiting" | "stored-inactive" | "failed" | "retired";
 
 interface CredentialSlotStatus {
   readonly slot: DesktopCredentialSlot;

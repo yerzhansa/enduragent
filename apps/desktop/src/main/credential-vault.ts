@@ -11,7 +11,6 @@ import {
   assertWindowsPrivatePathRead,
   bindWindowsPrivateDirectory,
   classifyWindowsPrivatePathDurability,
-  intervalsCredentialKind,
   WindowsPrivatePathPolicyError,
   type WindowsPrivateDirectoryBinding,
 } from "@enduragent/core";
@@ -41,6 +40,7 @@ import {
 } from "./windows-private-file.js";
 
 import { DESKTOP_CREDENTIAL_SLOTS, type DesktopCredentialSlot } from "./credential-slots.js";
+import { isSentAgainAfterReply, retiredIntervalsKey } from "./intervals-slot-rules.js";
 
 export { DESKTOP_CREDENTIAL_SLOTS, type DesktopCredentialSlot } from "./credential-slots.js";
 export type CredentialState = "missing" | "configured" | "re-prompt";
@@ -243,17 +243,6 @@ export function markUnselectedModelCredentialsInactive(
     target.set(slot, "stored-inactive");
     onChange?.(slot);
   }
-}
-
-function retiredIntervalsKey(slot: DesktopCredentialSlot, value: string): boolean {
-  return slot === "intervals-icu" && intervalsCredentialKind(value) === "api-key";
-}
-
-function isSentAgainAfterReply(
-  slot: DesktopCredentialSlot,
-  refusal: CredentialRuntimeRefusal,
-): boolean {
-  return slot === "intervals-icu" && refusal.reason === "busy-replying";
 }
 
 interface ReadCredential {

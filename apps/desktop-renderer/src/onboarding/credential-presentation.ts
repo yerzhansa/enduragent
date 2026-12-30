@@ -82,6 +82,9 @@ export function credentialPresentation(status: CredentialSlotStatus): Credential
   if (status.runtimeState === "active") {
     return { className: "configured", copy: "Configured", retryable: false };
   }
+  if (status.runtimeState === "waiting") {
+    return { className: "waiting", copy: "Saved · Completing sign-in", retryable: false };
+  }
   if (status.runtimeState === "stored-inactive") {
     return { className: "stored-inactive", copy: "Saved · Not in use", retryable: false };
   }

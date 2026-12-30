@@ -291,13 +291,13 @@
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
-    "apps/desktop-renderer/src/onboarding/controller.ts": 1017,
-    "apps/desktop/src/main/credential-vault.ts": 1036,
-    "apps/desktop/src/main/index.ts": 1457,
+    "apps/desktop-renderer/src/onboarding/controller.ts": 1015,
+    "apps/desktop/src/main/credential-vault.ts": 1034,
+    "apps/desktop/src/main/index.ts": 1456,
     "apps/desktop/src/preload/index.ts": 1029,
     "packages/coach-contract/src/athlete-state.ts": 1031,
     "packages/coach-contract/src/rpc.ts": 1485,
-    "packages/coach/src/composition.ts": 1566,
+    "packages/coach/src/composition.ts": 1560,
     "packages/coach/src/daemon/handshake.ts": 845,
     "packages/coach/src/daemon/rpc-server.ts": 1411,
     "packages/coach/src/enduragent.ts": 2574,
