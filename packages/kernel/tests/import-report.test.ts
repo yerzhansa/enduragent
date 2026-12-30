@@ -10,7 +10,7 @@ import {
   type PrepareFileResult,
 } from "../src/ingest/index.js";
 import type { ArchiveManager } from "../src/archive/index.js";
-import type { DedupConfirmationRow, Row, SqlStore, SqlValue } from "../src/store/index.js";
+import type { Row, SqlStore, SqlValue } from "../src/store/index.js";
 
 const reportJson = (report: unknown) => `${JSON.stringify(report, null, 2)}\n`;
 
@@ -20,7 +20,6 @@ const hashKey = async (fields: readonly (string | number)[]) =>
 
 class ReportStore implements SqlStore {
   readonly raw = new Map<string, Row>();
-  confirmations: DedupConfirmationRow[] = [];
   strokeOverlays: Row[] = [];
   poolOverlays: Row[] = [];
   fieldOverlays: Row[] = [];
@@ -56,7 +55,6 @@ class ReportStore implements SqlStore {
       return [...this.raw.values()].sort((a, b) =>
         String(a.sha256).localeCompare(String(b.sha256)),
       );
-    if (sql.includes("FROM dedup_confirmation")) return this.confirmations as unknown as Row[];
     if (sql.includes("FROM stroke_correction_overlay")) return this.strokeOverlays;
     if (sql.includes("FROM pool_size_correction_overlay")) return this.poolOverlays;
     if (sql.includes("FROM field_merge_override_overlay")) return this.fieldOverlays;
@@ -217,17 +215,6 @@ describe("stable import report", () => {
     const near = (await run([file("near-a.fit", 9), file("near-b.fit", 10)])).report;
     const quarantined = (await run([file("bad.fit", 0)])).report;
     const orphanStore = new ReportStore();
-    orphanStore.confirmations = [
-      {
-        id: "0".repeat(26),
-        member_a: "e".repeat(64),
-        member_b: "f".repeat(64),
-        verdict: "merge",
-        device_id: "device",
-        hlc_physical_ms: 1,
-        hlc_counter: 0,
-      },
-    ];
     orphanStore.strokeOverlays = [{ id: "stroke", target_length_key: "missing-length" }];
     orphanStore.poolOverlays = [{ id: "pool", target_session_key: "missing-session" }];
     orphanStore.fieldOverlays = [

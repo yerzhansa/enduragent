@@ -1,7 +1,6 @@
 import { readImportArtifact } from "./import-report.js";
 import { assertValidAddress } from "../archive/paths.js";
 import { sortKeys } from "../store/canonical-json.js";
-import { createDedupConfirmationRepository } from "../store/dedup-confirmation-repository.js";
 import { createIntervalsSourceRepository, createRawFileRepository, createSourceRecordRepository } from "../store/source-repository.js";
 import type { RawFileRow, Row, SqlValue } from "../store/ports.js";
 import type { Candidate } from "./canonical-pick.js";
@@ -106,7 +105,7 @@ function pairStateFromCache(row: Row): DedupPairState {
   const candidateA = nonempty(row.candidate_a, "pair candidate A"), candidateB = nonempty(row.candidate_b, "pair candidate B");
   if (candidateA >= candidateB) throw new Error("dedup pair cache disagreement");
   const edge = row.edge_tier;
-  if (edge !== null && edge !== "tier2" && edge !== "tier3" && edge !== "confirmation") {
+  if (edge !== null && edge !== "tier2" && edge !== "tier3") {
     throw new Error("dedup pair cache disagreement");
   }
   const source = { ...row, candidate_a: candidateA, candidate_b: candidateB };
@@ -145,7 +144,7 @@ function cacheRowValues(row: IncrementalCandidateCacheRow): readonly SqlValue[] 
 
 async function snapshotInputs(deps: ImportReportDeps): Promise<string> {
   const tables = ["ingest_metadata", "ingest_incremental_state", "raw_file", "source_artifact", "source_record",
-    "source_record_revision", "source_record_current", "dedup_confirmation", "sport_settings",
+    "source_record_revision", "source_record_current", "sport_settings",
     "ingest_candidate_index", "ingest_dedup_pair_state", "ingest_dedup_session_state", "ingest_cluster_state"];
   const values: Record<string, readonly Row[]> = {};
   for (const table of tables) values[table] = await deps.store.all(`SELECT * FROM ${table} ORDER BY rowid ASC`);
@@ -244,7 +243,6 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
   const allCandidateById = new Map<string, Candidate>([...cachedCandidates.values()].map(({ candidate }) => [candidate.id, candidate]));
   for (const summary of incomingSummaries) allSummaryById.set(summary.candidate_id, summary);
   for (const candidate of incomingCandidates) allCandidateById.set(candidate.id, candidate);
-  const confirmations = await createDedupConfirmationRepository(deps.store).readAll();
   const sportSettings = (await deps.store.all("SELECT sport, session_cluster_conventions_json FROM sport_settings ORDER BY sport COLLATE BINARY ASC"))
     .map((row): SportSettingInput => ({ sport: nonempty(row.sport, "setting sport"),
       session_cluster_conventions_json: row.session_cluster_conventions_json === null ? null : nonempty(row.session_cluster_conventions_json, "setting conventions") }));
@@ -254,7 +252,6 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
   const persistedDedup = planDedupFromPairStates(
     [...cachedCandidates.values()].map(({ candidate }) => candidate),
     [...cachedCandidates.values()].map(({ summary }) => summary),
-    confirmations,
     persistedPairStates,
   );
   const storedSessions = await deps.store.all(
@@ -274,14 +271,14 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
     if (typeof reportJson !== "string") return true;
     try { return canonical(JSON.parse(reportJson)) !== reportJson; } catch { return true; }
   })) throw new Error("cluster cache disagreement");
-  const evaluatedPairs = evaluateIncrementalDedupPairs([...allSummaryById.values()], confirmations, newIds);
+  const evaluatedPairs = evaluateIncrementalDedupPairs([...allSummaryById.values()], newIds);
   const pairStates = persistedPairStates.filter((state) => {
     const left = allSummaryById.get(state.candidate_a), right = allSummaryById.get(state.candidate_b);
     if (left === undefined || right === undefined) throw new Error("dedup pair cache disagreement");
     return !evaluatedPairs.affected_members.has(left.member_id) && !evaluatedPairs.affected_members.has(right.member_id);
   }).concat(evaluatedPairs.pair_states);
   const topology = await phase(deps, "topology", async () => {
-    const dedup = planDedupFromPairStates([...allCandidateById.values()], [...allSummaryById.values()], confirmations, pairStates);
+    const dedup = planDedupFromPairStates([...allCandidateById.values()], [...allSummaryById.values()], pairStates);
     const bricks = planBrickAdjacencyFromTopology(dedup, sportSettings);
     const shapes = await buildIncrementalClusterShapes(dedup, bricks, deps.hashKey);
     return { dedup, bricks, shapes };
@@ -320,10 +317,10 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
   }
   for (const id of allCandidateById.keys()) if (hydrateIds.has(id)) allCandidateById.set(id, hydrated.get(id)!);
   const hydratedDedup = await phase(deps, "topology", async () => planDedupFromPairStates(
-    [...allCandidateById.values()], [...allSummaryById.values()], confirmations, dedupPairStates(topology.dedup),
+    [...allCandidateById.values()], [...allSummaryById.values()], dedupPairStates(topology.dedup),
   ));
   const clusterPlan = await phase(deps, "topology", () => planClusters({ candidates: [...allCandidateById.values()],
-    summaries: [...allSummaryById.values()], confirmations, settings: sportSettings,
+    summaries: [...allSummaryById.values()], settings: sportSettings,
     materializeClusterIds: newAffected, dedup: hydratedDedup }, deps));
   const unchangedReports = oldClusters.filter((row) => !oldAffected.includes(row) && !newAffected.has(String(row.cluster_id)))
     .map((row) => JSON.parse(nonempty(row.cluster_report_json, "cluster report")) as ImportReport["clusters"][number]);
@@ -419,7 +416,7 @@ AND (workout_key IS NOT ? OR session_key IS NOT ?) RETURNING id`, [keys.workout,
     }
     await deps.store.run("UPDATE ingest_metadata SET ingest_version=? WHERE singleton=1", [deps.ingestVersion]);
     await deps.store.run("UPDATE ingest_incremental_state SET initialized=1 WHERE singleton=1");
-    orphans = await orphanReports(deps.store, new Set([...allSummaryById.values()].map((summary) => summary.member_id)));
+    orphans = await orphanReports(deps.store);
     await deps.finalizeBatchInTransaction?.(deps.store, { source_artifact_inserted: sourceArtifactInserted,
       raw_file_inserted: [...insertedRaw.values()].filter(Boolean).length,
       source_record_inserted: [...insertedSource.values()].filter(Boolean).length, source_record_updated: sourceUpdates,

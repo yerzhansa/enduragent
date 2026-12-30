@@ -221,7 +221,7 @@ describe("real SQLite dedup ordering", () => {
       await right.store.close();
     }
   });
-  it("[PR05-SQL-002] associates FIT/XML presentations and confirms different FIT serials", async () => {
+  it("[PR05-SQL-002] associates FIT/XML presentations and keeps rides from two devices apart, also with a saved verdict", async () => {
     const fitXml = await fresh(),
       serials = await fresh();
     try {
@@ -247,6 +247,7 @@ describe("real SQLite dedup ordering", () => {
         archiveDir: serials.archiveDir,
         store: serials.store,
       });
+      expect(pendingSerials.clusters).toHaveLength(2);
       expect(await savedQuestions(serials.store)).toBe(1);
       const serialMembers = (
         await serials.store.all("SELECT sha256 FROM raw_file ORDER BY sha256")
@@ -263,16 +264,13 @@ describe("real SQLite dedup ordering", () => {
       await serials.store.run(
         "UPDATE ingest_incremental_state SET initialized=0 WHERE singleton=1",
       );
-      const confirmed = await importFilesWithReport({
+      const later = await importFilesWithReport({
         inputPaths: [serialPaths[0]],
         archiveDir: serials.archiveDir,
         store: serials.store,
       });
-      expect(confirmed.clusters).toHaveLength(1);
-      expect(confirmed.clusters[0]).toMatchObject({
-        members: serialMembers,
-        edge_tiers: ["confirmation"],
-      });
+      expect(later.clusters).toEqual(pendingSerials.clusters);
+      expect(await savedQuestions(serials.store)).toBe(1);
     } finally {
       await fitXml.store.close();
       await serials.store.close();
@@ -388,7 +386,7 @@ describe("real SQLite dedup ordering", () => {
       await value.store.close();
     }
   });
-  it("[PR05-SQL-004] applies authored distinct to split an existing merged cluster", async () => {
+  it("[PR05-SQL-004] keeps a merged cluster together, also with a saved verdict", async () => {
     const value = await fresh();
     try {
       const files = matchingXmlPaths(value.root);
@@ -422,7 +420,7 @@ describe("real SQLite dedup ordering", () => {
             store: value.store,
           })
         ).clusters,
-      ).toHaveLength(2);
+      ).toHaveLength(1);
     } finally {
       await value.store.close();
     }

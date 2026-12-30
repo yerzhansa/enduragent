@@ -1,4 +1,3 @@
-import { createDedupConfirmationRepository } from "../store/dedup-confirmation-repository.js";
 import type { SqlStore } from "../store/ports.js";
 import type { OrphanReport } from "./import-report.js";
 
@@ -11,10 +10,7 @@ function present<T>(value: T | null | undefined, what: string): T {
   return value;
 }
 
-export async function orphanReports(
-  store: SqlStore,
-  members: ReadonlySet<string>,
-): Promise<OrphanReport[]> {
+export async function orphanReports(store: SqlStore): Promise<OrphanReport[]> {
   const result: OrphanReport[] = [];
   const current = new Map<string, Set<string>>();
   const inventories = [
@@ -96,17 +92,6 @@ export async function orphanReports(
         target_key: key,
         reason: "target_missing_after_rekey",
       });
-  }
-  for (const row of await createDedupConfirmationRepository(store).readAll()) {
-    for (const member of [row.member_a, row.member_b])
-      if (!members.has(member)) {
-        result.push({
-          id: row.id,
-          target_kind: "dedup_confirmation:member",
-          target_key: member,
-          reason: "confirmation_member_missing",
-        });
-      }
   }
   const unique = new Map(
     result.map((row) => [

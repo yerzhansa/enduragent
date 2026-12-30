@@ -1,7 +1,6 @@
 import { readImportArtifact } from "./import-report.js";
 import { assertValidAddress } from "../archive/paths.js";
 import { sortKeys } from "../store/canonical-json.js";
-import { createDedupConfirmationRepository } from "../store/dedup-confirmation-repository.js";
 import { deleteAllDerivedRowsInTransaction } from "./rebuild.js";
 import {
   createIntervalsSourceRepository,
@@ -372,7 +371,6 @@ ORDER BY sha256 COLLATE BINARY ASC`)
     candidates.push(presentation.candidate);
     summaries.push(presentation.summary);
   }
-  const confirmations = await createDedupConfirmationRepository(deps.store).readAll();
   const settingRows = (
     await deps.store.all(
       "SELECT sport, session_cluster_conventions_json FROM sport_settings ORDER BY sport COLLATE BINARY ASC",
@@ -386,14 +384,12 @@ ORDER BY sha256 COLLATE BINARY ASC`)
   }));
   const plannedRawState = canonical(persistedRawRows);
   const plannedSourceState = canonical({ selected: persistedSourceRows, revisions: revisionState });
-  const plannedConfirmationState = canonical(confirmations);
   const plannedSettingState = canonical(settingRows);
   const plannedRetirementState = retirementState(retirementRows, retiredRawFiles);
   const clusterPlan = await measure("topology", () =>
-    planClusters({ candidates, summaries, confirmations, settings: settingRows }, deps),
+    planClusters({ candidates, summaries, settings: settingRows }, deps),
   );
   const { dedup, planned, clusterReports, finalKeyByCandidate, incrementalClusters } = clusterPlan;
-  const members = new Set(summaries.map((summary) => summary.member_id));
   const incomingRows = [...incomingAddresses.values()].sort((a, b) =>
     compareText(a.row.sha256, b.row.sha256),
   );
@@ -419,7 +415,6 @@ ORDER BY sha256 COLLATE BINARY ASC`)
       ).map(rawRow);
       const currentSourceRows = await readSelectedSourceRows(deps.store);
       const currentRevisionState = await readSourceRevisionState(deps.store);
-      const currentConfirmations = await createDedupConfirmationRepository(deps.store).readAll();
       const currentSettings = (
         await deps.store.all(
           "SELECT sport, session_cluster_conventions_json FROM sport_settings ORDER BY sport COLLATE BINARY ASC",
@@ -441,7 +436,6 @@ ORDER BY sha256 COLLATE BINARY ASC`)
         canonical(currentRawRows) !== plannedRawState ||
         canonical({ selected: currentSourceRows, revisions: currentRevisionState }) !==
           plannedSourceState ||
-        canonical(currentConfirmations) !== plannedConfirmationState ||
         canonical(currentSettings) !== plannedSettingState ||
         currentRetirementState !== plannedRetirementState
       ) {
@@ -554,7 +548,7 @@ ORDER BY sha256 COLLATE BINARY ASC`)
         final[0]?.ingest_version !== deps.ingestVersion
       )
         throw new Error("ingest metadata update failed");
-      orphans = await orphanReports(deps.store, members);
+      orphans = await orphanReports(deps.store);
       await deps.finalizeBatchInTransaction?.(deps.store, {
         source_artifact_inserted: sourceArtifactInserted,
         raw_file_inserted: [...insertedRaw.values()].filter(Boolean).length,

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { planBrickAdjacency, planBrickAdjacencyFromTopology, planDedup, type Candidate, type DedupCandidateSummary } from "../src/ingest/index.js";
-import type { DedupConfirmationRow } from "../src/store/index.js";
 
 const member = (n: number) => n.toString(16).padStart(64, "0");
 function item(n: number, family: string, start: number, duration = 100, options: { transition?: boolean; platform?: boolean } = {}) {
@@ -16,8 +15,8 @@ function item(n: number, family: string, start: number, duration = 100, options:
     file_id_time_created_utc: null };
   return { candidate, summary };
 }
-function bricks(values: ReturnType<typeof item>[], confirmations: DedupConfirmationRow[] = [], settings: { sport: string; session_cluster_conventions_json: string | null }[] = []) {
-  return planBrickAdjacency(planDedup(values.map((v) => v.candidate), values.map((v) => v.summary), confirmations), settings);
+function bricks(values: ReturnType<typeof item>[], settings: { sport: string; session_cluster_conventions_json: string | null }[] = []) {
+  return planBrickAdjacency(planDedup(values.map((v) => v.candidate), values.map((v) => v.summary)), settings);
 }
 
 describe("brick adjacency", () => {
@@ -31,14 +30,14 @@ describe("brick adjacency", () => {
     expect(bricks([item(1, "cycling", 0, 100, { transition: true }), item(2, "running", 200)]).brick_groups).toHaveLength(0);
   });
   it("[PR05-BRICK-003] applies an outgoing override and ignores additive keys", () => {
-    const result = bricks([item(1, "cycling", 0), item(2, "running", 1_600)], [], [
+    const result = bricks([item(1, "cycling", 0), item(2, "running", 1_600)], [
       { sport: "cycling", session_cluster_conventions_json: '{"transition_window_s":1500,"future":true}' },
     ]);
     expect(result.brick_groups[0]!.effective_transition_window_s).toBe(1_500);
   });
   it("[PR05-BRICK-004] fails closed on malformed settings", () => {
     for (const value of ["{", "[]", "null", '{"transition_window_s":null}', '{"transition_window_s":1.5}', '{"transition_window_s":-1}']) {
-      expect(() => bricks([item(1, "cycling", 0), item(2, "running", 200)], [], [{ sport: "cycling", session_cluster_conventions_json: value }])).toThrow();
+      expect(() => bricks([item(1, "cycling", 0), item(2, "running", 200)], [{ sport: "cycling", session_cluster_conventions_json: value }])).toThrow();
     }
   });
   it("[PR05-BRICK-005] forms an order-invariant connected three-leg group", () => {
@@ -50,11 +49,8 @@ describe("brick adjacency", () => {
     const result = bricks([item(1, "running", 0), item(2, "transition", 150, 10, { transition: true }), item(3, "cycling", 200)]);
     expect(result.brick_groups).toHaveLength(0);
   });
-  it("[PR05-BRICK-007] requires disjoint nonempty file sets and honors all-member cannot-links", () => {
+  it("[PR05-BRICK-007] requires disjoint nonempty file sets", () => {
     expect(bricks([item(1, "running", 0, 100, { platform: true }), item(2, "cycling", 200)]).brick_groups).toHaveLength(0);
-    const distinct: DedupConfirmationRow = { id: "0".repeat(26), member_a: member(1), member_b: member(2), verdict: "distinct",
-      device_id: "d", hlc_physical_ms: 1, hlc_counter: 0 };
-    expect(bricks([item(1, "running", 0), item(2, "cycling", 200)], [distinct]).brick_groups).toHaveLength(0);
   });
   it("[PR05-BRICK-008] preserves chronological report tuple orientation", () => {
     const result = bricks([item(9, "running", 0), item(1, "cycling", 200)]);
@@ -62,7 +58,7 @@ describe("brick adjacency", () => {
   });
   it("keeps the lightweight topology adapter byte-equivalent to the public planner", () => {
     const values = [item(1, "running", 0), item(2, "cycling", 200), item(3, "running", 400)];
-    const dedup = planDedup(values.map((value) => value.candidate), values.map((value) => value.summary), []);
+    const dedup = planDedup(values.map((value) => value.candidate), values.map((value) => value.summary));
     expect(planBrickAdjacencyFromTopology(dedup, [])).toEqual(planBrickAdjacency(dedup, []));
   });
 });

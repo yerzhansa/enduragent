@@ -18,7 +18,6 @@ import type { ArchiveManager } from "../src/archive/index.js";
 import {
   DERIVED_TABLES,
   sortKeys,
-  type DedupConfirmationRow,
   type Row,
   type SourceRecordRow,
   type SqlStore,
@@ -33,7 +32,6 @@ class MemoryStore implements SqlStore {
   metadata = 2;
   raw = new Map<string, Row>();
   source = new Map<string, SourceRecordRow>();
-  confirmations: DedupConfirmationRow[] = [];
   strokeOverlays: Row[] = [];
   poolOverlays: Row[] = [];
   fieldOverlays: Row[] = [];
@@ -134,7 +132,6 @@ class MemoryStore implements SqlStore {
       })) as unknown as Row[];
     }
     if (sql.includes("FROM source_record AS sr") && sql.includes("current_revision_id")) return [];
-    if (sql.includes("FROM dedup_confirmation")) return this.confirmations as unknown as Row[];
     if (sql.includes("FROM sport_settings")) return [];
     if (sql.includes("FROM workout")) return [];
     if (sql.includes("FROM stroke_correction_overlay")) {
@@ -313,8 +310,8 @@ describe("global replan invariant", () => {
       throw new Error("fixture preparation failed");
     const candidates = [...left.value.candidates, ...right.value.candidates];
     const summaries = [...left.value.summaries, ...right.value.summaries];
-    const oracle = planDedup(candidates, summaries, []);
-    expect(planDedupFromPairStates(candidates, summaries, [], dedupPairStates(oracle))).toEqual(
+    const oracle = planDedup(candidates, summaries);
+    expect(planDedupFromPairStates(candidates, summaries, dedupPairStates(oracle))).toEqual(
       oracle,
     );
   });
@@ -399,7 +396,7 @@ describe("global replan invariant", () => {
       persistedQualityRank: 300,
     });
   });
-  it("[PR05-INV2-005] recomputes later merges and authored distinct splits", async () => {
+  it("[PR05-INV2-005] keeps a merge when one of its files comes again", async () => {
     const store = new MemoryStore(),
       a = archive(),
       first = deps(store, a);
@@ -410,18 +407,6 @@ describe("global replan invariant", () => {
     expect(
       (await importArtifactsWithReport({ files, platform_records: [] }, first.value)).clusters,
     ).toHaveLength(1);
-    const ids = [...store.raw.keys()].sort();
-    store.confirmations = [
-      {
-        id: "0".repeat(26),
-        member_a: ids[0]!,
-        member_b: ids[1]!,
-        verdict: "distinct",
-        device_id: "d",
-        hlc_physical_ms: 1,
-        hlc_counter: 0,
-      },
-    ];
     const second = deps(store, a);
     expect(
       (
@@ -433,23 +418,11 @@ describe("global replan invariant", () => {
           second.value,
         )
       ).clusters,
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
   it("[PR05-INV2-006] retains authored sources and overlays with exact orphan mappings", async () => {
     const store = new MemoryStore(),
-      a = archive(),
-      missing = "f".repeat(64);
-    store.confirmations = [
-      {
-        id: "0".repeat(26),
-        member_a: "e".repeat(64),
-        member_b: missing,
-        verdict: "merge",
-        device_id: "d",
-        hlc_physical_ms: 1,
-        hlc_counter: 0,
-      },
-    ];
+      a = archive();
     store.strokeOverlays = [{ id: "stroke", target_length_key: "missing-length" }];
     store.poolOverlays = [{ id: "pool", target_session_key: "missing-session" }];
     store.fieldOverlays = [
@@ -457,7 +430,6 @@ describe("global replan invariant", () => {
       { id: "field-unsupported", target_table: "athlete", target_key: "missing-athlete" },
     ];
     const retained = {
-      confirmations: structuredClone(store.confirmations),
       stroke: structuredClone(store.strokeOverlays),
       pool: structuredClone(store.poolOverlays),
       field: structuredClone(store.fieldOverlays),
@@ -472,7 +444,6 @@ describe("global replan invariant", () => {
       );
     expect(store.source.size).toBe(1);
     expect({
-      confirmations: store.confirmations,
       stroke: store.strokeOverlays,
       pool: store.poolOverlays,
       field: store.fieldOverlays,
@@ -481,18 +452,6 @@ describe("global replan invariant", () => {
       DERIVED_TABLES.map((table) => `delete:${table}`),
     );
     expect(value.orphaned_overlays).toEqual([
-      {
-        id: "0".repeat(26),
-        target_kind: "dedup_confirmation:member",
-        target_key: "e".repeat(64),
-        reason: "confirmation_member_missing",
-      },
-      {
-        id: "0".repeat(26),
-        target_kind: "dedup_confirmation:member",
-        target_key: missing,
-        reason: "confirmation_member_missing",
-      },
       {
         id: "field-unsupported",
         target_kind: "field_merge_override_overlay:athlete",

@@ -1,4 +1,3 @@
-import type { DedupConfirmationRow } from "../store/ports.js";
 import { planBrickAdjacency, type SportSettingInput } from "./brick-adjacency.js";
 import type { Candidate } from "./canonical-pick.js";
 import { planDedup, type DedupCandidateSummary, type DedupPlan } from "./dedup.js";
@@ -38,14 +37,13 @@ export async function planClusters(
   input: {
     readonly candidates: readonly Candidate[];
     readonly summaries: readonly DedupCandidateSummary[];
-    readonly confirmations: readonly DedupConfirmationRow[];
     readonly settings: readonly SportSettingInput[];
     readonly materializeClusterIds?: ReadonlySet<string>;
     readonly dedup?: DedupPlan;
   },
   deps: Pick<ImportReportDeps, "hashKey" | "canonicalPick">,
 ): Promise<ClusterPlanningResult> {
-  const dedup = input.dedup ?? planDedup(input.candidates, input.summaries, input.confirmations);
+  const dedup = input.dedup ?? planDedup(input.candidates, input.summaries);
   const bricks = planBrickAdjacency(dedup, input.settings);
   const sessionById = new Map(dedup.sessions.map((session) => [session.group.id, session]));
   const planned: PlannedCluster[] = [];

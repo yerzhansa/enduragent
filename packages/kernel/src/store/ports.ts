@@ -205,18 +205,3 @@ export interface IntervalsSourceRepository {
     } | null;
   }): Promise<void>;
 }
-
-export interface DedupConfirmationRow {
-  id: string;
-  member_a: string;
-  member_b: string;
-  verdict: "merge" | "distinct";
-  device_id: string;
-  hlc_physical_ms: number;
-  hlc_counter: number;
-}
-
-export interface DedupConfirmationRepository {
-  insertIfAbsent(row: DedupConfirmationRow): Promise<boolean>;
-  readAll(): Promise<readonly DedupConfirmationRow[]>;
-}

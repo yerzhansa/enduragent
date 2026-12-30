@@ -1,4 +1,4 @@
-import { dedupPairKey, type DedupPlan, type DedupSessionPlan, type DedupWorkoutPlan } from "./dedup.js";
+import type { DedupPlan, DedupSessionPlan, DedupWorkoutPlan } from "./dedup.js";
 
 export const DEFAULT_TRANSITION_WINDOW_S = 900 as const;
 
@@ -17,7 +17,7 @@ export interface SportSettingInput {
 export interface BrickWorkoutPlan {
   readonly session_group_ids: readonly string[];
   readonly members: readonly string[];
-  readonly edge_tiers: readonly ("tier2" | "tier3" | "confirmation" | "brick")[];
+  readonly edge_tiers: readonly ("tier2" | "tier3" | "brick")[];
 }
 
 export interface BrickPlanResult {
@@ -92,7 +92,7 @@ class Sets {
   }
 }
 
-export type BrickTopologyInput = Pick<DedupPlan, "sessions" | "workouts" | "effective_distinct_pairs">;
+export type BrickTopologyInput = Pick<DedupPlan, "sessions" | "workouts">;
 
 /** Lightweight cache/topology adapter used by incremental ingest. */
 export function planBrickAdjacencyFromTopology(dedup: BrickTopologyInput, settings: readonly SportSettingInput[]): BrickPlanResult {
@@ -105,14 +105,6 @@ export function planBrickAdjacencyFromTopology(dedup: BrickTopologyInput, settin
   for (const workout of dedup.workouts) sets.add(keyForWorkout(workout));
   const workoutByKey = new Map(dedup.workouts.map((workout) => [keyForWorkout(workout), workout]));
   const reports: BrickReport[] = [];
-  const membersForRoot = (root: string): string[] => [...new Set((sets.groups().get(root) ?? [])
-    .flatMap((key) => workoutByKey.get(key)!.members))].sort(compareText);
-  const blocked = (left: string, right: string): boolean => {
-    for (const a of membersForRoot(left)) for (const b of membersForRoot(right)) {
-      if (a !== b && dedup.effective_distinct_pairs.has(dedupPairKey(a, b))) return true;
-    }
-    return false;
-  };
   for (let index = 0; index + 1 < sessions.length; index += 1) {
     const earlier = sessions[index]!, later = sessions[index + 1]!;
     const gap = later.start - (earlier.start + earlier.duration);
@@ -124,16 +116,16 @@ export function planBrickAdjacencyFromTopology(dedup: BrickTopologyInput, settin
     const earlierWorkout = workoutBySession.get(earlier.plan.group.id)!;
     const laterWorkout = workoutBySession.get(later.plan.group.id)!;
     const leftRoot = sets.find(keyForWorkout(earlierWorkout)), rightRoot = sets.find(keyForWorkout(laterWorkout));
-    if (leftRoot === rightRoot || blocked(leftRoot, rightRoot)) continue;
+    if (leftRoot === rightRoot) continue;
     sets.union(leftRoot, rightRoot);
     reports.push({ members: [earlier.fileMembers[0]!, later.fileMembers[0]!], families: [earlier.family, later.family],
       gap_s: gap, effective_transition_window_s: window });
   }
   const workouts = [...sets.groups().values()].map((keys) => {
     const merged = keys.map((key) => workoutByKey.get(key)!);
-    const tiers = [...new Set(merged.flatMap((workout) => workout.edge_tiers))] as ("tier2" | "tier3" | "confirmation" | "brick")[];
+    const tiers = [...new Set(merged.flatMap((workout) => workout.edge_tiers))] as ("tier2" | "tier3" | "brick")[];
     if (keys.length > 1) tiers.push("brick");
-    const order = { tier2: 0, tier3: 1, confirmation: 2, brick: 3 } as const;
+    const order = { tier2: 0, tier3: 1, brick: 2 } as const;
     return {
       session_group_ids: [...new Set(merged.flatMap((workout) => workout.session_group_ids))].sort(compareText),
       members: [...new Set(merged.flatMap((workout) => workout.members))].sort(compareText),

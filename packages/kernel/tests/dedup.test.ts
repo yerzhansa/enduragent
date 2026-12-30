@@ -8,7 +8,6 @@ import {
   type Candidate,
   type DedupCandidateSummary,
 } from "../src/ingest/index.js";
-import type { DedupConfirmationRow } from "../src/store/index.js";
 
 const member = (value: number): string => value.toString(16).padStart(64, "0");
 function presentation(id: number, overrides: Partial<DedupCandidateSummary> = {}): { candidate: Candidate; summary: DedupCandidateSummary } {
@@ -22,15 +21,11 @@ function presentation(id: number, overrides: Partial<DedupCandidateSummary> = {}
       file_id_manufacturer: "m", file_id_serial: 7, file_id_time_created_utc: 900, ...overrides },
   };
 }
-function plan(values: readonly ReturnType<typeof presentation>[], confirmations: readonly DedupConfirmationRow[] = []) {
-  return planDedup(values.map((value) => value.candidate), values.map((value) => value.summary), confirmations);
+function plan(values: readonly ReturnType<typeof presentation>[]) {
+  return planDedup(values.map((value) => value.candidate), values.map((value) => value.summary));
 }
 const thresholdPresentation = (id: number, overrides: Partial<DedupCandidateSummary> = {}) =>
   presentation(id, { file_id_manufacturer: null, ...overrides });
-function confirmation(a: string, b: string, verdict: "merge" | "distinct", counter = 0): DedupConfirmationRow {
-  return { id: `${counter}`.padStart(26, "0"), member_a: a < b ? a : b, member_b: a < b ? b : a,
-    verdict, device_id: "device", hlc_physical_ms: 1, hlc_counter: counter };
-}
 
 describe("dedup tiers", () => {
   it("[PR05-U13-001] accepts exact inclusive boundaries", () => {
@@ -89,7 +84,7 @@ describe("dedup tiers", () => {
     const values = [presentation(1), presentation(2, { file_id_serial: null })];
     const oracle = plan(values);
     expect(oracle.confirm_queue).toEqual([]);
-    expect(planDedupFromPairStates(values.map((value) => value.candidate), values.map((value) => value.summary), [], dedupPairStates(oracle))).toEqual(oracle);
+    expect(planDedupFromPairStates(values.map((value) => value.candidate), values.map((value) => value.summary), dedupPairStates(oracle))).toEqual(oracle);
   });
   it("API plus FIT with a present serial merges without confirmation", () => {
     const fit = presentation(1, { file_id_manufacturer: null, file_id_serial: 7 });
@@ -108,17 +103,14 @@ describe("dedup tiers", () => {
     expect(result.sessions).toHaveLength(1);
     expect(result.sessions[0]!.edge_tiers).toEqual(["tier3"]);
   });
-  it("[PR05-GRAPH-003] enforces a component-wide authored distinct verdict", () => {
-    const a = presentation(1), b = presentation(2), c = presentation(3);
-    const result = plan([a, b, c], [confirmation(a.summary.member_id, c.summary.member_id, "distinct")]);
-    expect(result.sessions).toHaveLength(2);
+  it("[PR05-GRAPH-003] puts rides that share a file into one workout", () => {
     const a0 = presentation(4, { candidate_id: `fit:${member(4)}:0:0`, source_session_seq: 0, start_utc: 1_000 });
     const b0 = presentation(5, { candidate_id: `fit:${member(5)}:0:0`, source_session_seq: 0, start_utc: 1_000 });
     const a1 = presentation(4, { candidate_id: `fit:${member(4)}:0:1`, source_session_seq: 1, start_utc: 3_000 });
     const c1 = presentation(6, { candidate_id: `fit:${member(6)}:0:1`, source_session_seq: 1, start_utc: 3_000 });
-    const sharedMember = plan([a0, b0, a1, c1], [confirmation(b0.summary.member_id, c1.summary.member_id, "distinct")]);
+    const sharedMember = plan([a0, b0, a1, c1]);
     expect(sharedMember.sessions).toHaveLength(2);
-    expect(sharedMember.workouts).toHaveLength(2);
+    expect(sharedMember.workouts).toHaveLength(1);
   });
   it("[PR05-GRAPH-004] chooses the lexicographically smallest cluster member", () => {
     expect(plan([presentation(9), presentation(2)]).workouts[0]!.members[0]).toBe(member(2));
@@ -158,15 +150,18 @@ describe("dedup tiers", () => {
       reason: "tier3_serial_confirmation_required" });
   });
   it("[PR05-GRAPH-011] uses deterministic one-to-one matching for a member pair", () => {
-    const a0 = presentation(1), a1 = presentation(1, { candidate_id: `fit:${member(1)}:0:1`, source_session_seq: 1, start_utc: 2_000 });
-    const b0 = presentation(2, { file_id_serial: 8 }), b1 = presentation(2, { candidate_id: `fit:${member(2)}:0:1`, source_session_seq: 1, start_utc: 2_000, file_id_serial: 8 });
-    const result = plan([a1, b0, a0, b1], [confirmation(member(1), member(2), "merge")]);
-    expect(result.sessions).toHaveLength(2); expect(result.confirm_queue).toEqual([]);
-    expect(result.applied_confirmations[0]!.result).toBe("edge_authorized");
-  });
-  it("[PR05-GRAPH-012] reports a stale merge with no selected edge", () => {
-    const result = plan([presentation(1), presentation(2, { start_utc: 9_000, file_id_serial: 8 })], [confirmation(member(1), member(2), "merge")]);
-    expect(result.applied_confirmations[0]!.result).toBe("no_matching_candidate_edge");
+    const twoRides = (id: number, serial: number) => [
+      presentation(id, { file_id_manufacturer: null, file_id_serial: serial }),
+      presentation(id, { file_id_manufacturer: null, file_id_serial: serial,
+        candidate_id: `fit:${member(id)}:0:1`, source_session_seq: 1, start_utc: 2_000 }),
+    ];
+    const [a0, a1] = twoRides(1, 7), [b0, b1] = twoRides(2, 7), [c0, c1] = twoRides(3, 8);
+    const sameDevice = plan([a1!, b0!, a0!, b1!]);
+    expect(sameDevice.sessions.map((session) => session.edge_tiers)).toEqual([["tier3"], ["tier3"]]);
+    expect(sameDevice.confirm_queue).toEqual([]);
+    const twoDevices = plan([a1!, c0!, a0!, c1!]);
+    expect(twoDevices.sessions).toHaveLength(4);
+    expect(twoDevices.confirm_queue).toEqual([expect.objectContaining({ candidate_a: a0!.summary.candidate_id, candidate_b: c0!.summary.candidate_id })]);
   });
   it("[PR05-GRAPH-013] retains an unmatched near miss for an already matched member pair", () => {
     const a0 = presentation(1), b0 = presentation(2);

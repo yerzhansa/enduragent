@@ -117,7 +117,7 @@ const fullReportFixture: ImportReport = {
       cluster_id: "member-a",
       workout_key: "workout-a",
       members: ["member-a", "member-b"],
-      edge_tiers: ["confirmation"],
+      edge_tiers: ["tier3"],
       canonical_sources: [
         {
           concern: "session.start_utc",

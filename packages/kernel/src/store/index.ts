@@ -4,7 +4,6 @@ export * from "./canonical-json.js";
 export * from "./dump.js";
 export * from "./anchor-repository.js";
 export * from "./source-repository.js";
-export * from "./dedup-confirmation-repository.js";
 export * from "./activity-repository.js";
 export * from "./canonical-activity-reader.js";
 export * from "./training-history-reader.js";

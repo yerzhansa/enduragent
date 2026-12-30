@@ -102,7 +102,7 @@ export interface ClusterReport {
   readonly cluster_id: string;
   readonly workout_key: string;
   readonly members: readonly string[];
-  readonly edge_tiers: readonly ("tier2" | "tier3" | "confirmation" | "brick")[];
+  readonly edge_tiers: readonly ("tier2" | "tier3" | "brick")[];
   readonly canonical_sources: readonly {
     readonly concern: string;
     readonly candidate_id: string;
@@ -114,10 +114,7 @@ export interface OrphanReport {
   readonly id: string;
   readonly target_kind: string;
   readonly target_key: string;
-  readonly reason:
-    | "unsupported_target_kind"
-    | "target_missing_after_rekey"
-    | "confirmation_member_missing";
+  readonly reason: "unsupported_target_kind" | "target_missing_after_rekey";
 }
 
 export interface ImportReport {
