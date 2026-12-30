@@ -48,7 +48,8 @@ CONSTANTS
     SettlesReviews,
     \* It keeps them aside with the ride's candidates (parkRide,
     \* parked_ride_review) instead of deleting them, and lands them on the
-    \* ride when one of its candidates shows again.
+    \* ride when one of its candidates shows again. KeptAsideReview.tla models
+    \* what can hold the ride's place by then.
     ParksReviews,
     \* coach confirmed-window.ts reconcileConfirmedWindow: before it retires a
     \* ride, the capture asks intervals.icu about it (sync-intervals-icu

@@ -22,7 +22,12 @@ export type FlagName =
   | "SettlesReviews"
   | "ParksReviews"
   | "ConfirmsMissing"
-  | "CapsChecks";
+  | "CapsChecks"
+  | "DownloadChecksRide"
+  | "VerdictChecksRide"
+  | "RowsWithoutTextHoldPlace"
+  | "TextHoldsPlace"
+  | "LandsNewest";
 
 export type Flags = Record<FlagName, boolean>;
 
@@ -76,6 +81,18 @@ const IMPORT_FILES = "packages/kernel-node/src/ingest/import-files.ts";
 const SETTLED = "packages/kernel/src/ingest/settled-import.ts";
 const CONFIRMED = "packages/coach/src/confirmed-window.ts";
 const PRESENCE = "packages/sync-intervals-icu/src/activity-presence.ts";
+const RIDE_IN_APP = "packages/coach/src/ride-in-app.ts";
+const RIDE_ROWS = "packages/coach/src/ride-rows.ts";
+const RIDE_LAPS = "packages/coach/src/ride-file-laps.ts";
+const RIDE_STREAMS = "packages/coach/src/ride-file-streams.ts";
+const REVIEW = "packages/coach/src/plan-calendar-review.ts";
+
+const RIDE_SAVES = [
+  { file: RIDE_ROWS, needle: "const downloadFile = async (", saves: 1 },
+  { file: RIDE_ROWS, needle: "const downloadIntervals = async (", saves: 1 },
+  { file: RIDE_LAPS, needle: "const download = async (", saves: 1 },
+  { file: RIDE_STREAMS, needle: "const checkOnce = async (", saves: 2 },
+] as const;
 
 export const FLAGS: readonly FlagFact[] = [
   {
@@ -316,16 +333,16 @@ export const RETIREMENT_FLAGS: readonly FlagFact[] = [
         /INSERT INTO parked_ride_review/.test(park) &&
         !/clearRideState\([^)]*RIDE_(?:STATE|REVIEW)_TABLES/.test(settle + park) &&
         !/DELETE FROM activity_review/.test(settle + park) &&
+        /if\s*\(\s*!withText\.has\(activityId\)\s*\)\s*\{\s*await\s+clearRideState\(\s*store\s*,\s*activityId\s*,\s*\[\s*"activity_review"\s*\]\s*\)\s*;\s*return\s*;\s*\}/.test(
+          park,
+        ) &&
         /for\s*\(\s*const\s*\[\s*parking\s*,\s*review\s*\]\s*of\s+parked\s*\)\s*\{\s*const\s+next\s*=\s*rideTarget\(\s*review\.origin\s*,\s*review\.candidates\s*,\s*after\s*\)/.test(
           landing,
         ) &&
-        /if\s*\(\s*next\s*===\s*null\s*\|\|\s*occupied\.has\(\s*next\s*\)\s*\)\s*continue/.test(
-          landing,
-        ) &&
-        /const\s+occupied\s*=\s*new\s+Set\(\s*\[\s*\.\.\.stays\s*,\s*\.\.\.unknown\s*,\s*\.\.\.targets\.values\(\)\s*\]\s*\)/.test(
+        /for\s*\(\s*const\s*\[\s*parking\s*,\s*next\s*\]\s*of\s+landingParkedReviews\(\s*parked\s*,\s*after\s*,\s*occupied\s*,\s*withText\s*\)\s*\)\s*\{\s*await\s+store\.run\(\s*"DELETE FROM parked_ride_review WHERE parking_key = \?"/.test(
           settle,
         ) &&
-        /for\s*\(\s*const\s*\[\s*parking\s*,\s*next\s*\]\s*of\s+landingParkedReviews\(\s*parked\s*,\s*after\s*,\s*occupied\s*\)\s*\)\s*\{\s*await\s+store\.run\(\s*"DELETE FROM parked_ride_review WHERE parking_key = \?"/.test(
+        /await\s+moveRows\(\s*store\s*,\s*parking\s*,\s*next\s*,\s*\[\s*"activity_review"\s*\]\s*\)/.test(
           settle,
         )
       );
@@ -388,6 +405,69 @@ export const RETIREMENT_FLAGS: readonly FlagFact[] = [
         (confirmed.match(/\bconfirmActivities\(/g) ?? []).length === 1
       );
     },
+  },
+];
+
+// KeptAsideReview.tla: one ride's verdict and note when the ride leaves and comes back.
+export const KEPT_ASIDE_FLAGS: readonly FlagFact[] = [
+  {
+    name: "DownloadChecksRide",
+    says: "a download of a ride's laps, intervals or streams saves its row only while the ride is in the app, in one transaction with the check",
+    read: (s) =>
+      RIDE_SAVES.every(({ file, needle, saves }) => {
+        const download = s.code(s.block(file, needle));
+        return (
+          (download.match(/\bsaveIfRideInApp\(/g) ?? []).length === saves &&
+          !/\bstore\.transaction\(/.test(download)
+        );
+      }) &&
+      /return\s+store\.transaction\(\s*async\s*\(\s*\)\s*=>\s*\{[^}]*WHERE source = 'intervals-icu' AND external_id = \? AND session_key = \?[^}]*if\s*\(\s*row\s*===\s*undefined\s*\)\s*return\s+false\s*;\s*await\s+save\(\s*\)/.test(
+        s.code(s.block(RIDE_IN_APP, "export async function saveIfRideInApp(")),
+      ),
+  },
+  {
+    name: "VerdictChecksRide",
+    says: "a verdict that waited for the laps gets its row only while the ride is in the app",
+    read: (s) =>
+      /if\s*\(\s*!\(\s*await\s+rideInApp\(\s*deps\.store\s*,\s*job\.activityId\s*\)\s*\)\s*\)\s*return\s+false\s*;[\s\S]*\breviews\.save\(/.test(
+        s.code(s.block(REVIEW, "const spend = (")),
+      ),
+  },
+  {
+    name: "RowsWithoutTextHoldPlace",
+    says: "a row with no verdict and no note keeps a kept-aside review away from its ride",
+    read: (s) =>
+      !/const\s+occupied\s*=\s*new\s+Set\(\s*\[\s*\.\.\.stays\s*,\s*\.\.\.unknown\s*\]\.filter\(\s*\(?id\)?\s*=>\s*withText\.has\(\s*id\s*\)\s*\)\s*\)\s*;\s*for\s*\(\s*const\s*\[\s*from\s*,\s*next\s*\]\s*of\s+targets\s*\)\s*if\s*\(\s*withText\.has\(\s*from\s*\)\s*\)\s*occupied\.add\(\s*next\s*\)/.test(
+        s.code(s.block(RETIREMENT, "export async function settleRideStateInTransaction(")),
+      ),
+  },
+  {
+    name: "TextHoldsPlace",
+    says: "a kept-aside review never lands on a ride that holds a verdict or a note",
+    read: (s) => {
+      const settle = s.code(
+        s.block(RETIREMENT, "export async function settleRideStateInTransaction("),
+      );
+      const holds = settle.indexOf("await readReviewsWithText(store)");
+      return (
+        /if\s*\(\s*next\s*===\s*null\s*\|\|\s*occupied\.has\(\s*next\s*\)\s*\|\|\s*!withText\.has\(\s*parking\s*\)\s*\)\s*continue/.test(
+          s.code(s.block(RETIREMENT, "function landingParkedReviews(")),
+        ) &&
+        /WHERE note IS NOT NULL OR verdict_text IS NOT NULL OR earlier_text IS NOT NULL/.test(
+          s.block(RETIREMENT, "async function readReviewsWithText("),
+        ) &&
+        holds >= 0 &&
+        holds < settle.search(/\bawait\s+parkRide\(/)
+      );
+    },
+  },
+  {
+    name: "LandsNewest",
+    says: "of several kept-aside reviews that want one ride, the one saved last lands",
+    read: (s) =>
+      /if\s*\(\s*held\s*===\s*undefined\s*\|\|\s*review\.updatedAtMs\s*>\s*held\[1\]\.updatedAtMs\s*\)/.test(
+        s.code(s.block(RETIREMENT, "function landingParkedReviews(")),
+      ),
   },
 ];
 
@@ -670,6 +750,70 @@ export const RETIREMENT_RULES: readonly RuleFact[] = [
   },
 ];
 
+export const KEPT_ASIDE_RULES: readonly RuleFact[] = [
+  {
+    name: "KeptAsideTextComesBack",
+    says: "After a sync, a ride in the app with no verdict and no note has none kept aside either: it came back on the ride.",
+    harm: "A ride leaves and comes back while its file downloads, and the athlete's note and the coach's verdict stay hidden.",
+    breaksWhen: [
+      {
+        when: (f) => f.RowsWithoutTextHoldPlace,
+        fixedWith: { RowsWithoutTextHoldPlace: false },
+        because: "a download's row or a failed attempt holds the place of the kept-aside review",
+      },
+    ],
+    breakWith: [{ RowsWithoutTextHoldPlace: true }],
+    witness: "WitnessTextComesBack",
+  },
+  {
+    name: "NothingSavedForAGoneRide",
+    says: "A download or a verdict that ends after its ride left the app saves nothing for it.",
+    harm: "A row stays behind for a ride that is not in the app, and the ride comes back with a stale read or a second verdict.",
+    breaksWhen: [
+      {
+        when: (f) => !f.DownloadChecksRide,
+        fixedWith: { DownloadChecksRide: true },
+        because: "a download saves without asking if its ride is still in the app",
+      },
+      {
+        when: (f) => !f.VerdictChecksRide,
+        fixedWith: { VerdictChecksRide: true },
+        because: "a verdict that waited for the laps starts for a ride that left",
+      },
+    ],
+    breakWith: [{ DownloadChecksRide: false }, { VerdictChecksRide: false }],
+    witness: "WitnessSaveAfterRideLeft",
+  },
+  {
+    name: "NoTextIsLost",
+    says: "Every verdict and note is on its ride or kept aside, unless the athlete deleted it.",
+    harm: "The athlete's newer note is replaced by an older one that was kept aside.",
+    breaksWhen: [
+      {
+        when: (f) => !f.TextHoldsPlace,
+        fixedWith: { TextHoldsPlace: true },
+        because: "a kept-aside review lands over a newer verdict or note",
+      },
+    ],
+    breakWith: [{ TextHoldsPlace: false }],
+    witness: "WitnessTwoTextsKept",
+  },
+  {
+    name: "NewestTextShows",
+    says: "The verdict or note on the ride is newer than every one kept aside.",
+    harm: "The ride shows an older note while the newer one is hidden.",
+    breaksWhen: [
+      {
+        when: (f) => !f.LandsNewest,
+        fixedWith: { LandsNewest: true },
+        because: "any of the kept-aside reviews can land",
+      },
+    ],
+    breakWith: [{ LandsNewest: false }],
+    witness: "WitnessNewestLands",
+  },
+];
+
 // Plain words for each action, used when check.ts prints a counterexample.
 export const STEPS: Record<string, string> = {
   Initial: "the app starts with a stored intervals.icu sign-in",
@@ -741,6 +885,22 @@ export const RETIREMENT_STEPS: Record<string, string> = {
   AllSettled: "nothing is left to do",
 };
 
+export const KEPT_ASIDE_STEPS: Record<string, string> = {
+  Initial: "the app starts with one ride, or with what an older version left for it",
+  AthleteWritesNote: "the athlete writes a note on the ride in Activity review",
+  AthleteClearsNote: "the athlete deletes the note, and an empty review stays",
+  DownloadStarts: "the coach asks for the ride's file, intervals or streams",
+  DownloadSaves: "the download ends and the coach saves its row (saveIfRideInApp)",
+  VerdictStarts: "the coach starts the ride's verdict, at once or after the laps",
+  VerdictStopsWaiting: "the wait for the laps ends (plan-calendar-review.ts spend)",
+  VerdictEnds: "the model answers or fails (plan-calendar-review.ts finish)",
+  RideLeaves:
+    "a sync takes the ride out of the app and keeps its verdict and note aside (parkRide)",
+  RideIsBackOrStays:
+    "a sync or a rebuild ends with the ride in the app and lands what was kept aside (landingParkedReviews)",
+  AllSettled: "nothing is left to do",
+};
+
 export interface ModelFacts {
   readonly module: string;
   readonly flags: readonly FlagFact[];
@@ -755,6 +915,12 @@ export const MODELS: readonly ModelFacts[] = [
     flags: RETIREMENT_FLAGS,
     rules: RETIREMENT_RULES,
     steps: RETIREMENT_STEPS,
+  },
+  {
+    module: "KeptAsideReview",
+    flags: KEPT_ASIDE_FLAGS,
+    rules: KEPT_ASIDE_RULES,
+    steps: KEPT_ASIDE_STEPS,
   },
 ];
 
@@ -1168,7 +1334,14 @@ export const COVERED: readonly Covered[] = [
     file: RETIREMENT,
     needle: "export async function settleRideStateInTransaction(",
     kind: "block",
-    models: "Settled; SettlesReviews; ParksReviews",
+    models:
+      "Settled; SettlesReviews; ParksReviews; RideLeaves; RideIsBackOrStays; RowsWithoutTextHoldPlace; TextHoldsPlace",
+  },
+  {
+    file: RETIREMENT,
+    needle: "async function readReviewsWithText(",
+    kind: "block",
+    models: "RideIsBackOrStays (what counts as a text); TextHoldsPlace",
   },
   {
     file: RETIREMENT,
@@ -1180,7 +1353,7 @@ export const COVERED: readonly Covered[] = [
     file: RETIREMENT,
     needle: "async function parkRide(",
     kind: "block",
-    models: "Settled (note parked); ParksReviews",
+    models: "Settled (note parked); ParksReviews; RideLeaves",
   },
   {
     file: RETIREMENT,
@@ -1193,7 +1366,7 @@ export const COVERED: readonly Covered[] = [
     needle: "function landingParkedReviews(",
     kind: "block",
     models:
-      "Settled (a parked note shows again only on a key no live ride keeps or claims; the model has no keys, so this is covered by tests); ParksReviews",
+      "Settled (a parked note shows again only on a key where no other ride keeps or claims a verdict or note; the model has no keys, so this is covered by tests); ParksReviews; RideIsBackOrStays; TextHoldsPlace; LandsNewest",
   },
   {
     file: RETIREMENT,
@@ -1246,5 +1419,35 @@ export const COVERED: readonly Covered[] = [
     needle: "async function bringsRetiredFile(",
     kind: "block",
     models: "StoreRebuilds (a file with a retired file's bytes); ReplanHonoursRetirement",
+  },
+  {
+    file: RIDE_IN_APP,
+    needle: "export async function rideInApp(",
+    kind: "block",
+    models: "VerdictStopsWaiting; VerdictChecksRide",
+  },
+  {
+    file: RIDE_IN_APP,
+    needle: "export async function saveIfRideInApp(",
+    kind: "block",
+    models: "DownloadSaves; DownloadChecksRide",
+  },
+  ...RIDE_SAVES.map(({ file, needle }) => ({
+    file,
+    needle,
+    kind: "block" as const,
+    models: "DownloadStarts; DownloadSaves; DownloadChecksRide",
+  })),
+  {
+    file: REVIEW,
+    needle: "const spend = (",
+    kind: "block",
+    models: "VerdictStopsWaiting; VerdictChecksRide",
+  },
+  {
+    file: REVIEW,
+    needle: "const finish = async (",
+    kind: "block",
+    models: "VerdictEnds (a verdict is saved only over the row its own job started)",
   },
 ];

@@ -321,15 +321,22 @@ ORDER BY p.parking_key COLLATE BINARY ASC`)) {
   return parked;
 }
 
+async function readReviewsWithText(store: Pick<SqlReadStore, "all">): Promise<ReadonlySet<string>> {
+  const rows = await store.all(`SELECT activity_id FROM activity_review
+WHERE note IS NOT NULL OR verdict_text IS NOT NULL OR earlier_text IS NOT NULL`);
+  return new Set(rows.map((row) => String(row.activity_id)));
+}
+
 function landingParkedReviews(
   parked: ReadonlyMap<string, ParkedReview>,
   after: ReadonlyMap<string, { readonly session: string }>,
   occupied: ReadonlySet<string>,
+  withText: ReadonlySet<string>,
 ): ReadonlyMap<string, string> {
   const latest = new Map<string, readonly [string, ParkedReview]>();
   for (const [parking, review] of parked) {
     const next = rideTarget(review.origin, review.candidates, after);
-    if (next === null || occupied.has(next)) continue;
+    if (next === null || occupied.has(next) || !withText.has(parking)) continue;
     const held = latest.get(next);
     if (held === undefined || review.updatedAtMs > held[1].updatedAtMs) {
       latest.set(next, [parking, review]);
@@ -343,12 +350,13 @@ async function parkRide(
   activityId: string,
   candidates: readonly string[],
   taken: Set<string>,
+  withText: ReadonlySet<string>,
 ): Promise<void> {
   await clearRideState(store, activityId, [...RIDE_READ_TABLES, "plan_workout_match"]);
-  const review = await store.get("SELECT 1 AS held FROM activity_review WHERE activity_id = ?", [
-    activityId,
-  ]);
-  if (review === undefined) return;
+  if (!withText.has(activityId)) {
+    await clearRideState(store, activityId, ["activity_review"]);
+    return;
+  }
   const parking = parkingKey(taken);
   await moveRows(store, activityId, parking, ["activity_review"]);
   await store.run(
@@ -401,15 +409,17 @@ export async function settleRideStateInTransaction(
   const claims = new Map<string, number>();
   for (const next of targets.values()) claims.set(next, (claims.get(next) ?? 0) + 1);
   const lands = (next: string) => claims.get(next) === 1 && !stays.has(next);
-  const occupied = new Set([...stays, ...unknown, ...targets.values()]);
+  const withText = await readReviewsWithText(store);
+  const occupied = new Set([...stays, ...unknown].filter((id) => withText.has(id)));
+  for (const [from, next] of targets) if (withText.has(from)) occupied.add(next);
   const taken = new Set([...held, ...live, ...parked.keys()]);
   for (const activityId of parks) {
-    await parkRide(store, activityId, before.get(activityId) ?? [], taken);
+    await parkRide(store, activityId, before.get(activityId) ?? [], taken, withText);
   }
   const landing: (readonly [string, string])[] = [];
   for (const [from, next] of targets) {
     if (!lands(next)) {
-      await parkRide(store, from, before.get(from) ?? [], taken);
+      await parkRide(store, from, before.get(from) ?? [], taken, withText);
     } else {
       await clearRideState(store, from, RIDE_READ_TABLES);
       const lifted = parkingKey(taken);
@@ -418,13 +428,15 @@ export async function settleRideStateInTransaction(
     }
   }
   for (const [, next] of landing) {
-    if (unknown.has(next)) await parkRide(store, next, [], taken);
-  }
-  for (const [parking, next] of landingParkedReviews(parked, after, occupied)) {
-    await store.run("DELETE FROM parked_ride_review WHERE parking_key = ?", [parking]);
-    landing.push([parking, next]);
+    if (unknown.has(next)) await parkRide(store, next, [], taken, withText);
   }
   for (const [from, next] of landing) await moveRows(store, from, next, RIDE_REVIEW_TABLES);
+  for (const [parking, next] of landingParkedReviews(parked, after, occupied, withText)) {
+    await store.run("DELETE FROM parked_ride_review WHERE parking_key = ?", [parking]);
+    if (unknown.has(next)) await clearRideState(store, next, RIDE_READ_TABLES);
+    await clearRideState(store, next, ["activity_review"]);
+    await moveRows(store, parking, next, ["activity_review"]);
+  }
 }
 
 export async function holdsRideState(store: Pick<SqlReadStore, "get">): Promise<boolean> {
