@@ -1,0 +1,452 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CoachOperationsDependencies } from "../src/operations.js";
+import { RUNTIME_CONFIGURATION_DEADLINE_MS } from "../src/operations.js";
+import {
+  INTERVALS_KEY,
+  REPLY_MUST_END_MS,
+  afterAllReadyWork,
+  closeCoachesAfterEachTest,
+  gate,
+  openCoach,
+} from "./helpers/refreshing-coach.js";
+
+type Coach = Awaited<ReturnType<typeof openCoach>>;
+type CoachOptions = NonNullable<Parameters<typeof openCoach>[0]>;
+type HistoryDownload = NonNullable<CoachOperationsDependencies["backfill"]>;
+
+const SOON_MS = 10_000;
+const CLOCK_STEP_MS = 250;
+const NEW_KEY = "synthetic-new-key";
+const disconnect = { intervals: { clear_credential: true } } as const;
+const applied = { status: "applied" } as const;
+const refused = (reason: string) => ({ schemaVersion: 3, status: "refused", reason });
+const HISTORY_DOWNLOADED = {
+  pages: 1,
+  artifacts: 0,
+  reports: [],
+  droppedActivityRows: { sourceRestricted: 0, other: 0, datedLocalDates: [], undatedCount: 0 },
+};
+const HISTORY_IN_PROGRESS = JSON.stringify({
+  v: 1,
+  cycle: 0,
+  window_start: "1998-01-01",
+  window_end: "1998-12-31",
+  last_key: "synthetic-activity-0420",
+  complete: false,
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((limitMs) => {
+    const limit = new AbortController();
+    setTimeout(() => limit.abort(new DOMException("time limit passed", "TimeoutError")), limitMs);
+    return limit.signal;
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+closeCoachesAfterEachTest();
+
+async function pass(ms: number): Promise<void> {
+  for (let passed = 0; passed < ms; passed += CLOCK_STEP_MS) {
+    await afterAllReadyWork();
+    await vi.advanceTimersByTimeAsync(CLOCK_STEP_MS);
+  }
+  await afterAllReadyWork();
+}
+
+function aborted(signal: AbortSignal | undefined): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    if (signal?.aborted === true) reject(signal.reason);
+    signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+}
+
+async function openWithHeldDownload(options: CoachOptions = {}) {
+  const provider = gate();
+  const downloads = { hold: false, holdAll: false, mostAtOnce: 0 };
+  const app = await openCoach({
+    downloadHistory: async () => HISTORY_DOWNLOADED,
+    ...options,
+    download: async ({ signal }) => {
+      const running = app.downloadLog.filter(({ end }) => end === "runs").length;
+      downloads.mostAtOnce = Math.max(downloads.mostAtOnce, running);
+      if (!downloads.hold) return;
+      downloads.hold = downloads.holdAll;
+      await Promise.race([provider.opened, aborted(signal)]);
+    },
+  });
+  app.ownerAnswer.open();
+  return { app, provider, downloads };
+}
+
+type Held = Awaited<ReturnType<typeof openWithHeldDownload>>;
+
+const downloadsStarted = (app: Coach, count: number) =>
+  vi.waitFor(() => expect(app.downloads()).toBe(count), { timeout: REPLY_MUST_END_MS });
+
+async function firstDownload({ app, downloads }: Held): Promise<string> {
+  downloads.hold = true;
+  void app.refresh();
+  await downloadsStarted(app, 1);
+  return INTERVALS_KEY;
+}
+
+async function syncNow({ app, downloads }: Held): Promise<string> {
+  await app.refresh();
+  downloads.hold = true;
+  void Promise.allSettled([app.coach.operations.sync({})]);
+  await downloadsStarted(app, 2);
+  return INTERVALS_KEY;
+}
+
+async function firstDownloadOfANewKey({ app, downloads }: Held): Promise<string> {
+  await app.refresh();
+  downloads.hold = true;
+  await expect(
+    app.coach.operations.configureRuntime({
+      intervals: { api_key: NEW_KEY, athlete_id: "synthetic" },
+    }),
+  ).resolves.toMatchObject(applied);
+  await downloadsStarted(app, 2);
+  return NEW_KEY;
+}
+
+const situations = [
+  ["the first download after the start", firstDownload],
+  ["a sync that the athlete started", syncNow],
+  ["the first download of a new key", firstDownloadOfANewKey],
+] as const;
+
+async function meetsAReply(app: Coach): Promise<void> {
+  const storeLane = app.holdStoreLane();
+  const answer = app.coach.operations.configureRuntime(disconnect);
+  await app.send("while the disconnect waits");
+  await app.replyRuns();
+  storeLane.open();
+  await expect(answer).resolves.toEqual(refused("busy-replying"));
+  app.modelAnswer.open();
+  await app.replyEnds();
+}
+
+async function findsTheKeyInTheEnvironment(app: Coach): Promise<void> {
+  await expect(app.coach.operations.configureRuntime(disconnect)).resolves.toEqual(
+    refused("managed-by-environment"),
+  );
+}
+
+async function cannotWriteTheSettings(app: Coach): Promise<void> {
+  await expect(app.coach.operations.configureRuntime(disconnect)).rejects.toThrow(
+    "synthetic disk is full",
+  );
+}
+
+async function runsOutOfTime(app: Coach): Promise<void> {
+  const storeLane = app.holdStoreLane();
+  const answer = expect(app.coach.operations.configureRuntime(disconnect)).rejects.toThrow(
+    "time limit passed",
+  );
+  await pass(RUNTIME_CONFIGURATION_DEADLINE_MS);
+  storeLane.open();
+  await answer;
+}
+
+async function losesItsCaller(app: Coach): Promise<void> {
+  const caller = new AbortController();
+  const storeLane = app.holdStoreLane();
+  const answer = expect(
+    app.coach.operations.configureRuntime(disconnect, caller.signal),
+  ).rejects.toThrow("synthetic caller went away");
+  caller.abort(new Error("synthetic caller went away"));
+  storeLane.open();
+  await answer;
+}
+
+const diskIsFull = (): never => {
+  throw new Error("synthetic disk is full");
+};
+const keyInTheEnvironment = { environment: { INTERVALS_API_KEY: INTERVALS_KEY } };
+const fullDisk = { persistRuntimeConfig: diskIsFull };
+
+const intervalsSettings = async (app: Coach) =>
+  (await app.coach.operations.getRuntimeConfig({})).intervals;
+
+function finishedSince(app: Coach, first: number): readonly string[] {
+  return app.downloadLog
+    .slice(first)
+    .filter(({ end }) => end === "done")
+    .map(({ apiKey }) => apiKey);
+}
+
+async function soon(check: () => void): Promise<void> {
+  for (let passed = 0; passed < SOON_MS; passed += CLOCK_STEP_MS) {
+    try {
+      check();
+      return;
+    } catch {
+      await pass(CLOCK_STEP_MS);
+    }
+  }
+  await vi.waitFor(check, { timeout: REPLY_MUST_END_MS });
+}
+
+describe("a disconnect that does not succeed", { timeout: 30_000 }, () => {
+  const keyIsSavedInTheApp = situations;
+  const keyIsInTheEnvironment = situations.slice(0, 2);
+  const cases = [
+    ["meets a reply", meetsAReply, {}, keyIsSavedInTheApp],
+    [
+      "finds the key in the environment",
+      findsTheKeyInTheEnvironment,
+      keyInTheEnvironment,
+      keyIsInTheEnvironment,
+    ],
+    ["runs out of time", runsOutOfTime, {}, keyIsSavedInTheApp],
+    ["loses its caller", losesItsCaller, {}, keyIsSavedInTheApp],
+  ] as const;
+
+  for (const [way, fails, options, during] of cases)
+    it.each(during)(`${way}: %s runs again by itself`, async (_name, start) => {
+      const held = await openWithHeldDownload(options);
+      await downloadRunsAgain(held, await start(held), fails);
+    });
+
+  it.each(situations)(
+    "cannot write the settings: %s runs again by itself",
+    async (_name, start) => {
+      let full = false;
+      const held = await openWithHeldDownload({
+        persistRuntimeConfig: () => {
+          if (full) diskIsFull();
+        },
+      });
+      const key = await start(held);
+      full = true;
+      await downloadRunsAgain(held, key, cannotWriteTheSettings);
+    },
+  );
+
+  async function downloadRunsAgain(
+    { app, provider, downloads }: Held,
+    key: string,
+    fails: (app: Coach) => Promise<void>,
+  ): Promise<void> {
+    const held = app.downloads() - 1;
+    await fails(app);
+    provider.open();
+    expect(await intervalsSettings(app)).toMatchObject({ credential_configured: true });
+    await soon(() =>
+      expect(finishedSince(app, held), "the download runs again by itself").toEqual([key]),
+    );
+    await pass(SOON_MS);
+    expect(finishedSince(app, held), "one download is enough").toEqual([key]);
+    expect(downloads.mostAtOnce).toBe(1);
+  }
+
+  it("runs the download again when two disconnects in a row fail", async () => {
+    const held = await openWithHeldDownload(fullDisk);
+    await firstDownload(held);
+    await Promise.all([cannotWriteTheSettings(held.app), cannotWriteTheSettings(held.app)]);
+    held.provider.open();
+    await soon(() =>
+      expect(finishedSince(held.app, 0), "the download runs again by itself").toEqual([
+        INTERVALS_KEY,
+      ]),
+    );
+    expect(held.downloads.mostAtOnce).toBe(1);
+  });
+
+  it("does not take a sync with it that waited behind it", async () => {
+    const held = await openWithHeldDownload(fullDisk);
+    await firstDownload(held);
+    const storeLane = held.app.holdStoreLane();
+    const failed = cannotWriteTheSettings(held.app);
+    await afterAllReadyWork();
+    void Promise.allSettled([held.app.coach.operations.sync({})]);
+    storeLane.open();
+    await failed;
+    held.provider.open();
+    await soon(() =>
+      expect(finishedSince(held.app, 0), "the download runs again by itself").toContain(
+        INTERVALS_KEY,
+      ),
+    );
+    expect(held.downloads.mostAtOnce).toBe(1);
+  });
+
+  it("downloads once when it stopped the account check before the first download", async () => {
+    const app = await openCoach(fullDisk);
+    void app.refresh();
+    await app.ownerAsked();
+    const failed = cannotWriteTheSettings(app);
+    app.ownerAnswer.open();
+    await failed;
+    await soon(() => expect(finishedSince(app, 0)).toEqual([INTERVALS_KEY]));
+    await pass(SOON_MS);
+    expect(finishedSince(app, 0)).toEqual([INTERVALS_KEY]);
+  });
+
+  it("starts no download when none was running", async () => {
+    const { app } = await openWithHeldDownload(fullDisk);
+    await app.refresh();
+    await cannotWriteTheSettings(app);
+    await pass(SOON_MS);
+    expect(app.downloads()).toBe(1);
+  });
+
+  it.each([0, 500, 1_000, 2_000])(
+    "starts no download when the coach is told to stop %i ms later",
+    async (laterMs) => {
+      const held = await openWithHeldDownload(fullDisk);
+      held.downloads.holdAll = true;
+      await firstDownload(held);
+      await cannotWriteTheSettings(held.app);
+      await pass(laterMs);
+      const closed = held.app.coach.close();
+      const startedBefore = held.app.downloads();
+      await closed;
+      await pass(SOON_MS);
+      expect(held.app.downloads()).toBe(startedBefore);
+      expect(held.app.downloadLog.map(({ end }) => end)).not.toContain("runs");
+    },
+  );
+});
+
+describe(
+  "the download of the older training data, stopped by a disconnect that fails",
+  { timeout: 30_000 },
+  () => {
+    async function isInProgress(app: Coach): Promise<void> {
+      await app.store.run(
+        "INSERT INTO source_watermark (source, lane, watermark) VALUES ('intervals-icu', 'bulk-fit', ?)",
+        [HISTORY_IN_PROGRESS],
+      );
+    }
+
+    async function afterTheStart(app: Coach): Promise<void> {
+      await isInProgress(app);
+      await app.refresh();
+    }
+
+    async function afterSyncNow(app: Coach): Promise<void> {
+      await app.refresh();
+      await isInProgress(app);
+      await app.coach.operations.sync({});
+    }
+
+    it.each([
+      ["after the start", afterTheStart],
+      ["after Sync now", afterSyncNow],
+    ])("goes on by itself: %s", async (_name, start) => {
+      const provider = gate();
+      const ends: string[] = [];
+      const downloadHistory: HistoryDownload = async ({ signal }) => {
+        const index = ends.push("runs") - 1;
+        try {
+          if (index === 0) await Promise.race([provider.opened, aborted(signal)]);
+          ends[index] = "done";
+          return HISTORY_DOWNLOADED;
+        } catch (error) {
+          ends[index] = "stopped";
+          throw error;
+        }
+      };
+      const { app } = await openWithHeldDownload({ ...fullDisk, downloadHistory });
+      void Promise.allSettled([start(app)]);
+      await vi.waitFor(() => expect(ends).toEqual(["runs"]), { timeout: REPLY_MUST_END_MS });
+      await cannotWriteTheSettings(app);
+      provider.open();
+      await soon(() =>
+        expect(ends, "the download of the older training data goes on").toContain("done"),
+      );
+    });
+  },
+);
+
+describe("a disconnect that succeeds", { timeout: 30_000 }, () => {
+  async function noDownloadUsesTheOldKey(app: Coach): Promise<void> {
+    const started = app.downloads();
+    expect(await intervalsSettings(app)).toMatchObject({ credential_configured: false });
+    await pass(SOON_MS);
+    expect(app.downloads(), "no download starts with the old key").toBe(started);
+    expect(app.downloadLog.at(-1)?.end, "the running download was stopped").toBe("stopped");
+    expect(app.downloadLog.map(({ end }) => end)).not.toContain("runs");
+  }
+
+  it.each(situations)("ends %s, and none runs with the old key", async (_name, start) => {
+    const held = await openWithHeldDownload();
+    await start(held);
+    await expect(held.app.coach.operations.configureRuntime(disconnect)).resolves.toMatchObject(
+      applied,
+    );
+    held.provider.open();
+    await noDownloadUsesTheOldKey(held.app);
+  });
+
+  const gaps = [0, 500, 1_000, 2_000];
+  it.each(gaps)("%i ms after one that a reply refused", async (laterMs) => {
+    const held = await openWithHeldDownload();
+    held.downloads.holdAll = true;
+    await firstDownload(held);
+    await meetsAReply(held.app);
+    await pass(laterMs);
+    await expect(held.app.coach.operations.configureRuntime(disconnect)).resolves.toMatchObject(
+      applied,
+    );
+    await noDownloadUsesTheOldKey(held.app);
+  });
+
+  it.each(gaps)("%i ms after one that could not write the settings", async (laterMs) => {
+    let full = true;
+    const held = await openWithHeldDownload({
+      persistRuntimeConfig: () => {
+        if (full) diskIsFull();
+      },
+    });
+    held.downloads.holdAll = true;
+    await firstDownload(held);
+    await cannotWriteTheSettings(held.app);
+    full = false;
+    await pass(laterMs);
+    await expect(held.app.coach.operations.configureRuntime(disconnect)).resolves.toMatchObject(
+      applied,
+    );
+    await noDownloadUsesTheOldKey(held.app);
+  });
+
+  it("removes the key, and its time limit passes before it can answer", async () => {
+    let storeLane: ReturnType<Coach["holdStoreLane"]> | undefined;
+    const held = await openWithHeldDownload({
+      persistRuntimeConfig: () => {
+        storeLane = held.app.holdStoreLane();
+      },
+    });
+    await firstDownload(held);
+    const answer = expect(held.app.coach.operations.configureRuntime(disconnect)).rejects.toThrow(
+      "time limit passed",
+    );
+    await vi.waitFor(() => expect(storeLane).toBeDefined());
+    await pass(RUNTIME_CONFIGURATION_DEADLINE_MS);
+    storeLane?.open();
+    await answer;
+    await noDownloadUsesTheOldKey(held.app);
+  });
+});
+
+describe("a message during a download", { timeout: 30_000 }, () => {
+  it("gets its whole reply, and a disconnect after it is done", async () => {
+    const held = await openWithHeldDownload();
+    await firstDownload(held);
+    held.app.modelAnswer.open();
+    await held.app.send("during the download");
+    await held.app.replyEnds();
+    expect(held.app.timesModelAsked()).toBe(1);
+    expect(held.app.downloadLog.map(({ end }) => end)).toEqual(["runs"]);
+    await expect(held.app.coach.operations.configureRuntime(disconnect)).resolves.toMatchObject(
+      applied,
+    );
+  });
+});
