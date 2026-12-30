@@ -2055,20 +2055,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "{{operatingSystem}} 암호화를 사용할 수 없습니다. 키체인을 사용할 수 있는지 확인한 후 다시 시도하세요.",
       "windowsIdentityFailed": "{{operatingSystem}} 데스크톱 앱 식별 정보 연결에 실패했습니다",
-      "windowsUnavailable": "{{operatingSystem}} 인증 정보 암호화(DPAPI)를 사용할 수 없습니다. {{product}}을(를) 종료하고 다시 연 후 다시 시도하세요.",
       "windowsUserDataFailed": "{{operatingSystem}} 사용자 데이터 연결에 실패했습니다"
     },
     "filePicker": {
-      "activityFormat": "{{format}} 활동",
       "attach": "첨부",
       "attachTitle": "채팅에 파일 첨부",
-      "exportRideTitle": "라이딩을 {{format}} 형식으로 내보내기",
       "exportWorkoutsTitle": "예정된 워크아웃을 {{format}} 형식으로 내보내기",
       "pastedImage": "붙여넣은 이미지{{extension}}",
       "rideFiles": "라이딩 파일",
-      "rideImportDescription": "{{computer}}에서 FIT, TCX 또는 GPX 파일을 추가하세요. 창으로 끌어다 놓을 수도 있습니다.",
       "supportedFiles": "지원하는 파일",
       "workoutArchive": "워크아웃 압축 파일"
     },

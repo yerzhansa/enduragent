@@ -2115,20 +2115,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "Kryptering i {{operatingSystem}} är inte tillgänglig. Se till att Nyckelring är tillgänglig och försök igen.",
       "windowsIdentityFailed": "Det gick inte att koppla skrivbordsappens identitet i {{operatingSystem}}",
-      "windowsUnavailable": "Kryptering av inloggningsuppgifter (DPAPI) i {{operatingSystem}} är inte tillgänglig. Avsluta och öppna {{product}} igen och försök på nytt.",
       "windowsUserDataFailed": "Det gick inte att koppla användardata i {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "{{format}}-aktivitet",
       "attach": "Bifoga",
       "attachTitle": "Bifoga filer i Chatt",
-      "exportRideTitle": "Exportera cykeltur som {{format}}",
       "exportWorkoutsTitle": "Exportera planerade träningspass som {{format}}",
       "pastedImage": "Inklistrad bild{{extension}}",
       "rideFiles": "Cykeltursfiler",
-      "rideImportDescription": "Lägg till FIT-, TCX- eller GPX-filer från {{computer}}. Du kan också dra dem till fönstret.",
       "supportedFiles": "Filer som stöds",
       "workoutArchive": "Träningsarkiv"
     },

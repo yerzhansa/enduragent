@@ -2115,20 +2115,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "Käyttöjärjestelmän {{operatingSystem}} salaus ei ole käytettävissä. Varmista, että avainnippu on käytettävissä, ja yritä sitten uudelleen.",
       "windowsIdentityFailed": "Työpöytäsovelluksen identiteetin sidonta käyttöjärjestelmässä {{operatingSystem}} epäonnistui",
-      "windowsUnavailable": "Käyttöjärjestelmän {{operatingSystem}} tunnistautumistietojen salaus (DPAPI) ei ole käytettävissä. Lopeta {{product}}, avaa se uudelleen ja yritä sitten uudelleen.",
       "windowsUserDataFailed": "Käyttäjätietojen sidonta käyttöjärjestelmässä {{operatingSystem}} epäonnistui"
     },
     "filePicker": {
-      "activityFormat": "{{format}}-suoritus",
       "attach": "Liitä",
       "attachTitle": "Liitä tiedostoja keskusteluun",
-      "exportRideTitle": "Vie lenkki muodossa {{format}}",
       "exportWorkoutsTitle": "Vie suunnitellut harjoitukset muodossa {{format}}",
       "pastedImage": "Liitetty kuva{{extension}}",
       "rideFiles": "Lenkkitiedostot",
-      "rideImportDescription": "Lisää FIT-, TCX- tai GPX-tiedostoja tietokoneeltasi ({{computer}}). Voit myös pudottaa ne ikkunaan.",
       "supportedFiles": "Tuetut tiedostot",
       "workoutArchive": "Harjoitusarkisto"
     },

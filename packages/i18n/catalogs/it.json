@@ -2115,20 +2115,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "La crittografia di {{operatingSystem}} non è disponibile. Assicurati che il portachiavi sia accessibile, poi riprova.",
       "windowsIdentityFailed": "Associazione dell'identità dell'app desktop non riuscita su {{operatingSystem}}",
-      "windowsUnavailable": "La crittografia delle credenziali di {{operatingSystem}} (DPAPI) non è disponibile. Chiudi e riapri {{product}}, poi riprova.",
       "windowsUserDataFailed": "Associazione dei dati utente non riuscita su {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "Attività {{format}}",
       "attach": "Allega",
       "attachTitle": "Allega file alla chat",
-      "exportRideTitle": "Esporta uscita in formato {{format}}",
       "exportWorkoutsTitle": "Esporta allenamenti pianificati in formato {{format}}",
       "pastedImage": "Immagine incollata{{extension}}",
       "rideFiles": "File delle uscite",
-      "rideImportDescription": "Aggiungi file FIT, TCX o GPX da {{computer}}. Puoi anche trascinarli nella finestra.",
       "supportedFiles": "File supportati",
       "workoutArchive": "Archivio di allenamenti"
     },

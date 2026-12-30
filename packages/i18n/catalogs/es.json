@@ -2115,20 +2115,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "El cifrado de {{operatingSystem}} no está disponible. Comprueba que el llavero esté disponible y vuelve a intentarlo.",
       "windowsIdentityFailed": "No se pudo vincular la identidad de la aplicación de escritorio en {{operatingSystem}}",
-      "windowsUnavailable": "El cifrado de credenciales de {{operatingSystem}} (DPAPI) no está disponible. Cierra y vuelve a abrir {{product}} e inténtalo de nuevo.",
       "windowsUserDataFailed": "No se pudieron vincular los datos de usuario en {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "Actividad {{format}}",
       "attach": "Adjuntar",
       "attachTitle": "Adjuntar archivos al chat",
-      "exportRideTitle": "Exportar salida como {{format}}",
       "exportWorkoutsTitle": "Exportar entrenamientos planificados como {{format}}",
       "pastedImage": "Imagen pegada{{extension}}",
       "rideFiles": "Archivos de salidas",
-      "rideImportDescription": "Añade archivos FIT, TCX o GPX desde {{computer}}. También puedes arrastrarlos a la ventana.",
       "supportedFiles": "Archivos compatibles",
       "workoutArchive": "Archivo de entrenamientos"
     },

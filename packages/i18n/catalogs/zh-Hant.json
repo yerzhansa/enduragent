@@ -2055,20 +2055,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "無法使用 {{operatingSystem}} 加密。請確認鑰匙圈可用後再試。",
       "windowsIdentityFailed": "{{operatingSystem}} 桌面應用程式身分繫結失敗",
-      "windowsUnavailable": "無法使用 {{operatingSystem}} 憑證加密（DPAPI）。請結束並重新開啟 {{product}} 後再試。",
       "windowsUserDataFailed": "{{operatingSystem}} 使用者資料繫結失敗"
     },
     "filePicker": {
-      "activityFormat": "{{format}} 活動",
       "attach": "附加",
       "attachTitle": "將檔案附加至聊天",
-      "exportRideTitle": "將騎乘匯出為 {{format}}",
       "exportWorkoutsTitle": "將已安排的訓練課表匯出為 {{format}}",
       "pastedImage": "貼上的圖片{{extension}}",
       "rideFiles": "騎乘檔案",
-      "rideImportDescription": "從 {{computer}} 新增 FIT、TCX 或 GPX 檔案。也可以將檔案拖放至視窗中。",
       "supportedFiles": "支援的檔案",
       "workoutArchive": "訓練課表壓縮檔"
     },

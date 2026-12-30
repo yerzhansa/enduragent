@@ -2115,20 +2115,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "Kryptering i {{operatingSystem}} er utilgængelig. Sørg for, at Nøglering er tilgængelig, og prøv igen.",
       "windowsIdentityFailed": "Tilknytning af desktopappens identitet i {{operatingSystem}} mislykkedes",
-      "windowsUnavailable": "Kryptering af adgangsoplysninger (DPAPI) i {{operatingSystem}} er utilgængelig. Afslut og åbn {{product}} igen, og prøv igen.",
       "windowsUserDataFailed": "Tilknytning af brugerdata i {{operatingSystem}} mislykkedes"
     },
     "filePicker": {
-      "activityFormat": "{{format}}-aktivitet",
       "attach": "Vedhæft",
       "attachTitle": "Vedhæft filer i Chat",
-      "exportRideTitle": "Eksportér tur som {{format}}",
       "exportWorkoutsTitle": "Eksportér planlagte træninger som {{format}}",
       "pastedImage": "Indsat billede{{extension}}",
       "rideFiles": "Turfiler",
-      "rideImportDescription": "Tilføj FIT-, TCX- eller GPX-filer fra {{computer}}. Du kan også trække dem ind i vinduet.",
       "supportedFiles": "Understøttede filer",
       "workoutArchive": "Træningsarkiv"
     },

@@ -2115,20 +2115,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "A criptografia de {{operatingSystem}} está indisponível. Confira se as Chaves estão disponíveis e tente novamente.",
       "windowsIdentityFailed": "Falha na vinculação da identidade do aplicativo de computador em {{operatingSystem}}",
-      "windowsUnavailable": "A criptografia de credenciais (DPAPI) de {{operatingSystem}} está indisponível. Encerre e reabra {{product}} e tente novamente.",
       "windowsUserDataFailed": "Falha na vinculação dos dados do usuário em {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "Atividade {{format}}",
       "attach": "Anexar",
       "attachTitle": "Anexar arquivos ao Chat",
-      "exportRideTitle": "Exportar pedalada como {{format}}",
       "exportWorkoutsTitle": "Exportar treinos planejados como {{format}}",
       "pastedImage": "Imagem colada{{extension}}",
       "rideFiles": "Arquivos de pedalada",
-      "rideImportDescription": "Adicione arquivos FIT, TCX ou GPX de {{computer}}. Você também pode soltá-los na janela.",
       "supportedFiles": "Arquivos compatíveis",
       "workoutArchive": "Arquivo de treinos"
     },
