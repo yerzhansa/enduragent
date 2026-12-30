@@ -1,3 +1,4 @@
+import { CoachClientCallTimeoutError } from "@enduragent/coach-client";
 import {
   CredentialRuntimeRefusal,
   type CredentialVault,
@@ -13,19 +14,29 @@ export const INTERVALS_SIGN_IN_RETRY_DELAYS_MS: readonly number[] = [
   15 * 60_000,
 ];
 export const INTERVALS_SIGN_IN_OFFLINE_RECHECK_MS = 15_000;
+export const INTERVALS_SIGN_IN_REPLY_RECHECK_MS = 5_000;
+export const INTERVALS_SIGN_IN_REPLY_WAIT_LIMIT_MS = 10 * 60_000;
+
+type Outcome = "works" | "met-reply" | "failed" | "refused-for-good";
+
+type Plan =
+  | { readonly kind: "after-reply"; readonly since: number }
+  | { readonly kind: "slow"; readonly attempt: number };
 
 type RetryState =
   | { readonly kind: "idle" }
   | {
       readonly kind: "waiting";
-      readonly attempt: number;
+      readonly plan: Plan;
       readonly timer: ReturnType<typeof setTimeout>;
     }
-  | { readonly kind: "retrying"; readonly attempt: number }
+  | { readonly kind: "retrying"; readonly plan: Plan; outcome?: Outcome }
   | { readonly kind: "closed" };
 
 export interface IntervalsSignInRetry {
   observe<T>(slot: DesktopCredentialSlot, reapply: () => Promise<T>): Promise<T>;
+  observeFirstSend<T>(slot: DesktopCredentialSlot, send: () => Promise<T>): Promise<T>;
+  waitsForReply(): boolean;
 }
 
 interface PowerMonitorLike {
@@ -33,11 +44,32 @@ interface PowerMonitorLike {
   off(event: "resume", listener: () => void): unknown;
 }
 
+function failureOutcome(error: unknown): Exclude<Outcome, "works"> {
+  if (error instanceof CoachClientCallTimeoutError) return "met-reply";
+  if (!(error instanceof CredentialRuntimeRefusal)) return "failed";
+  if (error.reason === "busy-replying") return "met-reply";
+  return error.reason === "ownership-unavailable" ? "failed" : "refused-for-good";
+}
+
+function firstPlan(outcome: Outcome): Plan | undefined {
+  if (outcome === "met-reply") return { kind: "after-reply", since: Date.now() };
+  return outcome === "failed" ? { kind: "slow", attempt: 0 } : undefined;
+}
+
+function nextPlan(plan: Plan, outcome: Outcome): Plan | undefined {
+  if (outcome === "works" || outcome === "refused-for-good") return undefined;
+  if (plan.kind === "slow") return { kind: "slow", attempt: plan.attempt + 1 };
+  const waitsOn =
+    outcome === "met-reply" && Date.now() - plan.since < INTERVALS_SIGN_IN_REPLY_WAIT_LIMIT_MS;
+  return waitsOn ? plan : { kind: "slow", attempt: 0 };
+}
+
 export function createIntervalsSignInRetry(
   input: {
     readonly vault: Pick<CredentialVault, "retryFailed">;
     readonly net: { isOnline(): boolean };
     readonly powerMonitor: PowerMonitorLike;
+    readonly onSettled?: () => void;
     readonly delaysMs?: readonly number[];
     readonly offlineRecheckMs?: number;
   },
@@ -53,36 +85,38 @@ export function createIntervalsSignInRetry(
     state = next;
   };
 
-  const wait = (attempt: number, delay: number): void => {
+  const wait = (plan: Plan, delay: number): void => {
     if (state.kind === "closed") return;
-    transition({ kind: "waiting", attempt, timer: setTimeout(() => void fire(attempt), delay) });
+    transition({ kind: "waiting", plan, timer: setTimeout(() => void fire(plan), delay) });
   };
 
-  const scheduleAttempt = (attempt: number): void => {
-    wait(attempt, delays[Math.min(attempt, delays.length - 1)] ?? offlineRecheckMs);
+  const follow = (plan: Plan | undefined): void => {
+    if (plan === undefined) transition({ kind: "idle" });
+    else if (plan.kind === "after-reply") wait(plan, INTERVALS_SIGN_IN_REPLY_RECHECK_MS);
+    else wait(plan, delays[Math.min(plan.attempt, delays.length - 1)] ?? offlineRecheckMs);
   };
 
-  const isAt = (kind: "waiting" | "retrying", attempt: number): boolean =>
-    state.kind === kind && state.attempt === attempt;
-
-  const fire = async (attempt: number): Promise<void> => {
-    if (!isAt("waiting", attempt)) return;
-    if (!input.net.isOnline()) {
-      wait(attempt, offlineRecheckMs);
+  const fire = async (plan: Plan): Promise<void> => {
+    if (plan.kind === "slow" && !input.net.isOnline()) {
+      wait(plan, offlineRecheckMs);
       return;
     }
-    transition({ kind: "retrying", attempt });
-    const outcome = await input.vault.retryFailed().then(
-      () => "settled" as const,
-      () => "vault-failed" as const,
+    const attempt: RetryState & { kind: "retrying" } = { kind: "retrying", plan };
+    transition(attempt);
+    const outcome = await input.vault.retryFailed("intervals-icu").then(
+      () => attempt.outcome ?? "refused-for-good",
+      () => "failed" as const,
     );
-    if (!isAt("retrying", attempt)) return;
-    if (outcome === "vault-failed") scheduleAttempt(attempt + 1);
-    else transition({ kind: "idle" });
+    if (state !== attempt) return;
+    const next = nextPlan(plan, outcome);
+    follow(next);
+    const waitEnded = plan.kind === "after-reply" && next?.kind !== "after-reply";
+    if (waitEnded || outcome === "works") input.onSettled?.();
   };
 
   const resume = (): void => {
-    if (state.kind === "waiting") scheduleAttempt(0);
+    if (state.kind !== "waiting") return;
+    follow(firstPlan(state.plan.kind === "after-reply" ? "met-reply" : "failed"));
   };
 
   const close = (): void => {
@@ -95,25 +129,33 @@ export function createIntervalsSignInRetry(
     input.powerMonitor.on("resume", resume);
   }
 
+  const watch = async <T>(
+    slot: DesktopCredentialSlot,
+    send: () => Promise<T>,
+    record: (outcome: Outcome) => void,
+  ): Promise<T> => {
+    if (slot !== "intervals-icu") return await send();
+    try {
+      const result = await send();
+      record("works");
+      return result;
+    } catch (error) {
+      record(failureOutcome(error));
+      throw error;
+    }
+  };
+
   return {
-    async observe(slot, reapply) {
-      if (slot !== "intervals-icu") return await reapply();
-      try {
-        const result = await reapply();
-        transition({ kind: "idle" });
-        return result;
-      } catch (error) {
-        if (
-          error instanceof CredentialRuntimeRefusal &&
-          error.reason !== "ownership-unavailable" &&
-          error.reason !== "busy-replying"
-        ) {
-          transition({ kind: "idle" });
-        } else {
-          scheduleAttempt(state.kind === "retrying" ? state.attempt + 1 : 0);
-        }
-        throw error;
-      }
-    },
+    observe: (slot, reapply) =>
+      watch(slot, reapply, (outcome) => {
+        if (state.kind === "retrying") state.outcome = outcome;
+        else follow(firstPlan(outcome));
+      }),
+    observeFirstSend: (slot, send) =>
+      watch(slot, send, (outcome) => {
+        if (outcome !== "refused-for-good") follow(firstPlan(outcome));
+      }),
+    waitsForReply: () =>
+      (state.kind === "waiting" || state.kind === "retrying") && state.plan.kind === "after-reply",
   };
 }

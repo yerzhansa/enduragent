@@ -335,9 +335,11 @@ export function createCredentialRuntimeApplication(
     reapplyStoredCredential(slot, value, storedCredentialSlots) {
       return serialize(async () => {
         const request = runtimeConfigurationForCredential(slot, value);
-        const selectedProvider = await options.selectedLlmProvider(storedCredentialSlots);
-        if (request.llm !== undefined && selectedProvider !== undefined) {
-          if (selectedProvider !== request.llm.provider) return "stored-inactive";
+        if (request.llm !== undefined) {
+          const selectedProvider = await options.selectedLlmProvider(storedCredentialSlots);
+          if (selectedProvider !== undefined && selectedProvider !== request.llm.provider) {
+            return "stored-inactive";
+          }
         }
         await options.configureRuntime(request);
         return "active";

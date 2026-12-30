@@ -52,6 +52,7 @@ import {
   shouldReleaseInitialRefreshForWindowEvent,
 } from "./initial-refresh.js";
 import { createIntervalsSignInRetry } from "./intervals-sign-in-retry.js";
+import { createSuccessorCredentialVault } from "./successor-credential-vault.js";
 import { bindDesktopAppUserModelId, createDesktopActivationRelay } from "./desktop-lifecycle.js";
 import { createAbortableScheduler } from "./abortable-scheduler.js";
 import { installDesktopAppearanceIpc } from "./appearance-ipc.js";
@@ -810,21 +811,32 @@ async function runDesktop(): Promise<void> {
           return canPublish;
         };
       },
-      async applyCredential(slot, value, selection, catalogSnapshot, verificationApproval) {
-        const binding = activeRuntimeBinding;
-        const lifecycleState = daemonLifecycle?.snapshot();
-        if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
-        const request = runtimeConfigurationForCredential(slot, value, selection, catalogSnapshot);
-        await applyExplicitCredentialToRuntime(binding.credentials, request, verificationApproval);
-        const currentLifecycleState = daemonLifecycle?.snapshot();
-        if (
-          activeRuntimeBinding !== binding ||
-          currentLifecycleState?.status !== "ready" ||
-          currentLifecycleState.generation !== lifecycleState.generation
-        ) {
-          if (slot !== "intervals-icu") failModelCredentialRuntimeStates();
-          throw new TypeError();
-        }
+      applyCredential(slot, value, selection, catalogSnapshot, verificationApproval) {
+        return signInRetry.observeFirstSend(slot, async () => {
+          const binding = activeRuntimeBinding;
+          const lifecycleState = daemonLifecycle?.snapshot();
+          if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
+          const request = runtimeConfigurationForCredential(
+            slot,
+            value,
+            selection,
+            catalogSnapshot,
+          );
+          await applyExplicitCredentialToRuntime(
+            binding.credentials,
+            request,
+            verificationApproval,
+          );
+          const currentLifecycleState = daemonLifecycle?.snapshot();
+          if (
+            activeRuntimeBinding !== binding ||
+            currentLifecycleState?.status !== "ready" ||
+            currentLifecycleState.generation !== lifecycleState.generation
+          ) {
+            if (slot !== "intervals-icu") failModelCredentialRuntimeStates();
+            throw new TypeError();
+          }
+        });
       },
       reapplyCredential(slot, value, stored) {
         return signInRetry.observe(slot, async () => {
@@ -869,15 +881,13 @@ async function runDesktop(): Promise<void> {
       if (signal.aborted) throw signal.reason;
       const revisions = new Map(credentialRuntimeRevisions);
       const successor = createRuntimeBinding(connection);
-      const successorVault = createCredentialVault({
+      const successorVault = createSuccessorCredentialVault({
         root: credentialRoot,
         encryption: credentialEncryption.encryption,
         serializeCredentialMutation,
         serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
-        async applyCredential(slot, value) {
-          await successor.credentials.applyExplicit(runtimeConfigurationForCredential(slot, value));
-        },
-        reapplyCredential: successor.credentials.reapplyStoredCredential,
+        credentials: successor.credentials,
+        signInRetry,
       });
       await successorVault.reapplyConfigured();
       const successorStatuses = await successorVault.credentialStatuses();

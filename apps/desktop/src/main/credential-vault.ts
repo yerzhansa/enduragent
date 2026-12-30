@@ -162,7 +162,7 @@ export interface CredentialVault {
     options?: CredentialDeleteOptions,
   ): Promise<CredentialDeleteResult>;
   reapplyConfigured(): Promise<void>;
-  retryFailed(): Promise<void>;
+  retryFailed(only?: DesktopCredentialSlot): Promise<void>;
   forgetStorageStateAfterReset(): Promise<void>;
 }
 
@@ -247,6 +247,13 @@ export function markUnselectedModelCredentialsInactive(
 
 function retiredIntervalsKey(slot: DesktopCredentialSlot, value: string): boolean {
   return slot === "intervals-icu" && intervalsCredentialKind(value) === "api-key";
+}
+
+function isSentAgainAfterReply(
+  slot: DesktopCredentialSlot,
+  refusal: CredentialRuntimeRefusal,
+): boolean {
+  return slot === "intervals-icu" && refusal.reason === "busy-replying";
 }
 
 interface ReadCredential {
@@ -556,7 +563,8 @@ export function createCredentialVault(options: CredentialVaultOptions): Readable
     }
   };
   const reapplyConfigured = (): Promise<void> => replay(() => true);
-  const retryFailed = (): Promise<void> => replay((slot) => runtimeState.get(slot) === "failed");
+  const retryFailed = (only?: DesktopCredentialSlot): Promise<void> =>
+    replay((slot) => (only === undefined || slot === only) && runtimeState.get(slot) === "failed");
 
   const writeCredential = async (
     input: CredentialWriteInput,
@@ -724,7 +732,8 @@ export function createCredentialVault(options: CredentialVaultOptions): Readable
       } catch (error) {
         if (
           behavior?.rollbackOnRuntimeRefusal === true &&
-          error instanceof CredentialRuntimeRefusal
+          error instanceof CredentialRuntimeRefusal &&
+          !isSentAgainAfterReply(input.slot, error)
         ) {
           const restoredContents = previous;
           const storageRestored = await (
@@ -1023,7 +1032,7 @@ export function createCredentialVault(options: CredentialVaultOptions): Readable
         return read.state === "configured" ? read.value : undefined;
       }),
     reapplyConfigured: () => exclusiveRead(reapplyConfigured),
-    retryFailed: () => exclusiveRead(retryFailed),
+    retryFailed: (only) => exclusiveRead(() => retryFailed(only)),
     forgetStorageStateAfterReset: () =>
       exclusive(async () => {
         uncertainSlots.clear();
