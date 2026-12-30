@@ -32,6 +32,7 @@ let worker: WorkerRecorder;
 const test = realCoachAppTest({
   timezone: "UTC",
   reply: () => "synthetic",
+  appEndIsFake: true,
   launch: () => ({ environment: usageEventsEnv(worker), nodeArguments: [], appRoot: build?.root }),
 }).extend<{ store: StoreInApp }>({
   store: async ({ app }, use) => {
