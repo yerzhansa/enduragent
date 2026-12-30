@@ -566,57 +566,25 @@
       "versionUnknown": "不明"
     },
     "athlete": {
-      "credentialMissing": "トレーニングアカウントの認証情報が接続されていません。上のセットアップ欄で接続してください。",
-      "detail": "現在接続中のトレーニングアカウントの識別にのみ使用できます。アカウントは切り替えられません。",
-      "error": {
-        "credentialRequired": "アスリートIDを保存する前に、セットアップでトレーニングアカウントを接続してください。",
-        "managedByEnvironment": "アスリートIDは{{product}}の外部で管理されているため、変更されませんでした。",
-        "notApplied": "アスリートIDを適用できませんでした。再接続して再読み込みしてから、もう一度お試しください。",
-        "ownershipUnavailable": "接続中のトレーニングアカウントを確認できませんでした。再接続して再読み込みしてから、もう一度お試しください。",
-        "requestFailed": "アスリートIDを保存できませんでした。入力内容は残っています。",
-        "runtimeUnavailable": "現在のトレーニングアカウントを再読み込みできませんでした。入力内容は残っています。",
-        "trainingAccountMismatch": "そのアスリートIDは、現在接続中のトレーニングアカウントと一致しません。"
-      },
       "futurePrefix": "今後のライドについて — ",
-      "help": "セットアップで接続済みの認証情報に紐づく正確なIDを使用してください。",
-      "id": "アスリートID",
-      "loading": "トレーニングアカウントの設定を読み込み中…",
       "pastPrefix": "過去のライドについて — ",
-      "refreshing": "再接続して現在のトレーニングアカウントを確認中…",
-      "reload": "再接続して再読み込み",
       "restriction": {
         "cause": "{{strava}}は、サードパーティーのAIツールがAPIのデータを使うことを認めていません。APIキーに問題はありません。",
         "future": "記録元を{{intervalsLower}}に直接接続し、{{strava}}との接続も維持してください。無料で利用でき、今後のライドに適用されます。",
         "helpAction": "それらのライドを取り込む",
         "past": "{{intervalsLower}}の設定で「{{strava}}の全データをインポート」を使用してください。過去のライドに適用され、{{intervalsLower}}のサポーター登録が必要です。",
         "title_other": "{{total}}件中{{restricted}}件のアクティビティが{{strava}}により非表示になっています"
-      },
-      "reviewSetup": "セットアップを確認",
-      "save": "アスリートIDを保存",
-      "saved": "アスリートIDを保存しました。",
-      "saving": "アスリートIDを保存中…",
-      "title": "トレーニングアカウント",
-      "unavailable": "トレーニングアカウントの設定を利用できません。再接続して再読み込みしてください。",
-      "validation": {
-        "athleteControlCharacters": "アスリートIDに制御文字は使用できません。",
-        "athleteRequired": "接続中のトレーニングアカウントのアスリートIDを入力してください。",
-        "athleteTooLong": "アスリートIDは512文字以内で入力してください。",
-        "athleteWhitespace": "アスリートIDの先頭と末尾に空白は使用できません。"
-      },
-      "verificationPending": "接続中のトレーニングアカウントを確認中… 完了するまでトレーニングデータの処理は一時停止されます。"
+      }
     },
     "coach": {
       "active": "有効",
       "activeUnavailable": "有効なコーチ設定を利用できないか、設定されていません。",
-      "automatic": "自動",
       "changeRequired": "変更が必要です",
       "chooseModel": "モデルを選択",
       "chooseProvider": "プロバイダーを選択",
       "chooseProviderFirst": "先にプロバイダーを選択してください",
       "currentRoute": "現在有効: {{provider}} · {{model}}",
       "customModel": "カスタムモデル名",
-      "endpoint": "エンドポイント",
-      "endpointDetail": "{{product}}がこの接続先に使用するプロバイダーのエンドポイントを選びます。",
       "error": {
         "credentialRequired": "このプロバイダーでコーチを利用するには、認証情報の保存が必要です。上のセットアップ欄で追加してください。",
         "invalidInput": "そのプロバイダーまたはモデルは受け付けられませんでした。モデル名を確認して、もう一度お試しください。",
@@ -640,7 +608,6 @@
       "retry": "再試行",
       "reviewSetup": "セットアップを確認",
       "route": "コーチの接続先",
-      "save": "コーチの接続先を保存",
       "saved": "コーチ設定を保存しました。",
       "saving": "コーチ設定を保存中…",
       "switchModel": "{{model}}に切り替える",
@@ -656,50 +623,25 @@
     },
     "conversation": {
       "ariaLabel": "会話と時刻",
-      "detail": "会話を新しくするタイミングと、コーチが引き継ぐ最近の会話の量を設定します。",
       "error": {
         "notApplied": "会話設定を適用できませんでした。再接続して再読み込みしてから、もう一度お試しください。",
         "requestFailed": "会話設定を保存できませんでした。入力内容は残っています。",
         "runtimeUnavailable": "現在の会話設定を再読み込みできませんでした。入力内容は残っています。"
       },
       "fields": {
-        "dailyResetHour": {
-          "help": "アスリートの現地時刻で0〜23時を指定します。変更すると、次のメッセージから新しい会話が始まる場合があります。",
-          "label": "毎日のリセット時刻"
-        },
-        "historyTokenBudgetRatio": {
-          "help": "モデルが参照できる情報量のうち、会話履歴に割り当てる割合です。0%より大きく、100%以下で指定します。",
-          "label": "履歴の割り当て"
-        },
-        "idleMinutes": {
-          "help": "メッセージがない状態が何分続くと会話をリセットするか、整数で指定します。0にすると無効になります。",
-          "label": "無操作時のリセット",
-          "suffix": "分"
-        },
-        "resetArchiveRetentionDays": {
-          "help": "リセットした会話の保存日数を整数で指定します。0にすると無期限に保存します。変更は今後の自動削除にのみ適用されます。",
-          "label": "過去の会話の保存期間",
-          "suffix": "日"
-        },
         "timezone": {
           "help": "{{timezone}}などのIANAタイムゾーンを使用してください。ここで保存するまでは、{{product}}はこのコンピュータのタイムゾーンに従います。保存後は指定したタイムゾーンを使い続けます。",
           "label": "タイムゾーン"
         }
       },
-      "fieldSuffix": "（{{suffix}}）",
       "loading": "会話設定を読み込み中…",
       "refreshing": "再接続して現在の設定を確認中…",
       "reload": "再接続して再読み込み",
-      "save": "会話設定を保存",
       "saved": "会話設定を保存しました。",
       "saving": "会話設定を保存中…",
       "title": "会話と時刻",
       "unavailable": "会話設定を利用できません。再接続して再読み込みしてください。",
       "validation": {
-        "dailyResetHour": "0〜23の整数で時刻を入力してください。",
-        "historyTokenBudgetRatio": "履歴の割り当てを0%より大きく、100%以下で入力してください。",
-        "idleMinutes": "分数を0以上の安全に扱える整数で入力してください。",
-        "resetArchiveRetentionDays": "日数を0以上の安全に扱える整数で入力してください。",
         "timezone": "{{timezone}}などの有効なIANAタイムゾーンを入力してください。"
       },
       "history": {
@@ -931,7 +873,6 @@
           "workingAreaUnavailable": "安全に起動できませんでした"
         },
         "checkAgain": "このMacの{{claudeCode}}を確認するには「再確認」を選んでください。",
-        "detail": "{{computer}}にインストールされ、サインイン済みの{{claudeCode}} CLIを使用します。APIキーは不要です。",
         "identity": {
           "apiKey": "{{anthropic}}のAPIキー課金を使用中です。利用料はAPIアカウントに請求されます。",
           "email": "{{email}}でサインイン済み",
@@ -1043,10 +984,7 @@
       "signIn": "{{chatgpt}}でサインイン"
     },
     "checking": {
-      "heading": "セットアップを確認中",
-      "rowSubtitle": "接続済みの項目を確認中…",
-      "status": "セットアップを確認中…",
-      "subtitle": "このコンピュータに保存済みの接続情報を読み取っています。起動直後は少し時間がかかる場合があります。"
+      "rowSubtitle": "接続済みの項目を確認中…"
     },
     "coach": {
       "ai": {
@@ -1133,7 +1071,6 @@
       "unsafeBackend": "現在のストレージ方式では、アプリはキーを安全に保存できません。"
     },
     "footerNote": "トレーニングデータは{{computer}}に保存されたままです。",
-    "heading": "チャットを始める前にコーチを設定してください",
     "import": {
       "available": "{{imported}}をインポートし、{{quarantined}}を保留にしました。コーチはライドを利用できます。",
       "choosing": "ライドファイルの選択を待機中…",
@@ -1178,11 +1115,9 @@
       "signInAgainHint": "もう一度サインインすると、{{computer}}のキーが置き換えられます。古いキーは、{{openrouter}}で削除するまで引き続き使えます。",
       "tryAgain": "再試行"
     },
-    "requiredReady": "必須{{total}}項目中{{ready}}項目の準備完了",
     "retrySavedKeys": "保存済みのキーを再試行",
     "retryStatus": "セットアップ状態の取得を再試行",
     "settingsHeading": "セットアップ",
-    "startCoaching": "コーチングを開始",
     "statusUnavailable": "セットアップの状態を読み込めませんでした。{{product}}が実行中であることを確認して、もう一度お試しください。",
     "training": {
       "cancelLabel": "{{intervals}}のセットアップをキャンセル",
@@ -1294,12 +1229,9 @@
         "tooltipBody": "{{source}}は、サードパーティーのAIツールがAPIのデータを使うことを認めていません。",
         "tooltipLabel": "アクティビティが非表示になる理由",
         "tooltipLead_other": "{{source}}により{{formattedCount}}件のアクティビティが非表示"
-      },
-      "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}}:{{second}} {{timezone}}",
-      "unknownTimestamp": "同期時刻は不明"
+      }
     },
     "update": {
-      "availableVersion": "バージョン{{version}}へのアップデートがあります",
       "installVersion": "再起動して更新、バージョン{{version}}",
       "restarting": "再起動中…",
       "restartingVersion": "アップデートバージョン{{version}}をインストールするため再起動中"
@@ -1322,20 +1254,6 @@
     "notice": {
       "protocolFailure": "コーチの回答を検証できませんでした。もう一度お試しください。",
       "savedUnverified": "情報は保存しましたが、自分の回答を検証できませんでした。もう一度お試しください。"
-    },
-    "planChange": {
-      "ftpWatts": "FTP（ワット）",
-      "futureChanges": "変更は、今後の未完了のトレーニングに適用されます。",
-      "option": {
-        "ftp": "FTPを修正"
-      },
-      "separateCreation": "別に進めているプラン作成は引き続き開いています。"
-    },
-    "queued": {
-      "retry": "中断されたメッセージを再試行"
-    },
-    "view": {
-      "closeContext": "閉じる"
     }
   },
   "plan": {
@@ -1861,157 +1779,6 @@
         "timeout": "エクスポートに時間がかかりすぎました。もう一度お試しください。",
         "writeFailed": "指定した場所にエクスポートデータを保存できませんでした。"
       }
-    }
-  },
-  "cli": {
-    "language": {
-      "choose": "言語を選んでください"
-    },
-    "setup": {
-      "allowlistLockfileIsHeldByAnother": "別のプロセスが許可リストのロックファイルを使用中です。解放されたら `{{addSenderCommand}}` を実行してください。",
-      "apiKey": "{{provider}}のAPIキー",
-      "baseUrlEnterForDefault": "ベースURL（Enterでデフォルトを使用）",
-      "botTokenDidNotResolveTo": "トークンに対応する有効な{{telegram}}ボットを確認できませんでした（{{value1}}）。アカウントの確認をスキップします。トークンを修正したら `{{setupCommand}}` を再実行してください。",
-      "cancelSetup": "セットアップをキャンセル",
-      "captureDiscardedRunAddSenderId": "確認したアカウント情報を破棄しました。後で `{{addSenderCommand}}` を実行して、自分のアカウントを許可してください。",
-      "capturedOperatorIdTelegramNameFor": "ボット@{{botUsername}}のオペレーターID {{capturedId}}を確認しました（{{telegram}}: @{{value1}}、名前: {{value2}}）。保存しますか？",
-      "claudeCodeCliSetupCheckFailed": "{{cli}}のセットアップ確認に失敗しました: {{value1}}",
-      "claudeProvider": "{{provider}}サブスクリプション（{{cli}}）",
-      "codexProvider": "{{provider}}（{{subscription}}サブスクリプション）",
-      "configWrittenToRunToStart": "設定を{{CONFIG_FILE}}に保存しました。\n  `{{binaryName}}` を実行して開始してください。",
-      "deletedKeychainItem": "キーチェーンの項目「{{title}}」を削除しました。",
-      "deletedPasswordItem": "{{passwordManager}}の項目「{{title}}」を削除しました。",
-      "deleteTheOrphanItemSNow_other": "未参照の項目{{formattedCount}}件を今すぐ削除しますか？",
-      "enterToKeepExisting": "{{label}}（Enterで現在の値を保持）",
-      "enterToSkip": "{{label}}（Enterでスキップ）",
-      "existingCodexOauthProfileFoundRe": "既存の{{codex}} OAuthプロファイルが見つかりました。再ログインしますか？",
-      "failedToDeleteItem": "{{backend}}の項目「{{title}}」を削除できませんでした: {{value1}}",
-      "failedToPersistAllowlistRunAdd": "許可リストを保存できませんでした（{{value1}}）。原因を解決したら `{{addSenderCommand}}` を実行してください。",
-      "failedToSaveOauthProfile": "OAuthプロファイルを保存できませんでした: {{value1}}",
-      "intervalsIcuApiKey": "{{platform}}のAPIキー",
-      "intervalsIcuAthleteId": "{{platform}}のアスリートID",
-      "isRequired": "{{label}}は必須です。",
-      "isRequiredWhenMigrating": "移行には{{label}}が必要です。",
-      "keepExistingNoWrite": "現在の値を保持（書き込みなし）",
-      "keepingTheRestOfSetupContinues": "`{{prevProvider}}` を保持して、残りのセットアップを続けます。",
-      "keepInYamlUnchanged": "{{prevBackend}}に保持（YAMLは変更なし）",
-      "leftOnSubscriptionBillingSignIn": "サブスクリプションでの課金を継続します。{{claude}}のサブスクリプションでログインしてから、セットアップを再実行してください。",
-      "model": "モデル",
-      "modelHints": {
-        "balanced": "バランス重視",
-        "cheap": "低価格",
-        "cheaper": "より低価格",
-        "cheapest": "最も低価格",
-        "experimental": "試験運用",
-        "fast": "高速",
-        "fastAndCheap": "高速・低価格",
-        "faster": "より高速",
-        "manyModels": "1つのキーで複数モデル",
-        "mostCapable": "最も高性能"
-      },
-      "modelName": "モデル名",
-      "modelNameIsRequired": "モデル名は必須です",
-      "modelVia": "{{model}}（{{provider}}経由）",
-      "multiplePasswordVaultsPickOne": "{{passwordManager}}の保管庫が複数あります。1つ選んでください:",
-      "needsSignIn": "ログインが必要",
-      "noAccountConfigured": "アカウント未設定",
-      "noChangesWritten": "変更は保存されていません。",
-      "noPairingCodeReceivedWithinThe": "制限時間内にペアリングコードを受信しませんでした。{{telegram}}のユーザーIDが分かったら `{{addSenderCommand}}` を実行してください。ボットにDMを送るとIDを確認できます。",
-      "notInstalled": "未インストール",
-      "oauthSignInFailed": "OAuthログインに失敗しました: {{value1}}",
-      "opCliError": "op CLIエラー: {{detail}}",
-      "openaiCodexOauthComplete": "{{provider}} {{codex}}のOAuthが完了しました。",
-      "operatorAlreadyConfiguredIdAllowfromHas_other": "オペレーターは設定済みです（ID: {{operator}}、allowFromに{{formattedCount}}件）。再確認しますか？既存の項目はすべて保持されます。",
-      "operatorRegisteredId": "オペレーターを登録しました（ID: {{capturedId}}）。",
-      "opSigninDidNotCompleteSuccessfully": "`{{signInCommand}}` が正常に完了しませんでした。別の保存先を選んでください。",
-      "optInToAnthropicApiKey": "{{provider}}のAPIキー課金（{{billingSetting}}）を有効にしますか？利用料金はAPIアカウントに請求されます。",
-      "otherTypeModelName": "その他（モデル名を入力）",
-      "passwordBackendBecameUnavailableMidWizard": "セットアップ中に{{passwordManager}}の保存先を利用できなくなりました（{{value1}}）。",
-      "passwordBackendNotOffered": "{{passwordManager}}の保存先は選択できません。{{value1}}。",
-      "passwordCliSignedInAs": "{{passwordManager}} CLI（{{signedInAs}}でログイン済み）",
-      "passwordCliSignInFirst": "{{passwordManager}} CLI: 先にログインしてください",
-      "passwordDesktopAppIntegrationUnavailableQuit": "{{passwordManager}}のデスクトップアプリ連携を利用できません。{{passwordManager}}アプリを終了して開き直し、セットアップを再実行してください",
-      "passwordIsLockedUnlockTheDesktop": "{{passwordManager}}はロックされています。デスクトップアプリのロックを解除して、セットアップを再実行してください",
-      "passwordItemAlreadyExistsInVault": "{{passwordManager}}の保管庫「{{preExistingVault}}」に項目「{{title}}」がすでにあります。どうしますか？",
-      "passwordStillUnavailablePickAnotherBackend": "{{passwordManager}}をまだ利用できません。{{value1}}。別の保存先を選んでください。",
-      "pasteANewValueToMigrate": "{{backend}}に移行するには新しい値を貼り付けてください",
-      "pasteNewValue": "{{label}}（新しい値を貼り付け）",
-      "plainConfigYaml": "暗号化しない{{configFile}}",
-      "provider": "LLMプロバイダー",
-      "replaceWithAProviderFromThis": "`{{prevProvider}}` をこのリストのプロバイダーに置き換えますか？",
-      "runClaudeOnceInYourTerminal": "ターミナルで `{{command}}` を一度実行してログインし、セットアップを再実行してください。",
-      "runningOpSigninCompleteThePrompt": "`{{signInCommand}}` を実行中です。このターミナルの案内に従って完了してください。",
-      "setup": "{{displayName}}のセットアップ",
-      "setupCancelled": "セットアップをキャンセルしました。",
-      "setupFailed": "セットアップに失敗しました: {{value1}}",
-      "setupRequiresAnInteractiveTtySee": "{{setupCommand}}には対話型TTYが必要です。YAMLを直接編集する方法は、READMEの「Non-interactive setup」を参照してください。\n",
-      "setupWillRegisterYourTelegramAccount": "{{telegram}}アカウントをメインオペレーターとして登録します。{{seconds}}秒以内に、{{telegram}}アプリから以下のペアリングコードをボットに送ってください。",
-      "signedInAs": "{{signedInAs}}でログイン済み",
-      "skippingOperatorCaptureExistingAllowlistPreserved": "オペレーターの確認をスキップします。既存の許可リストは保持されます。",
-      "startingOauthSignInChatgptPlus": "OAuthログインを開始します。{{subscription}}以上が必要です。",
-      "storedInKeychain": "{{field}}を{{keychain}}に保存しました（サービス: {{keychainPrefix}}、アカウント: {{account}}）。{{configFile}}にはシークレット自体ではなく、{{securityCommand}}の参照を保存します。",
-      "storedInPasswordVault": "{{field}}を{{passwordManager}}の保管庫「{{resolvedVault}}」に保存しました。",
-      "storedUnencryptedOnDiskMode": "ディスクに暗号化せず保存（モード{{permissions}}）",
-      "switchBackendFromTo": "{{label}}: 保存先を{{prevBackend}}から{{backend}}に切り替えますか？",
-      "telegramBotToken": "{{telegram}}のボットトークン",
-      "trimmedWhitespaceFromPasted": "貼り付けた{{field}}の前後の空白を削除しました。",
-      "unknown": "不明",
-      "unknownError": "不明なエラー",
-      "update": "{{CONFIG_FILE}}を更新しますか？",
-      "updatedInKeychain": "{{keychain}}の{{field}}を更新しました（サービス: {{keychainPrefix}}、アカウント: {{account}}）。{{configFile}}にはシークレット自体ではなく、{{securityCommand}}の参照を保存します。",
-      "updatedInPasswordVault": "{{passwordManager}}の保管庫「{{resolvedVault}}」の{{field}}を更新しました。",
-      "updateWithNewValue": "新しい値で更新",
-      "whereToStoreSecrets": "シークレットの保存先を選んでください",
-      "wizardFailedAfterCreatingNewBackend_other": "保存先に新しい項目を{{formattedCount}}件作成した後、セットアップに失敗しました。これらの項目はまだ{{configFile}}に登録されていません。",
-      "wizardOrphanedBackendItemsCreatedThis": "[wizard] 今回作成した未参照の保存先項目です。必要に応じて手動で削除してください:",
-      "yourCurrentProviderIsNotOffered": "現在のプロバイダー `{{prevProvider}}` はセットアップでは選択できません。セットアップを再実行すると置き換えられます。"
-    },
-    "startup": {
-      "allowedSenders_other": "許可された送信者（{{formattedCount}}人）:",
-      "botPollingConflict": "{{telegram}}が競合（{{code}}）を報告しました。別のインスタンスがこのボットトークンでポーリング中です。そちらを停止してから再起動してください。",
-      "botTokenRejected": "{{telegram}}がボットトークンを拒否しました（{{status}}）。トークンは失効したか無効です。{{botFather}}で新しいトークンを生成して設定を更新し、再起動してください。",
-      "canceled": "キャンセルしました。",
-      "capturedOperatorIdFor": "  @{{botUsername}}のオペレーターIDを確認しました",
-      "cliModeTypeYourMessage": "{{displayName}}（CLIモード）。メッセージを入力してください:",
-      "codexCheckFailed": "{{provider}} CLIの起動時チェックに失敗しました: {{detail}}",
-      "codexDisabled": "このインスタンスでは{{provider}}エージェントプロバイダーが有効になっていません（{{config}}で{{setting}}を設定してください）。試験運用のため、デフォルトでは無効です。",
-      "codexWindowsUnsupported": "{{provider}}エージェントプロバイダーは、まだ{{windows}}に対応していません（{{macos}}と{{linux}}のみ）。プロジェクトのバックログで{{windows}}対応の進捗を確認してください。",
-      "configError": "設定エラー: {{message}}",
-      "confirmYN": "確認: {{summary}}？ [{{answers}}]: ",
-      "displayName": "  表示名: {{value1}}",
-      "error": "エラー: {{msg}}",
-      "errorDetail": "エラーの詳細:",
-      "hasNoAllowedSendersConfigured": "\n{{displayName}}に許可された送信者が設定されていません。\n",
-      "linesLastModified_other": "  {{chatId}}  {{formattedCount}}行  最終更新{{lastModified}}",
-      "memoryFlushDidNotFinishBefore": "終了前に記憶の保存が完了しませんでした:",
-      "noLlmApiKeyFoundRun": "LLMのAPIキーが見つかりません。`{{setupCommand}}` を実行して設定するか、{{apiKeyVariable}}を設定してください。プロバイダー別の環境変数も使用できます: {{anthropicVariable}}、{{openaiVariable}}、{{googleVariable}}、{{deepseekVariable}}、{{alibabaVariable}}、{{minimaxVariable}}、{{moonshotVariable}}、{{zaiVariable}}、{{openrouterVariable}}。",
-      "operatorNotCapturedBotWillStart": "オペレーターを確認できませんでした（{{status}}）。ボットをペアリングモードで起動します。ボットにDMを送ってユーザーIDを受け取り、`{{addSenderCommand}}` を実行してください。",
-      "operatorRegisteredIdStartingBot": "オペレーターを登録しました（ID: {{capturedId}}）。ボットを起動中...",
-      "policy": "ポリシー: {{dmPolicy}}",
-      "pressCtrlCToSkipYou": "（{{interruptKey}}でスキップできます。`{{addSenderCommand}}` は後で実行できます。）\n",
-      "primaryOperator": "メインオペレーター: {{value1}}",
-      "saveThisAsThePrimaryOperator": "このアカウントをメインオペレーターとして保存しますか？ [{{answers}}]: ",
-      "senderAdded": "送信者{{id}}を追加しました。",
-      "senderAddedAt": "  追加日時{{added}}",
-      "senderRemoved": "送信者{{id}}を削除しました。",
-      "sendYourBotThePairingCode": "所有者として登録するには、{{seconds}}秒以内に自分の{{telegram}}アカウントから以下のペアリングコードをボットに送ってください。\n",
-      "sessionCandidates_other": "セッション候補（{{formattedCount}}件）:",
-      "shutdownEncounteredAnError": "終了中にエラーが発生しました: {{value1}}",
-      "shuttingDownFinishingInFlightMessages": "\n終了処理中です。処理中のメッセージを完了しています...",
-      "startupHookFailedContinuingWithBinary": "起動フックに失敗しました: {{value1}}。実行ファイルの起動を続けます。",
-      "syncingTrainingDataFromIntervalsIcu": "{{platform}}からトレーニングデータを同期中…",
-      "telegram": "  {{telegram}}:     @{{value1}}",
-      "telegramModeIsRunningOpenTelegram": "{{displayName}}（{{telegram}}モード）が実行中です。{{telegram}}を開いてボットにメッセージを送ってください。{{interruptKey}}で停止します。",
-      "telegramShutdownDrainIsUnavailable": "{{telegram}}の終了時に残りのメッセージを完了する機能を利用できません",
-      "text": "  {{id}}{{value1}}",
-      "unknownCommand": "不明なコマンド: {{command}}\n",
-      "usageCommandCommandsSetupInteractiveWizard": "使い方: {{binaryName}} [command]\n\nコマンド:\n  {{setup}}                     対話型セットアップで設定ファイルを作成\n  {{version}}                   現在のバージョンを表示\n  {{addSender}}       {{telegram}}のユーザーIDにボットの利用を許可\n  {{removeSender}}    許可済みの{{telegram}}ユーザーIDの権限を取り消し\n  {{listSenders}}              現在の許可リストと既知のセッション候補を表示\n  （なし）                    コーチングエージェントを起動（{{telegram}}またはCLIモード）\n\nオプション:\n  {{help}}                    このヘルプを表示",
-      "usageUserid": "使い方: {{binaryName}} {{command}} <userId>",
-      "userId": "  ユーザーID:      {{capturedId}}"
-    },
-    "update": {
-      "installing": "{{package}}をインストール中...",
-      "managedDeployment": "この環境はコンテナイメージを通じて更新されます。{{railway}}のイメージ自動更新が有効なら、設定されたメンテナンス時間帯に{{railway}}が最新の{{registry}}イメージを再デプロイします。それ以外の場合は、{{railway}}で最新のイメージからサービスを再デプロイしてください。"
     }
   },
   "coach": {

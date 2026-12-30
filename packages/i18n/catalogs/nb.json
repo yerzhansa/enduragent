@@ -571,24 +571,8 @@
       "versionUnknown": "ukjent"
     },
     "athlete": {
-      "credentialMissing": "Ingen tilgangsopplysninger for en treningskonto er tilkoblet. Bruk oppsettområdet ovenfor for å koble til.",
-      "detail": "Dette kan bare identifisere treningskontoen som er tilkoblet nå. Det kan ikke bytte konto.",
-      "error": {
-        "credentialRequired": "Koble til treningskontoen i Oppsett før du lagrer utøver-ID-en.",
-        "managedByEnvironment": "Utøver-ID-en administreres utenfor {{product}} og ble ikke endret.",
-        "notApplied": "Utøver-ID-en ble ikke tatt i bruk. Koble til og last inn på nytt før du prøver igjen.",
-        "ownershipUnavailable": "Den tilkoblede treningskontoen kunne ikke bekreftes. Koble til og last inn på nytt før du prøver igjen.",
-        "requestFailed": "Utøver-ID-en kunne ikke lagres. Endringen din er fortsatt her.",
-        "runtimeUnavailable": "Den nåværende treningskontoen kunne ikke lastes inn på nytt. Endringen din er fortsatt her.",
-        "trainingAccountMismatch": "Denne utøver-ID-en tilhører ikke treningskontoen som er tilkoblet nå."
-      },
       "futurePrefix": "For fremtidige turer — ",
-      "help": "Bruk den nøyaktige identifikatoren som hører til tilgangsopplysningene som allerede er tilkoblet i Oppsett.",
-      "id": "Utøver-ID",
-      "loading": "Laster inn innstillinger for treningskonto…",
       "pastPrefix": "For tidligere turer — ",
-      "refreshing": "Kobler til på nytt og sjekker den nåværende treningskontoen…",
-      "reload": "Koble til og last inn på nytt",
       "restriction": {
         "cause": "{{strava}} tillater ikke at AI-verktøy fra tredjeparter bruker data fra API-et. API-nøkkelen din er i orden.",
         "future": "Koble enheten eller tjenesten som registrerer turene dine, direkte til {{intervalsLower}}, og behold tilkoblingen til {{strava}}. Dette er gratis og gjelder fremtidige turer.",
@@ -596,33 +580,17 @@
         "past": "Bruk Importer alle {{strava}}-data i innstillingene i {{intervalsLower}}. Dette gjelder tidligere turer og krever et støtteabonnement på {{intervalsLower}}.",
         "title_one": "{{restricted}} av {{total}} aktivitet er skjult av {{strava}}",
         "title_other": "{{restricted}} av {{total}} aktiviteter er skjult av {{strava}}"
-      },
-      "reviewSetup": "Se gjennom oppsettet",
-      "save": "Lagre utøver-ID",
-      "saved": "Utøver-ID lagret.",
-      "saving": "Lagrer utøver-ID…",
-      "title": "Treningskonto",
-      "unavailable": "Innstillinger for treningskontoen er ikke tilgjengelige. Koble til og last inn på nytt.",
-      "validation": {
-        "athleteControlCharacters": "Utøver-ID-er kan ikke inneholde kontrolltegn.",
-        "athleteRequired": "Skriv inn utøver-ID-en for den tilkoblede treningskontoen.",
-        "athleteTooLong": "Utøver-ID-er må være på 512 tegn eller færre.",
-        "athleteWhitespace": "Utøver-ID-er kan ikke begynne eller slutte med blanktegn."
-      },
-      "verificationPending": "Bekrefter den tilkoblede treningskontoen… Treningsdata er satt på pause til dette er fullført."
+      }
     },
     "coach": {
       "active": "Aktiv",
       "activeUnavailable": "Aktive trenerinnstillinger er utilgjengelige eller ikke konfigurert.",
-      "automatic": "Automatisk",
       "changeRequired": "Endring kreves",
       "chooseModel": "Velg en modell",
       "chooseProvider": "Velg en leverandør",
       "chooseProviderFirst": "Velg en leverandør først",
       "currentRoute": "Aktiv nå: {{provider}} · {{model}}",
       "customModel": "Egendefinert modellnavn",
-      "endpoint": "Endepunkt",
-      "endpointDetail": "{{product}} velger leverandørens endepunkt for dette treneroppsettet.",
       "error": {
         "credentialRequired": "Denne leverandøren trenger lagrede tilgangsopplysninger før den kan veilede deg. Legg dem til i oppsettområdet ovenfor.",
         "invalidInput": "Denne leverandøren eller modellen ble ikke godtatt. Sjekk modellnavnet og prøv igjen.",
@@ -646,7 +614,6 @@
       "retry": "Prøv igjen",
       "reviewSetup": "Se gjennom oppsettet",
       "route": "Treneroppsett",
-      "save": "Lagre treneroppsett",
       "saved": "Trenerinnstillinger lagret.",
       "saving": "Lagrer trenerinnstillinger…",
       "switchModel": "Bytt til {{model}}",
@@ -662,50 +629,25 @@
     },
     "conversation": {
       "ariaLabel": "Samtale og tid",
-      "detail": "Angi når samtaler fornyes, og hvor mye av den siste konteksten treneren din tar med videre.",
       "error": {
         "notApplied": "Samtaleinnstillingene ble ikke tatt i bruk. Koble til og last inn på nytt før du prøver igjen.",
         "requestFailed": "Samtaleinnstillingene kunne ikke lagres. Endringene dine er fortsatt her.",
         "runtimeUnavailable": "De nåværende samtaleinnstillingene kunne ikke lastes inn på nytt. Endringene dine er fortsatt her."
       },
       "fields": {
-        "dailyResetHour": {
-          "help": "Lokal time for utøveren, fra 0 til 23. En endring kan føre til at neste melding starter en ny samtale.",
-          "label": "Time for daglig nullstilling"
-        },
-        "historyTokenBudgetRatio": {
-          "help": "Andel av modellens kontekst som er reservert for samtalehistorikk, over 0 % og opptil 100 %.",
-          "label": "Historikkbudsjett"
-        },
-        "idleMinutes": {
-          "help": "Hele minutter uten en melding før samtalen nullstilles. Bruk 0 for å slå dette av.",
-          "label": "Nullstilling ved inaktivitet",
-          "suffix": "minutter"
-        },
-        "resetArchiveRetentionDays": {
-          "help": "Antall hele dager arkiverte samtaler beholdes etter nullstilling. Bruk 0 for å beholde dem for alltid. Endringer gjelder bare fremtidig opprydding.",
-          "label": "Oppbevaring av arkiv",
-          "suffix": "dager"
-        },
         "timezone": {
           "help": "Bruk en IANA-tidssone, som {{timezone}}. {{product}} følger datamaskinens tidssone til du lagrer en her, og beholder deretter ditt valg.",
           "label": "Tidssone"
         }
       },
-      "fieldSuffix": " ({{suffix}})",
       "loading": "Laster inn samtaleinnstillinger…",
       "refreshing": "Kobler til på nytt og sjekker nåværende innstillinger…",
       "reload": "Koble til og last inn på nytt",
-      "save": "Lagre samtaleinnstillinger",
       "saved": "Samtaleinnstillinger lagret.",
       "saving": "Lagrer samtaleinnstillinger…",
       "title": "Samtale og tid",
       "unavailable": "Samtaleinnstillingene er ikke tilgjengelige. Koble til og last inn på nytt.",
       "validation": {
-        "dailyResetHour": "Skriv inn en hel time fra 0 til 23.",
-        "historyTokenBudgetRatio": "Angi et historikkbudsjett over 0 % og ikke mer enn 100 %.",
-        "idleMinutes": "Angi et sikkert heltall for antall minutter, 0 eller mer.",
-        "resetArchiveRetentionDays": "Angi et sikkert heltall for antall dager, 0 eller mer.",
         "timezone": "Skriv inn en gyldig IANA-tidssone, som {{timezone}}."
       },
       "history": {
@@ -938,7 +880,6 @@
           "workingAreaUnavailable": "Kunne ikke starte trygt"
         },
         "checkAgain": "Velg Sjekk igjen for å bekrefte {{claudeCode}} på denne Macen.",
-        "detail": "Bruker {{claudeCode}}-kommandolinjeverktøyet som allerede er installert og pålogget på {{computer}}. Ingen API-nøkkel nødvendig.",
         "identity": {
           "apiKey": "Bruker fakturering via {{anthropic}}-API-nøkkel. Bruken belastes API-kontoen din.",
           "email": "Pålogget som {{email}}",
@@ -1050,10 +991,7 @@
       "signIn": "Logg på med {{chatgpt}}"
     },
     "checking": {
-      "heading": "Sjekker oppsettet ditt",
-      "rowSubtitle": "Sjekker hva som allerede er tilkoblet…",
-      "status": "Sjekker oppsett…",
-      "subtitle": "Leser tilkoblingene som allerede er lagret på denne datamaskinen. Dette kan ta litt tid rett etter oppstart."
+      "rowSubtitle": "Sjekker hva som allerede er tilkoblet…"
     },
     "coach": {
       "ai": {
@@ -1140,7 +1078,6 @@
       "unsafeBackend": "Appen kan ikke lagre nøkkelen sikkert med den nåværende lagringsløsningen."
     },
     "footerNote": "Treningsdataene dine beholdes på {{computer}}.",
-    "heading": "Få treneren din i gang før du kan chatte",
     "import": {
       "available": "{{imported}} importert og {{quarantined}} lagt til side. Treneren kan bruke turene dine.",
       "choosing": "Venter på valg av turfiler…",
@@ -1186,11 +1123,9 @@
       "signInAgainHint": "Hvis du logger på igjen, erstattes nøkkelen på {{computer}}. Den gamle nøkkelen fortsetter å virke hos {{openrouter}} til du sletter den der.",
       "tryAgain": "Prøv igjen"
     },
-    "requiredReady": "{{ready}} av {{total}} påkrevde er klare",
     "retrySavedKeys": "Prøv lagrede nøkler igjen",
     "retryStatus": "Prøv oppsettstatus igjen",
     "settingsHeading": "Oppsett",
-    "startCoaching": "Start veiledning",
     "statusUnavailable": "Oppsettstatusen kunne ikke lastes inn. Sjekk at {{product}} kjører, og prøv igjen.",
     "training": {
       "cancelLabel": "Avbryt {{intervals}}-oppsett",
@@ -1306,12 +1241,9 @@
         "tooltipLabel": "Hvorfor er aktiviteter skjult?",
         "tooltipLead_one": "{{formattedCount}} aktivitet skjult av {{source}}",
         "tooltipLead_other": "{{formattedCount}} aktiviteter skjult av {{source}}"
-      },
-      "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}}:{{second}} {{timezone}}",
-      "unknownTimestamp": "Ukjent synkroniseringstidspunkt"
+      }
     },
     "update": {
-      "availableVersion": "Oppdatering til versjon {{version}} er tilgjengelig",
       "installVersion": "Start på nytt for å oppdatere til versjon {{version}}",
       "restarting": "Starter på nytt…",
       "restartingVersion": "Starter på nytt for å installere oppdatering til versjon {{version}}"
@@ -1334,20 +1266,6 @@
     "notice": {
       "protocolFailure": "Trenerens svar kunne ikke bekreftes. Prøv igjen.",
       "savedUnverified": "Jeg lagret informasjonen din, men kunne ikke bekrefte svaret mitt. Prøv igjen."
-    },
-    "planChange": {
-      "ftpWatts": "FTP i watt",
-      "futureChanges": "Endringer gjelder fremtidig trening som ikke er fullført.",
-      "option": {
-        "ftp": "Korriger FTP"
-      },
-      "separateCreation": "Den separate planopprettingen din er fortsatt åpen."
-    },
-    "queued": {
-      "retry": "Prøv den avbrutte meldingen igjen"
-    },
-    "view": {
-      "closeContext": "Lukk"
     }
   },
   "plan": {
@@ -1954,163 +1872,6 @@
     },
     "refusal": {
       "spendCapReached": "Dagens kostnader til språkmodellen har nådd den daglige grensen din på {{cap}}, så coachen svarte ikke. For å fortsette i dag kan du heve grensen eller bytte til Varsle under Innstillinger › Kostnader."
-    }
-  },
-  "cli": {
-    "language": {
-      "choose": "Velg språket ditt"
-    },
-    "setup": {
-      "allowlistLockfileIsHeldByAnother": "En annen prosess holder låsefilen for tillatelseslisten. Kjør `{{addSenderCommand}}` når låsen er frigitt.",
-      "apiKey": "API-nøkkel for {{provider}}",
-      "baseUrlEnterForDefault": "Basis-URL (Enter for standardverdi)",
-      "botTokenDidNotResolveTo": "Bot-tokenet tilhører ikke en gyldig {{telegram}}-bot ({{value1}}). Hopper over registreringen; kjør `{{setupCommand}}` igjen når tokenet er rettet.",
-      "cancelSetup": "Avbryt oppsett",
-      "captureDiscardedRunAddSenderId": "Registreringen er forkastet. Kjør `{{addSenderCommand}}` senere for å gi deg selv tilgang.",
-      "capturedOperatorIdTelegramNameFor": "Mottok operatør-ID {{capturedId}} ({{telegram}}: @{{value1}}, navn: {{value2}}) for boten @{{botUsername}}. Lagre?",
-      "claudeCodeCliSetupCheckFailed": "Oppsettskontrollen for {{cli}} mislyktes: {{value1}}",
-      "claudeProvider": "{{provider}}-abonnement ({{cli}})",
-      "codexProvider": "{{provider}} ({{subscription}}-abonnement)",
-      "configWrittenToRunToStart": "Konfigurasjonen er skrevet til {{CONFIG_FILE}}\n  Kjør `{{binaryName}}` for å starte.",
-      "deletedKeychainItem": "Slettet Keychain-oppføringen «{{title}}».",
-      "deletedPasswordItem": "Slettet {{passwordManager}}-oppføringen «{{title}}».",
-      "deleteTheOrphanItemSNow_one": "Slette {{formattedCount}} ubrukt oppføring nå?",
-      "deleteTheOrphanItemSNow_other": "Slette {{formattedCount}} ubrukte oppføringer nå?",
-      "enterToKeepExisting": "{{label}} (Enter for å beholde eksisterende)",
-      "enterToSkip": "{{label}} (Enter for å hoppe over)",
-      "existingCodexOauthProfileFoundRe": "Fant en eksisterende OAuth-profil for {{codex}}. Logge inn på nytt?",
-      "failedToDeleteItem": "Kunne ikke slette {{backend}}-oppføringen «{{title}}»: {{value1}}",
-      "failedToPersistAllowlistRunAdd": "Kunne ikke lagre tillatelseslisten ({{value1}}). Kjør `{{addSenderCommand}}` når det underliggende problemet er løst.",
-      "failedToSaveOauthProfile": "Kunne ikke lagre OAuth-profilen: {{value1}}",
-      "intervalsIcuApiKey": "API-nøkkel for {{platform}}",
-      "intervalsIcuAthleteId": "Utøver-ID i {{platform}}",
-      "isRequired": "{{label}} er påkrevd.",
-      "isRequiredWhenMigrating": "{{label}} er påkrevd ved overføring.",
-      "keepExistingNoWrite": "Behold eksisterende (uten å skrive)",
-      "keepingTheRestOfSetupContinues": "Beholder `{{prevProvider}}`; resten av oppsettet fortsetter.",
-      "keepInYamlUnchanged": "Behold i {{prevBackend}} (YAML uendret)",
-      "leftOnSubscriptionBillingSignIn": "Beholder abonnementsfakturering. Logg inn med {{claude}}-abonnementet ditt, og kjør oppsettet igjen.",
-      "model": "Modell",
-      "modelHints": {
-        "balanced": "balansert",
-        "cheap": "rimelig",
-        "cheaper": "rimeligere",
-        "cheapest": "rimeligst",
-        "experimental": "eksperimentell",
-        "fast": "rask",
-        "fastAndCheap": "rask og rimelig",
-        "faster": "raskere",
-        "manyModels": "én nøkkel, mange modeller",
-        "mostCapable": "mest kapabel"
-      },
-      "modelName": "Modellnavn",
-      "modelNameIsRequired": "Modellnavn er påkrevd",
-      "modelVia": "{{model}} (via {{provider}})",
-      "multiplePasswordVaultsPickOne": "Flere {{passwordManager}}-hvelv — velg ett:",
-      "needsSignIn": "krever innlogging",
-      "noAccountConfigured": "ingen konto konfigurert",
-      "noChangesWritten": "Ingen endringer skrevet.",
-      "noPairingCodeReceivedWithinThe": "Ingen paringskode mottatt innen fristen. Kjør `{{addSenderCommand}}` når du vet bruker-ID-en din i {{telegram}} (send en privat melding til boten for å få den).",
-      "notInstalled": "ikke installert",
-      "oauthSignInFailed": "OAuth-innlogging mislyktes: {{value1}}",
-      "opCliError": "op CLI-feil: {{detail}}",
-      "openaiCodexOauthComplete": "OAuth for {{provider}} {{codex}} er fullført.",
-      "operatorAlreadyConfiguredIdAllowfromHas_one": "Operatør er allerede konfigurert (ID: {{operator}}; allowFrom har {{formattedCount}} oppføring). Hente ID på nytt? Alle eksisterende oppføringer beholdes.",
-      "operatorAlreadyConfiguredIdAllowfromHas_other": "Operatør er allerede konfigurert (ID: {{operator}}; allowFrom har {{formattedCount}} oppføringer). Hente ID på nytt? Alle eksisterende oppføringer beholdes.",
-      "operatorRegisteredId": "Operatør registrert (ID: {{capturedId}}).",
-      "opSigninDidNotCompleteSuccessfully": "`{{signInCommand}}` ble ikke fullført. Velg en annen lagringsløsning.",
-      "optInToAnthropicApiKey": "Aktivere fakturering via {{provider}}-API-nøkkel ({{billingSetting}})? Bruken belastes API-kontoen din.",
-      "otherTypeModelName": "Annen (skriv modellnavn)",
-      "passwordBackendBecameUnavailableMidWizard": "{{passwordManager}}-lagringen ble utilgjengelig under oppsettet ({{value1}}).",
-      "passwordBackendNotOffered": "{{passwordManager}}-lagring tilbys ikke — {{value1}}.",
-      "passwordCliSignedInAs": "{{passwordManager}} CLI (innlogget som {{signedInAs}})",
-      "passwordCliSignInFirst": "{{passwordManager}} CLI — logg inn først",
-      "passwordDesktopAppIntegrationUnavailableQuit": "Integrasjonen med {{passwordManager}}-skrivebordsappen er utilgjengelig; avslutt og åpne {{passwordManager}}-appen igjen, og kjør oppsettet på nytt",
-      "passwordIsLockedUnlockTheDesktop": "{{passwordManager}} er låst; lås opp skrivebordsappen og kjør oppsettet igjen",
-      "passwordItemAlreadyExistsInVault": "{{passwordManager}}-oppføringen «{{title}}» finnes allerede i hvelvet «{{preExistingVault}}». Velg handling:",
-      "passwordStillUnavailablePickAnotherBackend": "{{passwordManager}} er fortsatt utilgjengelig — {{value1}}. Velg en annen lagringsløsning.",
-      "pasteANewValueToMigrate": "Lim inn en ny verdi for å overføre til {{backend}}",
-      "pasteNewValue": "{{label}} (lim inn ny verdi)",
-      "plainConfigYaml": "{{configFile}} i klartekst",
-      "provider": "LLM-leverandør",
-      "replaceWithAProviderFromThis": "Erstatte `{{prevProvider}}` med en leverandør fra denne listen?",
-      "runClaudeOnceInYourTerminal": "Kjør `{{command}}` én gang i terminalen og logg inn, og kjør deretter oppsettet igjen.",
-      "runningOpSigninCompleteThePrompt": "Kjører `{{signInCommand}}` — fullfør dialogen i denne terminalen.",
-      "setup": "{{displayName}} — Oppsett",
-      "setupCancelled": "Oppsett avbrutt.",
-      "setupFailed": "Oppsett mislyktes: {{value1}}",
-      "setupRequiresAnInteractiveTtySee": "{{setupCommand}} krever en interaktiv TTY. Se «Non-interactive setup» i README for å redigere YAML direkte for hånd.\n",
-      "setupWillRegisterYourTelegramAccount": "Oppsettet registrerer {{telegram}}-kontoen din som primæroperatør. Send paringskoden nedenfor til boten fra {{telegram}}-appen din innen {{seconds}} sekunder.",
-      "signedInAs": "innlogget som {{signedInAs}}",
-      "skippingOperatorCaptureExistingAllowlistPreserved": "Hopper over registrering av operatør; den eksisterende tillatelseslisten beholdes.",
-      "startingOauthSignInChatgptPlus": "Starter OAuth-innlogging. Krever {{subscription}} eller høyere.",
-      "storedInKeychain": "Lagret {{field}} i {{keychain}} (tjeneste: {{keychainPrefix}}, konto: {{account}}). {{configFile}} lagrer en {{securityCommand}}-referanse, ikke hemmeligheten.",
-      "storedInPasswordVault": "Lagret {{field}} i {{passwordManager}}-hvelvet «{{resolvedVault}}».",
-      "storedUnencryptedOnDiskMode": "lagres ukryptert på disken (modus {{permissions}})",
-      "switchBackendFromTo": "{{label}}: bytte lagringsløsning fra {{prevBackend}} til {{backend}}?",
-      "telegramBotToken": "{{telegram}}-bot-token",
-      "trimmedWhitespaceFromPasted": "Fjernet omkringliggende blanktegn fra innlimt {{field}}.",
-      "unknown": "ukjent",
-      "unknownError": "ukjent feil",
-      "update": "Oppdatere {{CONFIG_FILE}}?",
-      "updatedInKeychain": "Oppdatert {{field}} i {{keychain}} (tjeneste: {{keychainPrefix}}, konto: {{account}}). {{configFile}} lagrer en {{securityCommand}}-referanse, ikke hemmeligheten.",
-      "updatedInPasswordVault": "Oppdatert {{field}} i {{passwordManager}}-hvelvet «{{resolvedVault}}».",
-      "updateWithNewValue": "Oppdater med ny verdi",
-      "whereToStoreSecrets": "Hvor skal hemmeligheter lagres?",
-      "wizardFailedAfterCreatingNewBackend_one": "Oppsettsveiviseren mislyktes etter å ha opprettet {{formattedCount}} ny lagringsoppføring som ennå ikke finnes i {{configFile}}.",
-      "wizardFailedAfterCreatingNewBackend_other": "Oppsettsveiviseren mislyktes etter å ha opprettet {{formattedCount}} nye lagringsoppføringer som ennå ikke finnes i {{configFile}}.",
-      "wizardOrphanedBackendItemsCreatedThis": "[wizard] Ubrukte lagringsoppføringer opprettet denne gangen — slett dem manuelt om ønskelig:",
-      "yourCurrentProviderIsNotOffered": "Den nåværende leverandøren din, `{{prevProvider}}`, tilbys ikke av veiviseren; den blir erstattet hvis du kjører oppsettet igjen."
-    },
-    "startup": {
-      "allowedSenders_one": "Tillatt avsender ({{formattedCount}}):",
-      "allowedSenders_other": "Tillatte avsendere ({{formattedCount}}):",
-      "botPollingConflict": "{{telegram}} meldte om en konflikt ({{code}}) — en annen instans henter allerede meldinger med dette bot-tokenet. Stopp den andre instansen, og start deretter på nytt.",
-      "botTokenRejected": "{{telegram}} avviste bot-tokenet ({{status}}). Tokenet er tilbakekalt eller ugyldig — lag et nytt med {{botFather}}, oppdater konfigurasjonen og start på nytt.",
-      "canceled": "Avbrutt.",
-      "capturedOperatorIdFor": "  Mottok operatør-ID for @{{botUsername}}",
-      "cliModeTypeYourMessage": "{{displayName}} (CLI-modus). Skriv meldingen din:",
-      "codexCheckFailed": "Oppstartskontrollen for {{provider}} CLI mislyktes: {{detail}}",
-      "codexDisabled": "{{provider}}-agentleverandøren er ikke aktivert på denne instansen (angi {{setting}} i {{config}}). Den er eksperimentell og slått av som standard.",
-      "codexWindowsUnsupported": "{{provider}}-agentleverandøren støttes ikke på {{windows}} ennå (bare {{macos}} og {{linux}}). Følg arbeidet med {{windows}} i prosjektets oppgaveliste.",
-      "configError": "Konfigurasjonsfeil: {{message}}",
-      "confirmYN": "Bekreft: {{summary}}? [{{answers}}]: ",
-      "displayName": "  Visningsnavn: {{value1}}",
-      "error": "Feil: {{msg}}",
-      "errorDetail": "Feildetaljer:",
-      "hasNoAllowedSendersConfigured": "\n{{displayName}} har ingen tillatte avsendere konfigurert.\n",
-      "linesLastModified_one": "  {{chatId}}  {{formattedCount}} linje  sist endret {{lastModified}}",
-      "linesLastModified_other": "  {{chatId}}  {{formattedCount}} linjer  sist endret {{lastModified}}",
-      "memoryFlushDidNotFinishBefore": "lagring av hukommelsen ble ikke fullført før avslutning:",
-      "noLlmApiKeyFoundRun": "Fant ingen LLM-API-nøkkel. Kjør `{{setupCommand}}` for å konfigurere, eller angi {{apiKeyVariable}}. Leverandørspesifikke miljøvariabler fungerer fortsatt: {{anthropicVariable}}, {{openaiVariable}}, {{googleVariable}}, {{deepseekVariable}}, {{alibabaVariable}}, {{minimaxVariable}}, {{moonshotVariable}}, {{zaiVariable}} eller {{openrouterVariable}}.",
-      "operatorNotCapturedBotWillStart": "Operatør-ID ble ikke hentet ({{status}}). Boten starter i paringsmodus — send den en privat melding for å få bruker-ID-en din, og kjør deretter `{{addSenderCommand}}`.",
-      "operatorRegisteredIdStartingBot": "Operatør registrert (ID: {{capturedId}}). Starter boten…",
-      "policy": "Regel: {{dmPolicy}}",
-      "pressCtrlCToSkipYou": "(Trykk {{interruptKey}} for å hoppe over — du kan kjøre `{{addSenderCommand}}` senere.)\n",
-      "primaryOperator": "Primæroperatør: {{value1}}",
-      "saveThisAsThePrimaryOperator": "Lagre denne som primæroperatør? [{{answers}}]: ",
-      "senderAdded": "La til avsender {{id}}.",
-      "senderAddedAt": "  lagt til {{added}}",
-      "senderRemoved": "Fjernet avsender {{id}}.",
-      "sendYourBotThePairingCode": "Send paringskoden nedenfor til boten fra din egen {{telegram}}-konto innen {{seconds}} sekunder for å registrere deg som eier.\n",
-      "sessionCandidates_one": "Samtalekandidat ({{formattedCount}}):",
-      "sessionCandidates_other": "Samtalekandidater ({{formattedCount}}):",
-      "shutdownEncounteredAnError": "Det oppstod en feil under avslutning: {{value1}}",
-      "shuttingDownFinishingInFlightMessages": "\nAvslutter — fullfører meldinger som behandles…",
-      "startupHookFailedContinuingWithBinary": "Oppstartskroken mislyktes: {{value1}}. Fortsetter med å starte programfilen.",
-      "syncingTrainingDataFromIntervalsIcu": "synkroniserer treningsdata fra {{platform}}…",
-      "telegram": "  {{telegram}}:     @{{value1}}",
-      "telegramModeIsRunningOpenTelegram": "{{displayName}} ({{telegram}}-modus) kjører. Åpne {{telegram}} og send en melding til boten din — {{interruptKey}} for å stoppe.",
-      "telegramShutdownDrainIsUnavailable": "Fullføring av ventende {{telegram}}-meldinger ved avslutning er utilgjengelig",
-      "text": "  {{id}}{{value1}}",
-      "unknownCommand": "Ukjent kommando: {{command}}\n",
-      "usageCommandCommandsSetupInteractiveWizard": "Bruk: {{binaryName}} [command]\n\nKommandoer:\n  {{setup}}                     Interaktiv veiviser for å opprette konfigurasjonsfilen\n  {{version}}                   Vis nåværende versjon\n  {{addSender}}       Gi en {{telegram}}-bruker-ID tilgang til boten\n  {{removeSender}}    Trekk tilbake tilgangen for en tidligere godkjent {{telegram}}-bruker-ID\n  {{listSenders}}              Vis gjeldende tillatelsesliste og kjente samtalekandidater\n  (none)                    Start treneragenten ({{telegram}}- eller CLI-modus)\n\nValg:\n  {{help}}                    Vis denne hjelpeteksten",
-      "usageUserid": "Bruk: {{binaryName}} {{command}} <userId>",
-      "userId": "  Bruker-ID:      {{capturedId}}"
-    },
-    "update": {
-      "installing": "Installerer {{package}}…",
-      "managedDeployment": "Denne installasjonen oppdateres via container-imaget. Hvis automatiske image-oppdateringer er aktivert i {{railway}}, distribuerer {{railway}} det nyeste {{registry}}-imaget på nytt i det angitte vedlikeholdsvinduet. Ellers må du distribuere tjenesten på nytt fra det nyeste imaget i {{railway}}."
     }
   },
   "desktop": {

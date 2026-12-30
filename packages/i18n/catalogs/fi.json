@@ -571,24 +571,8 @@
       "versionUnknown": "tuntematon"
     },
     "athlete": {
-      "credentialMissing": "Harjoittelutilin tunnistautumistietoa ei ole yhdistetty. Yhdistä se yllä olevassa käyttöönotto-osiossa.",
-      "detail": "Tällä voi vain tunnistaa tällä hetkellä yhdistetyn harjoittelutilin. Tiliä ei voi vaihtaa.",
-      "error": {
-        "credentialRequired": "Yhdistä harjoittelutili käyttöönotossa ennen urheilijatunnuksen tallentamista.",
-        "managedByEnvironment": "Urheilijatunnusta hallitaan sovelluksen {{product}} ulkopuolella, eikä sitä muutettu.",
-        "notApplied": "Urheilijatunnusta ei otettu käyttöön. Yhdistä ja lataa uudelleen ennen uutta yritystä.",
-        "ownershipUnavailable": "Yhdistettyä harjoittelutiliä ei voitu vahvistaa. Yhdistä ja lataa uudelleen ennen uutta yritystä.",
-        "requestFailed": "Urheilijatunnusta ei voitu tallentaa. Muutoksesi on yhä tässä.",
-        "runtimeUnavailable": "Nykyistä harjoittelutiliä ei voitu ladata uudelleen. Muutoksesi on yhä tässä.",
-        "trainingAccountMismatch": "Tämä urheilijatunnus ei vastaa tällä hetkellä yhdistettyä harjoittelutiliä."
-      },
       "futurePrefix": "Tuleville lenkeille: ",
-      "help": "Käytä täsmälleen sitä tunnusta, joka liittyy käyttöönotossa jo yhdistettyyn tunnistautumistietoon.",
-      "id": "Urheilijatunnus",
-      "loading": "Ladataan harjoittelutilin asetuksia…",
       "pastPrefix": "Aiemmille lenkeille: ",
-      "refreshing": "Yhdistetään uudelleen ja tarkistetaan nykyinen harjoittelutili…",
-      "reload": "Yhdistä ja lataa uudelleen",
       "restriction": {
         "cause": "{{strava}} ei salli kolmansien osapuolten tekoälytyökalujen käyttää API-tietojaan. API-avaimesi on kunnossa.",
         "future": "Yhdistä tallennuslähteesi suoraan palveluun {{intervalsLower}} ja pidä {{strava}} yhdistettynä. Tämä on maksutonta ja kattaa tulevat lenkit.",
@@ -596,33 +580,17 @@
         "past": "Käytä palvelun {{intervalsLower}} asetuksissa toimintoa Tuo kaikki {{strava}}-tiedot. Tämä kattaa aiemmat lenkit ja vaatii palvelun {{intervalsLower}} tukijatilauksen.",
         "title_one": "{{strava}} piilottaa {{restricted}} suorituksen yhteensä {{total}} suorituksesta",
         "title_other": "{{strava}} piilottaa {{restricted}} suoritusta yhteensä {{total}} suorituksesta"
-      },
-      "reviewSetup": "Tarkista käyttöönotto",
-      "save": "Tallenna urheilijatunnus",
-      "saved": "Urheilijatunnus tallennettu.",
-      "saving": "Tallennetaan urheilijatunnusta…",
-      "title": "Harjoittelutili",
-      "unavailable": "Harjoittelutilin asetukset eivät ole käytettävissä. Yhdistä ja lataa uudelleen.",
-      "validation": {
-        "athleteControlCharacters": "Urheilijatunnuksissa ei voi olla ohjausmerkkejä.",
-        "athleteRequired": "Anna yhdistetyn harjoittelutilin urheilijatunnus.",
-        "athleteTooLong": "Urheilijatunnuksessa saa olla enintään 512 merkkiä.",
-        "athleteWhitespace": "Urheilijatunnuksen alussa tai lopussa ei saa olla tyhjemerkkejä."
-      },
-      "verificationPending": "Vahvistetaan yhdistettyä harjoittelutiliä… Harjoitustietojen käsittely pysyy keskeytettynä vahvistuksen valmistumiseen asti."
+      }
     },
     "coach": {
       "active": "Käytössä",
       "activeUnavailable": "Käytössä olevan valmentajan asetukset eivät ole saatavilla tai niitä ei ole määritetty.",
-      "automatic": "Automaattinen",
       "changeRequired": "Muutos vaaditaan",
       "chooseModel": "Valitse malli",
       "chooseProvider": "Valitse palveluntarjoaja",
       "chooseProviderFirst": "Valitse ensin palveluntarjoaja",
       "currentRoute": "Tällä hetkellä käytössä: {{provider}} · {{model}}",
       "customModel": "Mukautetun mallin nimi",
-      "endpoint": "Yhteysosoite",
-      "endpointDetail": "{{product}} valitsee palveluntarjoajan yhteysosoitteen tälle yhteydelle.",
       "error": {
         "credentialRequired": "Tämä palveluntarjoaja tarvitsee tallennetun tunnistautumistiedon voidakseen valmentaa sinua. Lisää se yllä olevassa käyttöönotto-osiossa.",
         "invalidInput": "Palveluntarjoajaa tai mallia ei hyväksytty. Tarkista mallin nimi ja yritä uudelleen.",
@@ -646,7 +614,6 @@
       "retry": "Yritä uudelleen",
       "reviewSetup": "Tarkista käyttöönotto",
       "route": "Valmentajan yhteys",
-      "save": "Tallenna valmentajan yhteys",
       "saved": "Valmentajan asetukset tallennettu.",
       "saving": "Tallennetaan valmentajan asetuksia…",
       "switchModel": "Vaihda malliin {{model}}",
@@ -662,50 +629,25 @@
     },
     "conversation": {
       "ariaLabel": "Keskustelu ja aika",
-      "detail": "Määritä, milloin keskustelut alkavat alusta ja kuinka paljon viimeaikaista keskustelua valmentajasi muistaa.",
       "error": {
         "notApplied": "Keskusteluasetuksia ei otettu käyttöön. Yhdistä ja lataa uudelleen ennen uutta yritystä.",
         "requestFailed": "Keskusteluasetuksia ei voitu tallentaa. Muutoksesi ovat yhä tässä.",
         "runtimeUnavailable": "Nykyisiä keskusteluasetuksia ei voitu ladata uudelleen. Muutoksesi ovat yhä tässä."
       },
       "fields": {
-        "dailyResetHour": {
-          "help": "Tunti urheilijan paikallista aikaa, välillä 0–23. Muutoksen jälkeen seuraava viestisi voi aloittaa uuden keskustelun.",
-          "label": "Päivittäinen nollausaika"
-        },
-        "historyTokenBudgetRatio": {
-          "help": "Keskusteluhistorialle varattu osuus mallin kontekstista, yli 0 % ja enintään 100 %.",
-          "label": "Historian osuus"
-        },
-        "idleMinutes": {
-          "help": "Kokonaiset minuutit ilman viestiä ennen keskustelun nollausta. Poista käytöstä arvolla 0.",
-          "label": "Nollaus tauon jälkeen",
-          "suffix": "minuuttia"
-        },
-        "resetArchiveRetentionDays": {
-          "help": "Kokonaiset päivät, joina nollattujen keskustelujen arkistoja säilytetään. Säilytä pysyvästi arvolla 0. Muutokset koskevat vain tulevia siivouksia.",
-          "label": "Arkiston säilytysaika",
-          "suffix": "päivää"
-        },
         "timezone": {
           "help": "Käytä IANA-aikavyöhykettä, esimerkiksi {{timezone}}. {{product}} käyttää tämän tietokoneen aikavyöhykettä, kunnes tallennat tähän oman valintasi. Sen jälkeen se säilyttää valintasi.",
           "label": "Aikavyöhyke"
         }
       },
-      "fieldSuffix": " ({{suffix}})",
       "loading": "Ladataan keskusteluasetuksia…",
       "refreshing": "Yhdistetään uudelleen ja tarkistetaan nykyiset asetukset…",
       "reload": "Yhdistä ja lataa uudelleen",
-      "save": "Tallenna keskusteluasetukset",
       "saved": "Keskusteluasetukset tallennettu.",
       "saving": "Tallennetaan keskusteluasetuksia…",
       "title": "Keskustelu ja aika",
       "unavailable": "Keskusteluasetukset eivät ole käytettävissä. Yhdistä ja lataa uudelleen.",
       "validation": {
-        "dailyResetHour": "Anna kokonainen tunti väliltä 0–23.",
-        "historyTokenBudgetRatio": "Anna historian osuudeksi yli 0 % ja enintään 100 %.",
-        "idleMinutes": "Anna minuuttimääräksi sallittu kokonaisluku, vähintään 0.",
-        "resetArchiveRetentionDays": "Anna päivien määräksi sallittu kokonaisluku, vähintään 0.",
         "timezone": "Anna kelvollinen IANA-aikavyöhyke, esimerkiksi {{timezone}}."
       },
       "history": {
@@ -938,7 +880,6 @@
           "workingAreaUnavailable": "Turvallinen käynnistys ei onnistunut"
         },
         "checkAgain": "Vahvista {{claudeCode}} tällä Macilla valitsemalla Tarkista uudelleen.",
-        "detail": "Käyttää tietokoneelle {{computer}} jo asennettua ja kirjautunutta {{claudeCode}}-komentorivityökalua. API-avainta ei tarvita.",
         "identity": {
           "apiKey": "Käytössä on palvelun {{anthropic}} API-avainlaskutus. Käyttö veloitetaan API-tililtäsi.",
           "email": "Kirjautunut tunnuksella {{email}}",
@@ -1050,10 +991,7 @@
       "signIn": "Kirjaudu palvelulla {{chatgpt}}"
     },
     "checking": {
-      "heading": "Tarkistetaan käyttöönottoasi",
-      "rowSubtitle": "Tarkistetaan jo yhdistettyjä palveluja…",
-      "status": "Tarkistetaan käyttöönottoa…",
-      "subtitle": "Luetaan tälle tietokoneelle jo tallennettuja yhteyksiä. Tämä voi kestää hetken heti käynnistyksen jälkeen."
+      "rowSubtitle": "Tarkistetaan jo yhdistettyjä palveluja…"
     },
     "coach": {
       "ai": {
@@ -1140,7 +1078,6 @@
       "unsafeBackend": "Sovellus ei voi tallentaa tätä avainta turvallisesti nykyisellä tallennusjärjestelmällä."
     },
     "footerNote": "Harjoitustietosi säilyvät tietokoneella {{computer}}.",
-    "heading": "Ota valmentajasi käyttöön ennen keskustelun aloittamista",
     "import": {
       "available": "{{imported}} tuotu ja {{quarantined}} siirretty sivuun. Valmentaja voi käyttää lenkkejäsi.",
       "choosing": "Odotetaan lenkkitiedostojen valintaa…",
@@ -1186,11 +1123,9 @@
       "signInAgainHint": "Uusi kirjautuminen korvaa avaimen tietokoneella {{computer}}. Vanha avain toimii edelleen palvelussa {{openrouter}}, kunnes poistat sen sieltä.",
       "tryAgain": "Yritä uudelleen"
     },
-    "requiredReady": "{{ready}}/{{total}} pakollista kohtaa valmiina",
     "retrySavedKeys": "Yritä tallennettuja avaimia uudelleen",
     "retryStatus": "Tarkista käyttöönoton tila uudelleen",
     "settingsHeading": "Käyttöönotto",
-    "startCoaching": "Aloita valmennus",
     "statusUnavailable": "Käyttöönoton tilaa ei voitu ladata. Tarkista, että {{product}} on käynnissä, ja yritä sitten uudelleen.",
     "training": {
       "cancelLabel": "Peruuta palvelun {{intervals}} käyttöönotto",
@@ -1306,12 +1241,9 @@
         "tooltipLabel": "Miksi suorituksia on piilotettu?",
         "tooltipLead_one": "{{formattedCount}} suoritus piilotettu palvelun {{source}} vuoksi",
         "tooltipLead_other": "{{formattedCount}} suoritusta piilotettu palvelun {{source}} vuoksi"
-      },
-      "timestamp": "{{day}}.{{month}}.{{year}} {{hour}}:{{minute}}:{{second}} {{timezone}}",
-      "unknownTimestamp": "Synkronointiaika tuntematon"
+      }
     },
     "update": {
-      "availableVersion": "Päivitysversio {{version}} on saatavilla",
       "installVersion": "Käynnistä uudelleen ja päivitä versioon {{version}}",
       "restarting": "Käynnistetään uudelleen…",
       "restartingVersion": "Käynnistetään uudelleen päivitysversion {{version}} asentamiseksi"
@@ -1334,20 +1266,6 @@
     "notice": {
       "protocolFailure": "Valmentajan vastausta ei voitu varmistaa. Yritä uudelleen.",
       "savedUnverified": "Tallensin tietosi, mutta en pystynyt varmistamaan vastaustani. Yritä uudelleen."
-    },
-    "planChange": {
-      "ftpWatts": "FTP watteina",
-      "futureChanges": "Muutokset koskevat tulevaa, vielä tekemätöntä harjoittelua.",
-      "option": {
-        "ftp": "Korjaa FTP"
-      },
-      "separateCreation": "Erillinen suunnitelman luontisi on yhä auki."
-    },
-    "queued": {
-      "retry": "Yritä keskeytynyttä viestiä uudelleen"
-    },
-    "view": {
-      "closeContext": "Sulje"
     }
   },
   "plan": {
@@ -1915,163 +1833,6 @@
         "timeout": "Vienti kesti liian kauan. Yritä uudelleen.",
         "writeFailed": "Vientitiedostoa ei voitu tallentaa tähän sijaintiin."
       }
-    }
-  },
-  "cli": {
-    "language": {
-      "choose": "Valitse kielesi"
-    },
-    "setup": {
-      "allowlistLockfileIsHeldByAnother": "Toinen prosessi pitää sallittujen lähettäjien luettelon lukitustiedostoa hallussaan. Suorita `{{addSenderCommand}}`, kun lukitus vapautuu.",
-      "apiKey": "{{provider}}-API-avain",
-      "baseUrlEnterForDefault": "Perus-URL (Enter käyttää oletusta)",
-      "botTokenDidNotResolveTo": "Botin tunniste ei vastaa kelvollista {{telegram}}-bottia ({{value1}}). Tunnistaminen ohitetaan. Suorita `{{setupCommand}}` uudelleen, kun tunniste on korjattu.",
-      "cancelSetup": "Peruuta käyttöönotto",
-      "captureDiscardedRunAddSenderId": "Tunnistaminen hylätty. Valtuuta itsesi myöhemmin komennolla `{{addSenderCommand}}`.",
-      "capturedOperatorIdTelegramNameFor": "Botille @{{botUsername}} tunnistettiin ylläpitäjä {{capturedId}} ({{telegram}}: @{{value1}}, nimi: {{value2}}). Tallennetaanko?",
-      "claudeCodeCliSetupCheckFailed": "{{cli}}-käyttöönoton tarkistus epäonnistui: {{value1}}",
-      "claudeProvider": "{{provider}}-tilaus ({{cli}})",
-      "codexProvider": "{{provider}} ({{subscription}}-tilaus)",
-      "configWrittenToRunToStart": "Asetukset tallennettu tiedostoon {{CONFIG_FILE}}\n  Käynnistä komennolla `{{binaryName}}`.",
-      "deletedKeychainItem": "Kohde \"{{title}}\" poistettu Keychainista.",
-      "deletedPasswordItem": "Kohde \"{{title}}\" poistettu palvelusta {{passwordManager}}.",
-      "deleteTheOrphanItemSNow_one": "Poistetaanko {{formattedCount}} käyttämätön kohde nyt?",
-      "deleteTheOrphanItemSNow_other": "Poistetaanko {{formattedCount}} käyttämätöntä kohdetta nyt?",
-      "enterToKeepExisting": "{{label}} (Enter säilyttää nykyisen)",
-      "enterToSkip": "{{label}} (Enter ohittaa)",
-      "existingCodexOauthProfileFoundRe": "Nykyinen {{codex}}-OAuth-profiili löytyi. Kirjaudutaanko uudelleen?",
-      "failedToDeleteItem": "Kohdetta \"{{title}}\" ei voitu poistaa tallennuspaikasta {{backend}}: {{value1}}",
-      "failedToPersistAllowlistRunAdd": "Sallittujen lähettäjien luetteloa ei voitu tallentaa ({{value1}}). Suorita `{{addSenderCommand}}`, kun ongelman syy on korjattu.",
-      "failedToSaveOauthProfile": "OAuth-profiilia ei voitu tallentaa: {{value1}}",
-      "intervalsIcuApiKey": "{{platform}}-API-avain",
-      "intervalsIcuAthleteId": "{{platform}}-urheilijatunnus",
-      "isRequired": "{{label}} on pakollinen.",
-      "isRequiredWhenMigrating": "{{label}} on pakollinen siirrettäessä.",
-      "keepExistingNoWrite": "Säilytä nykyinen (ei tallennusta)",
-      "keepingTheRestOfSetupContinues": "Säilytetään `{{prevProvider}}`. Muu käyttöönotto jatkuu.",
-      "keepInYamlUnchanged": "Säilytä tallennuspaikassa {{prevBackend}} (YAML ei muutu)",
-      "leftOnSubscriptionBillingSignIn": "Tilauslaskutus säilytetty. Kirjaudu {{claude}}-tilauksellasi ja suorita käyttöönotto uudelleen.",
-      "model": "Malli",
-      "modelHints": {
-        "balanced": "tasapainoinen",
-        "cheap": "edullinen",
-        "cheaper": "edullisempi",
-        "cheapest": "edullisin",
-        "experimental": "kokeellinen",
-        "fast": "nopea",
-        "fastAndCheap": "nopea ja edullinen",
-        "faster": "nopeampi",
-        "manyModels": "yksi avain, monta mallia",
-        "mostCapable": "kyvykkäin"
-      },
-      "modelName": "Mallin nimi",
-      "modelNameIsRequired": "Mallin nimi on pakollinen",
-      "modelVia": "{{model}} (palveluntarjoaja {{provider}})",
-      "multiplePasswordVaultsPickOne": "Useita {{passwordManager}}-holveja. Valitse yksi:",
-      "needsSignIn": "kirjautuminen vaaditaan",
-      "noAccountConfigured": "tiliä ei ole määritetty",
-      "noChangesWritten": "Muutoksia ei tallennettu.",
-      "noPairingCodeReceivedWithinThe": "Pariliitoskoodia ei saatu määräajassa. Suorita `{{addSenderCommand}}`, kun tiedät {{telegram}}-käyttäjätunnuksesi numeron (saat sen lähettämällä botille yksityisviestin).",
-      "notInstalled": "ei asennettu",
-      "oauthSignInFailed": "OAuth-kirjautuminen epäonnistui: {{value1}}",
-      "opCliError": "op CLI -virhe: {{detail}}",
-      "openaiCodexOauthComplete": "{{provider}} {{codex}} OAuth valmis.",
-      "operatorAlreadyConfiguredIdAllowfromHas_one": "Ylläpitäjä on jo määritetty (tunnus: {{operator}}; allowFrom sisältää {{formattedCount}} merkinnän). Tunnistetaanko uudelleen? Kaikki nykyiset merkinnät säilyvät.",
-      "operatorAlreadyConfiguredIdAllowfromHas_other": "Ylläpitäjä on jo määritetty (tunnus: {{operator}}; allowFrom sisältää {{formattedCount}} merkintää). Tunnistetaanko uudelleen? Kaikki nykyiset merkinnät säilyvät.",
-      "operatorRegisteredId": "Ylläpitäjä rekisteröity (tunnus: {{capturedId}}).",
-      "opSigninDidNotCompleteSuccessfully": "`{{signInCommand}}` ei onnistunut. Valitse toinen tallennuspaikka.",
-      "optInToAnthropicApiKey": "Otetaanko {{provider}}-API-avaimen laskutus käyttöön ({{billingSetting}})? Käyttö veloitetaan API-tililtäsi.",
-      "otherTypeModelName": "Muu (kirjoita mallin nimi)",
-      "passwordBackendBecameUnavailableMidWizard": "{{passwordManager}}-tallennuspaikka lakkasi toimimasta kesken käyttöönoton ({{value1}}).",
-      "passwordBackendNotOffered": "{{passwordManager}}-tallennuspaikka ei ole valittavissa: {{value1}}.",
-      "passwordCliSignedInAs": "{{passwordManager}} CLI (kirjautuneena: {{signedInAs}})",
-      "passwordCliSignInFirst": "{{passwordManager}} CLI. Kirjaudu ensin",
-      "passwordDesktopAppIntegrationUnavailableQuit": "{{passwordManager}}-työpöytäsovelluksen integraatio ei ole käytettävissä. Sulje {{passwordManager}}-sovellus ja avaa se uudelleen. Suorita sitten käyttöönotto uudelleen",
-      "passwordIsLockedUnlockTheDesktop": "{{passwordManager}} on lukittu. Avaa työpöytäsovelluksen lukitus ja suorita käyttöönotto uudelleen",
-      "passwordItemAlreadyExistsInVault": "{{passwordManager}}-kohde \"{{title}}\" on jo holvissa \"{{preExistingVault}}\". Mitä tehdään?",
-      "passwordStillUnavailablePickAnotherBackend": "{{passwordManager}} ei vieläkään ole käytettävissä: {{value1}}. Valitse toinen tallennuspaikka.",
-      "pasteANewValueToMigrate": "Liitä uusi arvo siirtääksesi sen tallennuspaikkaan {{backend}}",
-      "pasteNewValue": "{{label}} (liitä uusi arvo)",
-      "plainConfigYaml": "Salaamaton {{configFile}}",
-      "provider": "Kielimallin palveluntarjoaja",
-      "replaceWithAProviderFromThis": "Korvataanko `{{prevProvider}}` tämän luettelon palveluntarjoajalla?",
-      "runClaudeOnceInYourTerminal": "Suorita `{{command}}` kerran päätteessä ja kirjaudu sisään. Suorita sitten käyttöönotto uudelleen.",
-      "runningOpSigninCompleteThePrompt": "Suoritetaan `{{signInCommand}}`. Viimeistele kirjautuminen tässä päätteessä.",
-      "setup": "{{displayName}}: Käyttöönotto",
-      "setupCancelled": "Käyttöönotto peruutettu.",
-      "setupFailed": "Käyttöönotto epäonnistui: {{value1}}",
-      "setupRequiresAnInteractiveTtySee": "{{setupCommand}} vaatii interaktiivisen TTY-päätteen. Katso YAML-tiedoston käsinmuokkauksen ohjeet README-tiedoston kohdasta 'Non-interactive setup'.\n",
-      "setupWillRegisterYourTelegramAccount": "Käyttöönotto rekisteröi {{telegram}}-tilisi ensisijaiseksi ylläpitäjäksi. Lähetä alla näkyvä pariliitoskoodi botillesi {{telegram}}-sovelluksesta {{seconds}} sekunnin kuluessa.",
-      "signedInAs": "kirjautuneena: {{signedInAs}}",
-      "skippingOperatorCaptureExistingAllowlistPreserved": "Ylläpitäjän tunnistaminen ohitetaan. Nykyinen sallittujen lähettäjien luettelo säilyy.",
-      "startingOauthSignInChatgptPlus": "Aloitetaan OAuth-kirjautuminen. Vähintään {{subscription}} vaaditaan.",
-      "storedInKeychain": "{{field}} tallennettu avainnippuun {{keychain}} (palvelu: {{keychainPrefix}}, tili: {{account}}). {{configFile}} sisältää {{securityCommand}}-viittauksen, ei salaisuutta.",
-      "storedInPasswordVault": "{{field}} tallennettu palvelun {{passwordManager}} holviin \"{{resolvedVault}}\".",
-      "storedUnencryptedOnDiskMode": "tallennetaan levylle salaamattomana (käyttöoikeudet {{permissions}})",
-      "switchBackendFromTo": "{{label}}: vaihdetaanko tallennuspaikka {{prevBackend}} tallennuspaikkaan {{backend}}?",
-      "telegramBotToken": "{{telegram}}-botin tunniste",
-      "trimmedWhitespaceFromPasted": "Liitetyn kentän {{field}} alusta ja lopusta poistettiin tyhjemerkit.",
-      "unknown": "tuntematon",
-      "unknownError": "tuntematon virhe",
-      "update": "Päivitetäänkö {{CONFIG_FILE}}?",
-      "updatedInKeychain": "{{field}} päivitetty avainnippuun {{keychain}} (palvelu: {{keychainPrefix}}, tili: {{account}}). {{configFile}} sisältää {{securityCommand}}-viittauksen, ei salaisuutta.",
-      "updatedInPasswordVault": "{{field}} päivitetty palvelun {{passwordManager}} holviin \"{{resolvedVault}}\".",
-      "updateWithNewValue": "Päivitä uudella arvolla",
-      "whereToStoreSecrets": "Mihin salaisuudet tallennetaan?",
-      "wizardFailedAfterCreatingNewBackend_one": "Käyttöönotto epäonnistui luotuaan tallennuspaikkaan {{formattedCount}} uuden kohteen, jota ei vielä ole tiedostossa {{configFile}}.",
-      "wizardFailedAfterCreatingNewBackend_other": "Käyttöönotto epäonnistui luotuaan tallennuspaikkaan {{formattedCount}} uutta kohdetta, joita ei vielä ole tiedostossa {{configFile}}.",
-      "wizardOrphanedBackendItemsCreatedThis": "[wizard] Tällä kertaa luodut käyttämättömät tallennuspaikan kohteet. Poista halutessasi käsin:",
-      "yourCurrentProviderIsNotOffered": "Nykyinen palveluntarjoajasi `{{prevProvider}}` ei ole valittavissa käyttöönotossa. Käyttöönoton suorittaminen uudelleen korvaa sen."
-    },
-    "startup": {
-      "allowedSenders_one": "Sallitut lähettäjät ({{formattedCount}}):",
-      "allowedSenders_other": "Sallitut lähettäjät ({{formattedCount}}):",
-      "botPollingConflict": "{{telegram}} ilmoitti ristiriidasta ({{code}}). Toinen instanssi hakee jo viestejä tällä botin tunnisteella. Pysäytä toinen instanssi ja käynnistä sitten uudelleen.",
-      "botTokenRejected": "{{telegram}} hylkäsi botin tunnisteen ({{status}}). Tunniste on peruttu tai virheellinen. Luo uusi tunniste palvelulla {{botFather}}, päivitä asetukset ja käynnistä sitten uudelleen.",
-      "canceled": "Peruutettu.",
-      "capturedOperatorIdFor": "  Ylläpitäjän tunnus tunnistettu botille @{{botUsername}}",
-      "cliModeTypeYourMessage": "{{displayName}} (CLI-tila). Kirjoita viestisi:",
-      "codexCheckFailed": "{{provider}} CLI -käynnistystarkistus epäonnistui: {{detail}}",
-      "codexDisabled": "{{provider}}-agenttipalveluntarjoaja ei ole käytössä tässä instanssissa (aseta {{setting}} tiedostossa {{config}}). Se on kokeellinen ja oletuksena pois käytöstä.",
-      "codexWindowsUnsupported": "{{provider}}-agenttipalveluntarjoajaa ei vielä tueta käyttöjärjestelmässä {{windows}} (vain {{macos}} ja {{linux}}). Seuraa {{windows}}-työn etenemistä projektin tehtävälistalta.",
-      "configError": "Asetusvirhe: {{message}}",
-      "confirmYN": "Vahvista: {{summary}}? [{{answers}}]: ",
-      "displayName": "  Näyttönimi: {{value1}}",
-      "error": "Virhe: {{msg}}",
-      "errorDetail": "Virheen tiedot:",
-      "hasNoAllowedSendersConfigured": "\nSovellukselle {{displayName}} ei ole määritetty sallittuja lähettäjiä.\n",
-      "linesLastModified_one": "  {{chatId}}  {{formattedCount}} rivi  viimeksi muokattu {{lastModified}}",
-      "linesLastModified_other": "  {{chatId}}  {{formattedCount}} riviä  viimeksi muokattu {{lastModified}}",
-      "memoryFlushDidNotFinishBefore": "muistin tallennus ei valmistunut ennen sulkemista:",
-      "noLlmApiKeyFoundRun": "Kielimallin API-avainta ei löytynyt. Määritä se komennolla `{{setupCommand}}` tai aseta {{apiKeyVariable}}. Palveluntarjoajakohtaiset ympäristömuuttujat toimivat edelleen: {{anthropicVariable}}, {{openaiVariable}}, {{googleVariable}}, {{deepseekVariable}}, {{alibabaVariable}}, {{minimaxVariable}}, {{moonshotVariable}}, {{zaiVariable}} tai {{openrouterVariable}}.",
-      "operatorNotCapturedBotWillStart": "Ylläpitäjää ei tunnistettu ({{status}}). Botti käynnistyy pariliitostilassa. Lähetä sille yksityisviesti saadaksesi käyttäjätunnuksesi numeron ja suorita sitten `{{addSenderCommand}}`.",
-      "operatorRegisteredIdStartingBot": "Ylläpitäjä rekisteröity (tunnus: {{capturedId}}). Käynnistetään bottia...",
-      "policy": "Käytäntö: {{dmPolicy}}",
-      "pressCtrlCToSkipYou": "(Ohita painamalla {{interruptKey}}. Voit suorittaa `{{addSenderCommand}}` myöhemmin.)\n",
-      "primaryOperator": "Ensisijainen ylläpitäjä: {{value1}}",
-      "saveThisAsThePrimaryOperator": "Tallennetaanko tämä ensisijaiseksi ylläpitäjäksi? [{{answers}}]: ",
-      "senderAdded": "Lähettäjä {{id}} lisätty.",
-      "senderAddedAt": "  lisätty {{added}}",
-      "senderRemoved": "Lähettäjä {{id}} poistettu.",
-      "sendYourBotThePairingCode": "Vahvista omistajuutesi lähettämällä alla näkyvä pariliitoskoodi botillesi omalta {{telegram}}-tililtäsi {{seconds}} sekunnin kuluessa.\n",
-      "sessionCandidates_one": "Mahdolliset istunnot ({{formattedCount}}):",
-      "sessionCandidates_other": "Mahdolliset istunnot ({{formattedCount}}):",
-      "shutdownEncounteredAnError": "Sulkemisessa tapahtui virhe: {{value1}}",
-      "shuttingDownFinishingInFlightMessages": "\nSuljetaan. Viimeistellään keskeneräisiä viestejä...",
-      "startupHookFailedContinuingWithBinary": "Käynnistyskoukku epäonnistui: {{value1}}. Jatketaan ohjelman käynnistystä.",
-      "syncingTrainingDataFromIntervalsIcu": "synkronoidaan harjoitustietoja palvelusta {{platform}}…",
-      "telegram": "  {{telegram}}:     @{{value1}}",
-      "telegramModeIsRunningOpenTelegram": "{{displayName}} ({{telegram}}-tila) on käynnissä. Avaa {{telegram}} ja lähetä viesti botillesi. Pysäytä painamalla {{interruptKey}}.",
-      "telegramShutdownDrainIsUnavailable": "{{telegram}}-viestien viimeistely suljettaessa ei ole käytettävissä",
-      "text": "  {{id}}{{value1}}",
-      "unknownCommand": "Tuntematon komento: {{command}}\n",
-      "usageCommandCommandsSetupInteractiveWizard": "Käyttö: {{binaryName}} [command]\n\nKomennot:\n  {{setup}}                     Ohjattu asetustiedoston luonti\n  {{version}}                   Näytä nykyinen versio\n  {{addSender}}       Valtuuta {{telegram}}-käyttäjätunnus käyttämään bottia\n  {{removeSender}}    Peru aiemmin valtuutetun {{telegram}}-käyttäjätunnuksen oikeus\n  {{listSenders}}              Näytä sallitut lähettäjät ja tunnetut mahdolliset istunnot\n  (ei komentoa)             Käynnistä valmennusagentti ({{telegram}}- tai CLI-tila)\n\nValinnat:\n  {{help}}                    Näytä tämä ohje",
-      "usageUserid": "Käyttö: {{binaryName}} {{command}} <userId>",
-      "userId": "  Käyttäjätunnus: {{capturedId}}"
-    },
-    "update": {
-      "installing": "Asennetaan pakettia {{package}}...",
-      "managedDeployment": "Tämä asennus päivittyy konttikuvan kautta. Jos {{railway}}-kuvan automaattiset päivitykset ovat käytössä, {{railway}} ottaa uusimman {{registry}}-kuvan käyttöön määritetyn huoltoikkunan aikana. Muussa tapauksessa ota palvelu uudelleen käyttöön uusimmasta kuvasta palvelussa {{railway}}."
     }
   },
   "coach": {

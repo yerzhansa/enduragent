@@ -1,5 +1,3 @@
-import type { CoachClient } from "@enduragent/coach-client";
-import { CoachClientDisconnectedError, connectCoachClient } from "@enduragent/coach-client";
 import {
   ImportFilesRpcParamsSchema,
   PlatformAbsolutePathSchema,
@@ -8,9 +6,7 @@ import {
   type ImportFilesRpcResult,
   type LlmProvider,
 } from "@enduragent/coach-contract";
-import { validateRendererDaemonConnection } from "../daemon-connection";
 import { SUPPORTED_IMPORT_EXTENSIONS, type DesktopCredentialSlot } from "./constants";
-import { openRouterSignInBridge } from "./openrouter-sign-in";
 import type {
   ChatGptCancelLoginResult,
   ChatGptLoginProgress,

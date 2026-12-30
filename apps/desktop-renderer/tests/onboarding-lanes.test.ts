@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { OnboardingLlmConfiguration } from "../src/onboarding/bridge";
-import type { ClaudeCliState } from "../src/onboarding/constants";
 import {
   apiKeyProviders,
   errorSection,
@@ -9,14 +8,8 @@ import {
   offeredLanes,
   type SetupCommit,
   type SetupErrorSection,
-  type SetupLane,
 } from "../src/onboarding/lanes";
-import {
-  createOnboardingState,
-  withClaudeCliStatus,
-  type OnboardingErrorCode,
-  type OnboardingState,
-} from "../src/onboarding/machine";
+import type { OnboardingErrorCode } from "../src/onboarding/machine";
 
 const FULL_CONFIGURATION: OnboardingLlmConfiguration = {
   schemaVersion: 1,
@@ -50,11 +43,6 @@ const NO_CLAUDE_CLI: OnboardingLlmConfiguration = {
   ...FULL_CONFIGURATION,
   providers: FULL_CONFIGURATION.providers.filter((entry) => entry.provider !== "claude-cli"),
 };
-
-function stateWith(claudeCli: ClaudeCliState | null): OnboardingState {
-  const base = createOnboardingState();
-  return claudeCli === null ? base : withClaudeCliStatus(base, { state: claudeCli });
-}
 
 describe("setup lanes", () => {
   it("maps providers onto the four setup lanes", () => {
