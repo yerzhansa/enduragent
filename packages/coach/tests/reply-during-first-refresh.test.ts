@@ -437,9 +437,10 @@ describe(
       app.ownerAnswer.open();
       await app.swapWaits();
       let answer: unknown;
-      void app.coach.operations.configureRuntime(change).then((result) => {
+      const answered = (result: unknown): void => {
         answer = result;
-      });
+      };
+      void app.coach.operations.configureRuntime(change).then(answered, answered);
       await vi.waitFor(() =>
         expect(answer).toEqual({ schemaVersion: 3, status: "refused", reason: "busy-replying" }),
       );

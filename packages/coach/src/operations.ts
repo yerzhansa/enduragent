@@ -88,6 +88,9 @@ export interface CreateCoachOperationsInput {
   readonly intervalsVerificationPending?: () => boolean;
   readonly historyNewestDate: () => string;
   readonly calendarTimeZone: () => string;
+  readonly refuseWhileReplying?: (
+    request: ConfigureRuntimeRpcParams,
+  ) => ConfigureRuntimeRpcRefusalReason | undefined;
   readonly applyRuntimeConfig: (
     request: ConfigureRuntimeRpcParams,
     signal: AbortSignal,
@@ -317,6 +320,18 @@ export function createCoachOperations(
       callerSignal?: AbortSignal,
     ): Promise<ConfigureRuntimeRpcResult> {
       const parsedRequest = ConfigureRuntimeRpcParamsSchema.parse(request);
+      const offerIntervalsCredential = (): void => {
+        if (parsedRequest.intervals?.api_key !== undefined) {
+          offeredIntervalsCredential = parsedRequest.intervals.api_key;
+        }
+      };
+      const refused = (reason: ConfigureRuntimeRpcRefusalReason): ConfigureRuntimeRpcResult =>
+        ConfigureRuntimeRpcResultSchema.parse({ schemaVersion: 3, status: "refused", reason });
+      const refusedAtOnce = input.refuseWhileReplying?.(parsedRequest);
+      if (refusedAtOnce !== undefined) {
+        offerIntervalsCredential();
+        return Promise.resolve(refused(refusedAtOnce));
+      }
       const deadlineSignal = AbortSignal.timeout(runtimeConfigurationDeadlineMs);
       const requestSignal =
         callerSignal === undefined
@@ -336,22 +351,14 @@ export function createCoachOperations(
               ? requestSignal
               : AbortSignal.any([requestSignal, admissionSignal]);
           signal.throwIfAborted();
-          if (parsedRequest.intervals?.api_key !== undefined) {
-            offeredIntervalsCredential = parsedRequest.intervals.api_key;
-          }
+          offerIntervalsCredential();
           const refusal = await input.applyRuntimeConfig(parsedRequest, signal, offStoreLane);
           releaseWindow?.();
           if (refusal === undefined && parsedRequest.intervals?.clear_credential === true) {
             offeredIntervalsCredential = "";
           }
           signal.throwIfAborted();
-          if (refusal !== undefined) {
-            return ConfigureRuntimeRpcResultSchema.parse({
-              schemaVersion: 3,
-              status: "refused",
-              reason: refusal,
-            });
-          }
+          if (refusal !== undefined) return refused(refusal);
           return ConfigureRuntimeRpcResultSchema.parse({
             schemaVersion: 3,
             status: "applied",
