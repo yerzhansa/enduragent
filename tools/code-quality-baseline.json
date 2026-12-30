@@ -215,14 +215,11 @@
     "tools/build-running-fixture.ts": 86,
     "tools/check-contract-deps.test.ts": 1,
     "tools/check-contract-deps.ts": 7,
-    "tools/check-fixture-privacy.test.ts": 2,
-    "tools/check-fixture-privacy.ts": 33,
     "tools/check-kernel-discipline.test.ts": 1,
     "tools/check-kernel-discipline.ts": 3,
     "tools/check-metric-parity.ts": 107,
     "tools/check-registry-isolation.ts": 10,
     "tools/check-trademarks.test.ts": 9,
-    "tools/check-trademarks.ts": 30,
     "tools/compaction-gate/checks.ts": 6,
     "tools/compaction-gate/rubric.ts": 4,
     "tools/diff-pyodide-vs-cpython.ts": 3,
@@ -259,8 +256,7 @@
     "packages/core/src/reference/sync/sync-history.ts": 2,
     "packages/core/src/usage-ledger.ts": 2,
     "packages/kernel-node/src/lock/write-temp.ts": 2,
-    "packages/kernel-node/tests/lock.test.ts": 1,
-    "tools/check-fixture-privacy.ts": 1
+    "packages/kernel-node/tests/lock.test.ts": 1
   },
   "double-assertion": {
     "apps/desktop-renderer/src/daemon-connection.ts": 1,
@@ -275,7 +271,6 @@
     "packages/engine/src/agent/prompt-lineage.ts": 1,
     "packages/kernel/src/ingest/source-ledger.ts": 2,
     "packages/kernel/src/store/anchor-repository.ts": 1,
-    "tools/check-fixture-privacy.ts": 4,
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
@@ -299,7 +294,6 @@
     "packages/kernel/src/planning/request-repository.ts": 1049,
     "packages/kernel/src/reference/metrics/capability.ts": 1905,
     "tools/check-codex-schema.ts": 989,
-    "tools/check-fixture-privacy.ts": 2579,
     "tools/check-metric-parity.ts": 835,
     "tools/desktop-release-transaction.ts": 2403
   },
@@ -447,7 +441,6 @@
     "packages/sync-file-import/src/index.ts": 2,
     "packages/sync-intervals-icu/src/analytics-curves.ts": 1,
     "tools/check-contract-deps.ts": 1,
-    "tools/check-fixture-privacy.ts": 37,
     "tools/check-registry-isolation.ts": 2,
     "tools/external-oracle.ts": 3,
     "tools/fuzz-parity.ts": 11,
