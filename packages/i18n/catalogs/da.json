@@ -1486,7 +1486,8 @@
         "beforePlan": "Før træningsplanen",
         "rest": "Hviledag",
         "today": "{{day}} · I dag",
-        "weekStarts": "{{day}} · Uge {{week}}"
+        "weekStarts": "{{day}} · Uge {{week}}",
+        "notPicked": "Ingen tur valgt"
       },
       "details": {
         "aWorkout": "En træning",
@@ -2569,7 +2570,10 @@
         "titleFocus_one": "{{weeks}} uge med {{focus}}",
         "titleFocus_other": "{{weeks}} uger med {{focus}}",
         "totals_one": "{{workouts}} træning, {{hours}} t i alt.",
-        "totals_other": "{{workouts}} træninger, {{hours}} t i alt."
+        "totals_other": "{{workouts}} træninger, {{hours}} t i alt.",
+        "titleBase_one": "{{weeks}} uges basisplan",
+        "titleBase_other": "{{weeks}} ugers basisplan",
+        "baseNote": "Denne basisplan slutter {{end}}; først senere, {{date}}, kommer {{name}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} uge",
@@ -2664,7 +2668,9 @@
         "summaryLabel": "Kladde til træningsplan, opdateret",
         "title": "Noget, træningsplanen skal tage hensyn til?",
         "updated_one": "Opdateret efter {{limits}} grænse",
-        "updated_other": "Opdateret efter {{limits}} grænser"
+        "updated_other": "Opdateret efter {{limits}} grænser",
+        "addFirst": "Tilføj grænser",
+        "needsWorkingAi": "Din træner skal bruge en AI, der virker, for at læse disse grænser."
       },
       "newPlan": "Ny træningsplan",
       "noWorkouts": "Ingen træninger denne uge.",
@@ -2775,7 +2781,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} ved {{target}}",
         "steady": "{{duration}} ved {{target}}"
-      }
+      },
+      "pickDaily": "Du vælger dine ture dag for dag i Chat.",
+      "untilApprove": "Intet sendes til intervals.icu, før du godkender."
     },
     "planReference": {
       "active": "Aktiv",

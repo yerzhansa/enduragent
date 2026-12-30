@@ -7,6 +7,7 @@ import {
   openChip,
   pickFocus,
   skipLimits,
+  stepCard,
   type FlowScenario,
 } from "../helpers/plan-creation-flow.js";
 import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
@@ -85,6 +86,60 @@ test.describe("Plan creation's Draft as it renders", () => {
       await scenario.finish();
     }
   });
+
+  for (const race of [
+    { name: "Valley Gran Fondo", date: "1998-08-02", weeksAway: 30 },
+    { name: "Valley Gran Fondo", date: "1998-03-15", weeksAway: 10 },
+  ]) {
+    const title =
+      race.weeksAway > 24
+        ? "a race 30 weeks away shows a base Plan and its end date, not '12 weeks to' the race"
+        : "a race 10 weeks away still counts the weeks to the race";
+    test(title, async ({ playwright }, testInfo) => {
+      test.setTimeout(120_000);
+      const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
+        await estimatedFtp(backend);
+        backend.setSyncedEventCandidate({
+          id: 41,
+          name: race.name,
+          start_date_local: `${race.date}T08:00:00`,
+          category: "RACE_A",
+        });
+      });
+      try {
+        const { page } = scenario;
+        await startCreationFromCalendar(page);
+        await scenario.backend.seedUsualWeekHistory();
+        await stepCard(page, "goal")
+          .getByRole("radiogroup", { name: "Races" })
+          .getByRole("radio", { name: /Valley Gran Fondo/u })
+          .click();
+        await acceptHistoryWeek(page);
+        const summary = page.getByRole("article", { name: "Draft Plan, updated" });
+        await expect(summary).toBeVisible();
+        const preview = await summary.innerText();
+        await skipLimits(page);
+        const heading = draftCard(page).getByRole("heading", { level: 3 });
+        const note = "This base Plan ends Sun 29 Mar; Valley Gran Fondo comes later, on Sun 2 Aug.";
+        if (race.weeksAway > 24) {
+          await expect(heading, "12 weeks do not reach a race 30 weeks away").not.toHaveText(
+            /weeks to Valley Gran Fondo/u,
+          );
+          expect(preview).not.toContain("weeks to Valley Gran Fondo");
+          await expect(heading).toHaveText("12-week base Plan");
+          await expect(draftCard(page)).toContainText(note);
+          expect(preview).toContain("12-week base Plan");
+          expect(preview).toContain(note);
+        } else {
+          await expect(heading).toHaveText("10 weeks to Valley Gran Fondo");
+          expect(preview).toContain("10 weeks to Valley Gran Fondo");
+          await expect(draftCard(page)).not.toContainText("base Plan");
+        }
+      } finally {
+        await scenario.finish();
+      }
+    });
+  }
 
   test("moves workouts, dates and watts with each chip edit", async ({ playwright }, testInfo) => {
     test.setTimeout(150_000);

@@ -1450,7 +1450,8 @@
         "beforePlan": "계획 시작 전",
         "rest": "휴식일",
         "today": "{{day}} · 오늘",
-        "weekStarts": "{{day}} · {{week}}주차"
+        "weekStarts": "{{day}} · {{week}}주차",
+        "notPicked": "선택한 라이딩 없음"
       },
       "details": {
         "aWorkout": "워크아웃",
@@ -2501,7 +2502,9 @@
         "titleEvent_other": "{{name}}까지 {{weeks}}주",
         "titleFitness_other": "{{weeks}}주 · {{name}}",
         "titleFocus_other": "{{weeks}}주 {{focus}} 계획",
-        "totals_other": "워크아웃 {{workouts}}개, 총 {{hours}}시간입니다."
+        "totals_other": "워크아웃 {{workouts}}개, 총 {{hours}}시간입니다.",
+        "titleBase_other": "{{weeks}}주 베이스 계획",
+        "baseNote": "이 베이스 계획은 {{end}}에 끝나며, {{name}} 날짜는 그 이후인 {{date}}입니다."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}}주",
@@ -2589,7 +2592,9 @@
         "skip": "건너뛰기",
         "summaryLabel": "계획 초안, 업데이트됨",
         "title": "계획에 반영할 일정이나 제한이 있나요?",
-        "updated_other": "제한 {{limits}}개를 반영해 업데이트됨"
+        "updated_other": "제한 {{limits}}개를 반영해 업데이트됨",
+        "addFirst": "제한 추가",
+        "needsWorkingAi": "코치가 이 제한을 읽으려면 작동하는 AI가 필요합니다."
       },
       "newPlan": "새 계획",
       "noWorkouts": "이번 주에는 워크아웃이 없습니다.",
@@ -2695,7 +2700,9 @@
       "workout": {
         "repeat": "{{target}}로 {{times}} × {{duration}}",
         "steady": "{{target}}로 {{duration}}"
-      }
+      },
+      "pickDaily": "라이딩은 채팅에서 하루씩 직접 고릅니다.",
+      "untilApprove": "승인하기 전에는 intervals.icu로 아무것도 전송되지 않습니다."
     },
     "planReference": {
       "active": "활성",
