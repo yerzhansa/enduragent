@@ -2,7 +2,9 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
+import { updateClickAction } from "../../update/controller";
 import { recordRestartPress } from "../../update/restart-press";
+import { sidebarUpdateCopy } from "../../update/update-copy";
 
 interface UpdateAvailableButtonProps {
   readonly locked: boolean;
@@ -12,45 +14,44 @@ export function UpdateAvailableButton({ locked }: UpdateAvailableButtonProps): R
   const { say } = usePhrasebook();
   const update = useEnduragentStore((state) => state.settings.update);
   const updatePort = useEnduragentStore((state) => state.settingsPorts?.update ?? null);
-  const visible = update.state.status === "downloaded" || update.state.status === "installing";
-  const restarting = update.pendingAction === "restarting" || update.state.status === "installing";
-  const version = visible ? update.state.version : null;
-  const spoken =
-    version === null
-      ? ""
-      : restarting
-        ? say("sidebar.update.restartingVersion", { version })
-        : say("sidebar.update.installVersion", { version });
+  const { status } = update.state;
+  const restarting =
+    update.pendingAction === "restarting" || status === "asking-restart" || status === "installing";
+  const copy = sidebarUpdateCopy(update, restarting, say);
+  const downloads = copy?.button === "download";
+  const off =
+    locked ||
+    update.pendingAction !== "none" ||
+    updatePort === null ||
+    updateClickAction(update.state) === null;
 
   return (
     <>
-      {visible ? (
+      {copy === null ? null : (
         <Button
-          data-usage="sidebar.update.restart"
+          data-usage={downloads ? "sidebar.update.download" : "sidebar.update.restart"}
           type="button"
           variant="outline"
           size="default"
           className="update-button h-auto min-h-ctl w-full justify-center bg-surface py-1 font-medium text-balance whitespace-normal text-ink hover:bg-surface-2"
-          aria-label={spoken}
-          aria-busy={restarting ? "true" : undefined}
-          disabled={locked || restarting || update.pendingAction !== "none" || updatePort === null}
+          aria-label={copy.label}
+          aria-busy={restarting && !downloads ? "true" : undefined}
+          disabled={off}
           onClick={() => {
             recordRestartPress(update.state, "sidebar");
             updatePort?.activate();
           }}
         >
-          {restarting
-            ? say("sidebar.update.restarting")
-            : say("settings.application.restartAction")}
+          {copy.text}
         </Button>
-      ) : null}
+      )}
       <span
         className="update-announcement sr-only"
         role="status"
         aria-live="polite"
         aria-atomic="true"
       >
-        {spoken}
+        {copy?.announcement ?? ""}
       </span>
     </>
   );

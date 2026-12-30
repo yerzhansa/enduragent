@@ -8,19 +8,44 @@ export interface DesktopUpdateDownloadProgress {
 export type DesktopUpdateState =
   | { readonly status: "disabled" | "store-managed" | "idle" | "checking" | "current" }
   | {
-      readonly status: "downloading";
-      readonly version: string;
-      readonly progress?: DesktopUpdateDownloadProgress;
+      readonly status: "available";
+      readonly version?: string;
+      readonly notice?: "not-started" | "download-failed" | "not-installed";
     }
-  | { readonly status: "preparing" | "downloaded" | "installing"; readonly version: string }
+  | {
+      readonly status: "asking-store" | "asking-permission" | "asking-restart";
+      readonly version?: string;
+    }
+  | {
+      readonly status: "downloading";
+      readonly version?: string;
+      readonly progress?: DesktopUpdateDownloadProgress;
+      readonly afterClick?: true;
+    }
+  | { readonly status: "preparing"; readonly version: string }
+  | {
+      readonly status: "downloaded";
+      readonly version?: string;
+      readonly notice?: "not-started" | "not-installed";
+    }
+  | { readonly status: "installing"; readonly version: string }
+  | {
+      readonly status: "installing";
+      readonly version?: string;
+      readonly installCall: "silent" | "window";
+    }
   | { readonly status: "restart-required"; readonly stage: "check" | "download" }
-  | { readonly status: "failed"; readonly stage: "check" | "download" };
+  | { readonly status: "failed"; readonly stage: "check" | "download" | "install" };
 
-export type DesktopUpdatePendingAction = "none" | "hydrating" | "checking" | "restarting";
+type DesktopUpdateAction = "check" | "download" | "restart";
+type DesktopUpdateRequest = "checking" | "requesting-download" | "restarting";
+
+export type DesktopUpdatePendingAction = "none" | "hydrating" | DesktopUpdateRequest;
 
 export interface DesktopUpdateBridge {
   getUpdateState(): Promise<DesktopUpdateState>;
   checkForUpdates(): Promise<DesktopUpdateState>;
+  downloadUpdate?(): Promise<DesktopUpdateState>;
   restartToUpdate(): Promise<DesktopUpdateState>;
   onUpdateState(listener: (state: DesktopUpdateState) => void): () => void;
 }
@@ -38,27 +63,49 @@ type RendererUpdatePhase =
   | { readonly kind: "hydrating"; readonly state: DesktopUpdateState }
   | { readonly kind: "ready"; readonly state: DesktopUpdateState }
   | {
-      readonly kind: "checking";
-      readonly state: DesktopUpdateState;
-      readonly requestId: number;
-    }
-  | {
-      readonly kind: "restarting";
+      readonly kind: DesktopUpdateRequest;
       readonly state: DesktopUpdateState;
       readonly requestId: number;
     }
   | { readonly kind: "disposed" };
 
-function canActivateState(state: DesktopUpdateState): boolean {
-  return (
-    state.status !== "disabled" &&
-    state.status !== "store-managed" &&
-    state.status !== "checking" &&
-    state.status !== "downloading" &&
-    state.status !== "preparing" &&
-    state.status !== "installing" &&
-    state.status !== "restart-required"
-  );
+const CLICK_ACTIONS: Readonly<Record<DesktopUpdateState["status"], DesktopUpdateAction | null>> = {
+  disabled: null,
+  "store-managed": null,
+  idle: "check",
+  checking: null,
+  current: "check",
+  available: "download",
+  "asking-store": null,
+  "asking-permission": null,
+  downloading: null,
+  preparing: null,
+  downloaded: "restart",
+  "asking-restart": null,
+  installing: null,
+  "restart-required": null,
+  failed: "check",
+};
+
+export function updateClickAction(state: DesktopUpdateState): DesktopUpdateAction | null {
+  return CLICK_ACTIONS[state.status] ?? null;
+}
+
+function requestFor(
+  action: DesktopUpdateAction,
+  bridge: DesktopUpdateBridge,
+): {
+  readonly kind: DesktopUpdateRequest;
+  readonly send: (() => Promise<DesktopUpdateState>) | undefined;
+} {
+  switch (action) {
+    case "check":
+      return { kind: "checking", send: bridge.checkForUpdates };
+    case "download":
+      return { kind: "requesting-download", send: bridge.downloadUpdate };
+    case "restart":
+      return { kind: "restarting", send: bridge.restartToUpdate };
+  }
 }
 
 export function createDesktopUpdateController(input: {
@@ -94,25 +141,20 @@ export function createDesktopUpdateController(input: {
   const unsubscribe = input.bridge.onUpdateState(applyPushedState);
 
   const activate = (): void => {
-    if (phase.kind !== "ready" || !canActivateState(phase.state)) return;
-    const restarting = phase.state.status === "downloaded";
-    const action = restarting ? input.bridge.restartToUpdate : input.bridge.checkForUpdates;
+    if (phase.kind !== "ready") return;
+    const action = updateClickAction(phase.state);
+    if (action === null) return;
+    const { kind, send } = requestFor(action, input.bridge);
+    if (send === undefined) return;
     const before = revision;
     const requestId = ++nextRequestId;
-    phase = restarting
-      ? { kind: "restarting", state: phase.state, requestId }
-      : { kind: "checking", state: phase.state, requestId };
+    phase = { kind, state: phase.state, requestId };
     renderCurrent();
     void Promise.resolve()
-      .then(() => action.call(input.bridge))
+      .then(() => send.call(input.bridge))
       .then(
         (next) => {
-          if (
-            (phase.kind !== "checking" && phase.kind !== "restarting") ||
-            phase.requestId !== requestId
-          ) {
-            return;
-          }
+          if (!("requestId" in phase) || phase.requestId !== requestId) return;
           if (revision === before) {
             revision += 1;
             phase = { kind: "ready", state: next };
@@ -122,12 +164,7 @@ export function createDesktopUpdateController(input: {
           renderCurrent();
         },
         () => {
-          if (
-            (phase.kind !== "checking" && phase.kind !== "restarting") ||
-            phase.requestId !== requestId
-          ) {
-            return;
-          }
+          if (!("requestId" in phase) || phase.requestId !== requestId) return;
           if (
             phase.kind === "checking" &&
             (revision === before ||

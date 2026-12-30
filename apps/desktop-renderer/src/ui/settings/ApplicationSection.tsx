@@ -1,133 +1,13 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import type { Phrasebook } from "@enduragent/i18n/messages";
 import type { ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { APP_VERSION } from "../../app-version";
-import type { DesktopUpdateState } from "../../update/controller";
+import { updateClickAction } from "../../update/controller";
 import { recordRestartPress } from "../../update/restart-press";
-import {
-  formatUpdateDownloadAnnouncement,
-  formatUpdateDownloadDetail,
-} from "../../update/progress-format";
+import { settingsUpdateCopy, settingsUpdateState } from "../../update/update-copy";
 import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
 import { settingsStyles as styles } from "./styles";
-
-type UpdateProgressBar =
-  | { readonly kind: "indeterminate" }
-  | { readonly kind: "determinate"; readonly percent: number };
-
-interface UpdateCopy {
-  readonly action: string | null;
-  readonly label: string;
-  readonly detail: string;
-  readonly announcement: string;
-  readonly numericDetail?: boolean;
-  readonly progressBar?: UpdateProgressBar;
-}
-
-function updateCopy(
-  state: DesktopUpdateState,
-  phrasebook: Pick<Phrasebook, "say" | "format">,
-): UpdateCopy {
-  const { say } = phrasebook;
-  switch (state.status) {
-    case "disabled": {
-      const text = say("settings.application.unavailable");
-      return { action: text, label: text, detail: text, announcement: text };
-    }
-    case "store-managed": {
-      const text = say("settings.application.storeManaged", { product: "Enduragent" });
-      return { action: null, label: text, detail: text, announcement: text };
-    }
-    case "current": {
-      const action = say("settings.application.check");
-      const detail = say("settings.application.current", { product: "Enduragent" });
-      return { action, label: action, detail, announcement: detail };
-    }
-    case "checking": {
-      const detail = say("settings.application.checking");
-      return {
-        action: say("settings.application.checkingAction"),
-        label: detail,
-        detail,
-        announcement: detail,
-      };
-    }
-    case "downloading": {
-      const label = say("settings.application.downloading", { version: state.version });
-      if (state.progress === undefined) {
-        return {
-          action: say("settings.application.downloadingAction"),
-          label,
-          detail: label,
-          announcement: label,
-          progressBar: { kind: "indeterminate" },
-        };
-      }
-      return {
-        action: say("settings.application.downloadingAction"),
-        label,
-        detail: formatUpdateDownloadDetail(state.version, state.progress, phrasebook),
-        announcement: formatUpdateDownloadAnnouncement(state.version, state.progress, phrasebook),
-        numericDetail: true,
-        progressBar: { kind: "determinate", percent: state.progress.percent },
-      };
-    }
-    case "preparing": {
-      const detail = say("settings.application.preparing", { version: state.version });
-      return {
-        action: say("settings.application.preparingAction"),
-        label: detail,
-        detail,
-        announcement: detail,
-        progressBar: { kind: "indeterminate" },
-      };
-    }
-    case "downloaded": {
-      const detail = say("settings.application.restart", { version: state.version });
-      return {
-        action: say("settings.application.restartAction"),
-        label: detail,
-        detail,
-        announcement: detail,
-      };
-    }
-    case "installing": {
-      const detail = say("settings.application.restarting", { version: state.version });
-      return {
-        action: say("settings.application.restartingAction"),
-        label: detail,
-        detail,
-        announcement: detail,
-      };
-    }
-    case "failed": {
-      const action = say("settings.application.retry");
-      const detail =
-        state.stage === "download"
-          ? say("settings.application.downloadFailed")
-          : say("settings.application.checkFailed");
-      return { action, label: action, detail, announcement: detail };
-    }
-    case "restart-required": {
-      const detail =
-        state.stage === "download"
-          ? say("settings.application.downloadTimedOut", { product: "Enduragent" })
-          : say("settings.application.startFailed", { product: "Enduragent" });
-      return {
-        action: null,
-        label: say("settings.application.restartRequired", { product: "Enduragent" }),
-        detail,
-        announcement: detail,
-      };
-    }
-    default: {
-      const text = say("settings.application.check");
-      return { action: text, label: text, detail: text, announcement: text };
-    }
-  }
-}
 
 export function ApplicationSection(): ReactElement {
   const phrasebook = usePhrasebook();
@@ -135,13 +15,9 @@ export function ApplicationSection(): ReactElement {
   const update = useEnduragentStore((store) => store.settings.update);
   const mutating = useEnduragentStore((store) => settingsMutationActive(store.settings));
   const ports = useEnduragentStore((store) => store.settingsPorts);
-  const copy = updateCopy(update.state, phrasebook);
+  const copy = settingsUpdateCopy(settingsUpdateState(update), phrasebook);
   const updateBusy =
-    mutating ||
-    update.pendingAction !== "none" ||
-    ["disabled", "checking", "downloading", "preparing", "installing"].includes(
-      update.state.status,
-    );
+    mutating || update.pendingAction !== "none" || updateClickAction(update.state) === null;
   const rowContent = (
     <>
       <div className={styles.label}>

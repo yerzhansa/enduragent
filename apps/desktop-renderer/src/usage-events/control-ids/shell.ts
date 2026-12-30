@@ -21,6 +21,7 @@ export const SHELL_CONTROL_IDS = [
   "sidebar.sync.sign-in",
   "sidebar.sync.start",
   "sidebar.sync.strava-help",
+  "sidebar.update.download",
   "sidebar.update.restart",
   "sidebar.view.open",
 ] as const;

@@ -80,6 +80,7 @@ interface EnduragentAuth {
   onDroppedImportFiles(listener: (paths: readonly string[]) => void): () => void;
   getUpdateState(): Promise<DesktopUpdateState>;
   checkForUpdates(): Promise<DesktopUpdateState>;
+  downloadUpdate(): Promise<DesktopUpdateState>;
   restartToUpdate(): Promise<DesktopUpdateState>;
   readStartAtLogin(): Promise<import("./calendar/settings-controller").StartAtLoginReply>;
   setStartAtLogin(
@@ -153,26 +154,7 @@ type DesktopTrainingExportResult =
   | { readonly status: "saved"; readonly byteLength: number }
   | { readonly status: "refused"; readonly reason: DesktopTrainingExportRefusalReason };
 
-interface DesktopUpdateDownloadProgress {
-  readonly percent: number;
-  readonly transferredBytes: number;
-  readonly totalBytes: number;
-  readonly bytesPerSecond: number;
-}
-
-type DesktopUpdateState =
-  | { readonly status: "disabled" | "store-managed" | "idle" | "checking" | "current" }
-  | {
-      readonly status: "downloading";
-      readonly version: string;
-      readonly progress?: DesktopUpdateDownloadProgress;
-    }
-  | {
-      readonly status: "preparing" | "downloaded" | "installing";
-      readonly version: string;
-    }
-  | { readonly status: "restart-required"; readonly stage: "check" | "download" }
-  | { readonly status: "failed"; readonly stage: "check" | "download" };
+type DesktopUpdateState = import("./update/controller").DesktopUpdateState;
 
 type DesktopCredentialSlot =
   | "anthropic"
