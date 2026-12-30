@@ -126,6 +126,7 @@ export interface MemoryStorePort {
     provenance: SourceProvenance;
   };
   runWithWriteProvenance?<T>(provenance: SourceProvenance, fn: () => T): T;
+  resolvedWriteProvenance?(): SourceProvenance;
 }
 
 export interface MemorySnapshot {

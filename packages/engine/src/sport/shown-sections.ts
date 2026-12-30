@@ -3,7 +3,9 @@ import type { MemoryStorePort } from "../host-ports.js";
 
 export type MemoryToolName = "memory_read" | "memory_write";
 
-export type ToolCall = Partial<ToolExecutionOptions>;
+export type ToolCall = Partial<ToolExecutionOptions> & {
+  readonly answerFits?: (answer: unknown) => boolean;
+};
 
 interface ShownText {
   readonly body: string;
@@ -145,6 +147,22 @@ export function keepsEveryLine(stored: string, shown: string, content: string): 
     );
     next = found + 1;
     return found >= 0;
+  });
+}
+
+export function linesNotStoredYet(
+  memory: MemoryStorePort,
+  section: string,
+  content: string,
+): string[] {
+  const stored = storedLines(memory, section).map(({ text, shownText }) =>
+    [text, shownText].map(wordsOfLine),
+  );
+  return factLinesOf(content).filter((line) => {
+    const words = wordsOfLine(line);
+    const at = stored.findIndex((forms) => forms.includes(words));
+    if (at >= 0) stored.splice(at, 1);
+    return at < 0;
   });
 }
 

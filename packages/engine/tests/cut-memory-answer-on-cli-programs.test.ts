@@ -147,6 +147,28 @@ describe("a memory answer that is too long for the program", () => {
       );
     });
 
+    it("keeps the Garmin source of the section", async () => {
+      const garmin = { garmin: true, nonGarmin: false, unknown: false };
+      memory.writeSection(HISTORY, lines.join("\n"), "flush", garmin);
+
+      await reply({ saves: [BACK_IS_NEW] }, program);
+
+      expect(linesStoredIn(memory, HISTORY)).toContain(BACK);
+      expect(memory.provenanceForSection(HISTORY)).toMatchObject({ garmin: true });
+    });
+
+    it("does not say that it saved a line that is stored already", async () => {
+      const known = { section: HISTORY, fact: BACK, dropsWhatItSaw: true };
+
+      const answers = await reply({ saves: [known, known], messages: 2 }, program);
+
+      expect(answers).toEqual([
+        expect.stringContaining('"saved":true'),
+        expect.stringContaining('"saved":false'),
+      ]);
+      expect(linesStoredIn(memory, HISTORY).filter((line) => line === BACK)).toHaveLength(1);
+    });
+
     it("stores each line once", async () => {
       await reply({ firstMessages: [[read]], saves: [BACK_IS_NEW] }, program);
 

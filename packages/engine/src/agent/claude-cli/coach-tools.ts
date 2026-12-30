@@ -10,7 +10,7 @@ import type {
 import type { ModelMessage, ToolSet } from "ai";
 import { z } from "zod";
 
-import { ToolCallLog } from "../tool-call-log.js";
+import { CLAUDE_CLI_ROUTE, ToolCallLog } from "../tool-call-log.js";
 import { markTurnToolFailure } from "../turn-context.js";
 
 export const CLAUDE_CLI_MCP_SERVER_NAME = "coach";
@@ -63,7 +63,7 @@ function textResult(text: string, isError?: boolean): CoachToolResult {
 export function buildCoachToolDefinitions(
   tools: ToolSet,
   ctx: CoachToolContext,
-  log = new ToolCallLog("claude-cli", ctx.messages),
+  log = new ToolCallLog(CLAUDE_CLI_ROUTE, ctx.messages),
 ): CoachToolDefinition[] {
   return Object.entries(tools).map(([name, tool]) => ({
     name,
@@ -88,8 +88,7 @@ export function buildCoachToolDefinitions(
       }
       try {
         const result = await tool.execute(validation.value, {
-          toolCallId,
-          messages: log.seenByModel(),
+          ...log.callOptions(toolCallId),
           abortSignal: ctx.signal,
           experimental_context: ctx.context,
         });
@@ -117,7 +116,7 @@ function hookThatNotes(note: () => void): HookCallbackMatcher[] {
 }
 
 export function buildCoachToolSurface(tools: ToolSet, ctx: CoachToolContext): CoachToolSurface {
-  const log = new ToolCallLog("claude-cli", ctx.messages);
+  const log = new ToolCallLog(CLAUDE_CLI_ROUTE, ctx.messages);
   const definitions = buildCoachToolDefinitions(tools, ctx, log);
   const server = createSdkMcpServer({
     name: CLAUDE_CLI_MCP_SERVER_NAME,
