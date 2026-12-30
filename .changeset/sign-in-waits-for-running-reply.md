@@ -2,7 +2,8 @@
 "@enduragent/desktop": patch
 ---
 
-Refuse every change of the intervals.icu connection at once with `busy-replying` while a reply runs, and send the saved sign-in again every 5 seconds until the reply has ended, for 10 minutes at most. Do the same after a restart of the coach process. Show the sign-in as "Completing sign-in…" while it waits, and read its state again when the wait ends.
+Refuse every change of the intervals.icu connection at once with `busy-replying` while a reply runs, and send the saved sign-in again every 5 seconds until the reply has ended, for 10 minutes at most. Do the same after a restart of the coach process. Show the sign-in as "Completing sign-in…" while it waits, and read its state again when the wait ends. Sync once from the window when a new sign-in replaced a refused one and the last sync had failed.
 
 User-facing: An Intervals.icu sign-in made while the coach is replying now connects by itself when the reply ends.
 User-facing: Settings no longer says that an Intervals.icu sign-in failed while the app still works on it, or after it has connected.
+User-facing: The sidebar no longer stays at "Sync needs attention" after a new Intervals.icu sign-in replaces one that stopped working.

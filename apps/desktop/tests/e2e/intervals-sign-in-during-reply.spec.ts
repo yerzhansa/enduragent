@@ -17,6 +17,7 @@ const REPLY_RUNS_ON_MS = 38_000;
 const CONNECTS_AFTER_REPLY_MS = 20_000;
 const DISCONNECTS_WITHIN_MS = 2_000;
 const WOULD_BE_SENT_AGAIN_MS = 15_000;
+const QUITS_WITHIN_MS = 10_000;
 const STEP_REST_MS = process.env.ENDURAGENT_E2E_VIDEO === "1" ? 2_500 : 0;
 const WAITS_FOR_THE_REPLY = "Completing sign-in…";
 const FAILURE_TEXTS = [
@@ -244,4 +245,20 @@ test("Disconnect while the sign-in waits for the first reply removes it for good
   expect(intervals.newSignInUses, "the removed sign-in is not used again").toBe(
     usesBeforeDisconnect,
   );
+});
+
+test("Quit ends the app while the sign-in waits for a reply that still runs", async ({ app }) => {
+  test.setTimeout(180_000);
+  await startLongReply(app.page);
+  await signIn(app.page);
+  await expect(trainingRow(app.page)).toContainText(WAITS_FOR_THE_REPLY, { timeout: 30_000 });
+  await app.page.waitForTimeout(8_000);
+  const running = app.application.process();
+  await app.application.evaluate(({ app: desktop }) => desktop.quit());
+  await expect
+    .poll(() => running.exitCode, {
+      message: "Quit waits for neither the reply nor the sign-in",
+      timeout: QUITS_WITHIN_MS,
+    })
+    .toBe(0);
 });
