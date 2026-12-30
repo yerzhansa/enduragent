@@ -141,6 +141,7 @@ export function createStoreUpdates(input: {
   const outcomeOf =
     (kind: "download" | "install", how: StoreCallStyle) =>
     (answer: WindowsStoreAnswer<WindowsStoreUpdateOutcome>): StoreOutcome => {
+      if (how === "window" && answer.status === "canceled") return "declined";
       if (answer.status !== "completed") return "failed";
       const { overallState, packages } = answer.value;
       const states = packages.map((entry) => entry.state).join(",");

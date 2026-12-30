@@ -244,20 +244,38 @@ describe("the end of a Store download or install", () => {
     },
   );
 
-  it("Canceled is a no only after a Windows window", async () => {
+  it.each([
+    ["the state Canceled", ended("canceled", "canceled")],
+    ["the state Canceled without packages", ended("canceled")],
+    ["a call that Windows ends as canceled", { type: "canceled" }],
+  ])("%s is a no only after a Windows window", async (_name, event) => {
     for (const [how, expected] of [
       ["window", "declined"],
       ["silent", "failed"],
     ] as const) {
       const download = setup();
       const downloading = download.store.download(update, how, vi.fn());
-      download.emit(ended("canceled", "canceled"));
+      download.emit(event);
       await expect(downloading.answer).resolves.toBe(expected);
 
       const install = setup();
       const installing = install.store.install(update, how);
-      install.emit(ended("canceled"));
+      install.emit(event);
       await expect(installing.answer).resolves.toBe(expected);
+    }
+  });
+
+  it("a window call that the app canceled is no no when Windows ends it as canceled", async () => {
+    for (const kind of ["download", "install"] as const) {
+      const { store, native, emit } = setup();
+      const call =
+        kind === "download"
+          ? store.download(update, "window", vi.fn())
+          : store.install(update, "window");
+      call.giveUp("cancel");
+      expect(native.cancel).toHaveBeenCalledOnce();
+      emit({ type: "canceled" });
+      expect(await stillOpen(call.answer)).toBe(true);
     }
   });
 });
