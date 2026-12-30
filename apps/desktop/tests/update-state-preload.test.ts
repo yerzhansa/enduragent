@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { DesktopUpdateState as WindowUpdateState } from "../../desktop-renderer/src/update/controller.js";
 import { copyDesktopUpdateState } from "../src/main/update-state-machine.js";
 import type { DesktopUpdateState } from "../src/main/update-state-machine.js";
-import { parseUpdateState } from "../src/preload/update-state.js";
+import { parseUpdateState, type PreloadUpdateState } from "../src/preload/update-state.js";
 
 const PROGRESS = { percent: 40, transferredBytes: 40, totalBytes: 100, bytesPerSecond: 7 };
 const VERSION = { version: "0.19.0" };
@@ -52,6 +53,10 @@ describe("an update state in the preload", () => {
     const read = parseUpdateState(message);
     message.progress.percent = 99;
     expect(read).toStrictEqual({ status: "downloading", progress: PROGRESS });
+  });
+
+  it("is a state that the window knows", () => {
+    expectTypeOf<PreloadUpdateState>().toExtend<WindowUpdateState>();
   });
 });
 
