@@ -24,8 +24,17 @@ export interface StubToolCall {
   readonly arguments: unknown;
 }
 
+export type StubEnding =
+  | "closed-without-a-reason"
+  | "connection-dropped"
+  | "reply-limit"
+  | "end-mark-without-a-reason";
+
 export type StubReply =
   | string
+  | { readonly text: string; readonly ending: StubEnding }
+  | { readonly status: number; readonly message: string }
+  | { readonly errorPage: string }
   | { readonly toolCalls: readonly StubToolCall[]; readonly after?: Promise<void> }
   | {
       readonly stallAfter: string;
@@ -80,11 +89,30 @@ export class StubModelProvider {
             choices: [{ index: 0, delta, finish_reason: finishReason }],
             ...(usage === undefined ? {} : { usage }),
           })}\n\n`;
+        const answer = reply(body);
+        if (typeof answer !== "string" && "status" in answer) {
+          response.writeHead(answer.status, { "content-type": "application/json" });
+          response.end(JSON.stringify({ error: { message: answer.message } }));
+          return;
+        }
+        if (typeof answer !== "string" && "errorPage" in answer) {
+          response.writeHead(200, { "content-type": "text/html" }).end(answer.errorPage);
+          return;
+        }
         response.writeHead(200, {
           "content-type": "text/event-stream",
           "cache-control": "no-cache",
         });
-        const answer = reply(body);
+        if (typeof answer !== "string" && "ending" in answer) {
+          response.write(chunk({ role: "assistant", content: answer.text }, null), () => {
+            if (answer.ending === "connection-dropped") setTimeout(() => response.destroy(), 100);
+          });
+          if (answer.ending === "reply-limit") response.write(chunk({}, "length"));
+          if (answer.ending === "end-mark-without-a-reason" || answer.ending === "reply-limit")
+            response.end("data: [DONE]\n\n");
+          if (answer.ending === "closed-without-a-reason") response.end();
+          return;
+        }
         if (typeof answer !== "string" && "toolCalls" in answer) {
           const tool_calls = answer.toolCalls.map((call, index) => ({
             index,
