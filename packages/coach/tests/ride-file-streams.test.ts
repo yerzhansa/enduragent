@@ -15,6 +15,7 @@ import { normalizeStreamLanding } from "@enduragent/sync-intervals-icu";
 import { MAX_JSON_BYTES } from "@enduragent/sync-intervals-icu";
 import { createIcuRideFilePort } from "../src/ride-file-icu.js";
 import { rideFileStreams } from "../src/ride-file-streams.js";
+import { seedIntervalsActivity } from "./helpers/intervals-activity-record.js";
 
 const RIDE = "c".repeat(64);
 const PROVIDER_ID = "i199803";
@@ -33,6 +34,12 @@ async function harness(answer: () => Response) {
   await mkdir(archiveRoot, { mode: 0o700 });
   const store = openSqliteStorage(":memory:");
   await runMigrations(store, MIGRATIONS);
+  await seedIntervalsActivity(store, {
+    sessionKey: RIDE,
+    externalId: PROVIDER_ID,
+    startS: START_S,
+    activity: {},
+  });
   onTestFinished(async () => {
     await store.close();
     await rm(root, { recursive: true, force: true });

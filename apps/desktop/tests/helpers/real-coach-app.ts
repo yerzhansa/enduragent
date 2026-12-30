@@ -37,7 +37,7 @@ export class StubModelProvider {
   readonly requests: ModelRequest[] = [];
   private readonly server: Server;
 
-  constructor(reply: (body: string) => StubReply) {
+  constructor(reply: (body: string) => StubReply, completion: () => string = () => "null") {
     this.server = createServer((request, response) => {
       let body = "";
       request.setEncoding("utf8");
@@ -62,7 +62,7 @@ export class StubModelProvider {
               choices: [
                 {
                   index: 0,
-                  message: { role: "assistant", content: "null" },
+                  message: { role: "assistant", content: completion() },
                   finish_reason: "stop",
                 },
               ],
@@ -189,6 +189,7 @@ export interface RealCoachApp {
 export interface RealCoachAppOptions {
   readonly timezone: string;
   readonly reply: (body: string) => StubReply;
+  readonly completion?: () => string;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
   readonly launch?: () => {
     readonly environment: Record<string, string>;
@@ -214,7 +215,7 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       const userData = join(scratch, "u");
       await mkdir(join(athleteHome, "config"), { recursive: true, mode: 0o700 });
       await mkdir(userData, { recursive: true, mode: 0o700 });
-      const provider = new StubModelProvider(options.reply);
+      const provider = new StubModelProvider(options.reply, options.completion);
       const providerUrl = await provider.start();
       await writeFile(
         join(athleteHome, "config", "config.yaml"),
