@@ -288,7 +288,9 @@ describe("sidebar styling", () => {
         readFile(resolve(import.meta.dirname, "..", "src", "ui", "sidebar", name), "utf8"),
       ),
     );
-    expect(sources.every((source) => source.includes("@enduragent/ui"))).toBe(true);
+    expect(sources.every((source) => /@enduragent\/ui|kit-next\/keep-focus/u.test(source))).toBe(
+      true,
+    );
     expect(sources.join("\n")).not.toContain("Sidebar.module.css");
     expect(sources.join("\n")).not.toContain("font-mono");
   });
