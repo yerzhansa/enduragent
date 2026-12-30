@@ -10,6 +10,9 @@ const ALREADY_SAVED = {
     "An earlier try of this reply already saved this note, so nothing was written now. Do not save it again.",
 } as const;
 
+const RULE_FOR_SAVED_NOTES =
+  "Do not save these daily notes or events again, also not in other words. Save every other fact as usual. A fact that is here only as a daily note can still need its own event or memory section.";
+
 type NoteInput = Partial<Record<"type" | "content" | "text", unknown>> & {
   readonly date?: string;
   readonly kind?: string;
@@ -57,7 +60,7 @@ export function nameSavedNotes(message: string, saved: readonly SavedNote[]): st
     text: lines.join("\n"),
     maxChars: ATHLETE_CONTEXT_MAX_CHARS,
   });
-  return `${message}\n\nAn earlier try of this reply already saved these notes:\n${notes}\nSave only facts that are not in these notes. Do not save a fact from these notes again in other words.`;
+  return `${message}\n\nAn earlier try of this reply already saved these notes:\n${notes}\n${RULE_FOR_SAVED_NOTES}`;
 }
 
 export function keepSavedNote(
