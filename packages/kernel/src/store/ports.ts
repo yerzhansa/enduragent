@@ -1,7 +1,6 @@
 export type SqlValue = string | number | bigint | Uint8Array | null;
 export type Row = Record<string, SqlValue>;
 
-import type { RepairFixer } from "../ingest/repair/types.js";
 import type { SubjectiveScore } from "../reference/schemas/inputs.js";
 
 export interface SqlStore {
@@ -220,28 +219,4 @@ export interface DedupConfirmationRow {
 export interface DedupConfirmationRepository {
   insertIfAbsent(row: DedupConfirmationRow): Promise<boolean>;
   readAll(): Promise<readonly DedupConfirmationRow[]>;
-}
-
-export interface RepairLogInsert {
-  readonly rawSha256: string;
-  readonly sessionKey: string;
-  readonly channel: string;
-  readonly fixer: RepairFixer;
-  readonly changedIndices: unknown;
-  readonly params: unknown;
-}
-
-export interface RepairLogRow {
-  readonly repair_key: string;
-  readonly raw_sha256: string;
-  readonly session_key: string;
-  readonly channel: string;
-  readonly fixer: RepairFixer;
-  readonly changed_count: number;
-  readonly changed_indices_json: string;
-  readonly params_json: string;
-}
-
-export interface RepairLogRepository {
-  insertOrAssertIdentical(input: RepairLogInsert): Promise<void>;
 }

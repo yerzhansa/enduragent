@@ -1,6 +1,10 @@
 const FIT_EPOCH_S = 631_065_600;
+const FLOAT64_BYTES = 8;
 const ENUM = 0x00;
 const UINT8 = 0x02;
+const TEXT = 0x07;
+const BYTE = 0x0d;
+const FLOAT64 = 0x89;
 const SINT32 = 0x85;
 const UINT16 = 0x84;
 const UINT32 = 0x86;
@@ -17,9 +21,17 @@ interface Field {
   readonly value: number;
 }
 
+interface BytesField {
+  readonly number: number;
+  readonly baseType: number;
+  readonly bytes: readonly number[];
+}
+
 interface Message {
   readonly global: number;
   readonly fields: readonly Field[];
+  readonly bytesFields?: readonly BytesField[];
+  readonly developerValues?: readonly number[];
 }
 
 export interface FitLap {
@@ -33,9 +45,15 @@ export interface FitLap {
   readonly startPositionSemicircles?: { readonly lat: number; readonly long: number };
 }
 
+export interface FitDeveloperField {
+  readonly name: string;
+  readonly valuesByRecord: readonly number[];
+}
+
 export interface FitRide {
   readonly laps: readonly FitLap[];
   readonly recordOffsetsS: readonly number[];
+  readonly developerFields?: readonly FitDeveloperField[];
   readonly localOffsetS?: number | null;
 }
 
@@ -58,11 +76,53 @@ function fitTime(epochS: number): Field {
 }
 
 function encoded(message: Message): number[] {
-  const definition = [0x40, 0, 0, ...littleEndian(message.global, 2), message.fields.length];
+  const bytesFields = message.bytesFields ?? [];
+  const developerValues = message.developerValues ?? [];
+  const definition = [
+    developerValues.length === 0 ? 0x40 : 0x60,
+    0,
+    0,
+    ...littleEndian(message.global, 2),
+    message.fields.length + bytesFields.length,
+  ];
   for (const field of message.fields) definition.push(field.number, field.size, field.baseType);
+  for (const field of bytesFields)
+    definition.push(field.number, field.bytes.length, field.baseType);
+  if (developerValues.length > 0) definition.push(developerValues.length);
+  for (const number of developerValues.keys()) definition.push(number, FLOAT64_BYTES, 0);
   const data = [0x00];
   for (const field of message.fields) data.push(...littleEndian(field.value, field.size));
+  for (const field of bytesFields) data.push(...field.bytes);
+  for (const value of developerValues) data.push(...float64(value));
   return [...definition, ...data];
+}
+
+function float64(value: number): number[] {
+  const view = new DataView(new ArrayBuffer(FLOAT64_BYTES));
+  view.setFloat64(0, value, true);
+  return [...new Uint8Array(view.buffer)];
+}
+
+function developerFieldMessages(fields: readonly FitDeveloperField[]): Message[] {
+  if (fields.length === 0) return [];
+  return [
+    {
+      global: 207,
+      fields: [{ number: 3, size: 1, baseType: UINT8, value: 0 }],
+      bytesFields: [{ number: 1, baseType: BYTE, bytes: Array.from({ length: 16 }, (_, n) => n) }],
+    },
+    ...fields.map((field, number): Message => ({
+      global: 206,
+      fields: [
+        { number: 0, size: 1, baseType: UINT8, value: 0 },
+        { number: 1, size: 1, baseType: UINT8, value: number },
+        { number: 2, size: 1, baseType: UINT8, value: FLOAT64 },
+      ],
+      bytesFields: [
+        { number: 3, baseType: TEXT, bytes: [...new TextEncoder().encode(field.name), 0] },
+      ],
+    })),
+  ];
 }
 
 function optional(
@@ -98,6 +158,7 @@ export function fitFile(ride: FitRide): Uint8Array<ArrayBuffer> {
   if (first === undefined || last === undefined) throw new TypeError("A FIT ride needs a lap");
   const startS = first.startS;
   const endS = last.startS + last.elapsedS;
+  const developerFields = ride.developerFields ?? [];
   const localOffsetS = ride.localOffsetS === undefined ? 3_600 : ride.localOffsetS;
   const messages: Message[] = [
     {
@@ -109,9 +170,11 @@ export function fitFile(ride: FitRide): Uint8Array<ArrayBuffer> {
         { number: 4, size: 4, baseType: UINT32, value: startS - FIT_EPOCH_S },
       ],
     },
-    ...ride.recordOffsetsS.map((offsetS): Message => ({
+    ...developerFieldMessages(developerFields),
+    ...ride.recordOffsetsS.map((offsetS, record): Message => ({
       global: 20,
       fields: [fitTime(startS + offsetS), { number: 7, size: 2, baseType: UINT16, value: 200 }],
+      developerValues: developerFields.map((field) => field.valuesByRecord[record] ?? 0),
     })),
     ...ride.laps.map(lapMessage),
     {

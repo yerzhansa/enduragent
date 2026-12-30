@@ -74,7 +74,6 @@ class MemoryStore implements SqlStore {
     else if (sql.startsWith("INSERT INTO session")) this.events.push("insert:session");
     else if (sql.startsWith("INSERT INTO lap")) this.events.push("insert:lap");
     else if (sql.startsWith("INSERT INTO swim_length")) this.events.push("insert:swim_length");
-    else if (sql.startsWith("INSERT INTO repair_log")) this.events.push("insert:repair_log");
   }
   async get(sql: string, params: readonly SqlValue[] = []): Promise<Row | undefined> {
     if (sql.startsWith("INSERT INTO raw_file")) {
@@ -117,7 +116,6 @@ class MemoryStore implements SqlStore {
         (row) => row.source === params[0] && row.external_id === params[1],
       ) as unknown as Row | undefined;
     if (sql.startsWith("SELECT corrected_pool_length_m")) return undefined;
-    if (sql.startsWith("SELECT repair_key")) return undefined;
     return undefined;
   }
   async all(sql: string): Promise<Row[]> {
@@ -139,7 +137,6 @@ class MemoryStore implements SqlStore {
     if (sql.includes("FROM source_record AS sr") && sql.includes("current_revision_id")) return [];
     if (sql.includes("FROM dedup_confirmation")) return this.confirmations as unknown as Row[];
     if (sql.includes("FROM sport_settings")) return [];
-    if (sql.includes("FROM repair_fixer_settings")) return [];
     if (sql.includes("FROM workout")) return [];
     if (sql.includes("FROM stroke_correction_overlay")) {
       if (this.failOrphans) throw new Error("orphan enumeration failed");
@@ -251,7 +248,6 @@ function prepared(artifact: ImportArtifact): PrepareFileResult {
           file_id_time_created_utc: null,
         },
       ],
-      repair_events: [],
     },
   };
 }
@@ -531,7 +527,7 @@ describe("global replan invariant", () => {
       },
     ]);
   });
-  it("[PR05-INV2-007] owns one outer transaction and passes atomic concerns to materialization with empty PreparedRepairEvent carry", async () => {
+  it("[PR05-INV2-007] owns one outer transaction and passes atomic concerns to materialization", async () => {
     const store = new MemoryStore(),
       a = archive(),
       d = deps(store, a);
@@ -540,7 +536,6 @@ describe("global replan invariant", () => {
     const selectedPower = { timestamps: [1_000, 1_050, 1_100], values: [101, 202, 303] };
     const lowerTime = { timestamps: [1_001, 1_051, 1_101], values: [1_001, 1_051, 1_101] };
     const lowerPower = { timestamps: [1_001, 1_051, 1_101], values: [901, 902, 903] };
-    const preparedRepairEvents: PreparedFile["repair_events"][] = [];
     const competingPrepared = (artifact: ImportArtifact): PrepareFileResult => {
       const result = prepared(artifact);
       if (result.outcome !== "prepared") throw new Error("fixture preparation failed");
@@ -563,7 +558,6 @@ describe("global replan invariant", () => {
         candidates: [candidate],
         summaries: [{ ...baseSummary, candidate_id: candidate.id, source_kind: artifact.ext }],
       };
-      preparedRepairEvents.push(value.repair_events);
       return { outcome: "prepared", value };
     };
     await importArtifactsWithReport(
@@ -599,8 +593,6 @@ describe("global replan invariant", () => {
       { channel: "time", n: 3 },
       { channel: "power", n: 3 },
     ]);
-    expect(preparedRepairEvents).toEqual([[], []]);
-    expect(store.events.filter((event) => event === "insert:repair_log")).toEqual([]);
     const persisted = (channel: "time" | "power") => {
       const row = store.streamWrites.find((entry) => entry.channel === channel);
       if (!row) throw new Error(`missing persisted ${channel} stream`);
@@ -668,7 +660,6 @@ describe("global replan invariant", () => {
             session_seq: 0,
             group,
             pick,
-            repair_events: [],
           },
         ],
       };

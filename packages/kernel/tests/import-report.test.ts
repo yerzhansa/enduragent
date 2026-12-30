@@ -8,7 +8,6 @@ import {
   type Candidate,
   type ImportArtifact,
   type PrepareFileResult,
-  type RepairFixerSettings,
 } from "../src/ingest/index.js";
 import type { ArchiveManager } from "../src/archive/index.js";
 import type { DedupConfirmationRow, Row, SqlStore, SqlValue } from "../src/store/index.js";
@@ -58,7 +57,6 @@ class ReportStore implements SqlStore {
         String(a.sha256).localeCompare(String(b.sha256)),
       );
     if (sql.includes("FROM dedup_confirmation")) return this.confirmations as unknown as Row[];
-    if (sql.includes("FROM repair_fixer_settings")) return [];
     if (sql.includes("FROM stroke_correction_overlay")) return this.strokeOverlays;
     if (sql.includes("FROM pool_size_correction_overlay")) return this.poolOverlays;
     if (sql.includes("FROM field_merge_override_overlay")) return this.fieldOverlays;
@@ -160,7 +158,6 @@ function prepare(artifact: ImportArtifact): PrepareFileResult {
         file_id_serial: serial,
         file_id_time_created_utc: null,
       })),
-      repair_events: [],
     },
   };
 }
@@ -173,7 +170,7 @@ function harness(store = new ReportStore(), rawArchive = archive()) {
       store,
       archive: rawArchive,
       hashKey,
-      prepareFile: async (artifact: ImportArtifact, _repairSettings: RepairFixerSettings) =>
+      prepareFile: async (artifact: ImportArtifact) =>
         prepare(artifact),
       canonicalPick,
       materializeClusterInTransaction: async () => {},

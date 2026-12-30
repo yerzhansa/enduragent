@@ -22,7 +22,6 @@ import {
   incrementalSessionCacheRows,
   orphanReports,
   planClusters,
-  readRepairFixerSettings,
   readSelectedSourceRows,
   sourcePresentationRow,
   type IncrementalCandidateCacheRow,
@@ -32,7 +31,7 @@ import { DEFAULT_TRANSITION_WINDOW_S } from "./brick-adjacency.js";
 import { DEFAULT_TIER3_THRESHOLDS } from "./dedup.js";
 import { FIT_INGEST_VERSION } from "./types.js";
 import { qualityRankForFile, QUALITY_RANK } from "./quality-rank.js";
-import type { FileReport, ImportBatch, ImportReport, ImportReportDeps, PreparedFile, PreparedRepairEvent } from "./import-report.js";
+import type { FileReport, ImportBatch, ImportReport, ImportReportDeps, PreparedFile } from "./import-report.js";
 
 function compareText(a: string, b: string): number { return a < b ? -1 : a > b ? 1 : 0; }
 function canonical(value: unknown): string { return JSON.stringify(sortKeys(value)); }
@@ -146,7 +145,7 @@ function cacheRowValues(row: IncrementalCandidateCacheRow): readonly SqlValue[] 
 
 async function snapshotInputs(deps: ImportReportDeps): Promise<string> {
   const tables = ["ingest_metadata", "ingest_incremental_state", "raw_file", "source_artifact", "source_record",
-    "source_record_revision", "source_record_current", "dedup_confirmation", "sport_settings", "repair_fixer_settings",
+    "source_record_revision", "source_record_current", "dedup_confirmation", "sport_settings",
     "ingest_candidate_index", "ingest_dedup_pair_state", "ingest_dedup_session_state", "ingest_cluster_state"];
   const values: Record<string, readonly Row[]> = {};
   for (const table of tables) values[table] = await deps.store.all(`SELECT * FROM ${table} ORDER BY rowid ASC`);
@@ -168,7 +167,6 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
     if (counts.some((row) => row!.n !== 0)) return importArtifactsWithReport(batch, deps);
   }
 
-  const settings = await readRepairFixerSettings(deps.store);
   const inputPaths = new Set<string>();
   const incomingAddresses = new Map<string, PreparedAddress>();
   const fileReports: { readonly report: FileReport; readonly address: string }[] = [];
@@ -176,7 +174,7 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
     const file = await readImportArtifact(input);
     if (typeof file.input_path !== "string" || file.input_path.length === 0 || inputPaths.has(file.input_path)) throw new TypeError("duplicate or invalid input path");
     inputPaths.add(file.input_path);
-    const result = await phase(deps, "archive-decode", () => deps.prepareFile({ ...file, bytes: new Uint8Array(file.bytes) }, settings));
+    const result = await phase(deps, "archive-decode", () => deps.prepareFile({ ...file, bytes: new Uint8Array(file.bytes) }));
     if (result.outcome === "quarantined") {
       const archived = await phase(deps, "archive-decode", () =>
         deps.archive.quarantine(file.bytes, file.ext, `${canonical(result.quarantine)}\n`));
@@ -223,12 +221,8 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
   }
   const incomingCandidates: Candidate[] = [];
   const incomingSummaries: DedupCandidateSummary[] = [];
-  const eventsByCandidate = new Map<string, readonly PreparedRepairEvent[]>();
   for (const [address, entry] of incomingAddresses) {
-    for (const candidate of entry.prepared.candidates) {
-      incomingCandidates.push(candidate);
-      eventsByCandidate.set(candidate.id, entry.prepared.repair_events.filter((event) => event.candidate_id === candidate.id));
-    }
+    for (const candidate of entry.prepared.candidates) incomingCandidates.push(candidate);
     for (const summary of entry.prepared.summaries) incomingSummaries.push(summary);
     const existing = await deps.store.get("SELECT * FROM raw_file WHERE sha256=?", [address]);
     if (existing !== undefined && canonical(rawRow(existing)) !== canonical(entry.row)) throw new Error("incoming raw artifact conflicts with persisted source");
@@ -307,15 +301,13 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
       if (raw === undefined) throw new Error("cached raw artifact is absent");
       const row = rawRow(raw), bytes = await phase(deps, "archive-decode", () => deps.archive.readArtifact(row.path!));
       const prepared = await phase(deps, "archive-decode", () => deps.prepareFile({ input_path: row.path!, bytes,
-        ext: row.ext as "fit" | "tcx" | "gpx" }, settings));
+        ext: row.ext as "fit" | "tcx" | "gpx" }));
       if (prepared.outcome !== "prepared" || prepared.value.expected_address !== row.sha256) throw new Error("persisted raw artifact invariant mismatch");
       for (const candidate of prepared.value.candidates) hydrated.set(candidate.id, candidate);
       for (const summary of prepared.value.summaries) {
         const cachedSummary = allSummaryById.get(summary.candidate_id);
         if (cachedSummary === undefined || canonical(cachedSummary) !== canonical(summary)) throw new Error("candidate cache disagreement");
       }
-      for (const candidate of prepared.value.candidates) eventsByCandidate.set(candidate.id,
-        prepared.value.repair_events.filter((event) => event.candidate_id === candidate.id));
     } else {
       const selected = selectedSources.get(nonempty(cache.row.artifact_id, "source candidate artifact"));
       if (selected === undefined) throw new Error("cached source artifact is absent");
@@ -331,7 +323,7 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
     [...allCandidateById.values()], [...allSummaryById.values()], confirmations, dedupPairStates(topology.dedup),
   ));
   const clusterPlan = await phase(deps, "topology", () => planClusters({ candidates: [...allCandidateById.values()],
-    summaries: [...allSummaryById.values()], confirmations, settings: sportSettings, eventsByCandidate,
+    summaries: [...allSummaryById.values()], confirmations, settings: sportSettings,
     materializeClusterIds: newAffected, dedup: hydratedDedup }, deps));
   const unchangedReports = oldClusters.filter((row) => !oldAffected.includes(row) && !newAffected.has(String(row.cluster_id)))
     .map((row) => JSON.parse(nonempty(row.cluster_report_json, "cluster report")) as ImportReport["clusters"][number]);

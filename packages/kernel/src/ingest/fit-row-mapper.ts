@@ -4,8 +4,7 @@ import type { CryptoPort } from "../ports/crypto.js";
 import type { ActivityRows, LapRow, SessionRow, StreamRow, SwimLengthRow } from "../store/activity-repository.js";
 import { encodeStream } from "./stream-codec.js";
 import { rescalePoolDistances, type PoolLengthDistanceInput } from "./pool-size-rescale.js";
-import { runRepairChain } from "./repair/chain.js";
-import type { RepairFixerSettings } from "./repair/types.js";
+import { checkRideStream, type RideStreamValue } from "./ride-stream-check.js";
 import {
   FitSourceError,
   type DecodedDeveloperField,
@@ -21,7 +20,6 @@ export interface MapFitArtifactInput {
   readonly rawByteLength: number;
   readonly archivePath: string | null;
   readonly decoded: DecodedFitFile;
-  readonly repairSettings?: RepairFixerSettings;
 }
 
 const SPORT: Readonly<Record<number, string>> = Object.freeze({
@@ -327,7 +325,6 @@ export async function mapFitArtifact(input: MapFitArtifactInput): Promise<Mapped
   const workoutKey=await H(input.crypto,"workout",input.rawSha256);
   const sessionKeys=await Promise.all(d.sessions.map((_,i)=>H(input.crypto,"session",workoutKey,i)));
   const sessions: SessionRow[]=[]; const laps: LapRow[]=[]; const swimLengths: SwimLengthRow[]=[]; const streams: StreamRow[]=[];
-  const repairLogs: ActivityRows["repairLogs"][number][]=[];
   const poolSessions: ActivityRows["poolSessions"][number][]=[];
   for(let i=0;i<d.sessions.length;i++) {
     const source=d.sessions[i], key=sessionKeys[i];
@@ -373,19 +370,15 @@ export async function mapFitArtifact(input: MapFitArtifactInput): Promise<Mapped
         let channel=values.get(entry.channel); if(!channel){channel=Array<number|null>(indexes.length).fill(null);values.set(entry.channel,channel);} channel[slot]=entry.value;
       }
       const timeValues=values.get("time")!;
-      const repairChannels:Record<string,readonly (number|null)[]>={};
+      const recordedChannels:Record<string,readonly RideStreamValue[]>={};
       for(const [channel,channelValues] of values){
         if(channel==="time"||channelValues.every((value)=>value===null)) continue;
-        repairChannels[channel]=channelValues;
+        recordedChannels[channel]=channelValues;
       }
-      const repaired=runRepairChain(
-        {time:timeValues as readonly number[],channels:repairChannels},
-        input.repairSettings,
-      );
-      for(const log of repaired.logs) for(const change of log.changes) repairLogs.push({sessionKey:key,fixer:log.fixer,channel:change.channel,changedIndices:change.changedIndices,params:log.params});
-      const repairedValues=new Map<string,readonly (number|null)[]>([["time",repaired.stream.time],...Object.entries(repaired.stream.channels)]);
-      for(const [channel,channelValues] of repairedValues) {
-        if(channelValues.length!==repaired.stream.time.length) throw new FitSourceError("stream_alignment_invalid");
+      const checked=checkRideStream({time:timeValues as readonly number[],channels:recordedChannels});
+      const checkedValues=new Map<string,readonly RideStreamValue[]>([["time",checked.time],...Object.entries(checked.channels)]);
+      for(const [channel,channelValues] of checkedValues) {
+        if(channelValues.length!==checked.time.length) throw new FitSourceError("stream_alignment_invalid");
         const encoded=encodeStream(channel==="time"?"time":"value",channelValues);
         streams.push({stream_key:await H(input.crypto,"stream",key,channel),session_key:key,channel,encoding:encoded.encoding,sample_rate:null,n:encoded.n,data:encoded.data});
       }
@@ -402,7 +395,7 @@ export async function mapFitArtifact(input: MapFitArtifactInput): Promise<Mapped
   else if(typeof firstFile?.product==="string") { product=normalizeText(firstFile.product); if(!product) throw new FitSourceError("invalid_enum"); }
   else if(typeof firstFile?.product==="number") { if(!Number.isSafeInteger(firstFile.product)) throw new FitSourceError("invalid_enum"); product=firstFile.product.toString(); }
   const startUtc=Math.min(...d.sessions.map((s)=>s.startTime as number));
-  const activity:ActivityRows={workout:{workout_key:workoutKey,start_utc:startUtc,tz_offset_s:tzOffset,name:null,notes:null,is_multisport:d.sessions.length>1?1:0,dedup_cluster_id:input.rawSha256},sessions,laps,swimLengths,streams,repairLogs,poolSessions};
+  const activity:ActivityRows={workout:{workout_key:workoutKey,start_utc:startUtc,tz_offset_s:tzOffset,name:null,notes:null,is_multisport:d.sessions.length>1?1:0,dedup_cluster_id:input.rawSha256},sessions,laps,swimLengths,streams,poolSessions};
   const logicalArchiveEpochSeconds=firstFile?.timeCreated ?? Math.min(...d.sessions.map((s)=>s.startTime as number)) ?? Math.min(...d.records.map((r)=>r.timestamp as number)) ?? 0;
   return {rawFile:{sha256:input.rawSha256,path:input.archivePath,ext:"fit",bytes:input.rawByteLength,file_id_serial:firstFile?.serialNumber??null,file_id_time_created_utc:firstFile?.timeCreated??null,manufacturer,product},activity,logicalArchiveEpochSeconds};
 }

@@ -49,11 +49,6 @@ export async function orphanReports(
       "mmax_key",
       "SELECT mmax_key FROM mean_max_cache ORDER BY mmax_key COLLATE BINARY ASC",
     ],
-    [
-      "repair_log",
-      "repair_key",
-      "SELECT repair_key FROM repair_log ORDER BY repair_key COLLATE BINARY ASC",
-    ],
   ] as const;
   for (const [table, column, sql] of inventories)
     current.set(table, new Set((await store.all(sql)).map((row) => String(row[column]))));

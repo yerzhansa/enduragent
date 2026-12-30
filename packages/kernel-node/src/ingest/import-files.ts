@@ -6,14 +6,12 @@ import {
   FIT_INGEST_VERSION,
   QUALITY_RANK,
   answeredExternalIds,
-  applyRepairFixerSettingWithRebuild,
   canonicalPick,
   createMaterializeClusterInTransaction,
   decodeStream,
   importArtifactsSettlingRides,
   mapFitArtifact,
   readImportArtifact,
-  readRepairFixerSettings,
   readRetiredExternalIds,
   readRetiredRawFiles,
   missingFromUpstreamList,
@@ -28,17 +26,13 @@ import {
   type LapConcern,
   type PrepareFileResult,
   type PreparedFile,
-  type PreparedRepairEvent,
-  type RepairFixer,
-  type RepairFixerSettingChangeResult,
-  type RepairFixerSettings,
   type SwimLengthConcern,
   type UpstreamActivityList,
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
 } from "@enduragent/kernel/ingest";
 import { toHex, type ArchiveManager } from "@enduragent/kernel/archive";
-import { H, sortKeys, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
+import { H, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
 import type { CryptoPort } from "@enduragent/kernel/ports";
 import { nodeFileSystem } from "../filesystem/index.js";
 import { createFitDecoder } from "./fit-decoder.js";
@@ -74,13 +68,6 @@ export interface NodeImportRuntime {
   ): Promise<ImportReport>;
   missingFromUpstreamList(list: UpstreamActivityList): Promise<readonly string[]>;
   reconcileUpstreamWindow(window: UpstreamActivityWindow): Promise<UpstreamActivityWindowResult>;
-}
-
-export interface SetRepairFixerEnabledOptions {
-  readonly fixer: RepairFixer;
-  readonly enabled: boolean;
-  readonly archiveDir: string;
-  readonly store: SqlStore & Pick<MigratorStore, "transaction">;
 }
 
 function present<T>(value: T | null | undefined, what: string): T {
@@ -169,10 +156,6 @@ export function createNodeCrypto(): CryptoPort {
   };
 }
 
-function canonical(value: unknown): string {
-  return JSON.stringify(sortKeys(value));
-}
-
 function concernsForSession(
   mapped: Awaited<ReturnType<typeof mapFitArtifact>>,
   sessionIndex: number,
@@ -245,7 +228,6 @@ function concernsForSession(
 async function prepareFit(
   artifact: ImportArtifact,
   crypto: CryptoPort,
-  repairSettings: RepairFixerSettings,
 ): Promise<PrepareFileResult> {
   const digest = await crypto.sha256(artifact.bytes);
   const address = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -258,7 +240,6 @@ async function prepareFit(
       rawByteLength: artifact.bytes.byteLength,
       archivePath: null,
       decoded,
-      repairSettings,
     });
   } catch (error) {
     if (!(error instanceof FitSourceError)) throw error;
@@ -298,20 +279,6 @@ async function prepareFit(
       file_id_time_created_utc: mapped.rawFile.file_id_time_created_utc,
     };
   });
-  const candidateIdBySession = new Map(
-    mapped.activity.sessions.map((session, index) => [
-      session.session_key,
-      present(candidates[index], "session candidate").id,
-    ]),
-  );
-  const repairEvents: PreparedRepairEvent[] = mapped.activity.repairLogs.map((event) => ({
-    candidate_id: present(candidateIdBySession.get(event.sessionKey), "repair event candidate"),
-    channel: event.channel,
-    fixer: event.fixer,
-    changed_count: event.changedIndices.length,
-    changed_indices_json: JSON.stringify(event.changedIndices),
-    params_json: canonical(event.params),
-  }));
   const { path: _path, ...raw } = mapped.rawFile;
   const value: PreparedFile = {
     expected_address: address,
@@ -319,26 +286,21 @@ async function prepareFit(
     raw_file: raw,
     candidates,
     summaries,
-    repair_events: repairEvents,
   };
   return { outcome: "prepared", value };
 }
 
 async function prepareActivityArtifactWithCrypto(
   artifact: ImportArtifact,
-  repairSettings: RepairFixerSettings,
   crypto: CryptoPort,
 ): Promise<PrepareFileResult> {
   return artifact.ext === "fit"
-    ? prepareFit(artifact, crypto, repairSettings)
+    ? prepareFit(artifact, crypto)
     : prepareXmlFile(artifact.bytes, artifact.ext, { crypto });
 }
 
-export function prepareActivityArtifact(
-  artifact: ImportArtifact,
-  repairSettings: RepairFixerSettings,
-): Promise<PrepareFileResult> {
-  return prepareActivityArtifactWithCrypto(artifact, repairSettings, createNodeCrypto());
+export function prepareActivityArtifact(artifact: ImportArtifact): Promise<PrepareFileResult> {
+  return prepareActivityArtifactWithCrypto(artifact, createNodeCrypto());
 }
 
 async function bringsRetiredFile(
@@ -367,8 +329,7 @@ function createImportReportDeps(options: NodeImportRuntimeOptions): ImportReport
     archive,
     store: options.store,
     hashKey,
-    prepareFile: (artifact, repairSettings) =>
-      prepareActivityArtifactWithCrypto(artifact, repairSettings, crypto),
+    prepareFile: (artifact) => prepareActivityArtifactWithCrypto(artifact, crypto),
     canonicalPick,
     materializeClusterInTransaction: createMaterializeClusterInTransaction(hashKey),
     ingestVersion: FIT_INGEST_VERSION,
@@ -389,7 +350,6 @@ export async function importFilesWithReport(options: ImportFilesOptions): Promis
     files.push({ input_path: inputPath, readBytes: () => readFile(inputPath), ext });
   }
   const runtime = createNodeImportRuntime(options);
-  const settings = await readRepairFixerSettings(options.store);
   const crypto = createNodeCrypto();
   const sha256 = async (bytes: Uint8Array) => toHex(await crypto.sha256(bytes));
   const runWithoutStore = options.runWithoutStore ?? (<T>(work: () => Promise<T>) => work());
@@ -399,20 +359,18 @@ export async function importFilesWithReport(options: ImportFilesOptions): Promis
       const artifact = await readImportArtifact(file);
       inputs.set(file.input_path, {
         sha256: await sha256(artifact.bytes),
-        result: await prepareActivityArtifactWithCrypto(artifact, settings, crypto),
+        result: await prepareActivityArtifactWithCrypto(artifact, crypto),
       });
     }
     return inputs;
   });
   return runtime.importBatchWithPreparation(
     { files, platform_records: [] },
-    async (artifact, repairSettings) => {
+    async (artifact) => {
       const input = prepared.get(artifact.input_path);
-      return input !== undefined &&
-        canonical(repairSettings) === canonical(settings) &&
-        input.sha256 === (await sha256(artifact.bytes))
+      return input !== undefined && input.sha256 === (await sha256(artifact.bytes))
         ? input.result
-        : prepareActivityArtifactWithCrypto(artifact, repairSettings, crypto);
+        : prepareActivityArtifactWithCrypto(artifact, crypto);
     },
   );
 }
@@ -478,13 +436,4 @@ export function createNodeImportRuntime(options: NodeImportRuntimeOptions): Node
       return reconcileUpstreamActivityWindow(window, deps);
     },
   });
-}
-
-export function setRepairFixerEnabled(
-  options: SetRepairFixerEnabledOptions,
-): Promise<RepairFixerSettingChangeResult> {
-  return applyRepairFixerSettingWithRebuild(
-    { fixer: options.fixer, enabled: options.enabled },
-    createImportReportDeps(options),
-  );
 }

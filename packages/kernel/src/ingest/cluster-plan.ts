@@ -7,7 +7,6 @@ import type {
   ImportReportDeps,
   PlannedCluster,
   PlannedLogicalSession,
-  PreparedRepairEvent,
 } from "./import-report.js";
 import {
   buildIncrementalClusterTopologies,
@@ -22,20 +21,6 @@ function compareText(a: string, b: string): number {
 function present<T>(value: T | null | undefined, what: string): T {
   if (value === null || value === undefined) throw new Error(`${what} is absent`);
   return value;
-}
-
-function repairEventsForSession(
-  pick: ReturnType<ImportReportDeps["canonicalPick"]>,
-  eventsByCandidate: ReadonlyMap<string, readonly PreparedRepairEvent[]>,
-): PreparedRepairEvent[] {
-  const result: PreparedRepairEvent[] = [];
-  for (const winner of pick.winners) {
-    if (!winner.concern.startsWith("stream:")) continue;
-    const channel = winner.concern.slice(7);
-    for (const event of eventsByCandidate.get(winner.candidateId) ?? [])
-      if (event.channel === channel) result.push(event);
-  }
-  return result.sort((a, b) => compareText(a.channel, b.channel) || compareText(a.fixer, b.fixer));
 }
 
 export interface ClusterPlanningResult {
@@ -56,7 +41,6 @@ export async function planClusters(
     readonly summaries: readonly DedupCandidateSummary[];
     readonly confirmations: readonly DedupConfirmationRow[];
     readonly settings: readonly SportSettingInput[];
-    readonly eventsByCandidate: ReadonlyMap<string, readonly PreparedRepairEvent[]>;
     readonly materializeClusterIds?: ReadonlySet<string>;
     readonly dedup?: DedupPlan;
   },
@@ -100,7 +84,6 @@ export async function planClusters(
         session_seq: index,
         group: session.group,
         pick,
-        repair_events: repairEventsForSession(pick, input.eventsByCandidate),
       });
     }
     planned.push({ cluster_id: clusterId, workout_key: workoutKey, sessions: plannedSessions });

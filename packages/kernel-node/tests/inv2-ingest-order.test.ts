@@ -10,7 +10,6 @@ import {
   type ConcernValue,
   type ImportArtifact,
   type PlatformImportArtifact,
-  type RepairFixerSettings,
 } from "@enduragent/kernel/ingest";
 import type { ArchiveManager } from "@enduragent/kernel/archive";
 import {
@@ -531,7 +530,7 @@ describe("real SQLite dedup ordering", () => {
         store: value.store,
         archive: unusedArchive,
         hashKey,
-        prepareFile: async (_artifact: ImportArtifact, _repairSettings: RepairFixerSettings) => {
+        prepareFile: async (_artifact: ImportArtifact) => {
           throw new Error("unused");
         },
         canonicalPick(group: Parameters<typeof canonicalPick>[0]) {

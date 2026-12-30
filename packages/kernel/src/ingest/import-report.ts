@@ -10,7 +10,6 @@ import type {
 } from "./dedup.js";
 import type { PlatformImportArtifact } from "./source-ledger.js";
 import type { BrickReport } from "./brick-adjacency.js";
-import type { RepairFixerSettings } from "./repair/types.js";
 import type { FIT_INGEST_VERSION } from "./types.js";
 
 export interface ImportArtifact {
@@ -44,22 +43,12 @@ export interface StableQuarantine {
   readonly message: string;
 }
 
-export interface PreparedRepairEvent {
-  readonly candidate_id: string;
-  readonly channel: string;
-  readonly fixer: string;
-  readonly changed_count: number;
-  readonly changed_indices_json: string;
-  readonly params_json: string;
-}
-
 export interface PreparedFile {
   readonly expected_address: string;
   readonly archive_instant: ArchiveInstant;
   readonly raw_file: Omit<RawFileRow, "path">;
   readonly candidates: readonly Candidate[];
   readonly summaries: readonly DedupCandidateSummary[];
-  readonly repair_events: readonly PreparedRepairEvent[];
 }
 
 export type PrepareFileResult =
@@ -70,7 +59,6 @@ export interface PlannedLogicalSession {
   readonly session_seq: number;
   readonly group: LogicalSessionGroup;
   readonly pick: CanonicalPickResult;
-  readonly repair_events: readonly PreparedRepairEvent[];
 }
 
 export interface PlannedCluster {
@@ -83,10 +71,7 @@ export interface ImportReportDeps {
   readonly archive: ArchiveManager;
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
   readonly hashKey: (fields: readonly (string | number)[]) => Promise<string>;
-  readonly prepareFile: (
-    artifact: ImportArtifact,
-    repairSettings: RepairFixerSettings,
-  ) => Promise<PrepareFileResult>;
+  readonly prepareFile: (artifact: ImportArtifact) => Promise<PrepareFileResult>;
   readonly canonicalPick: (group: LogicalSessionGroup) => CanonicalPickResult;
   readonly materializeClusterInTransaction: (
     store: SqlStore,

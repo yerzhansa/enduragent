@@ -1,10 +1,8 @@
 import { Worker } from "node:worker_threads";
 import {
   FIT_INGEST_VERSION,
-  normalizeRepairFixerSettings,
   type ImportArtifact,
   type PrepareFileResult,
-  type RepairFixerSettings,
 } from "@enduragent/kernel/ingest";
 import type { ManagedChatAttachmentStore } from "./managed-store.js";
 import type { ParsedActivityProjection } from "@enduragent/kernel/store";
@@ -57,10 +55,7 @@ export class ManagedActivityReaderError extends Error {
 }
 
 export interface ManagedActivityReader {
-  read(
-    source: ManagedActivitySource,
-    repairSettings: RepairFixerSettings,
-  ): Promise<ManagedActivityReadResult>;
+  read(source: ManagedActivitySource): Promise<ManagedActivityReadResult>;
 }
 
 export interface ManagedActivityReaderOptions {
@@ -147,7 +142,6 @@ function validatePreparedResult(
   const rawFile = prepared?.raw_file as Record<string, unknown> | undefined;
   const candidates = prepared?.candidates;
   const summaries = prepared?.summaries;
-  const repairEvents = prepared?.repair_events;
   if (
     prepared === undefined ||
     prepared.expected_address !== source.sha256 ||
@@ -157,9 +151,7 @@ function validatePreparedResult(
     candidates.length < 1 ||
     candidates.length > limits.sessions ||
     !Array.isArray(summaries) ||
-    summaries.length !== candidates.length ||
-    !Array.isArray(repairEvents) ||
-    repairEvents.length > limits.sessions * 32
+    summaries.length !== candidates.length
   ) {
     throw error("worker_failed");
   }
@@ -170,7 +162,6 @@ function runWorker(
   workerUrl: URL,
   source: ManagedActivitySource,
   bytes: Uint8Array,
-  repairSettings: RepairFixerSettings,
   limits: ManagedActivityReaderLimits,
 ): Promise<PrepareFileResult> {
   return new Promise((resolve, reject) => {
@@ -180,7 +171,6 @@ function runWorker(
         inputPath: `chat-attachment:${source.objectId}/${source.displayName}`,
         extension: source.extension,
         bytes: transferable,
-        repairSettings,
       },
       transferList: [transferable.buffer],
       resourceLimits: { maxOldGenerationSizeMb: limits.parserOldGenerationMiB },
@@ -222,10 +212,7 @@ export function createManagedActivityReader(
   validateLimits(options.limits);
   const workerUrl = options.workerUrl ?? defaultWorkerUrl();
   const reader: ManagedActivityReader = {
-    async read(
-      source: ManagedActivitySource,
-      repairSettings: RepairFixerSettings,
-    ): Promise<ManagedActivityReadResult> {
+    async read(source: ManagedActivitySource): Promise<ManagedActivityReadResult> {
       if (
         !SAFE_OBJECT_ID.test(source.objectId) ||
         source.displayName.length < 1 ||
@@ -238,7 +225,6 @@ export function createManagedActivityReader(
       ) {
         throw error("limit_exceeded");
       }
-      const normalizedSettings = normalizeRepairFixerSettings(repairSettings);
       let bytes: Uint8Array;
       try {
         bytes = await options.objects.readObjectBytes({
@@ -250,13 +236,7 @@ export function createManagedActivityReader(
         throw error("integrity_mismatch");
       }
       if (bytes.byteLength !== source.byteSize) throw error("integrity_mismatch");
-      const prepared = await runWorker(
-        workerUrl,
-        source,
-        bytes,
-        normalizedSettings,
-        options.limits,
-      );
+      const prepared = await runWorker(workerUrl, source, bytes, options.limits);
       if (prepared.outcome === "quarantined") {
         return {
           outcome: "quarantined",

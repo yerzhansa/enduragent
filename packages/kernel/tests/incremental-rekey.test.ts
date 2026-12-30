@@ -168,7 +168,6 @@ function prepared(artifact: ImportArtifact): PrepareFileResult {
           file_id_time_created_utc: null,
         },
       ],
-      repair_events: [],
     },
   };
 }
@@ -258,7 +257,6 @@ function numberedPrepared(artifact: ImportArtifact): PrepareFileResult {
           file_id_time_created_utc: null,
         },
       ],
-      repair_events: [],
     },
   };
 }
@@ -330,7 +328,6 @@ function scenarioPrepared(scenarios: Readonly<Record<number, readonly ScenarioSe
           file_id_serial: session.serial ?? null,
           file_id_time_created_utc: null,
         })),
-        repair_events: [],
       },
     };
   };
