@@ -77,6 +77,7 @@ async function subject(input: {
     createAnthropic: () => () => ({ provider: "anthropic-stub" }),
   }));
   vi.doMock("ai", () => ({
+    wrapLanguageModel: ({ model }: { model: unknown }) => model,
     generateText: vi.fn(async (call: SdkCall) => input.generateText?.(call)),
     streamText: vi.fn((call: SdkCall) => input.streamText?.(call)),
     stepCountIs: vi.fn((count: number) => ({ type: "step-count", count })),
@@ -189,6 +190,39 @@ describe("a failed model call still leaves a ledger row", () => {
       steps: 1,
       inputTokens: 1_000,
     });
+  });
+
+  it("records a chat call that the AI ended with an error as failed, with the tokens of its step", async () => {
+    const finishReason = "error" as const;
+    const { generate, lines } = await subject({
+      streamText: (call) => ({
+        fullStream: (async function* () {
+          yield { type: "text-delta", id: "text-1", text: "Easy" };
+          call.onStepFinish({ usage: finishedStepUsage });
+          yield { type: "finish", finishReason, rawFinishReason: "error" };
+        })(),
+        text: Promise.resolve("Easy"),
+        toolCalls: Promise.resolve([]),
+        finishReason: Promise.resolve(finishReason),
+        rawFinishReason: Promise.resolve("error"),
+        usage: Promise.resolve(finishedStepUsage),
+        totalUsage: Promise.resolve(finishedStepUsage),
+        steps: Promise.resolve([{ usage: finishedStepUsage }]),
+      }),
+    });
+
+    await expect(
+      generate({ prompt: "hello", caller: "chat", turnId: "turn-error-end" }),
+    ).rejects.toThrow("The AI reported that its response failed.");
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      turnId: "turn-error-end",
+      outcome: "error",
+      steps: 1,
+      inputTokens: 1_000,
+    });
+    expect(lines[0]).not.toHaveProperty("stopReason");
   });
 
   it("records a call that ran past its deadline as a timeout error row", async () => {

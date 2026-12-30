@@ -1035,6 +1035,7 @@
         "aiNoCredits": "Tränar-AI: {{provider}}, inga krediter än",
         "aiChecking": "Kontrollerar tränar-AI: {{provider}}…",
         "aiNotAnswering": "Tränar-AI: {{provider}} svarade inte på ett testmeddelande",
+        "aiRefused": "Tränar-AI: {{provider}} avvisade ditt senaste meddelande",
         "aiUnreachable": "Tränar-AI: {{provider}} kunde inte nås"
       },
       "rides": {
@@ -1853,7 +1854,13 @@
       "freeCoachCredits": "Dina gratis krediter har tagit slut. Öppna {{product}} på din dator för att välja en annan AI.",
       "freeCoachNotEnough": "Det finns inte tillräckligt med gratis krediter kvar för ett svar. Öppna {{product}} på din dator för att välja en annan AI.",
       "freeCoachOtherDevice": "Free Coach är inloggad på en annan enhet. Öppna {{product}} på din dator för att logga in igen.",
-      "providerRefused": "{{provider}} avvisade begäran. Välj en annan modell eller AI i Inställningar och skicka sedan ditt meddelande igen."
+      "noteSaved": "Tränaren sparade en anteckning, men ditt meddelande fick inget svar.",
+      "noteSavedInfoLabel": "Vad som gick fel",
+      "noteSavedReplyCut": "Tränaren sparade en anteckning, men svaret avbröts.",
+      "providerRefused": "{{provider}} avvisade begäran. Välj en annan modell eller AI i Inställningar och skicka sedan ditt meddelande igen.",
+      "replyCut": "Svaret avbröts innan det var klart.",
+      "replyCutInfo": "Försök igen skriver ett nytt svar i stället, och Kasta behåller det som står här.",
+      "replyCutInfoLabel": "Vad Försök igen och Kasta gör"
     },
     "fallback": {
       "stepLimit": "Jag nådde gränsen för antal steg när jag samlade in data. Be mig fortsätta så tar jag vid där jag slutade.",
@@ -2102,8 +2109,6 @@
       "freeModel": "Använder den gratis modellen från {{provider}}, som har ett begränsat antal gratis förfrågningar per dag.",
       "freeModelInfo": "{{provider}} tillåter ett begränsat antal gratis förfrågningar per dag, och ett svar kan använda flera.",
       "freeModelInfoLabel": "Om den gratis modellen från {{provider}}",
-      "interruptedNothingSaved": "Svaret avbröts innan något av det hann sparas.",
-      "keptAtStop": "Bara den del som var sparad när du tryckte på Stoppa behålls.",
       "key": {
         "addApiCredit": "Lägg till API-kredit",
         "auth": "{{provider}} godkände inte den här nyckeln.",
@@ -2131,6 +2136,7 @@
       "refused": "{{provider}} avvisade den här begäran.",
       "check": {
         "notAnswering": "{{provider}} svarade inte på ett testmeddelande, så svar kan misslyckas.",
+        "refused": "{{provider}} avvisade ditt senaste meddelande, så skicka ett nytt för att försöka igen.",
         "unreachable": "{{product}} kunde inte nå {{provider}}, så svar kan misslyckas."
       }
     },
@@ -2587,6 +2593,7 @@
       "spendCap": "Den dagliga kostnadsgränsen är nådd, så det skickas i morgon eller när du höjer gränsen."
     },
     "reply": {
+      "notComplete": "Det här svaret är inte fullständigt.",
       "readingData": "Kontrollerar dina träningsdata…",
       "stopFailed": "Det gick inte att stoppa svaret. Tryck på Stoppa igen.",
       "thinking": "Tränaren svarar…"

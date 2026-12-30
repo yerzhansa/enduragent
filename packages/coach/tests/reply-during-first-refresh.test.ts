@@ -493,11 +493,11 @@ describe(
       await change;
 
       await app.checkTheAi();
-      await app.aiCheckSays("not-answering");
+      await app.aiCheckSays("refused");
       await app.close();
 
       const again = await openCoach({ root: app.root });
-      await again.aiCheckSays("not-answering");
+      await again.aiCheckSays("refused");
     });
   },
 );

@@ -104,6 +104,55 @@ describe("retry loop on Codex path", () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ["a rate limit", "rate_limit_exceeded: too many requests"],
+    ["a request that is too large", "context_length_exceeded: maximum context length"],
+  ])("%s in the middle of a reply tries again and shows only the whole one", async (_what, why) => {
+    let calls = 0;
+    const complete = vi.fn(async (params: { onTextDelta?: (delta: string) => void }) => {
+      calls++;
+      if (calls > 1) return mkAssistant("Ride easy tomorrow.");
+      params.onTextDelta?.("Ride ea");
+      throw new Error(why);
+    });
+    vi.useFakeTimers();
+    const agent = await setupAgent(complete);
+    const shown: string[] = [];
+
+    const reply = agent.chat("mid-reply", "How should I ride?", undefined, (event) => {
+      if (event.type === "text_delta") shown.push(event.delta);
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await expect(reply).resolves.toBe("Ride easy tomorrow.");
+    expect(shown).toEqual(["Ride easy tomorrow."]);
+    vi.useRealTimers();
+  });
+
+  it("a dropped connection in the middle of a reply keeps the text", async () => {
+    const complete = vi.fn(async (params: { onTextDelta?: (delta: string) => void }) => {
+      params.onTextDelta?.("Ride ea");
+      throw new TypeError("terminated", { cause: { code: "UND_ERR_SOCKET" } });
+    });
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const agent = await setupAgent(complete);
+    const shown: string[] = [];
+    const failures: string[] = [];
+
+    const reply = agent.chat("dropped", "How should I ride?", undefined, (event) => {
+      if (event.type === "text_delta") shown.push(event.delta);
+      if (event.type === "error") failures.push(event.kind);
+    });
+    const settled = expect(reply).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settled;
+
+    expect(shown.at(-1)).toBe("Ride ea");
+    expect(failures).toEqual(["reply-cut"]);
+    vi.useRealTimers();
+  });
+
   it("propagates the error after MAX_RATE_LIMIT_ATTEMPTS exhausts", async () => {
     const complete = vi.fn(async () => {
       throw new Error("rate_limit_exceeded: too many requests");

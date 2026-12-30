@@ -7,6 +7,8 @@ export const TAINTED_BY_WRITES_MESSAGE = msg("coach.fallback.writesSaved");
 export const STEP_LIMIT_TRUNCATION_MESSAGE = msg("coach.fallback.stepLimit");
 export const PROTOCOL_FAILURE_MESSAGE = msg("chat.notice.protocolFailure");
 export const SAVED_INFORMATION_UNVERIFIED_MESSAGE = msg("chat.notice.savedUnverified");
+export const NOTE_SAVED_MESSAGE = msg("coach.error.noteSaved");
+export const NOTE_SAVED_REPLY_CUT_MESSAGE = msg("coach.error.noteSavedReplyCut");
 export const DISK_FULL_NOTE = msg("coach.history.diskFull");
 export const WORKOUT_PREPARATION_FAILED_MESSAGE = msg("coach.workoutPreparation.failed");
 export const WORKOUT_PREPARATION_PREPARED_MESSAGE = msg("coach.workoutPreparation.prepared");
@@ -32,7 +34,7 @@ export function coachReplyMessage(input: {
   return input.message;
 }
 
-export type TurnFailure = FailureReason | "budget";
+export type TurnFailure = FailureReason | "budget" | "cut";
 
 export interface TurnFailureRoute {
   readonly provider: EngineLlmProvider;
@@ -160,6 +162,8 @@ export function presentTurnFailure(
         kind: "provider-refused",
         message: msg("coach.error.providerRefused", { provider }),
       };
+    case "cut":
+      return { kind: "reply-cut", message: msg("coach.error.replyCut") };
     case "budget":
     case "overflow":
     case "unknown":

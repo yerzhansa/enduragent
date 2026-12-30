@@ -470,7 +470,7 @@ export type UsageCallOutcome = "ok" | "error";
 
 export type UsageErrorClass = FailureReason | "aborted";
 
-export type TurnErrorClass = UsageErrorClass | "budget";
+export type TurnErrorClass = UsageErrorClass | "budget" | "cut";
 
 export interface UsageLedgerLine {
   readonly ts: number;
@@ -620,6 +620,11 @@ export interface LanguageResolverPort {
   }): Promise<LanguageResolution>;
 }
 
+export interface SavedNote {
+  readonly kind: "daily" | "event" | "section";
+  readonly text: string;
+}
+
 export interface ClaimedTurn {
   readonly claimId: string;
   readonly turnId: string;
@@ -630,12 +635,14 @@ export interface ClaimedTurn {
     readonly attachmentIds: readonly string[];
   }[];
   readonly isOption: boolean;
+  readonly savedBefore?: readonly SavedNote[];
 }
 
 export interface ChatSenderPort {
   readonly chatId: string;
   claimed(): ClaimedTurn | null;
   refused(claimId: string, hold: AiFailedHold): void;
+  noteSaved(claimId: string, note: SavedNote): void;
   turnStored(turnId: string): Promise<void>;
 }
 

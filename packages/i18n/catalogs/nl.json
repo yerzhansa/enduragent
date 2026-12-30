@@ -1035,6 +1035,7 @@
         "aiNoCredits": "Coach-AI: {{provider}}, nog geen tegoed",
         "aiChecking": "Coach-AI controleren: {{provider}}…",
         "aiNotAnswering": "Coach-AI: {{provider}} reageerde niet op een testbericht",
+        "aiRefused": "Coach-AI: {{provider}} heeft je laatste bericht geweigerd",
         "aiUnreachable": "Coach-AI: {{provider}} was niet bereikbaar"
       },
       "rides": {
@@ -1853,7 +1854,13 @@
       "freeCoachCredits": "Je gratis credits zijn op. Open {{product}} op je computer om een andere AI te kiezen.",
       "freeCoachNotEnough": "Er zijn niet genoeg gratis credits meer voor een antwoord. Open {{product}} op je computer om een andere AI te kiezen.",
       "freeCoachOtherDevice": "Free Coach is aangemeld op een ander apparaat. Open {{product}} op je computer om je opnieuw aan te melden.",
-      "providerRefused": "{{provider}} heeft het verzoek geweigerd. Kies een ander model of een andere AI in Instellingen en stuur je bericht daarna opnieuw."
+      "noteSaved": "De coach heeft een notitie opgeslagen, maar je bericht kreeg geen antwoord.",
+      "noteSavedInfoLabel": "Wat er misging",
+      "noteSavedReplyCut": "De coach heeft een notitie opgeslagen, maar het antwoord werd afgebroken.",
+      "providerRefused": "{{provider}} heeft het verzoek geweigerd. Kies een ander model of een andere AI in Instellingen en stuur je bericht daarna opnieuw.",
+      "replyCut": "Het antwoord werd vóór het einde afgebroken.",
+      "replyCutInfo": "Opnieuw proberen schrijft een nieuw antwoord in de plaats, en Verwerpen bewaart wat hier staat.",
+      "replyCutInfoLabel": "Wat Opnieuw proberen en Verwerpen doen"
     },
     "fallback": {
       "stepLimit": "Ik heb het maximale aantal stappen bereikt bij het verzamelen van gegevens. Vraag me om door te gaan, dan pak ik het op waar ik gebleven was.",
@@ -2102,8 +2109,6 @@
       "freeModel": "Je gebruikt het gratis model van {{provider}}, met een beperkt aantal gratis aanvragen per dag.",
       "freeModelInfo": "{{provider}} staat per dag een beperkt aantal gratis aanvragen toe, en één antwoord kan er meerdere gebruiken.",
       "freeModelInfoLabel": "Over het gratis model van {{provider}}",
-      "interruptedNothingSaved": "Het antwoord werd afgebroken voordat er iets van was opgeslagen.",
-      "keptAtStop": "Alleen het deel dat was opgeslagen toen je op Stoppen drukte, blijft bewaard.",
       "key": {
         "addApiCredit": "API-tegoed toevoegen",
         "auth": "{{provider}} heeft deze sleutel niet geaccepteerd.",
@@ -2131,6 +2136,7 @@
       "refused": "{{provider}} heeft dit verzoek geweigerd.",
       "check": {
         "notAnswering": "{{provider}} reageerde niet op een testbericht, dus antwoorden kunnen mislukken.",
+        "refused": "{{provider}} heeft je laatste bericht geweigerd, dus stuur een nieuw bericht om het opnieuw te proberen.",
         "unreachable": "{{product}} kon {{provider}} niet bereiken, dus antwoorden kunnen mislukken."
       }
     },
@@ -2587,6 +2593,7 @@
       "spendCap": "Dagelijkse uitgavenlimiet bereikt; het wordt morgen verstuurd of zodra je de limiet verhoogt."
     },
     "reply": {
+      "notComplete": "Dit antwoord is niet volledig.",
       "readingData": "Je trainingsgegevens controleren…",
       "stopFailed": "Kan het antwoord niet stoppen. Druk nogmaals op Stoppen.",
       "thinking": "De coach antwoordt…"

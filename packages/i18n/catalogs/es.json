@@ -1035,6 +1035,7 @@
         "aiNoCredits": "IA del entrenador: {{provider}}, aún sin créditos",
         "aiChecking": "Comprobando la IA del entrenador: {{provider}}…",
         "aiNotAnswering": "IA del entrenador: {{provider}} no respondió a un mensaje de prueba",
+        "aiRefused": "IA del entrenador: {{provider}} rechazó tu último mensaje",
         "aiUnreachable": "IA del entrenador: no se pudo conectar con {{provider}}"
       },
       "rides": {
@@ -1853,7 +1854,13 @@
       "freeCoachCredits": "Se acabaron tus créditos gratuitos. Abre {{product}} en tu ordenador para elegir otra IA.",
       "freeCoachNotEnough": "No quedan suficientes créditos gratuitos para una respuesta. Abre {{product}} en tu ordenador para elegir otra IA.",
       "freeCoachOtherDevice": "Free Coach tiene la sesión iniciada en otro dispositivo. Abre {{product}} en tu ordenador para volver a iniciar sesión.",
-      "providerRefused": "{{provider}} rechazó la solicitud. Elige otro modelo u otra IA en Ajustes y vuelve a enviar tu mensaje."
+      "noteSaved": "El entrenador guardó una nota, pero tu mensaje quedó sin respuesta.",
+      "noteSavedInfoLabel": "Qué ha fallado",
+      "noteSavedReplyCut": "El entrenador guardó una nota, pero la respuesta se cortó.",
+      "providerRefused": "{{provider}} rechazó la solicitud. Elige otro modelo u otra IA en Ajustes y vuelve a enviar tu mensaje.",
+      "replyCut": "La respuesta se cortó antes de terminar.",
+      "replyCutInfo": "Reintentar escribe una respuesta nueva en su lugar y Descartar conserva lo que hay aquí.",
+      "replyCutInfoLabel": "Qué hacen Reintentar y Descartar"
     },
     "fallback": {
       "stepLimit": "He alcanzado el límite de pasos al recopilar datos. Pídeme que continúe y retomaré donde lo dejé.",
@@ -2102,8 +2109,6 @@
       "freeModel": "Usando el modelo gratuito de {{provider}}, que tiene un número limitado de solicitudes gratuitas al día.",
       "freeModelInfo": "{{provider}} permite un número limitado de solicitudes gratuitas al día, y una respuesta puede usar varias.",
       "freeModelInfoLabel": "Sobre el modelo gratuito de {{provider}}",
-      "interruptedNothingSaved": "La respuesta se cortó antes de guardarse ninguna parte.",
-      "keptAtStop": "Solo se conserva la parte guardada al pulsar Detener.",
       "key": {
         "addApiCredit": "Añadir crédito de API",
         "auth": "{{provider}} no aceptó esta clave.",
@@ -2131,6 +2136,7 @@
       "refused": "{{provider}} rechazó esta solicitud.",
       "check": {
         "notAnswering": "{{provider}} no respondió a un mensaje de prueba, así que las respuestas pueden fallar.",
+        "refused": "{{provider}} rechazó tu último mensaje, así que envía otro para volver a intentarlo.",
         "unreachable": "{{product}} no pudo conectar con {{provider}}, así que las respuestas pueden fallar."
       }
     },
@@ -2587,6 +2593,7 @@
       "spendCap": "Límite de gasto diario alcanzado: se enviará mañana o cuando subas el límite."
     },
     "reply": {
+      "notComplete": "Esta respuesta no está completa.",
       "readingData": "Comprobando tus datos de entrenamiento…",
       "stopFailed": "No se pudo detener la respuesta. Vuelve a pulsar Detener.",
       "thinking": "El entrenador está respondiendo…"

@@ -257,16 +257,13 @@ describe("CoachAgent selective Garmin attribution", () => {
     expect(await agent.chat("strip", "Hello")).toBe("General guidance.");
   });
 
-  it("delivers and persists a fallback when the model returns only the footer", async () => {
+  it("fails as an empty reply when the model returns only the footer", async () => {
     const agent = await setupAgent(
       vi.fn(async () => assistant(` \n${GARMIN_DATA_ATTRIBUTION}\n `)),
     );
 
-    const reply = await agent.chat("footer-only", "Hello");
-
-    expect(reply).toContain("ran out of steps");
-    expect(reply.trim()).not.toBe("");
-    expect(assistantHistory("footer-only")[0]?.content).toBe(reply);
+    await expect(agent.chat("footer-only", "Hello")).rejects.toThrow("without a text");
+    expect(assistantHistory("footer-only")).toEqual([]);
   });
 
   it("observes a memoized Garmin result on every delivery", async () => {

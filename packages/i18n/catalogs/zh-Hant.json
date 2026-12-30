@@ -1028,6 +1028,7 @@
         "aiNoCredits": "教練 AI：{{provider}}，尚無額度",
         "aiChecking": "正在檢查教練 AI：{{provider}}…",
         "aiNotAnswering": "教練 AI：{{provider}} 未回應測試訊息",
+        "aiRefused": "教練 AI：{{provider}} 拒絕了你的上一則訊息",
         "aiUnreachable": "教練 AI：無法連線至 {{provider}}"
       },
       "rides": {
@@ -1799,7 +1800,13 @@
       "freeCoachCredits": "你的免費點數已用完。請在電腦上開啟 {{product}}，選擇其他 AI。",
       "freeCoachNotEnough": "剩餘的免費點數不足以產生一則回覆。請在電腦上開啟 {{product}}，選擇其他 AI。",
       "freeCoachOtherDevice": "Free Coach 已在另一部裝置上登入。請在電腦上開啟 {{product}} 重新登入。",
-      "providerRefused": "{{provider}} 拒絕了請求。請在設定中選擇其他模型或 AI，然後重新傳送訊息。"
+      "noteSaved": "教練儲存了一則備註，但沒有回覆你的訊息。",
+      "noteSavedInfoLabel": "出了什麼問題",
+      "noteSavedReplyCut": "教練儲存了一則備註，但回覆中斷了。",
+      "providerRefused": "{{provider}} 拒絕了請求。請在設定中選擇其他模型或 AI，然後重新傳送訊息。",
+      "replyCut": "回覆在結束前中斷了。",
+      "replyCutInfo": "「重試」會寫一則新回覆來取代，「捨棄」會保留現有內容。",
+      "replyCutInfoLabel": "「重試」和「捨棄」的作用"
     },
     "fallback": {
       "stepLimit": "收集資料時已達到步驟上限。告訴我繼續，我就會接著處理。",
@@ -2048,8 +2055,6 @@
       "freeModel": "正在使用 {{provider}} 的免費模型，每天的免費請求次數有限。",
       "freeModelInfo": "{{provider}} 每天的免費請求次數有限，一次回覆可能會用掉多次。",
       "freeModelInfoLabel": "關於 {{provider}} 的免費模型",
-      "interruptedNothingSaved": "回覆在儲存任何內容之前就中斷了。",
-      "keptAtStop": "只會保留按下「停止」時已儲存的部分。",
       "key": {
         "addApiCredit": "新增 API 額度",
         "auth": "{{provider}} 未接受此金鑰。",
@@ -2077,6 +2082,7 @@
       "refused": "{{provider}} 拒絕了此請求。",
       "check": {
         "notAnswering": "{{provider}} 未回應測試訊息，回覆可能會失敗。",
+        "refused": "{{provider}} 拒絕了你的上一則訊息，請傳送一則新訊息再試一次。",
         "unreachable": "{{product}} 無法連線至 {{provider}}，回覆可能會失敗。"
       }
     },
@@ -2512,6 +2518,7 @@
       "spendCap": "已達到每日支出上限，將在明天或你提高上限後傳送。"
     },
     "reply": {
+      "notComplete": "這則回覆不完整。",
       "readingData": "正在檢查訓練資料…",
       "stopFailed": "無法停止回覆，請再按一次「停止」。",
       "thinking": "教練正在回覆…"

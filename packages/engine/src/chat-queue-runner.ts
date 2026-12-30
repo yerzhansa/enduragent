@@ -146,6 +146,11 @@ export function createChatQueueRunner(
       .join("\n\n");
     let decision: CoachDecisionReadModel | undefined;
     let planIntakePatch: PlanIntakePatch | undefined;
+    const accept = (): void => {
+      if (run.accepted) return;
+      run.accepted = true;
+      if (!turn.isOption) recordSent(chatId, turn.claimId);
+    };
     const text = await agent.chat(
       chatId,
       messages.map((item) => item.text).join("\n\n"),
@@ -153,6 +158,11 @@ export function createChatQueueRunner(
         languageDetectionText: messages.at(-1)?.text ?? "",
         resumesTurn: turn.started !== "new",
         refusedBefore: turn.started === "after-refusal",
+        ...(turn.savedBefore === undefined ? {} : { savedBefore: turn.savedBefore }),
+        onNoteSaved: (note) => {
+          accept();
+          if (sender?.chatId === chatId) sender.noteSaved(turn.claimId, note);
+        },
         ...(turn.isOption ? { athleteText: "" } : {}),
         ...(attachmentContext.length === 0 ? {} : { attachmentContext }),
         ...(prepared?.nativeMedia === undefined ? {} : { nativeMedia: prepared.nativeMedia }),
@@ -167,15 +177,8 @@ export function createChatQueueRunner(
         if (event.type === "interrupted") run.interrupted = true;
         if (event.type === "error") run.failedKind = event.kind;
         publish(event);
-        if (
-          !run.accepted &&
-          event.type !== "turn-start" &&
-          event.type !== "error" &&
-          event.type !== "interrupted"
-        ) {
-          run.accepted = true;
-          if (!turn.isOption) recordSent(chatId, turn.claimId);
-        }
+        if (event.type !== "turn-start" && event.type !== "error" && event.type !== "interrupted")
+          accept();
       },
       (requested) => {
         decision = requested;

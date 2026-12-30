@@ -289,7 +289,12 @@ export class ChatQueueStore {
         position,
       ) => ({ ...item, position, restored: !this.freshIds.has(item.queuedMessageId) }),
     );
-    const { refused: _refused, ...claim } = state.claim ?? { status: "claimed" };
+    const {
+      refused: _refused,
+      saved: _saved,
+      ended: _ended,
+      ...claim
+    } = state.claim ?? { status: "claimed" };
     const stopped = claim.status === "retry-required" && state.items[0]?.kind !== "option";
     return ChatQueueSnapshotSchema.parse({
       schemaVersion: 1,

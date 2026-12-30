@@ -1035,6 +1035,7 @@
         "aiNoCredits": "IA du coach : {{provider}}, pas encore de crédits",
         "aiChecking": "Vérification de l’IA du coach : {{provider}}…",
         "aiNotAnswering": "IA du coach : {{provider}} n’a pas répondu à un message de test",
+        "aiRefused": "IA du coach : {{provider}} a refusé ton dernier message",
         "aiUnreachable": "IA du coach : impossible de joindre {{provider}}"
       },
       "rides": {
@@ -1853,7 +1854,13 @@
       "freeCoachCredits": "Tes crédits gratuits sont épuisés. Ouvre {{product}} sur ton ordinateur pour choisir une autre IA.",
       "freeCoachNotEnough": "Il ne reste plus assez de crédits gratuits pour une réponse. Ouvre {{product}} sur ton ordinateur pour choisir une autre IA.",
       "freeCoachOtherDevice": "Free Coach est connecté sur un autre appareil. Ouvre {{product}} sur ton ordinateur pour te reconnecter.",
-      "providerRefused": "{{provider}} a refusé la demande. Choisis un autre modèle ou une autre IA dans Paramètres, puis renvoie ton message."
+      "noteSaved": "Le coach a enregistré une note, mais ton message est resté sans réponse.",
+      "noteSavedInfoLabel": "Ce qui s’est passé",
+      "noteSavedReplyCut": "Le coach a enregistré une note, mais la réponse a été coupée.",
+      "providerRefused": "{{provider}} a refusé la demande. Choisis un autre modèle ou une autre IA dans Paramètres, puis renvoie ton message.",
+      "replyCut": "La réponse a été coupée avant la fin.",
+      "replyCutInfo": "Réessayer écrit une nouvelle réponse à la place, et Abandonner garde ce qui est ici.",
+      "replyCutInfoLabel": "Ce que font Réessayer et Abandonner"
     },
     "fallback": {
       "stepLimit": "J’ai atteint ma limite d’étapes en recueillant les données — demande-moi de continuer et je reprendrai là où je me suis arrêté.",
@@ -2102,8 +2109,6 @@
       "freeModel": "Tu utilises le modèle gratuit de {{provider}}, limité à un certain nombre de requêtes gratuites par jour.",
       "freeModelInfo": "{{provider}} autorise un nombre limité de requêtes gratuites par jour, et une réponse peut en utiliser plusieurs.",
       "freeModelInfoLabel": "À propos du modèle gratuit de {{provider}}",
-      "interruptedNothingSaved": "La réponse a été coupée avant que quoi que ce soit ne soit enregistré.",
-      "keptAtStop": "Seule la partie enregistrée quand tu as appuyé sur Arrêter est conservée.",
       "key": {
         "addApiCredit": "Ajouter du crédit API",
         "auth": "{{provider}} n’a pas accepté cette clé.",
@@ -2131,6 +2136,7 @@
       "refused": "{{provider}} a refusé cette demande.",
       "check": {
         "notAnswering": "{{provider}} n’a pas répondu à un message de test, les réponses risquent donc d’échouer.",
+        "refused": "{{provider}} a refusé ton dernier message ; envoies-en un autre pour réessayer.",
         "unreachable": "{{product}} n’a pas pu joindre {{provider}}, les réponses risquent donc d’échouer."
       }
     },
@@ -2587,6 +2593,7 @@
       "spendCap": "Plafond de dépenses quotidien atteint : l’envoi se fera demain ou quand tu l’augmenteras."
     },
     "reply": {
+      "notComplete": "Cette réponse n’est pas complète.",
       "readingData": "Vérification de tes données d’entraînement…",
       "stopFailed": "Impossible d’arrêter la réponse. Appuie de nouveau sur Arrêter.",
       "thinking": "Le coach répond…"

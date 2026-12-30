@@ -71,6 +71,7 @@ export type CoachAiReceiptState =
   | "checking"
   | "not-answering"
   | "unreachable"
+  | "refused"
   | "other-device"
   | "key-failed"
   | "no-credits-yet"
@@ -119,9 +120,15 @@ function freeCoachHoldReceipt(hold: AiFailedHold, credits: number | null): Coach
 }
 
 function checkedReceipt(check: CoachSetupInputs["aiCheck"]): CoachAiReceiptState {
-  return check === "checking" || check === "not-answering" || check === "unreachable"
-    ? check
-    : "connected";
+  switch (check) {
+    case "checking":
+    case "not-answering":
+    case "unreachable":
+    case "refused":
+      return check;
+    default:
+      return "connected";
+  }
 }
 
 export function coachSetupView(input: CoachSetupInputs): CoachSetupView {

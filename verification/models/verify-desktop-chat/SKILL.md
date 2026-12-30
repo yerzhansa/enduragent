@@ -109,12 +109,19 @@ Each row names the property and the rules that were taken out to show that it ca
 
 `ChatQueue.tla` has slow saves, but no failed save. `ReplySaving.tla` has the steps that this adds: the coach process keeps the reply (`not-saved`), saves it again by itself, and Retry only saves. From a saved reply on, the steps are the same as in `ChatQueue.tla`, so this model has no cards and no questions.
 
+It also has a reply that was cut off before its end (`CutOff`). Its written part goes into the history as a try that did not finish. When that save fails, the part is lost: it is not kept in memory, so it never becomes `kept`, and Retry asks the AI again. The claim keeps how the reply ended (`ended`), and `truth` is how it really ended.
+
+The note that the Coach saves during a reply (`SaveNote`) is here too, and not in `ChatQueue.tla`: with it, that model did not finish in 5 minutes. Nothing is lost by that. `ChatQueue.tla` lets every running reply be refused or stop, with or without a note, and in both cases the turn keeps its place in the queue.
+
 | Property | Plain meaning | Spec 004 | Breaks without |
 | --- | --- | --- | --- |
 | `SavedAtMostOnce` | The history has a reply at most once, also when the app quits right after the save | FR-004, SC-001 | `forget-after-saving`, `close-saved-turns` |
 | `DiscardedIsNeverSaved` | After Discard the reply never comes into the history, and a saved reply cannot be discarded | FR-006 | `one-save-at-a-time`, `save-only-this-turn` |
 | `FinishedIsNotAskedAgain` | The AI is not asked again for a reply that it finished. Only a quit loses the reply. | FR-006 | `keep-the-reply`, `retry-only-saves` |
 | `LaterMessagesWait` | A later message goes only after the earlier ones are saved or discarded | FR-004 | `unsaved-holds-the-queue`, `send-in-order` |
+| `OnlyAFinishedReplyIsSaved` | The written part of a cut reply never comes into the history as the answer | Issue 516 | `part-is-no-reply` |
+| `EndIsTrue` | What the window says after a restart about how the reply ended is how the last try ended. When the app closed during the reply, it says nothing of an end. | Issue 516 | `new-try-forgets-the-end` |
+| `NothingIsSavedTwice` | A new try of a turn does not save the note of an earlier try again, because the claim keeps the note and the Coach is told of it. This is true after Retry, after the AI refused the turn, and after a restart. When a step fails, a tool call of that step never starts, so the try that the engine starts by itself does not save the note again. | Issue 519 | `tell-the-saved-note`, `claim-keeps-the-note`, `restart-keeps-the-note`, `failed-step-starts-nothing` |
 | `KeptReplyEnds` | A kept reply does not stay for ever. It is saved without a press when the disk has room again. | FR-004 | `save-again-without-a-press` |
 | `NextMessageGoes` | When the kept reply is saved or discarded, the next message goes by itself | FR-004 | `saving-wakes-the-queue` |
 
@@ -133,6 +140,13 @@ It leaves out a write that lands while its answer is lost, an edit in intervals.
 
 ## What the model leaves out
 
+- **How a reply ends for each AI.** Which answer counts as cut, empty or failed is in `reply-end-on-every-route.test.ts`.
+- **A tool that still runs when its try ends.** The model has only calls of a step that failed. A tool of a whole step that is still running when a time limit ends the try is not in it.
+- **A note without its claim.** The model saves the note and its line in the claim in one step. When the app quits between the two, or the claim cannot be written, Retry can save the note again.
+- **A message that counts as sent.** A note counts as an answer of the AI, so a refusal after it is a failure that waits for Retry, and the message counts as sent one time. The models have both ends of a refused reply, but not the rule that chooses between them. `reply-after-a-saved-note.test.ts` has it.
+- **A note on a full disk.** The memory is on the same disk, so the model saves no note while the disk is full.
+- **A second note in the same try.** After the Coach was told of the saved note, it can still save a different one. If the two notes say the same is the Coach's judgement.
+- **A failure and a Stop are one end.** `ended` has `stopped` for both. `desktop-chat-sender.test.ts` checks each word that the claim keeps.
 - **The text box.** The model has no text box, so it does not check that it stays on (FR-001, FR-002, C-005). It checks only that a card never stops the queue. `coach-chat-composer.test.tsx` checks the text box.
 - **How fast a fix of the AI is seen.** The model has one step for all the ways to check again: the window gets the focus, a sign-in ends, or 30 minutes pass. Only the last one always comes. The start of the coach process is in the model. Tests check each way.
 - **A Remove that comes too late.** With no connection, the reply can start before the coach process hears of the Remove. Then the message was sent, and the window shows it again.
@@ -158,7 +172,7 @@ It leaves out a write that lands while its answer is lost, an edit in intervals.
 | `ReplySaving.cfg` | 3 | – | 0 | 0 | 4 |
 | `CustomWorkoutActions.cfg` | – | – | – | – | 3 |
 
-An outside event is a quit, a changed AI, an AI that stops working, a reached spend limit, a passed day, a changed account, a lost answer or change, a closed window, or Delete history. In `ReplySaving.cfg` it is a quit or a disk that fills. An event that only repairs does not count: an AI that works again, a limit that lifts, and a disk that has room again. So one run of `ChatQueue.cfg` can reach the limit and lift it again. A short form in ChatWorkout and ChatFeed moves without an event. `CustomWorkoutActions.cfg` has one workout and three presses (Keep, Restore and Remove), and each press can fail once.
+An outside event is a quit, a changed AI, an AI that stops working, a reached spend limit, a passed day, a changed account, a lost answer or change, a closed window, or Delete history. In `ReplySaving.cfg` it is a quit, a disk that fills, a refusal of the AI or a step that fails. An event that only repairs does not count: an AI that works again, a limit that lifts, and a disk that has room again. So one run of `ChatQueue.cfg` can reach the limit and lift it again. A short form in ChatWorkout and ChatFeed moves without an event. `CustomWorkoutActions.cfg` has one workout and three presses (Keep, Restore and Remove), and each press can fail once.
 
 No model has more than 15 variables or 3 million states. `ChatWorkout.tla` has 15: the same-day choice (`ride`), the posted result (`told`) and the version of the Replace click (`chosenAt`) are the last three. `architecture.md` section 12 has the results.
 

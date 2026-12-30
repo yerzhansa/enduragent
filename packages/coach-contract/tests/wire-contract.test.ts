@@ -1498,6 +1498,7 @@ describe("additive protocol signals", () => {
       "free-coach-other-device",
       "free-coach-unavailable",
       "provider-refused",
+      "reply-cut",
     ] as const;
     expect(AgentErrorKindSchema.options).toEqual(kinds);
     for (const kind of kinds) {

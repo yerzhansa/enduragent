@@ -1035,6 +1035,7 @@
         "aiNoCredits": "IA do treinador: {{provider}}, ainda sem créditos",
         "aiChecking": "A verificar a IA do treinador: {{provider}}…",
         "aiNotAnswering": "IA do treinador: {{provider}} não respondeu a uma mensagem de teste",
+        "aiRefused": "IA do treinador: {{provider}} recusou a tua última mensagem",
         "aiUnreachable": "IA do treinador: não foi possível ligar a {{provider}}"
       },
       "rides": {
@@ -1853,7 +1854,13 @@
       "freeCoachCredits": "Os teus créditos gratuitos acabaram. Abre o {{product}} no teu computador para escolheres outra IA.",
       "freeCoachNotEnough": "Já não há créditos gratuitos suficientes para uma resposta. Abre o {{product}} no teu computador para escolheres outra IA.",
       "freeCoachOtherDevice": "O Free Coach tem sessão iniciada noutro dispositivo. Abre o {{product}} no teu computador para iniciares sessão novamente.",
-      "providerRefused": "{{provider}} recusou o pedido. Escolhe outro modelo ou outra IA em Definições e envia a tua mensagem de novo."
+      "noteSaved": "O treinador guardou uma nota, mas a tua mensagem ficou sem resposta.",
+      "noteSavedInfoLabel": "O que correu mal",
+      "noteSavedReplyCut": "O treinador guardou uma nota, mas a resposta foi cortada.",
+      "providerRefused": "{{provider}} recusou o pedido. Escolhe outro modelo ou outra IA em Definições e envia a tua mensagem de novo.",
+      "replyCut": "A resposta foi cortada antes do fim.",
+      "replyCutInfo": "Tentar novamente escreve uma nova resposta no lugar, e Descartar mantém o que está aqui.",
+      "replyCutInfoLabel": "O que fazem Tentar novamente e Descartar"
     },
     "fallback": {
       "stepLimit": "Atingi o limite de passos ao reunir os dados. Pede-me para continuar e retomo de onde fiquei.",
@@ -2102,8 +2109,6 @@
       "freeModel": "A usar o modelo gratuito de {{provider}}, que tem um número limitado de pedidos gratuitos por dia.",
       "freeModelInfo": "{{provider}} permite um número limitado de pedidos gratuitos por dia, e uma resposta pode usar vários.",
       "freeModelInfoLabel": "Sobre o modelo gratuito de {{provider}}",
-      "interruptedNothingSaved": "A resposta foi interrompida antes de se guardar alguma parte.",
-      "keptAtStop": "Só fica a parte guardada quando carregaste em Parar.",
       "key": {
         "addApiCredit": "Adicionar crédito de API",
         "auth": "{{provider}} não aceitou esta chave.",
@@ -2131,6 +2136,7 @@
       "refused": "{{provider}} recusou este pedido.",
       "check": {
         "notAnswering": "{{provider}} não respondeu a uma mensagem de teste, por isso as respostas podem falhar.",
+        "refused": "{{provider}} recusou a tua última mensagem, por isso envia outra para tentares de novo.",
         "unreachable": "{{product}} não conseguiu ligar-se a {{provider}}, por isso as respostas podem falhar."
       }
     },
@@ -2587,6 +2593,7 @@
       "spendCap": "Limite de gastos diário atingido: é enviada amanhã ou quando aumentares o limite."
     },
     "reply": {
+      "notComplete": "Esta resposta não está completa.",
       "readingData": "A verificar os teus dados de treino…",
       "stopFailed": "Não foi possível parar a resposta. Carrega outra vez em Parar.",
       "thinking": "O treinador está a responder…"

@@ -1035,6 +1035,7 @@
         "aiNoCredits": "Coach-KI: {{provider}}, noch kein Guthaben",
         "aiChecking": "Coach-KI wird geprüft: {{provider}} …",
         "aiNotAnswering": "Coach-KI: {{provider}} hat auf eine Testnachricht nicht geantwortet",
+        "aiRefused": "Coach-KI: {{provider}} hat deine letzte Nachricht abgelehnt",
         "aiUnreachable": "Coach-KI: {{provider}} war nicht erreichbar"
       },
       "rides": {
@@ -1853,7 +1854,13 @@
       "freeCoachCredits": "Deine kostenlosen Credits sind aufgebraucht. Öffne {{product}} auf deinem Computer, um eine andere KI zu wählen.",
       "freeCoachNotEnough": "Es sind nicht mehr genug kostenlose Credits für eine Antwort übrig. Öffne {{product}} auf deinem Computer, um eine andere KI zu wählen.",
       "freeCoachOtherDevice": "Free Coach ist auf einem anderen Gerät angemeldet. Öffne {{product}} auf deinem Computer, um dich erneut anzumelden.",
-      "providerRefused": "{{provider}} hat die Anfrage abgelehnt. Wähle in den Einstellungen ein anderes Modell oder eine andere KI und sende deine Nachricht dann erneut."
+      "noteSaved": "Der Coach hat eine Notiz gespeichert, aber deine Nachricht blieb ohne Antwort.",
+      "noteSavedInfoLabel": "Was schiefgelaufen ist",
+      "noteSavedReplyCut": "Der Coach hat eine Notiz gespeichert, aber die Antwort wurde abgebrochen.",
+      "providerRefused": "{{provider}} hat die Anfrage abgelehnt. Wähle in den Einstellungen ein anderes Modell oder eine andere KI und sende deine Nachricht dann erneut.",
+      "replyCut": "Die Antwort wurde vor ihrem Ende abgebrochen.",
+      "replyCutInfo": "„Erneut versuchen“ schreibt stattdessen eine neue Antwort, und „Verwerfen“ behält, was hier steht.",
+      "replyCutInfoLabel": "Was „Erneut versuchen“ und „Verwerfen“ tun"
     },
     "fallback": {
       "stepLimit": "Beim Sammeln der Daten habe ich mein Schrittlimit erreicht. Bitte mich weiterzumachen, dann mache ich dort weiter, wo ich aufgehört habe.",
@@ -2102,8 +2109,6 @@
       "freeModel": "Du nutzt das kostenlose Modell von {{provider}}, das pro Tag nur begrenzt viele kostenlose Anfragen erlaubt.",
       "freeModelInfo": "{{provider}} erlaubt pro Tag nur begrenzt viele kostenlose Anfragen, und eine Antwort kann mehrere verbrauchen.",
       "freeModelInfoLabel": "Über das kostenlose Modell von {{provider}}",
-      "interruptedNothingSaved": "Die Antwort brach ab, bevor etwas davon gespeichert wurde.",
-      "keptAtStop": "Nur der Teil, der beim Drücken von Stoppen gespeichert war, bleibt erhalten.",
       "key": {
         "addApiCredit": "API-Guthaben aufladen",
         "auth": "{{provider}} hat diesen Schlüssel nicht akzeptiert.",
@@ -2131,6 +2136,7 @@
       "refused": "{{provider}} hat diese Anfrage abgelehnt.",
       "check": {
         "notAnswering": "{{provider}} hat auf eine Testnachricht nicht geantwortet, Antworten können daher fehlschlagen.",
+        "refused": "{{provider}} hat deine letzte Nachricht abgelehnt. Sende eine neue, um es noch einmal zu versuchen.",
         "unreachable": "{{product}} konnte {{provider}} nicht erreichen, Antworten können daher fehlschlagen."
       }
     },
@@ -2587,6 +2593,7 @@
       "spendCap": "Tägliches Ausgabenlimit erreicht. Es wird morgen gesendet oder wenn du das Limit erhöhst."
     },
     "reply": {
+      "notComplete": "Diese Antwort ist nicht vollständig.",
       "readingData": "Deine Trainingsdaten werden geprüft…",
       "stopFailed": "Die Antwort konnte nicht gestoppt werden. Drück noch einmal auf Stoppen.",
       "thinking": "Der Coach antwortet…"

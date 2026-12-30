@@ -498,6 +498,9 @@
       "freeCoachOtherDevice": "Free Coach is signed in on another device. Open {{product}} on your computer to sign in again.",
       "keyRateLimited": "This key is being limited right now.",
       "modelUnavailable": "{{provider}} no longer serves this model. Pick another model in Settings, Coach, then send your message again.",
+      "noteSaved": "The coach saved a note, but your message got no answer.",
+      "noteSavedInfoLabel": "What went wrong",
+      "noteSavedReplyCut": "The coach saved a note, but the reply was cut off.",
       "openRouterCredits": "Your {{openrouter}} account doesn't have enough credits. Add credits on {{openrouter}}, then send your message again.",
       "providerCredentials": "The model provider rejected the API key — check your provider credentials.",
       "providerCredits": "Your {{provider}} account doesn’t have enough credits. Add credits with {{provider}}, then send your message again.",
@@ -505,6 +508,9 @@
       "providerRefused": "{{provider}} refused the request. Choose another model or AI in Settings, then send your message again.",
       "rateLimit": "Rate limited — please try again shortly.",
       "reauthSetup": "Your {{provider}} sign-in is no longer valid. Open Setup and sign in again.",
+      "replyCut": "The reply was cut off before its end.",
+      "replyCutInfo": "Retry writes a new reply in its place, and Discard keeps what is here.",
+      "replyCutInfoLabel": "What Retry and Discard do",
       "unknown": "Sorry, something went wrong. Please try again."
     },
     "fallback": {
@@ -697,6 +703,7 @@
       "chatGptSignIn": "Sign in with ChatGPT",
       "check": {
         "notAnswering": "{{provider}} didn’t answer a test message, so replies may fail.",
+        "refused": "{{provider}} refused your last message, so send another one to try again.",
         "unreachable": "{{product}} couldn’t reach {{provider}}, so replies may fail."
       },
       "connecting": "Chat is still connecting, so new messages wait and then send by themselves.",
@@ -708,8 +715,6 @@
       "freeModel": "Using {{provider}}’s free model, which has a limited number of free requests a day.",
       "freeModelInfo": "{{provider}} allows a limited number of free requests a day, and one reply can use several.",
       "freeModelInfoLabel": "About {{provider}}’s free model",
-      "interruptedNothingSaved": "The reply was cut off before any of it was saved.",
-      "keptAtStop": "Only the part saved when you pressed Stop is kept.",
       "key": {
         "addApiCredit": "Add API credit",
         "auth": "{{provider}} didn’t accept this key.",
@@ -1189,6 +1194,7 @@
       "spendCap": "Daily spend cap reached, so it sends tomorrow or when you raise the cap."
     },
     "reply": {
+      "notComplete": "This reply is not complete.",
       "readingData": "Checking your training data…",
       "stopFailed": "Couldn’t stop the reply. Press Stop again.",
       "thinking": "Coach is replying…"
@@ -2632,6 +2638,7 @@
         "aiKeyFailed": "Coach AI: {{provider}} key not working",
         "aiNoCredits": "Coach AI: {{provider}}, no credits yet",
         "aiNotAnswering": "Coach AI: {{provider}} didn’t answer a test message",
+        "aiRefused": "Coach AI: {{provider}} refused your last message",
         "aiUnreachable": "Coach AI: {{provider}} couldn’t be reached",
         "training": "Training data connected: {{source}}",
         "trainingFiles": "Training data added: ride files"

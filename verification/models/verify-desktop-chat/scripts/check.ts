@@ -126,6 +126,12 @@ const FAULTS: Record<Model, readonly (readonly [ruleOff: string, caughtBy: strin
     ["unsaved-holds-the-queue", "LaterMessagesWait"],
     ["save-again-without-a-press", "KeptReplyEnds"],
     ["saving-wakes-the-queue", "NextMessageGoes"],
+    ["part-is-no-reply", "OnlyAFinishedReplyIsSaved"],
+    ["new-try-forgets-the-end", "EndIsTrue"],
+    ["tell-the-saved-note", "NothingIsSavedTwice"],
+    ["claim-keeps-the-note", "NothingIsSavedTwice"],
+    ["restart-keeps-the-note", "NothingIsSavedTwice"],
+    ["failed-step-starts-nothing", "NothingIsSavedTwice"],
   ],
   CustomWorkoutActions: [
     ["one-action-at-a-time", "KeepOrRestoreNotBoth"],

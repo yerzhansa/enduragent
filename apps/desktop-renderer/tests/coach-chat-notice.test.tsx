@@ -32,14 +32,14 @@ describe("the one notice", () => {
         chatNotice(all, { keyNotice: PROBLEM, freeModelInUse: true }),
         chatNotice(all, { keyNotice: null, freeModelInUse: true }),
         chatNotice(
-          { ...all, state: chatState({ ...values, stopped: STOPPED }) },
+          { ...all, state: chatState({ ...values, sending: CAP }) },
           { keyNotice: null, freeModelInUse: true },
         ),
         chatNotice({ ...all, state: chatState(values) }, { keyNotice: null, freeModelInUse: true }),
         chatNotice({ ...all, state: chatState(values) }, NO_PROBLEM),
         chatNotice(open(values), NO_PROBLEM),
       ].map((notice) => notice?.kind ?? null);
-      expect(kinds).toEqual(["key", "spend-cap", "stopped", "free-model", "connecting", null]);
+      expect(kinds).toEqual(["key", "stopped", "spend-cap", "free-model", "connecting", null]);
     }
   });
 
@@ -60,25 +60,6 @@ describe("the one notice", () => {
     expect(retry(STOPPED)).toMatchObject({ canRetry: false });
     expect(retry({ ...STOPPED, reason: "not-saved" })).toMatchObject({ canRetry: true });
   });
-
-  it.each(["app-closed", "detached"] as const)(
-    "after %s, says the written part is kept only when the conversation shows it",
-    (reason) => {
-      const names = { provider: String, activeProvider: null, amount: String };
-      const stopped = { ...STOPPED, turnId: "turn-1", reason };
-      const textOf = (items: ChatState["items"]) => {
-        const notice = chatNotice(open({ items, stopped }), NO_PROBLEM);
-        return notice === null ? null : noticeView(notice, names).text.key;
-      };
-      expect(textOf([turnItem(1, { coachText: "Two rest days give" })])).toBe(
-        "coachChat.notice.keptAtStop",
-      );
-      const nothingSaved = "coachChat.notice.interruptedNothingSaved";
-      expect(textOf([])).toBe(nothingSaved);
-      expect(textOf([turnItem(2)])).toBe(nothingSaved);
-      expect(textOf([turnItem(1, { coachText: "" })])).toBe(nothingSaved);
-    },
-  );
 
   it("after Stop, says the written part is kept", () => {
     const names = { provider: String, activeProvider: null, amount: String };

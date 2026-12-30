@@ -1028,6 +1028,7 @@
         "aiNoCredits": "コーチのAI: {{provider}}、まだクレジットがありません",
         "aiChecking": "コーチのAIを確認中: {{provider}}…",
         "aiNotAnswering": "コーチのAI: {{provider}}がテストメッセージに応答しませんでした",
+        "aiRefused": "コーチのAI: {{provider}}が前回のメッセージを拒否しました",
         "aiUnreachable": "コーチのAI: {{provider}}に接続できませんでした"
       },
       "rides": {
@@ -1799,7 +1800,13 @@
       "freeCoachCredits": "無料クレジットを使い切りました。別のAIを選ぶには、コンピューターで{{product}}を開いてください。",
       "freeCoachNotEnough": "返信に必要な無料クレジットが足りません。別のAIを選ぶには、コンピューターで{{product}}を開いてください。",
       "freeCoachOtherDevice": "Free Coachは別のデバイスでサインインしています。もう一度サインインするには、コンピューターで{{product}}を開いてください。",
-      "providerRefused": "{{provider}}がリクエストを拒否しました。設定で別のモデルまたはAIを選択してから、もう一度メッセージを送信してください。"
+      "noteSaved": "コーチはメモを保存しましたが、メッセージへの返信はありませんでした。",
+      "noteSavedInfoLabel": "問題の内容",
+      "noteSavedReplyCut": "コーチはメモを保存しましたが、返信が途中で切れました。",
+      "providerRefused": "{{provider}}がリクエストを拒否しました。設定で別のモデルまたはAIを選択してから、もう一度メッセージを送信してください。",
+      "replyCut": "返信が途中で切れました。",
+      "replyCutInfo": "「再試行」は新しい返信に置き換え、「破棄」は今ある内容を残します。",
+      "replyCutInfoLabel": "「再試行」と「破棄」の動作"
     },
     "fallback": {
       "stepLimit": "データを集めている途中で処理ステップの上限に達しました。続けてほしいと伝えてもらえれば、中断したところから再開します。",
@@ -2048,8 +2055,6 @@
       "freeModel": "{{provider}}の無料モデルを使用中です。無料リクエストには1日の回数制限があります。",
       "freeModelInfo": "{{provider}}の無料リクエストには1日の回数制限があり、1回の返信で複数回使うことがあります。",
       "freeModelInfoLabel": "{{provider}}の無料モデルについて",
-      "interruptedNothingSaved": "返信は保存される前に途切れました。",
-      "keptAtStop": "「停止」を押した時点で保存されていた部分だけが残ります。",
       "key": {
         "addApiCredit": "APIクレジットを追加",
         "auth": "{{provider}}がこのキーを受け付けませんでした。",
@@ -2077,6 +2082,7 @@
       "refused": "{{provider}}がこのリクエストを拒否しました。",
       "check": {
         "notAnswering": "{{provider}}がテストメッセージに応答しなかったため、返信に失敗する可能性があります。",
+        "refused": "{{provider}}が前回のメッセージを拒否しました。もう一度試すには、新しいメッセージを送信してください。",
         "unreachable": "{{product}}が{{provider}}に接続できなかったため、返信に失敗する可能性があります。"
       }
     },
@@ -2512,6 +2518,7 @@
       "spendCap": "1日の利用額の上限に達しました。明日、または上限を上げたときに送信されます。"
     },
     "reply": {
+      "notComplete": "この返信は途中までです。",
       "readingData": "トレーニングデータを確認中…",
       "stopFailed": "返信を停止できませんでした。もう一度「停止」を押してください。",
       "thinking": "コーチが返信中…"
