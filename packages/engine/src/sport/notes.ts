@@ -21,6 +21,8 @@ export const isFlatList = ({ lines }: Note): boolean => lines.length > 0 && line
 
 export const isLabel = ({ lines }: Note): boolean => lines[0]?.isHeadingOrLabel === true;
 
+export const isList = (note: Note): boolean => !isLabel(note) && note.lines.every(isListLine);
+
 const endsItsNote = (line: PlacedLine | undefined): boolean =>
   line === undefined || line.isHeadingOrLabel || line.text.includes("\n");
 
@@ -64,6 +66,16 @@ export function notesIn(text: string): Note[] {
   });
 }
 
+export function withWholeLists(notes: readonly Note[]): Note[] {
+  const pieces: [Note, ...Note[]][] = [];
+  for (const note of notes) {
+    const piece = pieces.at(-1);
+    if (piece !== undefined && isList(piece[0]) && isList(note)) piece.push(note);
+    else pieces.push([note]);
+  }
+  return pieces.map((piece) => ({ ...piece[0], lines: piece.flatMap(({ lines }) => lines) }));
+}
+
 function startAFewLinesAbove(lines: readonly PlacedLine[], cut: number): number {
   let start = cut;
   let chars = 0;
@@ -85,7 +97,7 @@ function parentsInside(lines: readonly PlacedLine[], line: PlacedLine | undefine
 export function restOfNote(note: Note, row: number): Note {
   const { names, lines } = note;
   const above = lines.filter((line) => line.row <= row);
-  if (lines.every(isListLine)) {
+  if (isList(note)) {
     const item = above.filter(({ level }) => level === LIST_LEVEL).at(-1);
     return item === undefined ? note : { ...note, lines: lines.slice(lines.indexOf(item)) };
   }

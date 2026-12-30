@@ -4,7 +4,7 @@ import {
   withStoredHeadings,
   type PlacedLine,
 } from "./lines-in-place.js";
-import { isFlatList, isLabel, notesIn, type Note } from "./notes.js";
+import { isFlatList, isLabel, isList, notesIn, withWholeLists, type Note } from "./notes.js";
 
 const EARLIER_NOTES = "### Earlier notes";
 const PART_START = /(?=^### (?:Added \d{4}-\d{2}-\d{2}|Earlier notes)[^\S\n]*$)/mu;
@@ -12,7 +12,7 @@ const MARKER_LINE = /^### (?:Added \d{4}-\d{2}-\d{2}|Earlier notes)[^\S\n]*(?:\n
 const MARKERS_AT_THE_END = /(?:(?:^|\n)### (?:Added \d{4}-\d{2}-\d{2}|Earlier notes)\s*)+$/u;
 const DAY = /\d{4}-\d{2}-\d{2}/gu;
 const SHORT_TEXT_MAX_CHARS = 1_000;
-const NOTES_BELOW_A_NEW_SENTENCE = 2;
+const NOTES_BELOW_A_NEW_ONE = 2;
 
 export const DATE_NOT_KNOWN = "(date not known)";
 
@@ -42,103 +42,120 @@ export function above(content: string, oldPart: string, day?: string): string {
   return `${text.trimEnd()}\n${oldPart}`;
 }
 
-interface Part {
-  readonly day: string;
-  readonly notes: readonly Note[];
-}
-
-function partsOf(body: string): Part[] {
-  return body.split(PART_START).map((part) => ({
-    day: lastDayIn(markerOf(part) ?? "") ?? "",
-    notes: notesIn(part.replace(MARKER_LINE, "")),
-  }));
-}
-
 const isSentence = (note: Note): boolean => !isLabel(note) && !isFlatList(note);
 
-const wordsIn = (lines: readonly PlacedLine[]): string =>
-  lines.map(({ words, level }) => `${String(level)} ${words}`).join("\n");
+const rowOf = ({ words, level }: PlacedLine): string => `${String(level)} ${words}\n`;
 
-const isLong = ({ lines }: Note): boolean =>
-  lines.reduce((chars, { text }) => chars + text.length, 0) > SHORT_TEXT_MAX_CHARS;
+const rowsOf = (lines: readonly PlacedLine[]): string => `\n${lines.map(rowOf).join("")}`;
 
-function* textsToFind(note: Note): Generator<{ key: string; lines: readonly PlacedLine[] }> {
-  const { label } = note;
-  const isList = isFlatList(note);
-  const names =
-    isList && isLong(note) ? note.names.filter((name) => name.isHeadingOrLabel) : note.names;
+interface Text {
+  readonly place: string;
+  readonly rows: string;
+  readonly ownDays: readonly (string | undefined)[];
+}
+
+function textOf(note: Note): Text {
+  const { label, names, lines } = note;
   const isOutsideItsLabel = label !== undefined && !isLabel(note) && !names.includes(label);
-  const place = wordsIn(isOutsideItsLabel ? [label, ...names] : names);
-  for (const lines of isList ? note.lines.map((line) => [line]) : [note.lines]) {
-    yield { key: `${place}\n${isList ? "- " : ""}\n${wordsIn(lines)}`, lines };
-  }
+  const above = rowsOf(isOutsideItsLabel ? [label, ...names] : names);
+  const rows = rowsOf(lines);
+  const facts = isFlatList(note) ? lines.map(rowOf) : [rows];
+  return {
+    place: `${above}${isList(note) ? "- " : rows}`,
+    rows,
+    ownDays: facts.map((fact) => lastDayIn(fact) ?? lastDayIn(above)),
+  };
 }
 
-interface StoredText {
+interface Age {
   readonly part: number;
-  readonly ownDay: string | undefined;
   readonly day: string;
-  readonly times: number;
 }
 
-const countsMore = (one: StoredText, other: StoredText): boolean =>
+const countsMore = (one: Age, other: Age): boolean =>
   one.day === other.day ? one.part < other.part : one.day > other.day;
 
-function storedTexts(body: string): Map<string, StoredText> {
-  const texts = new Map<string, StoredText>();
+interface StoredText extends Text, Age {}
+
+type StoredTexts = ReadonlyMap<string, readonly StoredText[]>;
+
+interface SentNote extends Text {
+  readonly note: Note;
+  readonly isNew: boolean;
+}
+
+const partsOf = (body: string): { day: string; notes: Note[] }[] =>
+  body.split(PART_START).map((part) => ({
+    day: lastDayIn(markerOf(part) ?? "") ?? "",
+    notes: withWholeLists(notesIn(part.replace(MARKER_LINE, ""))),
+  }));
+
+function storedTexts(body: string): StoredTexts {
+  const texts = new Map<string, StoredText[]>();
   for (const [part, { day, notes }] of partsOf(body).entries()) {
-    for (const { key } of notes.flatMap((note) => [...textsToFind(note)])) {
-      const ownDay = lastDayIn(key);
-      const text = { part, ownDay, day: ownDay ?? day, times: 1 };
-      const twin = texts.get(key) ?? { ...text, times: 0 };
-      texts.set(key, { ...(countsMore(text, twin) ? text : twin), times: twin.times + 1 });
+    for (const text of notes.map(textOf)) {
+      const stored = { ...text, part, day };
+      const samePlace = texts.get(text.place);
+      if (samePlace === undefined) texts.set(text.place, [stored]);
+      else samePlace.push(stored);
     }
   }
   return texts;
 }
 
-interface SentText {
-  readonly key: string;
-  readonly lines: readonly PlacedLine[];
-  readonly isNew: boolean;
-}
+const isUndated = ({ ownDays }: Text): boolean => ownDays.includes(undefined);
 
-interface SentNote {
-  readonly note: Note;
-  readonly texts: readonly SentText[];
-}
+const copiesOf = ({ place, rows }: Text, stored: StoredTexts): readonly StoredText[] =>
+  stored.get(place)?.filter((text) => text.rows.startsWith(rows)) ?? [];
 
-function missesANewerNote(sent: ReadonlySet<string>, stored: Map<string, StoredText>): boolean {
-  const known = [...sent].flatMap((key) => stored.get(key) ?? []);
-  const undated = known.filter(({ ownDay }) => ownDay === undefined);
-  return [...stored].some(
-    ([key, text]) => !sent.has(key) && undated.some((older) => countsMore(text, older)),
+const newestCopyOf = (text: Text, stored: StoredTexts): StoredText | undefined =>
+  copiesOf(text, stored).reduce<StoredText | undefined>(
+    (newest, copy) => (newest === undefined || countsMore(copy, newest) ? copy : newest),
+    undefined,
   );
+
+function missesANewerNote(sent: readonly SentNote[], stored: StoredTexts): boolean {
+  const undated = sent.filter(isUndated).flatMap((text) => newestCopyOf(text, stored) ?? []);
+  const isSent = ({ place, rows }: Text): boolean =>
+    sent.some((text) => text.place === place && text.rows.startsWith(rows));
+  return [...stored.values()].flat().some((text) => {
+    const newest = {
+      part: text.part,
+      day:
+        text.ownDays
+          .map((day) => day ?? text.day)
+          .sort()
+          .at(-1) ?? "",
+    };
+    return undated.some((older) => countsMore(newest, older)) && !isSent(text);
+  });
 }
 
 function saysAnOldNoteAgain(
   sent: readonly SentNote[],
-  stored: Map<string, StoredText>,
+  stored: StoredTexts,
   today: string,
 ): boolean {
-  const facts = sent.filter(({ note }) => !isLabel(note)).flatMap(({ texts }) => texts);
-  const known = facts.map(({ key }) => stored.get(key));
-  return known.some((text) => text?.ownDay === undefined && text?.day !== today);
+  const facts = sent.filter(({ note }) => !isLabel(note));
+  return facts.some((text) => {
+    const copy = newestCopyOf(text, stored);
+    return copy === undefined || (isUndated(text) && copy.day !== today);
+  });
 }
 
 function linesToWrite(notes: readonly SentNote[], isWrittenWhole: boolean): Set<PlacedLine> {
   const wanted = new Set<PlacedLine>();
   let isBelowANewLabel = false;
-  let sentencesToKeep = 0;
-  for (const { note, texts } of notes) {
-    if (isLabel(note)) isBelowANewLabel = false;
-    if (!isSentence(note)) sentencesToKeep = 0;
-    const isWhole = isWrittenWhole || isBelowANewLabel || sentencesToKeep > 0;
-    const written = texts.filter(({ isNew }) => isWhole || isNew);
-    for (const line of written.flatMap(({ lines }) => [...note.names, ...lines])) wanted.add(line);
-    const isNew = texts.some((text) => text.isNew);
-    if (isNew && isLabel(note)) isBelowANewLabel = true;
-    sentencesToKeep = isNew && isSentence(note) ? NOTES_BELOW_A_NEW_SENTENCE : sentencesToKeep - 1;
+  let notesToKeep = 0;
+  for (const { note, isNew } of notes) {
+    if (isLabel(note)) {
+      isBelowANewLabel = isNew;
+      notesToKeep = 0;
+    }
+    if (isWrittenWhole || isNew || isBelowANewLabel || notesToKeep > 0) {
+      for (const line of [...note.names, ...note.lines]) wanted.add(line);
+    }
+    if (!isLabel(note)) notesToKeep = isNew ? NOTES_BELOW_A_NEW_ONE : notesToKeep - 1;
   }
   return wanted;
 }
@@ -157,26 +174,25 @@ export function withNewTextOnTop(
   const known = storedTexts(old);
   const shown = shownAs === "" ? known : storedTexts(withoutStamp(shownAs));
   const timesSent = new Map<string, number>();
-  const isStored = (key: string): boolean => {
+  const isStored = (text: Text): boolean => {
+    const key = `${text.place}${text.rows}`;
     const times = (timesSent.get(key) ?? 0) + 1;
     timesSent.set(key, times);
-    return [known, shown].some((texts) => times <= (texts.get(key)?.times ?? 0));
+    return [known, shown].some((texts) => times <= copiesOf(text, texts).length);
   };
   const own = withoutLeadingStamps(withStoredHeadings(sent));
   const parts: readonly (readonly SentNote[])[] = partsOf(own).map(({ notes }) =>
-    notes.map((note) => ({
-      note,
-      texts: [...textsToFind(note)].map((text) => ({ ...text, isNew: !isStored(text.key) })),
-    })),
+    notes.map((note) => {
+      const text = textOf(note);
+      return { ...text, note, isNew: !isStored(text) };
+    }),
   );
   const sentNotes = parts.flat();
-  const sentTexts = sentNotes.flatMap(({ texts }) => texts);
-  const keys = new Set(sentTexts.map(({ key }) => key));
-  const mayLeaveOut = sentTexts.some(({ isNew }) => isNew)
+  const mayLeaveOut = sentNotes.some(({ isNew }) => isNew)
     ? !sentNotes.some(({ note }) => isSentence(note))
     : !saysAnOldNoteAgain(sentNotes, shown, today);
   const isWrittenWhole =
-    own.length <= SHORT_TEXT_MAX_CHARS && (!mayLeaveOut || missesANewerNote(keys, shown));
+    own.length <= SHORT_TEXT_MAX_CHARS && (!mayLeaveOut || missesANewerNote(sentNotes, shown));
   const added: string[] = [];
   const leftOut: string[] = [];
   for (const notes of parts) {
