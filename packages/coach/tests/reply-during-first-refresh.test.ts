@@ -35,6 +35,23 @@ interface ToolUse {
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
+const completed = (text: string) => ({
+  text,
+  toolCalls: [],
+  finishReason: "stop" as const,
+  usage,
+  totalUsage: usage,
+  steps: 1,
+});
+
+const refusedReply = () =>
+  Object.assign(new Error("Invalid schema for a tool."), {
+    [Symbol.for("vercel.ai.error")]: true,
+    [Symbol.for("vercel.ai.error.AI_APICallError")]: true,
+    name: "AI_APICallError",
+    statusCode: 400,
+  });
+
 function gate() {
   let open = (): void => undefined;
   const opened = new Promise<void>((resolve) => {
@@ -70,6 +87,7 @@ async function openCoach({
   claim,
   download = async () => undefined,
   useTools = [],
+  refusesReplies = false,
 }: {
   readonly root?: string;
   readonly sendsNothing?: boolean;
@@ -78,6 +96,7 @@ async function openCoach({
   readonly claim?: () => Promise<void>;
   readonly download?: () => Promise<void>;
   readonly useTools?: readonly ToolUse[];
+  readonly refusesReplies?: boolean;
 } = {}) {
   const root = givenRoot ?? (await makeRoot());
   const home = {
@@ -129,6 +148,7 @@ async function openCoach({
     whenBuilt();
     return {
       async generate({ options: { signal, tools, messages = [], context } }) {
+        if (Object.keys(tools ?? {}).length === 0) return completed("OK");
         modelAsked += 1;
         await Promise.race([
           modelAnswer.opened,
@@ -136,6 +156,7 @@ async function openCoach({
             signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
           }),
         ]);
+        if (refusesReplies) throw refusedReply();
         for (const { name, input } of useTools) {
           const call = {
             toolCallId: name,
@@ -145,14 +166,7 @@ async function openCoach({
           };
           toolAnswers.push(await tools?.[name]?.execute?.(input, call));
         }
-        return {
-          text: "Synthetic reply.",
-          toolCalls: [],
-          finishReason: "stop" as const,
-          usage,
-          totalUsage: usage,
-          steps: 1,
-        };
+        return completed("Synthetic reply.");
       },
     };
   };
@@ -213,6 +227,7 @@ async function openCoach({
     expect({ reply, waiting }, "the reply has ended").toEqual({ reply: null, waiting: [] });
   };
   return {
+    root,
     coach,
     store,
     close,
@@ -280,6 +295,15 @@ async function openCoach({
       return act("stop", { kind: "stop", turnId: reply?.turnId ?? "" });
     },
     replyEnds: () => vi.waitFor(answered, { timeout: REPLY_MUST_END_MS, interval: 50 }),
+    stoppedFor: (reason: string) =>
+      vi.waitFor(async () => expect((await firstState(chat)).stopped).toMatchObject({ reason }), {
+        timeout: REPLY_MUST_END_MS,
+      }),
+    checkTheAi: () => act("check-the-ai", { kind: "recheck-ai" }),
+    aiCheckSays: (status: string) =>
+      vi.waitFor(async () => expect((await firstState(chat)).aiCheck).toMatchObject({ status }), {
+        timeout: REPLY_MUST_END_MS,
+      }),
   };
 }
 
@@ -446,6 +470,37 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.swapIsDone();
   });
 });
+
+describe(
+  "a reply that is refused while a change of the settings waits",
+  { timeout: 15_000 },
+  () => {
+    it.each([
+      ["the first refresh", undefined],
+      ["a save of the same intervals.icu key", sameKey],
+      ["a save of the same time zone", sameTimezone],
+    ])("is remembered after %s and after a new start", async (_name, save) => {
+      const app = await openCoach({ refusesReplies: true });
+      await app.send("early");
+      await app.modelAsked();
+      app.ownerAnswer.open();
+      const change =
+        save === undefined ? app.refresh() : app.coach.operations.configureRuntime(save);
+      await app.swapWaits();
+      await app.replyRuns();
+      app.modelAnswer.open();
+      await app.stoppedFor("provider-refused");
+      await change;
+
+      await app.checkTheAi();
+      await app.aiCheckSays("not-answering");
+      await app.close();
+
+      const again = await openCoach({ root: app.root });
+      await again.aiCheckSays("not-answering");
+    });
+  },
+);
 
 describe("a save while the first refresh waits for a reply", { timeout: 15_000 }, () => {
   async function openWithWaitingSwap() {
