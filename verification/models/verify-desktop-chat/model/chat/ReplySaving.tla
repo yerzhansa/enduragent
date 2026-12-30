@@ -20,6 +20,10 @@ EXTENDS Integers, FiniteSets, TLC
   reply fails. The claim keeps that the note was saved, and a new try of the turn is
   told so. The note is here and not in ChatQueue.tla, which is too large for it.
 
+  After that, the first save of the new try is not written at once. It is the old note in
+  other words, or a new fact, and the words alone do not tell which. A new fact that the
+  app did not write must not be missing when the reply is finished (issue 631).
+
   When a step of the reply fails and this run saved nothing, the engine tries again by
   itself in the same run. A tool call of the failed step never starts.
 
@@ -40,7 +44,8 @@ AllRules == {
   "one-save-at-a-time", "close-saved-turns", "send-in-order", "unsaved-holds-the-queue",
   "save-again-without-a-press", "saving-wakes-the-queue", "part-is-no-reply",
   "new-try-forgets-the-end", "tell-the-saved-note", "claim-keeps-the-note",
-  "restart-keeps-the-note", "failed-step-starts-nothing" }
+  "restart-keeps-the-note", "failed-step-starts-nothing", "settle-the-held-save",
+  "tell-new-from-old" }
 
 ASSUME Without \subseteq AllRules
 
@@ -61,14 +66,17 @@ VARIABLES
   ended,     \* how the last try ended, as the claim keeps it: none, cut, or stopped
              \* (by the athlete, or by a failure without text)
   truth,     \* how the last try really ended: none, cut, stopped, or quit
-  noted,     \* a note that the claimed turn saved: if the claim still has it, and how
-             \* many times the memory got it
+  noted,     \* a note that the claimed turn saved: if the claim still has it, how many
+             \* times the memory got it, and what the app does with a save of this try:
+             \* writes (it writes it), asks (it holds the next one), or it holds one,
+             \* which is the old note or a new fact
   events
 
 vars == <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, noted, events>>
 ending == <<ended, truth, noted>>
 
-NoNote == [claim |-> FALSE, times |-> 0]
+NoNote == [claim |-> FALSE, times |-> 0, save |-> "writes"]
+Holds == noted.save \in {"old", "new"}
 
 Claim == {m \in Msgs : msg[m] = "claimed"}
 Waiting == {m \in Msgs : msg[m] = "waiting"}
@@ -114,7 +122,9 @@ BeginSave(saver, turn) ==
 NextTry ==
   /\ truth' = "none"
   /\ ended' = IF On("new-try-forgets-the-end") THEN "none" ELSE ended
-  /\ noted' = IF On("claim-keeps-the-note") THEN noted ELSE [noted EXCEPT !.claim = FALSE]
+  /\ noted' = [noted EXCEPT
+       !.claim = @ /\ On("claim-keeps-the-note"),
+       !.save = "writes"]
 
 (* Retry on a kept reply is one more try to save. On an ordinary stopped reply it
    lets the turn go again. *)
@@ -162,10 +172,12 @@ StartAgain ==
   /\ again
   /\ again' = FALSE
   /\ reply' = "thinking"
-  /\ UNCHANGED <<up, full, msg, kept, saving, saves, finished, ending, events>>
+  /\ noted' = [noted EXCEPT !.save = IF noted.claim THEN "asks" ELSE "writes"]
+  /\ UNCHANGED <<up, full, msg, kept, saving, saves, finished, ended, truth, events>>
 
 Finish ==
   /\ reply = "thinking"
+  /\ On("settle-the-held-save") => ~Holds
   /\ reply' = "made"
   /\ finished' = finished \cup Claim
   /\ UNCHANGED <<up, full, msg, again, kept, saving, saves, ending, events>>
@@ -177,7 +189,28 @@ SaveNote ==
   /\ ~full
   /\ noted.times < 2
   /\ On("tell-the-saved-note") => ~noted.claim
-  /\ noted' = [claim |-> TRUE, times |-> noted.times + 1]
+  /\ noted' = [noted EXCEPT !.claim = TRUE, !.times = @ + 1]
+  /\ UNCHANGED <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, events>>
+
+(* An earlier try saved a note, so the first save of this try is not written at once. The
+   app knows that it holds a save, but not what it is. An event in the same words for
+   another day is a new fact too. *)
+HoldSave ==
+  /\ reply = "thinking"
+  /\ noted.save = "asks"
+  /\ \E what \in {"old", "new"} : noted' = [noted EXCEPT !.save = what]
+  /\ UNCHANGED <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, events>>
+
+(* Before the reply is finished, a new fact is written and the old note is not. How the
+   app finds out which it is, is not in the model. *)
+SettleSave ==
+  /\ reply = "thinking"
+  /\ Holds
+  /\ ~full
+  /\ noted.times < 2
+  /\ noted' = [noted EXCEPT
+       !.save = "writes",
+       !.times = IF noted.save = "old" /\ ~On("tell-new-from-old") THEN @ + 1 ELSE @]
   /\ UNCHANGED <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, events>>
 
 (* The AI refuses the key, the credit or the model before it does anything. The turn
@@ -195,7 +228,8 @@ Refuse ==
 (* A step of the reply fails, for example because the service is down. The engine tries
    again in the same run, so that try is not told of a note. The failed step can hold a
    call that saves a note. That call must never start: the new try saves the note again.
-   With a note in the claim, this step changes nothing, so it is left out. *)
+   With a note in the claim, the new try only starts again without the held save, which is
+   the same as a failure and a Retry, so it is left out. *)
 StepFails ==
   /\ reply = "thinking"
   /\ ~noted.claim
@@ -214,7 +248,8 @@ EndsEarly(how) ==
   /\ truth' = how
   /\ ended' \in IF full THEN {ended, how} ELSE {how}
   /\ kept' = IF how = "cut" /\ full /\ ~On("part-is-no-reply") THEN Claim ELSE kept
-  /\ UNCHANGED <<up, full, msg, again, saving, saves, finished, noted, events>>
+  /\ noted' = [noted EXCEPT !.save = "writes"]
+  /\ UNCHANGED <<up, full, msg, again, saving, saves, finished, events>>
 
 StopOrFail == EndsEarly("stopped")
 CutOff == EndsEarly("cut")
@@ -279,7 +314,7 @@ Quit ==
   /\ kept' = {}
   /\ saving' = Nobody
   /\ finished' = {}
-  /\ noted' = IF On("restart-keeps-the-note") THEN noted ELSE [noted EXCEPT !.claim = FALSE]
+  /\ noted' = [noted EXCEPT !.claim = @ /\ On("restart-keeps-the-note"), !.save = "writes"]
   /\ truth' = IF truth = "none" /\ Claim # {} /\ ~again THEN "quit" ELSE truth
   /\ events' = events + 1
   /\ UNCHANGED <<full, msg, again, saves, ended>>
@@ -293,7 +328,7 @@ Next ==
   \/ \E m \in Msgs : Send(m)
   \/ Retry \/ Discard
   \/ StartNext \/ StartAgain \/ Finish \/ StopOrFail \/ CutOff
-  \/ SaveNote \/ Refuse \/ StepFails
+  \/ SaveNote \/ HoldSave \/ SettleSave \/ Refuse \/ StepFails
   \/ FirstSave \/ TickSaves \/ (\E s \in Savers : EndSave(s)) \/ CloseTurn
   \/ Fill \/ Free \/ Quit \/ Start
 
@@ -301,7 +336,7 @@ Next ==
 Spec ==
   /\ Init
   /\ [][Next]_vars
-  /\ WF_vars(StartAgain) /\ WF_vars(Finish) /\ WF_vars(FirstSave)
+  /\ WF_vars(StartAgain) /\ WF_vars(SettleSave) /\ WF_vars(Finish) /\ WF_vars(FirstSave)
   /\ WF_vars(TickSaves) /\ (\A s \in Savers : WF_vars(EndSave(s))) /\ WF_vars(CloseTurn)
   /\ WF_vars(Free) /\ WF_vars(Start)
   /\ (On("saving-wakes-the-queue") => WF_vars(StartNext))
@@ -317,6 +352,9 @@ EndIsTrue == (Stopped /\ ~IsKept /\ ~InHistory(Claim)) => ended \in {"none", tru
 (* Issue 519: a new try of the same turn does not save the note of an earlier try. This is
    also so for the try that the engine starts by itself. *)
 NothingIsSavedTwice == noted.times <= 1
+
+(* Issue 631: a finished reply has no new fact that the app did not write. *)
+NewFactIsWritten == reply = "made" => noted.save # "new"
 
 DiscardedIsNeverSaved == \A m \in Msgs : msg[m] = "dropped" => saves[m] = 0
 

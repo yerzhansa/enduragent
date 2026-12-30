@@ -76,6 +76,18 @@ describe("a note in the same words as one that an earlier try saved", () => {
     expect(savedIn({ kind: "event", text }, "memory_write", daily(text))).toBe(false);
   });
 
+  it.each([
+    ["the same day and type", {}, true],
+    ["another day", { date: "1998-03-10" }, false],
+    ["another type", { kind: "illness" }, false],
+  ])("an event in the same words, with %s", (_what, other, same) => {
+    const event = { date: "1998-03-03", kind: "decision", text: "Rest" };
+    const { context, kept } = turn();
+    keepSavedNote(context, "ledger_append", event);
+    const again = turn(kept).context;
+    expect(savedInTheSameWords(again, "ledger_append", { ...event, ...other })).toBe(same);
+  });
+
   it("a long note, of which only the start was kept, is not taken for the same", () => {
     const { context, kept } = turn();
     const long = "Heavy legs. ".repeat(100);

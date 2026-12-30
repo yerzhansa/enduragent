@@ -11,6 +11,8 @@ const SAME_NOTE = { type: "daily", content: "- No riding on Thursday" };
 const OTHER_NOTE = { type: "daily", content: "- Slept badly on Monday" };
 const EVENT = { date: "1998-03-03", kind: "decision", text: "Thursdays are off." };
 const SAME_EVENT = { date: "1998-03-03", kind: "decision", text: "No riding on Thursday." };
+const NEW_FACT = { type: "daily", content: "- My knee hurts" };
+const SAYS_NEW_FACT = "Noted, your knee hurts.";
 
 const saves = (name: string, input: unknown): Response =>
   streamedReply(ROUTE, { tool: { name, input }, ending: "finished" });
@@ -21,9 +23,9 @@ const breaks = (): Response => refusal(503, "The service is down.");
 let chat: RouteChat;
 afterEach(() => chat.close());
 
-async function ask(answers: readonly (() => Response)[]) {
+async function ask(answers: readonly (() => Response)[], afterwards?: () => Response) {
   chat = await chatOnRoute(ROUTE, (request) => {
-    const answer = answers[request - 1];
+    const answer = answers[request - 1] ?? afterwards;
     if (answer === undefined) throw new Error(`Nobody expected request ${request}.`);
     return answer();
   });
@@ -189,6 +191,56 @@ describe("Retry after something was saved", () => {
     await expect.poll(() => chat.requests.length, { timeout: 4_000 }).toBe(5);
     await chat.live.quiet();
     expect(chat.notes()).toContain("No riding on Thursday");
+  });
+});
+
+describe("Retry, and then the coach saves something new", () => {
+  const savesNewFact = () => saves("memory_write", NEW_FACT);
+  const saysNewFact = () => says(SAYS_NEW_FACT);
+  const events = () =>
+    chat
+      .ledger()
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as typeof EVENT)
+      .map(({ date, kind, text }) => ({ date, kind, text }));
+
+  it.each([
+    ["says at once that it is noted", [saysNewFact]],
+    [
+      "saves the old note again beside its answer",
+      [
+        () =>
+          streamedReply(ROUTE, {
+            text: SAYS_NEW_FACT,
+            tool: { name: "memory_write", input: NOTE },
+            ending: "finished",
+          }),
+        () => streamedReply(ROUTE, { ending: "finished" }),
+      ],
+    ],
+  ])("the new fact is in the notes when the coach %s", async (_what, goesOn) => {
+    const { stopped } = await ask(
+      [() => saves("memory_write", NOTE), breaks, savesNewFact, ...goesOn, savesNewFact],
+      saysNewFact,
+    );
+    const after = await retry(stopped?.turnId);
+    expect.soft(timesSaved("My knee hurts")).toBe(1);
+    expect.soft(timesSaved("Thursdays are off")).toBe(1);
+    expect(repliesOf(after).at(-1)).toMatchObject({ coach: SAYS_NEW_FACT, delivery: undefined });
+  });
+
+  it.each([
+    ["for another day", { ...EVENT, date: "1998-03-10" }],
+    ["of another type", { ...EVENT, kind: "illness" }],
+  ])("an event in the same words %s is recorded too", async (_what, other) => {
+    const { stopped } = await ask(
+      [() => saves("ledger_append", EVENT), breaks, () => saves("ledger_append", other)],
+      () => says(WHOLE),
+    );
+    const after = await retry(stopped?.turnId);
+    expect.soft(events()).toEqual([EVENT, other]);
+    expect(repliesOf(after).at(-1)).toMatchObject({ coach: WHOLE, delivery: undefined });
   });
 });
 

@@ -83,6 +83,8 @@ const STEP: Record<string, string | null> = {
   CoachAsks: "the Coach asks a question",
   CoachChangesPlan: "the Coach proposes a Plan Change",
   SaveNote: "the Coach saves a note in the memory",
+  HoldSave: "after Retry, the app does not write the first save at once",
+  SettleSave: "the app writes a held save when it is a new fact",
   Refuse: "the AI refuses, and the turn waits to go again",
   StartCheck: "the Coach checks a Plan change",
   CheckEnds: "the check ends",

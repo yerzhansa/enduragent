@@ -132,6 +132,8 @@ const FAULTS: Record<Model, readonly (readonly [ruleOff: string, caughtBy: strin
     ["claim-keeps-the-note", "NothingIsSavedTwice"],
     ["restart-keeps-the-note", "NothingIsSavedTwice"],
     ["failed-step-starts-nothing", "NothingIsSavedTwice"],
+    ["settle-the-held-save", "NewFactIsWritten"],
+    ["tell-new-from-old", "NothingIsSavedTwice"],
   ],
   CustomWorkoutActions: [
     ["one-action-at-a-time", "KeepOrRestoreNotBoth"],
