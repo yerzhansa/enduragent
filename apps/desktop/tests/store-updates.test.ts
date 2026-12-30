@@ -97,6 +97,15 @@ describe("the main window during a Store install", () => {
     const wiring = source.slice(start, source.indexOf("\n    });", start));
     expect(wiring).toContain("holdMainWindow: storeUpdates?.isInstallRequested,");
   });
+
+  it("can still load its page after a reload, because the shutdown keeps what the page needs", () => {
+    const source = readFileSync(new URL("../src/main/index.ts", import.meta.url), "utf8");
+    const start = source.indexOf("const shutdown = (): Promise<void> => {");
+    const shutdown = source.slice(start, source.indexOf("\n  };", start)).replace(/\s+/gu, " ");
+    expect(shutdown).toContain("const installs = storeUpdates?.isInstallRequested?.() === true;");
+    expect(shutdown).toContain("if (!installs) connectionIpc?.dispose();");
+    expect(shutdown).toContain("if (protocolInstalled && !installs) {");
+  });
 });
 
 describe("the updates of a Store install", () => {

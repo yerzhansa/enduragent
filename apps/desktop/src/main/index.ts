@@ -378,6 +378,7 @@ async function runDesktop(): Promise<void> {
   startupUsage = usageFollow;
   const shutdown = (): Promise<void> => {
     shutdownPromise ??= (async () => {
+      const installs = storeUpdates?.isInstallRequested?.() === true;
       desktopUsagePingController?.close();
       const usageClosed = usageFollow.close();
       disposeUpdateIpc?.();
@@ -393,7 +394,7 @@ async function runDesktop(): Promise<void> {
       await intervalsIpcClose;
       await reportSecuritySmokeShutdownStage("ipc-closed");
       controller.abort();
-      connectionIpc?.dispose();
+      if (!installs) connectionIpc?.dispose();
       connectionIpc = undefined;
       disposeTimelineIpc?.();
       disposeTimelineIpc = undefined;
@@ -412,9 +413,8 @@ async function runDesktop(): Promise<void> {
       disposeOnboarding?.();
       disposeOnboarding = undefined;
       powerMonitor.off("resume", onModelCatalogResume);
-      if (protocolInstalled) {
+      if (protocolInstalled && !installs) {
         session.defaultSession.protocol.unhandle(DESKTOP_SCHEME);
-        protocolInstalled = false;
       }
       await (daemonLifecycle?.close() ?? supervisor.close());
       await reportSecuritySmokeShutdownStage("daemon-closed");
