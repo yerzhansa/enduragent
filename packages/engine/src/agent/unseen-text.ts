@@ -1,7 +1,7 @@
 import type { MemoryStorePort } from "../host-ports.js";
 import { withoutStamp } from "../sport/lines-in-place.js";
 import { above, addedOn, asOldPart, markerOf } from "../sport/memory-parts.js";
-import { notesIn, restOfNote } from "../sport/notes.js";
+import { notesIn, restOfNote, withWholeLists } from "../sport/notes.js";
 import { truncateUtf16Safe } from "../text-truncate.js";
 import { sanitizeUntrustedText } from "./prompt-fence.js";
 
@@ -59,7 +59,7 @@ function partNotShown(shown: ShownText, section: string): string {
   const markerRow = [...rows.keys()].filter((row) => row <= cut && isMarker(row)).at(-1) ?? -1;
   if (markerRow === cut) return textFrom(cut);
   const first = markerRow + 1;
-  const notes = notesIn(textFrom(first));
+  const notes = withWholeLists(notesIn(textFrom(first)));
   const note = notes.filter(({ lines }) => first + (lines[0]?.row ?? 0) <= cut).at(-1);
   if (note === undefined) return asOldPart(textFrom(first), rows[markerRow]?.text);
   const { names, lines } = restOfNote(note, cut - first);

@@ -96,12 +96,8 @@ function parentsInside(lines: readonly PlacedLine[], line: PlacedLine | undefine
 
 export function restOfNote(note: Note, row: number): Note {
   const { names, lines } = note;
-  const above = lines.filter((line) => line.row <= row);
-  if (isList(note)) {
-    const item = above.filter(({ level }) => level === LIST_LEVEL).at(-1);
-    return item === undefined ? note : { ...note, lines: lines.slice(lines.indexOf(item)) };
-  }
-  const start = startAFewLinesAbove(lines, above.length - 1);
+  const cut = lines.filter((line) => line.row <= row).length - 1;
+  const start = startAFewLinesAbove(lines, cut);
   const inside = parentsInside(lines, lines[start]);
   return { ...note, names: [...names, ...inside], lines: lines.slice(start) };
 }
