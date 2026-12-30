@@ -101,7 +101,6 @@ const CLAUDE_CLI_STATES = new Set([
   "working-area-unavailable",
 ]);
 const IMPORT_EXTENSIONS = new Set([".fit", ".tcx", ".gpx"]);
-const ACTIVITY_EXPORT_FORMATS = new Set(["fit", "gpx"]);
 const WORKOUT_ARCHIVE_FORMATS = new Set(["zwo", "mrc", "erg", "fit"]);
 const TRAINING_EXPORT_REFUSAL_REASONS = new Set([
   "not-configured",
@@ -117,7 +116,6 @@ const TRAINING_EXPORT_REFUSAL_REASONS = new Set([
   "write-failed",
   "commit-uncertain",
 ]);
-const BOUNDARY_REF_PATTERN = /^[a-f0-9]{64}$/;
 
 function isCivilDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -131,26 +129,8 @@ function isCivilDate(value: unknown): value is string {
 }
 
 function parseTrainingExportRequest(value: unknown): unknown {
-  if (!record(value) || typeof value.kind !== "string") throw new TypeError();
-  if (value.kind === "activity") {
-    if (
-      !exactKeys(value, ["kind", "canonicalActivityId", "localDate", "format"]) ||
-      typeof value.canonicalActivityId !== "string" ||
-      !BOUNDARY_REF_PATTERN.test(value.canonicalActivityId) ||
-      !isCivilDate(value.localDate) ||
-      typeof value.format !== "string" ||
-      !ACTIVITY_EXPORT_FORMATS.has(value.format)
-    ) {
-      throw new TypeError();
-    }
-    return {
-      kind: value.kind,
-      canonicalActivityId: value.canonicalActivityId,
-      localDate: value.localDate,
-      format: value.format,
-    };
-  }
   if (
+    !record(value) ||
     value.kind !== "workout-archive" ||
     !exactKeys(value, ["kind", "oldest", "newest", "format"]) ||
     !isCivilDate(value.oldest) ||

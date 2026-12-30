@@ -156,8 +156,7 @@
       "expected": "The retained ride export contract sends a closed ride request, reports a saved export, and lets the trusted main process add the destination through the native save dialog.",
       "automation": "deterministic",
       "tests": [
-        "apps/desktop-renderer/tests/training-export.test.ts > sends a closed ride request and publishes a saved result",
-        "apps/desktop/tests/training-export-ipc.test.ts > uses the native save dialog and adds the destination only in the trusted main process"
+        "apps/desktop-renderer/tests/training-export.test.ts > sends a closed ride request and publishes a saved result"
       ]
     },
     {

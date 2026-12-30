@@ -555,10 +555,10 @@ describe("desktop preload ChatGPT auth", () => {
 
   it("exports only a closed training request and validates the minimized result", async () => {
     const request = {
-      kind: "activity",
-      canonicalActivityId: "a".repeat(64),
-      localDate: "1998-07-19",
-      format: "fit",
+      kind: "workout-archive",
+      oldest: "1998-07-20",
+      newest: "1998-07-26",
+      format: "zwo",
     };
     mocks.invoke.mockResolvedValue({ status: "saved", byteLength: 4096 });
 
@@ -569,13 +569,18 @@ describe("desktop preload ChatGPT auth", () => {
     expect(mocks.invoke).toHaveBeenCalledWith("desktop:training:export", request);
 
     await expect(
-      bridge.exportTrainingFile({ ...request, canonicalActivityId: "provider-activity-42" }),
+      bridge.exportTrainingFile({
+        kind: "activity",
+        canonicalActivityId: "a".repeat(64),
+        localDate: "1998-07-19",
+        format: "fit",
+      }),
     ).rejects.toBeInstanceOf(TypeError);
     await expect(
-      bridge.exportTrainingFile({ ...request, localDate: "1998-02-30" }),
+      bridge.exportTrainingFile({ ...request, oldest: "1998-02-30" }),
     ).rejects.toBeInstanceOf(TypeError);
     await expect(
-      bridge.exportTrainingFile({ ...request, destinationPath: "/tmp/private.fit" }),
+      bridge.exportTrainingFile({ ...request, destinationPath: "/tmp/private.zip" }),
     ).rejects.toBeInstanceOf(TypeError);
 
     mocks.invoke.mockResolvedValue({ status: "saved", byteLength: 0 });
