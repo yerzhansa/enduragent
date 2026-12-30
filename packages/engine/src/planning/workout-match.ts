@@ -132,6 +132,17 @@ function stalePairing(
   );
 }
 
+function rideLeftTheDay(
+  match: PlanWorkoutMatchRecord,
+  activityById: ReadonlyMap<string, PlanActivityObservation>,
+  read: { readonly startDateKey: number; readonly endDateKey: number },
+): boolean {
+  if (match.decision !== "suggested") return false;
+  const activity = activityById.get(match.activityId);
+  if (activity !== undefined) return activity.dateKey !== match.activityDateKey;
+  return match.activityDateKey >= read.startDateKey && match.activityDateKey <= read.endDateKey;
+}
+
 export async function refreshPlanWorkoutMatches(input: {
   readonly planId: string;
   readonly workouts: readonly PlanWorkoutRecord[];
@@ -163,7 +174,10 @@ export async function refreshPlanWorkoutMatches(input: {
   const activityById = new Map(activities.map((activity) => [activity.activityId, activity]));
   const deviceId = await input.identity.deviceId();
   const stale = new Set(
-    pairings.filter((match) => stalePairing(match, activityById)).map((match) => match.id),
+    [
+      ...pairings.filter((match) => stalePairing(match, activityById)),
+      ...existing.filter((match) => rideLeftTheDay(match, activityById, input)),
+    ].map((match) => match.id),
   );
   for (const id of stale) await input.repository.withdraw(id);
   const held = existing.filter((match) => match.decision === "confirmed" && !stale.has(match.id));
@@ -206,6 +220,7 @@ export async function refreshPlanWorkoutMatches(input: {
       .filter(
         (match) =>
           match.decision === "suggested" &&
+          !stale.has(match.id) &&
           known.has(match.planWorkoutId) &&
           !usedWorkoutIds.has(match.planWorkoutId) &&
           !usedActivityIds.has(match.activityId),

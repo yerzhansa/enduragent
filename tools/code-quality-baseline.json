@@ -438,7 +438,6 @@
     "packages/kernel-node/src/store-export/sqlite-import.ts": 2,
     "packages/kernel/src/concurrency/retry.ts": 2,
     "packages/kernel/src/ingest/brick-adjacency.ts": 12,
-    "packages/kernel/src/ingest/canonical-pick.ts": 9,
     "packages/kernel/src/ingest/dedup.ts": 40,
     "packages/kernel/src/ingest/fit-row-mapper.ts": 3,
     "packages/kernel/src/ingest/gpx.ts": 23,
