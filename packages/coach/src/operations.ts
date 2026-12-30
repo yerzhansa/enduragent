@@ -210,19 +210,28 @@ export function createCoachOperations(
       historyWasCutOff || (await readBackfillState(store)).kind === "in-progress";
     return isUnfinished ? credentials : undefined;
   };
-  const windowWithPendingHistory = (stop: AbortSignal) =>
-    input.runtime.runWindowAfter(async (windowSignal, fetchOffStoreLane) => {
-      const signal = AbortSignal.any([stop, windowSignal]);
-      const credentials = await resumableHistoryCredentials(signal);
-      if (credentials === undefined) return;
-      await downloadHistory(credentials, signal, fetchOffStoreLane);
-    });
+  const resumeHistoryDownload = async (signal: AbortSignal): Promise<void> => {
+    try {
+      const pending = await input.runtime.runExclusive(() => resumableHistoryCredentials(signal));
+      if (pending === undefined) return;
+      await input.runtime.runWindowAfter(async (windowSignal, fetchOffStoreLane) => {
+        const resumeSignal = AbortSignal.any([signal, windowSignal]);
+        const credentials = await resumableHistoryCredentials(resumeSignal);
+        if (credentials === undefined) return;
+        await downloadHistory(credentials, resumeSignal, fetchOffStoreLane);
+      });
+    } catch (error) {
+      if (signal.aborted) return;
+      createSubsystemLogger("sync", input.home.root).error("history_download_resume_failed", error);
+    }
+  };
   const closing = input.closing ?? new AbortController().signal;
   const downloadAgain = async (): Promise<void> => {
     try {
       if (closing.aborted) return;
       if (!isIntervalsCredentialUsable((await input.intervalsCredentials.read()).apiKey)) return;
-      await windowWithPendingHistory(closing);
+      await input.runtime.runWindowAfter(async () => closing.throwIfAborted());
+      await resumeHistoryDownload(closing);
     } catch (error) {
       if (closing.aborted) return;
       createSubsystemLogger("sync", input.home.root).error("stopped_download_failed_again", error);
@@ -312,19 +321,7 @@ export function createCoachOperations(
           return result;
         });
     },
-    async resumeHistoryDownload(signal): Promise<void> {
-      try {
-        const pending = await input.runtime.runExclusive(() => resumableHistoryCredentials(signal));
-        if (pending === undefined) return;
-        await windowWithPendingHistory(signal);
-      } catch (error) {
-        if (signal.aborted) return;
-        createSubsystemLogger("sync", input.home.root).error(
-          "history_download_resume_failed",
-          error,
-        );
-      }
-    },
+    resumeHistoryDownload,
     getSetupStatus(request: GetSetupStatusRpcParams): Promise<GetSetupStatusRpcResult> {
       GetSetupStatusRpcParamsSchema.parse(request);
       return input.runtime.runExclusive(async () => {
