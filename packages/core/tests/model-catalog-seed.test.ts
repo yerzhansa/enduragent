@@ -212,8 +212,8 @@ describe("bundled model catalog seed", () => {
     );
   });
 
-  it("includes the revision-13 model ids and drops the retired ones", () => {
-    expect(BUNDLED_MODEL_CATALOG.revision).toBe(13);
+  it("includes the revision-14 model ids and drops the retired ones", () => {
+    expect(BUNDLED_MODEL_CATALOG.revision).toBe(14);
     const ids = Object.fromEntries(
       BUNDLED_MODEL_CATALOG.providers.map((provider) => [
         provider.providerId,
@@ -272,6 +272,8 @@ describe("bundled model catalog seed", () => {
     expect(ids.openrouter).toEqual(
       expect.arrayContaining([
         "deepseek/deepseek-v4.1-flash-1017",
+        "deepseek/deepseek-v4.1-flash-1214",
+        "moonshotai/kimi-k3.2-flash",
         "anthropic/claude-sonnet-5.6",
         "anthropic/claude-haiku-5.5",
         "anthropic/claude-opus-5.6",

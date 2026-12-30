@@ -1,9 +1,9 @@
 export const GENERATED_MODEL_CATALOG_SEED = {
   schemaVersion: 1,
-  revision: 13,
+  revision: 14,
   provenance: {
     kind: "bundled-seed",
-    establishedAt: "2026-12-27T00:00:00.000Z",
+    establishedAt: "2026-12-28T00:00:00.000Z",
   },
   providers: [
     {
@@ -758,9 +758,27 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
+          modelId: "deepseek/deepseek-v4.1-flash-1214",
+          label: "DeepSeek V4.1 Flash, December build (via OpenRouter)",
+          order: 1,
+          compatibilityProfile: "openrouter-ai-sdk-v1",
+          contextWindow: {
+            kind: "known",
+            tokens: 1048576,
+          },
+          imageInput: "provider-metadata",
+          pricing: {
+            kind: "token-rates",
+            inputUsdPerMillion: 0.02,
+            outputUsdPerMillion: 0.1,
+            cacheReadUsdPerMillion: 0.018,
+            cacheWriteUsdPerMillion: 0,
+          },
+        },
+        {
           modelId: "anthropic/claude-sonnet-5.6",
           label: "Claude Sonnet 5.6 (via OpenRouter)",
-          order: 1,
+          order: 2,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -778,7 +796,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "anthropic/claude-haiku-5.5",
           label: "Claude Haiku 5.5 (via OpenRouter)",
-          order: 2,
+          order: 3,
           hint: "fast & cheap",
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
@@ -797,7 +815,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "anthropic/claude-opus-5.6",
           label: "Claude Opus 5.6 (via OpenRouter)",
-          order: 3,
+          order: 4,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -815,7 +833,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "openai/gpt-6.2-sol",
           label: "GPT-6.2 Sol (via OpenRouter)",
-          order: 4,
+          order: 5,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -833,7 +851,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "google/gemini-4-hydrogen",
           label: "Gemini 4 Hydrogen (via OpenRouter)",
-          order: 5,
+          order: 6,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -851,7 +869,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "qwen/qwen4-max",
           label: "Qwen4 Max (via OpenRouter)",
-          order: 6,
+          order: 7,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -869,7 +887,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "z-ai/glm-5.4",
           label: "GLM-5.4 (via OpenRouter)",
-          order: 7,
+          order: 8,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -887,7 +905,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "moonshotai/kimi-k3.1-pro",
           label: "Kimi K3.1 Pro (via OpenRouter)",
-          order: 8,
+          order: 9,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -903,9 +921,27 @@ export const GENERATED_MODEL_CATALOG_SEED = {
           },
         },
         {
+          modelId: "moonshotai/kimi-k3.2-flash",
+          label: "Kimi K3.2 Flash (via OpenRouter)",
+          order: 10,
+          compatibilityProfile: "openrouter-ai-sdk-v1",
+          contextWindow: {
+            kind: "known",
+            tokens: 1048576,
+          },
+          imageInput: "provider-metadata",
+          pricing: {
+            kind: "token-rates",
+            inputUsdPerMillion: 0.3,
+            outputUsdPerMillion: 1.2,
+            cacheReadUsdPerMillion: 0.006,
+            cacheWriteUsdPerMillion: 0,
+          },
+        },
+        {
           modelId: "minimax/minimax-m4",
           label: "MiniMax M4 (via OpenRouter)",
-          order: 9,
+          order: 11,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -923,7 +959,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "minimax/minimax-m3.1-flash",
           label: "MiniMax M3.1 Flash (via OpenRouter)",
-          order: 10,
+          order: 12,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -941,7 +977,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "z-ai/glm-5.3-flash",
           label: "GLM-5.3 Flash (via OpenRouter)",
-          order: 11,
+          order: 13,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -959,7 +995,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "qwen/qwen3.7-plus",
           label: "Qwen3.7 Plus (via OpenRouter)",
-          order: 12,
+          order: 14,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -977,7 +1013,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "deepseek/deepseek-v4-flash",
           label: "DeepSeek V4 Flash (via OpenRouter)",
-          order: 13,
+          order: 15,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
@@ -995,7 +1031,7 @@ export const GENERATED_MODEL_CATALOG_SEED = {
         {
           modelId: "z-ai/glm-5.3",
           label: "GLM-5.3 (via OpenRouter)",
-          order: 14,
+          order: 16,
           compatibilityProfile: "openrouter-ai-sdk-v1",
           contextWindow: {
             kind: "known",
