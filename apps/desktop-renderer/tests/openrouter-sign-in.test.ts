@@ -396,6 +396,8 @@ describe("OpenRouter sign-in surface", () => {
     ["already-in-progress", "not-finished"],
     ["unreachable", "unreachable"],
     ["not-saved", "not-saved"],
+    ["key-folder-unusable", "key-folder-unusable"],
+    ["telegram-folder-unusable", "telegram-folder-unusable"],
     ["saved-not-active", "saved-not-active"],
   ] as const)("shows the %s refusal as a %s failure", async (reason, failure) => {
     const subject = harness();

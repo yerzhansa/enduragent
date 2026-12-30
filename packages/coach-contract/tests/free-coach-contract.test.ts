@@ -88,6 +88,8 @@ const MAIN_EVENTS = [
   { kind: "sign-in-ended", outcome: { status: "not-finished" } },
   { kind: "sign-in-ended", outcome: { status: "not-switched" } },
   { kind: "sign-in-ended", outcome: { status: "not-saved", refusal: "encryption-unavailable" } },
+  { kind: "sign-in-ended", outcome: { status: "not-saved", refusal: "key-folder-unusable" } },
+  { kind: "sign-in-ended", outcome: { status: "not-saved", refusal: "telegram-folder-unusable" } },
   { kind: "sign-in-ended", outcome: { status: "failed" } },
   { kind: "sign-in-ended", outcome: { status: "rate-limited" } },
   { kind: "sign-in-ended", outcome: { status: "unavailable" } },

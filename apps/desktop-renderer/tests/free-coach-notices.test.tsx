@@ -325,6 +325,25 @@ describe("signed in on another device (B4-04, B4-09, B2-08, B2-09)", () => {
     },
   );
 
+  it("after a sign-in that the key folder stopped, names the folder and how to fix it", async () => {
+    await showNotice({
+      ...otherDevice,
+      freeCoach: feed({
+        state: "other-device",
+        credits: 32,
+        lastFailure: { kind: "sign-in", reason: "not-saved", refusal: "key-folder-unusable" },
+      }),
+    });
+    const result = notice()?.querySelector("[data-sign-in-result]");
+    expect([...(result?.children ?? [])].map((line) => line.textContent)).toEqual([
+      "Google sign-in worked, but this Mac couldn’t save your Free Coach sign-in.",
+      "Enduragent can’t use its key folder credentials-v1.",
+    ]);
+    expect((await openTip("How to fix the key folder")).textContent).toBe(
+      "Rename that folder and restart Enduragent. It makes a new one, so add your keys again.",
+    );
+  });
+
   it("after a sign-in with no credits, keeps Sign in again and puts the line with Buy credits (focused) and Choose another AI under it (B2-25)", async () => {
     const line = "This Google account doesn’t have enough free credits for a reply.";
     await showNotice({

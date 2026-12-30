@@ -758,6 +758,8 @@ describe("desktop preload ChatGPT auth", () => {
     "encryption-unavailable",
     "unsafe-backend",
     "storage-failed",
+    "key-folder-unusable",
+    "telegram-folder-unusable",
     "runtime-unavailable",
   ] as const)("accepts the closed Intervals.icu refusal reason %s", async (reason) => {
     const result = {
@@ -1717,11 +1719,45 @@ describe("desktop preload ChatGPT auth", () => {
     ]);
   });
 
+  it.each(["key-folder-unusable", "telegram-folder-unusable"])(
+    "tells the window that a folder is the cause: %s",
+    async (reason) => {
+      const selection = {
+        catalogRevision: 7,
+        provider: "openrouter",
+        model: "athlete-model",
+        endpoint: { mode: "default" },
+      };
+      const answers = [
+        [{ state: "unavailable", folder: reason }, () => bridge.credentialRecoveryStatus()],
+        [{ status: "refused", reason }, () => bridge.resetAllCredentials()],
+        [
+          { credential: "anthropic", status: "refused", reason },
+          () => bridge.deleteCredential({ credential: "anthropic" }),
+        ],
+        [
+          { slot: "anthropic", status: "refused", reason },
+          () => bridge.writeCredential({ slot: "anthropic", value: "obviously-fake-key" }),
+        ],
+        [
+          { status: "refused", operationId: "or-1", reason },
+          () => bridge.openRouterSignIn({ operationId: "or-1", selection }),
+        ],
+      ] as const;
+      for (const [answer, ask] of answers) {
+        mocks.invoke.mockResolvedValueOnce(answer);
+        await expect(ask()).resolves.toEqual(answer);
+      }
+    },
+  );
+
   it("rejects widened or malformed credential recovery and reset results", async () => {
     for (const malformed of [
       { state: "ready", unverifiedEnvelopes: -1 },
       { state: "ready", unverifiedEnvelopes: 0, extra: true },
       { state: "locked", unverifiedEnvelopes: 1 },
+      { state: "locked", folder: "key-folder-unusable" },
+      { state: "unavailable", folder: "/Users/alex/credentials-v1" },
       { state: "unknown" },
     ]) {
       mocks.invoke.mockResolvedValueOnce(malformed);
