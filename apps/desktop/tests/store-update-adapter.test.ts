@@ -284,6 +284,8 @@ describe("the progress of a Store download", () => {
       step,
       downloadedBytes: bytes,
       packageBytes: 1_024,
+      packageProgress: 0,
+      totalProgress: 0,
     });
   });
 

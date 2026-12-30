@@ -23,7 +23,11 @@ export interface StoreUpdate {
   readonly handle: WindowsStoreUpdates;
 }
 
-export type StoreList = { readonly kind: "empty" | "no-store" | "failed" } | StoreUpdate;
+export type StoreList =
+  | { readonly kind: "empty" }
+  | { readonly kind: "no-store" }
+  | { readonly kind: "failed" }
+  | StoreUpdate;
 
 export interface StoreProgress {
   readonly packageName: string;
@@ -31,6 +35,8 @@ export interface StoreProgress {
   readonly step: "waiting" | "downloading" | "deploying";
   readonly downloadedBytes: number;
   readonly packageBytes: number;
+  readonly packageProgress: number;
+  readonly totalProgress: number;
 }
 
 export interface StoreCall<Value> {
@@ -182,6 +188,8 @@ export function createStoreUpdates(input: {
               step: progressStep(progress),
               downloadedBytes: progress.downloadedBytes,
               packageBytes: progress.packageBytes,
+              packageProgress: progress.packageProgress,
+              totalProgress: progress.totalProgress,
             }),
           ),
         outcomeOf("download", how),
