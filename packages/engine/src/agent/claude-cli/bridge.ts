@@ -1,3 +1,4 @@
+import { ToolCallLog } from "../tool-call-log.js";
 import { markTurnToolFailure } from "../turn-context.js";
 import { asSchema, safeValidateTypes } from "@ai-sdk/provider-utils";
 import { createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
@@ -112,14 +113,13 @@ export function buildCoachToolDefinitions(
   tools: ToolSet,
   ctx: CoachToolContext,
 ): CoachToolDefinition[] {
-  let callCounter = 0;
+  const log = new ToolCallLog("claude-cli", ctx.messages);
   return Object.entries(tools).map(([name, tool]) => ({
     name,
     description: tool.description ?? name,
     inputSchema: toolInputSchema(tool),
     handler: async (args: Record<string, unknown>): Promise<CoachToolResult> => {
-      callCounter += 1;
-      const toolCallId = `claude-cli-${callCounter}`;
+      const toolCallId = log.nextCallId();
       if (typeof tool.execute !== "function") {
         markTurnToolFailure(ctx.context, name);
         return textResult(`Tool "${name}" is not executable`, true);
@@ -138,11 +138,11 @@ export function buildCoachToolDefinitions(
       try {
         const result = await tool.execute(validation.value, {
           toolCallId,
-          messages: ctx.messages,
+          messages: log.seenByModel(),
           abortSignal: ctx.signal,
           experimental_context: ctx.context,
         });
-        return textResult(typeof result === "string" ? result : JSON.stringify(result));
+        return textResult(log.answer(toolCallId, name, result));
       } catch (err) {
         markTurnToolFailure(ctx.context, name);
         return textResult(err instanceof Error ? err.message : String(err), true);

@@ -1,11 +1,7 @@
 import type { ExperienceLevel } from "./schemas.js";
 
-// ============================================================================
-// TYPES
-// ============================================================================
-
 export interface FeasibilityInput {
-  currentFtp: number;
+  currentFtp?: number;
   targetFtp?: number;
   targetWkg?: number;
   currentWeightKg?: number;
@@ -21,18 +17,44 @@ export interface FeasibilityResult {
   enricherHint: string;
 }
 
-// ============================================================================
-// THRESHOLD CONSTANTS
-// ============================================================================
+export type FeasibilityNeed = "currentFtp" | "currentWeightKg";
 
-const FTP_THRESHOLDS: Record<
-  ExperienceLevel,
-  {
-    expectedGain: number;
-    warningThreshold: number;
-    ambitiousThreshold: number;
-  }
-> = {
+export interface UncheckedTarget {
+  readonly target: string;
+  readonly missing: readonly FeasibilityNeed[];
+}
+
+export type FeasibilityCheck =
+  | { readonly status: "no-goal" }
+  | { readonly status: "not-checked"; readonly unchecked: readonly UncheckedTarget[] }
+  | {
+      readonly status: "achievable";
+      readonly target: string;
+      readonly unchecked: readonly UncheckedTarget[];
+    }
+  | {
+      readonly status: "gap";
+      readonly result: FeasibilityResult;
+      readonly unchecked: readonly UncheckedTarget[];
+    };
+
+interface ComparedTarget {
+  readonly target: string;
+  readonly current: string;
+  readonly milestone: string;
+  readonly gapFraction: number;
+  readonly estimatedCycles: number;
+}
+
+type Target = UncheckedTarget | ComparedTarget;
+
+interface Thresholds {
+  readonly expectedGain: number;
+  readonly warningThreshold: number;
+  readonly ambitiousThreshold: number;
+}
+
+const FTP_THRESHOLDS: Record<ExperienceLevel, Thresholds> = {
   beginner: {
     expectedGain: 0.25,
     warningThreshold: 0.25,
@@ -54,10 +76,6 @@ const FTP_THRESHOLDS: Record<
     ambitiousThreshold: 0.2,
   },
 };
-
-// ============================================================================
-// HELPERS
-// ============================================================================
 
 function roundTo(value: number, nearest: number): number {
   return Math.round(value / nearest) * nearest;
@@ -88,113 +106,93 @@ function buildEnricherHint(
   return `The athlete targets ${target} but currently benchmarks at ${current}. This is a ${severity} gap (${gapPercentage}% improvement needed). Frame this plan as the first phase of a multi-plan journey. Realistic milestone for this plan: ${milestone}. Use the milestone (not the ultimate target) in the plan's primaryGoal. Acknowledge the athlete's long-term ${target} target in the rationale. Estimated ${estimatedCycles} plan cycles to reach their ultimate target.`;
 }
 
-// ============================================================================
-// MAIN FUNCTION
-// ============================================================================
-
-export function assessGoalFeasibility(input: FeasibilityInput): FeasibilityResult | null {
-  if (input.targetWkg && input.currentWeightKg && input.currentFtp) {
-    return assessWkg(input);
-  }
-  if (input.targetFtp && input.currentFtp) {
-    return assessFtp(input.currentFtp, input.targetFtp, input.experienceLevel);
-  }
-  return null;
+function given(value: number | undefined): value is number {
+  return value !== undefined && value > 0;
 }
 
-// ============================================================================
-// FTP ASSESSMENT
-// ============================================================================
-
-function assessFtp(
-  currentFtp: number,
-  targetFtp: number,
-  experienceLevel: ExperienceLevel,
-): FeasibilityResult | null {
-  if (currentFtp <= 0) return null;
-
-  const thresholds = FTP_THRESHOLDS[experienceLevel];
-  const gapFraction = (targetFtp - currentFtp) / currentFtp;
-
-  if (gapFraction <= 0) return null;
-  if (gapFraction <= thresholds.warningThreshold) return null;
-
-  const severity: "warning" | "ambitious" =
-    gapFraction > thresholds.ambitiousThreshold ? "ambitious" : "warning";
-
-  const milestoneRaw = currentFtp * (1 + thresholds.expectedGain);
-  const milestone = roundTo(milestoneRaw, 5);
-  const gapPercentage = Math.round(gapFraction * 100);
-  const estimatedCycles = Math.ceil(
-    Math.log(targetFtp / currentFtp) / Math.log(1 + thresholds.expectedGain),
-  );
-
-  const milestoneStr = `${milestone}W`;
-  const currentStr = `${currentFtp}W`;
-  const targetStr = `${targetFtp}W`;
-
+function compare(
+  current: number,
+  target: number,
+  { expectedGain }: Thresholds,
+): { gapFraction: number; estimatedCycles: number; milestone: number } {
   return {
-    severity,
-    gapPercentage,
-    realisticMilestone: milestoneStr,
-    estimatedCycles,
-    coachMessage: buildCoachMessage(severity, targetStr, currentStr, milestoneStr, estimatedCycles),
-    enricherHint: buildEnricherHint(
-      targetStr,
-      currentStr,
-      milestoneStr,
-      severity,
-      gapPercentage,
-      estimatedCycles,
-    ),
+    gapFraction: (target - current) / current,
+    estimatedCycles: Math.ceil(Math.log(target / current) / Math.log(1 + expectedGain)),
+    milestone: current * (1 + expectedGain),
   };
 }
 
-// ============================================================================
-// W/KG ASSESSMENT
-// ============================================================================
+function targetInWatts(input: FeasibilityInput, thresholds: Thresholds): Target[] {
+  const { currentFtp, targetFtp } = input;
+  if (!given(targetFtp)) return [];
+  const target = `${targetFtp}W`;
+  if (!given(currentFtp)) return [{ target, missing: ["currentFtp"] }];
+  const compared = compare(currentFtp, targetFtp, thresholds);
+  return [
+    {
+      ...compared,
+      target,
+      current: `${currentFtp}W`,
+      milestone: `${roundTo(compared.milestone, 5)}W`,
+    },
+  ];
+}
 
-function assessWkg(input: FeasibilityInput): FeasibilityResult | null {
-  const currentFtp = input.currentFtp;
-  const currentWeightKg = input.currentWeightKg!;
-  const targetWkg = input.targetWkg!;
-
-  if (currentWeightKg <= 0 || currentFtp <= 0) return null;
-
+function targetPerKilogram(input: FeasibilityInput, thresholds: Thresholds): Target[] {
+  const { currentFtp, currentWeightKg, targetWkg } = input;
+  if (!given(targetWkg)) return [];
+  const target = `${targetWkg} W/kg`;
+  if (!given(currentFtp) || !given(currentWeightKg)) {
+    const missing: FeasibilityNeed[] = [];
+    if (!given(currentFtp)) missing.push("currentFtp");
+    if (!given(currentWeightKg)) missing.push("currentWeightKg");
+    return [{ target, missing }];
+  }
   const currentWkg = currentFtp / currentWeightKg;
-  const gapFraction = (targetWkg - currentWkg) / currentWkg;
+  const compared = compare(currentWkg, targetWkg, thresholds);
+  return [
+    {
+      ...compared,
+      target,
+      current: `${currentWkg.toFixed(1)} W/kg`,
+      milestone: `${compared.milestone.toFixed(1)} W/kg`,
+    },
+  ];
+}
 
-  if (gapFraction <= 0) return null;
-
-  const thresholds = FTP_THRESHOLDS[input.experienceLevel];
-  if (gapFraction <= thresholds.warningThreshold) return null;
-
-  const severity: "warning" | "ambitious" =
-    gapFraction > thresholds.ambitiousThreshold ? "ambitious" : "warning";
-
-  const milestoneWkg = currentWkg * (1 + thresholds.expectedGain);
-  const milestoneStr = `${milestoneWkg.toFixed(1)} W/kg`;
-  const gapPercentage = Math.round(gapFraction * 100);
-  const estimatedCycles = Math.ceil(
-    Math.log(targetWkg / currentWkg) / Math.log(1 + thresholds.expectedGain),
-  );
-
-  const currentStr = `${currentWkg.toFixed(1)} W/kg`;
-  const targetStr = `${targetWkg} W/kg`;
-
+function describeGap(gap: ComparedTarget, thresholds: Thresholds): FeasibilityResult {
+  const { target, current, milestone, estimatedCycles } = gap;
+  const severity = gap.gapFraction > thresholds.ambitiousThreshold ? "ambitious" : "warning";
+  const gapPercentage = Math.round(gap.gapFraction * 100);
   return {
     severity,
     gapPercentage,
-    realisticMilestone: milestoneStr,
+    realisticMilestone: milestone,
     estimatedCycles,
-    coachMessage: buildCoachMessage(severity, targetStr, currentStr, milestoneStr, estimatedCycles),
+    coachMessage: buildCoachMessage(severity, target, current, milestone, estimatedCycles),
     enricherHint: buildEnricherHint(
-      targetStr,
-      currentStr,
-      milestoneStr,
+      target,
+      current,
+      milestone,
       severity,
       gapPercentage,
       estimatedCycles,
     ),
   };
+}
+
+export function assessGoalFeasibility(input: FeasibilityInput): FeasibilityCheck {
+  const thresholds = FTP_THRESHOLDS[input.experienceLevel];
+  const targets = [...targetInWatts(input, thresholds), ...targetPerKilogram(input, thresholds)];
+  if (targets.length === 0) return { status: "no-goal" };
+
+  const unchecked = targets.filter((target) => "missing" in target);
+  const [hardest] = targets
+    .filter((target) => "gapFraction" in target)
+    .sort((a, b) => b.gapFraction - a.gapFraction);
+  if (hardest === undefined) return { status: "not-checked", unchecked };
+  if (hardest.gapFraction <= thresholds.warningThreshold) {
+    return { status: "achievable", target: hardest.target, unchecked };
+  }
+  return { status: "gap", result: describeGap(hardest, thresholds), unchecked };
 }
