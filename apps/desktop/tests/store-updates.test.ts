@@ -102,7 +102,7 @@ describe("the main window during a Store install", () => {
     const source = readFileSync(new URL("../src/main/index.ts", import.meta.url), "utf8");
     const start = source.indexOf("const shutdown = (): Promise<void> => {");
     const shutdown = source.slice(start, source.indexOf("\n  };", start)).replace(/\s+/gu, " ");
-    expect(shutdown).toContain("const installs = storeUpdates?.isInstallRequested?.() === true;");
+    expect(shutdown).toContain("const installs = storeUpdates?.isInstallRequested() === true;");
     expect(shutdown).toContain("if (!installs) connectionIpc?.dispose();");
     expect(shutdown).toContain("if (protocolInstalled && !installs) {");
   });

@@ -28,6 +28,7 @@ function setup(options: { readonly installsOnQuit?: boolean } = {}) {
       subscriber = listener;
       return unsubscribe;
     }),
+    isInstallRequested: () => false,
     completeInstallAfterDrain: vi.fn<DesktopUpdateController["completeInstallAfterDrain"]>(
       () => "not-requested",
     ),

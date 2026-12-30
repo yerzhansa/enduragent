@@ -37,7 +37,7 @@ function setup(result: unknown = EXPORTED) {
   const dialog = {
     showSaveDialog: vi.fn(async (): Promise<{ canceled: boolean; filePath?: string }> => ({
       canceled: false,
-      filePath: "/tmp/synthetic-training-export.fit",
+      filePath: "/tmp/synthetic-training-export.zip",
     })),
   };
   const exporter = { export: vi.fn(async () => result) };
@@ -60,44 +60,19 @@ function setup(result: unknown = EXPORTED) {
   };
 }
 
+const ARCHIVE = {
+  kind: "workout-archive",
+  oldest: "1998-07-20",
+  newest: "1998-07-26",
+  format: "zwo",
+} as const;
+
 beforeEach(() => vi.clearAllMocks());
 
 await initializeDesktopLanguage();
 
 describe("desktop training export IPC", () => {
-  it("uses the native save dialog and adds the destination only in the trusted main process", async () => {
-    const subject = setup();
-    const request = {
-      kind: "activity",
-      canonicalActivityId: "a".repeat(64),
-      localDate: "1998-07-19",
-      format: "fit",
-    } as const;
-    const result = await subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(
-      subject.trusted,
-      request,
-    );
-
-    expect(result).toEqual({ status: "saved", byteLength: 4_096 });
-    expect(subject.dialog.showSaveDialog).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        title: "Export ride as FIT",
-        defaultPath: "ride-1998-07-19.fit",
-        filters: [{ name: "FIT activity", extensions: ["fit"] }],
-      }),
-    );
-    expect(subject.exporter.export).toHaveBeenCalledWith({
-      kind: "activity",
-      canonicalActivityId: "a".repeat(64),
-      format: "fit",
-      destinationPath: "/tmp/synthetic-training-export.fit",
-    });
-    expect(result).not.toHaveProperty("suggestedFilename");
-    expect(result).not.toHaveProperty("contentType");
-  });
-
-  it.each(["C:\\Users\\x\\Documents\\ride.fit", "C:/Users/x/Documents/ride.fit"])(
+  it.each(["C:\\Users\\x\\Documents\\workouts.zip", "C:/Users/x/Documents/workouts.zip"])(
     "passes the Windows save-dialog destination %s to the exporter",
     async (destinationPath) => {
       const subject = setup();
@@ -107,12 +82,7 @@ describe("desktop training export IPC", () => {
       });
 
       await expect(
-        subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, {
-          kind: "activity",
-          canonicalActivityId: "a".repeat(64),
-          localDate: "1998-07-19",
-          format: "fit",
-        }),
+        subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, ARCHIVE),
       ).resolves.toEqual({ status: "saved", byteLength: 4_096 });
       expect(subject.exporter.export).toHaveBeenCalledWith(
         expect.objectContaining({ destinationPath }),
@@ -123,29 +93,25 @@ describe("desktop training export IPC", () => {
 
   it("routes a closed workout archive request and handles cancellation without daemon work", async () => {
     const subject = setup();
-    const request = {
-      kind: "workout-archive",
-      oldest: "1998-07-20",
-      newest: "1998-07-26",
-      format: "zwo",
-    } as const;
     await expect(
-      subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, request),
+      subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, ARCHIVE),
     ).resolves.toEqual({ status: "saved", byteLength: 4_096 });
     expect(subject.exporter.export).toHaveBeenCalledWith({
-      ...request,
-      destinationPath: "/tmp/synthetic-training-export.fit",
+      ...ARCHIVE,
+      destinationPath: "/tmp/synthetic-training-export.zip",
     });
     expect(subject.dialog.showSaveDialog).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
+        title: "Export planned workouts as ZWO",
         defaultPath: "cycling-workouts-1998-07-20-to-1998-07-26-zwo.zip",
+        filters: [{ name: "Workout archive", extensions: ["zip"] }],
       }),
     );
 
     subject.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: true });
     await expect(
-      subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, request),
+      subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, ARCHIVE),
     ).resolves.toEqual({ status: "cancelled" });
     expect(subject.exporter.export).toHaveBeenCalledTimes(1);
   });
@@ -154,45 +120,22 @@ describe("desktop training export IPC", () => {
     const subject = setup();
     const handler = subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!;
     await expect(
-      handler(
-        { sender: {}, senderFrame: { url: RENDERER_URL } },
-        {
-          kind: "activity",
-          canonicalActivityId: "a".repeat(64),
-          localDate: "1998-07-19",
-          format: "fit",
-        },
-      ),
+      handler({ sender: {}, senderFrame: { url: RENDERER_URL } }, ARCHIVE),
     ).rejects.toThrow("untrusted desktop training export request");
     for (const args of [
       [],
       [
         {
           kind: "activity",
-          canonicalActivityId: "provider-42",
-          localDate: "1998-07-19",
-          format: "fit",
-        },
-      ],
-      [
-        {
-          kind: "activity",
-          canonicalActivityId: "a".repeat(64),
-          localDate: "1998-02-30",
-          format: "fit",
-        },
-      ],
-      [{ kind: "workout-archive", oldest: "1998-07-27", newest: "1998-07-20", format: "zwo" }],
-      [{ kind: "workout-archive", oldest: "1998-07-20", newest: "1998-07-27", format: "zip" }],
-      [
-        {
-          kind: "activity",
           canonicalActivityId: "a".repeat(64),
           localDate: "1998-07-19",
           format: "fit",
-          destinationPath: "/tmp/hostile",
         },
       ],
+      [{ ...ARCHIVE, oldest: "1998-02-30" }],
+      [{ ...ARCHIVE, oldest: "1998-07-27" }],
+      [{ ...ARCHIVE, format: "zip" }],
+      [{ ...ARCHIVE, destinationPath: "/tmp/hostile" }],
     ]) {
       await expect(handler(subject.trusted, ...args)).rejects.toThrow(
         "invalid training export request",
@@ -203,37 +146,31 @@ describe("desktop training export IPC", () => {
   });
 
   it("redacts dialog, daemon, and malformed-result failures", async () => {
-    const request = {
-      kind: "activity",
-      canonicalActivityId: "a".repeat(64),
-      localDate: "1998-07-19",
-      format: "gpx",
-    } as const;
     const malformed = setup({ ...EXPORTED, destinationPath: "/private/provider/path" });
     await expect(
-      malformed.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(malformed.trusted, request),
+      malformed.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(malformed.trusted, ARCHIVE),
     ).resolves.toEqual({ status: "refused", reason: "write-failed" });
     expect(malformed.log).toHaveBeenCalledWith("desktop-training-export-failed stage=operation");
 
     const failed = setup();
     failed.exporter.export.mockRejectedValueOnce(new Error("private provider response"));
     await expect(
-      failed.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(failed.trusted, request),
+      failed.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(failed.trusted, ARCHIVE),
     ).resolves.toEqual({ status: "refused", reason: "write-failed" });
     expect(failed.log).toHaveBeenLastCalledWith("desktop-training-export-failed stage=operation");
 
     failed.dialog.showSaveDialog.mockRejectedValueOnce(new Error("private filesystem path"));
     await expect(
-      failed.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(failed.trusted, request),
+      failed.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(failed.trusted, ARCHIVE),
     ).resolves.toEqual({ status: "refused", reason: "write-failed" });
     expect(failed.log).toHaveBeenLastCalledWith("desktop-training-export-failed stage=dialog");
 
     failed.dialog.showSaveDialog.mockResolvedValueOnce({
       canceled: false,
-      filePath: "relative/private.fit",
+      filePath: "relative/private.zip",
     });
     await expect(
-      failed.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(failed.trusted, request),
+      failed.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(failed.trusted, ARCHIVE),
     ).resolves.toEqual({ status: "refused", reason: "write-failed" });
     expect(failed.log).toHaveBeenLastCalledWith("desktop-training-export-failed stage=operation");
     expect(failed.log).toHaveBeenCalledTimes(3);
@@ -243,12 +180,6 @@ describe("desktop training export IPC", () => {
   });
 
   it("does not inspect rejected values or let logging failures escape", async () => {
-    const request = {
-      kind: "activity",
-      canonicalActivityId: "a".repeat(64),
-      localDate: "1998-07-19",
-      format: "fit",
-    } as const;
     const subject = setup();
     const hostileError = new Error();
     Object.defineProperty(hostileError, "message", {
@@ -259,7 +190,7 @@ describe("desktop training export IPC", () => {
     subject.exporter.export.mockRejectedValueOnce(hostileError);
 
     await expect(
-      subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, request),
+      subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, ARCHIVE),
     ).resolves.toEqual({ status: "refused", reason: "write-failed" });
     expect(subject.log).toHaveBeenLastCalledWith("desktop-training-export-failed stage=operation");
 
@@ -269,7 +200,7 @@ describe("desktop training export IPC", () => {
       },
     });
     await expect(
-      subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, request),
+      subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, ARCHIVE),
     ).resolves.toEqual({ status: "refused", reason: "write-failed" });
     expect(subject.log).toHaveBeenLastCalledWith("desktop-training-export-failed stage=dialog");
 
@@ -278,7 +209,7 @@ describe("desktop training export IPC", () => {
     });
     subject.dialog.showSaveDialog.mockRejectedValueOnce(new Error("dialog unavailable"));
     await expect(
-      subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, request),
+      subject.handlers.get(DESKTOP_TRAINING_EXPORT_CHANNEL)!(subject.trusted, ARCHIVE),
     ).resolves.toEqual({ status: "refused", reason: "write-failed" });
   });
 
@@ -293,12 +224,7 @@ describe("desktop training export IPC", () => {
       },
       connect as never,
     );
-    const request = {
-      kind: "activity" as const,
-      canonicalActivityId: "a".repeat(64),
-      format: "fit" as const,
-      destinationPath: "/tmp/synthetic.fit",
-    };
+    const request = { ...ARCHIVE, destinationPath: "/tmp/synthetic.zip" };
     await expect(exporter.export(request)).resolves.toEqual(EXPORTED);
     expect(client.call).toHaveBeenCalledWith("exportTrainingFile", request);
     expect(client.close).toHaveBeenCalledOnce();

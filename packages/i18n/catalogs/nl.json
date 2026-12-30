@@ -1901,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "Versleuteling in {{operatingSystem}} is niet beschikbaar. Zorg dat Sleutelhanger beschikbaar is en probeer het opnieuw.",
       "windowsIdentityFailed": "Het koppelen van de identiteit van de desktopapp in {{operatingSystem}} is mislukt",
-      "windowsUnavailable": "Versleuteling van toegangsgegevens (DPAPI) in {{operatingSystem}} is niet beschikbaar. Sluit {{product}} af, open het opnieuw en probeer het nogmaals.",
       "windowsUserDataFailed": "Het koppelen van gebruikersgegevens in {{operatingSystem}} is mislukt"
     },
     "filePicker": {
-      "activityFormat": "{{format}}-activiteit",
       "attach": "Bijvoegen",
       "attachTitle": "Bestanden bijvoegen in Chat",
-      "exportRideTitle": "Rit exporteren als {{format}}",
       "exportWorkoutsTitle": "Geplande trainingen exporteren als {{format}}",
       "pastedImage": "Geplakte afbeelding{{extension}}",
       "rideFiles": "Ritbestanden",
-      "rideImportDescription": "Voeg FIT-, TCX- of GPX-bestanden toe vanaf {{computer}}. Je kunt ze ook naar het venster slepen.",
       "supportedFiles": "Ondersteunde bestanden",
       "workoutArchive": "Trainingsarchief"
     },

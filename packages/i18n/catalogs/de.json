@@ -1901,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "Die Verschlüsselung unter {{operatingSystem}} ist nicht verfügbar. Stelle sicher, dass der Schlüsselbund zugänglich ist, und versuche es erneut.",
       "windowsIdentityFailed": "Bindung der Desktop-Identität unter {{operatingSystem}} fehlgeschlagen",
-      "windowsUnavailable": "Die Verschlüsselung der Anmeldedaten unter {{operatingSystem}} (DPAPI) ist nicht verfügbar. Beende {{product}}, öffne es erneut und versuche es noch einmal.",
       "windowsUserDataFailed": "Bindung der Benutzerdaten unter {{operatingSystem}} fehlgeschlagen"
     },
     "filePicker": {
-      "activityFormat": "{{format}}-Aktivität",
       "attach": "Anhängen",
       "attachTitle": "Dateien an den Chat anhängen",
-      "exportRideTitle": "Fahrt als {{format}} exportieren",
       "exportWorkoutsTitle": "Geplante Trainings als {{format}} exportieren",
       "pastedImage": "Eingefügtes Bild{{extension}}",
       "rideFiles": "Fahrtdateien",
-      "rideImportDescription": "Füge FIT-, TCX- oder GPX-Dateien von {{computer}} hinzu. Du kannst sie auch in das Fenster ziehen.",
       "supportedFiles": "Unterstützte Dateien",
       "workoutArchive": "Trainingsarchiv"
     },

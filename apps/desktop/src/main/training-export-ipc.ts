@@ -15,6 +15,8 @@ import { DESKTOP_TRAINING_EXPORT_CHANNEL } from "./constants.js";
 import { createSafeLog } from "./safe-log.js";
 import { isTrustedConnectionRequest } from "./security.js";
 
+type WorkoutArchiveRequest = Extract<DesktopTrainingExportRequest, { kind: "workout-archive" }>;
+
 export interface DesktopTrainingExporter {
   export(request: ExportTrainingFileRpcParams): Promise<ExportTrainingFileRpcResult>;
 }
@@ -53,25 +55,7 @@ export function createConnectionTrainingExporter(
   });
 }
 
-function saveDialogOptions(request: DesktopTrainingExportRequest): SaveDialogOptions {
-  if (request.kind === "activity") {
-    const extension = request.format;
-    return {
-      title: desktopPhrasebook().say("desktop.filePicker.exportRideTitle", {
-        format: extension.toUpperCase(),
-      }),
-      defaultPath: `ride-${request.localDate}.${extension}`,
-      filters: [
-        {
-          name: desktopPhrasebook().say("desktop.filePicker.activityFormat", {
-            format: extension.toUpperCase(),
-          }),
-          extensions: [extension],
-        },
-      ],
-      properties: ["createDirectory", "showOverwriteConfirmation"],
-    };
-  }
+function saveDialogOptions(request: WorkoutArchiveRequest): SaveDialogOptions {
   return {
     title: desktopPhrasebook().say("desktop.filePicker.exportWorkoutsTitle", {
       format: request.format.toUpperCase(),
@@ -85,23 +69,16 @@ function saveDialogOptions(request: DesktopTrainingExportRequest): SaveDialogOpt
 }
 
 function rpcRequest(
-  request: DesktopTrainingExportRequest,
+  request: WorkoutArchiveRequest,
   destinationPath: string,
 ): ExportTrainingFileRpcParams {
-  return request.kind === "activity"
-    ? {
-        kind: "activity",
-        canonicalActivityId: request.canonicalActivityId,
-        format: request.format,
-        destinationPath,
-      }
-    : {
-        kind: "workout-archive",
-        oldest: request.oldest,
-        newest: request.newest,
-        format: request.format,
-        destinationPath,
-      };
+  return {
+    kind: "workout-archive",
+    oldest: request.oldest,
+    newest: request.newest,
+    format: request.format,
+    destinationPath,
+  };
 }
 
 function refusedWrite(): DesktopTrainingExportResult {
@@ -124,14 +101,15 @@ export function installDesktopTrainingExportIpc(input: {
       }
       const parsed =
         args.length === 1 ? DesktopTrainingExportRequestSchema.safeParse(args[0]) : null;
-      if (parsed === null || !parsed.success)
+      if (parsed === null || !parsed.success || parsed.data.kind !== "workout-archive")
         throw new TypeError("invalid training export request");
+      const archive = parsed.data;
       const window = input.currentWindow();
       if (window === undefined || input.exporter() === undefined) return refusedWrite();
       let selection: Awaited<ReturnType<TrainingExportDialogPort["showSaveDialog"]>>;
       try {
         await refreshDesktopLanguage();
-        selection = await input.dialog.showSaveDialog(window, saveDialogOptions(parsed.data));
+        selection = await input.dialog.showSaveDialog(window, saveDialogOptions(archive));
       } catch {
         log("desktop-training-export-failed stage=dialog");
         return refusedWrite();
@@ -141,7 +119,7 @@ export function installDesktopTrainingExportIpc(input: {
         const exporter = input.exporter();
         if (exporter === undefined) return refusedWrite();
         const request = ExportTrainingFileRpcParamsSchema.parse(
-          rpcRequest(parsed.data, selection.filePath),
+          rpcRequest(archive, selection.filePath),
         );
         const result = ExportTrainingFileRpcResultSchema.parse(await exporter.export(request));
         return DesktopTrainingExportResultSchema.parse(
