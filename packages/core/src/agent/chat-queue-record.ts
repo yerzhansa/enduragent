@@ -77,7 +77,12 @@ const storedClaimShape = {
 const StoredClaimV3Schema = z.object(storedClaimShape).strict();
 
 const SavedNoteSchema = z
-  .object({ kind: z.enum(["daily", "event", "section"]), text: z.string() })
+  .object({
+    kind: z.enum(["daily", "event", "section"]),
+    text: z.string(),
+    date: z.string().optional(),
+    type: z.string().optional(),
+  })
   .strict();
 export type SavedNote = z.infer<typeof SavedNoteSchema>;
 
@@ -383,7 +388,11 @@ export function withSavedNote(
   const { claim } = record;
   if (claim?.claimId !== claimId) return record;
   const saved = claim.saved ?? [];
-  if (saved.some(({ kind, text }) => kind === note.kind && text === note.text)) return record;
+  const isKept = saved.some(
+    ({ kind, text, date, type }) =>
+      kind === note.kind && text === note.text && date === note.date && type === note.type,
+  );
+  if (isKept) return record;
   return { ...record, claim: { ...claim, saved: [...saved, note] } };
 }
 
