@@ -404,6 +404,39 @@ describe(
         expect(ends, "the download of the older training data goes on").toContain("done"),
       );
     });
+
+    const historyIsDone: HistoryDownload = async () => HISTORY_DOWNLOADED;
+    const historyFails: HistoryDownload = () =>
+      Promise.reject(new Error("synthetic history failure"));
+
+    it.each([
+      ["was done", historyIsDone],
+      ["had failed by itself", historyFails],
+    ])("does not hold back new rides when it %s before", async (_name, history) => {
+      let full = false;
+      const downloadHistory = vi.fn(history);
+      const held = await openWithHeldDownload({
+        downloadHistory,
+        persistRuntimeConfig: () => {
+          if (full) diskIsFull();
+        },
+      });
+      await held.app.refresh();
+      await Promise.allSettled([held.app.coach.operations.sync({})]);
+      const before = held.app.downloads();
+      held.downloads.hold = true;
+      await held.app.coach.operations.configureRuntime({
+        intervals: { api_key: NEW_KEY, athlete_id: "synthetic" },
+      });
+      await downloadsStarted(held.app, before + 1);
+      full = true;
+      await cannotWriteTheSettings(held.app);
+      held.provider.open();
+      await soon(() =>
+        expect(finishedSince(held.app, before), "the new rides arrive").toEqual([NEW_KEY]),
+      );
+      expect(downloadHistory, "the older data is not asked for again").toHaveBeenCalledOnce();
+    });
   },
 );
 

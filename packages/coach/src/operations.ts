@@ -179,26 +179,36 @@ export function createCoachOperations(
   const intervalsCredentialInUse = (applied: string): string =>
     applied.length > 0 ? applied : offeredIntervalsCredential;
 
-  const downloadHistory = (
+  let historyWasCutOff = false;
+  const downloadHistory = async (
     credentials: Readonly<{ apiKey: string; athleteId: string }>,
     signal: AbortSignal,
     fetchOffStoreLane: typeof globalThis.fetch,
-  ) =>
-    backfill({
-      home: input.home,
-      store,
-      apiKey: credentials.apiKey,
-      athleteId: credentials.athleteId === "" ? "0" : credentials.athleteId,
-      historyNewestDate: input.historyNewestDate(),
-      calendarTimeZone: input.calendarTimeZone(),
-      signal,
-      baseFetch: fetchOffStoreLane,
-    });
+  ): Promise<void> => {
+    try {
+      await backfill({
+        home: input.home,
+        store,
+        apiKey: credentials.apiKey,
+        athleteId: credentials.athleteId === "" ? "0" : credentials.athleteId,
+        historyNewestDate: input.historyNewestDate(),
+        calendarTimeZone: input.calendarTimeZone(),
+        signal,
+        baseFetch: fetchOffStoreLane,
+      });
+      historyWasCutOff = false;
+    } catch (error) {
+      historyWasCutOff = signal.aborted;
+      throw error;
+    }
+  };
   const resumableHistoryCredentials = async (signal: AbortSignal) => {
     signal.throwIfAborted();
     const credentials = await input.intervalsCredentials.read();
     if (!isIntervalsCredentialUsable(credentials.apiKey)) return undefined;
-    return (await readBackfillState(store)).kind === "in-progress" ? credentials : undefined;
+    const isUnfinished =
+      historyWasCutOff || (await readBackfillState(store)).kind === "in-progress";
+    return isUnfinished ? credentials : undefined;
   };
   const windowWithPendingHistory = (stop: AbortSignal) =>
     input.runtime.runWindowAfter(async (windowSignal, fetchOffStoreLane) => {
