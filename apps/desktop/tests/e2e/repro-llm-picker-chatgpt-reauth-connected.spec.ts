@@ -109,12 +109,7 @@ class ScriptedCoach {
         case "removeChatAttachment":
         case "retryChatAttachment":
         case "selectChatAttachmentWorkout":
-        case "clearChatAttachmentDraft":
           return response(emptyAttachmentComposer);
-        case "stopChat":
-          return response({ stopped: false });
-        case "getCoachDecision":
-          return response({ decision: null });
         case "getTimelinePage":
           return response({
             schemaVersion: 1,
@@ -123,14 +118,10 @@ class ScriptedCoach {
             reachedStart: true,
             reachedEnd: true,
           });
-        case "getConversationMigration":
-          return response({ schemaVersion: 1, status: "empty" });
         case "getConversationHistory":
           return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
         case "resumePlanningRequests":
           return response({ deliveries: [] });
-        case "listPlanningRequests":
-          return response({ deliveries: [], planCreation: null });
         case "getSpendSummary":
           return response({
             schemaVersion: 1,

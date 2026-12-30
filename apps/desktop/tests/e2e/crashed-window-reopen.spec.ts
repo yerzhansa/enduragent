@@ -52,8 +52,6 @@ const script: DesktopFixtureScript = {
         return response({ value: "metric", source: "default" });
       case "getChatQueue":
         return response({ schemaVersion: 1, revision: 0, items: [] });
-      case "getCoachDecision":
-        return response({ decision: null });
       case "getTimelinePage":
         return response({
           schemaVersion: 1,
@@ -62,12 +60,8 @@ const script: DesktopFixtureScript = {
           reachedStart: true,
           reachedEnd: true,
         });
-      case "getConversationMigration":
-        return response({ schemaVersion: 1, status: "empty" });
       case "getConversationHistory":
         return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
-      case "listPlanningRequests":
-        return response({ deliveries: [], planCreation: null });
       case "resumePlanningRequests":
         return response({ deliveries: [] });
       default:

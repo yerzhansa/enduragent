@@ -10,7 +10,6 @@ const COMPOSER_CHANGES = new Set([
   "removeChatAttachment",
   "retryChatAttachment",
   "selectChatAttachmentWorkout",
-  "clearChatAttachmentDraft",
 ]);
 
 export async function feedComposer(

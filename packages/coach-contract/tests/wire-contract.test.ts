@@ -1073,8 +1073,19 @@ describe("coach request and event projection", () => {
       "plan_change.preview": async () => ({ status: "rejected", reason: "no-active-plan" }),
       "plan_change.apply": async () => ({ status: "rejected", reason: "no-active-plan" }),
     };
-    expect(Object.keys(COACH_RPC_METHOD_REGISTRY)).toEqual(Object.keys(fake));
-    expect(COACH_RPC_METHOD_NAMES).toEqual(Object.keys(fake));
+    const insideTheCoachOnly = new Set([
+      "stopChat",
+      "clearChatAttachmentDraft",
+      "getCoachDecision",
+      "answerCoachDecision",
+      "skipCoachDecision",
+      "resumeCoachDecision",
+      "getConversationMigration",
+      "listPlanningRequests",
+    ]);
+    const requests = Object.keys(fake).filter((name) => !insideTheCoachOnly.has(name));
+    expect(Object.keys(COACH_RPC_METHOD_REGISTRY)).toEqual(requests);
+    expect(COACH_RPC_METHOD_NAMES).toEqual(requests);
     expect(COACH_RPC_METHOD_REGISTRY.chat).toEqual({
       wireName: "chat",
       requestSchema: ChatRpcParamsSchema,

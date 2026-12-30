@@ -3,7 +3,6 @@ import {
   GetRuntimeConfigRpcResultSchema,
   GetSetupStatusRpcResultSchema,
   GetTimelinePageRpcResultSchema,
-  ListPlanningRequestsRpcResultSchema,
   ChatAttachmentComposerReadModelSchema,
   TrainingHistoryPanelSchema,
 } from "@enduragent/coach-contract";
@@ -350,10 +349,5 @@ describe("Plan inspection live fixture", () => {
         await result(script, "getChatAttachmentComposer"),
       ),
     ).toMatchObject({ schemaVersion: 1, draft: null });
-    expect(
-      ListPlanningRequestsRpcResultSchema.parse(
-        await result(script, "listPlanningRequests", { chatId: "main" }),
-      ),
-    ).toEqual({ deliveries: [], planCreation: null });
   });
 });

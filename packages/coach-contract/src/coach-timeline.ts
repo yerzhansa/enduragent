@@ -163,7 +163,6 @@ export const COACH_TIMELINE_RPC_METHOD_NAMES = [
   "getTimelinePage",
   "getConversationHistory",
   "deleteConversationHistory",
-  "getConversationMigration",
   "retryConversationMigration",
   "answerCoachCard",
 ] as const;
@@ -203,12 +202,6 @@ export function coachTimelineRpcRegistry<Event extends z.ZodType>(eventSchema: E
       wireName: "deleteConversationHistory",
       requestSchema: DeleteConversationHistoryRpcParamsSchema,
       responseSchema: DeleteConversationHistoryRpcResultSchema,
-      eventSchema,
-    },
-    getConversationMigration: {
-      wireName: "getConversationMigration",
-      requestSchema: ConversationMigrationRpcParamsSchema,
-      responseSchema: ConversationMigrationRpcResultSchema,
       eventSchema,
     },
     retryConversationMigration: {

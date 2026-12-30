@@ -37,7 +37,6 @@ import {
   type PlanChangeRpcOperations,
   type PlanningReadOperations,
   type SpendSummary,
-  type TurnEvent,
 } from "@enduragent/coach-contract";
 import {
   createCoachRpcServer as createCoachRpcServerProduction,
@@ -228,6 +227,14 @@ const TEST_RENDERER_CAPABILITY_BYTES = Buffer.alloc(32, 9);
 const REMOVED_METHODS = [
   "resetSession",
   "hasSession",
+  "clearChatAttachmentDraft",
+  "getCoachDecision",
+  "answerCoachDecision",
+  "skipCoachDecision",
+  "resumeCoachDecision",
+  "stopChat",
+  "listPlanningRequests",
+  "getConversationMigration",
   "configureTelegram",
   "enableTelegram",
   "disableTelegram",
@@ -714,22 +721,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           onEvent?.({ type: "final-text", turnId: "turn-1", text: "done" });
           return { text: "done" };
         },
-        getCoachDecision: async ({ chatId }) => {
-          calls.push(`getCoachDecision:${chatId}`);
-          return { decision: null };
-        },
-        answerCoachDecision: async ({ chatId }) => {
-          calls.push(`answerCoachDecision:${chatId}`);
-          return { decision: { ...completedDecision, chatId } };
-        },
-        skipCoachDecision: async ({ chatId }) => {
-          calls.push(`skipCoachDecision:${chatId}`);
-          return { decision: { ...unansweredDecision, chatId, status: "skipped" } };
-        },
-        resumeCoachDecision: async ({ chatId }) => {
-          calls.push(`resumeCoachDecision:${chatId}`);
-          return { decision: { ...completedDecision, chatId }, resumed: true };
-        },
         getChatQueue: async ({ chatId }) => {
           calls.push(`getChatQueue:${chatId}`);
           return { schemaVersion: 1, revision: 1, items: [] };
@@ -818,26 +809,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     expect(chatTerminal).toEqual({ jsonrpc: "2.0", id: "chat-1", result: { text: "done" } });
 
     const requests = [
-      { id: 31, method: "getCoachDecision", params: { chatId: "chat" } },
-      {
-        id: 32,
-        method: "answerCoachDecision",
-        params: {
-          chatId: "chat",
-          decisionId: "decision-1",
-          answer: { kind: "option", optionId: "option-1" },
-        },
-      },
-      {
-        id: 33,
-        method: "skipCoachDecision",
-        params: { chatId: "chat", decisionId: "decision-1" },
-      },
-      {
-        id: 34,
-        method: "resumeCoachDecision",
-        params: { chatId: "chat", decisionId: "decision-1" },
-      },
       { id: 4, method: "getAthleteState", params: {} },
       { id: 41, method: "getPlanningReadModel", params: {} },
       { id: 42, method: "plan.list", params: {} },
@@ -890,10 +861,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     }
     expect(calls).toEqual([
       "chat:chat",
-      "getCoachDecision:chat",
-      "answerCoachDecision:chat",
-      "skipCoachDecision:chat",
-      "resumeCoachDecision:chat",
       "getAthleteState",
       "getPlanningReadModel",
       "plan.list",
@@ -906,74 +873,16 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     await client.close();
   });
 
-  it("forwards decision continuation events with their exact request method", async () => {
-    const token = "x".repeat(43);
-    const emit = (chatId: string, onEvent?: (event: TurnEvent) => void): void => {
-      onEvent?.({ type: "turn-start", turnId: "turn-1", chatId });
-      onEvent?.({ type: "final-text", turnId: "turn-1", text: "Keep tomorrow easy." });
-    };
-    const rpc = createCoachRpcServer({
-      token,
-      owner: "unmanaged-foreground",
-      engine: engine({
-        answerCoachDecision: async ({ chatId }, onEvent) => {
-          emit(chatId, onEvent);
-          return { decision: { ...completedDecision, chatId } };
-        },
-        resumeCoachDecision: async ({ chatId }, onEvent) => {
-          emit(chatId, onEvent);
-          return { decision: { ...completedDecision, chatId }, resumed: true };
-        },
-      }),
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-
-    for (const [id, method] of [
-      ["answer", "answerCoachDecision"],
-      ["resume", "resumeCoachDecision"],
-    ] as const) {
-      client.ws.send(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id,
-          method,
-          params:
-            method === "answerCoachDecision"
-              ? {
-                  chatId: "cli",
-                  decisionId: "decision-1",
-                  answer: { kind: "option", optionId: "option-1" },
-                }
-              : { chatId: "cli", decisionId: "decision-1" },
-        }),
-      );
-      const start = parseCoachRpcEnvelope(await client.frames.next());
-      const final = parseCoachRpcEnvelope(await client.frames.next());
-      const terminal = parseCoachRpcEnvelope(await client.frames.next());
-      expect(start).toMatchObject({
-        method: "coach.turnEvent",
-        params: { requestId: id, requestMethod: method, event: { type: "turn-start" } },
-      });
-      expect(final).toMatchObject({
-        method: "coach.turnEvent",
-        params: { requestId: id, requestMethod: method, event: { type: "final-text" } },
-      });
-      expect(terminal).toMatchObject({ jsonrpc: "2.0", id, result: { decision: {} } });
-    }
-    await client.close();
-  });
-
   it("does not let a request about the same chat overtake a running chat", async () => {
     const token = "x".repeat(43);
     const chatResult = deferred<{ text: string }>();
-    const chat = vi.fn(() => chatResult.promise);
-    const getCoachDecision = vi.fn(async () => ({ decision: null }));
+    const chat = vi
+      .fn<CoachEngine["chat"]>(async () => ({ text: "next" }))
+      .mockImplementationOnce(() => chatResult.promise);
     const rpc = createCoachRpcServer({
       token,
       owner: "unmanaged-foreground",
-      engine: engine({ chat, getCoachDecision }),
+      engine: engine({ chat }),
     });
     const client = await openSocket(rpc);
     client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
@@ -990,31 +899,45 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     client.ws.send(
       JSON.stringify({
         jsonrpc: "2.0",
-        id: "decision",
-        method: "getCoachDecision",
-        params: { chatId: "cli" },
+        id: "next",
+        method: "chat",
+        params: { chatId: "cli", message: "next" },
       }),
     );
-    await vi.waitFor(() => expect(chat).toHaveBeenCalledOnce());
-    expect(getCoachDecision).not.toHaveBeenCalled();
+    client.ws.send(
+      JSON.stringify({ jsonrpc: "2.0", id: "other", method: "getAthleteState", params: {} }),
+    );
+    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({ id: "other" });
+    expect(chat).toHaveBeenCalledOnce();
 
     chatResult.resolve({ text: "done" });
     expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({ id: "chat" });
-    await vi.waitFor(() => expect(getCoachDecision).toHaveBeenCalledOnce());
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({ id: "decision" });
+    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
+      id: "next",
+      result: { text: "next" },
+    });
+    expect(chat).toHaveBeenCalledTimes(2);
 
     await client.close();
   });
 
-  it("lets scoped Stop reach the engine while the same chat request is running", async () => {
+  it("lets Stop reach the desktop Chat while a chat request is running", async () => {
     const token = "x".repeat(43);
+    const stop = {
+      chatId: "desktop",
+      actionId: "action-1",
+      action: { kind: "stop", turnId: "turn-1" },
+    };
     const chatResult = deferred<{ text: string }>();
     const chat = vi.fn(() => chatResult.promise);
-    const stopChat = vi.fn(async () => ({ stopped: true }));
+    const act = vi.fn(async () => ({ status: "accepted" as const }));
     const rpc = createCoachRpcServer({
       token,
       owner: "unmanaged-foreground",
-      engine: engine({ chat, stopChat }),
+      engine: engine({ chat }),
+      desktopChat: { act, changed: () => {}, close: () => {} } as unknown as NonNullable<
+        CoachRpcServerInput["desktopChat"]
+      >,
     });
     const client = await openSocket(rpc);
     client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
@@ -1033,73 +956,22 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       JSON.stringify({
         jsonrpc: "2.0",
         id: "stop",
-        method: "stopChat",
-        params: { chatId: "cli", turnId: "turn-1" },
+        method: "chat.act",
+        params: stop,
       }),
     );
 
     expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
       jsonrpc: "2.0",
       id: "stop",
-      result: { stopped: true },
+      result: { status: "accepted" },
     });
-    expect(stopChat).toHaveBeenCalledWith({ chatId: "cli", turnId: "turn-1" });
+    expect(act).toHaveBeenCalledWith(stop);
 
     chatResult.resolve({ text: "partial" });
     expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
       id: "chat",
       result: { text: "partial" },
-    });
-    await client.close();
-  });
-
-  it("lets scoped Stop reach an active decision continuation", async () => {
-    const token = "x".repeat(43);
-    const answerResult = deferred<{ decision: CoachDecisionReadModel }>();
-    const answerCoachDecision = vi.fn(() => answerResult.promise);
-    const stopChat = vi.fn(async () => ({ stopped: true }));
-    const rpc = createCoachRpcServer({
-      token,
-      owner: "unmanaged-foreground",
-      engine: engine({ answerCoachDecision, stopChat }),
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "answer",
-        method: "answerCoachDecision",
-        params: {
-          chatId: "cli",
-          decisionId: "decision-1",
-          answer: { kind: "option", optionId: "option-1" },
-        },
-      }),
-    );
-    await vi.waitFor(() => expect(answerCoachDecision).toHaveBeenCalledOnce());
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "stop-decision",
-        method: "stopChat",
-        params: { chatId: "cli", turnId: "turn-2" },
-      }),
-    );
-
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
-      jsonrpc: "2.0",
-      id: "stop-decision",
-      result: { stopped: true },
-    });
-    expect(stopChat).toHaveBeenCalledWith({ chatId: "cli", turnId: "turn-2" });
-
-    answerResult.resolve({ decision: completedDecision });
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id: "answer",
-      result: { decision: completedDecision },
     });
     await client.close();
   });
@@ -1824,49 +1696,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       error: { code: -32602, message: "Invalid params" },
     });
     expect(selfTest).toHaveBeenCalledOnce();
-    await client.close();
-  });
-
-  it("dispatches the strict Plan request list for Chat", async () => {
-    const token = "x".repeat(43);
-    const listPlanningRequests = vi.fn(async () => ({ deliveries: [], planCreation: null }));
-    const rpc = createCoachRpcServer({
-      engine: engine(),
-      operations: { ...operations, listPlanningRequests },
-      token,
-      owner: "app-supervised",
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "list-requests",
-        method: "listPlanningRequests",
-        params: { chatId: "desktop" },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id: "list-requests",
-      result: { deliveries: [], planCreation: null },
-    });
-    expect(listPlanningRequests).toHaveBeenCalledWith({ chatId: "desktop" });
-
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "invalid-request",
-        method: "listPlanningRequests",
-        params: { chatId: "desktop", extra: true },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id: "invalid-request",
-      error: { code: -32602, message: "Invalid params" },
-    });
-    expect(listPlanningRequests).toHaveBeenCalledOnce();
     await client.close();
   });
 

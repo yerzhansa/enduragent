@@ -91,8 +91,7 @@ export function coachInFeed(scenario: NewChatFlow): {
     {
       "plan_creation.start": (params) => call("plan_creation.start", params),
       "plan_creation.set": (params) => call("plan_creation.set", params),
-      readCard: async () =>
-        ((await call("listPlanningRequests", {})) as { readonly planCreation: never }).planCreation,
+      readCard: () => backend.card(),
     },
     () => `coach-in-feed-${++commands}`,
   );
