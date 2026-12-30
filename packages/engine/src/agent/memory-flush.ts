@@ -15,9 +15,9 @@ import {
   type SourceProvenance,
 } from "../provenance.js";
 import { todayInTZ } from "../sport/user-time.js";
-import { linesShownInFull, wrapAthleteContextFence } from "./prompt-fence.js";
+import { wrapAthleteContextFence } from "./prompt-fence.js";
 import { ATHLETE_CONTEXT_MAX_CHARS } from "./system-prompt.js";
-import { keepingUnseenLines } from "./unseen-lines.js";
+import { keepingUnseenLines, linesShownInFull } from "./unseen-lines.js";
 
 export const SOFT_THRESHOLD_RATIO = 0.8;
 

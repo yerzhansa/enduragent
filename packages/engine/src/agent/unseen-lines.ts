@@ -1,5 +1,6 @@
 import type { MemoryStorePort } from "../host-ports.js";
 import { factLinesOf, sectionIn, storedLines, wordsOfLine } from "../sport/shown-sections.js";
+import { truncateUtf16Safe } from "../text-truncate.js";
 import { sanitizeUntrustedText } from "./prompt-fence.js";
 
 interface LineInMemory {
@@ -14,6 +15,13 @@ function takeOne(lines: string[], ...wanted: readonly string[]): boolean {
   const at = lines.findIndex((line) => wanted.includes(line));
   if (at >= 0) lines.splice(at, 1);
   return at >= 0;
+}
+
+export function linesShownInFull({ text, maxChars }: { text: string; maxChars: number }): string {
+  const sanitized = sanitizeUntrustedText(text);
+  const shown = truncateUtf16Safe(sanitized, maxChars);
+  const isLastLineWhole = shown.length === sanitized.length || sanitized[shown.length] === "\n";
+  return isLastLineWhole ? shown : shown.slice(0, shown.lastIndexOf("\n") + 1);
 }
 
 export function keepingUnseenLines(
