@@ -3,6 +3,7 @@ import { linesIn, LIST_LEVEL, type PlacedLine } from "./lines-in-place.js";
 const NO_WORDS = /^[^\p{L}]*$/u;
 const END_OF_A_SENTENCE = /[.!?…。！？]$/u;
 const MAX_NAMES_WITHOUT_A_LABEL = 2;
+const MAX_CHARS_KEPT_ABOVE_A_CUT = 300;
 
 export interface Note {
   readonly label: PlacedLine | undefined;
@@ -63,10 +64,32 @@ export function notesIn(text: string): Note[] {
   });
 }
 
+function startAFewLinesAbove(lines: readonly PlacedLine[], cut: number): number {
+  let start = cut;
+  let chars = 0;
+  while (start > 0) {
+    chars += (lines[start - 1]?.text.length ?? 0) + 1;
+    if (chars > MAX_CHARS_KEPT_ABOVE_A_CUT) break;
+    start -= 1;
+  }
+  return start;
+}
+
+function parentsInside(lines: readonly PlacedLine[], line: PlacedLine | undefined): PlacedLine[] {
+  const parent = line?.parent;
+  if (parent === undefined || !lines.includes(parent)) return [];
+  const names = namesAbove(lines, lines.indexOf(parent));
+  return [...names.filter((name) => lines.includes(name)), parent];
+}
+
 export function restOfNote(note: Note, row: number): Note {
-  const { lines } = note;
-  if (!lines.every(isListLine)) return note;
-  const items = lines.filter((line) => line.level === LIST_LEVEL && line.row <= row);
-  const start = items.at(-1);
-  return start === undefined ? note : { ...note, lines: lines.slice(lines.indexOf(start)) };
+  const { names, lines } = note;
+  const above = lines.filter((line) => line.row <= row);
+  if (lines.every(isListLine)) {
+    const start = above.findLastIndex(({ level }) => level === LIST_LEVEL);
+    return start < 0 ? note : { ...note, lines: lines.slice(start) };
+  }
+  const start = startAFewLinesAbove(lines, above.length - 1);
+  const inside = parentsInside(lines, lines[start]);
+  return { ...note, names: [...names, ...inside], lines: lines.slice(start) };
 }
