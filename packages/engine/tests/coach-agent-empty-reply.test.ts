@@ -154,6 +154,22 @@ describe("coach-agent empty-reply guards", () => {
     expect(assistants.some((l) => l.content.includes("truncated partial"))).toBe(false);
   });
 
+  it("an empty reply that the AI calls finished is a failure, because no step limit was reached", async () => {
+    const { agent } = await setupAgent(
+      vi.fn(async (params: { system?: string }) =>
+        mkAssistant((params.system ?? "").includes(FLUSH_MARKER) ? "facts noted" : ""),
+      ),
+    );
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const outcome = await agent.chat("empty-chat", "deep review please").then(
+      (reply) => ({ reply }),
+      () => "failed",
+    );
+    expect(outcome).toBe("failed");
+    expect(assistantLines("empty-chat")).toEqual([]);
+  });
+
   it("leaves a normal non-exhausted turn unaffected", async () => {
     const complete = vi.fn(async (params: { system?: string }) => {
       const sys = params.system ?? "";

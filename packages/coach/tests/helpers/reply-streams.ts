@@ -31,13 +31,24 @@ export type Ending =
   | "connection-dropped"
   | "error-in-stream"
   | "end-mark-without-a-reason"
+  | "reason-without-an-end-mark"
   | "unknown-reason";
 
 export interface StreamedReply {
   readonly text?: string;
-  readonly tool?: { readonly name: string; readonly input: unknown };
+  readonly tool?: {
+    readonly name: string;
+    readonly input: unknown;
+    readonly stopsMidArguments?: true;
+  };
   readonly ending: Ending;
+  readonly reasonWord?: string;
 }
+
+const argumentsOf = ({ input, stopsMidArguments }: NonNullable<StreamedReply["tool"]>): string => {
+  const whole = JSON.stringify(input);
+  return stopsMidArguments === true ? whole.slice(0, Math.ceil(whole.length / 2)) : whole;
+};
 
 const REASONS: Record<WireFormat, Partial<Record<Ending, string>>> = {
   messages: { finished: "end_turn", "reply-limit": "max_tokens", withheld: "refusal" },
@@ -45,6 +56,7 @@ const REASONS: Record<WireFormat, Partial<Record<Ending, string>>> = {
   responses: { "reply-limit": "max_output_tokens", withheld: "content_filter" },
   "chat-completions": {
     finished: "stop",
+    "reason-without-an-end-mark": "stop",
     "reply-limit": "length",
     withheld: "content_filter",
     "unknown-reason": "eos",
@@ -60,6 +72,12 @@ const ERRORS: Record<WireFormat, object> = {
   },
   "chat-completions": { error: { code: 503, message: "Overloaded" } },
 };
+
+const ENDS_WITHOUT_A_MARK: ReadonlySet<Ending> = new Set([
+  "closed-early",
+  "connection-dropped",
+  "reason-without-an-end-mark",
+]);
 
 let answers = 0;
 
@@ -83,7 +101,7 @@ function chatCompletions(model: string, { text, tool }: StreamedReply, reason?: 
           chunk({
             role: "assistant",
             content: null,
-            tool_calls: [{ ...call, function: { name, arguments: JSON.stringify(tool.input) } }],
+            tool_calls: [{ ...call, function: { name, arguments: argumentsOf(tool) } }],
           }),
         ]),
     ...(reason === undefined ? [] : [chunk({}, tool ? "tool_calls" : reason, { usage })]),
@@ -117,8 +135,8 @@ function messages(model: string, { text, tool }: StreamedReply, reason?: string)
       : block(
           index,
           { type: "tool_use", id: `call_${answers}`, name: tool.name, input: {} },
-          { type: "input_json_delta", partial_json: JSON.stringify(tool.input) },
-          true,
+          { type: "input_json_delta", partial_json: argumentsOf(tool) },
+          tool.stopsMidArguments !== true,
         )),
     ...(reason === undefined
       ? []
@@ -164,7 +182,7 @@ function responses(model: string, { text, tool, ending }: StreamedReply): object
     call_id: `call_${answers}`,
     name: tool?.name,
   };
-  const input = JSON.stringify(tool?.input);
+  const input = tool === undefined ? "" : argumentsOf(tool);
   const message = { type: "message", id: `msg_${answers}`, role: "assistant" };
   const content = [{ type: "output_text", text, annotations: [] }];
   const at = { item_id: message.id, output_index: 0, content_index: 0 };
@@ -184,17 +202,21 @@ function responses(model: string, { text, tool, ending }: StreamedReply): object
             output_index: 0,
             delta: input,
           },
-          {
-            type: "response.function_call_arguments.done",
-            item_id: call.id,
-            output_index: 0,
-            arguments: input,
-          },
-          {
-            type: "response.output_item.done",
-            output_index: 0,
-            item: { ...call, arguments: input, status: "completed" },
-          },
+          ...(tool.stopsMidArguments === true
+            ? []
+            : [
+                {
+                  type: "response.function_call_arguments.done",
+                  item_id: call.id,
+                  output_index: 0,
+                  arguments: input,
+                },
+                {
+                  type: "response.output_item.done",
+                  output_index: 0,
+                  item: { ...call, arguments: input, status: "completed" },
+                },
+              ]),
         ]),
     ...(text === undefined
       ? []
@@ -245,7 +267,7 @@ function responses(model: string, { text, tool, ending }: StreamedReply): object
 
 function eventsOf(route: Route, reply: StreamedReply): object[] {
   const { model, format } = ROUTES[route];
-  const reason = REASONS[format][reply.ending];
+  const reason = reply.reasonWord ?? REASONS[format][reply.ending];
   if (format === "messages") return messages(model, reply, reason);
   if (format === "generate-content") return generateContent(reply, reason);
   if (format === "responses") return responses(model, reply);
@@ -263,7 +285,7 @@ export function streamedReply(route: Route, reply: StreamedReply): Response {
     const name = named ? `event: ${(event as { readonly type: string }).type}\n` : "";
     return `${name}data: ${JSON.stringify(event)}\n\n`;
   });
-  const marksTheEnd = ending !== "closed-early" && ending !== "connection-dropped";
+  const marksTheEnd = !ENDS_WITHOUT_A_MARK.has(ending);
   if (format === "chat-completions" && marksTheEnd) lines.push("data: [DONE]\n\n");
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
