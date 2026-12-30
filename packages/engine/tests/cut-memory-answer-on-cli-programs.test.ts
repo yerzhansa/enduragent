@@ -175,18 +175,6 @@ describe("a memory answer that is too long for the program", () => {
         expect(memory.provenanceForSection(HISTORY)).toEqual({ ...garmin, nonGarmin: true });
       });
 
-      it("does not say that it saved a line that is stored already", async () => {
-        const known = { section: HISTORY, fact: BACK, dropsWhatItSaw: true };
-
-        const answers = await reply({ saves: [known, known], messages: 2 }, program);
-
-        expect(answers).toEqual([
-          expect.stringContaining('"saved":true'),
-          expect.stringContaining('"saved":false'),
-        ]);
-        expect(linesStoredIn(memory, HISTORY).filter((line) => line === BACK)).toHaveLength(1);
-      });
-
       it("keeps the stored lines in one piece below what it added", async () => {
         const before = linesStoredIn(memory, HISTORY);
 
@@ -295,32 +283,37 @@ describe("a memory answer that is too long for the program", () => {
       expect(storedWithoutRides()).toEqual([...parts.flat(), EARLIER, "- Rides since 1998"]);
     });
 
-    it("and names each line that it did not add", async () => {
-      store(["### Left knee", "- hurts"]);
+    it("as the AI sent it, also what is stored already", async () => {
+      const stored = ["### Left knee", "- hurts", "", "Fine on the flat."];
+      const sent = [...stored, "### Right knee", "- hurts", "### Rides", ...rides(30)];
+      store(stored);
+      const before = memory.readSection(HISTORY)?.replace(/^_updated: .*\n/u, "");
 
-      const [answer = ""] = await save(["### Left knee", "- hurts", "### Right knee", "- hurts"]);
+      const [answer = ""] = await save(sent);
 
-      const { data } = JSON.parse(answer);
-      expect(data).toMatchObject({ saved: true, notAdded: ["### Left knee", "- hurts"] });
-      expect(data.note).toContain("The lines in notAdded were left out");
-      expect(storedWithoutRides()).toEqual([
-        ADDED,
-        "### Right knee",
-        "- hurts",
-        EARLIER,
-        "### Left knee",
-        "- hurts",
-      ]);
+      expect(JSON.parse(answer).data).toMatchObject({ saved: true });
+      const day = /^_updated: (\S+)/u.exec(memory.readSection(HISTORY) ?? "")?.[1];
+      expect(memory.readSection(HISTORY)).toBe(
+        `_updated: ${day}\n### Added ${day}\n${sent.join("\n")}\n${EARLIER}\n${before}`,
+      );
     });
 
-    it("and says how many lines it did not add when the names do not fit", async () => {
-      store([]);
+    it("with the dates of the parts that it copied", async () => {
+      const copied = ["### Added 1998-06-10", "- Weight 71 kg", EARLIER, "- Weight 70 kg"];
+      store(copied);
 
-      const [answer = ""] = await save([...rides(count - 1), "### Back", BACK]);
+      await save([BACK, ...copied]);
 
-      expect(program.cut(answer)).toBe(answer);
-      expect(JSON.parse(answer).data).toMatchObject({ saved: true, notAddedCount: count - 1 });
-      expect(storedWithoutRides()).toEqual([ADDED, "### Back", BACK, EARLIER]);
+      expect(storedWithoutRides()).toEqual([ADDED, BACK, ...copied, ...copied]);
+    });
+
+    it("and says that it did not save a text without words", async () => {
+      store([KNEE]);
+
+      const [answer = ""] = await save(["", " "]);
+
+      expect(JSON.parse(answer).data).toMatchObject({ saved: false });
+      expect(storedWithoutRides()).toEqual([KNEE]);
     });
   });
 

@@ -16,8 +16,6 @@ import {
   cutTheShownTextAt,
   FILLER,
   MEDICAL,
-  PROGRAMS,
-  replyThrough,
   rides,
   saveBeforeASummary,
   saveTo,
@@ -29,7 +27,6 @@ vi.mock("../src/agent/codex/responses.js", () => ({ codexResponses: vi.fn() }));
 const OLD = "- Weight 70 kg";
 const NEW = "- Weight 71 kg";
 const MARK = "(date not known)";
-const [PROGRAM] = PROGRAMS;
 const THE_LATER_DATE_COUNTS = /the one with the later date is right, wherever it stands/u;
 const THE_UPPER_NOTE_IS_NEWER = /with equal dates or no dates the upper note is newer/u;
 const A_MARKED_NOTE_IS_OLD =
@@ -62,9 +59,17 @@ afterEach(() => {
 
 const onDay = (day: string): void => void vi.setSystemTime(new Date(`${day}T12:00:00Z`));
 
-async function saveInChat(line: string): Promise<void> {
-  const [answer] = await replyThrough(PROGRAM!, memory, [[saveTo(MEDICAL, [line])]]);
-  expect(answer).toContain('"saved":true');
+const REFUSES_THE_FIRST_SAVE: readonly ChatRoute[] = [API_KEY, CODEX_API];
+
+async function saveThrough(route: ChatRoute, lines: readonly string[]): Promise<void> {
+  const saves = lines.map((line) => saveTo(MEDICAL, [line]));
+  const refused = REFUSES_THE_FIRST_SAVE.includes(route) ? saves.slice(0, 1) : [];
+  const ai = new RepeatingAi(memory, { saves: [], firstMessages: [[...refused, ...saves]] });
+  await chatThrough(route, { root: join(root, "chat-with-saves"), memory }, ai);
+  expect(ai.answers.map((answer) => answer.includes('"saved":true'))).toEqual([
+    ...refused.map(() => false),
+    ...saves.map(() => true),
+  ]);
 }
 
 const instructionsOf = (route: ChatRoute): Promise<string> =>
@@ -98,9 +103,11 @@ function noteThatCounts(instructions: string, about: string): string | undefined
 describe.each([API_KEY, CODEX_API, CODEX_APP, CLAUDE_CLI])(
   "the coach's instructions, through $route",
   (route) => {
+    const saveInChat = (line: string): Promise<void> => saveThrough(route, [line]);
+
     beforeEach(() => {
-      memory.writeSection(MEDICAL, [OLD, ...rides(500)].join("\n"));
-      expect(stored().length).toBeGreaterThan(20_000);
+      memory.writeSection(MEDICAL, [OLD, ...rides(900)].join("\n"));
+      expect(stored().length).toBeGreaterThan(40_000);
     });
 
     it("show a correction with its date, before the old fact", async () => {
@@ -184,7 +191,7 @@ describe.each([API_KEY, CODEX_API, CODEX_APP, CLAUDE_CLI])(
 
     it("let a pain that is back count", async () => {
       const hurts = "- Left knee hurts on climbs";
-      memory.writeSection(MEDICAL, [hurts, ...rides(500)].join("\n"));
+      memory.writeSection(MEDICAL, [hurts, ...rides(900)].join("\n"));
       onDay("1998-06-10");
       await saveInChat("- Left knee is fine again");
       onDay("1998-06-20");
@@ -196,10 +203,36 @@ describe.each([API_KEY, CODEX_API, CODEX_APP, CLAUDE_CLI])(
       expect(instructions).toContain(`### Added 1998-06-20\n${hurts}\n`);
     });
 
+    it("show the last day on which a pain that lasts was said", async () => {
+      const hurts = "- Left knee hurts on climbs";
+      onDay("1998-06-10");
+      await saveInChat(hurts);
+      onDay("1998-06-20");
+      await saveInChat(hurts);
+
+      const instructions = await instructionsOf(route);
+
+      expect(instructions).toContain(
+        `### Added 1998-06-20\n${hurts}\n### Added 1998-06-10\n${hurts}\n`,
+      );
+    });
+
+    it("show a note once that the AI saves twice in one reply", async () => {
+      onDay("1998-06-10");
+      await saveThrough(route, [NEW, NEW]);
+
+      expect(datesAndWeights(await instructionsOf(route))).toEqual([
+        "### Added 1998-06-10",
+        NEW,
+        "### Earlier notes",
+        OLD,
+      ]);
+    });
+
     it("let a stopped medicine count after the AI wrote the old note again with the mark", async () => {
       const takes = "- Takes Ramipril";
       const stopped = "- Stopped Ramipril (athlete, 1998-06-10)";
-      memory.writeSection(MEDICAL, [takes, ...rides(500)].join("\n"));
+      memory.writeSection(MEDICAL, [takes, ...rides(900)].join("\n"));
       onDay("1998-06-10");
       await saveInChat(stopped);
       onDay("1998-06-20");

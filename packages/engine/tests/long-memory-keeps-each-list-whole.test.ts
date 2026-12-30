@@ -68,6 +68,7 @@ describe.each(PROGRAMS)("a list in a section that is too long for $program", (pr
     expect(linesStoredIn(memory, HISTORY)).toEqual([
       `### Added ${day}`,
       ...withWords(sent),
+      ...copied,
       ...before,
     ]);
   }
@@ -152,26 +153,14 @@ describe.each(PROGRAMS)("a list in a section that is too long for $program", (pr
     await expectOnTop([weight, "- Rode 50 km (1998-06-08)"], [], "1998-12-05");
   });
 
-  describe("is left out when it is stored in one piece already", () => {
-    const LEFT_KNEE = ["- Left knee", "- hurts"];
-    const NEW_NOTE = ["### Sleep", "- Eight hours"];
+  it.each([
+    { where: "on top, from an earlier day", stored: [], day: THE_NEXT_DAY },
+    { where: "below a newer note", stored: ["- Left knee", "- is fine"], day: DAY_OF_THE_OLD_NOTE },
+  ])("stands whole on top when it is stored in one piece $where", async ({ stored, day }) => {
+    const hurts = ["- Left knee", "- hurts"];
+    await storeOnTheFirstDay(hurts);
+    if (stored.length > 0) await save(stored);
 
-    it.each([
-      { where: "as the whole list", stored: LEFT_KNEE },
-      { where: "at the start of a longer list", stored: [...LEFT_KNEE, "- since June"] },
-    ])("$where, and the answer names it", async ({ stored }) => {
-      await storeOnTheFirstDay(stored);
-      const before = linesStoredIn(memory, HISTORY);
-
-      const { data } = await save([...LEFT_KNEE, ...NEW_NOTE]);
-
-      expect(data).toMatchObject({ saved: true, notAdded: LEFT_KNEE });
-      expect(data.note).toContain("The lines in notAdded were left out");
-      expect(linesStoredIn(memory, HISTORY)).toEqual([
-        `### Added ${DAY_OF_THE_OLD_NOTE}`,
-        ...NEW_NOTE,
-        ...before,
-      ]);
-    });
+    await expectOnTop(hurts, [], day);
   });
 });

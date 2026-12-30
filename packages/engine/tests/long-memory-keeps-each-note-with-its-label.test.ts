@@ -144,6 +144,7 @@ describe.each(PROGRAMS)("a save to a section that is too long for $program", (pr
       expect(after).toEqual([
         expect.stringMatching(/^### Added /u),
         ...withWords(sent),
+        ...copied.slice(0, 1),
         "### Earlier notes",
         ...withWords(stored),
         "### Rides",

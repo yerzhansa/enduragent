@@ -86,7 +86,7 @@ function reply(tools = createMemoryTools(memory, SECTIONS)) {
 }
 
 const stored = (section = HISTORY): string => memory.readSection(section) ?? "";
-const isAddedOnTop = { saved: true, note: expect.stringContaining("above it, under") };
+const isAddedOnTop = { saved: true, note: expect.stringContaining("stands above it") };
 const isRefusalWith = (text: string) => ({
   saved: false,
   currentContent: expect.stringContaining(text),
@@ -184,7 +184,7 @@ describe("saving to a memory section that the coach does not see", () => {
 
   it.each([
     ["a new fact", BACK, isAddedOnTop],
-    ["only what is stored already", "- Two knees (athlete, 1998-03-08)", { saved: false }],
+    ["only what is stored already", "- Two knees (athlete, 1998-03-08)", isAddedOnTop],
   ])(
     "does not take the answer to a save of %s for the refusal of a failed call with the same id",
     async (_what, second, answer) => {

@@ -23,6 +23,7 @@ const RUNS = 60;
 const TIMEOUT_MS = 60_000;
 const NAMES = ["Left knee", "Right knee", "Now", "Healed"] as const;
 const FACTS = ["hurts", "fine", "swollen", "scan ok", "pills"] as const;
+const MARKER_OF_TODAY = /^### Added \d{4}-\d{2}-\d{2}\n/u;
 const MARKER = /^### (?:Added \d{4}-\d{2}-\d{2}|Earlier notes)$/u;
 const rides = (count: number): string =>
   [
@@ -101,7 +102,7 @@ describe("a save to a section that is too long to show in Chat", () => {
             await replyThrough(throughTheCodexApp, memory, [[saveTo(HISTORY, [sent])]]);
 
             const after = bodyOf(memory, HISTORY);
-            expect(after.endsWith(before)).toBe(true);
+            expect(after.replace(MARKER_OF_TODAY, "")).toBe(`${sent}\n${before}`);
             expect(factsWithTheirNames(after)).toEqual(
               expect.arrayContaining(factsWithTheirNames(sent)),
             );
