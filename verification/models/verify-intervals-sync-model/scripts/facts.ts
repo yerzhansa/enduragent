@@ -38,6 +38,7 @@ export type FlagName =
   | "TellsOfAnySend"
   | "TriesDisconnectAgain"
   | "DownloadsAgain"
+  | "OlderDataFollows"
   | "ReadsKeyAtStart"
   | "StopsAtQuit";
 
@@ -297,11 +298,22 @@ export const AFTER_DISCONNECT_FLAGS: readonly FlagFact[] = [
     read: disconnectDownloadsAgain,
   },
   {
+    name: "OlderDataFollows",
+    says: "after the new rides, the download that runs again goes on with unfinished older data",
+    read: (s) =>
+      /\brunWindowAfter\([\s\S]*\bawait resumeHistoryDownload\(/.test(
+        s.code(s.block(OPERATIONS, "const downloadAgain = ")),
+      ),
+  },
+  {
     name: "ReadsKeyAtStart",
-    says: "a download reads the key when it starts",
+    says: "a download reads the key when it starts, for the new rides and for the older data",
     read: (s) =>
       /\bconst config = this\.currentConfig\(\)/.test(
         s.code(s.block(STORE_RUNTIME, "private async runWindowInternal(")),
+      ) &&
+      /\brunWindowAfter\([\s\S]*\bawait resumableHistoryCredentials\(/.test(
+        s.code(s.block(OPERATIONS, "const resumeHistoryDownload = ")),
       ),
   },
   {
@@ -309,7 +321,9 @@ export const AFTER_DISCONNECT_FLAGS: readonly FlagFact[] = [
     says: "no download starts again once the coach process was told to stop",
     read: (s) =>
       !disconnectDownloadsAgain(s) ||
-      /\bclosing\b/.test(s.code(s.block(OPERATIONS, "const downloadAgain = "))),
+      /\bclosing\.throwIfAborted\(\)[\s\S]*\bresumeHistoryDownload\(closing\)/.test(
+        s.code(s.block(OPERATIONS, "const downloadAgain = ")),
+      ),
   },
 ];
 
@@ -1183,8 +1197,13 @@ export const AFTER_DISCONNECT_RULES: readonly RuleFact[] = [
         fixedWith: { DownloadsAgain: true },
         because: "a Disconnect that is refused or fails leaves the download stopped",
       },
+      {
+        when: (f) => !f.OlderDataFollows,
+        fixedWith: { OlderDataFollows: true },
+        because: "only the new rides arrive, and the older data that was stopped stays unfinished",
+      },
     ],
-    breakWith: [{ DownloadsAgain: false }],
+    breakWith: [{ DownloadsAgain: false }, { OlderDataFollows: false }],
     witness: "WitnessBothDisconnectsStopped",
   },
   {
@@ -1222,6 +1241,7 @@ export const AFTER_DISCONNECT_STEPS: Record<string, string> = {
   SyncStarts: "a sync asks for its turn",
   LaneGrants: "the next in line gets its turn",
   DownloadLeaves: "the download ends",
+  OlderDataAsks: "after the new rides, the unfinished older data asks for its turn",
   AthleteDisconnects: "the athlete presses Disconnect, which stops a running download",
   DisconnectEnds: "the Disconnect removes the key, is refused or fails",
   DisconnectLeaves: "the Disconnect gives its answer",
@@ -1462,13 +1482,13 @@ export const COVERED: readonly Covered[] = [
     needle: "const downloadAgain = async (",
     kind: "block",
     models:
-      "DownloadAfterDisconnect DisconnectLeaves (only with a key, never while the coach closes)",
+      "DownloadAfterDisconnect DisconnectLeaves (only with a key, never while the coach closes); DownloadLeaves (the new rides, then unfinished older data)",
   },
   {
     file: OPERATIONS,
-    needle: "const windowWithPendingHistory =",
-    kind: "statement",
-    models: "DownloadAfterDisconnect: the download that runs again also goes on with older data",
+    needle: "const resumeHistoryDownload = async (",
+    kind: "block",
+    models: "DownloadAfterDisconnect OlderDataAsks; LaneGrants (older data reads the key again)",
   },
   {
     file: STORE_RUNTIME,
