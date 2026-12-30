@@ -18,7 +18,9 @@ const CONNECTS_AFTER_REPLY_MS = 20_000;
 const DISCONNECTS_WITHIN_MS = 2_000;
 const WOULD_BE_SENT_AGAIN_MS = 15_000;
 const QUITS_WITHIN_MS = 10_000;
-const STEP_REST_MS = process.env.ENDURAGENT_E2E_VIDEO === "1" ? 2_500 : 0;
+const RECORDS_VIDEO = process.env.ENDURAGENT_E2E_VIDEO === "1";
+const TEST_LIMIT_MS = RECORDS_VIDEO ? 420_000 : 180_000;
+const STEP_REST_MS = RECORDS_VIDEO ? 2_500 : 0;
 const WAITS_FOR_THE_REPLY = "Completing sign-in…";
 const FAILURE_TEXTS = [
   "not working yet",
@@ -177,7 +179,7 @@ async function expectConnectedWithoutAClick(
 test("a sign-in during a long first reply connects by itself when the reply ends", async ({
   app,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(TEST_LIMIT_MS);
   await startLongReply(app.page);
   const failures = await watchFailureTexts(app.page);
   await signIn(app.page);
@@ -186,7 +188,7 @@ test("a sign-in during a long first reply connects by itself when the reply ends
 });
 
 test("Sign in again during a reply connects and shows no failure", async ({ app }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(TEST_LIMIT_MS);
   await endFirstRefresh(app.page);
   await saveOldSignIn(app.page);
   intervals.refusesOldSignIn = true;
@@ -202,7 +204,7 @@ test("Sign in again during a reply connects and shows no failure", async ({ app 
 });
 
 test("a sign-in during a later reply is kept and connects when the reply ends", async ({ app }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(TEST_LIMIT_MS);
   await endFirstRefresh(app.page);
   await startLongReply(app.page);
   const failures = await watchFailureTexts(app.page);
@@ -214,7 +216,7 @@ test("a sign-in during a later reply is kept and connects when the reply ends", 
 test("Disconnect while the sign-in waits for the first reply removes it for good", async ({
   app,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(TEST_LIMIT_MS);
   await startLongReply(app.page);
   await signIn(app.page);
   const row = trainingRow(app.page);
@@ -248,7 +250,7 @@ test("Disconnect while the sign-in waits for the first reply removes it for good
 });
 
 test("Quit ends the app while the sign-in waits for a reply that still runs", async ({ app }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(TEST_LIMIT_MS);
   await startLongReply(app.page);
   await signIn(app.page);
   await expect(trainingRow(app.page)).toContainText(WAITS_FOR_THE_REPLY, { timeout: 30_000 });
