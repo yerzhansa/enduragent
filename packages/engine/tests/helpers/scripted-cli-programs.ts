@@ -41,6 +41,14 @@ export type ClaudeHooks = "work" | "answer-is-lost" | "fail" | "are-off";
 const CLAUDE_TOOL_PREFIX = "mcp__coach__";
 const SCRIPTED_SECOND_MS = 5;
 const SUMMARY = "summary of the session";
+const CLAUDE_ANSWER_MAX_CHARS = 50_000;
+const CLAUDE_PREVIEW_CHARS = 2_000;
+
+export function previewOfALongAnswer(answer: string): string {
+  if (answer.length <= CLAUDE_ANSWER_MAX_CHARS) return answer;
+  const preview = answer.slice(0, CLAUDE_PREVIEW_CHARS);
+  return `<persisted-output>\nOutput too large. Full output saved to: /scripted/answer.txt\n\nPreview:\n${preview}\n...\n</persisted-output>`;
+}
 
 async function connect(transport: Transport): Promise<Client> {
   const client = new Client({ name: "scripted-program", version: "1.0.0" });
@@ -102,7 +110,7 @@ async function* claudeSession(
       yield { type: "assistant", session_id, message: { id: `msg_${message}`, content } };
     }
     for (const { call, id } of written) {
-      const answer = await callTool(client, call);
+      const answer = previewOfALongAnswer(await callTool(client, call));
       model.read(call, answer);
       context.push({ call, answer });
       const content = [{ type: "tool_result", tool_use_id: id, content: answer }];
@@ -135,7 +143,7 @@ export async function replyThroughClaudeCli(
 const TOKEN_COUNT_WAITS_FOR_TOOLS_SINCE = 131;
 
 export function cutInTheMiddle(answer: string, maxBytes: number): string {
-  const bytes = Buffer.from(answer, "utf8");
+  const bytes = Buffer.from(JSON.stringify(answer), "utf8");
   if (bytes.length <= maxBytes) return answer;
   const half = Math.floor(maxBytes / 2);
   const ends = [bytes.subarray(0, half), bytes.subarray(bytes.length - half)];
