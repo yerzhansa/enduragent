@@ -1,5 +1,5 @@
 {
-  "syncCommit": "d3fe6813",
+  "syncCommit": "86d2b0db",
   "fingerprints": {
     "apps/desktop/src/main/update-controller.ts :: const canCheck =": "d35b14ac61fd",
     "apps/desktop/src/main/update-controller.ts :: const isCurrent =": "2fab6590ccf5",
