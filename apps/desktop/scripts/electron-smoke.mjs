@@ -304,6 +304,7 @@ async function security() {
             "credentialStatuses",
             "deleteConversationHistory",
             "deleteCredential",
+            "downloadUpdate",
             "exportTrainingFile",
             "freeCoachCancel",
             "freeCoachDelete",

@@ -141,7 +141,8 @@ chose. Your intervals.icu sign-in goes to intervals.icu. Official Desktop releas
 `ping.enduragent.icu` at startup and on a daily timer, but at most once per installation in any 24
 hours. The request contains the product, version, platform, and a random installation UUID — no
 athlete data, messages, or credentials. Set `ENDURAGENT_NO_USAGE_PING=1` to switch it off. Update
-checks are separate and go to `https://updates.enduragent.icu/`.
+checks are separate: on a Mac they go to `https://updates.enduragent.icu/`, and on Windows the
+Microsoft Store updates the app.
 
 Official Desktop releases also send usage data to `events.enduragent.icu`: anonymous data about how
 you use the app, such as screens, buttons, settings and your AI model, with a random installation ID

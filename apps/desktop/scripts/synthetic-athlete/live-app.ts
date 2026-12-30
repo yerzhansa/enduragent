@@ -252,7 +252,7 @@ export async function writeHandle(
 }
 
 async function shellState(page: Page): Promise<string> {
-  await page.waitForSelector("[data-shell]:not([data-shell='unknown'])", {
+  await page.waitForSelector("[data-shell]:not([data-shell='unknown'], [data-shell='opening'])", {
     timeout: LAUNCH_TIMEOUT_MS,
   });
   return (await page.getAttribute("[data-shell]", "data-shell")) ?? "unknown";

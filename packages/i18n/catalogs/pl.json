@@ -578,7 +578,19 @@
       "title": "Aplikacja",
       "unavailable": "Aktualizacje niedostępne",
       "version": "Wersja {{version}}",
-      "versionUnknown": "nieznana"
+      "versionUnknown": "nieznana",
+      "available": "Dostępna jest aktualizacja",
+      "confirmDownload": "Windows prosi cię o zgodę na pobranie aktualizacji",
+      "downloadAction": "Pobierz aktualizację",
+      "downloadingUpdate": "Pobieranie aktualizacji",
+      "downloadingUpdateMilestone": "Pobieranie aktualizacji — {{percent}}%",
+      "downloadingUpdateProgress": "Pobieranie aktualizacji — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Pobieranie aktualizacji — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Może to potrwać kilka minut, a Windows może poprosić cię o potwierdzenie.",
+      "notInstalled": "Aktualizacja nie została zainstalowana",
+      "notStarted": "Aktualizacja nie rozpoczęła się. Spróbuj ponownie",
+      "ready": "Aktualizacja jest gotowa do instalacji",
+      "restartingUpdate": "Ponowne uruchamianie w celu zainstalowania aktualizacji"
     },
     "athlete": {
       "futurePrefix": "Przyszłe przejazdy — ",
@@ -1274,7 +1286,9 @@
     "update": {
       "installVersion": "Uruchom ponownie, aby zaktualizować do wersji {{version}}",
       "restarting": "Ponowne uruchamianie…",
-      "restartingVersion": "Ponowne uruchamianie w celu instalacji aktualizacji do wersji {{version}}"
+      "restartingVersion": "Ponowne uruchamianie w celu instalacji aktualizacji do wersji {{version}}",
+      "availableVersion": "Dostępna jest aktualizacja do wersji {{version}}",
+      "downloadVersion": "Pobierz aktualizację {{version}}"
     },
     "views": {
       "activityReview": "Przegląd aktywności",

@@ -563,7 +563,19 @@
       "title": "应用",
       "unavailable": "更新不可用",
       "version": "版本 {{version}}",
-      "versionUnknown": "未知"
+      "versionUnknown": "未知",
+      "available": "有更新可用",
+      "confirmDownload": "Windows 正在等待你确认下载",
+      "downloadAction": "下载更新",
+      "downloadingUpdate": "正在下载更新",
+      "downloadingUpdateMilestone": "正在下载更新 — {{percent}}%",
+      "downloadingUpdateProgress": "正在下载更新 — {{percent}}%（{{transferred}} / {{total}} MB）",
+      "downloadingUpdateProgressWithSpeed": "正在下载更新 — {{percent}}%（{{transferred}} / {{total}} MB · {{speed}} MB/s）",
+      "installWindowDetail": "这可能需要几分钟，Windows 可能会要求确认。",
+      "notInstalled": "未能安装更新",
+      "notStarted": "更新未开始。请重试",
+      "ready": "更新已就绪",
+      "restartingUpdate": "正在重启以安装更新"
     },
     "athlete": {
       "futurePrefix": "后续骑行：",
@@ -1238,7 +1250,9 @@
     "update": {
       "installVersion": "重启并更新至 {{version}} 版",
       "restarting": "正在重启…",
-      "restartingVersion": "正在重启以安装 {{version}} 版更新"
+      "restartingVersion": "正在重启以安装 {{version}} 版更新",
+      "availableVersion": "有 {{version}} 版更新可用",
+      "downloadVersion": "下载更新 {{version}}"
     },
     "views": {
       "activityReview": "活动回顾",

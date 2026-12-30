@@ -9,6 +9,7 @@ import {
   SECOND,
   settle,
   toAvailable,
+  toPermission,
   toReady,
   toSilentDownload,
 } from "./helpers/fake-store-updates.js";
@@ -154,6 +155,18 @@ describe("a check while Download update shows", () => {
     await subject.fake.call("list").answer(answer);
     expect(subject.controller.state()).toEqual({ status: "available" });
     expect(subject.states).toHaveLength(seen);
+  });
+
+  it("still says that the download failed while the next check has no answer", async () => {
+    const subject = openStoreApp();
+    await (await toPermission(subject)).answer("failed");
+    const failed = { status: "available", notice: "download-failed" };
+    expect(subject.controller.state()).toEqual(failed);
+    const calls = subject.fake.names().length;
+    await subject.advance(6 * HOUR);
+    expect(subject.fake.names().slice(calls)).toEqual(["list"]);
+    expect(subject.controller.state()).toEqual(failed);
+    expect(subject.states.at(-1)).toEqual(failed);
   });
 
   it("starts the silent download when Windows allows it now", async () => {
