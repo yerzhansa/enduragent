@@ -4,12 +4,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { desktopPlatformProjection } from "../../desktop/src/main/platform-copy";
 import { Shell } from "../src/app/Shell";
 import { loadSettingsView } from "../src/app/views";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
 import type { DesktopUpdatePendingAction, DesktopUpdateState } from "../src/update/controller";
 import { OPEN_CHAT } from "./coach-chat-harness";
 import { renderWithLanguage } from "./language-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const START = useEnduragentStore.getState();
 const FIRST_LINE = "Restarting to install the update";
@@ -57,7 +57,6 @@ beforeEach(() => {
   vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
   useEnduragentStore.setState({
     activeView: "chat",
-    runtimeReady: true,
     coachChat: OPEN_CHAT,
     onboarding: READY_ONBOARDING,
     onboardingStartupSettled: true,

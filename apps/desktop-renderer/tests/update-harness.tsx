@@ -1,13 +1,13 @@
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
 import { createUpdateSettingsAdapter } from "../src/state/adapters/update";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ApplicationSection } from "../src/ui/settings/ApplicationSection";
 import { Sidebar } from "../src/ui/sidebar/Sidebar";
 import { createDesktopUpdateController, type DesktopUpdateState } from "../src/update/controller";
 import { renderLocalized } from "./language-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const START = useEnduragentStore.getState();
 
