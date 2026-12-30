@@ -272,6 +272,12 @@ const FACTS: readonly Fact[] = [
   },
   {
     file: `${ENGINE}/agent/saved-notes.ts`,
+    code: "noteIn",
+    rules: ["same-note-is-not-written", "write-every-other-save"],
+    sha: "a7ffabed4513",
+  },
+  {
+    file: `${ENGINE}/agent/saved-notes.ts`,
     code: "answerSavedBefore",
     rules: ["same-note-is-not-written", "write-every-other-save"],
     sha: "95f80b2a71e3",
@@ -280,7 +286,7 @@ const FACTS: readonly Fact[] = [
     file: `${ENGINE}/agent/saved-notes.ts`,
     code: "isSameNote",
     rules: ["same-note-is-not-written", "write-every-other-save"],
-    sha: "0097ee08b13e",
+    sha: "ae4afe858be2",
   },
   {
     file: `${ENGINE}/agent/saved-notes.ts`,

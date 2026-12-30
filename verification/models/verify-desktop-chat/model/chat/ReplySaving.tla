@@ -66,15 +66,18 @@ VARIABLES
   ended,     \* how the last try ended, as the claim keeps it: none, cut, or stopped
              \* (by the athlete, or by a failure without text)
   truth,     \* how the last try really ended: none, cut, stopped, or quit
-  noted,     \* a note that the claimed turn saved: if the claim still has it, how many
-             \* times the memory got the same words, and what the app did with a new fact
-             \* that the Coach saves after it in one try: none written dropped
+  noted,     \* a note that the claimed turn saved: if the claim still has it, if this try
+             \* got it from the claim at its start (old), how many times the memory got the
+             \* same words, and what the app did with a new fact that the Coach saves in a
+             \* later try: none written dropped
   events
 
 vars == <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, noted, events>>
 ending == <<ended, truth, noted>>
 
-NoNote == [claim |-> FALSE, times |-> 0, fact |-> "none"]
+NoNote == [claim |-> FALSE, old |-> FALSE, times |-> 0, fact |-> "none"]
+(* This try saved something itself. *)
+SavedInThisTry == noted.fact # "none" \/ (noted.claim /\ ~noted.old)
 
 Claim == {m \in Msgs : msg[m] = "claimed"}
 Waiting == {m \in Msgs : msg[m] = "waiting"}
@@ -165,12 +168,14 @@ StartNext ==
   /\ NewClaim
   /\ UNCHANGED <<up, full, again, kept, saving, saves, finished, events>>
 
+(* The new try reads the notes of the claim once, at its start. *)
 StartAgain ==
   /\ up
   /\ again
   /\ again' = FALSE
   /\ reply' = "thinking"
-  /\ UNCHANGED <<up, full, msg, kept, saving, saves, finished, ending, events>>
+  /\ noted' = [noted EXCEPT !.old = noted.claim]
+  /\ UNCHANGED <<up, full, msg, kept, saving, saves, finished, ended, truth, events>>
 
 Finish ==
   /\ reply = "thinking"
@@ -179,22 +184,25 @@ Finish ==
   /\ UNCHANGED <<up, full, msg, again, kept, saving, saves, ending, events>>
 
 (* The note goes into the memory at once, and not at the end of the reply. The app does not
-   write the same words again when the claim has them. *)
+   write the same words again when an earlier try saved them. It does not compare with a note
+   of the same try, so the model has at most one save of the note in one try. *)
 SaveNote ==
   /\ reply = "thinking"
   /\ ~full
   /\ noted.times < 2
-  /\ On("same-note-is-not-written") => ~noted.claim
+  /\ noted.claim => noted.old
+  /\ On("same-note-is-not-written") => ~noted.old
   /\ noted' = [noted EXCEPT !.claim = TRUE, !.times = @ + 1]
   /\ UNCHANGED <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, events>>
 
-(* The turn has a saved note, and the Coach saves a new fact. The app cannot tell it from
+(* An earlier try saved a note, and the Coach saves a new fact. The app cannot tell it from
    the old note in other words, so it writes both. An event in the same words for
    another day is a new fact too. Without the rule, the app drops a save when the AI calls
-   it the old note, and the AI can be wrong. *)
+   it the old note, and the AI can be wrong. In a first try there is no old note, so the app
+   writes every save, and that is left out. *)
 SaveNewFact ==
   /\ reply = "thinking"
-  /\ noted.claim
+  /\ noted.old
   /\ noted.fact = "none"
   /\ ~full
   /\ \E what \in IF On("write-every-other-save") THEN {"written"} ELSE {"written", "dropped"} :
@@ -206,6 +214,7 @@ SaveNewFact ==
    in the same try, a refusal is a failure: StopOrFail. *)
 Refuse ==
   /\ reply = "thinking"
+  /\ ~SavedInThisTry
   /\ events < MaxEvents
   /\ reply' = "none"
   /\ again' = TRUE
