@@ -1,6 +1,12 @@
 import type { ZodType } from "zod";
 
-export const RUNTIME_STATES = new Set(["active", "stored-inactive", "failed", "retired"]);
+export const RUNTIME_STATES = new Set([
+  "active",
+  "waiting",
+  "stored-inactive",
+  "failed",
+  "retired",
+]);
 export const SLOTS: ReadonlySet<string> = new Set([
   "anthropic",
   "openrouter",

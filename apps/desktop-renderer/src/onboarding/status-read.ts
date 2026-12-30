@@ -1,4 +1,5 @@
 import type { OnboardingBridge } from "./bridge";
+import type { OnboardingSurfaceState } from "./controller";
 import { settleWithin } from "./timing";
 
 export const ONBOARDING_STATUS_REFRESH_TIMEOUT_MS = 3_000;
@@ -11,6 +12,12 @@ export function onboardingStatusRetryDelayMs(attempt: number): number {
   return delay > ONBOARDING_STATUS_RETRY_MAX_DELAY_MS
     ? ONBOARDING_STATUS_RETRY_MAX_DELAY_MS
     : delay;
+}
+
+export function setupStatusKnown(
+  surface: Pick<OnboardingSurfaceState, "initialized" | "loadUnavailable">,
+): boolean {
+  return surface.initialized && !surface.loadUnavailable;
 }
 
 function readOnce(bridge: OnboardingBridge, timeoutMs: number) {
