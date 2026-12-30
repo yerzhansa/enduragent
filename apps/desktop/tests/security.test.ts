@@ -306,6 +306,17 @@ describe("desktop security boundary", () => {
     });
   });
 
+  it("gives the window no key folder on Windows, where the app does not know the real path", () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    try {
+      const { webPreferences } = desktopWindowOptions("/synthetic/out/preload/index.cjs", "light");
+      expect(webPreferences?.additionalArguments).toEqual(["--enduragent-first-day=7"]);
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+    }
+  });
+
   it("paints the window with the resolved theme background before first paint", () => {
     expect(desktopWindowOptions("/synthetic/out/preload/index.cjs", "dark").backgroundColor).toBe(
       "#0f1520",

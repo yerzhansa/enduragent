@@ -9,17 +9,6 @@ import { desktopPlatformProjection } from "../src/main/platform-copy.js";
 const MAC: KeyFolderPlace = {
   userData: "/Users/alex/Library/Application Support/@enduragent/desktop",
   home: "/Users/alex",
-  platform: "darwin",
-  environment: {},
-};
-const PC: KeyFolderPlace = {
-  userData: "C:\\Users\\alex\\AppData\\Local\\Enduragent",
-  home: "C:\\Users\\alex",
-  platform: "win32",
-  environment: {
-    LOCALAPPDATA: "C:\\Users\\alex\\AppData\\Local",
-    USERPROFILE: "C:\\Users\\alex",
-  },
 };
 
 const windowNames = (place: KeyFolderPlace) =>
@@ -34,25 +23,12 @@ describe("the names of the key folders in the window", () => {
     });
   });
 
-  it("writes the variable that File Explorer opens on Windows", () => {
-    expect(windowNames(PC)).toEqual({
-      "key-folder-unusable": "%LOCALAPPDATA%\\Enduragent\\credentials-v1",
-      "telegram-folder-unusable": "%LOCALAPPDATA%\\Enduragent\\telegram-channel-v1",
-    });
-    expect(
-      windowNames({
-        ...PC,
-        userData: "c:\\users\\Alex\\Enduragent",
-      })?.["key-folder-unusable"],
-    ).toBe("%USERPROFILE%\\Enduragent\\credentials-v1");
-  });
-
   it("writes the whole path of a folder outside the home folder", () => {
     expect(
       windowNames({ ...MAC, userData: "/Users/alexandra/keys" })?.["key-folder-unusable"],
     ).toBe("/Users/alexandra/keys/credentials-v1");
-    expect(windowNames({ ...PC, userData: "D:\\Keys" })?.["key-folder-unusable"]).toBe(
-      "D:\\Keys\\credentials-v1",
+    expect(windowNames({ ...MAC, home: "" })?.["key-folder-unusable"]).toBe(
+      "/Users/alex/Library/Application Support/@enduragent/desktop/credentials-v1",
     );
   });
 

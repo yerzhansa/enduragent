@@ -128,9 +128,15 @@ export async function removeKeyFolderComputers(): Promise<void> {
   }
 }
 
+const WINDOWS_STORAGE = {
+  isEncryptionAvailable: () => true,
+  encryptString: (value: string) => Buffer.from(value).reverse(),
+  decryptString: (value: Buffer) => Buffer.from(value).reverse().toString(),
+};
+
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
-export async function keyFolderComputer() {
+export async function keyFolderComputer(platform: "darwin" | "win32" = "darwin") {
   const base = await mkdtemp(join(await realpath(tmpdir()), "unusable-key-folder-"));
   bases.push(base);
   const credentialRoot = join(base, "credentials-v1");
@@ -150,28 +156,31 @@ export async function keyFolderComputer() {
       credentialRoot,
       telegramRoot,
       location: {
-        platform: "darwin",
+        platform,
         packaged: true,
         resourcesPath: "/Applications/Enduragent.app/Contents/Resources",
         applicationPath: "/Applications/Enduragent.app/Contents/Resources/app.asar",
       },
-      safeStorage: {
-        isEncryptionAvailable: () => false,
-        encryptString: refuse,
-        decryptString: refuse,
-      },
+      safeStorage:
+        platform === "win32"
+          ? WINDOWS_STORAGE
+          : {
+              isEncryptionAvailable: () => false,
+              encryptString: refuse,
+              decryptString: refuse,
+            },
       createTransport: () => transport,
       serializeEnvelopeMutation,
     });
     const findUnusableKeyFolder = unusableKeyFolderFinder(
       { credentialRoot, telegramRoot },
-      "darwin",
+      platform,
     );
     const vault = withNamedKeyFolder(
       createCredentialVault({
         root: credentialRoot,
         encryption: encryption.encryption,
-        platform: "darwin",
+        platform,
         serializeCredentialMutation,
         serializeEnvelopeMutation,
         prepareEnvelopeWrite: (proof) => encryption.prepareEnvelopeWrite(proof),
@@ -216,6 +225,7 @@ export async function keyFolderComputer() {
         deleteChatGptProfile: () => undefined,
         credentialRoot,
         telegramRoot,
+        platform,
         serializeEnvelopeMutation,
         deleteKeyForCredentialReset: encryption.deleteKeyForCredentialReset,
         credentialRuntimeState: new Map(),
@@ -244,6 +254,7 @@ export async function keyFolderComputer() {
       openExternal: async () => undefined,
       signIn: async () => ({
         credential: "intervals-oauth:synthetic-token",
+        scope: "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:WRITE",
         athleteId: "101",
         athleteName: "Test Athlete",
       }),

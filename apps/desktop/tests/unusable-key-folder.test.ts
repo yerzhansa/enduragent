@@ -1,4 +1,4 @@
-import { chmod, lstat, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readCredentialRecoveryStatus } from "../src/main/credential-recovery-status.js";
@@ -6,7 +6,6 @@ import { unusableKeyFolderFinder } from "../src/main/unusable-key-folder.js";
 import {
   BAD_FOLDERS,
   keyFolderComputer,
-  ownFoldersAsAnotherUser,
   putBadFolder,
   removeKeyFolderComputers,
   renameAway,
@@ -151,6 +150,27 @@ posixDescribe("a failure that no folder caused", () => {
     await expect(app.signInOpenRouter()).resolves.toMatchObject({ reason: "not-saved" });
   });
 
+  it("keeps the answer of a Keychain that was locked before the folder turned bad", async () => {
+    const mac = await keyFolderComputer();
+    await writeFile(mac.lockMarkerPath, "locked");
+    const app = await mac.startApp();
+    await putBadFolder("a link", mac.credentialRoot);
+
+    await expect(app.recovery()).resolves.toEqual({ state: "locked" });
+  });
+
+  it("keeps the answer about a key that is not valid, also when the folder is bad", async () => {
+    const mac = await keyFolderComputer();
+    await putBadFolder("a link", mac.credentialRoot);
+    const app = await mac.startApp();
+
+    await expect(app.vault.writeCredential({ slot: "anthropic", value: " " })).resolves.toEqual({
+      slot: "anthropic",
+      status: "refused",
+      reason: "invalid-input",
+    });
+  });
+
   it("keeps the answer when only the file of one key is wrong", async () => {
     const mac = await keyFolderComputer();
     await mkdir(join(mac.credentialRoot, "anthropic.bin"), { recursive: true });
@@ -200,19 +220,47 @@ posixDescribe("a failure that no folder caused", () => {
   });
 });
 
-posixDescribe("a key folder on Windows", () => {
-  it.each(["a link", "a file", "a folder that cannot be read"] as const)(
-    "is named when it is %s",
+posixDescribe("a bad key folder on Windows", () => {
+  it.each(["a link", "a file"] as const)(
+    "keeps the old answer in every place, because the app does not know its real path: %s",
     async (kind) => {
-      const pc = await keyFolderComputer();
-      const find = unusableKeyFolderFinder(pc, "win32");
+      const pc = await keyFolderComputer("win32");
+      await expect((await pc.startApp()).saveKey()).resolves.toMatchObject(SAVED);
       await putBadFolder(kind, pc.credentialRoot);
-      await expect(find()).resolves.toBe("key-folder-unusable");
+      const app = await pc.startApp();
+
+      const reason = "storage-failed";
+      expect({
+        start: await app.recovery(),
+        save: await app.saveKey(),
+        intervals: await app.signInIntervals(),
+        openRouter: await app.signInOpenRouter(),
+        delete: await app.deleteKey(),
+        removeAll: await app.removeAll(),
+      }).toMatchObject({
+        start: { state: "ready", unverifiedEnvelopes: 0 },
+        save: { status: "refused", reason },
+        intervals: { outcome: "refused", reason },
+        openRouter: { status: "refused", reason: "not-saved" },
+        delete: { status: "refused", reason },
+        removeAll: { status: "refused", reason },
+      });
     },
   );
 
+  it("keeps the old answer of Remove all when the old Telegram folder is bad", async () => {
+    const pc = await keyFolderComputer("win32");
+    await putBadFolder("a link", pc.telegramRoot);
+    const app = await pc.startApp();
+
+    await expect(app.saveKey()).resolves.toMatchObject(SAVED);
+    await expect(app.removeAll()).resolves.toEqual({ status: "refused", reason: "storage-failed" });
+  });
+});
+
+posixDescribe("a bad key folder on Linux", () => {
   it("is named at the start, where the old Telegram folder does not lock the saved keys", async () => {
-    const pc = await keyFolderComputer();
+    const computer = await keyFolderComputer();
     const encryption = {
       credentialRecoverySnapshot: async () => ({
         selection: { status: "safe-storage" as const },
@@ -220,23 +268,13 @@ posixDescribe("a key folder on Windows", () => {
       }),
     };
     const start = () =>
-      readCredentialRecoveryStatus(encryption as never, unusableKeyFolderFinder(pc, "win32"));
-    await putBadFolder("a link", pc.telegramRoot);
+      readCredentialRecoveryStatus(encryption as never, unusableKeyFolderFinder(computer, "linux"));
+    await putBadFolder("a link", computer.telegramRoot);
     await expect(start()).resolves.toEqual({ state: "ready", unverifiedEnvelopes: 0 });
-    await putBadFolder("a link", pc.credentialRoot);
+    await putBadFolder("a link", computer.credentialRoot);
     await expect(start()).resolves.toEqual({
       state: "unavailable",
       folder: "key-folder-unusable",
     });
-  });
-
-  it("is not checked for its owner or its number of files, which the vault there accepts", async () => {
-    const pc = await keyFolderComputer();
-    const find = unusableKeyFolderFinder(pc, "win32");
-    await putBadFolder("a folder with too many files", pc.credentialRoot);
-    ownFoldersAsAnotherUser();
-    await expect(find()).resolves.toBeNull();
-    await rm(pc.credentialRoot, { recursive: true });
-    await expect(find()).resolves.toBeNull();
   });
 });

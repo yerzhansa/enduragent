@@ -74,9 +74,9 @@ describe("the sentence about a key folder that the app cannot use", () => {
       "~/Library/Application Support/@enduragent/desktop/credentials-v1",
       "~/Library/Application Support/@enduragent/desktop/telegram-channel-v1",
     );
-    const onWindows = withFolders(
-      "%LOCALAPPDATA%\\Enduragent\\credentials-v1",
-      "D:\\<Keys> & 'more'\\telegram-channel-v1",
+    const outsideHome = withFolders(
+      "/Volumes/50% {folder}/credentials-v1",
+      "/Volumes/<Keys> & 'more'/telegram-channel-v1",
     );
 
     expect(say(unusableKeyFolderMessage("key-folder-unusable", onMac))).toBe(
@@ -85,11 +85,11 @@ describe("the sentence about a key folder that the app cannot use", () => {
     expect(say(unusableKeyFolderMessage("telegram-folder-unusable", onMac))).toBe(
       sentence("~/Library/Application Support/@enduragent/desktop/telegram-channel-v1"),
     );
-    expect(say(unusableKeyFolderMessage("key-folder-unusable", onWindows))).toBe(
-      sentence("%LOCALAPPDATA%\\Enduragent\\credentials-v1"),
+    expect(say(unusableKeyFolderMessage("key-folder-unusable", outsideHome))).toBe(
+      sentence("/Volumes/50% {folder}/credentials-v1"),
     );
-    expect(say(unusableKeyFolderMessage("telegram-folder-unusable", onWindows))).toBe(
-      sentence("D:\\<Keys> & 'more'\\telegram-channel-v1"),
+    expect(say(unusableKeyFolderMessage("telegram-folder-unusable", outsideHome))).toBe(
+      sentence("/Volumes/<Keys> & 'more'/telegram-channel-v1"),
     );
   });
 });
