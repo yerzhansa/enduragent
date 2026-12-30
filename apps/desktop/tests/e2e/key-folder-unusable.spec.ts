@@ -120,13 +120,14 @@ badLater(
     badLater.setTimeout(120_000);
     await expectOpenInMadeUpHome(app);
     await app.onboard();
+    await openView(app.page, "Settings");
+    const panel = await openSettingsApiKeyPanel(app.page);
+    await rest(app);
+
     const folder = keyFolder(app.athleteHome);
     await rename(folder, `${folder} good`);
     await putLink(app.athleteHome);
-
-    await openView(app.page, "Settings");
-    await rest(app);
-    await fillApiKeyPanel(app.page, await openSettingsApiKeyPanel(app.page), "settings", KEY);
+    await fillApiKeyPanel(app.page, panel, "settings", KEY);
     await expectNamed(app, app.page.locator("#onboarding-error-settings"));
   },
 );
