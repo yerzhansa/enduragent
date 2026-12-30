@@ -5,9 +5,7 @@ vi.mock("electron", () => ({
   utilityProcess: { fork: vi.fn() },
 }));
 import {
-  isUtilityShutdownFrame,
   isUtilityStartFrame,
-  isUtilityTerminalAckFrame,
   isUtilityTerminalFrame,
   createUtilityEnvironment,
 } from "../src/main/supervisor.js";
@@ -60,11 +58,9 @@ describe("desktop utility protocol", () => {
       { type: "unknown" },
     ])
       expect(isUtilityStartFrame(frame)).toBe(false);
-    expect(isUtilityShutdownFrame({ type: "shutdown" })).toBe(true);
-    expect(isUtilityShutdownFrame({ type: "shutdown", extra: true })).toBe(false);
   });
 
-  it("accepts only strict terminal and acknowledgement frames", () => {
+  it("accepts only strict terminal frames", () => {
     expect(isUtilityTerminalFrame({ type: "terminal", exitCode: 0 })).toBe(true);
     for (const readinessFailure of ["not-configured", "unreadable", "malformed"]) {
       expect(isUtilityTerminalFrame({ type: "terminal", exitCode: 1, readinessFailure })).toBe(
@@ -88,8 +84,6 @@ describe("desktop utility protocol", () => {
         message: "synthetic-private-detail",
       }),
     ).toBe(false);
-    expect(isUtilityTerminalAckFrame({ type: "terminal-ack" })).toBe(true);
-    expect(isUtilityTerminalAckFrame({ type: "terminal-ack", extra: true })).toBe(false);
   });
 
   it.each([

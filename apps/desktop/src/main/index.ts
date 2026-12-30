@@ -167,7 +167,6 @@ import {
   installDesktopTerminationSignalHandler,
 } from "./quit-coordinator.js";
 import { installDesktopProcessGuards } from "./process-guards.js";
-import { runDesktopRuntimeSmoke } from "./runtime-smoke.js";
 import { openStoreUpdates } from "./store-updates.js";
 import { createDesktopUpdateController } from "./update-controller.js";
 import { isDesktopUpdateReleaseEligible, isOfficialDesktopRelease } from "./update-eligibility.js";
@@ -378,7 +377,7 @@ async function runDesktop(): Promise<void> {
   startupUsage = usageFollow;
   const shutdown = (): Promise<void> => {
     shutdownPromise ??= (async () => {
-      const installs = storeUpdates?.isInstallRequested?.() === true;
+      const installs = storeUpdates?.isInstallRequested() === true;
       desktopUsagePingController?.close();
       const usageClosed = usageFollow.close();
       disposeUpdateIpc?.();
@@ -1431,10 +1430,7 @@ if (!startRequestedPackagedProbe(process.argv)) {
     void exitSecondaryDesktop();
   } else {
     disableChromiumMediaSessionIntegration(app);
-    const runPrimaryDesktop = process.argv.includes("--desktop-runtime-smoke")
-      ? () => runDesktopRuntimeSmoke({ utilityEntry, hidden: desktopAcceptanceHidden })
-      : runDesktop;
-    void runPrimaryDesktop().catch(async (error: unknown) => {
+    void runDesktop().catch(async (error: unknown) => {
       logDesktopStartupFailure(error);
       console.error("desktop startup failed", error);
       if (!desktopIsClosing && !desktopStartedInBackground && !desktopAcceptanceHidden) {

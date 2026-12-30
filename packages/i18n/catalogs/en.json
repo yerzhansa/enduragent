@@ -1418,20 +1418,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "{{operatingSystem}} encryption is unavailable. Make sure Keychain is available, then try again.",
       "windowsIdentityFailed": "{{operatingSystem}} desktop identity binding failed",
-      "windowsUnavailable": "{{operatingSystem}} credential encryption (DPAPI) is unavailable. Quit and reopen {{product}}, then try again.",
       "windowsUserDataFailed": "{{operatingSystem}} user data binding failed"
     },
     "filePicker": {
-      "activityFormat": "{{format}} activity",
       "attach": "Attach",
       "attachTitle": "Attach files to Chat",
-      "exportRideTitle": "Export ride as {{format}}",
       "exportWorkoutsTitle": "Export planned workouts as {{format}}",
       "pastedImage": "Pasted image{{extension}}",
       "rideFiles": "Ride files",
-      "rideImportDescription": "Add FIT, TCX or GPX files from {{computer}}. You can also drop them onto the window.",
       "supportedFiles": "Supported files",
       "workoutArchive": "Workout archive"
     },

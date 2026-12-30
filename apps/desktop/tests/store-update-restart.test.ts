@@ -29,7 +29,7 @@ describe("a click on Restart to update", () => {
     await toReady(subject);
     expect(subject.restart()).toEqual({ status: "asking-restart" });
     expect(subject.fake.call("list").gaveUp).toEqual([]);
-    expect(subject.controller.isInstallRequested?.()).toBe(false);
+    expect(subject.controller.isInstallRequested()).toBe(false);
     expect(
       subject.controller.completeInstallAfterDrain(() => {
         throw new Error("the Store install must not accept a quit");
@@ -232,7 +232,7 @@ describe("the 10 minutes of the second silent download", () => {
     await stepOne.answer("done");
     expect(subject.controller.state()).toEqual(NOT_STARTED);
     expect(subject.disk.kept()).toEqual({ downloaded: true });
-    expect(subject.controller.isInstallRequested?.()).toBe(false);
+    expect(subject.controller.isInstallRequested()).toBe(false);
     expect(subject.steps).toEqual([]);
   });
 
@@ -289,7 +289,7 @@ describe("the wait before the shutdown", () => {
     const subject = await clickInTheFirstMinute();
     await subject.advance(49 * SECOND);
     expect(subject.controller.state()).toEqual({ status: "asking-restart" });
-    expect(subject.controller.isInstallRequested?.()).toBe(false);
+    expect(subject.controller.isInstallRequested()).toBe(false);
     expect(subject.steps).toEqual([]);
     await subject.advance(SECOND);
     expect(subject.controller.state()).toEqual({ status: "installing", installCall: "window" });
@@ -302,7 +302,7 @@ describe("the wait before the shutdown", () => {
     subject.controller.close();
     await subject.advance(MINUTE);
     expect(subject.disk.kept()).toEqual({ downloaded: true });
-    expect(subject.controller.isInstallRequested?.()).toBe(false);
+    expect(subject.controller.isInstallRequested()).toBe(false);
     expect(subject.steps).toEqual([]);
   });
 });
@@ -325,7 +325,7 @@ describe("an error directly before the shutdown", () => {
     subject.disk.breakWrites();
     await clickRestart(subject);
     expect(subject.controller.state()).toEqual(NOT_STARTED);
-    expect(subject.controller.isInstallRequested?.()).toBe(false);
+    expect(subject.controller.isInstallRequested()).toBe(false);
     expect(subject.steps).toEqual([]);
   });
 
@@ -354,7 +354,7 @@ describe("an error directly before the shutdown", () => {
     await clickRestart(subject);
     expect(subject.controller.state()).toEqual(NOT_STARTED);
     expect(subject.disk.kept()).toEqual({ downloaded: true });
-    expect(subject.controller.isInstallRequested?.()).toBe(false);
+    expect(subject.controller.isInstallRequested()).toBe(false);
   });
 
   it("goes on when the window cannot be shown", async () => {
