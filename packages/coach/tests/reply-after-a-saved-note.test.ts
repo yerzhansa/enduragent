@@ -13,9 +13,11 @@ const ASKED = "Thursdays are off.";
 const HALF = "Noted. On Thursday you";
 const WHOLE = "Noted, Thursdays stay free.";
 const NOTE = { type: "daily", content: "- Thursdays are off" };
+const NOTE_WITH_A_FULL_STOP = { type: "daily", content: "- Thursdays are off." };
 const SAME_NOTE = { type: "daily", content: "- No riding on Thursday" };
 const OTHER_NOTE = { type: "daily", content: "- Slept badly on Monday" };
 const EVENT = { date: "1998-03-03", kind: "decision", text: "Thursdays are off." };
+const EVENT_WITHOUT_A_FULL_STOP = { ...EVENT, text: "Thursdays are off" };
 const SAME_EVENT = { date: "1998-03-03", kind: "decision", text: "No riding on Thursday." };
 const NEW_FACT = { type: "daily", content: "- My knee hurts" };
 const SAYS_NEW_FACT = "Noted, your knee hurts.";
@@ -143,22 +145,28 @@ describe("the AI fails after the coach saved something", () => {
 
 describe("Retry after something was saved", () => {
   it.each([
-    ["note", "memory_write", NOTE, ["- Thursdays are off"]],
-    ["event", "ledger_append", EVENT, ["1998-03-03", "decision", "Thursdays are off."]],
+    ["note", "memory_write", NOTE, NOTE_WITH_A_FULL_STOP, ["- Thursdays are off"]],
+    [
+      "event",
+      "ledger_append",
+      EVENT,
+      EVENT_WITHOUT_A_FULL_STOP,
+      ["1998-03-03", "decision", "Thursdays are off."],
+    ],
   ])(
     "the AI reads which %s is saved, and it is not saved twice",
-    async (_what, tool, note, named) => {
+    async (_what, tool, note, again, named) => {
       const { stopped } = await ask([
         () => saves(tool, note),
         breaks,
-        () => saves(tool, note),
+        () => saves(tool, again),
         () => says(WHOLE),
       ]);
       const after = await retry(stopped?.turnId);
       expect(repliesOf(after).at(-1)).toMatchObject({ coach: WHOLE, delivery: undefined });
       for (const part of named) expect.soft(notesNamedIn(chat.requests[2])).toContain(part);
       expect(timesSaved("Thursdays are off")).toBe(1);
-      expect(chat.requests.at(-1)).toContain("already saved");
+      expect(chat.requests.at(-1)).toContain("so nothing was written now");
     },
   );
 
@@ -213,10 +221,13 @@ describe("Retry after something was saved", () => {
     expect(chat.requests[2]).not.toContain("already saved these notes");
   });
 
-  it("a fact that is saved as a daily note can still get its own section", async () => {
+  it.each([
+    ["a daily note", "memory_write", { type: "daily", content: "- Left knee hurts" }],
+    ["an event", "ledger_append", { ...EVENT, kind: "illness", text: "- Left knee hurts" }],
+  ])("a fact that is saved as %s can still get its own section", async (_what, tool, input) => {
     const content = "- Left knee hurts";
     const { stopped } = await ask([
-      () => saves("memory_write", { type: "daily", content }),
+      () => saves(tool, input),
       breaks,
       () => saves("memory_write", { type: "memory", section: "person", content }),
       () => says(WHOLE),
@@ -224,7 +235,9 @@ describe("Retry after something was saved", () => {
     const after = await retry(stopped?.turnId);
     expect(repliesOf(after).at(-1)).toMatchObject({ coach: WHOLE, delivery: undefined });
     expect(chat.sections()).toContain(content);
-    expect(chat.requests[2]).toContain("can still need its own event or memory section");
+    expect(chat.requests[2]).toContain(
+      "A fact that is here only as a daily note or an event can still need its own memory section. A fact that is here only as a daily note can still need its own event.",
+    );
   });
 
   it("a second Retry names the notes of both tries", async () => {
@@ -245,7 +258,7 @@ describe("Retry after something was saved", () => {
     await ask([
       () => saves("memory_write", NOTE),
       breaks,
-      () => saves("memory_write", NOTE),
+      () => saves("memory_write", NOTE_WITH_A_FULL_STOP),
       () => says(WHOLE),
     ]);
     await chat.restart();

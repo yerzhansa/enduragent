@@ -90,6 +90,7 @@ describe("a note in the same words as one that an earlier try saved", () => {
   it.each([
     ["No knee pain", "Knee pain"],
     ["Knee pain", "No knee pain"],
+    ["FTP is 250", "FTP is 260"],
   ])("%s does not hold %s", (text, content) => {
     expect(savedIn({ kind: "daily", text }, "memory_write", daily(content))).toBe(false);
   });
@@ -112,11 +113,14 @@ describe("a note in the same words as one that an earlier try saved", () => {
     expect(!turn(kept).writes("ledger_append", { ...event, ...other })).toBe(same);
   });
 
-  it("an event that was kept without its day and type is known by its words", () => {
-    const saved: SavedNote = { kind: "event", text: "Rest" };
+  it.each([
+    ["day", { type: "decision" }],
+    ["type", { date: "1998-03-03" }],
+    ["day and type", {}],
+  ])("an event that was kept without its %s is not taken for the same", (_what, known) => {
+    const saved: SavedNote = { kind: "event", text: "Rest", ...known };
     const event = { date: "1998-03-03", kind: "decision", text: "Rest" };
-    expect(savedIn(saved, "ledger_append", event)).toBe(true);
-    expect(savedIn(saved, "ledger_append", { ...event, text: "Ride" })).toBe(false);
+    expect(savedIn(saved, "ledger_append", event)).toBe(false);
   });
 
   it("a note of 1,200 characters is known, and one that ends in another way is not", () => {
