@@ -297,7 +297,7 @@
     "apps/desktop/src/preload/index.ts": 1029,
     "packages/coach-contract/src/athlete-state.ts": 1031,
     "packages/coach-contract/src/rpc.ts": 1485,
-    "packages/coach/src/composition.ts": 1579,
+    "packages/coach/src/composition.ts": 1566,
     "packages/coach/src/daemon/handshake.ts": 845,
     "packages/coach/src/daemon/rpc-server.ts": 1411,
     "packages/coach/src/enduragent.ts": 2574,

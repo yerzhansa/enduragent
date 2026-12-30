@@ -97,7 +97,9 @@ interface Lane {
   readonly waiting: Array<() => void>;
 }
 
-type OffStoreLane = <T>(wait: () => Promise<T>) => Promise<T>;
+export type OffStoreLane = <T>(wait: () => Promise<T>) => Promise<T>;
+
+export const holdsNoStoreLane: OffStoreLane = (wait) => wait();
 
 const BODILESS_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
 
@@ -264,7 +266,11 @@ export class StoreRuntime {
   }
 
   runWindowAfter(
-    work: (signal: AbortSignal, fetchOffStoreLane: typeof globalThis.fetch) => Promise<void>,
+    work: (
+      signal: AbortSignal,
+      fetchOffStoreLane: typeof globalThis.fetch,
+      offStoreLane: OffStoreLane,
+    ) => Promise<void>,
   ): Promise<StoreWindowResult> {
     if (typeof work !== "function")
       return Promise.reject(new TypeError("Window work must be a function."));
@@ -272,7 +278,7 @@ export class StoreRuntime {
     const task = this.admit(
       [this.windowLane, this.storeLane],
       async (signal, offStoreLane) => {
-        await work(signal, this.fetchOffStoreLane(offStoreLane));
+        await work(signal, this.fetchOffStoreLane(offStoreLane), offStoreLane);
         signal.throwIfAborted();
         return await this.runWindowInternal(signal, offStoreLane);
       },
@@ -299,7 +305,7 @@ export class StoreRuntime {
   }
 
   runOutsideWindow<T>(
-    work: (signal: AbortSignal, offStoreLane?: OffStoreLane) => Promise<T>,
+    work: (signal: AbortSignal, offStoreLane: OffStoreLane) => Promise<T>,
   ): Promise<T> {
     if (typeof work !== "function") {
       return Promise.reject(new TypeError("Exclusive work must be a function."));
@@ -522,7 +528,7 @@ LIMIT 1`,
   }
 
   runActivityWrite<T>(
-    work: (signal: AbortSignal, offStoreLane?: OffStoreLane) => Promise<T>,
+    work: (signal: AbortSignal, offStoreLane: OffStoreLane) => Promise<T>,
     workoutKeys: (value: T) => readonly string[],
   ): Promise<StoreWriteResult<T>> {
     return this.runOutsideWindow(async (signal, offStoreLane) => {
