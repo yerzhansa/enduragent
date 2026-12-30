@@ -157,11 +157,14 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "RecoverIntentPreservesFlushPending",
-        says: "conversation-store.ts recoverIntent() preserves flushPending from resetConversation when finishing an interrupted reset",
+        says: "conversation-store.ts recoverIntent() finishes an interrupted reset with flushPending: true, and finishReset() hands flushPending to the archive",
         read: (s) => {
           const recover = s.code(s.block(CONVERSATION_STORE, "private recoverIntent("));
-          const reset = s.code(s.block(CONVERSATION_STORE, "resetConversation("));
-          return /\bflushPending\b/.test(recover) && /\bflushPending\b/.test(reset);
+          const finish = s.code(s.block(CONVERSATION_STORE, "private finishReset("));
+          return (
+            /\bfinishReset\(\s*intent\s*,\s*\{\s*flushPending:\s*true\s*\}/.test(recover) &&
+            /\barchiveAndResetDurably\([\s\S]*\bflushPending\b/.test(finish)
+          );
         },
       },
     ],
@@ -211,7 +214,7 @@ export const MODELS: readonly ModelSpec[] = [
             when: (f) => !f.RecoverIntentPreservesFlushPending,
             fixedWith: { RecoverIntentPreservesFlushPending: true },
             because:
-              "conversation-store.ts recoverIntent() calls finishReset(intent) without preserving flushPending from an interrupted explicit reset",
+              "conversation-store.ts recoverIntent() finishes an interrupted stale reset without flushPending",
           },
         ],
         breakWith: [
@@ -263,7 +266,7 @@ export const MODELS: readonly ModelSpec[] = [
       StaleResetArchivesDisk: "Stale session reset archives remaining messages to .reset .flush-pending on disk",
       RecoveryFlushRuns: "Next turn runs recovery flush over RAM pendingFlushMessages and disk archive",
       PreCompactionTurnFails: "Pre-compaction flush runs with [userTurnMessage], then the turn fails before appendTurn",
-      ExplicitResetCrashesMidIntent: "Explicit resetSession fails pre-reset flush, writes reset intent, and crashes before finishReset",
+      StaleResetCrashesMidIntent: "A turn resets a stale session, writes the reset intent, and crashes before finishReset",
       CloseStarts: "The coach shuts down (engine.settle -> drainSessionLocks)",
       ProcessExits: "The drain settles and the process exits",
       Reboot: "The next start runs conversation-store.ts recoverIntent",
@@ -512,14 +515,14 @@ export const COVERED: readonly Covered[] = [
   {
     file: COACH_AGENT,
     kind: "block",
-    needle: "async resetSession(chatId: string)",
-    models: "SchedulerMemoryFlush: ExplicitResetCrashesMidIntent",
+    needle: 'if (!fresh && !deferDaily && chatId !== "desktop") {',
+    models: "SchedulerMemoryFlush: StaleResetArchivesDisk, StaleResetCrashesMidIntent",
   },
   {
     file: CONVERSATION_STORE,
     kind: "block",
     needle: "resetConversation(",
-    models: "SchedulerMemoryFlush: StaleResetArchivesDisk, ExplicitResetCrashesMidIntent",
+    models: "SchedulerMemoryFlush: StaleResetArchivesDisk, StaleResetCrashesMidIntent",
   },
   {
     file: CONVERSATION_STORE,
