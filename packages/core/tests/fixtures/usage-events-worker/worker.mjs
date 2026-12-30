@@ -306,12 +306,14 @@ const EVENTS = new Map([
       },
     },
   ],
-  ["update_downloaded", { surfaces: DESKTOP_ONLY, properties: { to_version: appVersion } }],
+  // A Microsoft Store update has no version number, so to_version may be left out.
+  ["update_downloaded", { surfaces: DESKTOP_ONLY, properties: {}, optional: { to_version: appVersion } }],
   [
     "update_restart_pressed",
     {
       surfaces: DESKTOP_ONLY,
-      properties: { placement: oneOf(new Set(["sidebar", "settings"])), to_version: appVersion },
+      properties: { placement: oneOf(new Set(["sidebar", "settings"])) },
+      optional: { to_version: appVersion },
     },
   ],
   [
