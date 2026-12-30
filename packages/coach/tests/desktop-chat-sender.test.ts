@@ -154,6 +154,34 @@ describe("the sender, in the real coach process", () => {
     });
   });
 
+  it("a reply that is cut off and starts again shows only the new text", async () => {
+    const cutOff = gate();
+    const finished = gate();
+    let attempt = 0;
+    live = await liveChat("plan-check", {
+      reply: async ({ options }) => {
+        attempt++;
+        if (attempt === 1) {
+          options.onTextDelta?.("Ride ea");
+          await cutOff.opened;
+          throw Object.assign(new Error("The connection went quiet."), { name: "TimeoutError" });
+        }
+        options.onTextDelta?.("Ride easy.");
+        await finished.opened;
+        return "Ride easy.";
+      },
+    });
+    await live.send("One");
+    await live.until((state) => state.reply?.text, "Ride ea");
+    cutOff.open();
+    await live.until((state) => state.reply?.text, "Ride easy.");
+    finished.open();
+    const state = await live.quiet();
+    expect(state.stopped).toBeNull();
+    expect(state.items.at(-1)?.entry).toMatchObject({ kind: "turn", coachText: "Ride easy." });
+    expect(live.ai.asked).toEqual(["One", "One"]);
+  });
+
   it("a limit that is reached after the claim puts the message back to waiting", async () => {
     const other = gate();
     live = await liveChat("plan-check");

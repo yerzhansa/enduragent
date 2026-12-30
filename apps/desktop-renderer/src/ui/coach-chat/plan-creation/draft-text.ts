@@ -1,13 +1,12 @@
 import {
-  shownWorkoutGuidance,
   type PlanCreationCardDraft,
   type PlanCreationCardModel,
   type PlanCreationDraftWeekPhase,
   type PlanCreationDraftWorkout,
-  type PlanWorkoutStep,
   type PlanWorkoutTarget,
 } from "@enduragent/coach-contract";
 import type { CatalogKey } from "@enduragent/i18n";
+import { shownWorkoutPart } from "../../../coach-chat/shown-draft";
 import { FOCUS_LABELS, type PlanCreationText } from "./text";
 
 type Week = PlanCreationCardDraft["weeks"][number];
@@ -107,36 +106,23 @@ function targetText(text: PlanCreationText, target: PlanWorkoutTarget, ftp: numb
   return say("plan.calendar.workout.wattsRamp", { from: watts(target.from), to: watts(target.to) });
 }
 
-function mainStep(steps: readonly PlanWorkoutStep[]): PlanWorkoutStep | undefined {
-  return [...steps]
-    .filter((step) => step.part !== "warm-up" && step.part !== "cool-down")
-    .sort((left, right) => right.seconds - left.seconds)[0];
-}
-
 export function workoutDetail(
   text: PlanCreationText,
   workout: PlanCreationDraftWorkout,
   ftp: number | null,
 ): string | null {
-  const content = workout.content;
-  if (content === undefined) return shownWorkoutGuidance(workout.guidance);
-  const repeat = content.blocks.find((block) => block.kind === "repeat");
-  if (repeat?.kind === "repeat") {
-    const [work] = repeat.steps;
-    return text.say("coachChat.planCreation.workout.repeat", {
-      times: text.whole(repeat.times),
-      duration: text.calendar.duration(work.seconds),
-      target: targetText(text, work.target, ftp),
-    });
-  }
-  const step = mainStep(
-    content.blocks.flatMap((block) => (block.kind === "step" ? [block.step] : [])),
-  );
-  if (step === undefined) return null;
-  return text.say("coachChat.planCreation.workout.steady", {
-    duration: text.calendar.duration(step.seconds),
-    target: targetText(text, step.target, ftp),
-  });
+  const part = shownWorkoutPart(workout);
+  if (part === null) return null;
+  if (part.kind === "guidance") return part.guidance;
+  const duration = text.calendar.duration(part.step.seconds);
+  const target = targetText(text, part.step.target, ftp);
+  return part.kind === "repeat"
+    ? text.say("coachChat.planCreation.workout.repeat", {
+        times: text.whole(part.times),
+        duration,
+        target,
+      })
+    : text.say("coachChat.planCreation.workout.steady", { duration, target });
 }
 
 export interface PhaseSegment {

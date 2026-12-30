@@ -1,6 +1,6 @@
 {
   "name": "@enduragent/desktop",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",
@@ -14,8 +14,8 @@
     "package:win-dir": "pnpm build:self-test-resources && electron-vite build && node scripts/windows-development-package-plan.mjs",
     "package:win-store": "pnpm build:self-test-resources && electron-vite build && node scripts/windows-store-package-plan.mjs",
     "package:mac": "pnpm build:self-test-resources && electron-vite build && node scripts/macos-release-plan.mjs",
-    "package:telegram-acceptance": "pnpm --filter '@enduragent/desktop^...' build && pnpm build:self-test-resources && pnpm package:telegram-acceptance:prepared",
-    "package:telegram-acceptance:prepared": "electron-vite build --config electron.telegram-acceptance.vite.config.ts && node scripts/package-telegram-acceptance.mjs",
+    "package:login-check": "pnpm --filter '@enduragent/desktop^...' build && pnpm build:self-test-resources && electron-vite build && pnpm package:login-check:prepared",
+    "package:login-check:prepared": "tsx scripts/package-login-check.ts",
     "synthetic:athlete": "tsx scripts/synthetic-athlete/cli.ts",
     "synthetic:launch": "tsx tests/helpers/synthetic-launch.ts",
     "test:e2e": "playwright test --config=playwright.e2e.config.ts",
@@ -33,7 +33,7 @@
     "smoke:security": "node scripts/electron-smoke.mjs security",
     "accept:residency": "node ./scripts/accept-residency.mjs",
     "test:safe-storage-packaged": "node scripts/test-safe-storage-packaged.mjs",
-    "test:telegram-packaged": "tsx scripts/test-packaged-telegram.ts",
+    "test:packaged-login-check": "tsx scripts/test-packaged-login-check.ts",
     "test": "vitest run"
   },
   "dependencies": {

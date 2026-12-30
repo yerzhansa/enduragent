@@ -26,6 +26,7 @@ export function PastedKeyNotice(): ReactElement | null {
         type="button"
         size="sm"
         disabled={setupBusy}
+        data-usage="review.intervals.sign-in"
         data-pasted-key-sign-in=""
         onClick={requestIntervalsSignIn}
       >

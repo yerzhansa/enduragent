@@ -597,11 +597,11 @@ describe("the feed of the desktop Chat", () => {
       state: { plan: null, unread: ["plan", "waiting-cards"] },
     });
     expect(kinds(window.events).slice(1)).toEqual(["tick", "tick", "tick", "tick"]);
-    expect(plans).toHaveBeenCalledTimes(5);
+    expect(plans).toHaveBeenCalledTimes(13);
     window.watch.end("replaced");
     open();
     await settle();
-    expect(plans).toHaveBeenCalledTimes(6);
+    expect(plans).toHaveBeenCalledTimes(14);
     expect(h.failures.splice(0).map(String)).toEqual([
       expect.stringMatching(
         /^Error: The state of the Chat is too large with plan: 14\d{5} bytes\.$/u,

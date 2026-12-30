@@ -5,13 +5,9 @@ import {
   BuyCreditsPlacementSchema,
   LlmProviderSchema,
   parseUsageEventBody,
-  TELEGRAM_COMMANDS,
-  TurnFailureKindSchema,
   USAGE_EVENT_NAMES,
-  USAGE_EVENT_PAGES,
   USAGE_EVENT_SURFACES,
   USAGE_EVENT_SURFACE_ONLY,
-  USAGE_EVENT_SURFACES_WITH_OS,
   USAGE_EVENTS_ENDPOINT,
   type UsageEvent,
   type UsageEventSurface,
@@ -19,9 +15,14 @@ import {
 import { describe, expect, it } from "vitest";
 import { createUsageEventClient, type UsageEventRequest } from "../src/usage-events/client.js";
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
+import {
+  LONGEST_CONTROL,
+  SAMPLE_FEEDBACK_ID,
+  sampleEvents,
+} from "./helpers/usage-event-samples.js";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "97dc0df4a4442546540694760e140687e721ed7fb8d609c08543cba2cd9618b9";
+const LOCKED_WORKER_SHA256 = "c6f5963462d200f5876c0846200726691cebe04975e5e9335f8c67fe201edeff";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
@@ -66,111 +67,6 @@ function worker(options: { readonly limiter?: "allow" | "deny" } = {}) {
   return { outbound, request, raw };
 }
 
-function sampleEvents(): UsageEvent[] {
-  return [
-    { name: "app_opened" },
-    ...USAGE_EVENT_PAGES.map((page): UsageEvent => ({ name: "page_opened", properties: { page } })),
-    ...LlmProviderSchema.options.map((provider): UsageEvent => ({
-      name: "provider_connected",
-      properties: { provider },
-    })),
-    { name: "intervals_connected" },
-    { name: "conversation_started" },
-    { name: "message_sent" },
-    {
-      name: "coach_reply_finished",
-      properties: {
-        provider: "anthropic",
-        model: "claude-sonnet-4-5",
-        input_tokens: 100_000_000,
-        output_tokens: 0,
-        duration_ms: 86_400_000,
-        outcome: "completed",
-      },
-    },
-    {
-      name: "coach_reply_finished",
-      properties: {
-        provider: "openrouter",
-        model: "custom",
-        input_tokens: 12,
-        output_tokens: 34,
-        duration_ms: 5_600,
-        outcome: "stopped",
-      },
-    },
-    {
-      name: "coach_reply_finished",
-      properties: {
-        provider: "enduragent-free",
-        model: "custom",
-        input_tokens: 2_000,
-        output_tokens: 300,
-        duration_ms: 4_200,
-        outcome: "completed",
-      },
-    },
-    ...TurnFailureKindSchema.extract(["auth", "data_policy"]).options.map(
-      (error_kind): UsageEvent => ({
-        name: "coach_reply_finished",
-        properties: {
-          provider: "openai",
-          model: "custom",
-          input_tokens: 0,
-          output_tokens: 0,
-          duration_ms: 900,
-          outcome: "failed",
-          error_kind,
-        },
-      }),
-    ),
-    { name: "plan_created" },
-    ...(["goal", "week", "limits", "draft"] as const).map((step): UsageEvent => ({
-      name: "plan_creation_step_reached",
-      properties: { step },
-    })),
-    ...(["history", "preference", "preset", "athlete"] as const).map((source): UsageEvent => ({
-      name: "plan_creation_week_accepted",
-      properties: { source },
-    })),
-    { name: "change_set_decided", properties: { decision: "approved", workout_count: 1000 } },
-    { name: "change_set_decided", properties: { decision: "rejected", workout_count: 0 } },
-    { name: "workout_review_shown", properties: { workout_count: 1 } },
-    { name: "workout_review_sent", properties: { workout_count: 1000 } },
-    { name: "workout_review_canceled" },
-    ...(["partial", "uncertain", "blocked"] as const).map((kind): UsageEvent => ({
-      name: "workout_review_failed",
-      properties: { kind },
-    })),
-    { name: "activity_review_opened" },
-    { name: "life_happened_applied", properties: { option: "only-45-min" } },
-    { name: "life_happened_applied", properties: { option: "cant-ride" } },
-    { name: "life_happened_applied", properties: { option: "tired-or-sick" } },
-    { name: "life_happened_undone" },
-    { name: "keep_it_easy_decided", properties: { decision: "started" } },
-    { name: "keep_it_easy_decided", properties: { decision: "ended-early" } },
-    { name: "calendar_custom_opened" },
-    { name: "calendar_custom_removed" },
-    { name: "free_model_offered" },
-    { name: "free_model_used" },
-    { name: "telegram_bot_connected" },
-    { name: "telegram_paired" },
-    { name: "telegram_disconnected" },
-    ...TELEGRAM_COMMANDS.map((command): UsageEvent => ({
-      name: "telegram_command_used",
-      properties: { command },
-    })),
-    { name: "free_credits_low" },
-    { name: "free_credits_exhausted" },
-    { name: "free_grants_paused_shown" },
-    { name: "enduragent_account_erased" },
-    ...BuyCreditsPlacementSchema.options.map((placement): UsageEvent => ({
-      name: "buy_credits_clicked",
-      properties: { placement },
-    })),
-  ];
-}
-
 function allowedOn(event: UsageEvent, surface: UsageEventSurface): boolean {
   const only = USAGE_EVENT_SURFACE_ONLY[event.name];
   return only === undefined || only.includes(surface);
@@ -182,7 +78,7 @@ function wireBody(surface: UsageEventSurface, overrides: Record<string, unknown>
     install_id: INSTALL_ID,
     surface,
     app_version: "0.6.0",
-    ...(USAGE_EVENT_SURFACES_WITH_OS.has(surface) ? { os: "macos" } : {}),
+    os: "macos",
     properties: {},
     ...overrides,
   };
@@ -246,7 +142,7 @@ describe("usage events wire contract against the merged Worker", () => {
       const client = createUsageEventClient({
         surface,
         appVersion: "0.6.0",
-        ...(USAGE_EVENT_SURFACES_WITH_OS.has(surface) ? { os: "windows" as const } : {}),
+        os: "windows" as const,
         endpoint: USAGE_EVENTS_ENDPOINT,
         installId: () => INSTALL_ID,
         consent: () => "granted",
@@ -269,7 +165,7 @@ describe("usage events wire contract against the merged Worker", () => {
           ...event?.properties,
           surface,
           app_version: "0.6.0",
-          ...(USAGE_EVENT_SURFACES_WITH_OS.has(surface) ? { os: "windows" } : {}),
+          os: "windows",
           country: "XX",
           $process_person_profile: false,
           $ip: null,
@@ -278,6 +174,100 @@ describe("usage events wire contract against the merged Worker", () => {
       });
     });
   }
+
+  it("forwards the OS version, chip type and session id, and nothing else new", async () => {
+    const harness = worker();
+    const sessionId = "0193a7c2-4f10-7b3e-9c55-1d2e3f4a5b6c";
+    const client = createUsageEventClient({
+      surface: "desktop",
+      appVersion: "0.17.0",
+      os: "macos",
+      osVersion: "26",
+      arch: "arm64",
+      sessionId: () => sessionId,
+      endpoint: USAGE_EVENTS_ENDPOINT,
+      installId: () => INSTALL_ID,
+      consent: () => "granted",
+      request: harness.request,
+    });
+    client.record({ name: "app_opened", properties: { launch: "login" } });
+    await client.settled();
+
+    expect(harness.outbound.map((captured) => captured.body.properties)).toEqual([
+      {
+        launch: "login",
+        surface: "desktop",
+        app_version: "0.17.0",
+        os: "macos",
+        os_version: "26",
+        arch: "arm64",
+        $session_id: sessionId,
+        country: "XX",
+        $process_person_profile: false,
+        $ip: null,
+        $geoip_disable: true,
+      },
+    ]);
+  });
+
+  it("refuses the same malformed fields in the app and at the Worker", async () => {
+    const refused: Record<string, unknown>[] = [
+      { os_version: "26.1" },
+      { os_version: "Sequoia" },
+      { os_version: 26 },
+      { arch: "ia32" },
+      { session_id: SAMPLE_FEEDBACK_ID },
+      { session_id: "0193A7C2-4F10-7B3E-9C55-1D2E3F4A5B6C" },
+      { language: "en" },
+      { event: "control_used", properties: { control: "Save" } },
+      { event: "control_used", properties: { control: "calendar" } },
+      { event: "control_used", properties: { control: "calendar.Tempo ride" } },
+      { event: "control_used", properties: { control: "calendar.week.next.a.b.c" } },
+      { event: "control_used", properties: { control: `${LONGEST_CONTROL}c` } },
+      { event: "control_used", properties: { control: "calendar.week.next", label: "Next" } },
+      { event: "app_updated", properties: { from_version: "latest", how: "other" } },
+      { event: "app_updated", properties: { from_version: "0.16.2", how: "manual" } },
+      { event: "update_downloaded", properties: { to_version: "v0.17.0" } },
+      { event: "app_state", properties: { palette: "Sky Blue" } },
+      { event: "app_state", properties: { spend_cap: "5" } },
+      { event: "app_state", properties: { has_plan: true } },
+      { event: "feedback_sent", properties: { page: "chat", feedback_id: "note" } },
+      { event: "feedback_sent", properties: { page: "chat" } },
+      { event: "error_shown", properties: { where: "calendar" } },
+      { event: "setting_changed", properties: { setting: "units" } },
+      { event: "setting_changed", properties: { setting: "units", value: "kilometres" } },
+      { event: "setting_changed", properties: { setting: "spend-cap", value: "5" } },
+      { event: "setting_changed", properties: { setting: "timezone", value: "Asia/Almaty" } },
+      { event: "setting_changed", properties: { setting: "palette", value: "Sky Blue" } },
+      { event: "plan_goal_chosen", properties: { kind: "focus" } },
+      { event: "plan_goal_chosen", properties: { kind: "event-typed", focus: "climbing" } },
+      { event: "starter_prompt_used", properties: { starter: "Plan my week" } },
+      { event: "coach_reply_finished", properties: { steps: 1001 } },
+    ];
+    for (const overrides of refused) {
+      const vector = wireBody("desktop", overrides);
+      expect(parseUsageEventBody(vector), JSON.stringify(overrides)).toBeUndefined();
+      expect((await worker().raw(vector)).status, JSON.stringify(overrides)).toBe(400);
+    }
+  });
+
+  it("keeps every body under the Worker's size limit", () => {
+    for (const event of sampleEvents()) {
+      const body = buildUsageEventBody(
+        {
+          installId: INSTALL_ID,
+          surface: USAGE_EVENT_SURFACE_ONLY[event.name]?.[0] ?? "desktop",
+          appVersion: "2026.12.27-beta.12345",
+          os: "windows",
+          osVersion: "11",
+          arch: "arm64",
+          sessionId: "0193a7c2-4f10-7b3e-9c55-1d2e3f4a5b6c",
+        },
+        event,
+      );
+      expect(body, event.name).toBeDefined();
+    }
+  });
 
   it("never sends what the Worker would refuse", async () => {
     const harness = worker();
@@ -307,8 +297,9 @@ describe("usage events wire contract against the merged Worker", () => {
     let now = 1_000;
     let calls = 0;
     const client = createUsageEventClient({
-      surface: "telegram-self-hosted",
+      surface: "cli",
       appVersion: "0.6.0",
+      os: "linux",
       endpoint: USAGE_EVENTS_ENDPOINT,
       installId: () => INSTALL_ID,
       consent: () => "granted",
@@ -331,7 +322,6 @@ describe("usage events wire contract against the merged Worker", () => {
 
   const vectors: ReadonlyArray<readonly [string, unknown]> = [
     ["a minimal desktop event", wireBody("desktop")],
-    ["a bot event without os", wireBody("telegram-desktop")],
     ["a pre-release version", wireBody("cli", { app_version: "1.2.3-beta.1" })],
     ["omitted properties", { ...wireBody("cli"), properties: undefined }],
     ["an array body", [wireBody("desktop")]],
@@ -345,7 +335,6 @@ describe("usage events wire contract against the merged Worker", () => {
       wireBody("desktop", { install_id: "10000000-0000-4000-8000-000000000001" }),
     ],
     ["an unknown surface", wireBody("desktop", { surface: "web" })],
-    ["os on a bot", { ...wireBody("telegram-self-hosted"), os: "linux" }],
     ["no os on desktop", { ...wireBody("cli"), surface: "desktop" }],
     ["an unknown os", wireBody("cli", { os: "android" })],
     ["build metadata", wireBody("desktop", { app_version: "0.0.0-dev+abc" })],
@@ -389,54 +378,6 @@ describe("usage events wire contract against the merged Worker", () => {
       "an unknown provider",
       wireBody("desktop", { event: "provider_connected", properties: { provider: "acme" } }),
     ],
-    ["telegram_bot_connected on desktop", wireBody("desktop", { event: "telegram_bot_connected" })],
-    [
-      "telegram_bot_connected from a bot",
-      wireBody("telegram-desktop", { event: "telegram_bot_connected" }),
-    ],
-    ["telegram_disconnected on cli", wireBody("cli", { event: "telegram_disconnected" })],
-    ["telegram_paired on desktop", wireBody("desktop", { event: "telegram_paired" })],
-    [
-      "telegram_paired from a self-hosted bot",
-      wireBody("telegram-self-hosted", { event: "telegram_paired" }),
-    ],
-    ["telegram_paired on cli", wireBody("cli", { event: "telegram_paired" })],
-    [
-      "a bot command",
-      wireBody("telegram-desktop", {
-        event: "telegram_command_used",
-        properties: { command: "plan" },
-      }),
-    ],
-    [
-      "a bot command from desktop",
-      wireBody("desktop", { event: "telegram_command_used", properties: { command: "plan" } }),
-    ],
-    [
-      "a raw unknown command name",
-      wireBody("telegram-self-hosted", {
-        event: "telegram_command_used",
-        properties: { command: "start" },
-      }),
-    ],
-    [
-      "a command with its arguments",
-      wireBody("telegram-self-hosted", {
-        event: "telegram_command_used",
-        properties: { command: "review my ride" },
-      }),
-    ],
-    [
-      "a command with an extra field",
-      wireBody("telegram-self-hosted", {
-        event: "telegram_command_used",
-        properties: { command: "review", args: "my ride" },
-      }),
-    ],
-    [
-      "a command event without its command",
-      wireBody("telegram-self-hosted", { event: "telegram_command_used" }),
-    ],
     [
       "a Free Coach reply from cli",
       wireBody("cli", {
@@ -449,13 +390,6 @@ describe("usage events wire contract against the merged Worker", () => {
           duration_ms: 1,
           outcome: "completed",
         },
-      }),
-    ],
-    [
-      "a Free Coach connection from a bot",
-      wireBody("telegram-desktop", {
-        event: "provider_connected",
-        properties: { provider: "enduragent-free" },
       }),
     ],
     [
@@ -495,6 +429,40 @@ describe("usage events wire contract against the merged Worker", () => {
       const response = await worker().raw(vector);
       expect(response.status === 202).toBe(parseUsageEventBody(vector) !== undefined);
       expect([202, 400]).toContain(response.status);
+    });
+  }
+
+  const botBody = { ...wireBody("cli"), surface: "telegram-desktop", os: undefined };
+  const olderVersions: ReadonlyArray<readonly [string, unknown]> = [
+    ["a message to the bot", { ...botBody, event: "message_sent" }],
+    ["a new chat with the bot", { ...botBody, event: "conversation_started" }],
+    [
+      "a bot command",
+      { ...botBody, event: "telegram_command_used", properties: { command: "plan" } },
+    ],
+    ["a saved bot token", wireBody("desktop", { event: "telegram_bot_connected" })],
+    ["a paired bot", wireBody("desktop", { event: "telegram_paired" })],
+    ["a removed bot", wireBody("desktop", { event: "telegram_disconnected" })],
+    [
+      "a bot switch",
+      wireBody("desktop", { event: "telegram_switched", properties: { state: "on" } }),
+    ],
+    ["a started pairing", wireBody("desktop", { event: "telegram_pairing_started" })],
+    [
+      "a changed bot user",
+      wireBody("desktop", { event: "telegram_user_changed", properties: { change: "added" } }),
+    ],
+    ["the bot state", wireBody("desktop", { event: "app_state", properties: { telegram: "on" } })],
+    [
+      "the BotFather link",
+      wireBody("desktop", { event: "external_link_opened", properties: { target: "botfather" } }),
+    ],
+  ];
+
+  for (const [label, vector] of olderVersions) {
+    it(`leaves the Worker accepting ${label} from Desktop 0.17.0 and earlier, which this app cannot send`, async () => {
+      expect((await worker().raw(vector)).status).toBe(202);
+      expect(parseUsageEventBody(vector)).toBeUndefined();
     });
   }
 

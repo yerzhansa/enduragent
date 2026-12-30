@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       native: ${{ steps.scope.outputs.native }}
+      mac: ${{ steps.scope.outputs.mac }}
       tests: ${{ steps.scope.outputs.tests }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -36,6 +37,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.inputs.base_sha || github.event.before }}
           BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
         run: node tools/ui-verification/desktop-scope.ts
 
   policy-gate:
@@ -61,8 +63,6 @@ jobs:
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    outputs:
-      smoke: ${{ steps.package_smoke.outputs.result }}
     steps:
       - name: Require Desktop scope detection
         if: needs.desktop-scope.result != 'success'
@@ -83,22 +83,6 @@ jobs:
       - run: pnpm check
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.inputs.base_sha }}
-      - id: package_smoke
-        name: Pack and smoke cycling-coach
-        run: |
-          set -euo pipefail
-          PACKAGE=cycling-coach
-          PACK_DIR="/tmp/smoke-pack-$PACKAGE"
-          mkdir -p "$PACK_DIR"
-          pnpm --dir "packages/$PACKAGE" pack --pack-destination "$PACK_DIR"
-          TARBALL=$(find "$PACK_DIR" -maxdepth 1 -name '*.tgz' -print -quit)
-          pnpm check:published-package -- "$TARBALL"
-          mkdir -p "/tmp/smoke-consumer-$PACKAGE"
-          cd "/tmp/smoke-consumer-$PACKAGE"
-          npm init -y > /dev/null
-          npm install "$TARBALL" --ignore-scripts
-          timeout 30 node "node_modules/$PACKAGE/dist/index.js" --help
-          printf 'result=success\n' >> "$GITHUB_OUTPUT"
       - name: Changeset presence (warn-only)
         if: github.event_name == 'pull_request'
         run: |
@@ -168,21 +152,6 @@ jobs:
             test "$POLICY_GATE_RESULT" = success || test "$POLICY_GATE_RESULT" = skipped
           fi
 
-  smoke:
-    needs: check
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Require package smoke evidence
-        env:
-          CHECK_RESULT: ${{ needs.check.result }}
-          SMOKE_RESULT: ${{ needs.check.outputs.smoke }}
-        run: |
-          printf 'check=%s\nsmoke=%s\n' "$CHECK_RESULT" "$SMOKE_RESULT"
-          test "$CHECK_RESULT" = success
-          test "$SMOKE_RESULT" = success
-
   secrets-macos:
     needs: [desktop-scope, desktop-packaged-native]
     if: ${{ always() }}
@@ -192,25 +161,24 @@ jobs:
       - name: Require scoped macOS Keychain test
         env:
           SCOPE_RESULT: ${{ needs.desktop-scope.result }}
-          NATIVE_SCOPE: ${{ needs.desktop-scope.outputs.native }}
-          NATIVE_RESULT: ${{ needs.desktop-packaged-native.result }}
+          MAC_SCOPE: ${{ needs.desktop-scope.outputs.mac }}
+          PACKAGED_RESULT: ${{ needs.desktop-packaged-native.result }}
         run: |
-          printf 'scope=%s\nnative=%s\nvalidation=%s\n' "$SCOPE_RESULT" "$NATIVE_SCOPE" "$NATIVE_RESULT"
+          printf 'scope=%s\nmac=%s\npackaged=%s\n' "$SCOPE_RESULT" "$MAC_SCOPE" "$PACKAGED_RESULT"
           test "$SCOPE_RESULT" = success
-          if [ "$NATIVE_SCOPE" = true ]; then
-            test "$NATIVE_RESULT" = success
-          else
-            test "$NATIVE_RESULT" = skipped
-          fi
+          case "$MAC_SCOPE:$PACKAGED_RESULT" in
+            true:success | false:skipped) ;;
+            *) exit 1 ;;
+          esac
 
   desktop-packaged-self-test:
     needs:
       [
         desktop-scope,
         desktop-packaged-native,
-        desktop-e2e-macos,
         desktop-e2e-linux,
         desktop-integration-linux,
+        desktop-ui-states-linux,
       ]
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -219,29 +187,25 @@ jobs:
       - name: Require scoped Desktop package validation
         env:
           SCOPE_RESULT: ${{ needs.desktop-scope.result }}
+          MAC_SCOPE: ${{ needs.desktop-scope.outputs.mac }}
           NATIVE_SCOPE: ${{ needs.desktop-scope.outputs.native }}
-          NATIVE_RESULT: ${{ needs.desktop-packaged-native.result }}
-          E2E_MACOS_RESULT: ${{ needs.desktop-e2e-macos.result }}
-          E2E_LINUX_RESULT: ${{ needs.desktop-e2e-linux.result }}
-          INTEGRATION_LINUX_RESULT: ${{ needs.desktop-integration-linux.result }}
+          PACKAGED_RESULT: ${{ needs.desktop-packaged-native.result }}
+          E2E_RESULT: ${{ needs.desktop-e2e-linux.result }}
+          INTEGRATION_RESULT: ${{ needs.desktop-integration-linux.result }}
+          UI_STATES_RESULT: ${{ needs.desktop-ui-states-linux.result }}
         run: |
-          printf 'scope=%s\nnative=%s\nvalidation=%s\ne2e-macos=%s\ne2e-linux=%s\nintegration-linux=%s\n' "$SCOPE_RESULT" "$NATIVE_SCOPE" "$NATIVE_RESULT" "$E2E_MACOS_RESULT" "$E2E_LINUX_RESULT" "$INTEGRATION_LINUX_RESULT"
+          printf 'scope=%s\nmac=%s\nnative=%s\npackaged=%s\ne2e=%s\nintegration=%s\nui-states=%s\n' "$SCOPE_RESULT" "$MAC_SCOPE" "$NATIVE_SCOPE" "$PACKAGED_RESULT" "$E2E_RESULT" "$INTEGRATION_RESULT" "$UI_STATES_RESULT"
           test "$SCOPE_RESULT" = success
-          if [ "$NATIVE_SCOPE" = true ]; then
-            test "$NATIVE_RESULT" = success
-            test "$E2E_MACOS_RESULT" = success
-            test "$E2E_LINUX_RESULT" = success
-            test "$INTEGRATION_LINUX_RESULT" = success
-          else
-            test "$NATIVE_RESULT" = skipped
-            test "$E2E_MACOS_RESULT" = skipped
-            test "$E2E_LINUX_RESULT" = skipped
-            test "$INTEGRATION_LINUX_RESULT" = skipped
-          fi
+          for pair in "$MAC_SCOPE:$PACKAGED_RESULT" "$NATIVE_SCOPE:$E2E_RESULT" "$NATIVE_SCOPE:$INTEGRATION_RESULT" "$NATIVE_SCOPE:$UI_STATES_RESULT"; do
+            case "$pair" in
+              true:success | false:skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
 
   desktop-packaged-native:
     needs: desktop-scope
-    if: needs.desktop-scope.outputs.native == 'true'
+    if: needs.desktop-scope.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 25
     env:
@@ -263,10 +227,21 @@ jobs:
         run: pnpm --filter @enduragent/desktop test:packaged-self-test --prepared-package
       - run: pnpm --filter @enduragent/desktop verify:package-layout
       - run: pnpm --filter @enduragent/desktop run smoke:security -- --mode=packaged --output=/tmp/desktop-security-packaged
-      - run: pnpm --filter @enduragent/desktop package:telegram-acceptance:prepared
-      - run: pnpm --filter @enduragent/desktop test:telegram-packaged
+      - name: Test macOS-only Desktop E2E
         env:
-          ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT: "1"
+          ENDURAGENT_E2E_SCOPE: macos-only
+        run: pnpm --filter @enduragent/desktop test:e2e
+      - name: Upload macOS-only Desktop E2E artifacts
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: desktop-packaged-native-e2e-artifacts
+          path: |
+            apps/desktop/playwright-report/
+            apps/desktop/test-results/
+          if-no-files-found: warn
+      - run: pnpm --filter @enduragent/desktop package:login-check:prepared
+      - run: pnpm --filter @enduragent/desktop test:packaged-login-check
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -282,13 +257,13 @@ jobs:
         working-directory: packages/core
         run: node ../../node_modules/vitest/vitest.mjs run tests/secrets
 
-  desktop-e2e-macos:
+  desktop-ui-states-linux:
     needs: desktop-scope
     if: needs.desktop-scope.outputs.native == 'true'
-    runs-on: macos-26
-    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
-      CI: macos
+      CI: linux
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -296,33 +271,21 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - run: test "$(uname -m)" = "arm64"
       - run: pnpm install --frozen-lockfile
       - name: Build Desktop dependencies
         run: pnpm --filter "@enduragent/desktop^..." build
       - name: Build Desktop application
         run: pnpm --filter @enduragent/desktop build
-      - name: Verify native application UI states
-        run: pnpm check:ui-states
+      - name: Install Linux Electron system dependencies
+        run: pnpm --filter @enduragent/desktop exec playwright install-deps chromium
+      - name: Verify application UI states on Linux
+        run: xvfb-run -a -s "-screen 0 1600x1600x24" pnpm check:ui-states
       - name: Upload Desktop UI state artifacts
         if: failure() || cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: desktop-ui-states-macos-artifacts
+          name: desktop-ui-states-linux-artifacts
           path: apps/desktop/test-results/ui-states/
-          if-no-files-found: warn
-      - name: Test macOS-only Desktop E2E
-        env:
-          ENDURAGENT_E2E_SCOPE: macos-only
-        run: pnpm --filter @enduragent/desktop test:e2e
-      - name: Upload Desktop E2E artifacts
-        if: failure() || cancelled()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: desktop-e2e-macos-artifacts
-          path: |
-            apps/desktop/playwright-report/
-            apps/desktop/test-results/
           if-no-files-found: warn
 
   desktop-e2e-linux:

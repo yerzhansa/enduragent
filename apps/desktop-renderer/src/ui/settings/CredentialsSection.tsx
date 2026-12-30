@@ -114,6 +114,7 @@ export function CredentialDeleteButton(props: {
   const provider = entry?.provider ?? "Intervals.icu";
   return (
     <Button
+      data-usage="settings.credentials.delete"
       type="button"
       ref={button}
       data-setup-delete={props.credential}
@@ -242,6 +243,7 @@ export function AdditionalCredentialRows(props: {
             trailing={
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button
+                  data-usage="settings.credentials.change"
                   type="button"
                   variant="ghost"
                   size="sm"
@@ -379,6 +381,7 @@ export function CredentialSettingsFeedback(): ReactElement | null {
           <div className="mt-2 flex flex-wrap gap-2">
             {(loadError || repairRequired !== null || canRetryRecovery) && !reconnecting ? (
               <Button
+                data-usage="settings.credentials.retry"
                 type="button"
                 variant="outline"
                 size="sm"
@@ -394,6 +397,7 @@ export function CredentialSettingsFeedback(): ReactElement | null {
             ) : null}
             {canReset ? (
               <Button
+                data-usage="settings.credentials.reset"
                 type="button"
                 variant="destructive"
                 size="sm"
@@ -413,7 +417,6 @@ export function CredentialSettingsFeedback(): ReactElement | null {
           copy={say("settings.credentials.reset.detail", {
             intervals: "Intervals.icu",
             chatgpt: "ChatGPT",
-            telegram: "Telegram",
             computer: PLATFORM_COPY.computer,
           })}
           confirmLabel={say("settings.credentials.reset.confirm")}

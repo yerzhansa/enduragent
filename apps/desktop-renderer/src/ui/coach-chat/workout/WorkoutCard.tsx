@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { useEnduragentStore } from "../../../state/store";
 import { mayTakeFocus, moveFocus } from "../../focus-landing";
 import { CardShell } from "../cards/CardShell";
+import { cardAnswered, useCardShown } from "../cards/usage";
 import { buttons, facts, isFull, notes, type Press } from "./card-state";
 import { handOffFocus } from "../line-focus";
 import { Line } from "./Line";
@@ -93,7 +94,12 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
   const key = `workout:${view.setId}`;
   const mark = useEnduragentStore((store) => store.coachChat.actions[key]);
   const chat = useEnduragentStore((store) => store.coachChatActions);
-  const connect = useEnduragentStore((store) => store.requestIntervalsSignIn);
+  const requestSignIn = useEnduragentStore((store) => store.requestIntervalsSignIn);
+  const connect = (): void => {
+    cardAnswered("workout", "sign-in");
+    requestSignIn();
+  };
+  useCardShown("workout", workoutCardId(view.setId), state.kind !== "expired");
   const updatedFrom = useUpdatedFrom(view);
   const sameDay = useSameDayChoice(view);
   const one = workouts.length === 1 ? workouts[0] : undefined;

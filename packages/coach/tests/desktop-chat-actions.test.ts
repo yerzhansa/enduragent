@@ -141,11 +141,12 @@ describe("the actions of the window, in the real coach process", () => {
     expect(await remove(one)).toEqual(GONE);
   });
 
-  it("recheck-ai is accepted with no hold and changes nothing", async () => {
+  it("recheck-ai with no hold asks the AI a test message and sends nothing", async () => {
     live = await liveChat("plan-check");
     const before = await live.state();
     expect(await live.act({ kind: "recheck-ai" })).toEqual(ACCEPTED);
-    expect(await live.state()).toEqual(before);
+    const aiCheck = { provider: "anthropic", status: "works" };
+    expect(await live.state()).toEqual({ ...before, aiCheck });
     expect(live.ai.asked).toEqual([]);
   });
 

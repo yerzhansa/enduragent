@@ -8,6 +8,8 @@ import type {
   OpenRouterSignInResult,
 } from "./bridge";
 import type { OnboardingErrorCode } from "./machine";
+import { signInFinished } from "./sign-in-usage";
+import { recordUsage } from "../usage-events/record";
 import { draftForProvider, llmSelectionFromDraft, type LlmSelectionDraft } from "./selection";
 
 export type OpenRouterCodeProblem =
@@ -15,6 +17,8 @@ export type OpenRouterCodeProblem =
   | "clipboard-unavailable"
   | "code-expired"
   | "unreachable";
+
+type OpenRouterPage = Parameters<OpenRouterSignInBridge["openOpenRouterPage"]>[0];
 
 export type OpenRouterSignInFailure =
   | "not-finished"
@@ -197,6 +201,7 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
       return;
     }
     if (result.status === "connected") {
+      signInFinished("openrouter", "connected");
       show({ phase: "completing-sign-in", operationId });
       await host.sync(chosen);
       if (!current(operationId)) return;
@@ -212,20 +217,25 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
         show({ phase: "awaiting-code", operationId, problem: result.reason });
         return;
       case "cancelled":
+        signInFinished("openrouter", "canceled");
         show(IDLE);
         return;
       case "invalid-input":
+        signInFinished("openrouter", "failed");
         signIn = IDLE;
         host.fail("configuration-unavailable");
         return;
       case "already-in-progress":
+        signInFinished("openrouter", "failed");
         show({ phase: "failed", reason: "not-finished" });
         return;
       case "saved-not-active":
+        signInFinished("openrouter", "failed");
         await host.sync(null);
         if (current(operationId)) show({ phase: "failed", reason: "saved-not-active" });
         return;
       default:
+        signInFinished("openrouter", "failed");
         show({ phase: "failed", reason: result.reason });
     }
   };
@@ -260,7 +270,10 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
   const cancel = (): void => {
     const operationId = operationOf(signIn);
     if (operationId === null || signIn.phase === "completing-sign-in" || reading()) return;
-    if (signIn.phase === "awaiting-code") show(IDLE);
+    if (signIn.phase === "awaiting-code") {
+      signInFinished("openrouter", "canceled");
+      show(IDLE);
+    }
     void host.bridge.cancelOpenRouterSignIn(operationId).catch(() => false);
   };
 
@@ -274,6 +287,19 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
   const removeFocus = (host.onWindowFocus ?? windowFocus)(() => {
     if (!disposed && host.active()) readCredit(false);
   });
+
+  const openPage = (page: OpenRouterPage): void => {
+    void host.bridge
+      .openOpenRouterPage(page)
+      .catch(() => false)
+      .then((opened) => {
+        if (!opened) return;
+        recordUsage({
+          name: "external_link_opened",
+          properties: { target: `openrouter-${page}` },
+        });
+      });
+  };
 
   const dismiss = (): void => {
     if (signIn.phase === "failed") show(IDLE);
@@ -355,7 +381,7 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
     },
     checkCredits: () => readCredit(false),
     addCredits() {
-      void host.bridge.openOpenRouterPage("credits").catch(() => false);
+      openPage("credits");
     },
     useFreeModel() {
       if (disposed || acceptingFree || !host.active()) return;
@@ -373,10 +399,10 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
         });
     },
     openPrivacySettings() {
-      void host.bridge.openOpenRouterPage("privacy").catch(() => false);
+      openPage("privacy");
     },
     openKeys() {
-      void host.bridge.openOpenRouterPage("keys").catch(() => false);
+      openPage("keys");
     },
   };
 

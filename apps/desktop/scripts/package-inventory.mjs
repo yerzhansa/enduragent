@@ -31,9 +31,7 @@ const requiredAsarFiles = [
   "out/main/index.js",
   "out/main/daemon-utility.js",
   "out/preload/index.cjs",
-  "out/preload/tray.cjs",
   "out/renderer/index.html",
-  "out/renderer/tray.html",
   "package.json",
   "resources/self-test/matrix.json",
   "resources/self-test/matrix.sha256",
@@ -97,10 +95,9 @@ const knownSecretMarkers = [
   "synthetic-secret",
 ];
 const acceptanceOnlyMarkers = [
-  "enduragent_acceptance_telegram_bot_api_origin",
   "enduragent_acceptance_os_login_launch",
-  "enduragent-desktop-telegram-acceptance",
-  "enduragentdesktoptelegramacceptance",
+  "enduragent-desktop-login-check",
+  "enduragentdesktoplogincheck",
 ];
 const MACH_O_HEADER_BYTES = 32;
 const MACH_O_64_LITTLE_ENDIAN_MAGIC = 0xfeed_facf;
@@ -743,11 +740,10 @@ function validateTelegramRuntimeClosure(asar) {
 }
 
 function validateSandboxedPreloads(asar) {
-  for (const path of ["out/preload/index.cjs", "out/preload/tray.cjs"]) {
-    const source = asarRuntimeFile(asar, path).bytes.toString("utf8");
-    if (/\b(?:require|import)\s*\(\s*["']\.\.?\//u.test(source)) {
-      fail("sandboxed preload has a relative runtime dependency", `app.asar/${path}`);
-    }
+  const path = "out/preload/index.cjs";
+  const source = asarRuntimeFile(asar, path).bytes.toString("utf8");
+  if (/\b(?:require|import)\s*\(\s*["']\.\.?\//u.test(source)) {
+    fail("sandboxed preload has a relative runtime dependency", `app.asar/${path}`);
   }
 }
 
@@ -807,6 +803,14 @@ export function validateRequiredAsarFiles(asar, sourceManifest, options = {}) {
   for (const path of asar.keys()) {
     if (path.split("/").at(-1) === "self-test-runner.cjs") {
       fail("self-test runner must remain external", `app.asar/${path}`);
+    }
+    if (
+      (path.startsWith("out/renderer/") &&
+        path.endsWith(".html") &&
+        path !== "out/renderer/index.html") ||
+      /^out\/renderer\/assets\/tray-[^/]+\.js$/u.test(path)
+    ) {
+      fail("unexpected renderer page or menu bar popup script in ASAR", `app.asar/${path}`);
     }
   }
   const binding = asar.get(KEYCHAIN_BINDING_ASAR_PATH);

@@ -29,7 +29,7 @@ const base: PromptLineageInput = {
 describe("computePromptLineage", () => {
   it("pins lineage for the ungated (immediate-execute) host rule-block set", () => {
     const lineage = computePromptLineage({ ...base, ruleBlocks: staticRuleBlocks() });
-    expect(lineage.templateHash).toBe("da17ed8fcdc3cf95");
+    expect(lineage.templateHash).toBe("a8660c8f2324d5f0");
   });
 
   it("pins a distinct lineage for the confirmation-gated host rule-block set", () => {
@@ -37,7 +37,7 @@ describe("computePromptLineage", () => {
       ...base,
       ruleBlocks: staticRuleBlocks(30, { confirmationGate: true }),
     });
-    expect(gated.templateHash).toBe("111e448af67083e9");
+    expect(gated.templateHash).toBe("116b3c27e1ebbb79");
     expect(gated.templateHash).not.toBe(
       computePromptLineage({ ...base, ruleBlocks: staticRuleBlocks() }).templateHash,
     );

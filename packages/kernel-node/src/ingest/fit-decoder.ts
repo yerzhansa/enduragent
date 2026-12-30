@@ -4,6 +4,7 @@ import {
   FitSourceError,
   type DecodedDeveloperField,
   type DecodedFitFile,
+  type DecodedLapFieldValue,
   type FitEnumInput,
 } from "@enduragent/kernel/ingest";
 
@@ -143,6 +144,47 @@ function leftRightBalance(message: PatchedParserMessage): number | null {
   return record.value;
 }
 
+function sideOf(value: object): { readonly value: number; readonly right: boolean } | null {
+  if (!("value" in value) || !("right" in value)) return null;
+  const { value: share, right } = value;
+  return typeof share === "number" && Number.isFinite(share) && typeof right === "boolean"
+    ? { value: share, right }
+    : null;
+}
+
+function percentFromHundredthsOrWholePercent(stored: number): number {
+  return stored > 100 ? stored / 100 : stored;
+}
+
+function lapFields(message: PatchedParserMessage): Record<string, DecodedLapFieldValue> {
+  const fields: Record<string, DecodedLapFieldValue> = {};
+  for (const [name, value] of Object.entries(message)) {
+    if (name === "developer_fields" || value === null || value === undefined) continue;
+    if (typeof value === "number") {
+      if (Number.isFinite(value)) fields[name] = value;
+    } else if (typeof value === "string" || typeof value === "boolean") {
+      fields[name] = value;
+    } else if (value instanceof Date) {
+      const seconds = value.getTime() / 1000;
+      if (Number.isFinite(seconds)) fields[name] = seconds;
+    } else if (Array.isArray(value)) {
+      const list: unknown[] = value;
+      if (list.every((entry) => entry === null || typeof entry === "number")) {
+        fields[name] = list.map((entry) =>
+          typeof entry === "number" && Number.isFinite(entry) ? entry : null,
+        );
+      }
+    } else if (typeof value === "object") {
+      const side = sideOf(value);
+      if (side !== null) {
+        fields[name] = percentFromHundredthsOrWholePercent(side.value);
+        fields[`${name}_right`] = side.right;
+      }
+    }
+  }
+  return fields;
+}
+
 function adapt(rootValue: unknown): DecodedFitFile {
   const root = object(rootValue);
   const fileIds = family(root, "file_ids").map((m) => ({
@@ -192,6 +234,7 @@ function adapt(rootValue: unknown): DecodedFitFile {
     totalTimerTime: nullableNumber(m, "total_timer_time"),
     totalDistance: nullableNumber(m, "total_distance"),
     developerFields: developerFields(m),
+    fields: lapFields(m),
   }));
   const lengths = family(root, "lengths").map((m, sourceIndex) => ({
     sourceIndex,

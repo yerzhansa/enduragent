@@ -10,6 +10,9 @@ import { renderWithLanguage } from "./language-harness";
 
 const PRIVACY_URL = "https://enduragent.icu/privacy.html";
 
+const USAGE_ON_LINE =
+  "Anonymous data about how you use the app, such as screens, buttons, settings and your AI model.";
+
 const SHARING_ON: UsageEventsView = {
   canSend: true,
   sharing: true,
@@ -86,43 +89,55 @@ describe("usage copy with the daily check-in off", () => {
     show({ ...SHARING_ON, checkInOffBy: NO_PING });
     await renderIn(<PrivacySection />);
     section = screen.getByRole("region", { name: "Privacy" });
-    expect(section).toHaveTextContent("Anonymous counts that show us what to improve.");
+    expect(section).toHaveTextContent(USAGE_ON_LINE);
     expect(section).not.toHaveTextContent("check-in");
   });
 });
 
 describe("settings privacy section", () => {
-  it("shows the switch on with what is sent and never sent", async () => {
+  it.each<[string, UsageEventsView | null, string]>([
+    ["loading", null, USAGE_ON_LINE],
+    ["on", SHARING_ON, USAGE_ON_LINE],
+    [
+      "off",
+      { ...SHARING_ON, sharing: false },
+      "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
+    ],
+    [
+      "turned off outside the app",
+      { ...SHARING_ON, lock: { kind: "variable", variable: "DO_NOT_TRACK=1" } },
+      "Off because DO_NOT_TRACK=1 is set on this computer. Only a daily check-in is still sent. Change it outside Enduragent.",
+    ],
+  ])("reads the line under the switch to a screen reader when %s", async (_, view, line) => {
+    show(view);
+    await renderIn(<PrivacySection />);
+    expect(screen.getByRole("switch", { name: "Share usage data" })).toHaveAccessibleDescription(
+      line,
+    );
+  });
+
+  it("shows the switch on with one line for what is never sent and no lists", async () => {
     const bound = show(SHARING_ON);
     const user = userEvent.setup();
     await renderIn(<PrivacySection />);
     expect(screen.getByRole("heading", { level: 2, name: "Privacy" })).toBeInTheDocument();
     const section = screen.getByRole("region", { name: "Privacy" });
     expect(section).toHaveAttribute("data-state", "on");
-    expect(section).toHaveTextContent("Anonymous counts that show us what to improve.");
-    const sent = within(section).getByRole("heading", { name: "What we send" }).parentElement;
-    const never = within(section).getByRole("heading", { name: "Never sent" }).parentElement;
-    expect(within(sent as HTMLElement).getAllByRole("listitem")).toHaveLength(11);
-    expect(sent).toHaveTextContent(
-      "When you use Life happened on today's workout (only 45 min, can't ride, or tired or sick), undo it, or start or end Keep it easy early; never the workout or its duration",
+    expect(section).toHaveTextContent(USAGE_ON_LINE);
+    expect(within(section).queryByRole("heading", { name: "What we send" })).toBeNull();
+    expect(within(section).queryByRole("heading", { name: "Never sent" })).toBeNull();
+    expect(within(section).queryAllByRole("listitem")).toEqual([]);
+    expect(section.querySelector("[data-privacy-never]")).toHaveTextContent(
+      "Usage data never includes ride data, power, heart rate, workout steps, or what you or the coach write. It never includes API keys, sign-in tokens, passwords, your name or your email.",
     );
-    expect(sent).toHaveTextContent(
-      "The step of making a new Plan you reached: goal, week, limits, or draft",
-    );
-    expect(sent).toHaveTextContent(
-      "You accepted your usual week, and where it came from: history, preference, preset, or athlete",
-    );
-    expect(sent).toHaveTextContent(
-      "When you connect, pair or remove a Telegram bot, when a chat with it starts, and which bot commands you use, never what you type after them",
-    );
-    expect(within(never as HTMLElement).getAllByRole("listitem")).toHaveLength(5);
-    expect(never).toHaveTextContent("Your name or email. There is no Enduragent account.");
+    expect(section).not.toHaveTextContent("There is no Enduragent account");
     expect(section).toHaveTextContent(
-      "Your country comes from your IP address. Our server reads it, then deletes the IP. It goes through our server to PostHog, in the US. The switch also covers the Telegram bot this app runs.",
+      "Your country comes from your IP address. Our server reads it, then deletes the IP. It goes through our server to PostHog, in the US. What we send",
     );
-    expect(
-      within(section).getByRole("link", { name: "Full list on the privacy page" }),
-    ).toHaveAttribute("href", PRIVACY_URL);
+    expect(within(section).getByRole("link", { name: "What we send" })).toHaveAttribute(
+      "href",
+      PRIVACY_URL,
+    );
     expect(section).not.toHaveTextContent("Crash reports");
 
     const toggle = within(section).getByRole("switch", { name: "Share usage data" });

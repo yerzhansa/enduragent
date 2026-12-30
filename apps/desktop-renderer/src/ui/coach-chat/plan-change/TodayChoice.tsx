@@ -36,6 +36,7 @@ export function TodayChoice({ plan }: { readonly plan: ChatPlan }): ReactElement
             <KeepFocusButton
               variant="outline"
               className="justify-self-end max-md:justify-self-start"
+              data-usage="plan-change.today-choice.review"
               disabled={commands.busy || paused}
               onClick={(event) => {
                 markArrivalFrom(event.currentTarget);

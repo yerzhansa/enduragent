@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import type {
   ChatActParams,
   ChatActResult,
@@ -17,6 +18,7 @@ import type { WorkoutAttachmentOperations } from "../workout-attachment-operatio
 import { lateFreeCoachPort, openFreeCoach } from "../free-coach/wire.js";
 import type { FreeCoachService } from "../free-coach/service.js";
 import { createChatActions } from "./actions.js";
+import { createAiCheck } from "./ai-check.js";
 import { joinEnginePorts, type ChatEnginePorts } from "./engine-ports.js";
 import { createChatFeed, type ChatFeed } from "./feed.js";
 import { createChatHistoryGuard } from "./history-guard.js";
@@ -26,6 +28,8 @@ import { createChatSender, type ChatSender } from "./sender.js";
 import { startDesktopChat } from "./start.js";
 import { createChatStateReader } from "./state.js";
 import { createWorkoutCard, type WorkoutCard } from "./workout-card.js";
+
+const AI_CHECK_FILE = "ai-check.json";
 
 export async function attachmentsOfMessage(
   repository: ChatAttachmentRepository,
@@ -239,9 +243,23 @@ export function createChatWiring(dataDir: string) {
     open(chatPorts: DesktopChatPorts, failed: (error: unknown) => void): DesktopChat {
       const service = openFreeCoach(chatPorts, dataDir, failed);
       freeCoach = service;
-      opened = { ...chatPorts, freeCoach: service };
-      recheck = () => void sender.recheck().catch(failed);
-      return createDesktopChat(opened, failed, workouts, sender, () => service.close());
+      const aiCheck = createAiCheck({
+        access: chatPorts.aiAccess,
+        check: () => chatPorts.bundle().connectionCheck,
+        changed: () => chatPorts.signals.changed({ kind: "rest" }),
+        file: join(dataDir, AI_CHECK_FILE),
+        failed,
+      });
+      opened = { ...chatPorts, freeCoach: service, aiCheck };
+      recheck = () => {
+        void aiCheck.run("if-unchecked").catch(failed);
+        void sender.recheck().catch(failed);
+      };
+      void aiCheck.run("at-open").catch(failed);
+      return createDesktopChat(opened, failed, workouts, sender, () => {
+        aiCheck.close();
+        service.close();
+      });
     },
   };
 }

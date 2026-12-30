@@ -47,18 +47,18 @@ import {
   type KeychainBindingTransport,
 } from "../src/main/keychain-binding.js";
 import { retireKeychainKeyWhenLastEnvelopeGone } from "../src/main/keychain-key-lifetime.js";
+import { removeLegacyTelegramFiles } from "../src/main/legacy-telegram-cleanup.js";
 import {
-  TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
-  TELEGRAM_CREDENTIAL_FILE_MODE,
-  TELEGRAM_DESIRED_STATE_FILE_NAME,
-  TELEGRAM_PROFILE_FILE_NAME,
-  createTelegramCredentialVault,
-} from "../src/main/telegram-credential-vault.js";
-import { TELEGRAM_POWER_STATE_FILE_NAME } from "../src/main/telegram-power.js";
+  LEGACY_TELEGRAM_DESIRED_STATE_FILE_NAME,
+  LEGACY_TELEGRAM_DIRECTORY_MODE,
+  LEGACY_TELEGRAM_FILE_MODE,
+  LEGACY_TELEGRAM_POWER_STATE_FILE_NAME,
+  LEGACY_TELEGRAM_PROFILE_FILE_NAME,
+} from "../src/main/legacy-telegram-files.js";
+import { cleanupInput, writeSealedToken } from "./helpers/legacy-telegram-home.js";
 
 const fixtureRoots: string[] = [];
 const posixIt = it.skipIf(process.platform === "win32");
-const BOT = { id: 123456, username: "synthetic_bot" } as const;
 const PROBE_OK: KeychainBindingResponse = {
   ok: true,
   op: "probe",
@@ -181,17 +181,6 @@ function credentialVault(roots: Fixture, encryption: CredentialEncryptionPort) {
   });
 }
 
-function telegramVault(roots: Fixture, encryption: CredentialEncryptionPort) {
-  const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
-  return createTelegramCredentialVault({
-    root: roots.telegramRoot,
-    athleteHome: roots.athleteHome,
-    encryption,
-    serializeEnvelopeMutation,
-    revalidateEnvelopeRemoval: vi.fn(async () => true),
-  });
-}
-
 async function seedCredential(
   roots: Fixture,
   slot: DesktopCredentialSlot,
@@ -201,16 +190,6 @@ async function seedCredential(
   await expect(
     credentialVault(roots, encryption).writeCredential({ slot, value }, { activate: false }),
   ).resolves.toMatchObject({ status: "configured" });
-}
-
-async function seedProfile(roots: Fixture, encryption: CredentialEncryptionPort): Promise<void> {
-  await expect(
-    telegramVault(roots, encryption).replaceProfile({
-      token: "synthetic-token",
-      bot: BOT,
-      authenticatedAthleteHome: roots.athleteHome,
-    }),
-  ).resolves.toMatchObject({ outcome: "applied" });
 }
 
 afterEach(async () => {
@@ -352,15 +331,16 @@ describe("keychain key retirement", () => {
   posixIt("classifies equivalent envelopes identically in both vaults", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(roots.telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const envelope = sealCredentialEnvelope(randomBytes(KEYCHAIN_KEY_BYTES), "classifier-parity");
     await writeFile(join(roots.credentialRoot, "anthropic.bin"), envelope, { mode: 0o600 });
-    await writeFile(join(roots.telegramRoot, TELEGRAM_PROFILE_FILE_NAME), envelope, {
-      mode: TELEGRAM_CREDENTIAL_FILE_MODE,
+    await writeFile(join(roots.telegramRoot, LEGACY_TELEGRAM_PROFILE_FILE_NAME), envelope, {
+      mode: LEGACY_TELEGRAM_FILE_MODE,
     });
     const targets = credentialEnvelopeTargets(roots).filter(
       (target) =>
-        target.fileName === "anthropic.bin" || target.fileName === TELEGRAM_PROFILE_FILE_NAME,
+        target.fileName === "anthropic.bin" ||
+        target.fileName === LEGACY_TELEGRAM_PROFILE_FILE_NAME,
     );
 
     await expect(
@@ -417,7 +397,7 @@ describe("keychain key retirement", () => {
     const roots = await fixture();
     const encryption = await keychainEncryption();
     await seedCredential(roots, "anthropic", "sk-anthropic", encryption);
-    await seedProfile(roots, encryption);
+    writeSealedToken(roots.telegramRoot, encryption);
     const transport = transportOf();
 
     await expect(
@@ -436,7 +416,7 @@ describe("keychain key retirement", () => {
     const encryption = await keychainEncryption();
     await seedCredential(roots, "anthropic", "sk-anthropic", encryption);
     await seedCredential(roots, "openrouter", "sk-openrouter", encryption);
-    await seedProfile(roots, encryption);
+    writeSealedToken(roots.telegramRoot, encryption);
     const transport = transportOf({ ok: true, op: "delete-key", deleted: true });
 
     for (const slot of ["anthropic", "openrouter"] as const) {
@@ -446,9 +426,7 @@ describe("keychain key retirement", () => {
     }
     await expect(retireKey(roots, transport)).resolves.toMatchObject({ status: "retained" });
 
-    await expect(telegramVault(roots, encryption).deleteProfile()).resolves.toMatchObject({
-      outcome: "applied",
-    });
+    await removeLegacyTelegramFiles(cleanupInput(roots));
 
     await expect(retireKey(roots, transport)).resolves.toEqual({ status: "deleted" });
     expect(transport.requests).toEqual([
@@ -481,11 +459,11 @@ describe("keychain key retirement", () => {
     await mkdir(roots.credentialRoot, { recursive: true, mode: CREDENTIAL_DIRECTORY_MODE });
     await mkdir(roots.telegramRoot, {
       recursive: true,
-      mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
+      mode: LEGACY_TELEGRAM_DIRECTORY_MODE,
     });
     await writeFile(join(roots.credentialRoot, ".anthropic.bin.write-1.tmp"), "credential");
     await writeFile(
-      join(roots.telegramRoot, `.${TELEGRAM_PROFILE_FILE_NAME}.delete-1.deleted`),
+      join(roots.telegramRoot, `.${LEGACY_TELEGRAM_PROFILE_FILE_NAME}.delete-1.deleted`),
       "telegram",
     );
     await writeFile(join(roots.credentialRoot, ".anthropic.bin.bad_id.tmp"), "unrelated");
@@ -556,13 +534,13 @@ describe("keychain key retirement", () => {
     const roots = await fixture();
     await mkdir(roots.telegramRoot, {
       recursive: true,
-      mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
+      mode: LEGACY_TELEGRAM_DIRECTORY_MODE,
     });
     const envelope = sealCredentialEnvelope(randomBytes(KEYCHAIN_KEY_BYTES), "transient-token");
     await writeFile(
-      join(roots.telegramRoot, `.${TELEGRAM_PROFILE_FILE_NAME}.write-1.tmp`),
+      join(roots.telegramRoot, `.${LEGACY_TELEGRAM_PROFILE_FILE_NAME}.write-1.tmp`),
       envelope,
-      { mode: TELEGRAM_CREDENTIAL_FILE_MODE },
+      { mode: LEGACY_TELEGRAM_FILE_MODE },
     );
     envelope.fill(0);
 
@@ -576,7 +554,7 @@ describe("keychain key retirement", () => {
   posixIt("keeps unexplained entries separate from envelope recovery counts", async () => {
     const roots = await fixture();
     await mkdir(roots.credentialRoot, { recursive: true, mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(roots.telegramRoot, { recursive: true, mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { recursive: true, mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     await writeFile(join(roots.credentialRoot, "future-credential-state"), "unexplained");
     await mkdir(join(roots.telegramRoot, "future-telegram-state"));
     const transport = transportOf();
@@ -607,22 +585,30 @@ describe("keychain key retirement", () => {
 
   posixIt("exempts only exact bounded Telegram non-envelope vault state", async () => {
     const roots = await fixture();
-    await mkdir(roots.telegramRoot, { recursive: true, mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
-    await writeFile(join(roots.telegramRoot, TELEGRAM_DESIRED_STATE_FILE_NAME), "known-state", {
-      mode: TELEGRAM_CREDENTIAL_FILE_MODE,
-    });
+    await mkdir(roots.telegramRoot, { recursive: true, mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     await writeFile(
-      join(roots.telegramRoot, `.${TELEGRAM_DESIRED_STATE_FILE_NAME}.cleanup-1.deleted`),
-      "known-transient",
-      { mode: TELEGRAM_CREDENTIAL_FILE_MODE },
+      join(roots.telegramRoot, LEGACY_TELEGRAM_DESIRED_STATE_FILE_NAME),
+      "known-state",
+      {
+        mode: LEGACY_TELEGRAM_FILE_MODE,
+      },
     );
-    await writeFile(join(roots.telegramRoot, TELEGRAM_POWER_STATE_FILE_NAME), "known-power-state", {
-      mode: TELEGRAM_CREDENTIAL_FILE_MODE,
-    });
     await writeFile(
-      join(roots.telegramRoot, `.${TELEGRAM_POWER_STATE_FILE_NAME}.cleanup-1.tmp`),
+      join(roots.telegramRoot, `.${LEGACY_TELEGRAM_DESIRED_STATE_FILE_NAME}.cleanup-1.deleted`),
+      "known-transient",
+      { mode: LEGACY_TELEGRAM_FILE_MODE },
+    );
+    await writeFile(
+      join(roots.telegramRoot, LEGACY_TELEGRAM_POWER_STATE_FILE_NAME),
+      "known-power-state",
+      {
+        mode: LEGACY_TELEGRAM_FILE_MODE,
+      },
+    );
+    await writeFile(
+      join(roots.telegramRoot, `.${LEGACY_TELEGRAM_POWER_STATE_FILE_NAME}.cleanup-1.tmp`),
       "known-power-transient",
-      { mode: TELEGRAM_CREDENTIAL_FILE_MODE },
+      { mode: LEGACY_TELEGRAM_FILE_MODE },
     );
     const transport = transportOf({ ok: true, op: "delete-key", deleted: true });
 
@@ -631,15 +617,15 @@ describe("keychain key retirement", () => {
 
   posixIt("blocks unsafe and keychain-backed Telegram state lookalikes", async () => {
     const roots = await fixture();
-    await mkdir(roots.telegramRoot, { recursive: true, mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(join(roots.telegramRoot, TELEGRAM_DESIRED_STATE_FILE_NAME));
+    await mkdir(roots.telegramRoot, { recursive: true, mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
+    await mkdir(join(roots.telegramRoot, LEGACY_TELEGRAM_DESIRED_STATE_FILE_NAME));
     const keychainEnvelope = sealCredentialEnvelope(
       randomBytes(KEYCHAIN_KEY_BYTES),
       "not-desired-state",
     );
-    const transient = `.${TELEGRAM_DESIRED_STATE_FILE_NAME}.cleanup-1.tmp`;
+    const transient = `.${LEGACY_TELEGRAM_DESIRED_STATE_FILE_NAME}.cleanup-1.tmp`;
     await writeFile(join(roots.telegramRoot, transient), keychainEnvelope, {
-      mode: TELEGRAM_CREDENTIAL_FILE_MODE,
+      mode: LEGACY_TELEGRAM_FILE_MODE,
     });
     keychainEnvelope.fill(0);
 
@@ -648,7 +634,7 @@ describe("keychain key retirement", () => {
     expect(inventory.deletionBlockers).toEqual([]);
     expect(inventory.unexplainedDeletionBlockers.map((entry) => entry.fileName)).toEqual([
       transient,
-      TELEGRAM_DESIRED_STATE_FILE_NAME,
+      LEGACY_TELEGRAM_DESIRED_STATE_FILE_NAME,
     ]);
     expect(inventory.keychainDependents).toBe(0);
     expect(inventory.unverified).toBe(0);
@@ -656,21 +642,25 @@ describe("keychain key retirement", () => {
 
   posixIt("blocks a keychain-backed Telegram power-state lookalike", async () => {
     const roots = await fixture();
-    await mkdir(roots.telegramRoot, { recursive: true, mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(roots.telegramRoot, { recursive: true, mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     const keychainEnvelope = sealCredentialEnvelope(
       randomBytes(KEYCHAIN_KEY_BYTES),
       "not-power-state",
     );
-    await writeFile(join(roots.telegramRoot, TELEGRAM_POWER_STATE_FILE_NAME), keychainEnvelope, {
-      mode: TELEGRAM_CREDENTIAL_FILE_MODE,
-    });
+    await writeFile(
+      join(roots.telegramRoot, LEGACY_TELEGRAM_POWER_STATE_FILE_NAME),
+      keychainEnvelope,
+      {
+        mode: LEGACY_TELEGRAM_FILE_MODE,
+      },
+    );
     keychainEnvelope.fill(0);
 
     const inventory = await scanCredentialEnvelopes(roots);
 
     expect(inventory.deletionBlockers).toEqual([]);
     expect(inventory.unexplainedDeletionBlockers.map((entry) => entry.fileName)).toEqual([
-      TELEGRAM_POWER_STATE_FILE_NAME,
+      LEGACY_TELEGRAM_POWER_STATE_FILE_NAME,
     ]);
   });
 

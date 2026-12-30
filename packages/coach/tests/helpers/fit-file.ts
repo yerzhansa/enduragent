@@ -1,5 +1,7 @@
 const FIT_EPOCH_S = 631_065_600;
 const ENUM = 0x00;
+const UINT8 = 0x02;
+const SINT32 = 0x85;
 const UINT16 = 0x84;
 const UINT32 = 0x86;
 const UINT32Z = 0x8c;
@@ -24,6 +26,11 @@ export interface FitLap {
   readonly startS: number;
   readonly elapsedS: number;
   readonly timerS?: number;
+  readonly averagePowerW?: number;
+  readonly maxPowerW?: number;
+  readonly averageHeartRateBpm?: number;
+  readonly maxHeartRateBpm?: number;
+  readonly startPositionSemicircles?: { readonly lat: number; readonly long: number };
 }
 
 export interface FitRide {
@@ -57,6 +64,15 @@ function encoded(message: Message): number[] {
   return [...definition, ...data];
 }
 
+function optional(
+  number: number,
+  size: Field["size"],
+  baseType: number,
+  value: number | undefined,
+): Field[] {
+  return value === undefined ? [] : [{ number, size, baseType, value }];
+}
+
 function lapMessage(lap: FitLap): Message {
   return {
     global: 19,
@@ -65,6 +81,12 @@ function lapMessage(lap: FitLap): Message {
       { number: 2, size: 4, baseType: UINT32, value: lap.startS - FIT_EPOCH_S },
       { number: 7, size: 4, baseType: UINT32, value: lap.elapsedS * 1_000 },
       { number: 8, size: 4, baseType: UINT32, value: (lap.timerS ?? lap.elapsedS) * 1_000 },
+      ...optional(15, 1, UINT8, lap.averageHeartRateBpm),
+      ...optional(16, 1, UINT8, lap.maxHeartRateBpm),
+      ...optional(19, 2, UINT16, lap.averagePowerW),
+      ...optional(20, 2, UINT16, lap.maxPowerW),
+      ...optional(3, 4, SINT32, lap.startPositionSemicircles?.lat),
+      ...optional(4, 4, SINT32, lap.startPositionSemicircles?.long),
     ],
   };
 }

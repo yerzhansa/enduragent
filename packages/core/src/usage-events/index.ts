@@ -18,14 +18,24 @@ export type {
 export { coachReplyFinishedEvent, usagePortWithCoachReplies } from "./coach-reply.js";
 export {
   createDesktopDaemonUsage,
-  createDesktopHostedBotUsage,
   createDesktopUsageEvents,
-  DESKTOP_SHARING_SWITCH_LABEL,
   DESKTOP_USAGE_PING_OFF_VARIABLE,
+  usageEventSystem,
 } from "./desktop.js";
+export { createAppUpdateTracker, usageLastVersionFile } from "./app-update.js";
+export type { AppUpdateHow, AppUpdateTracker, PendingAppUpdateHow } from "./app-update.js";
+export { createUsageDayMark, localUsageDay, usageDayMarkFile } from "./day-mark.js";
+export type { UsageDayMark } from "./day-mark.js";
+export {
+  currentUsageSessionId,
+  newUsageSessionId,
+  USAGE_SESSION_IDLE_MS,
+  USAGE_SESSION_MAX_MS,
+  usageSessionFile,
+} from "./session-id.js";
 export type {
   CreateDesktopUsageEventsInput,
-  DesktopHostedBotUsage,
+  UsageEventSystem,
   DesktopUsageEvents,
   DesktopUsageEventsStatus,
 } from "./desktop.js";
@@ -73,12 +83,3 @@ export {
   USAGE_NOTICE_MARKER_FILE,
 } from "./notices.js";
 export type { BotUsageLineInput, CliUsageNoticeOutcome } from "./notices.js";
-export {
-  createBinaryUsageEvents,
-  dailyVersionCheckOffBy,
-  isOfficialBinaryBuild,
-  recordSelfHostedPairing,
-  USAGE_EVENTS_BUILD_VARIABLE,
-  USAGE_EVENTS_OFFICIAL_BUILD,
-} from "./binary.js";
-export type { BinaryUsageEvents } from "./binary.js";

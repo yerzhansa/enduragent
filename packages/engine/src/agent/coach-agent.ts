@@ -2,7 +2,7 @@ import type { WorkoutPreparationSession } from "./workout-preparation.js";
 import { resolveTurnReply } from "./workout-reply.js";
 import { transcriptWriteFailureReason } from "./turn-write-outcomes.js";
 import { recoverStepExhaustedText } from "./step-limit-recovery.js";
-import { stepCountIs, type ModelMessage, type Tool, type ToolSet } from "ai";
+import type { ModelMessage, Tool, ToolSet } from "ai";
 import { retryWithBackoff } from "@enduragent/kernel/concurrency";
 import type { ResolvedCs } from "@enduragent/kernel/reference/cs-resolution";
 import type { LanguageResolution } from "@enduragent/i18n";
@@ -102,6 +102,7 @@ import {
   type TurnFailure,
 } from "./coach-agent-copy.js";
 import { createTurnErrorEvent, reportFreeCoachReply, turnFailureOf } from "./coach-turn-failure.js";
+import { WINDOW_EXCEEDED_FINISH_MESSAGE, recoveryAfterFailedAttempt } from "./attempt-recovery.js";
 import { decisionRequestInput } from "./coach-decision-tool.js";
 import { CoachDecisions, type ActiveChatTurn } from "./coach-decisions.js";
 import { turnEndEvents } from "./plan-creation-tool.js";
@@ -143,17 +144,6 @@ const SECTION_UPDATED_STAMP = "_updated: ";
 
 function archiveMarker(archivedAt: string): string {
   return `Previous session archived at ${archivedAt}. The athlete is already shown a fresh-session notice; answer directly.`;
-}
-
-const WINDOW_EXCEEDED_FINISH_MESSAGE =
-  "Provider reported the context window was exceeded on a successful finish";
-
-function isWindowExceededFinishOverflow(err: unknown): boolean {
-  return (
-    err instanceof Error &&
-    err.name === "ContextOverflowError" &&
-    err.message === WINDOW_EXCEEDED_FINISH_MESSAGE
-  );
 }
 
 let persistenceNoticeShown = false;
@@ -538,7 +528,7 @@ export class CoachAgent {
         };
         emitEvent({ type: "turn-start", turnId, chatId });
         let compactions = 0;
-        const turnBudget = createTurnBudget(this.ports.now);
+        const turnBudget = createTurnBudget(this.ports.now, this.ports.toolCallLimit);
         ctx.reply.limits = { signal: abortController.signal, budget: turnBudget };
         let flushHandled = conversation !== undefined;
         let { messages: history, lastMessageTime } = await this.chatStore.load(chatId);
@@ -805,6 +795,10 @@ export class CoachAgent {
             let attemptObservedText = false;
             classifiedTerminalFailure = undefined;
             const onAttemptTextDelta = (delta: string): void => {
+              if (!attemptObservedText && streamedText !== "") {
+                streamedText = "";
+                emitEvent({ type: "text-reset", turnId });
+              }
               attemptObservedText = true;
               if (chatTools.holdsText) return;
               streamedText += delta;
@@ -827,8 +821,7 @@ export class CoachAgent {
                 system: systemPrompt,
                 messages: providerMessages,
                 tools: turnTools,
-                stopWhen: stepCountIs(10),
-                maxSteps: 10,
+                ...turnBudget.toolLoop,
                 caller: "chat",
                 turnId,
                 context: ctx,
@@ -1047,8 +1040,9 @@ export class CoachAgent {
                 });
                 return book.say(TAINTED_BY_WRITES_MESSAGE);
               }
-              if (attemptObservedText && !isWindowExceededFinishOverflow(err)) throw err;
               const failure = this.classifyTurnFailure(err);
+              if (recoveryAfterFailedAttempt(err, failure, attemptObservedText) === "stop")
+                throw err;
               if (failure === "overflow" && overflowAttempts < MAX_OVERFLOW_ATTEMPTS) {
                 overflowAttempts++;
                 try {

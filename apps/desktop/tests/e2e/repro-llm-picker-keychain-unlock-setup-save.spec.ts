@@ -74,7 +74,7 @@ const athleteState = {
 class ScriptedCoach {
   readonly llmRequests: LlmRuntimeRequest[] = [];
   readonly unexpected: string[] = [];
-  private llm = { provider: "anthropic", model: "claude-sonnet-5", configured: false };
+  private llm = { provider: "anthropic", model: "claude-sonnet-5-6", configured: false };
 
   readonly script: DesktopFixtureScript = {
     onRequest: (value) => {
@@ -272,7 +272,7 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-test("Setup saves an API key once the athlete unlocks the Keychain the app started with locked", async ({
+test("Setup saves an API key once the athlete unlocks the Keychain the app started with locked @macos-only", async ({
   desktop,
 }, testInfo) => {
   const { page, fixture } = desktop;

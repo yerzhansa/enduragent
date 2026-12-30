@@ -235,6 +235,7 @@ function PrefilledWeek(props: {
       <StepFooter note={alsoUsed(props.model, props.text)}>
         <Button
           type="button"
+          data-usage="plan-creation.week.looks-right"
           disabled={props.disabled || week === null}
           onClick={() => {
             if (week !== null)
@@ -367,6 +368,7 @@ function NoHistoryWeek(props: {
       <StepFooter note={say("coachChat.planCreation.week.fineTune")}>
         <Button
           type="button"
+          data-usage="plan-creation.week.continue"
           disabled={props.disabled || week === null}
           onClick={() => {
             if (week !== null) props.onSet(week);

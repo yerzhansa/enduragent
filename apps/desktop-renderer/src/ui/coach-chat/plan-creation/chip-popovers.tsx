@@ -44,6 +44,7 @@ function Undo(props: {
     <div className="border-t border-line pt-1">
       <button
         type="button"
+        data-usage="plan-creation.draft.undo-adjustment"
         disabled={!props.enabled}
         onClick={props.onUndo}
         className="h-7 border-0 bg-transparent p-0 text-xs leading-4 font-semibold text-brand focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:font-normal disabled:text-ink-2"

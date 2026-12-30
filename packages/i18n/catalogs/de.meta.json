@@ -793,7 +793,7 @@
       "translatedBy": "model"
     },
     "settings.credentials.reset.detail": {
-      "sourceHash": "5f84ce284c516a49a43ef3817314cf4d09fa6ce5aba2b0ffef04b1a6e3bfbbf8",
+      "sourceHash": "12dfba38ad3bfd5c59a104342bc5ef66b004a0c9e42115c8a4934317265e6098",
       "translatedBy": "model"
     },
     "settings.credentials.reset.title": {
@@ -1040,598 +1040,6 @@
       "sourceHash": "a9227d663f8d8d4e0ff1d3f942de50fd8d3171a7e893125175903e9189bb5745",
       "translatedBy": "model"
     },
-    "settings.telegram.attention.conflict": {
-      "sourceHash": "38adeeb1273eb2960012d727de413b059983b8b5c6fad2c0064b3fc5fbd241c9",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.credentialUnavailable": {
-      "sourceHash": "4326934ab14e6ff9866c853ce7ebc26069b24ba2acb62125f77342c19ad28514",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.daemonUnavailable": {
-      "sourceHash": "a2c85136dbeec45d4f45a9f234773af6bca1d591c5fca2860ca610dfdcbc1914",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.drainRequired": {
-      "sourceHash": "661ca6adc321095b262adb47febcc482947b2bbba0d91a1400b1abcd4db2bebc",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.encryption": {
-      "sourceHash": "ee20c8020ac5015f1abc38076418be60de787d7a9d1ebfdb6ee4f148a2105b05",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.homeMismatch": {
-      "sourceHash": "47f718c1865703bb3520d133626ab038ec79f99dfbc8c5c176ce9487b804c79f",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.identityUnknown": {
-      "sourceHash": "972b56643a8561b5decf38b3cbb45b0414aec5af5dc2df0c9e89dd75d3141398",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.invalidToken": {
-      "sourceHash": "a4d81bde8a2ca28feee566b634ad5fb9391a556d5aacc4878c3920caafe0590a",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.offline": {
-      "sourceHash": "4d43637b340acc02a68c76b888573ece0a30180be183237cab506de849c9fcf9",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.startFailed": {
-      "sourceHash": "6ad0024bfcbf40ad2342fba1f898ad9a3fc95997fb2ece42c8e42a3ee09f722d",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.storageFailed": {
-      "sourceHash": "452c9224995bb655d71e3c2171e5b8a3df244b689605d69a5fc171ef65e57fe9",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.storageUncertain": {
-      "sourceHash": "f259d066111a06a48afb694fd37fede83060e86bc2f0aaf0d91ac610fa8917ab",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.transferRequired": {
-      "sourceHash": "ad41589b013672de17075cb693d20a763e06c33895da7fa3ccf735265ac12c3a",
-      "translatedBy": "model"
-    },
-    "settings.telegram.attention.unsafeBackend": {
-      "sourceHash": "361a43da5f234b715a0090df8021fe7e4993457b222a03a1a9befcadab0d5583",
-      "translatedBy": "model"
-    },
-    "settings.telegram.availability": {
-      "sourceHash": "2e7ccba9dfc2b4f85d6c90d3dbeff8651b1cd539b2004525ee92371a543172e0",
-      "translatedBy": "model"
-    },
-    "settings.telegram.channel.conflict": {
-      "sourceHash": "0040c8cd1efc4436bfe8d5c0cdc9db18ccf8f6ee3f68e81e5b01ddd097f6b8cc",
-      "translatedBy": "model"
-    },
-    "settings.telegram.channel.connecting": {
-      "sourceHash": "d403c686f6a1048014bdd230f59963271b0123ea48245754fc9f264b962a2182",
-      "translatedBy": "model"
-    },
-    "settings.telegram.channel.failed": {
-      "sourceHash": "c1ebc7817870e5be78fceae559ba5fcac2b68d5c5498d8080298004f3f79d62d",
-      "translatedBy": "model"
-    },
-    "settings.telegram.channel.off": {
-      "sourceHash": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
-      "translatedBy": "model"
-    },
-    "settings.telegram.channel.online": {
-      "sourceHash": "0d21bd52022ca7f7e97109d28d327da1e68cc0bedd9713b2dc2b49d3aa104392",
-      "translatedBy": "model"
-    },
-    "settings.telegram.channel.reconnecting": {
-      "sourceHash": "afb118fcb16c3727d83bb343ea009c7367ed3c0e6de14a5dcdb3fff5bab6edf5",
-      "translatedBy": "model"
-    },
-    "settings.telegram.channel.suspended": {
-      "sourceHash": "60804ee823520aff3a7541941997f6192a8b8110773b6d5a70103bb620fb9e78",
-      "translatedBy": "model"
-    },
-    "settings.telegram.channel.tokenRejected": {
-      "sourceHash": "310bd28bc17564672d0dec0f99038c42fdf7350415d395c7edb8565b68604be8",
-      "translatedBy": "model"
-    },
-    "settings.telegram.channel.transferRequired": {
-      "sourceHash": "d9a127424214312d1cc2e81114bfffb051e7abd551ec8d902f69a24c1bde4689",
-      "translatedBy": "model"
-    },
-    "settings.telegram.channel.waitingForCredential": {
-      "sourceHash": "585c40e229947cf3bf0a983587898a990517c7c3af2cb5616cee985f60f1f004",
-      "translatedBy": "model"
-    },
-    "settings.telegram.check": {
-      "sourceHash": "fb7099ad8e818d42eceefe0d97c824fd54ddb0eeef54c263ec72c77d39198ac9",
-      "translatedBy": "model"
-    },
-    "settings.telegram.delete.action": {
-      "sourceHash": "e2d0a54968ead24efc0dffa6ac78fc606dceec34a0f586177a74a54cc2272cf8",
-      "translatedBy": "model"
-    },
-    "settings.telegram.delete.confirm": {
-      "sourceHash": "e960651babb1d7478b4be3995517dfe400a637964866472e175a9b71983776b1",
-      "translatedBy": "model"
-    },
-    "settings.telegram.delete.detail": {
-      "sourceHash": "afc5d739d2c8c4124b28964b0893236371b698ccddfa3f19c48df4fec4e66569",
-      "translatedBy": "model"
-    },
-    "settings.telegram.delete.title": {
-      "sourceHash": "c41fe0d36fe57699e629e1761fecde59fb1033ce4af8a69937fe97c62b965f86",
-      "translatedBy": "model"
-    },
-    "settings.telegram.detail": {
-      "sourceHash": "cc9990d8d7bd6c27d6bf6fe8ee50e71da4db8843773367abea9fa6d2bd64475c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.disable": {
-      "sourceHash": "06f0e210b27d4d6215fba1ac31899dd4e95c6281888e2f107cfd19ed1dfda23f",
-      "translatedBy": "model"
-    },
-    "settings.telegram.enable": {
-      "sourceHash": "5a1f096a0d8d767454ccb576f4fad61a5f204e942257554bdeb95b1ef7206409",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.change": {
-      "sourceHash": "4ba3b1fc496f285945c8d50ddb97e96ac0585518f50b4d121b00469bf085c206",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.changeStorageUnverified": {
-      "sourceHash": "7988fb934b2f628a6f8054529c8f3d05225288dc5fc184519f61a60ff6396b35",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.changeUncertain": {
-      "sourceHash": "e4db9a7ee50a2b85066c2e34e360c2d1bfcbc0f3a42a98035ad54abcc30e586a",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.clipboardClearFailed": {
-      "sourceHash": "cc381fb22ce4967ea0103ec00b1839d08319cf4567f74386d4f035925e6cd8f5",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.clipboardUnavailable": {
-      "sourceHash": "1e028be9ea124125016ef07adf2eb8aa5b43e86ca446d05be546b7afb49c8d21",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.connectUncertain": {
-      "sourceHash": "912481c6730f3a46eb7a2e2193fe7d03fcd3e17607ebd2d356ba6bca6788b230",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.invalidToken": {
-      "sourceHash": "68f0940e9804aad2eb3c44ca26a5bc6287c7aa20528fea8a73a2e15f9e34c37e",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.invalidTokenFormat": {
-      "sourceHash": "1622887166cb59bbaa09bf95db01d6d2a31dcbdf83836834a0dbf6c736ab8bc9",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.pairing": {
-      "sourceHash": "6ab788142be65056a72139f049689a24fae31e5df3af99e7005d37cb0276d473",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.pairingUncertain": {
-      "sourceHash": "3e1ad4fef2364d1788828eb57d7f5ff31600b7dd262a348df0f49df589fc3b84",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.pasteToken": {
-      "sourceHash": "e39926de1f736c41be739fc5da49b5ab3fcfbc38f038a9655bd25d7250693cd0",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.removeStorageUnverified": {
-      "sourceHash": "733a334f1a63330713d75dfa739e723ef5525432939c3084b5012ebd4dba0d8f",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.removeUncertain": {
-      "sourceHash": "444ba1a9292fca244f106faf924594515dc518328738f23d5d2ac6bdf625c98c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.senders": {
-      "sourceHash": "450a3a31624209e8e478049b2643ca0e97a5a4b650b19fd52db58dae88587d92",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.storageFailed": {
-      "sourceHash": "bd3d20f4cfff1fd81b19bacbcc10e80ea2fe9756358afcb336d978e0aee0a6fd",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.tokenNotApplied": {
-      "sourceHash": "7fbf81dc1e01bd3f638dbb2f6fc70306dc1b52c592d9f8b319abf34a809fa9ef",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.tokenStorageUnverified": {
-      "sourceHash": "2a830a8499203f82e34d7b993502ecb30cba95bdf36bd87412d1d6e77d095552",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.unsafeAccess": {
-      "sourceHash": "361a43da5f234b715a0090df8021fe7e4993457b222a03a1a9befcadab0d5583",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.unsafeToken": {
-      "sourceHash": "16762836c99df64af627cac7cf3b3b4dc2b8bdf8d71b674320ce360fbc781901",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.unsafeTokenUnchanged": {
-      "sourceHash": "b2c99ad022bc9f2df1b708977817dabba43f2215aa766c237b259c7f520354aa",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.validationUnavailable": {
-      "sourceHash": "46013460787bd1ef166a2f81546f1579f0fcedbd4823e1ff0b385a04280e8d1e",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.webhook": {
-      "sourceHash": "193395e8b7bd5da938e1bf99bcb0e83ede922d1d26f78da834d4800c40346c06",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.failure.webhookRemovalRequired": {
-      "sourceHash": "278ae155c5098dea2511be4a684db19141e8b2bff0ee8738240a694f96f8ff92",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.health.conflict": {
-      "sourceHash": "be55410c59f927ce498c91f264bf51edb809ae15cc621b409c95d14384c8b0cd",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.health.connecting": {
-      "sourceHash": "482c8a9b60b126c277f513736b2a3993b7e4c9a8442063dfec41c544add8f6f9",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.health.failed": {
-      "sourceHash": "7963a8e6e5973a7335e634fb025242a1038f2e5255f5cf2b4d62655aa8e7be8e",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.health.gap": {
-      "sourceHash": "2535a02b7ac0597251d252cea9fcc8bb6f0ae6662dc6e2f0fcf0ed9ec3ecc196",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.health.invalidToken": {
-      "sourceHash": "ef44404524154eb636c279deb80b1a2c29d8af3d94d9cadf7d4da0429b53c585",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.health.off": {
-      "sourceHash": "4068152c0f7b5243d8fcd7b91273001d4df37e7869c9bcb96fb53e621dfb4cce",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.health.online": {
-      "sourceHash": "c1f601e075d2fc38f12d7637d64bd9a03c7caf74903c2b198e86a50e4410fd1a",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.health.transferRequired": {
-      "sourceHash": "bff02e0e37ed7d5822a6853ac93e1994ff2c84ce6605e283c8f02c78e749284c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.health.waitingForToken": {
-      "sourceHash": "2fa2dc5870581f15304a9b209bc3072ac9dda8113d141f696280cf86c9841e3f",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.pairing.cancelled": {
-      "sourceHash": "8ef325e8eef3554cf2bc023686d2da86fb00bfe85fba9ce4bf48fd170458ca40",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.pairing.connected": {
-      "sourceHash": "5affdc94c186ab2fa6695ce07c3237e393cedcad0bbb4e72cd13b359000bb826",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.pairing.expired": {
-      "sourceHash": "46df75fc4a5ce282718321f386cba9a9b5dbfa90d3e6e99d088f8ab57cee1bf7",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.pairing.paired": {
-      "sourceHash": "3a609863fb2d43330ef8eb193d9868cd4fc07bdd9bc318df1c462c22d54688cd",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.pairing.ready": {
-      "sourceHash": "6313876e023fcbd3cfbec02ad36bb7e8d6c91d8447b3267954248d08ea02c91c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.pairing.refused": {
-      "sourceHash": "6c80662123e2dbd0659c8883773e795334ca6c875cf6302cfc447dc48a11202c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.pairing.replaced": {
-      "sourceHash": "20d474b3c33b3e41501d02140be8ecc750643ddaed1e6c759e333845a1eb4e3e",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.pairing.storageFailed": {
-      "sourceHash": "232f2e97dab6e328f413fd9f93e3f4164ac51be2038339451aca7e42b8e6124a",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.pairing.unavailable": {
-      "sourceHash": "c1cd538c91af25491cc8ea1e3961da7e2ba3d2cfaa689123a7d673746d2def49",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.platform.encryptionAccess": {
-      "sourceHash": "ee20c8020ac5015f1abc38076418be60de787d7a9d1ebfdb6ee4f148a2105b05",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.platform.encryptionSave": {
-      "sourceHash": "6b06f66dc407cf382ca3f4ced464f484e136e0cd400c83d23304b2f11603ce71",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.platform.encryptionUnchanged": {
-      "sourceHash": "3f343d308bfd1b68ecf18846ceb984db5429aa59039faaed7095299b831ec276",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.platform.offline": {
-      "sourceHash": "b355bb7683c773d83815c7496b68280400f201365461de4a73f2ce3f82c21097",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.platform.removed": {
-      "sourceHash": "794640576ed80e1b6fffc3ff873fe2d18fc4c796c15cf8cd7e0422894d9a24ac",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.platform.suspended": {
-      "sourceHash": "c10ba2b0e7f53d2cd5bb5a9cc48ea0b7298d02d6c56c082d8d77ffa6bfb4f457",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.platform.webhookConnect": {
-      "sourceHash": "9b0d33f4800427d0554363b359f38ec78a2aeabdf7e495b82cdf940ab1226b95",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.platform.webhookVerified": {
-      "sourceHash": "11fb02fe7cb5614cbaf6bcc57fb5de5db30d0f03c3e00d9ef5b38dd07a3be21c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.sender.added": {
-      "sourceHash": "b7eb4121a5a996f5592bb0608dae0ea008126bd8c4c220d268ad52297c8925d5",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.sender.daemonUncertain": {
-      "sourceHash": "d9322a5bb38a5124d0e717a4dabdf5f3dd6a77e1906e197095486dba7319e6d4",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.sender.removed": {
-      "sourceHash": "8c558263f9cea25a01d652b1349bd3fe680036b988a7113307d8a69422500041",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.sender.storageUncertain": {
-      "sourceHash": "b981c3754e9bcfc098d5e20fabed0e63d949671ba481531873dce77d8cc19dfb",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.unavailable": {
-      "sourceHash": "54cdf79b75f026d02a8dc1d57771d7f9e4e7b4e58121855d55c7d06494619f0c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.acknowledgeGap": {
-      "sourceHash": "17fbeedc1b681845ebbab8c748137929a38adeaba030ba8ca82e43d69d7d5e22",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.addSender": {
-      "sourceHash": "3a2ff4d494dbb41cbce02c71ea7e07288be6cef82f7187c7a55aa055e7f58eba",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.beginPairing": {
-      "sourceHash": "e0eb45771c916af2563ba0e42c4b4596d75059494204d392c953b9b043225e2a",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.cancelPairing": {
-      "sourceHash": "4694e6496a061f23033b8e882c58334a8c0fedcb4e234d5d29e8c3642a9bc5c5",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.disable": {
-      "sourceHash": "d7cc38a022ec20b9ffbb7f303dd762260d74a40f0335a4cef5c8991b55d9ef6a",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.enable": {
-      "sourceHash": "f64c13014976a5306eb6ed966643fb517409152b09a06d1332d9c72be2531e36",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.pasteToken": {
-      "sourceHash": "e091914b85e69dae0c14a38778fdb177697e5933cedca1cffb98ba99360e9a24",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.reconcile": {
-      "sourceHash": "dd5838915b1c01e35fd0ee8dde9010322fdb7a18023b532548a8c6cd52d72b5c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.remove": {
-      "sourceHash": "48499d0560a486a35b29953c41a852dd4da5e5763f9a0546bb5f5ed828973172",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.removeSender": {
-      "sourceHash": "f3f412735396b3188f921bcabf1c2d90a312d44f01036b371206eb0f2d607058",
-      "translatedBy": "model"
-    },
-    "settings.telegram.feedback.working.removeWebhook": {
-      "sourceHash": "5d58f57820d72cb00c941b66ea4840e79bc618498255951a6c69f4e1c5c8543e",
-      "translatedBy": "model"
-    },
-    "settings.telegram.gap.acknowledge": {
-      "sourceHash": "f9236d9e87b6235ec4f2d7e00d60f5a68670c6dcf70f6f2f354a4325f79f1b27",
-      "translatedBy": "model"
-    },
-    "settings.telegram.gap.detail": {
-      "sourceHash": "84635ffed5309a68e90ff38172e8dbeef0c78c7feaed5aa84a29a2cd6bd163c8",
-      "translatedBy": "model"
-    },
-    "settings.telegram.gap.title": {
-      "sourceHash": "9081b0ea3ae95c1cd5135640969724619ee506b5cda13e026211a024c9726a0e",
-      "translatedBy": "model"
-    },
-    "settings.telegram.paired": {
-      "sourceHash": "c68d1f62671ec609e0b091a413dcd3fa2839e89a4774b6340f0938b674c57ced",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.cancel": {
-      "sourceHash": "b0fcb1c2269d39b157f4338a43ea4ef8f31bc3404faeaf540e989287b21bf0dc",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.code": {
-      "sourceHash": "55bb2ad7c3f07cbb59630dda9c8f91c9984b2d2ecb78b7ac8cd6a33fd9bd14e0",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.detail": {
-      "sourceHash": "a9f92cc948438ba5cbed6009a35641fe5bc1e85f29f15ac5c82083a0fc4f9794",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.expired": {
-      "sourceHash": "46df75fc4a5ce282718321f386cba9a9b5dbfa90d3e6e99d088f8ab57cee1bf7",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.expires": {
-      "sourceHash": "eb72215557694fe5f1d59549293eed8c24745b0ea01efb26a15a1f76946346ba",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.instruction": {
-      "sourceHash": "2328dc3df7addee05adf514f05fdb2f3241b8c6e716f625a5d69e00b534c6ab9",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.primary": {
-      "sourceHash": "9e00eefa3587e6efc173c0cd2bf4d505b0dafd59c07e8abb99d4bf2d51d7ffa3",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.refused": {
-      "sourceHash": "6c80662123e2dbd0659c8883773e795334ca6c875cf6302cfc447dc48a11202c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.restart": {
-      "sourceHash": "871010a415f07bbaf4b96fb722a7016c52fd32f03f2474d247fc9e1f61a3b530",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.start": {
-      "sourceHash": "13bb423f9dd80aac42a10c328d582e97f5ec0ea7abea9fe4fb8f2b0fbb3c4c67",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.storageFailed": {
-      "sourceHash": "232f2e97dab6e328f413fd9f93e3f4164ac51be2038339451aca7e42b8e6124a",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.storageUncertain": {
-      "sourceHash": "3e1ad4fef2364d1788828eb57d7f5ff31600b7dd262a348df0f49df589fc3b84",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.title": {
-      "sourceHash": "b0ab892762b0622b5a95f30382a6a3a5d45171bd49ef88ef4ac620c85b725180",
-      "translatedBy": "model"
-    },
-    "settings.telegram.pairing.unavailable": {
-      "sourceHash": "c1cd538c91af25491cc8ea1e3961da7e2ba3d2cfaa689123a7d673746d2def49",
-      "translatedBy": "model"
-    },
-    "settings.telegram.reloadDetail": {
-      "sourceHash": "a35c1eb44fc163f4cd229e6218f2b420b98f7c7063db1155c63eab107e407268",
-      "translatedBy": "model"
-    },
-    "settings.telegram.retry": {
-      "sourceHash": "942087cc2d41e01304b7195558d093d10c72af8e838c7556d6a02d471ee71852",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.add": {
-      "sourceHash": "eec5c73a1d6c8ae79cb946a988d07bfc5e8e3f375c2b1f9d43f58e14c42fc5ca",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.additional": {
-      "sourceHash": "e2f09d1e164f9caa76473b86a6138d7a0f5a6712d3f24f85c5849a40c51761e9",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.addTitle": {
-      "sourceHash": "f45e946f3bd21d0ce3908857ee4bafd9b133919073095d499ce411e1d5a54df8",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.advanced": {
-      "sourceHash": "f2108c438411ae6522bdbfed1d1c64c1a9950e0d4d296bb644471fa2f73d5d64",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.help": {
-      "sourceHash": "78da5e1e3730c4c6a402d062ee87d9f0e5297d4e8904fd2e620ecc77a3f7f941",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.list": {
-      "sourceHash": "efb10d0ef181272f015e7518f6827a438a7cc0a5690dc20f36e3771ad00548f0",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.loadFailed": {
-      "sourceHash": "3c3c970f825a79525c196e53b53a07bba8febeeca42573cec2e869d583465a89",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.loading": {
-      "sourceHash": "17b39b5d66ffaf81e8618e80263bb7cdfa774ff46045b66c6d4ae6ecf8411382",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.primary": {
-      "sourceHash": "b54b1745eddace4c83a38c88a68e73dc15753e10fb460a7abea768271a77bea1",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.remove": {
-      "sourceHash": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.removeAria": {
-      "sourceHash": "9133202f041aac56c46b7f72efccef906a640ac8510022f349f27b9c437deabd",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.removeConfirm": {
-      "sourceHash": "84a18f0e0474eb4009fdf10f2b34c82baec54d36b5ef389d1355ddefa17163d7",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.removeDetail": {
-      "sourceHash": "beb73b25a13c45912f16a606e98aac87d5314761493c0fdb672361ba53a531e9",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.removeTitle": {
-      "sourceHash": "06bf92ce8cc5d2f74c4ea617fb03fa00fc2baffa782479c88c1d2ad63b4229c9",
-      "translatedBy": "model"
-    },
-    "settings.telegram.sender.validation": {
-      "sourceHash": "eb5ed995dbd77ecd10fc48af1eb73c8ce4f97d5576b7e0cae361e193a41adc17",
-      "translatedBy": "model"
-    },
-    "settings.telegram.setup.afterBotfather": {
-      "sourceHash": "477d7630547f5d42d66809a27ace16c04018332a8c6a35eac9ba5749e4a54288",
-      "translatedBy": "model"
-    },
-    "settings.telegram.setup.ask": {
-      "sourceHash": "b8c209cdead61a095ec097b7a13c4fc9264c04b3e3bd0fca42ec8dbaeebeeafe",
-      "translatedBy": "model"
-    },
-    "settings.telegram.setup.cancel": {
-      "sourceHash": "19766ed6ccb2f4a32778eed80d1928d2c87a18d7c275ccb163ec6709d3eb2e27",
-      "translatedBy": "model"
-    },
-    "settings.telegram.setup.cancelAria": {
-      "sourceHash": "dfee8f0e1d5ed4e2318f23e8574438315d2959582591ecce7aaab753207c3745",
-      "translatedBy": "model"
-    },
-    "settings.telegram.setup.connect": {
-      "sourceHash": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
-      "translatedBy": "model"
-    },
-    "settings.telegram.setup.detail": {
-      "sourceHash": "1429b48dc38e8294469efd83319b948ed5e1fba88952c6f570b4f1bd067b550c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.setup.paste": {
-      "sourceHash": "2eb04ac61da1a0fffeeae1ef69e900ab15c2b067c65d77f537f7d28598d2e165",
-      "translatedBy": "model"
-    },
-    "settings.telegram.setup.title": {
-      "sourceHash": "a945d791ed90bf9b802d71170c8d8bb76ff0729f4bada2cb5096e013287c5856",
-      "translatedBy": "model"
-    },
-    "settings.telegram.suspended": {
-      "sourceHash": "da0f5c0e2b7f578ad19a374dba0cd319271a229a315c2febf62441cd15acafd2",
-      "translatedBy": "model"
-    },
-    "settings.telegram.title": {
-      "sourceHash": "4c8906cf76f5740ab8792aef9f0033fe21a92045e90b357816064e9f6860a03e",
-      "translatedBy": "model"
-    },
-    "settings.telegram.unavailable": {
-      "sourceHash": "9196e595ca2ce33174c6be130daab400557114b931e1d357093b798ee7f2cab0",
-      "translatedBy": "model"
-    },
-    "settings.telegram.verified": {
-      "sourceHash": "3a57814a75ba1a5722a292c80af4412a857df8850806c5a9a45a84d7e596f10c",
-      "translatedBy": "model"
-    },
-    "settings.telegram.webhook.detail": {
-      "sourceHash": "d107eb7e87c49b2448f41c331b9134a3a1a74315477a2832d6fb513fe8a9b87f",
-      "translatedBy": "model"
-    },
-    "settings.telegram.webhook.remove": {
-      "sourceHash": "de55354680c255efdd12efbbb181cd45de7a21adfa8d9488f5766d447562e19a",
-      "translatedBy": "model"
-    },
-    "settings.telegram.webhook.title": {
-      "sourceHash": "843f70fe5d8056f0da236b5a4e38d1cfd19907d09c6650d18c0f619e348195bd",
-      "translatedBy": "model"
-    },
     "settings.title": {
       "sourceHash": "74a883a037bc227f91891ab654a753d3a99f31ab06ae5b5d2b6e594a692b41f8",
       "translatedBy": "model"
@@ -1872,10 +1280,6 @@
       "sourceHash": "503961653922880562a07a9dd60a2d9456a5c66f803a54be4b37b96d83e40fbf",
       "translatedBy": "model"
     },
-    "setup.ai.modelHints.recommended": {
-      "sourceHash": "dd6d876548037ec722252b45795206575e7040eba1ca076cf1732a4a903cadba",
-      "translatedBy": "model"
-    },
     "setup.ai.modelVia": {
       "sourceHash": "cb76a48e2a44142c2da98686c876b7ffff3e87d7b90b1f74a9fc320ec8641201",
       "translatedBy": "model"
@@ -2022,10 +1426,6 @@
     },
     "setup.chatgpt.signIn": {
       "sourceHash": "902c922e0ff81420f2eaffcf30adb2d26e9c1c9ed4b61f6a7134fbaca8acbba3",
-      "translatedBy": "model"
-    },
-    "setup.chatSubtitle": {
-      "sourceHash": "59211336f9539044ef9552c9a8969218d970b169105961c25d64e3cded9bcbfc",
       "translatedBy": "model"
     },
     "setup.checking.heading": {
@@ -2432,98 +1832,6 @@
       "sourceHash": "34a506a098e22685c6f51072009df647dedc29c34eadd9e4d873844790b6e8a5",
       "translatedBy": "model"
     },
-    "setup.telegram.announcement": {
-      "sourceHash": "635d9ad9d16ea08838a6fe6259a13e3fa17a0b252e2175f6231b2b51314524cb",
-      "translatedBy": "model"
-    },
-    "setup.telegram.ask": {
-      "sourceHash": "b8c209cdead61a095ec097b7a13c4fc9264c04b3e3bd0fca42ec8dbaeebeeafe",
-      "translatedBy": "model"
-    },
-    "setup.telegram.availability": {
-      "sourceHash": "d9fc072fa773e8a998a712812b5b7f7f23023ccf86ba3e40c7a9770d66d0cc83",
-      "translatedBy": "model"
-    },
-    "setup.telegram.cancelLabel": {
-      "sourceHash": "dfee8f0e1d5ed4e2318f23e8574438315d2959582591ecce7aaab753207c3745",
-      "translatedBy": "model"
-    },
-    "setup.telegram.checkAgain": {
-      "sourceHash": "fb7099ad8e818d42eceefe0d97c824fd54ddb0eeef54c263ec72c77d39198ac9",
-      "translatedBy": "model"
-    },
-    "setup.telegram.connecting": {
-      "sourceHash": "72021eb70e91b4d58254586a8519393a281eb830c165bf1ec42a5057d425bcaf",
-      "translatedBy": "model"
-    },
-    "setup.telegram.create": {
-      "sourceHash": "4759498ac2a719c619e2c8cf8ee60af2d2407425e95d308eb208425b2a6d427a",
-      "translatedBy": "model"
-    },
-    "setup.telegram.createAfterBotFather": {
-      "sourceHash": "f2363be119919e09832a179fc58dfbd23086296b099debb3c1574c04f11a21c0",
-      "translatedBy": "model"
-    },
-    "setup.telegram.createCopy": {
-      "sourceHash": "a106151767fab1987912b75b4979545f9b16cc6b9a85789653d60c30cbbe0024",
-      "translatedBy": "model"
-    },
-    "setup.telegram.createLabel": {
-      "sourceHash": "6428d69dbdc8fc8dd9cbb8271e690a2d97c09bfd1dd27ea0b7f3f3e368e108b4",
-      "translatedBy": "model"
-    },
-    "setup.telegram.createTitle": {
-      "sourceHash": "a945d791ed90bf9b802d71170c8d8bb76ff0729f4bada2cb5096e013287c5856",
-      "translatedBy": "model"
-    },
-    "setup.telegram.delete": {
-      "sourceHash": "e2d0a54968ead24efc0dffa6ac78fc606dceec34a0f586177a74a54cc2272cf8",
-      "translatedBy": "model"
-    },
-    "setup.telegram.deleteConnection": {
-      "sourceHash": "e960651babb1d7478b4be3995517dfe400a637964866472e175a9b71983776b1",
-      "translatedBy": "model"
-    },
-    "setup.telegram.deleteCopy": {
-      "sourceHash": "ff395af87a7c3a05f6e507b5e6a8c54eedc94e8509a2959ff32a92f30750ac6d",
-      "translatedBy": "model"
-    },
-    "setup.telegram.deleteLabel": {
-      "sourceHash": "9b5d3327b4915a7ca05766c78a8659431414889841d076571cf48a7c043e8bea",
-      "translatedBy": "model"
-    },
-    "setup.telegram.deleteTitle": {
-      "sourceHash": "c6de00c3b303d26b12a55ad4b0b97a3cbd642b7559796e01adcb207a15b7fc1a",
-      "translatedBy": "model"
-    },
-    "setup.telegram.deleting": {
-      "sourceHash": "43b5894c3e4e2b24f13c935f4fae0a0a8fbe7d7792750a09b88c2097fd9a32b8",
-      "translatedBy": "model"
-    },
-    "setup.telegram.notDeleted": {
-      "sourceHash": "e3b9c083ab68dedc9af80b32c0cd0afd2c4cee30ceba4cd2f797f6e1b4fb01ed",
-      "translatedBy": "model"
-    },
-    "setup.telegram.optional": {
-      "sourceHash": "59be71333c960fd08e7e4fe9862206d9355f0a9884121a5b50ef8b36efdfe4cf",
-      "translatedBy": "model"
-    },
-    "setup.telegram.unappliedToken": {
-      "sourceHash": "7fbf81dc1e01bd3f638dbb2f6fc70306dc1b52c592d9f8b319abf34a809fa9ef",
-      "translatedBy": "model"
-    },
-    "setup.telegram.useToken": {
-      "sourceHash": "d29b0e2ac25ccf82459ea53988a600a4d6e41c5c92ab6931db0f77a37f6ff20b",
-      "translatedBy": "model"
-    },
-    "setup.telegram.verified": {
-      "sourceHash": "0800714b3e1524e3a56fe47589533bf648821bb03e71a7cbe173f9a0ad95f5de",
-      "translatedBy": "model"
-    },
-    "setup.telegram.verifiedPrefix": {
-      "sourceHash": "f724fb6f802d2346cc414b03d1b1792bc66bd4a1e6d88235a28ffa6f1f4c4537",
-      "translatedBy": "model"
-    },
     "setup.training.cancelLabel": {
       "sourceHash": "dc38585a8de589c3e53eb5ef006b2a543c3b4d7828ac3b39904c3a6923de7436",
       "translatedBy": "model"
@@ -2614,14 +1922,6 @@
     },
     "shell.platform.credentialEncryptionUnavailable.windows": {
       "sourceHash": "63a8bbbc196e11e0ce2d51e25345ac709010b50f25ffa431b357d418e4597748",
-      "translatedBy": "model"
-    },
-    "shell.platform.credentialRecoveryAction.mac": {
-      "sourceHash": "7b2bfd0c3b5082d97349da35453b4e0dc6a7d554002339f6e5ead6ca161752cb",
-      "translatedBy": "model"
-    },
-    "shell.platform.credentialRecoveryAction.windows": {
-      "sourceHash": "d629e4ae7c8cad5274e1b6e1bc1d9eeca8825d9aa32ebd3521d10b0351d5b0c5",
       "translatedBy": "model"
     },
     "sidebar.navigation": {
@@ -3114,10 +2414,6 @@
     },
     "cli.setup.modelHints.mostCapable": {
       "sourceHash": "503961653922880562a07a9dd60a2d9456a5c66f803a54be4b37b96d83e40fbf",
-      "translatedBy": "model"
-    },
-    "cli.setup.modelHints.recommended": {
-      "sourceHash": "dd6d876548037ec722252b45795206575e7040eba1ca076cf1732a4a903cadba",
       "translatedBy": "model"
     },
     "cli.setup.modelName": {
@@ -4188,20 +3484,12 @@
       "sourceHash": "d52103e284d4a5c69a45b17c8b72c5bed3e6816ee3577149d258c1d203ee211a",
       "translatedBy": "model"
     },
-    "desktop.credentials.macRecovery": {
-      "sourceHash": "7b2bfd0c3b5082d97349da35453b4e0dc6a7d554002339f6e5ead6ca161752cb",
-      "translatedBy": "model"
-    },
     "desktop.credentials.macUnavailable": {
       "sourceHash": "63c437d752bdcceec20124691f80378650e6557d9ab2af72f990ad8f2b888436",
       "translatedBy": "model"
     },
     "desktop.credentials.windowsIdentityFailed": {
       "sourceHash": "d952137f57b9cccb4242698e0d7659a9b86c1a0d8209bb836003b1c8cba9e890",
-      "translatedBy": "model"
-    },
-    "desktop.credentials.windowsRecovery": {
-      "sourceHash": "91a76d608ed150ba4394a43d7686af7c3a98cd40ee6e37df5062d622348ec4a1",
       "translatedBy": "model"
     },
     "desktop.credentials.windowsUnavailable": {
@@ -4332,22 +3620,6 @@
       "sourceHash": "7f6c60e37b4f0fbfe353e4f45bba0f297825d470b8f31b1ff4492db2cc0946aa",
       "translatedBy": "model"
     },
-    "desktop.tray.checkingConnection": {
-      "sourceHash": "537585d95f4ecfc0c8933fc29b41b714805adbfe08a27e25321c6f4f3cadb2d0",
-      "translatedBy": "model"
-    },
-    "desktop.tray.closeHint": {
-      "sourceHash": "6aed7cc1e2a02147eec261d5d2834d9eb48130c30b187dfaf3541e4da0e9b6a1",
-      "translatedBy": "model"
-    },
-    "desktop.tray.coach": {
-      "sourceHash": "c754ce06df61999e8182b134d62bb8d535d0d9cee8cdd7384c1c2085033fb063",
-      "translatedBy": "model"
-    },
-    "desktop.tray.menuBarStatus": {
-      "sourceHash": "f29fa86f2d1d13ed0f929a9efe3b5ca13df62d48724763a0ae875496d0eb0e17",
-      "translatedBy": "model"
-    },
     "desktop.tray.open": {
       "sourceHash": "213a2fda031da3bdf43cba51fbffb20fce0ac888f9d2b1260471844ab6fbfe48",
       "translatedBy": "model"
@@ -4356,108 +3628,12 @@
       "sourceHash": "6dc4a69ab0a74543c9e3038b75e3366764209219f39c22e4dbae1be2367ef1a1",
       "translatedBy": "model"
     },
-    "desktop.tray.ready": {
-      "sourceHash": "34ef570432852cd659e15beafbe7651f0bb47a68a03a9c8e0448c9ff93cf476c",
-      "translatedBy": "model"
-    },
-    "desktop.tray.residency": {
-      "sourceHash": "ea99b7d52e759b232c4e6cabacbfbb08161554d10ada5c63556ec7d1d6aa34b0",
-      "translatedBy": "model"
-    },
-    "desktop.tray.running": {
-      "sourceHash": "34b30b156251be1a2856fc60c244e2b9ffaf630e2220b0e9349e20855dbc397b",
-      "translatedBy": "model"
-    },
-    "desktop.tray.runningInMenuBar": {
-      "sourceHash": "e80ba3e4e72c085884f7a3b700d4391115d17822fc7285cbd3b7c0a4a7eafac6",
-      "translatedBy": "model"
-    },
     "desktop.tray.settings": {
       "sourceHash": "7a04083baf8daa20973e671fc0138a81a70c797ef1f28b77e78edbd1acbc57bc",
       "translatedBy": "model"
     },
     "desktop.tray.startAtLogin": {
       "sourceHash": "3ad105d4d519bf0d89b798a7d06c55410e56aed3ba8117aa3e1d3b8c606ddf47",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.active": {
-      "sourceHash": "96879611650f80a81392a52e0db9b0237669087c4518e1c130e541a505e0eeef",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.attention": {
-      "sourceHash": "e0787d272a439bb74b762d96f1cef3d04a18328a8d900f5c13a6e925d9da681c",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.checking": {
-      "sourceHash": "7f98506ac7260e0e07f44b12711de667391b133a45ff4c8d2478667416b0f7a1",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.conflict": {
-      "sourceHash": "fa9e1d22205ad852b0dc9509ec4e31644e88742c4dfce93c08f011fee1cd8a1a",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.off": {
-      "sourceHash": "b4dc66dde806261bdda8607d8707aa727d308cd80272381a5583f63899918467",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.online": {
-      "sourceHash": "f6fc84c9f21c24907d6bee6eec38cabab5fa9a7be8c4a7827fe9e56f245bd2d5",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.paused": {
-      "sourceHash": "a7a9dc5bcf71adb2edc202814060a5ab6fca515382e9f1133dcc47d52d9090a2",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.retrying": {
-      "sourceHash": "66e11022d98ccacefb7fd99f9eedc2e877da472ad46bad0f331ead6786f76a32",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.starting": {
-      "sourceHash": "59dbf36d9930a99bfc1e13a10518cd5cf42d29ef9b21993c424b4146a81aa30e",
-      "translatedBy": "model"
-    },
-    "desktop.tray.tag.warning": {
-      "sourceHash": "4bd9354bb652233497a0f42647464b81b83a83654fcf1511263a5d0120d74c91",
-      "translatedBy": "model"
-    },
-    "desktop.tray.telegram.conflict": {
-      "sourceHash": "110e27cff4c75ccc009d1fbb1605a83ae4cf3b072cce7cc86adbe3b57d982cbe",
-      "translatedBy": "model"
-    },
-    "desktop.tray.telegram.connected": {
-      "sourceHash": "2be482d12f0a81aeb2ff5777959e0cf6373433bbb6cec6709a44d21c98452d99",
-      "translatedBy": "model"
-    },
-    "desktop.tray.telegram.connecting": {
-      "sourceHash": "949690b2a6d1b157d4d3fba5ae51c0b0ad558fd1bc2cbbc8c5e8468f0889770f",
-      "translatedBy": "model"
-    },
-    "desktop.tray.telegram.missedMessages": {
-      "sourceHash": "0db601de8f05c73b578b9bcc468305ac57225a29ec928c022c1edca744ff96f4",
-      "translatedBy": "model"
-    },
-    "desktop.tray.telegram.needsAttention": {
-      "sourceHash": "d7133aa881bd2b1890603e126e13c175af90c98a8223bb1a28244a8a71fc7acd",
-      "translatedBy": "model"
-    },
-    "desktop.tray.telegram.off": {
-      "sourceHash": "355958a2d7ca424fab1f2cbc77eb2f3eb0fe5d6aabf4cd54f610219ea8593295",
-      "translatedBy": "model"
-    },
-    "desktop.tray.telegram.reconnecting": {
-      "sourceHash": "6c913842d915c4ec558dbe58751a57cc941ffe10df83739758733bd1ff5c9c88",
-      "translatedBy": "model"
-    },
-    "desktop.tray.telegram.suspended": {
-      "sourceHash": "eb7e68d37a585c0071bd8d3222f0d94939714724c6df584833c803fa74b7f46c",
-      "translatedBy": "model"
-    },
-    "desktop.tray.telegram.tokenRejected": {
-      "sourceHash": "86cdbc286b404b37ce27128ad6a764245cc17c22089f3cace994ee378663d966",
-      "translatedBy": "model"
-    },
-    "desktop.tray.telegram.transferRequired": {
-      "sourceHash": "5273ebd028627b6a9fdc9c8a1c33253b478528a824c8c4132cc6c8ace7342b64",
       "translatedBy": "model"
     },
     "telegram.feedback.failed": {
@@ -6964,10 +6140,6 @@
       "sourceHash": "fe51274592dda5b6a11d893a8497ba0182a236b71c4aee82d08bc3674b32b5d8",
       "translatedBy": "model"
     },
-    "activity.review.stats.laps": {
-      "sourceHash": "f7a67e2105ef4b1696cd9f0cf4ee77487610e8e87bb016ae4d642951e27a72de",
-      "translatedBy": "model"
-    },
     "activity.review.stats.openIntervals": {
       "sourceHash": "a31d3b2d28e93e0a8e6fb6029de5dae1bfc3144d0ae0b12deba1678bef59ee64",
       "translatedBy": "model"
@@ -7149,7 +6321,7 @@
       "translatedBy": "model"
     },
     "activity.review.race.chart.captionIntervals": {
-      "sourceHash": "b2eddf0beae22e8a3a537aa3021c8e8c28c9ddbe515da7e410e5fb5270cfd1af",
+      "sourceHash": "663087e158bd89b51085658803bd61b62d9111d3d44715d8eda8f20e0be9b60f",
       "translatedBy": "model"
     },
     "activity.review.race.chart.captionTwenty": {
@@ -7581,7 +6753,7 @@
       "translatedBy": "model"
     },
     "settings.privacy.usage.on": {
-      "sourceHash": "69814e8fbdcabc50e10bb203f6ee37cf553198ded7bd1c3c329717c480ecae20",
+      "sourceHash": "b560c8360610aaac0c37c4a89cfc91614f0055ef1a9290fc76ff03f29715464d",
       "translatedBy": "model"
     },
     "settings.privacy.usage.off": {
@@ -7592,88 +6764,16 @@
       "sourceHash": "24c4e05e07b6bf843b6042ffd28a1b7c161aa9c78f6e8dddf2560027cc850ebe",
       "translatedBy": "model"
     },
-    "settings.privacy.sent.title": {
-      "sourceHash": "33157ed0c5364d07595556366b25eb3fd863a8c9fdc037b0e244cf42e3e888af",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.pages": {
-      "sourceHash": "c56a081d519453847b2c12c4687f500fc4bd49d1e999a67fd142243cf96848f7",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.steps": {
-      "sourceHash": "328881fbcf15f67c997cb51875c2ef9041e3cdbb3d0e9f23bad8e4a0ea189c36",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.telegram": {
-      "sourceHash": "4ffdf75c1cedb511bd900876ecd49e9fcc73cd04b18b04a19db3ca90e4d9305b",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.messages": {
-      "sourceHash": "0b907e626db08256204eef525907cbcac10e9f777f84c9d1d37c3afa22815911",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.replies": {
-      "sourceHash": "6ed01018716e9390e93226d8c3705d4b98268efa71248f09da113e14560534cc",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.freeModel": {
-      "sourceHash": "32652c16fa611d427bbc826f70353f161b2a7d7d993acebc0d21aaf6e8ab8145",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.fields": {
-      "sourceHash": "aea0dc3ebcde401dbdd7915b5a2dd11ca2d7cef52ae17f3145fd12eb01fcd393",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.checkIn": {
-      "sourceHash": "981f0326cc7a785da63439a6549edbd3daac2706cf54d2d2588f012160eec2e3",
-      "translatedBy": "model"
-    },
     "settings.privacy.sent.ip": {
       "sourceHash": "cbecf895b6c1ffec99ea13b269a1fd8f70c0ff5d2534b876c966ed573bb2cf7a",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.planSteps": {
-      "sourceHash": "bb9b9bffec08263e9068a7c84c3276678a6c402a652162801d30aab3e1696ac6",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.planWeek": {
-      "sourceHash": "24df1590977fe6eb6640603f3bc22442d9746a7173b9262e1887cf8dda6cbeae",
-      "translatedBy": "model"
-    },
-    "settings.privacy.never.title": {
-      "sourceHash": "61dc2b2ed054668ff54e9493b4df964e49525691b4314203741f4b2ceda7b3e5",
-      "translatedBy": "model"
-    },
-    "settings.privacy.never.messages": {
-      "sourceHash": "366b80d3466fe903295f77ee5abce686dc97e8d0192872d32987f9a52d196cee",
-      "translatedBy": "model"
-    },
-    "settings.privacy.never.plan": {
-      "sourceHash": "bdaeec33ca6d1e3923048b7202e6c4b60548dbe41c13674355fd70499aa03980",
-      "translatedBy": "model"
-    },
-    "settings.privacy.never.training": {
-      "sourceHash": "1a46ca4238a934b34f8ab80c18f72ac1a62930d8b0f39b45f032b311b6ae0157",
-      "translatedBy": "model"
-    },
-    "settings.privacy.never.keys": {
-      "sourceHash": "df6c422c142527a560a63865e7cc6c173680a027ee2075ff44b44e890be61452",
-      "translatedBy": "model"
-    },
-    "settings.privacy.never.name": {
-      "sourceHash": "34bda48b37e87d29fc2b66f5e4ae53c14fe2850c3bee3aeabb11b00f9f18d28d",
       "translatedBy": "model"
     },
     "settings.privacy.where": {
       "sourceHash": "e39c5b9751118c04507453f688149f2f16fb8605eb25d7d11501513e3e605a2b",
       "translatedBy": "model"
     },
-    "settings.privacy.bot": {
-      "sourceHash": "6dbb60dbbb90e0aa664ab9d096d563213a7234d63e6126d5ff75dfc11d38c71c",
-      "translatedBy": "model"
-    },
     "settings.privacy.more": {
-      "sourceHash": "36163db1a5f819caf2d536b588cea468558e1f0864826afbdda4e2b191c15112",
+      "sourceHash": "33157ed0c5364d07595556366b25eb3fd863a8c9fdc037b0e244cf42e3e888af",
       "translatedBy": "model"
     },
     "setup.usage.details": {
@@ -7982,10 +7082,6 @@
     },
     "plan.calendar.lifeHappened.was": {
       "sourceHash": "fa312dd07efec8555cbed32b4e1f0396d0096d2a3576774b0c74e42bdd64ce29",
-      "translatedBy": "model"
-    },
-    "settings.privacy.sent.lifeHappened": {
-      "sourceHash": "1ad4af8810fd850e4373071381fd3064fbf08766b05996efe0e442d33b569054",
       "translatedBy": "model"
     },
     "activity.review.ftp.proposal.whyInfo": {
@@ -9493,7 +8589,7 @@
       "translatedBy": "model"
     },
     "coachChat.planCreation.feedback.activationUncertain": {
-      "sourceHash": "8900100cfc0da13d970447b844f7116b8240df38f69385a93d4bdb2bdf0af746",
+      "sourceHash": "529bc891f954429298e201741084d7b439cb7907dde9808656085fdcd9d3d42e",
       "translatedBy": "model"
     },
     "coachChat.planCreation.feedback.eventBeforeStart": {
@@ -9501,15 +8597,11 @@
       "translatedBy": "model"
     },
     "coachChat.planCreation.feedback.planChanged": {
-      "sourceHash": "f29c912fa4aa54447f3ad862515bb480b671a2f736047354697a10c71f1cd537",
+      "sourceHash": "800112a1e3f045fd67e17e91438f353b185c409cc4868cbe18ac5c50534eef4d",
       "translatedBy": "model"
     },
     "coachChat.planCreation.feedback.planReadFailed": {
-      "sourceHash": "d24953e80ecc74de7bca560158bfd0a39838f4d7939fe24ba7293dddb8e129ea",
-      "translatedBy": "model"
-    },
-    "coachChat.planCreation.feedback.readLibrary": {
-      "sourceHash": "8a7721d84f0af2b5763f6d9447ec7f1a7afba8834693a411494b0ca41d902e6a",
+      "sourceHash": "93f6db5060bd764da92bfb5a59d19c68ee88a6d9327f87d2c4d488ba90ff550e",
       "translatedBy": "model"
     },
     "coachChat.planCreation.feedback.workoutsUnavailable": {
@@ -9822,6 +8914,18 @@
     },
     "coachChat.planCreation.noWorkouts": {
       "sourceHash": "94337ccef13000f3fde50d82f27a58272903812536b0491c9d8e0820a108676f",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.notice.changed": {
+      "sourceHash": "001d30420214bcdc1cc1004295092e2ff455fc4182a22c379ebb438d04892623",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.notice.ready": {
+      "sourceHash": "65ce2786ddaf079d1a1e5d08733f60b3f0ca8c02b4255fc923bae2c6dd371329",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.notice.showDraft": {
+      "sourceHash": "4dce8dfa38461ad1e010b3d14a9e575b6b80d09b364fbfdb51b99234c6e3a272",
       "translatedBy": "model"
     },
     "coachChat.planCreation.phases.base": {
@@ -11036,10 +10140,6 @@
       "sourceHash": "7d9eb7acb13e24625c404401d8e88b2350e32162455885f18276cf802f7701ed",
       "translatedBy": "model"
     },
-    "feedback.detail": {
-      "sourceHash": "6ba099213a9d2727cbea6e53c1316933cb81bf0f95f21e81bf68a6916583f7c4",
-      "translatedBy": "model"
-    },
     "feedback.failed": {
       "sourceHash": "e7c2db678b738b4247b257a4b4b3f94ba0f5f53bddca31a05303ed24045c09ff",
       "translatedBy": "model"
@@ -11332,14 +10432,6 @@
       "sourceHash": "16e7322cab28943f6403c11898cb45f9b35e6133ffc604175c3103acc8c79f04",
       "translatedBy": "model"
     },
-    "freeCoach.privacyNeverName": {
-      "sourceHash": "62acbaef8796a2843eec6a4a0bad54c7fc3d93462003436dd87715cf780658f3",
-      "translatedBy": "model"
-    },
-    "freeCoach.privacySent": {
-      "sourceHash": "e2a4e704608f4fd34de5998535cbdd2cc4999f0a272fa8cc1f0c0aee27477233",
-      "translatedBy": "model"
-    },
     "freeCoach.receiptNotEnough": {
       "sourceHash": "25018c62ea5ff8820113cfb38fb642af497f0c29c7a2e5b7354beebc820e946e",
       "translatedBy": "model"
@@ -11534,6 +10626,454 @@
     },
     "freeCoach.noCreditsForReply": {
       "sourceHash": "e6b91302c31072395dde6776e9e7709333fae840ba539c5d2dd42d57f86cfbbb",
+      "translatedBy": "model"
+    },
+    "coach.error.providerRefused": {
+      "sourceHash": "e1afc6ea6811f177c93213a45bc2b90a78960b9ffeab0cd27df68b518b06a183",
+      "translatedBy": "model"
+    },
+    "coachChat.notice.refused": {
+      "sourceHash": "ece06eb905dea4ef664b8a8958036c0a2a437ef50c0a6ec672fa11f409575e9a",
+      "translatedBy": "model"
+    },
+    "coachChat.notice.check.notAnswering": {
+      "sourceHash": "899aa1829fdda37a475948abf5e03be4d19bb46eee76979c34b4e79644969653",
+      "translatedBy": "model"
+    },
+    "coachChat.notice.check.unreachable": {
+      "sourceHash": "face7d9f605a56603e21a0b49acddd6d55ea53bb908bc544b8c8ae1ef607832d",
+      "translatedBy": "model"
+    },
+    "setup.ai.check.checking": {
+      "sourceHash": "2fdb7f1f65cb69220cbb1cd69030ad4f8fd36c23f2ebfd71add51b4b760621e2",
+      "translatedBy": "model"
+    },
+    "setup.coach.receipt.aiChecking": {
+      "sourceHash": "d4feccdc802387e7066f66d64c4e2d75cf873830a2af95cedf1abe39ac0cd3b5",
+      "translatedBy": "model"
+    },
+    "setup.coach.receipt.aiNotAnswering": {
+      "sourceHash": "5ae5c979357769176846800aacd970dc5667e3f18d10f77405c6665485b74b0c",
+      "translatedBy": "model"
+    },
+    "setup.coach.receipt.aiUnreachable": {
+      "sourceHash": "cb98b78a592ef17e1cb39a87b2faa00d55209b33ce4ea81bc095cbe4e6b3b25f",
+      "translatedBy": "model"
+    },
+    "activity.review.stats.bestEfforts": {
+      "sourceHash": "ac919299db2e95c4bf3ff3127f2d13bd569933a1db9ada5bf7b0e8c0ba2c6ca0",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.number": {
+      "sourceHash": "334359b90efed75da5f0ada1d5e6b256f4a6bd0aee7eb39c0f90182a021ffc8b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.calculated": {
+      "sourceHash": "07678593eb0c5e2c55f432c4915054f61a3813bd52c113669d445cf8711625e5",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.calculatedLine": {
+      "sourceHash": "eb85c368aba4b67dd4532ef481e72e9fdb3a134ec4dec536adc0d06a23882409",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.calculatedInfoLabel": {
+      "sourceHash": "d3da7ccea2edb01d454f1f83acd9561b9eb1a6fc5b87e60a694d4d368d2972dd",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.calculatedInfo": {
+      "sourceHash": "ba8dc7ed17383c528ad364678d198cad968bd4905b9ba8bb29528835543cdc31",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.showFirst": {
+      "sourceHash": "d23e9b897329d95df9a2c79f2540f043c66118566b9415b3c9f8e77563c40899",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.title": {
+      "sourceHash": "ddc17e9e55e1d7356a40c679a5cfe46b08a752acf9fa06c506ba1a77a1326f28",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.rowLabel": {
+      "sourceHash": "a2baa08ca9b1a708e0b7f35d60613fe6696be07ebaecbf3c4f9c60e25747b70d",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.source": {
+      "sourceHash": "9fb493a1fd7039a0bfec0f5903cb80a7ba7ddc9687d9113f7415ca7b887a71c3",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.loading": {
+      "sourceHash": "6af78a0f08711e13aad00fe209348aca7da09201a8a2b1f26e66ed31d6ebd603",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.failed": {
+      "sourceHash": "7736244cc14b3c80190ea33aab0bf750ab9cd9b695b999bf4dbd68d1d511d7e3",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.noFile": {
+      "sourceHash": "0a97aefe6a02a589ffa54cc085257ad151d867bcf6403c885f60c213a56e2314",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.notRecorded": {
+      "sourceHash": "de10989ca1b6c8261ee3541162fa6e755e22f5f451176a34042a397e37354cc9",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.waiting": {
+      "sourceHash": "a177544640ef1ae6c6c181b78435a13c7af4155259215fad986c11b3617e3f6d",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.showAll_one": {
+      "sourceHash": "43d8aa9e200daf9e727cd45cd0ecd1ac4d5e554a2eb43430f1f7598d2d85cf8a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.showAll_other": {
+      "sourceHash": "43d8aa9e200daf9e727cd45cd0ecd1ac4d5e554a2eb43430f1f7598d2d85cf8a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.title": {
+      "sourceHash": "01f871ada91090eec689b68e3438c3185d69a93705ed1b803fbfc73b6eab82e0",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.rowLabel": {
+      "sourceHash": "6f45b0005e3b7c18ecd474b906b61876b7bb18e969e89d8728187e4417c364f8",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.source": {
+      "sourceHash": "d42e311d8d5ceaf7232675b7badf793a36c613a81882bf98c787fa3294cf0fcd",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.sourceSynced": {
+      "sourceHash": "19fd1f534c25ecaecd443fbc79b215c7cd72ad9d980ea54fde218e8971dcfbb8",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.loading": {
+      "sourceHash": "dd9e22cad29dbd0343d1d99991f36a1a40d92165540c6e12a496bb6f28ac6e44",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.failed": {
+      "sourceHash": "24780f8ccfd2c811d7ae08282bb107c9218a5248be2032c430e4995206f18873",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.notRecorded": {
+      "sourceHash": "4b0492ca31d351b00975c9eb9d544a950e2c07dd69ba3c708c3bba0924b418d4",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.showAll_one": {
+      "sourceHash": "a3ac01bc0aff2eabdb2fed9f62417544453cc0ba3f07b38b669bfae5dfd9061b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.showAll_other": {
+      "sourceHash": "a3ac01bc0aff2eabdb2fed9f62417544453cc0ba3f07b38b669bfae5dfd9061b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.type.work": {
+      "sourceHash": "104ab9213e28e4ff5ba0b4086457503e8a4656815cfec7bcf2799d76a3db081d",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.type.recovery": {
+      "sourceHash": "48f6a8d5688b0cf59fb8109b7903507ed9d2e1580be2ad7ae169df659e1ddeea",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.type.warmUp": {
+      "sourceHash": "ba4470f124b2fcdc9f6d515688fc6abe0e3410832fa1db0012538947dfae3d16",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.type.coolDown": {
+      "sourceHash": "fe21157593976b517e5f024ff641371a26c95ab5529b9717ee3c64d25dfac163",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.time": {
+      "sourceHash": "33b93476cf597a3330653b66a658983d892ac264b5d6029a2dc642b9b1f30870",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgPower": {
+      "sourceHash": "0d505114acd5fbdf37f3ed06692417cc438b91a251447a0c5c180b836544ba4b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgHeartRate": {
+      "sourceHash": "df9061c3d2b37f248a531e123cbdc34726e8b2a646e1b6259a8a3935b6dc7259",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.type": {
+      "sourceHash": "baaddf70fb5d432b8bd948ef91d6f910124a6d138edae4d5f000c4610ddc8eae",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.name": {
+      "sourceHash": "dcd1d5223f73b3a965c07e3ff5dbee3eedcfedb806686a05b9b3868a2c3d6d50",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.distance": {
+      "sourceHash": "b7bdf7a2d6e73e58d69a667ad9b63f706dd96bbbc4a8187914fc34646a1e003b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.start": {
+      "sourceHash": "e4bb9f1ece9af9264a3b9e3913bbdb2cf497457167b14ced5f85688bfde74644",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxPower": {
+      "sourceHash": "b21fbbb8688afbeb38093e5aabf445d5e0c36d602c97a4dffe46c235a6e503e6",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxHeartRate": {
+      "sourceHash": "2132e3615f3cc6c9e48e5bf1232e207b49de5fcfe56e408f2e6989ca3fa45f10",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.weightedPower": {
+      "sourceHash": "8e93f080d504c42a1b31ebeba7b2bdf2469b0af9581a410c6cbd41ab988a6c92",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.elapsed": {
+      "sourceHash": "a194a68a45d32cab740ebf46bee7c7dfa1420e1ea2f7df95ac5f9d36c6695323",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minPower": {
+      "sourceHash": "4258e0fcba2299185c52e2c8ab76012ff4d80aa3d4b5ec06c1d294c385d7cfc8",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.intensity": {
+      "sourceHash": "a6d01dcff3bfd333edf90a50daac2104cefab98b85bdbba67c8209ab75eb6447",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerToWeight": {
+      "sourceHash": "a28a0ae9334c7bf90e46caf8f3b41f36026903ea5e2a6e8727c4b0e75d174793",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerZone": {
+      "sourceHash": "a44eb1152d738b950b3777ebd159f0ddc8e625130a1ddd920174d8c39baf381c",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minHeartRate": {
+      "sourceHash": "02a3b19f992f0fc6e1681f46b43074bdf629660fa3534a674d2ff690ccc615a1",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgCadence": {
+      "sourceHash": "7bd78f90ac509f991e87d3eb30e349071d4347564c631ab50ef38de9c51510b5",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxCadence": {
+      "sourceHash": "6265946d1a774a0725c10966fb2e036c1d6b43253b83eb0c6f0a6af3c1e05282",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minCadence": {
+      "sourceHash": "921e66b01b4435f9770f6de6ba77c7663f73f4cff639deea397480579cb0ce89",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgSpeed": {
+      "sourceHash": "607e4c5f42723ce7c73fdc5b30944b3d43fb892f3abefd43eaeeac738c73523a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxSpeed": {
+      "sourceHash": "c560d9f32ab61fd712d035df4daeb8534828d5018fca5b8527dc5f4866dd6977",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minSpeed": {
+      "sourceHash": "99f803275647ee781f7dd9a2be4370ffff10e2f70647841f86f7e58f2b3b14b5",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.work": {
+      "sourceHash": "104ab9213e28e4ff5ba0b4086457503e8a4656815cfec7bcf2799d76a3db081d",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.workAboveFtp": {
+      "sourceHash": "5f523c671394550f7b48b2634d4fa9cd4583c9d614444e8ec8c02570ba9ab13a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.calories": {
+      "sourceHash": "42b7dd56746d191b4dc50bc72c8efd6e1fb603468665911be66df3b436248c63",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.load": {
+      "sourceHash": "8a6bdb6b18da586fe7f2acbd8f1055533f2cd97a3681b3652bcd712224df45c3",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.ascent": {
+      "sourceHash": "56951aa70b2adc2d72693fa47d2b75ad98fd649b211c4ee9b42ac577e12987bb",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.descent": {
+      "sourceHash": "492bd260c0d672848df2ca8be56b807e8c5c9284e0d460285697e6cc69a4b5d4",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgAltitude": {
+      "sourceHash": "669171ff0091e9b776922b694948719c2d4f89976b2715cd2558a7a49f45801f",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minAltitude": {
+      "sourceHash": "f19efe6b3631daafe3e2400dfe6b0ed5d9266e42879f617816500ac54c860547",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxAltitude": {
+      "sourceHash": "6cb30ebffd404a1b2156ddaf182175c60fa33849c036e40f22feac8555109cae",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgGrade": {
+      "sourceHash": "499ef989ca869cfe271223f2c8e8bd7e9bc2df48218defed3f8162415873ecd6",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxUpGrade": {
+      "sourceHash": "6a8e1773c20b1515d9a806c0254e8c170cb8026bc6b3aa56c2bd9c2ea1efd53a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxDownGrade": {
+      "sourceHash": "50e651a8eb4d47133958082842d2be7b1700c3de2519507ef42c5f294b9b9676",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.leftBalance": {
+      "sourceHash": "a267c3f08ebe6631156e7146585f2c75eb6c90749fa439d876c927f90b51b57a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgTemperature": {
+      "sourceHash": "7ad2f849679a90fbee8de63ee954a9fe9c2f9bd4edd3ee500ae4cf4c7c80fe00",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxTemperature": {
+      "sourceHash": "e92f6c2b3f69049fab08f97b86e5f76f7f94e525e950c4ad3d481ba486399f42",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgTorque": {
+      "sourceHash": "314a5d56519c4343c43bf7911d6a6d31acf2cddcc0baf019dfcf895ba520ebab",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxTorque": {
+      "sourceHash": "a523b40b2beaaf9ce75fd88f022c8e6f12ddaaa06698dfed9ccf453b24ee00ca",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minTorque": {
+      "sourceHash": "0eb779395c720fe94a65c7296e0fe62d6c9db0f8508a1717457c53e05dfa2c71",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.wbalStart": {
+      "sourceHash": "4afa1a5b4ea64ffe55351174970a11643f82a3bf24f1dff378fd953fc546a885",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.wbalEnd": {
+      "sourceHash": "7c3be057f28471b11a47f1420ec4a55aebbdfa73a019d7ded0edf0864594a8e3",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerZoneTime": {
+      "sourceHash": "574bfdd728e06a20da781584a8873b35b147d1bc15de6231bb65e0718db8b2ec",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.heartRateZoneTime": {
+      "sourceHash": "f72c6ddf021a1c51f5f9f19dd1ae0b9ba54abb569d0a70f42c436ef82ba7efa8",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.watts": {
+      "sourceHash": "fcb5f40df9be6bae66c1d77a6c15968866a9e6cbd7314ca432b019d17392f6f4",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.bpm": {
+      "sourceHash": "1072d2ef52b36bbfd44dbb70368c08af776326db6b8bda1d66ae3f366fa297d8",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.kilometres": {
+      "sourceHash": "1f34503f65b4a355a94ee54da8e34541007cc66ec548c61b8dafbea21a1a0787",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.rpm": {
+      "sourceHash": "9e7ab438597fee20e16e8e441bed0ce966bd59e0fb993fa7c94be31fb1384d88",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.kmh": {
+      "sourceHash": "3c9db5a7f5e155197a023f73c8b925c68073a2a3d660e865b35f6a85742876ca",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.kilojoules": {
+      "sourceHash": "39e575dcf28e01e7de63c96364938fe6991572941e50e165bbaa5f7f5fd35146",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.kilocalories": {
+      "sourceHash": "adda1147b4a391605db368c3fa19ad5a463b36810a8d7a31f876bd18eecb8a27",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.metres": {
+      "sourceHash": "62c66a7a5dd70c3146618063c344e531e6d4b59e379808443ce962b3abd63c5a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.percent": {
+      "sourceHash": "bbf3f11cb5b43e700273a78d12de55e4a7eab741ed2abf13787a4d2dc832b8ec",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.percentFtp": {
+      "sourceHash": "502d00c0830b1e31fc1576417c035db21ca39e1db458b420581e4c0ba3ce06d7",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.celsius": {
+      "sourceHash": "11c4350690a30002a4e786d72aa960ec0ad75b34dfa4cfe144c78c449d5e918a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.wattsPerKilo": {
+      "sourceHash": "4a7a83ba2b6a76a7a8e56ab6905dc25c4e4a92c6b1f5480793d2c6e062628ade",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.newtonMetres": {
+      "sourceHash": "ff5e02b29ab8e616b87489321be704e175086c7232ca9090c6ab1e2f800260e6",
+      "translatedBy": "model"
+    },
+    "settings.privacy.never.content": {
+      "sourceHash": "efec8eedb565960c5abfbe1153e3a273b6bbb15b6b52c790fcbd70ed7bd9ccc8",
+      "translatedBy": "model"
+    },
+    "settings.privacy.never.identity": {
+      "sourceHash": "bdc3e0c0366f12ab10c3cfc65e4258b99d14fa0ae03b82b2124b8ddd2370eaa2",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgStepLength": {
+      "sourceHash": "e0f9bda563f1880aaf25dc2c4a612d9a2929434e3e98f335ad6c5181124437a0",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgStride": {
+      "sourceHash": "213eefbf02e816576dab2cd39717ac65f32d0dfdb839335ea724a2ef214dafd4",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.decoupling": {
+      "sourceHash": "db6323108c11b3f464d00e8001d053a280cb80f5df433fb07e533a3979bb51d7",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxPowerToWeight": {
+      "sourceHash": "2f0bb3105ef8e724f4df812ecccbc51f58849e296886a9e1f9cf21ac5f793368",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerVariability": {
+      "sourceHash": "bba90886cbe4a8a0ccdf78a7198ce5f4b85625268c694b398598d584ca2d5abf",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerZoneFrom": {
+      "sourceHash": "f4e0dd400f2715db2d1d1f6012dad1016addc06fa0d35ad2e9a3fe25b2a76042",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerZoneTo": {
+      "sourceHash": "235f3eaf36375bd25c013001aa19f473c2619487d4e8602a18fc975b990ee44f",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.strainFromCp": {
+      "sourceHash": "af568e53fe207d27d47ba167429cf5fd240898b85a1b1c3daee018d32f464b1d",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.strainFromPMax": {
+      "sourceHash": "221111f79cf1f36389f6ee82419d050604127c9f4134e002bff063b8e734a039",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.strainFromWPrime": {
+      "sourceHash": "6d0f70cd2bc3362980ebabb0584eeb388a0bbc04440e7147e49a77a4008f4a32",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.strainScore": {
+      "sourceHash": "b2d9e9da90285bdd4bb771f46c93349184830e85e7a4aa5ec2615f733f5c7632",
+      "translatedBy": "model"
+    },
+    "activity.review.planned.missingPower": {
+      "sourceHash": "65bc1ca21c35ee0b200c9497986335907dfb386461db6c98cf2db432b2ff337e",
+      "translatedBy": "model"
+    },
+    "activity.review.planned.missingPowerLine": {
+      "sourceHash": "29fcd56fd07f8af7e3c3bb875820810d08b16163d6c2fcbc3c713d44facf1ccd",
+      "translatedBy": "model"
+    },
+    "activity.review.planned.missingPowerInfoLabel": {
+      "sourceHash": "b083136c2ce67042d1d38ec8896fc111fd0bbd2c601e6ffdd639f1d288717946",
+      "translatedBy": "model"
+    },
+    "activity.review.planned.missingPowerInfo": {
+      "sourceHash": "0881c4d38d83cc6ec44953b8a3a7c8f517cb7f38067d43d8ef045dbd4681b9be",
       "translatedBy": "model"
     }
   }

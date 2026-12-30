@@ -150,6 +150,7 @@ function setup(
   } = {},
 ) {
   const events: unknown[] = [];
+  const trayItems: string[] = [];
   const reportFailure = vi.fn();
   const browserWindow = Object.assign(new mocks.Emitter(), {
     hide: vi.fn(),
@@ -173,10 +174,12 @@ function setup(
     persistLoginPreference,
     reportFailure,
     observe: (event) => events.push(event),
+    onTrayItem: (item) => trayItems.push(item),
   });
   return {
     residency,
     events,
+    trayItems,
     reportFailure,
     mainWindow,
     browserWindow,
@@ -359,6 +362,21 @@ describe("desktop residency", () => {
       expect(mocks.app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: false }),
     );
     expect(events).toContainEqual({ type: "main-window-shown" });
+  });
+
+  it("reports which tray menu item was used, and nothing for opening the menu", async () => {
+    const { residency, trayItems } = setup();
+    await residency.start();
+    mocks.app.getLoginItemSettings.mockReturnValue(loginState("enabled", true) as never);
+    await mocks.FakeTray.instances[0]!.emit("right-click");
+    expect(trayItems).toEqual([]);
+    const menu = mocks.buildFromTemplate.mock.calls[0]![0] as Array<Record<string, unknown>>;
+    (menu[0]!.click as () => void)();
+    (menu[2]!.click as () => void)();
+    (menu[3]!.click as (item: { checked: boolean }) => void)({ checked: false });
+    (menu[5]!.click as () => void)();
+    expect(trayItems).toEqual(["open", "settings", "start-at-login", "quit"]);
+    await residency.close();
   });
 
   it("opens Settings only after the main window is ready", async () => {
@@ -786,30 +804,6 @@ describe("desktop residency", () => {
     expect(creationEnd).toBeGreaterThan(focus);
     expect(residencyStart).toBeGreaterThan(creationEnd);
     expect(initialShow).toBeGreaterThan(residencyStart);
-  });
-
-  it("reads repaired Telegram intent after successor reconciliation", async () => {
-    const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
-    const block = source.slice(
-      source.indexOf("const successorTelegramCoordinator"),
-      source.indexOf('throw new TypeError("Telegram successor preparation failed")'),
-    );
-    const reconcile = block.indexOf(".reconcile();");
-    const desiredRead = block.indexOf("telegramVault.desiredState();");
-
-    expect(reconcile).toBeGreaterThanOrEqual(0);
-    expect(desiredRead).toBeGreaterThan(reconcile);
-  });
-
-  it("continues initial startup through Telegram startup preparation", async () => {
-    const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
-    const startup = source.indexOf("await startDesktopTelegram({");
-    const protocolStart = source.indexOf("await installDesktopProtocol({", startup);
-
-    expect(startup).toBeGreaterThanOrEqual(0);
-    expect(protocolStart).toBeGreaterThan(startup);
-    expect(source.slice(startup, protocolStart)).not.toMatch(/\bthrow\b/u);
-    expect(source).not.toContain("Telegram startup reconciliation failed");
   });
 
   it("reports tray-start and keeps running when the tray icon cannot load", async () => {

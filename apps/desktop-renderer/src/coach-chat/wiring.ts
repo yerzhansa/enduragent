@@ -1,5 +1,6 @@
 import type { DesktopCoachClientProvider } from "../coach-client";
 import type { useEnduragentStore } from "../state/store";
+import type { UsageEventRecorder } from "../usage-events/types";
 import { createCoachChat } from "./actions";
 
 export interface ChatWiringInput {
@@ -8,6 +9,7 @@ export interface ChatWiringInput {
   readonly refreshTraining: () => Promise<void>;
   readonly refreshPlan: () => Promise<void>;
   readonly refreshSpend: () => Promise<void>;
+  readonly usageEvents: UsageEventRecorder;
 }
 
 export interface ChatWiring {
@@ -33,6 +35,7 @@ export function startCoachChat(input: ChatWiringInput): ChatWiring {
     moveOldMessages: () => bridge.retryConversationMigration(),
     pickFiles: (from) =>
       from === "choose" ? bridge.chooseChatAttachments() : bridge.pasteChatAttachment(),
+    record: (event) => input.usageEvents.record(event),
   });
   store.getState().bindCoachChatActions(chat.actions);
   window.addEventListener("focus", chat.focused);

@@ -235,12 +235,15 @@ describe("coach agent streaming", () => {
     ]);
   });
 
-  it("keeps a bare 404, such as a wrong base URL, on the generic error", async () => {
+  it("says that the provider refused a bare 404, such as a wrong base URL", async () => {
     const { attempts, errors } = await failedTurn("anthropic", providerFailure(404, "Not Found"));
 
     expect(attempts).toBe(1);
     expect(errors).toEqual([
-      expect.objectContaining({ kind: "unknown", message: { key: "coach.error.unknown" } }),
+      expect.objectContaining({
+        kind: "provider-refused",
+        message: { key: "coach.error.providerRefused", vars: { provider: "Anthropic" } },
+      }),
     ]);
   });
 
@@ -325,46 +328,103 @@ describe("coach agent streaming", () => {
   });
 
   describe("applies the complete partial-stream retry table", () => {
-    it.each([
-      "overflow",
-      "timeout",
-      "rate_limit",
-      "server_error",
-      "network",
-      "auth",
-      "reauth",
-      "invalid_request",
-      "unknown",
-    ] as const)("does not retry %s after provider text", async (failure) => {
-      const providerError = new Error(failure);
-      const generate = vi.fn(async (request: ModelTransportRequest) => {
-        request.options.onTextDelta?.("partial");
+    it.each(["timeout", "server_error", "network"] as const)(
+      "starts the reply again after %s cut it off mid-text, without asking the athlete to re-send",
+      async (failure) => {
+        const generate = vi
+          .fn<(request: ModelTransportRequest) => Promise<GenerateResult>>()
+          .mockImplementationOnce(async (request) => {
+            request.options.onTextDelta?.("Ride ea");
+            throw new Error(failure);
+          })
+          .mockImplementationOnce(async (request) => {
+            request.options.onTextDelta?.("Ride easy today.");
+            return result("Ride easy today.");
+          });
+        const { engine } = engineWithTransport({ generate, classifyFailure: () => failure });
+        const events: TurnEvent[] = [];
+
+        const reply = await engine.chat(
+          { chatId: `resume-${failure}`, message: "hello" },
+          (event) => events.push(event),
+        );
+
+        expect(reply.text).toBe("Ride easy today.");
+        expect(generate).toHaveBeenCalledTimes(2);
+        expect(events.map((event) => event.type)).toEqual([
+          "turn-start",
+          "text_delta",
+          "text-reset",
+          "text_delta",
+          "final-text",
+        ]);
+      },
+    );
+
+    it("keeps the partial text when no further attempt runs", async () => {
+      const providerError = Object.assign(new Error("offline"), { name: "NetworkError" });
+      const generate = vi.fn(async (request: ModelTransportRequest): Promise<GenerateResult> => {
+        request.options.onTextDelta?.("Ride ea");
         throw providerError;
       });
-      const { engine } = engineWithTransport({
-        generate,
-        classifyFailure: () => failure,
-      });
+      const { engine } = engineWithTransport({ generate, classifyFailure: () => "network" });
       const events: TurnEvent[] = [];
 
       await expect(
-        engine.chat({ chatId: `partial-${failure}`, message: "hello" }, (event) =>
-          events.push(event),
-        ),
+        engine.chat({ chatId: "kept-partial", message: "hello" }, (event) => events.push(event)),
       ).rejects.toBe(providerError);
+
       expect(generate).toHaveBeenCalledOnce();
-      expect(events[0]).toEqual({
-        type: "turn-start",
-        turnId: "turn-stream-1",
-        chatId: `partial-${failure}`,
-      });
-      expect(events[1]).toEqual({
-        type: "text_delta",
-        turnId: "turn-stream-1",
-        delta: "partial",
-      });
-      expect(events.at(-1)?.type).toBe("error");
-      expect(events.some((event) => event.type === "final-text")).toBe(false);
+      expect(events.map((event) => event.type)).toEqual(["turn-start", "text_delta", "error"]);
     });
+
+    it("does not start again when the model stalled while still working", async () => {
+      const stalled = Object.assign(new Error("CHAT_WORKING_TIMEOUT"), {
+        name: "TimeoutError",
+        code: "CHAT_WORKING_TIMEOUT",
+      });
+      const generate = vi.fn(async (): Promise<GenerateResult> => {
+        throw stalled;
+      });
+      const { engine } = engineWithTransport({ generate, classifyFailure: () => "timeout" });
+
+      await expect(engine.chat({ chatId: "stalled", message: "hello" })).rejects.toBe(stalled);
+      expect(generate).toHaveBeenCalledOnce();
+    });
+
+    it.each(["overflow", "rate_limit", "auth", "reauth", "invalid_request", "unknown"] as const)(
+      "does not retry %s after provider text",
+      async (failure) => {
+        const providerError = new Error(failure);
+        const generate = vi.fn(async (request: ModelTransportRequest) => {
+          request.options.onTextDelta?.("partial");
+          throw providerError;
+        });
+        const { engine } = engineWithTransport({
+          generate,
+          classifyFailure: () => failure,
+        });
+        const events: TurnEvent[] = [];
+
+        await expect(
+          engine.chat({ chatId: `partial-${failure}`, message: "hello" }, (event) =>
+            events.push(event),
+          ),
+        ).rejects.toBe(providerError);
+        expect(generate).toHaveBeenCalledOnce();
+        expect(events[0]).toEqual({
+          type: "turn-start",
+          turnId: "turn-stream-1",
+          chatId: `partial-${failure}`,
+        });
+        expect(events[1]).toEqual({
+          type: "text_delta",
+          turnId: "turn-stream-1",
+          delta: "partial",
+        });
+        expect(events.at(-1)?.type).toBe("error");
+        expect(events.some((event) => event.type === "final-text")).toBe(false);
+      },
+    );
   });
 });

@@ -108,7 +108,7 @@ import {
   prepareDesktopCredentialEncryption,
 } from "./desktop-credential-encryption.js";
 import { createDesktopCredentialReset } from "./credential-reset-orchestration.js";
-import { probePackagedKeychainBackendSelection } from "./keychain-backend-selection-probe.js";
+import { runKeychainBindingProbe } from "./keychain-binding-probe.js";
 import {
   DesktopDaemonLifecycle,
   type DesktopDaemonConnection,
@@ -174,22 +174,9 @@ import { installDesktopUpdateIpc } from "./update-ipc.js";
 import { createDesktopUpdateVersionFloor } from "./update-version-floor.js";
 import { createDesktopHeartbeat, type DesktopRelease } from "./desktop-heartbeat.js";
 import { createDesktopUsage } from "./desktop-usage.js";
-import {
-  createTelegramControlCoordinator,
-  type TelegramDaemonBinding,
-} from "./telegram-control.js";
-import {
-  createTelegramCredentialVault,
-  TELEGRAM_CREDENTIAL_DIRECTORY_NAME,
-} from "./telegram-credential-vault.js";
-import { createTelegramDaemonBinding } from "./telegram-daemon-binding.js";
-import { installDesktopTelegramIpc } from "./telegram-ipc.js";
-import { createTelegramSecureStorageDiagnostics } from "./telegram-secure-storage-diagnostics.js";
-import {
-  createDesktopTelegramPowerLifecycle,
-  type DesktopTelegramPowerLifecycle,
-} from "./telegram-power.js";
-import { startDesktopTelegram } from "./telegram-startup.js";
+import { followDesktopUsage, type DesktopUsageFollow } from "./desktop-usage-follow.js";
+import { removeLegacyTelegramFiles } from "./legacy-telegram-cleanup.js";
+import { LEGACY_TELEGRAM_DIRECTORY_NAME } from "./legacy-telegram-files.js";
 import {
   createConnectionTimelineClient,
   installDesktopTimelineIpc,
@@ -218,6 +205,7 @@ registerDesktopScheme();
 
 let desktopIsClosing = false;
 let desktopStartedInBackground = false;
+let startupUsage: DesktopUsageFollow | undefined;
 const desktopAcceptanceHidden = process.env.ENDURAGENT_ACCEPTANCE_HIDDEN === "1";
 
 const INITIAL_REFRESH_RELEASE_RETRY_DELAY_MS = 1_000;
@@ -226,29 +214,6 @@ const INITIAL_REFRESH_SETTLE_WATCHDOG_MS = 30_000;
 const mainDirectory = dirname(fileURLToPath(import.meta.url));
 const utilityEntry = resolve(mainDirectory, "daemon-utility.js");
 const preloadEntry = resolve(mainDirectory, "../preload/index.cjs");
-
-async function runKeychainBindingProbe(): Promise<void> {
-  await app.whenReady();
-  if (!app.isPackaged) {
-    process.stderr.write("ENDURAGENT_KEYCHAIN_BINDING_PROBE refused\n");
-    app.exit(1);
-    return;
-  }
-  const userData = app.getPath("userData");
-  const result = await probePackagedKeychainBackendSelection({
-    credentialRoot: join(userData, CREDENTIAL_DIRECTORY_NAME),
-    telegramRoot: join(userData, TELEGRAM_CREDENTIAL_DIRECTORY_NAME),
-    location: {
-      platform: process.platform,
-      packaged: app.isPackaged,
-      resourcesPath: process.resourcesPath,
-      applicationPath: app.getAppPath(),
-    },
-    safeStorage,
-  });
-  process.stdout.write(`ENDURAGENT_KEYCHAIN_BINDING_PROBE ${JSON.stringify(result)}\n`);
-  app.exit(0);
-}
 
 async function runDesktop(): Promise<void> {
   const securitySmokeMode = process.argv.includes("--desktop-security-smoke");
@@ -342,10 +307,7 @@ async function runDesktop(): Promise<void> {
   let disposeUpdateIpc: (() => void) | undefined;
   let disposeAthleteFeedbackIpc: (() => void) | undefined;
   let disposeIntervalsIpc: (() => Promise<void>) | undefined;
-  let disposeTelegramIpc: (() => Promise<void>) | undefined;
   let disposeOnboarding: (() => void) | undefined;
-  let telegramPower: DesktopTelegramPowerLifecycle | undefined;
-  let closeTelegramCoordinator: (() => Promise<void>) | undefined;
   let daemonLifecycle: DesktopDaemonLifecycle | undefined;
   const initialRefreshCoordinator = createDesktopInitialRefreshCoordinator({
     currentConnection: () => {
@@ -407,11 +369,15 @@ async function runDesktop(): Promise<void> {
   const desktopUsage = createDesktopUsage(desktopRelease, {
     homeRoot: modelCatalogRoot,
     processEnvironment: process.env,
+    launch: () => (desktopStartedInBackground ? "login" : "user"),
+    storeInstall: process.windowsStore === true,
   });
+  const usageFollow = followDesktopUsage(desktopUsage, updateController);
+  startupUsage = usageFollow;
   const shutdown = (): Promise<void> => {
     shutdownPromise ??= (async () => {
       desktopUsagePingController?.close();
-      desktopUsage.close();
+      const usageClosed = usageFollow.close();
       disposeUpdateIpc?.();
       disposeUpdateIpc = undefined;
       updateController.close();
@@ -420,11 +386,9 @@ async function runDesktop(): Promise<void> {
       residency = undefined;
       const intervalsIpcClose = disposeIntervalsIpc?.();
       disposeIntervalsIpc = undefined;
-      const telegramIpcClose = disposeTelegramIpc?.();
-      disposeTelegramIpc = undefined;
       await residencyClose;
       await reportSecuritySmokeShutdownStage("residency-closed");
-      await Promise.all([intervalsIpcClose, telegramIpcClose]);
+      await intervalsIpcClose;
       await reportSecuritySmokeShutdownStage("ipc-closed");
       controller.abort();
       connectionIpc?.dispose();
@@ -443,12 +407,6 @@ async function runDesktop(): Promise<void> {
       disposeAppearanceIpc = undefined;
       disposeAthleteFeedbackIpc?.();
       disposeAthleteFeedbackIpc = undefined;
-      await telegramPower?.close();
-      telegramPower = undefined;
-      await reportSecuritySmokeShutdownStage("telegram-power-closed");
-      await closeTelegramCoordinator?.();
-      closeTelegramCoordinator = undefined;
-      await reportSecuritySmokeShutdownStage("telegram-coordinator-closed");
       disposeOnboarding?.();
       disposeOnboarding = undefined;
       powerMonitor.off("resume", onModelCatalogResume);
@@ -459,6 +417,7 @@ async function runDesktop(): Promise<void> {
       await (daemonLifecycle?.close() ?? supervisor.close());
       await reportSecuritySmokeShutdownStage("daemon-closed");
       await modelCatalog.shutdown();
+      await usageClosed;
     })();
     return shutdownPromise;
   };
@@ -498,6 +457,7 @@ async function runDesktop(): Promise<void> {
             process.stderr.write(`desktop-startup-refusal ${resolution.cause}\n`);
           }
         } else {
+          usageFollow.startupError(resolution.cause);
           dialog.showErrorBox(copy.title, copy.content);
         }
       }
@@ -513,12 +473,15 @@ async function runDesktop(): Promise<void> {
     const intervalsStorePath = join(selectedAthleteHome, "store", "store.db");
     requireDesktopDaemonHome(selectedAthleteHome, resolution.athleteHome);
     const credentialRoot = join(app.getPath("userData"), CREDENTIAL_DIRECTORY_NAME);
-    const telegramCredentialRoot = join(
-      app.getPath("userData"),
-      TELEGRAM_CREDENTIAL_DIRECTORY_NAME,
-    );
+    const telegramCredentialRoot = join(app.getPath("userData"), LEGACY_TELEGRAM_DIRECTORY_NAME);
     const serializeCredentialMutation = createCredentialMutationLock();
     const serializeCredentialEnvelopeMutation = createCredentialEnvelopeMutationLock();
+    traceDesktopStartupStage("remove-legacy-telegram-files");
+    await removeLegacyTelegramFiles({
+      telegramRoot: telegramCredentialRoot,
+      athleteHome: selectedAthleteHome,
+      serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
+    });
     const acceptanceCredentialBackend = acceptanceCredentialBackendForApp({
       app,
       hidden: desktopAcceptanceHidden,
@@ -573,45 +536,6 @@ async function runDesktop(): Promise<void> {
           : `desktop-credential-backend ${selected.status}\n`,
       );
     }
-    const telegramSecureStorageDiagnostics = createTelegramSecureStorageDiagnostics();
-    const telegramVault = createTelegramCredentialVault({
-      root: telegramCredentialRoot,
-      athleteHome: selectedAthleteHome,
-      encryption: credentialEncryption.encryption,
-      observeSecureStorageFailure: telegramSecureStorageDiagnostics,
-      serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
-      prepareEnvelopeWrite: prepareCredentialEnvelopeWrite,
-      revalidateEnvelopeRemoval: revalidateCredentialEnvelopeRemoval,
-      observeEnvelopeRemoved: retireCredentialEncryptionKey,
-    });
-    let activeTelegramBinding: TelegramDaemonBinding | undefined;
-    const preparedTelegramBindings = new Map<number, TelegramDaemonBinding>();
-    const telegramCoordinator = createTelegramControlCoordinator({
-      selectedAthleteHome: () => selectedAthleteHome,
-      vault: telegramVault,
-      daemon: {
-        current() {
-          const lifecycleState = daemonLifecycle?.snapshot();
-          return lifecycleState?.status === "ready" &&
-            activeTelegramBinding?.generation === lifecycleState.generation
-            ? activeTelegramBinding
-            : undefined;
-        },
-      },
-      observeSecureStorageFailure: telegramSecureStorageDiagnostics,
-      serializeCredentialMutation,
-    });
-    closeTelegramCoordinator = () => telegramCoordinator.close();
-    telegramPower = createDesktopTelegramPowerLifecycle({
-      root: telegramCredentialRoot,
-      athleteHome: selectedAthleteHome,
-      powerMonitor,
-      controller: telegramCoordinator,
-      serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
-      reportFailure: (failure) => {
-        process.stderr.write(`desktop-telegram-power-failure ${failure}\n`);
-      },
-    });
     let window: BrowserWindow | null = null;
     let windowCreation: Promise<BrowserWindow> | undefined;
     const rendererNavigationTracker = createDesktopRendererNavigationTracker<BrowserWindow>();
@@ -707,11 +631,9 @@ async function runDesktop(): Promise<void> {
         recoveringCredentialRuntime = undefined;
       }
       if (state.status === "closing" || state.status === "terminal") {
-        activeTelegramBinding = undefined;
         failAppliedCredentialRuntimeStates(credentialRuntimeState);
         recoveringCredentialRuntime = undefined;
         preparedRuntimeBindings.clear();
-        preparedTelegramBindings.clear();
       }
       const visibleWindow = currentWindow();
       if (visibleWindow !== null && state.status !== "starting") {
@@ -735,6 +657,7 @@ async function runDesktop(): Promise<void> {
             process.stderr.write(`desktop-daemon-background-failure ${state.status}\n`);
           }
         } else {
+          if (state.status === "terminal") usageFollow.startupError(state.cause);
           dialog.showErrorBox(copy.title, copy.content);
         }
       }
@@ -743,8 +666,6 @@ async function runDesktop(): Promise<void> {
       prepareReady: ({ connection, signal }) => reapplyCredentials(connection, signal),
       onTransition: publishLifecycle,
       onReady({ previous, current }) {
-        activeTelegramBinding = preparedTelegramBindings.get(current.generation);
-        preparedTelegramBindings.delete(current.generation);
         const prepared = preparedRuntimeBindings.get(current.generation);
         if (prepared !== undefined) {
           activeRuntimeBinding = prepared.binding;
@@ -961,29 +882,6 @@ async function runDesktop(): Promise<void> {
       });
       await successorVault.reapplyConfigured();
       const successorStatuses = await successorVault.credentialStatuses();
-      const successorTelegram = createTelegramDaemonBinding(connection, selectedAthleteHome);
-      if (connection.supervision === "app-supervised") {
-        const successorTelegramCoordinator = createTelegramControlCoordinator({
-          selectedAthleteHome: () => selectedAthleteHome,
-          vault: telegramVault,
-          daemon: { current: () => successorTelegram },
-          observeSecureStorageFailure: telegramSecureStorageDiagnostics,
-          serializeCredentialMutation,
-        });
-        const reconciliation = await successorTelegramCoordinator.reconcile();
-        const desiredState = await telegramVault.desiredState();
-        const expectedEnabled = desiredState.state === "configured" && desiredState.enabled;
-        const prepared =
-          reconciliation.outcome === "applied" &&
-          (expectedEnabled
-            ? reconciliation.current.credentialConfigured &&
-              reconciliation.current.channel.desiredState === "enabled" &&
-              (reconciliation.current.channel.state === "starting" ||
-                reconciliation.current.channel.state === "online" ||
-                reconciliation.current.channel.state === "offline-retrying")
-            : reconciliation.current.channel.state === "disabled");
-        if (!prepared) throw new TypeError("Telegram successor preparation failed");
-      }
       const lifecycleState = daemonLifecycle?.snapshot();
       if (
         signal.aborted ||
@@ -997,7 +895,6 @@ async function runDesktop(): Promise<void> {
         statuses: successorStatuses,
         revisions,
       });
-      preparedTelegramBindings.set(connection.generation, successorTelegram);
     };
     const chatGptAuth = createChatGptAuth({
       configDir,
@@ -1059,7 +956,6 @@ async function runDesktop(): Promise<void> {
         currentRuntimeBinding: () => activeRuntimeBinding,
         lifecycleSnapshot: () => daemonLifecycle?.snapshot(),
         managedModelCredentials,
-        resetTelegramRuntime: () => telegramCoordinator.resetRuntimeForCredentialReset(),
         configDir,
         deleteChatGptProfile,
         credentialRoot,
@@ -1102,17 +998,6 @@ async function runDesktop(): Promise<void> {
     traceDesktopStartupStage("reapply-credentials");
     await freeCoach.prepareStartup(vault);
     freeCoach.install({ ipcMain, vault, desktopUsage, currentWindow, lifecycle });
-    const initialTelegramConnection = daemonLifecycle.connection();
-    activeTelegramBinding = createTelegramDaemonBinding(
-      initialTelegramConnection,
-      selectedAthleteHome,
-    );
-    traceDesktopStartupStage("start-telegram");
-    await startDesktopTelegram({
-      supervision: initialTelegramConnection.supervision,
-      coordinator: telegramCoordinator,
-      power: telegramPower,
-    });
     traceDesktopStartupStage("install-protocol");
     await installDesktopProtocol({
       session: session.defaultSession,
@@ -1279,7 +1164,10 @@ async function runDesktop(): Promise<void> {
               !desktopIsClosing
             ) {
               const copy = lifecycleErrorCopy(lifecycleState);
-              if (copy !== undefined) dialog.showErrorBox(copy.title, copy.content);
+              if (copy !== undefined) {
+                usageFollow.startupError(lifecycleState.cause);
+                dialog.showErrorBox(copy.title, copy.content);
+              }
             }
             throw error;
           })
@@ -1349,7 +1237,7 @@ async function runDesktop(): Promise<void> {
       ipcMain,
       currentWindow: () => mainWindow.current() ?? undefined,
       isTrusted: (event) => isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
-      controller: updateController,
+      controller: usageFollow.updateController,
     });
     disposeAthleteFeedbackIpc = installDesktopAthleteFeedbackIpc({
       ipcMain,
@@ -1363,6 +1251,7 @@ async function runDesktop(): Promise<void> {
         });
         return { status: response.status };
       },
+      onSent: (id) => desktopUsage.recordFeedbackSent(id),
     });
     disposeIntervalsIpc = installDesktopIntervalsIpc({
       ipcMain,
@@ -1377,14 +1266,6 @@ async function runDesktop(): Promise<void> {
       }),
     });
     desktopUsage.installIpc(ipcMain, mainWindow.current);
-    disposeTelegramIpc = installDesktopTelegramIpc({
-      ipcMain,
-      clipboard,
-      coordinator: telegramCoordinator,
-      vault: telegramVault,
-      power: telegramPower,
-      isTrusted: (event) => isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
-    });
     const initialRefreshConnection = daemonLifecycle.connection();
     if (initialRefreshConnection.owner === "app-supervised") {
       initialRefreshCoordinator.arm(initialRefreshConnection);
@@ -1401,6 +1282,7 @@ async function runDesktop(): Promise<void> {
       reportFailure(operation) {
         process.stderr.write(`desktop-residency-failure ${operation}\n`);
       },
+      onTrayItem: usageFollow.trayItem,
     });
     if (process.platform === "win32") {
       traceDesktopStartupStage("bind-activation");
@@ -1563,11 +1445,13 @@ if (process.argv.includes("--desktop-keychain-binding-probe")) {
     const runPrimaryDesktop = process.argv.includes("--desktop-runtime-smoke")
       ? () => runDesktopRuntimeSmoke({ utilityEntry, hidden: desktopAcceptanceHidden })
       : runDesktop;
-    void runPrimaryDesktop().catch((error: unknown) => {
+    void runPrimaryDesktop().catch(async (error: unknown) => {
       logDesktopStartupFailure(error);
       console.error("desktop startup failed", error);
       if (!desktopIsClosing && !desktopStartedInBackground && !desktopAcceptanceHidden) {
+        startupUsage?.startupError("unexpected");
         dialog.showErrorBox(unexpectedStartupCopy.title, unexpectedStartupCopy.content);
+        await startupUsage?.settled();
       }
       app.exit(1);
     });

@@ -127,6 +127,8 @@ export interface FinishedStepUsage {
 
 export type ModelStreamActivity =
   | { readonly type: "activity" }
+  | { readonly type: "working_start" }
+  | { readonly type: "working_end" }
   | { readonly type: "tool_start"; readonly toolCallId: string }
   | { readonly type: "tool_end"; readonly toolCallId: string };
 

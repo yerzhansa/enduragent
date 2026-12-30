@@ -9,11 +9,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@enduragent/ui";
-import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { useEnduragentStore } from "../../../state/store";
 import { holdFocus, moveFocus } from "../../focus-landing";
 import { handOffFocus } from "../line-focus";
-import { ENDED_LINE, usePlanCreation, useScreen } from "./parts";
+import {
+  ActivateOpenerContext,
+  ENDED_LINE,
+  openerOnPage,
+  usePlanCreation,
+  useScreen,
+} from "./parts";
 import { KeepFocusButton } from "../../kit-next/keep-focus";
 
 function Confirm(props: {
@@ -32,6 +38,7 @@ function Confirm(props: {
   const cancel = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const ended = useScreen((screen) => screen.ended !== null);
+  const pressed = useContext(ActivateOpenerContext);
   useLayoutEffect(() => {
     const node = content.current;
     if (open || node === null || !node.contains(document.activeElement)) return;
@@ -40,10 +47,12 @@ function Confirm(props: {
       handOffFocus(ENDED_LINE, node, log);
       return;
     }
-    const opener = document.querySelector<HTMLElement>(`[data-opens-confirm="${props.kind}"]`);
+    const opener =
+      (props.kind === "activate" ? openerOnPage(pressed) : null) ??
+      document.querySelector<HTMLElement>(`[data-opens-confirm="${props.kind}"]`);
     if (opener === null || opener.matches(":disabled")) holdFocus(node, log);
     else moveFocus(opener, { leaving: node });
-  }, [open, ended, props.kind]);
+  }, [open, ended, props.kind, pressed]);
   return (
     <Dialog
       open={open}
@@ -78,6 +87,7 @@ function Confirm(props: {
                 ref={cancel}
                 variant="outline"
                 className="border-line bg-surface"
+                data-usage="plan-creation.confirm.cancel"
                 size="default"
                 disabled={saving}
               />
@@ -105,6 +115,7 @@ export function DiscardDialog(): ReactElement {
       confirm={
         <KeepFocusButton
           variant="destructive-solid"
+          data-usage="plan-creation.confirm.discard"
           size="default"
           disabled={saving}
           onClick={flow.discard}
@@ -146,7 +157,13 @@ export function ActivateDialog(): ReactElement {
       }
       cancel={say("coachChat.planCreation.cancel")}
       confirm={
-        <KeepFocusButton variant="default" size="default" disabled={saving} onClick={flow.activate}>
+        <KeepFocusButton
+          variant="default"
+          size="default"
+          data-usage="plan-creation.confirm.activate"
+          disabled={saving}
+          onClick={flow.activate}
+        >
           {say(
             running === null
               ? "coachChat.planCreation.activate"

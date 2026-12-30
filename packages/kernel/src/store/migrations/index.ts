@@ -47,6 +47,7 @@ import planCleanupCounts046 from "./046_plan_cleanup_counts.sql";
 import coachTimeline047 from "./047_coach_timeline.sql";
 import coachTimelineFts048 from "./048_coach_timeline_fts.sql";
 import activityReviewSynced049 from "./049_activity_review_synced.sql";
+import rideLapFieldsAndIntervals050 from "./050_ride_lap_fields_and_intervals.sql";
 
 export interface Migration {
   readonly version: number;
@@ -108,4 +109,9 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 47, name: "047_coach_timeline", sql: coachTimeline047 },
   { version: 48, name: "048_coach_timeline_fts", sql: coachTimelineFts048 },
   { version: 49, name: "049_activity_review_synced", sql: activityReviewSynced049 },
+  {
+    version: 50,
+    name: "050_ride_lap_fields_and_intervals",
+    sql: rideLapFieldsAndIntervals050,
+  },
 ];

@@ -128,7 +128,11 @@
           "repsTwo": "Gentagelser {{first}} og {{second}}",
           "whole": "Hele turen"
         },
-        "title": "Planlagt over for gennemført"
+        "title": "Planlagt over for gennemført",
+        "missingPower": "nogle effektmålinger mangler",
+        "missingPowerLine": "* Nogle sekunder har ingen effektmåling.",
+        "missingPowerInfoLabel": "Manglende effektmålinger",
+        "missingPowerInfo": "Sekunder uden effektmåling tæller som 0 W, så dette gennemsnit er lavere, end du kørte."
       },
       "refreshFailed": "Turene kunne ikke opdateres. Her vises det, der blev læst før.",
       "retry": "Prøv igen",
@@ -141,7 +145,6 @@
         "heartRate": "Gennemsnitspuls",
         "kilometres": "{{kilometres}} km",
         "label": "Turdata",
-        "laps": "Omgange og bedste præstationer",
         "load": "Træningsbelastning",
         "notGiven": "Ikke angivet",
         "notRecorded": "Ikke registreret",
@@ -149,7 +152,8 @@
         "power": "Gennemsnitlig effekt",
         "time": "Køretid",
         "watts": "{{watts}} W",
-        "weightedPower": "Vægtet gennemsnitlig effekt"
+        "weightedPower": "Vægtet gennemsnitlig effekt",
+        "bestEfforts": "Bedste præstationer"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen træningsplan",
@@ -337,7 +341,7 @@
       "race": {
         "chart": {
           "captionHour": "Gennemsnitlig effekt i hver time af konkurrencen.",
-          "captionIntervals": "Omgange og bedste præstationer finder du i intervals.icu.",
+          "captionIntervals": "Bedste præstationer finder du i intervals.icu.",
           "captionTwenty": "Gennemsnitlig effekt i hver periode på 20 minutter af konkurrencen.",
           "hours": "{{from}}–{{to}} t",
           "hoursEnd": "{{from}} t–slut",
@@ -362,6 +366,115 @@
       "legacyKey": {
         "body": "Indsatte API-nøgler virker ikke længere. Log ind med {{intervals}} for at blive ved med at synkronisere; dine ture og gennemgange bliver her.",
         "signIn": "Log ind"
+      },
+      "rows": {
+        "number": "#",
+        "calculated": "beregnet",
+        "calculatedLine": "* Beregnet ud fra optagelsen af denne tur.",
+        "calculatedInfoLabel": "Sådan beregnes de",
+        "calculatedInfo": "Gennemsnitlig effekt medregner hvert sekund af omgangen, også nuller. Gennemsnitspuls medregner kun de sekunder, din sensor registrerede.",
+        "showFirst": "Vis de første {{rows}}",
+        "laps": {
+          "title": "Omgange",
+          "rowLabel": "Omgang",
+          "source": "Fra turens fil, optaget af din enhed",
+          "loading": "Indlæser omgange…",
+          "failed": "Omgangene kunne ikke indlæses fra turens fil.",
+          "noFile": "Denne tur har ingen fil fra en enhed, så den har ingen omgange.",
+          "notRecorded": "Din enhed registrerede ingen omgange på denne tur.",
+          "waiting": "Omgangene vises, når denne turs fil ankommer.",
+          "showAll_one": "Vis {{count}} omgang",
+          "showAll_other": "Vis alle {{count}} omgange"
+        },
+        "intervals": {
+          "title": "Intervaller",
+          "rowLabel": "Interval",
+          "source": "Fra intervals.icu",
+          "sourceSynced": "Fra intervals.icu ved seneste synkronisering",
+          "loading": "Indlæser intervaller…",
+          "failed": "Intervallerne kunne ikke indlæses fra intervals.icu.",
+          "notRecorded": "intervals.icu har ingen intervaller for denne tur.",
+          "showAll_one": "Vis {{count}} interval",
+          "showAll_other": "Vis alle {{count}} intervaller"
+        },
+        "type": {
+          "work": "Arbejde",
+          "recovery": "Restitution",
+          "warmUp": "Opvarmning",
+          "coolDown": "Nedkøling"
+        },
+        "column": {
+          "time": "Tid",
+          "avgPower": "Gns. effekt",
+          "avgHeartRate": "Gns. puls",
+          "type": "Type",
+          "name": "Navn",
+          "distance": "Distance",
+          "start": "Start",
+          "maxPower": "Maks. effekt",
+          "maxHeartRate": "Maks. puls",
+          "weightedPower": "Vægtet effekt",
+          "elapsed": "Forløbet tid",
+          "minPower": "Laveste effekt",
+          "intensity": "Intensitet",
+          "powerToWeight": "Effekt pr. kilo",
+          "powerZone": "Effektzone",
+          "minHeartRate": "Laveste puls",
+          "avgCadence": "Gns. kadence",
+          "maxCadence": "Maks. kadence",
+          "minCadence": "Laveste kadence",
+          "avgSpeed": "Gns. fart",
+          "maxSpeed": "Maks. fart",
+          "minSpeed": "Laveste fart",
+          "work": "Arbejde",
+          "workAboveFtp": "Arbejde over FTP",
+          "calories": "Kalorier",
+          "load": "Træningsbelastning",
+          "ascent": "Stigning",
+          "descent": "Nedstigning",
+          "avgAltitude": "Gns. højde",
+          "minAltitude": "Laveste højde",
+          "maxAltitude": "Maks. højde",
+          "avgGrade": "Gns. hældning",
+          "maxUpGrade": "Stejleste stigning",
+          "maxDownGrade": "Stejleste nedkørsel",
+          "leftBalance": "Venstre ben",
+          "avgTemperature": "Gns. temperatur",
+          "maxTemperature": "Maks. temperatur",
+          "avgTorque": "Gns. drejningsmoment",
+          "maxTorque": "Maks. drejningsmoment",
+          "minTorque": "Laveste drejningsmoment",
+          "wbalStart": "W′-balance ved start",
+          "wbalEnd": "W′-balance ved slut",
+          "powerZoneTime": "Effektzone {{zone}}",
+          "heartRateZoneTime": "Pulszone {{zone}}",
+          "avgStepLength": "Gns. trinlængde",
+          "avgStride": "Gns. skridtlængde",
+          "decoupling": "Afkobling",
+          "maxPowerToWeight": "Maks. effekt pr. kilo",
+          "powerVariability": "5 s effektvariation",
+          "powerZoneFrom": "Effektzone fra",
+          "powerZoneTo": "Effektzone til",
+          "strainFromCp": "Strain fra CP",
+          "strainFromPMax": "Strain fra Pmax",
+          "strainFromWPrime": "Strain fra W′",
+          "strainScore": "Strain-score"
+        },
+        "unit": {
+          "watts": "W",
+          "bpm": "slag/min",
+          "kilometres": "km",
+          "rpm": "rpm",
+          "kmh": "km/h",
+          "kilojoules": "kJ",
+          "kilocalories": "kcal",
+          "metres": "m",
+          "percent": "%",
+          "percentFtp": "% af FTP",
+          "celsius": "°C",
+          "wattsPerKilo": "W/kg",
+          "newtonMetres": "N·m"
+        }
       }
     }
   },
@@ -401,30 +514,9 @@
     },
     "preferences": "Præferencer",
     "privacy": {
-      "bot": "Kontakten gælder også den Telegram-bot, som denne app kører.",
-      "more": "Hele listen på privatlivssiden",
-      "never": {
-        "keys": "API-nøgler, login-tokens eller adgangskoder",
-        "messages": "Det, du eller træneren skriver",
-        "name": "Dit navn eller din e-mail. Der findes ingen {{product}}-konto.",
-        "plan": "Din træningsplan",
-        "title": "Sendes aldrig",
-        "training": "Dine ture, effekt, puls eller andre træningsdata"
-      },
+      "more": "Hvad vi sender",
       "sent": {
-        "checkIn": "Én gang om dagen, også når denne kontakt er slået fra: et signal med appversionen, dit OS og et tilfældigt ID",
-        "fields": "Med hver af dem: et tilfældigt installations-ID, appversionen, dit OS og dit land",
-        "freeModel": "Når en gratis model tilbydes, og når den bruges",
-        "ip": "Dit land udledes af din IP-adresse. Vores server læser den og sletter derefter IP-adressen.",
-        "messages": "Hvor mange beskeder du sender, aldrig hvad der står i dem",
-        "pages": "Når appen åbner, og hvilke sider du åbner",
-        "planSteps": "Hvilket trin du nåede, da du lavede en ny træningsplan: mål, uge, grænser eller kladde",
-        "planWeek": "At du accepterede din normale uge, og hvor den kom fra: historik, præference, skabelon eller selv indstillet",
-        "replies": "For hvert svar fra træneren: udbyder og model, længden i tokens, hvor lang tid det tog, og om det blev færdigt",
-        "steps": "Når du forbinder en AI-udbyder eller intervals.icu, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
-        "telegram": "Når du forbinder, parrer eller fjerner en Telegram-bot, når en chat med den starter, og hvilke botkommandoer du bruger, aldrig hvad du skriver efter dem",
-        "title": "Hvad vi sender",
-        "lifeHappened": "Når du bruger »Noget kom i vejen« på dagens træning (kun 45 min, kan ikke cykle, eller træt eller syg), fortryder det eller starter eller afslutter »Tag det roligt« tidligt; aldrig selve træningen eller dens varighed"
+        "ip": "Dit land udledes af din IP-adresse. Vores server læser den og sletter derefter IP-adressen."
       },
       "title": "Privatliv",
       "usage": {
@@ -432,10 +524,14 @@
         "managedNoCheckIn": "Slået fra, fordi {{variable}} er sat på denne computer. Det daglige signal er også slået fra ({{checkInVariable}}). Ret det uden for {{product}}.",
         "off": "Slået fra. Kun et dagligt signal sendes stadig: appversionen, dit OS og et tilfældigt ID.",
         "offNoCheckIn": "Slået fra. Det daglige signal er også slået fra ({{variable}}).",
-        "on": "Anonyme optællinger, der viser os, hvad vi skal forbedre.",
+        "on": "Anonyme data om, hvordan du bruger appen, for eksempel skærme, knapper, indstillinger og din AI-model.",
         "title": "Del brugsdata"
       },
-      "where": "Dataene går via vores server til PostHog i USA."
+      "where": "Dataene går via vores server til PostHog i USA.",
+      "never": {
+        "content": "Brugsdata indeholder aldrig data fra dine ture, effekt, puls, træningstrin eller det, du eller træneren skriver.",
+        "identity": "De indeholder aldrig API-nøgler, login-tokens, adgangskoder, dit navn eller din e-mail."
+      }
     },
     "units": {
       "detail": "Distance og kropsvægt følger denne indstilling. Forholdet mellem effekt og vægt i cykling vises fortsat i W/kg.",
@@ -725,7 +821,7 @@
       "repairRequired": "Status for gemte adgangsoplysninger skal genindlæses, før opsætningen kan fortsætte.",
       "reset": {
         "confirm": "Fjern alle adgangsoplysninger",
-        "detail": "Dette fjerner alle gemte AI-adgangsoplysninger, {{chatgpt}}-profiler, {{intervals}}-nøgler og {{telegram}}-tokens fra {{computer}}. Konti og importerede data bevares.",
+        "detail": "Dette fjerner alle gemte AI-adgangsoplysninger, {{chatgpt}}-profiler og {{intervals}}-nøgler fra {{computer}}. Konti og importerede data bevares.",
         "title": "Fjern alle adgangsoplysninger?"
       },
       "retry": "Prøv igen",
@@ -814,186 +910,6 @@
       "todayDate": "I dag · {{date}}",
       "unavailable": "Forbrugsdata er utilgængelige."
     },
-    "telegram": {
-      "attention": {
-        "conflict": "En anden app bruger allerede denne bot. Stop det dér, og vælg derefter Kontrollér igen.",
-        "credentialUnavailable": "Det gemte bottoken kan ikke læses. Luk og åbn {{product}} igen, og vælg Kontrollér igen, eller slet botten, og forbind den igen.",
-        "daemonUnavailable": "Den lokale trænertjeneste er utilgængelig. Hold {{product}} åben, og vælg derefter Kontrollér igen.",
-        "drainRequired": "Et svar i {{telegram}} er stadig ved at blive afsluttet. Vent et øjeblik, og prøv igen.",
-        "encryption": "Sikker lagring af tokens er utilgængelig. Luk og åbn {{product}} igen, {{recoveryAction}}, og vælg derefter Kontrollér igen.",
-        "homeMismatch": "Desktop er forbundet til et andet atletmiljø. Genstart {{product}}, og kontrollér igen.",
-        "identityUnknown": "Den gemte forbindelse til {{telegram}} kunne ikke bekræftes. Vælg Kontrollér igen, før du prøver en anden handling.",
-        "invalidToken": "{{telegram}} afviste det gemte token. Slet denne forbindelse, og forbind en ny bot med et kopieret token fra {{botFather}}.",
-        "offline": "{{telegram}} er midlertidigt offline. {{product}} prøver igen, mens {{computer}} er vågen og online.",
-        "startFailed": "{{telegram}} kunne ikke starte. Hold {{product}} åben, kontrollér internetforbindelsen, og vælg derefter Kontrollér igen.",
-        "storageFailed": "De krypterede adgangsoplysninger til botten kunne ikke gemmes. Kontrollér adgang til den lokale disk, og prøv igen.",
-        "storageUncertain": "Indstillingerne for {{telegram}} er muligvis ikke gemt fuldstændigt. Lad {{telegram}} være uændret, og vælg Kontrollér igen, før du prøver en anden handling.",
-        "transferRequired": "Denne bot tilhører en anden installation eller hostet udgave af {{product}}. Slet forbindelsen dér, og forbind den derefter her igen med et kopieret token.",
-        "unsafeBackend": "{{product}} læser ikke bottokenet uden sikker lagring. Luk og åbn {{product}} igen, og vælg derefter Kontrollér igen."
-      },
-      "availability": "{{telegram}} virker kun, mens {{product}} og den lokale trænertjeneste kører, og {{computer}} er vågen og online.",
-      "channel": {
-        "conflict": "Konflikt ved hentning af opdateringer",
-        "connecting": "Opretter forbindelse",
-        "failed": "Kræver opmærksomhed",
-        "off": "Slået fra",
-        "online": "Online",
-        "reconnecting": "Genopretter forbindelse",
-        "suspended": "Sat på pause under dvale",
-        "tokenRejected": "Token afvist",
-        "transferRequired": "Overførsel påkrævet",
-        "waitingForCredential": "Kræver bottoken"
-      },
-      "check": "Kontrollér igen",
-      "delete": {
-        "action": "Slet",
-        "confirm": "Slet forbindelse",
-        "detail": "Dette slår botten fra og sletter dens krypterede token og tilladte brugeres adgang fra {{computer}}. {{telegram}}-botten og dens chat bliver i {{telegram}}.",
-        "title": "Slet @{{botUsername}} fra {{computer}}?"
-      },
-      "detail": "En særskilt bot er bedst; den deler din atlethukommelse, dine træningsdata og træningsplaner. Chathistorik fra en tidligere bot flyttes ikke med.",
-      "disable": "Slå fra",
-      "enable": "Slå til",
-      "feedback": {
-        "failure": {
-          "change": "Indstillingerne for {{telegram}} kunne ikke ændres. Prøv igen.",
-          "changeStorageUnverified": "Ændringen blev ikke anvendt, fordi lagringen ikke kunne kontrolleres. Genstart {{product}}, og kontrollér denne indstilling, før du prøver igen.",
-          "changeUncertain": "Ændringen i {{telegram}} kan være startet, men {{product}} kunne ikke bekræfte, om den blev fuldført. Genstart {{product}}, og kontrollér denne indstilling, før du prøver igen.",
-          "clipboardClearFailed": "Udklipsholderen kunne ikke ryddes, så det kopierede token blev ikke brugt. Den aktuelle {{telegram}}-bot er uændret.",
-          "clipboardUnavailable": "Udklipsholderen kunne ikke læses. Intet {{telegram}}-token blev brugt.",
-          "connectUncertain": "{{product}} kunne ikke bekræfte forbindelsen til {{telegram}}. Genstart {{product}}, og kontrollér {{telegram}}, før du prøver igen.",
-          "invalidToken": "{{telegram}} afviste det kopierede token. Den aktuelle {{telegram}}-bot er uændret.",
-          "invalidTokenFormat": "Udklipsholderen indeholder ikke et gyldigt {{telegram}}-bottoken. Den aktuelle {{telegram}}-bot er uændret.",
-          "pairing": "Parringen kunne ikke starte. Kontrollér forbindelsen til botten, og prøv igen.",
-          "pairingUncertain": "Den primære {{telegram}}-bruger kan være gemt, men {{product}} kunne ikke kontrollere lagringen. Genstart {{product}}, og kontrollér {{telegram}}, før du parrer igen.",
-          "pasteToken": "Bottokenet kunne ikke bekræftes eller gemmes. Kopiér et nyt token fra {{botFather}}, og prøv igen.",
-          "removeStorageUnverified": "{{product}} kunne ikke bekræfte, at forbindelsen til {{telegram}} blev slettet. Genstart {{product}}, og kontrollér {{telegram}}, før du prøver igen.",
-          "removeUncertain": "Sletningen af forbindelsen til {{telegram}} er muligvis ikke fuldført. Genstart {{product}}, og kontrollér, om botten stadig er forbundet, før du prøver igen.",
-          "senders": "Listen over tilladte brugere kunne ikke ændres. Kontrollér bruger-ID'et, og prøv igen.",
-          "storageFailed": "Det kopierede token kunne ikke gemmes. Den aktuelle {{telegram}}-bot er uændret.",
-          "tokenNotApplied": "Det kopierede token blev ikke anvendt. Den aktuelle {{telegram}}-bot er uændret.",
-          "tokenStorageUnverified": "Det kopierede token blev ikke gemt; din {{telegram}}-bot er uændret. Genstart {{product}}, og kontrollér {{telegram}}, før du prøver igen.",
-          "unsafeAccess": "{{product}} læser ikke bottokenet uden sikker lagring. Luk og åbn {{product}} igen, og vælg derefter Kontrollér igen.",
-          "unsafeToken": "{{product}} gemmer ikke bottokenet uden sikker lagring. Luk og åbn {{product}} igen, kopiér tokenet igen, og prøv igen.",
-          "unsafeTokenUnchanged": "Uden sikker lagring blev tokenet ikke gemt; din {{telegram}}-bot er uændret. Luk og åbn {{product}} igen, og kopiér derefter tokenet igen.",
-          "validationUnavailable": "{{telegram}} kunne ikke bekræfte det kopierede token lige nu. Den aktuelle {{telegram}}-bot er uændret.",
-          "webhook": "Webhooken kunne ikke fjernes. Kontrollér internetforbindelsen, og prøv igen.",
-          "webhookRemovalRequired": "Botten fra det kopierede token bruger stadig en webhook. Fjern webhooken, slet derefter den aktuelle forbindelse, og forbind denne bot."
-        },
-        "health": {
-          "conflict": "En anden tjeneste henter opdateringer fra denne bot. Stop den installation, og kontrollér igen.",
-          "connecting": "{{telegram}} opretter forbindelse.",
-          "failed": "{{telegram}} kræver opmærksomhed. Hold appen åben, kontrollér forbindelsen, og prøv igen.",
-          "gap": "{{telegram}} genoprettede forbindelsen efter en lang afbrydelse. Nogle beskeder er muligvis ikke nået frem.",
-          "invalidToken": "{{telegram}} afviste dette token. Slet forbindelsen, og forbind derefter en ny bot med et nyt token fra {{botFather}}.",
-          "off": "{{telegram}} er slået fra.",
-          "online": "{{telegram}} er online.",
-          "transferRequired": "Denne bot tilhører stadig en anden Desktop-installation. Slet forbindelsen dér, før du forbinder den her.",
-          "waitingForToken": "Kopiér et bottoken fra {{botFather}}, og indsæt det derefter fra udklipsholderen."
-        },
-        "pairing": {
-          "cancelled": "Parring med {{telegram}} blev annulleret.",
-          "connected": "{{telegram}} forbundet til @{{username}}. Parring skal sættes op.",
-          "expired": "Parringskoden udløb, før den blev brugt. Opret en ny kode, når du er klar.",
-          "paired": "{{telegram}} er parret med sin primære bruger.",
-          "ready": "Parringskoden er klar. Send den til botten i {{telegram}}.",
-          "refused": "Parringen blev afvist, fordi denne bot allerede har en primær bruger.",
-          "replaced": "En ny {{telegram}}-parringskode er klar. Send den til botten i {{telegram}}.",
-          "storageFailed": "Den primære {{telegram}}-bruger kunne ikke gemmes. Kontrollér adgang til den lokale disk, og prøv at parre igen.",
-          "unavailable": "Parring er utilgængelig, indtil {{telegram}}-botten kan oprette forbindelse."
-        },
-        "platform": {
-          "encryptionAccess": "Sikker lagring af tokens er utilgængelig. Luk og åbn {{product}} igen, {{recoveryAction}}, og vælg derefter Kontrollér igen.",
-          "encryptionSave": "Sikker lagring af tokens er utilgængelig. Luk og åbn {{product}} igen, {{recoveryAction}}, kopiér bottokenet igen, og prøv igen.",
-          "encryptionUnchanged": "Sikker lagring er utilgængelig, så din {{telegram}}-bot er uændret. Luk og åbn {{product}} igen, {{recoveryAction}}, og kopiér derefter tokenet igen.",
-          "offline": "{{telegram}} er offline. {{product}} bliver ved med at prøve, mens {{computer}} er vågen og online.",
-          "removed": "Forbindelsen til {{telegram}} er slettet fra {{computer}}.",
-          "suspended": "Hentning af {{telegram}}-opdateringer er sat på pause, mens {{computer}} er i dvale.",
-          "webhookConnect": "Botten fra det kopierede token bruger stadig en webhook. Fjern webhooken, før du parrer den med {{computer}}.",
-          "webhookVerified": "Bot bekræftet. Fjern dens webhook, før du parrer den med {{computer}}."
-        },
-        "sender": {
-          "added": "{{telegram}}-bruger tilføjet.",
-          "daemonUncertain": "Listen over tilladte brugere kan være ændret, men {{product}} kunne ikke bekræfte det. Genstart {{product}}, og kontrollér listen.",
-          "removed": "{{telegram}}-bruger fjernet.",
-          "storageUncertain": "Listen over tilladte brugere kan være ændret, men {{product}} kunne ikke kontrollere lagringen. Genstart {{product}}, og kontrollér listen, før du prøver igen."
-        },
-        "unavailable": "Indstillingerne for {{telegram}} er utilgængelige. Hold appen åben, og prøv igen.",
-        "working": {
-          "acknowledgeGap": "Rydder leveringsadvarslen for {{telegram}}…",
-          "addSender": "Tilføjer en {{telegram}}-bruger…",
-          "beginPairing": "Opretter en privat parringskode…",
-          "cancelPairing": "Annullerer parring…",
-          "disable": "Slår {{telegram}} fra…",
-          "enable": "Slår {{telegram}} til…",
-          "pasteToken": "Læser og kontrollerer {{telegram}}-tokenet…",
-          "reconcile": "Kontrollerer forbindelsen til {{telegram}}…",
-          "remove": "Sletter forbindelsen til {{telegram}}…",
-          "removeSender": "Fjerner {{telegram}}-brugeren…",
-          "removeWebhook": "Fjerner bottens webhook…"
-        }
-      },
-      "gap": {
-        "acknowledge": "Bekræft",
-        "detail": "Botten startede igen efter en lang afbrydelse, så beskeder sendt i den periode er muligvis ikke nået frem til {{product}}. Kontrollér {{telegram}}-chatten, før du rydder denne advarsel.",
-        "title": "Kontrollér {{telegram}} for manglende beskeder"
-      },
-      "paired": "Parret med en primær {{telegram}}-bruger",
-      "pairing": {
-        "cancel": "Annuller parring",
-        "code": "{{telegram}}-parringskode",
-        "detail": "En kode, der er gyldig i ét minut, sikrer, at kun en person med adgang til {{computer}} kan overtage botten.",
-        "expired": "Parringskoden udløb, før den blev brugt. Opret en ny kode, når du er klar.",
-        "expires": "Udløber {{time}}",
-        "instruction": "Send denne kode som en privat besked til @{{username}}. Den første konto, der sender den, bliver primær bruger, og botten forbliver online.",
-        "primary": "Par den primære bruger",
-        "refused": "Parringen blev afvist, fordi denne bot allerede har en primær bruger.",
-        "restart": "Opret ny kode og slå til",
-        "start": "Start parring og slå til",
-        "storageFailed": "Den primære {{telegram}}-bruger kunne ikke gemmes. Kontrollér adgang til den lokale disk, og prøv at parre igen.",
-        "storageUncertain": "Den primære {{telegram}}-bruger kan være gemt, men {{product}} kunne ikke kontrollere lagringen. Genstart {{product}}, og kontrollér {{telegram}}, før du parrer igen.",
-        "title": "Par din {{telegram}}-konto",
-        "unavailable": "Parring er utilgængelig, indtil {{telegram}}-botten kan oprette forbindelse."
-      },
-      "reloadDetail": "Genindlæs den gemte forbindelsesstatus, før du prøver en anden handling.",
-      "retry": "Prøv igen",
-      "sender": {
-        "add": "Tilføj bruger",
-        "additional": "Yderligere tilladt bruger",
-        "addTitle": "Tilføj et {{telegram}}-bruger-ID",
-        "advanced": "Avanceret · tilladte brugere",
-        "help": "Tilføj kun personer, du stoler på til at bruge din træner og dine delte atletdata.",
-        "list": "Tilladte {{telegram}}-brugere",
-        "loadFailed": "Tilladte brugere kunne ikke indlæses. {{product}} prøver automatisk igen.",
-        "loading": "Indlæser tilladte brugere…",
-        "primary": "Primær bruger · påkrævet",
-        "remove": "Fjern",
-        "removeAria": "Fjern {{telegram}}-bruger {{senderId}}",
-        "removeConfirm": "Fjern bruger",
-        "removeDetail": "Denne bruger mister adgang til din træner og dine atletdata, indtil du tilføjer afsender-ID {{senderId}} igen.",
-        "removeTitle": "Fjern {{telegram}}-bruger {{senderId}}?",
-        "validation": "Indtast et numerisk {{telegram}}-bruger-ID med mindst to cifre."
-      },
-      "setup": {
-        "afterBotfather": "om en bot, kopiér dens token, og vend tilbage hertil. {{product}} læser tokenet direkte fra udklipsholderen. Der er intet tokenfelt.",
-        "ask": "Bed",
-        "cancel": "Annuller",
-        "cancelAria": "Annuller opsætning af {{telegram}}-bot",
-        "connect": "Opret forbindelse",
-        "detail": "Forbind en {{telegram}}-bot med et kopieret token.",
-        "paste": "Indsæt token fra udklipsholder",
-        "title": "Opret en bot med {{botFather}}"
-      },
-      "suspended": "Hentning af {{telegram}}-opdateringer genoptages, når {{computer}} vågner.",
-      "title": "Kanaler",
-      "unavailable": "{{telegram}}-status er utilgængelig",
-      "verified": "Bot bekræftet. Start parring for at slå {{telegram}} til",
-      "webhook": {
-        "detail": "{{telegram}} kan ikke levere til en webhook og {{computer}} samtidig. Denne udtrykkelige handling bevarer ventende opdateringer og lader Desktop begynde at hente opdateringer.",
-        "remove": "Fjern webhook",
-        "title": "Fjern den eksisterende webhook"
-      }
-    },
     "title": "Indstillinger"
   },
   "setup": {
@@ -1073,8 +989,7 @@
         "fastAndCheap": "hurtig og billig",
         "faster": "hurtigere",
         "manyModels": "én nøgle, mange modeller",
-        "mostCapable": "mest kapabel",
-        "recommended": "anbefalet"
+        "mostCapable": "mest kapabel"
       },
       "modelVia": "{{model}} (via {{provider}})",
       "otherModel": "Anden model…",
@@ -1103,6 +1018,9 @@
       "trigger": {
         "set": "Skift det, der driver din træner",
         "unset": "Vælg det, der driver din træner"
+      },
+      "check": {
+        "checking": "Kontrollerer, at {{provider}} svarer…"
       }
     },
     "chatgpt": {
@@ -1130,7 +1048,6 @@
       "retryActivation": "Prøv aktivering igen",
       "signIn": "Log ind med {{chatgpt}}"
     },
-    "chatSubtitle": "Tilknyt det, din træner har brug for. {{telegram}} er valgfri og blokerer aldrig Chat.",
     "checking": {
       "heading": "Kontrollerer din opsætning",
       "rowSubtitle": "Kontrollerer, hvad der allerede er forbundet…",
@@ -1176,7 +1093,10 @@
         "aiCreditsRanOut": "Træner-AI: {{provider}}, kreditter brugt op",
         "aiFreeBlocked": "Træner-AI: gratis model fra {{provider}} blokeret",
         "aiKeyFailed": "Træner-AI: {{provider}}-nøgle virker ikke",
-        "aiNoCredits": "Træner-AI: {{provider}}, ingen kreditter endnu"
+        "aiNoCredits": "Træner-AI: {{provider}}, ingen kreditter endnu",
+        "aiChecking": "Kontrollerer træner-AI: {{provider}}…",
+        "aiNotAnswering": "Træner-AI: {{provider}} svarede ikke på en testbesked",
+        "aiUnreachable": "Træner-AI: {{provider}} kunne ikke nås"
       },
       "rides": {
         "dismiss": "Luk"
@@ -1271,31 +1191,6 @@
     "settingsHeading": "Opsætning",
     "startCoaching": "Start coaching",
     "statusUnavailable": "Opsætningsstatus kunne ikke indlæses. Kontrollér, at {{product}} kører, og prøv igen.",
-    "telegram": {
-      "announcement": "Opsætning af {{telegram}}-bot er åbnet under denne række.",
-      "ask": "Bed",
-      "availability": "{{telegram}} virker, mens {{product}} kører, og {{computer}} er vågen og online.",
-      "cancelLabel": "Annuller opsætning af {{telegram}}-bot",
-      "checkAgain": "Kontrollér igen",
-      "connecting": "Opretter forbindelse…",
-      "create": "Opret",
-      "createAfterBotFather": "om en bot, kopiér dens token, og vend tilbage hertil. {{product}} læser og kontrollerer tokenet direkte fra udklipsholderen. Tokenet vises aldrig.",
-      "createCopy": "Bed {{botFather}} om en bot, kopiér dens token, og vend tilbage hertil. {{product}} læser og kontrollerer tokenet direkte fra udklipsholderen. Tokenet vises aldrig.",
-      "createLabel": "Opret {{telegram}}-bot",
-      "createTitle": "Opret en bot med {{botFather}}",
-      "delete": "Slet",
-      "deleteConnection": "Slet forbindelse",
-      "deleteCopy": "Dette slår {{telegram}} fra og sletter det krypterede token og tilladte brugeres adgang fra {{computer}}. {{telegram}}-botten og chatten bliver i {{telegram}}.",
-      "deleteLabel": "Slet forbindelsen til {{telegram}}",
-      "deleteTitle": "Slet forbindelsen til {{telegram}}?",
-      "deleting": "Sletter…",
-      "notDeleted": "Forbindelsen til {{telegram}} blev ikke slettet fra {{computer}}.",
-      "optional": "Valgfri",
-      "unappliedToken": "Det kopierede token blev ikke anvendt. Den aktuelle {{telegram}}-bot er uændret.",
-      "useToken": "Brug kopieret token",
-      "verified": "Bot bekræftet · @{{username}}",
-      "verifiedPrefix": "Bot bekræftet"
-    },
     "training": {
       "cancelLabel": "Annuller opsætning af {{intervals}}",
       "cancelSignIn": "Annuller login",
@@ -1357,10 +1252,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "Kryptering i {{operatingSystem}} er utilgængelig. Sørg for, at {{keychain}} er tilgængelig, og prøv igen.",
         "windows": "Kryptering af adgangsoplysninger i {{operatingSystem}} ({{encryption}}) er utilgængelig. Luk og åbn {{product}} igen, og prøv igen."
-      },
-      "credentialRecoveryAction": {
-        "mac": "lås din login-nøglering op",
-        "windows": "sørg for, at kryptering af adgangsoplysninger i {{operatingSystem}} ({{encryption}}) er tilgængelig"
       }
     }
   },
@@ -2245,8 +2136,7 @@
         "fastAndCheap": "hurtig og billig",
         "faster": "hurtigere",
         "manyModels": "én nøgle, mange modeller",
-        "mostCapable": "mest kapabel",
-        "recommended": "anbefalet"
+        "mostCapable": "mest kapabel"
       },
       "modelName": "Modelnavn",
       "modelNameIsRequired": "Modelnavn er påkrævet",
@@ -2387,7 +2277,8 @@
       "keyRateLimited": "Denne nøgle bliver begrænset lige nu.",
       "freeCoachCredits": "Dine gratis kreditter er brugt op. Åbn {{product}} på din computer for at vælge en anden AI.",
       "freeCoachNotEnough": "Der er ikke nok gratis kreditter tilbage til et svar. Åbn {{product}} på din computer for at vælge en anden AI.",
-      "freeCoachOtherDevice": "Free Coach er logget ind på en anden enhed. Åbn {{product}} på din computer for at logge ind igen."
+      "freeCoachOtherDevice": "Free Coach er logget ind på en anden enhed. Åbn {{product}} på din computer for at logge ind igen.",
+      "providerRefused": "{{provider}} afviste anmodningen. Vælg en anden model eller AI i Indstillinger, og send derefter din besked igen."
     },
     "fallback": {
       "stepLimit": "Jeg nåede grænsen for antal trin, mens jeg hentede data — bed mig om at fortsætte, så tager jeg fat, hvor jeg slap.",
@@ -2433,10 +2324,8 @@
   },
   "desktop": {
     "credentials": {
-      "macRecovery": "lås din login-nøglering op",
       "macUnavailable": "Kryptering i {{operatingSystem}} er utilgængelig. Sørg for, at Nøglering er tilgængelig, og prøv igen.",
       "windowsIdentityFailed": "Tilknytning af desktopappens identitet i {{operatingSystem}} mislykkedes",
-      "windowsRecovery": "sørg for, at kryptering af adgangsoplysninger (DPAPI) i {{operatingSystem}} er tilgængelig",
       "windowsUnavailable": "Kryptering af adgangsoplysninger (DPAPI) i {{operatingSystem}} er utilgængelig. Afslut og åbn {{product}} igen, og prøv igen.",
       "windowsUserDataFailed": "Tilknytning af brugerdata i {{operatingSystem}} mislykkedes"
     },
@@ -2477,42 +2366,10 @@
       "restartPc": "genstart din pc"
     },
     "tray": {
-      "checkingConnection": "Kontrollerer forbindelse",
-      "closeHint": "Luk vinduet uden at afslutte appen. Højreklik på ikonet i menulinjen for flere muligheder.",
-      "coach": "Cykeltræner",
-      "menuBarStatus": "Status for {{product}} i menulinjen",
       "open": "Åbn {{product}}",
       "quit": "Afslut {{product}}",
-      "ready": "Klar, når du er",
-      "residency": "Kørsel i baggrunden",
-      "running": "{{product}} kører",
-      "runningInMenuBar": "Kører i menulinjen",
       "settings": "Indstillinger…",
-      "startAtLogin": "Start i baggrunden ved login",
-      "tag": {
-        "active": "aktiv",
-        "attention": "kræver opmærksomhed",
-        "checking": "kontrollerer",
-        "conflict": "konflikt",
-        "off": "slået fra",
-        "online": "online",
-        "paused": "sat på pause",
-        "retrying": "prøver igen",
-        "starting": "starter",
-        "warning": "advarsel"
-      },
-      "telegram": {
-        "conflict": "En anden proces henter beskeder til botten",
-        "connected": "Forbundet til Telegram",
-        "connecting": "Opretter forbindelse til Telegram",
-        "missedMessages": "Tjek, om du har overset beskeder",
-        "needsAttention": "Telegram kræver opmærksomhed",
-        "off": "Telegram er slået fra",
-        "reconnecting": "Telegram genopretter forbindelsen",
-        "suspended": "Telegram er sat på pause, mens denne Mac er på vågeblus",
-        "tokenRejected": "Telegram-token afvist",
-        "transferRequired": "Overførsel af bot påkrævet"
-      }
+      "startAtLogin": "Start i baggrunden ved login"
     }
   },
   "workouts": {
@@ -2786,7 +2643,12 @@
       "retry": "Prøv igen",
       "signInAgain": "Log ind igen",
       "signInEnded": "Dit login hos {{provider}} er ikke længere gyldigt.",
-      "stopped": "Svaret blev stoppet, og den del, der allerede er skrevet, bevares."
+      "stopped": "Svaret blev stoppet, og den del, der allerede er skrevet, bevares.",
+      "refused": "{{provider}} afviste denne anmodning.",
+      "check": {
+        "notAnswering": "{{provider}} svarede ikke på en testbesked, så svar kan mislykkes.",
+        "unreachable": "{{product}} kunne ikke nå {{provider}}, så svar kan mislykkes."
+      }
     },
     "openCalendar": "Åbn Kalender",
     "planChange": {
@@ -2996,11 +2858,10 @@
       "feedback": {
         "activated": "Træningsplanen er aktiveret lokalt.",
         "activationFailed": "Aktiveringen kunne ikke gemmes lokalt. Din tidligere træningsplan er uændret.",
-        "activationUncertain": "Resultatet af aktiveringen kunne ikke bekræftes. Kalender viser den aktuelle status efter genindlæsning.",
+        "activationUncertain": "Aktiveringen kunne ikke bekræftes. Tryk på Aktivér træningsplan for at tjekke igen.",
         "eventBeforeStart": "Vælg en dato for begivenheden på eller efter træningsplanens start.",
-        "planChanged": "Træningsplanen er ændret. Gennemse den i Kalender, og bekræft igen.",
-        "planReadFailed": "Den aktuelle træningsplan kunne ikke læses. Åbn Kalender for at genindlæse den, før du aktiverer.",
-        "readLibrary": "Gennemse din træningsplan i Kalender, og bekræft igen.",
+        "planChanged": "Din nuværende træningsplan er ændret. Tryk på Aktivér træningsplan igen.",
+        "planReadFailed": "Din nuværende træningsplan kunne ikke tjekkes. Tryk på Aktivér træningsplan igen.",
         "workoutsUnavailable": "Ingen træning passer ind i denne træningsplan inden for dine grænser, så ret grænserne for at fortsætte."
       },
       "focus": {
@@ -3088,6 +2949,11 @@
       },
       "newPlan": "Ny træningsplan",
       "noWorkouts": "Ingen træninger denne uge.",
+      "notice": {
+        "changed": "Din kladde er ændret. Gennemse den, før du aktiverer.",
+        "ready": "Din kladde er klar.",
+        "showDraft": "Vis kladde"
+      },
       "phases": {
         "base": "Basis",
         "build": "Opbygning",
@@ -3449,7 +3315,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Luk",
-    "detail": "Går til dem, der laver {{product}}, ikke til din træner.",
     "failed": "Noten kunne ikke sendes. Den bliver i feltet — prøv igen.",
     "label": "Din note",
     "placeholder": "Hvad gik galt, eller hvad ville hjælpe?",
@@ -3513,8 +3378,6 @@
     "pausedSubtitle": "Gratis kreditter er sat på pause denne måned",
     "privacyAccount": "Du har brugt Free Coach på {{computer}} før.",
     "privacyDeleted": "Din {{product}}-konto blev slettet.",
-    "privacyNeverName": "Dit navn, din e-mail eller din Google-konto",
-    "privacySent": "Når gratis kreditter er ved at slippe op, er brugt op eller sat på pause, når du trykker på Køb kreditter, og når du sletter din {{product}}-konto",
     "receiptNotEnough": "Træner-AI: {{provider}}, ikke nok gratis kreditter til et svar",
     "receiptOtherDevice": "Træner-AI: {{provider}} logget ind på en anden enhed",
     "signInAgain": "Log ind igen",

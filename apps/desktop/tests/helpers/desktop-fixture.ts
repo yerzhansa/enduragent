@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -39,7 +39,6 @@ import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
-import { disabledTelegram } from "./disabled-telegram.js";
 import { customWorkoutsRoute } from "./fixture-custom-workouts.js";
 import { guardedEnvironment, startNetworkGuard } from "./network-guard.js";
 import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
@@ -115,21 +114,39 @@ function hasErrnoCode(error: unknown, codes: ReadonlySet<string>): boolean {
   return typeof code === "string" && codes.has(code);
 }
 
+function processTree(root: number): readonly number[] {
+  const listed = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" }).stdout ?? "";
+  const processes = listed.split("\n").map((row) => row.trim().split(/\s+/u).map(Number));
+  const tree = [root];
+  for (const parent of tree) {
+    for (const [pid, parentPid] of processes) {
+      if (pid !== undefined && parentPid === parent) tree.push(pid);
+    }
+  }
+  return tree;
+}
+
+function killProcessTree(root: number): void {
+  for (const pid of processTree(root)) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch (error) {
+      if (!hasErrnoCode(error, TRANSIENT_KILL_ERROR_CODES)) throw error;
+    }
+  }
+}
+
 function cleanupActiveFixturesSync(): void {
   const entries = [...activeFixtures];
   activeFixtures.clear();
   for (const entry of entries) {
     const activeChild = entry.getChild();
     if (
-      activeChild !== undefined &&
+      activeChild?.pid !== undefined &&
       activeChild.exitCode === null &&
       activeChild.signalCode === null
     ) {
-      try {
-        activeChild.kill("SIGKILL");
-      } catch (error) {
-        if (!hasErrnoCode(error, TRANSIENT_KILL_ERROR_CODES)) throw error;
-      }
+      killProcessTree(activeChild.pid);
     }
   }
   for (const entry of entries) {
@@ -683,7 +700,6 @@ export async function launchDesktopFixture(input: {
         error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
       }),
     },
-    telegram: disabledTelegram,
     token: input.token,
     athleteHome,
     owner: "unmanaged-foreground",

@@ -206,7 +206,7 @@ test("an athlete whose saved model left the list is told so and switches with on
     });
 
     await finishSetupWithSavedKey(page);
-    expect(coach.llmRequests.map((request) => request.model)).not.toContain("claude-opus-5-5");
+    expect(coach.llmRequests.map((request) => request.model)).not.toContain("claude-opus-5-6");
 
     await page
       .getByRole("navigation", { name: "Main navigation" })
@@ -234,17 +234,17 @@ test("an athlete whose saved model left the list is told so and switches with on
     await page.waitForTimeout(600);
 
     await coachSection
-      .getByRole("button", { name: "Switch to Claude Opus 5.5", exact: true })
+      .getByRole("button", { name: "Switch to Claude Opus 5.6", exact: true })
       .click();
 
     await expect(
-      coachSection.getByText("Anthropic → Claude Opus 5.5", { exact: true }),
-      "the coach route should become Claude Opus 5.5 after one press",
+      coachSection.getByText("Anthropic → Claude Opus 5.6", { exact: true }),
+      "the coach route should become Claude Opus 5.6 after one press",
     ).toBeVisible();
-    await expect(page.locator("#coach-model")).toHaveText(/^Claude Opus 5\.5/u);
+    await expect(page.locator("#coach-model")).toHaveText(/^Claude Opus 5\.6/u);
     await expect(coachSection.getByText(/is no longer on the model list/u)).toHaveCount(0);
-    expect(coach.llmRequests.at(-1)?.model, "the coach should be told to use Claude Opus 5.5").toBe(
-      "claude-opus-5-5",
+    expect(coach.llmRequests.at(-1)?.model, "the coach should be told to use Claude Opus 5.6").toBe(
+      "claude-opus-5-6",
     );
     await page.waitForTimeout(600);
   } finally {

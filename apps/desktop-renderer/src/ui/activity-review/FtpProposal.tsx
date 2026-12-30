@@ -210,6 +210,7 @@ function Confirm(props: {
           type="button"
           className="flex-1"
           disabled={props.busy}
+          data-usage="review.ftp.confirm"
           onClick={() => props.actions?.answer("confirm")}
         >
           {say("activity.review.ftp.confirm.set", { watts: to })}
@@ -219,6 +220,7 @@ function Confirm(props: {
             type="button"
             variant="outline"
             disabled={props.busy}
+            data-usage="review.ftp.keep"
             onClick={() => props.actions?.answer("keep")}
           >
             {from === null
@@ -230,6 +232,7 @@ function Confirm(props: {
             type="button"
             variant="outline"
             disabled={props.busy}
+            data-usage="review.ftp.cancel"
             onClick={() => props.actions?.answer("cancel")}
           >
             {say("activity.review.ftp.confirm.cancel")}
@@ -280,7 +283,12 @@ export function FtpProposalCard(props: {
       <p className="m-0 text-sm">{reasonBody(proposal, current, text, say)}</p>
       <p className="m-0 text-sm text-ink-2">{effect(proposal, text, say)}</p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={props.busy} onClick={() => props.actions?.answer("keep")}>
+        <Button
+          type="button"
+          disabled={props.busy}
+          data-usage="review.ftp.keep"
+          onClick={() => props.actions?.answer("keep")}
+        >
           {current === null
             ? say("activity.review.ftp.proposal.keepNone")
             : say("activity.review.ftp.proposal.keep", { watts: text.watts(current) })}
@@ -290,6 +298,7 @@ export function FtpProposalCard(props: {
           type="button"
           variant="outline"
           disabled={props.busy}
+          data-usage="review.ftp.use"
           onClick={() => props.actions?.answer("use")}
         >
           {say("activity.review.ftp.proposal.use", { watts })}
@@ -298,6 +307,7 @@ export function FtpProposalCard(props: {
           type="button"
           variant="outline"
           disabled={props.busy}
+          data-usage="review.ftp.plan-test"
           onClick={() => props.actions?.planTest(say("activity.review.ftp.proposal.testRequest"))}
         >
           {say("activity.review.ftp.proposal.planTest")}

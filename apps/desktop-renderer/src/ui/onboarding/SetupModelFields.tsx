@@ -81,6 +81,7 @@ export function SetupModelFields(props: {
           <SelectTrigger
             id={modelId}
             className={SETUP_SELECT_CLASS}
+            data-usage="setup.model.choose"
             aria-describedby={noticeShown ? retiredNoticeId : undefined}
           >
             <SelectValue />
@@ -109,6 +110,7 @@ export function SetupModelFields(props: {
                 variant="outline"
                 size="sm"
                 className="mt-2"
+                data-usage="setup.model.switch"
                 disabled={disabled}
                 onClick={() => {
                   props.onSwitch(replacedBy);

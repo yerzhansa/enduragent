@@ -234,6 +234,7 @@ export class PlanCreationBackend {
       return this.verdictReplies.shift() ?? "Steady from start to finish, as planned.";
     },
   };
+  timelineGrew: () => void = () => undefined;
   private store: (SqlStore & MigratorStore) | undefined;
   private timeline:
     | {
@@ -261,6 +262,7 @@ export class PlanCreationBackend {
   readonly rideFiles = createFakeRideFiles();
   planStateReadFails = false;
   planListReadFails = false;
+  activateAnswersLost = 0;
   planningRequestsReadFails = false;
   syncFails = false;
   syncs = 0;
@@ -507,11 +509,14 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
           return response(result);
         }
         if (request.method === "plan_creation.activate") {
-          return response(
-            await this.requireHost()["plan_creation.activate"](
-              PlanCreationActivateRpcParamsSchema.parse(request.params),
-            ),
+          const result = await this.requireHost()["plan_creation.activate"](
+            PlanCreationActivateRpcParamsSchema.parse(request.params),
           );
+          if (this.activateAnswersLost > 0) {
+            this.activateAnswersLost -= 1;
+            throw new Error("Synthetic lost activation answer");
+          }
+          return response(result);
         }
         if (request.method === "plan_creation.start") {
           return response(
@@ -573,6 +578,9 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       }),
       timezone: () => "UTC",
       now: () => this.instant,
+      changed: ({ kind }) => {
+        if (kind === "items") this.timelineGrew();
+      },
     });
     this.timeline = {
       repository: timelineRepository,

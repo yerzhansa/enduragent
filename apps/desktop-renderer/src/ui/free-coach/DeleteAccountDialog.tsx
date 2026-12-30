@@ -151,6 +151,7 @@ export function DeleteAccountDialog(props: { readonly origin: DeleteOrigin }): R
             type="button"
             variant="ghost"
             size="sm"
+            data-usage="free-coach.delete-account.cancel"
             disabled={running}
             onClick={closeDeleteDialog}
           >
@@ -160,6 +161,7 @@ export function DeleteAccountDialog(props: { readonly origin: DeleteOrigin }): R
             ref={retry}
             type="button"
             variant="destructive-solid"
+            data-usage="free-coach.delete-account.confirm"
             size="sm"
             aria-disabled={running ? "true" : undefined}
             disabled={!running && blocked}

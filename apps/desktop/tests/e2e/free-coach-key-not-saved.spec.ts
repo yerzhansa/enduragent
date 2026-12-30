@@ -58,7 +58,7 @@ async function captureBothThemes(page: Page, testInfo: TestInfo, name: string): 
   await page.emulateMedia({ colorScheme: "light" });
 }
 
-test("a Google sign-in that works while the Mac keychain is locked says the sign-in was not saved, and Try again works once it unlocks", async ({
+test("a Google sign-in that works while the Mac keychain is locked says the sign-in was not saved, and Try again works once it unlocks @macos-only", async ({
   openDevice,
   fakes,
 }, testInfo) => {

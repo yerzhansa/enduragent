@@ -323,20 +323,17 @@ describe("release changeset workflow enforcement", () => {
     expect(testNeeds).toContain("check");
   });
 
-  it("runs the changeset gate before tag creation or workflow dispatch in both coordinators", () => {
-    const versionPr = loadWorkflow("version-pr.yml");
-    for (const jobName of ["package-coordinator", "desktop-coordinator"] as const) {
-      const coordinatorJob = versionPr.jobs[jobName];
-      expect(coordinatorJob, jobName).toBeDefined();
-      const combinedScript = (coordinatorJob?.steps ?? [])
-        .flatMap((step) => step.run ?? [])
-        .join("\n");
-      const gateIndex = combinedScript.indexOf("node tools/check-release-changesets.ts");
-      const tagCreateIndex = combinedScript.indexOf("/git/refs");
-      const dispatchIndex = combinedScript.indexOf("gh workflow run");
-      expect(gateIndex, jobName).toBeGreaterThanOrEqual(0);
-      expect(tagCreateIndex, jobName).toBeGreaterThan(gateIndex);
-      expect(dispatchIndex, jobName).toBeGreaterThan(gateIndex);
-    }
+  it("runs the changeset gate before tag creation or workflow dispatch in the desktop coordinator", () => {
+    const coordinatorJob = loadWorkflow("version-pr.yml").jobs["desktop-coordinator"];
+    expect(coordinatorJob).toBeDefined();
+    const combinedScript = (coordinatorJob?.steps ?? [])
+      .flatMap((step) => step.run ?? [])
+      .join("\n");
+    const gateIndex = combinedScript.indexOf("node tools/check-release-changesets.ts");
+    const tagCreateIndex = combinedScript.indexOf("/git/refs");
+    const dispatchIndex = combinedScript.indexOf("gh workflow run");
+    expect(gateIndex).toBeGreaterThanOrEqual(0);
+    expect(tagCreateIndex).toBeGreaterThan(gateIndex);
+    expect(dispatchIndex).toBeGreaterThan(gateIndex);
   });
 });

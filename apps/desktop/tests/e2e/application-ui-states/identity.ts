@@ -10,7 +10,7 @@ import { parse as parseYaml } from "yaml";
 export interface ApplicationCaptureEnvironment {
   readonly platform: string;
   readonly architecture: string;
-  readonly darwinRelease: string;
+  readonly osRelease: string;
 }
 
 export const applicationScenarios = [
@@ -128,7 +128,6 @@ function applicationSourceRoots(input: {
   return [
     resolve(repository, "apps/desktop-renderer/src"),
     resolve(repository, "apps/desktop-renderer/index.html"),
-    resolve(repository, "apps/desktop-renderer/tray.html"),
     resolve(repository, "apps/desktop-renderer/vite.config.ts"),
     input.rendererPackagePath,
     resolve(repository, "apps/desktop/src"),
@@ -230,7 +229,7 @@ export async function collectApplicationBuildIdentity(): Promise<ApplicationBuil
   const uiPackage = await packageJson(resolve(uiRoot, "package.json"));
   return {
     schemaVersion: 1,
-    environment: { platform: platform(), architecture: arch(), darwinRelease: release() },
+    environment: { platform: platform(), architecture: arch(), osRelease: release() },
     applicationSource: fileSet(applicationSource),
     verificationSource: fileSet(verificationSource),
     applicationBuild: {

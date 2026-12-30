@@ -70,6 +70,7 @@ function done(seconds: number, watts: number, short = 0): PlanCalendarSlotDone {
     kind: "done",
     seconds,
     averagePowerW: watts,
+    powerReadingsMissing: false,
     averageHeartRateBpm: 150,
     length: short === 0 ? { kind: "as-planned" } : { kind: "short", seconds: short },
     power: { kind: "in-band" },

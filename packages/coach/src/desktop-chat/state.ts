@@ -65,13 +65,18 @@ export function messagesOfReply(
 }
 
 export async function sendingState(
-  ports: Pick<DesktopChatPorts, "aiAccess" | "bundle" | "freeCoach">,
+  ports: Pick<DesktopChatPorts, "aiAccess" | "bundle" | "freeCoach" | "aiCheck">,
   hold: ChatQueueHold | undefined,
 ): Promise<SendingState> {
   const access = ports.aiAccess();
   if (!access.configured()) return { kind: "no-ai" };
   if (hold?.kind === "ai-failed" && hold.access === access.identity?.()?.access) {
     return { kind: "ai-refused", failure: hold.errorKind, provider: hold.provider };
+  }
+  const checked = ports.aiCheck?.blockedHold() ?? null;
+  const route = access.identity?.() ?? null;
+  if (checked !== null && route !== null) {
+    return { kind: "ai-refused", failure: checked, provider: route.provider };
   }
   const blocked = ports.freeCoach?.blockedHold() ?? null;
   if (blocked !== null) {
@@ -154,6 +159,7 @@ export function createChatStateReader(
         stopped: await stoppedReply(record),
         sending: await sendingState(ports, hold),
         question: await question(record, items),
+        aiCheck: ports.aiCheck?.view() ?? null,
       };
     },
 

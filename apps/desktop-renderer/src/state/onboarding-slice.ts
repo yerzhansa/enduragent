@@ -25,7 +25,7 @@ import {
   repairRequiredCredential,
 } from "../settings/credential-controller";
 import { IDLE_RIDE_IMPORT } from "./ride-import-slice";
-import { nonTelegramSettingsMutationActive } from "./settings-slice";
+import { settingsMutationActive } from "./settings-slice";
 import type { EnduragentState } from "./store";
 import { usageSharingActive } from "./usage-slice";
 
@@ -171,6 +171,7 @@ function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
     usageLine: usageSharingActive(state),
     signIn: coachSignIn(surface)?.provider ?? null,
     openRouter: surface.openRouter.freeRoute,
+    aiCheck: state.coachChat.state?.aiCheck?.status ?? null,
     ...setupFacts(state.coachChat),
     ...freeCoachSetupFacts(
       state.coachChat.state?.freeCoach,
@@ -204,7 +205,7 @@ export function onboardingCredentialMutationsBlocked(
 ): boolean {
   return credentialChangesBlocked(
     state.settings.credentials,
-    nonTelegramSettingsMutationActive(state.settings),
+    settingsMutationActive(state.settings),
   );
 }
 

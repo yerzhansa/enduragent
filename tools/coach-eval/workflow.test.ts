@@ -172,7 +172,7 @@ describe("coach eval workflow scripts", () => {
   it("accepts the default inputs and a list of case ids", () => {
     expect(runScript("Check run inputs", validInputs).status).toBe(0);
     expect(runScript("Check run inputs", { ...validInputs, CASES: " goal-change  stale-data " }).status).toBe(0);
-    expect(runScript("Check run inputs", { ...validInputs, MAX_USD: "0.5", MODEL: "openai/gpt-5.6-sol" }).status).toBe(0);
+    expect(runScript("Check run inputs", { ...validInputs, MAX_USD: "0.5", MODEL: "openai/gpt-6.2-sol" }).status).toBe(0);
   });
 
   it.each([

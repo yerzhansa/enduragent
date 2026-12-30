@@ -2,6 +2,7 @@ import type { PlanCalendarRide, PlanCalendarRideWorkout } from "@enduragent/coac
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
+import { intervalsActivityOpened } from "../../activity-review/ask-and-open";
 import type { ReviewChoices, ReviewSaving } from "../../activity-review/controller";
 import type { RideReviewState } from "../../activity-review/review-controller";
 import { rideDecides, rideOutcome, type ActivityReviewRead } from "../../activity-review/rides";
@@ -14,6 +15,7 @@ import { PowerZones } from "./PowerZones";
 import { useReviewText } from "./review-text";
 import { RideNext } from "./RideNext";
 import { RideNote } from "./RideNote";
+import { RideRows } from "./RideRows";
 import { WaitingForFile } from "./WaitingForFile";
 
 interface ChoiceProps {
@@ -59,6 +61,7 @@ function OtherWorkouts(props: ChoiceProps): ReactElement {
               type="button"
               variant="outline"
               disabled={busy}
+              data-usage="review.match.pick-workout"
               onClick={() => props.actions?.rematch(workout.planWorkoutId)}
             >
               {workout.durationS === null || workout.race !== undefined
@@ -81,6 +84,7 @@ function OtherWorkouts(props: ChoiceProps): ReactElement {
           variant="ghost"
           size="sm"
           disabled={busy}
+          data-usage="review.match.cancel"
           onClick={() => props.actions?.closeChoices()}
         >
           {say("activity.review.match.cancel")}
@@ -150,6 +154,7 @@ function MatchCard(
         <Button
           type="button"
           disabled={busy}
+          data-usage="review.match.confirm"
           onClick={() => props.actions?.confirm(props.workout.planWorkoutId)}
         >
           {say("activity.review.match.yes")}
@@ -158,6 +163,7 @@ function MatchCard(
           type="button"
           variant="outline"
           disabled={busy}
+          data-usage="review.match.extra"
           onClick={() => props.actions?.extra()}
         >
           {say("activity.review.match.no")}
@@ -166,6 +172,7 @@ function MatchCard(
           type="button"
           variant="outline"
           disabled={busy}
+          data-usage="review.match.other-day"
           aria-expanded={props.choices === "other-day"}
           onClick={() => props.actions?.otherDay()}
         >
@@ -209,6 +216,7 @@ function MatchSection(props: ChoiceProps): ReactElement | null {
               type="button"
               variant="outline"
               size="sm"
+              data-usage="review.match.change"
               onClick={() => props.actions?.change()}
             >
               {say("activity.review.match.change")}
@@ -235,6 +243,7 @@ function MatchSection(props: ChoiceProps): ReactElement | null {
           <Button
             type="button"
             variant="outline"
+            data-usage="review.match.change"
             size="sm"
             onClick={() => props.actions?.otherDay()}
           >
@@ -309,10 +318,12 @@ function Stats(props: { readonly ride: PlanCalendarRide }): ReactElement {
       />
       {intervalsId === null ? null : (
         <div className="col-span-2 flex flex-col gap-0.5 bg-surface px-3.5 py-2.5">
-          <dt className="text-xs text-ink-2">{say("activity.review.stats.laps")}</dt>
+          <dt className="text-xs text-ink-2">{say("activity.review.stats.bestEfforts")}</dt>
           <dd className="m-0 text-base font-semibold">
             <a
               className="text-sm text-brand underline-offset-2 hover:underline"
+              data-usage="review.ride.open-intervals"
+              onClick={intervalsActivityOpened}
               href={`https://intervals.icu/activities/${encodeURIComponent(intervalsId)}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -372,6 +383,7 @@ export function RideDetail(props: {
       <RideFtpLine ride={props.ride} />
       <RideNext read={props.read} ride={props.ride} actions={props.actions} />
       <Stats ride={props.ride} />
+      <RideRows ride={props.ride} waitingForFile={waiting !== null} />
       {race === undefined || review.kind !== "ready" ? null : (
         <p className="m-0 text-xs text-ink-2">{say("activity.review.race.noteLine")}</p>
       )}

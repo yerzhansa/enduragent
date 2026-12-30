@@ -2,14 +2,8 @@ import type { JSONValue } from "ai";
 import type { GenerateOpts } from "./llm-types.js";
 
 export const ASTRA_MODEL = "gpt-6-astra";
-export const COACH_TEXT_LOW_EFFORT_TOKENS = 600;
-export const COACH_TEXT_DEFAULT_EFFORT_TOKENS = 2_000;
+export const ASTRA_MAX_OUTPUT_TOKENS = 128_000;
 export const FREE_COACH_MAX_OUTPUT_TOKENS = 8_192;
-
-export interface CoachTextBudget {
-  readonly lowEffort: boolean;
-  readonly maxOutputTokens: number;
-}
 
 export function openAiHonoursReasoningEffort(model: string): boolean {
   return (
@@ -21,16 +15,10 @@ export function openAiHonoursReasoningEffort(model: string): boolean {
   );
 }
 
-export function coachTextBudget(provider: string, model: string): CoachTextBudget {
-  const lowEffort =
-    (provider === "openai" && openAiHonoursReasoningEffort(model)) || provider === "codex-agent";
-  return {
-    lowEffort,
-    maxOutputTokens:
-      lowEffort || provider === "anthropic"
-        ? COACH_TEXT_LOW_EFFORT_TOKENS
-        : COACH_TEXT_DEFAULT_EFFORT_TOKENS,
-  };
+export function coachTextUsesLowEffort(provider: string, model: string): boolean {
+  return (
+    (provider === "openai" && openAiHonoursReasoningEffort(model)) || provider === "codex-agent"
+  );
 }
 
 function coachTextLowEffort(
@@ -38,7 +26,7 @@ function coachTextLowEffort(
   model: string,
   caller: GenerateOpts["caller"],
 ): boolean {
-  return caller === "coach-text" && coachTextBudget(provider, model).lowEffort;
+  return caller === "coach-text" && coachTextUsesLowEffort(provider, model);
 }
 
 export function callerProviderOptions(
@@ -57,17 +45,14 @@ export function callerProviderOptions(
   };
 }
 
-export function callerMaxOutputTokens(
+export function modelMaxOutputTokens(
   provider: string,
   model: string,
-  caller: GenerateOpts["caller"],
   requested: number | undefined,
 ): number | undefined {
-  const tokens =
-    caller === "coach-text" ? coachTextBudget(provider, model).maxOutputTokens : requested;
   return provider === "openai" && model === ASTRA_MODEL
-    ? Math.min(tokens ?? 128_000, 128_000)
-    : tokens;
+    ? Math.min(requested ?? ASTRA_MAX_OUTPUT_TOKENS, ASTRA_MAX_OUTPUT_TOKENS)
+    : requested;
 }
 
 export function codexAgentEffort<Effort extends string>(
@@ -78,5 +63,5 @@ export function codexAgentEffort<Effort extends string>(
 }
 
 export function keylessBridgeCaller(caller: GenerateOpts["caller"]): GenerateOpts["caller"] {
-  return caller === "coach-text" ? "intent-translation" : caller;
+  return caller === "coach-text" || caller === "connection-check" ? "intent-translation" : caller;
 }

@@ -113,7 +113,6 @@ export function createIntentTranslator(model: LanguageModelPort): IntentTranslat
         system,
         caller: "intent-translation" as const,
         maxSteps: 1,
-        maxOutputTokens: 2_048,
         signal: controller.signal,
         ...(reply === undefined ? {} : { turnId: reply.turnId }),
       };

@@ -1,5 +1,5 @@
 const AT_END = 2;
-const PILL_HEIGHT = 48;
+export const PILL_HEIGHT = 48;
 const NEAR_TOP = 200;
 
 export interface ConversationScroll {
@@ -7,6 +7,7 @@ export interface ConversationScroll {
   check(): void;
   show(row: Element): void;
   reveal(row: Element): void;
+  bringIntoView(element: Element): void;
   stop(): void;
 }
 
@@ -106,6 +107,19 @@ export function keepScroll(input: {
       following = false;
       revealed = true;
       view.scrollTop += top;
+      hold();
+      settled();
+    },
+    bringIntoView(element) {
+      if (view.clientHeight === 0) return;
+      check();
+      const top = topOf(element);
+      const { height } = element.getBoundingClientRect();
+      if (top >= 0 && top + height <= view.clientHeight - PILL_HEIGHT) return;
+      const free = view.clientHeight - height;
+      view.scrollTop += top - Math.max(0, Math.min(free / 2, free - PILL_HEIGHT));
+      following = view.scrollHeight - view.scrollTop - view.clientHeight <= AT_END;
+      revealed = false;
       hold();
       settled();
     },

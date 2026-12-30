@@ -13,7 +13,11 @@ import {
 import { FreeCoachEventSchema, FreeCoachViewSchema } from "./free-coach.js";
 import { LlmProviderSchema } from "./llm-provider.js";
 import { PlanChangeModelSchema } from "./plan-change.js";
-import { DecidedPlanChangeSchema, ListPlansResultSchema } from "./planning-read.js";
+import {
+  DecidedPlanChangeSchema,
+  ListPlansResultSchema,
+  type ListPlansResult,
+} from "./planning-read.js";
 import { AgentErrorKindSchema, HeldTurnFailureKindSchema } from "./turn-event.js";
 
 const Id = z.string().min(1).max(512);
@@ -95,6 +99,22 @@ export const SendingStateSchema = z.discriminatedUnion("kind", [
     .strict(),
 ]);
 export type SendingState = z.infer<typeof SendingStateSchema>;
+
+export const AiCheckViewSchema = z
+  .object({
+    provider: LlmProviderSchema,
+    status: z.enum([
+      "checking",
+      "works",
+      "auth",
+      "billing",
+      "model",
+      "not-answering",
+      "unreachable",
+    ]),
+  })
+  .strict();
+export type AiCheckView = z.infer<typeof AiCheckViewSchema>;
 
 export const OpenQuestionSchema = z
   .object({
@@ -281,6 +301,29 @@ export const ChatPlanSchema = z
   .strict();
 export type ChatPlan = z.infer<typeof ChatPlanSchema>;
 
+type PlanChangeIntentKind = ListPlansResult["changes"][number]["intent"]["kind"];
+
+const CALENDAR_CONFIRMS: ReadonlySet<PlanChangeIntentKind> = new Set([
+  "life-happened",
+  "no-hard-training",
+  "end-no-hard-training",
+]);
+
+export function withoutCalendarConfirms(list: ListPlansResult): ListPlansResult {
+  const changes = list.changes.filter(({ intent }) => !CALENDAR_CONFIRMS.has(intent.kind));
+  return changes.length === list.changes.length ? list : { ...list, changes };
+}
+
+export function chatPlan(list: ListPlansResult): ChatPlan {
+  const { calendarConnected, changesPaused, creation, changes, decided } = list;
+  let active: ChatPlan["active"] = null;
+  if (list.active !== null) {
+    const { supportingEventCandidates: _candidates, ...rest } = list.active;
+    active = rest;
+  }
+  return { calendarConnected, changesPaused, creation, active, pending: changes, decided };
+}
+
 export const ChatStatePartSchema = z.enum([
   "day",
   "queue",
@@ -309,6 +352,7 @@ export const ChatStateSchema = z
     waitingCards: z.array(WaitingCardSchema),
     unread: z.array(ChatStatePartSchema),
     freeCoach: FreeCoachViewSchema.optional(),
+    aiCheck: AiCheckViewSchema.nullable().optional(),
   })
   .strict();
 export type ChatState = z.infer<typeof ChatStateSchema>;
@@ -318,7 +362,13 @@ const StateParts = ChatStateSchema.shape;
 export const ChatChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("items"), upsert: z.array(TimelinePageItemSchema) }).strict(),
   z.object({ kind: z.literal("erased"), state: ChatStateSchema }).strict(),
-  ChatStateSchema.pick({ waiting: true, stopped: true, sending: true, question: true })
+  ChatStateSchema.pick({
+    waiting: true,
+    stopped: true,
+    sending: true,
+    question: true,
+    aiCheck: true,
+  })
     .extend({ kind: z.literal("queue") })
     .strict(),
   z.object({ kind: z.literal("reply"), reply: StateParts.reply }).strict(),

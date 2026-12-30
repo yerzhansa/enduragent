@@ -23,10 +23,6 @@ import {
 } from "./login-item.js";
 
 export const TRAY_TOOLTIP = "Enduragent" as const;
-export const TRAY_POPOVER_WIDTH = 420 as const;
-export const TRAY_POPOVER_HEIGHT = 246 as const;
-export const TRAY_POPOVER_GAP = 6 as const;
-export const TRAY_POPOVER_EDGE_INSET = 8 as const;
 
 export interface MainWindowResidencyPort {
   current(): BrowserWindow | null;
@@ -63,7 +59,10 @@ export interface DesktopResidencyInput {
     operation: "read-login-item" | "set-login-item" | "show-window" | "tray-start",
   ) => void;
   readonly observe?: (event: DesktopResidencyEvent) => void;
+  readonly onTrayItem?: (item: DesktopTrayItem) => void;
 }
+
+export type DesktopTrayItem = "open" | "settings" | "start-at-login" | "quit";
 
 export type StartAtLoginState =
   | { readonly kind: "unavailable" }
@@ -210,7 +209,10 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
         type: "checkbox",
         checked: state === undefined ? false : isLoginItemResidencyEnabled(state, platform),
         enabled: state !== undefined,
-        click: (menuItem) => setLoginState(menuItem.checked),
+        click: (menuItem) => {
+          input.onTrayItem?.("start-at-login");
+          setLoginState(menuItem.checked);
+        },
       },
     ];
   };
@@ -222,12 +224,18 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
         label: desktopPhrasebook().say("desktop.tray.open", {
           product: desktopPlatformTokens().product,
         }),
-        click: () => void showMainWindow(),
+        click: () => {
+          input.onTrayItem?.("open");
+          void showMainWindow();
+        },
       },
       { type: "separator" },
       {
         label: desktopPhrasebook().say("desktop.tray.settings"),
-        click: () => void showMainWindow("settings"),
+        click: () => {
+          input.onTrayItem?.("settings");
+          void showMainWindow("settings");
+        },
       },
       ...startAtLoginItem(),
       { type: "separator" },
@@ -236,7 +244,9 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
           product: desktopPlatformTokens().product,
         }),
         click: () => {
-          if (!closed) residency.quit();
+          if (closed) return;
+          input.onTrayItem?.("quit");
+          residency.quit();
         },
       },
     ];

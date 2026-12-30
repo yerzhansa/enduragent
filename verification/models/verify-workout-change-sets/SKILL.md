@@ -1,6 +1,6 @@
 ---
 name: verify-workout-change-sets
-description: Formally verify persistent aggregate WorkoutChangeSets lifecycle, crash recovery, Telegram and Terminal approval handshakes, ConfirmationGate, and session reset coupling with TLC TLA+ models. Use before or after changing packages/core/src/workout-change-sets/service.ts, packages/core/src/channels/workout-approval.ts, packages/core/src/channels/telegram.ts, packages/core/src/run-binary.ts, packages/core/src/agent/confirmation-gate.ts, or packages/engine/src/agent/coach-agent.ts (resetSession).
+description: Formally verify persistent aggregate WorkoutChangeSets lifecycle, crash recovery, Telegram and Terminal approval handshakes, ConfirmationGate, and session reset coupling with TLC TLA+ models. Use before or after changing packages/core/src/workout-change-sets/service.ts, packages/core/src/channels/workout-approval.ts, packages/core/src/channels/telegram.ts, packages/core/src/agent/confirmation-gate.ts, or packages/engine/src/agent/coach-agent.ts (resetSession).
 ---
 
 # Verify Workout Change-Sets (Formal Verification)
@@ -11,16 +11,16 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file listed in the **Coverage & Sync Record** below. Before editing, check `git log af3df378d..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file listed in the **Coverage & Sync Record** below. Before editing, check `git log 3f5d3b033..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `af3df378d`
+**Last confirmed sync commit:** `3f5d3b033`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
 | `model/change-set/WorkoutChangeSetLifecycle.tla` | 12-state persistent store, revision/abandon with rollback to the prior proposal, uncertain recovery and cancel, crash after final write, retry preflight drift, `serial` + `close()` queue drain, single-use token binding, intervals.icu account binding | `packages/core/src/workout-change-sets/service.ts` (`WorkoutChangeSets`, `serial`, `verifyAccount`, `preflight`, `execute`, `recoverRecords`, `rollback`, `readPending`, `prepare`, `settleTurn`, `review`, `acknowledgeDelivery`, `resolve`, `close`) |
-| `model/channel-approval/ChannelApprovalHandshake.tla` | Telegram & Terminal delivery, blocked-notice single delivery & cancel-only control, `/start` + `resetSession` coupling (`WorkoutChangeSets.discard` & `ConfirmationGate.clear`), Terminal readline `control` arming & bare `yes`/`no` handling | `packages/core/src/workout-change-sets/service.ts` (`review`, `acknowledgeDelivery`, `resolve`, `discard`); `packages/core/src/channels/workout-approval.ts` (`deliverWorkoutReview`, `createTerminalWorkoutApproval`); `packages/core/src/channels/telegram.ts` (`runTurn`, `presentWorkoutReview`, `/start`, `wc:` callback, `cg:` callback); `packages/core/src/run-binary.ts` (`_promptProposalConfirm`, `terminalWorkoutApproval`, readline `line` handler); `packages/core/src/agent/confirmation-gate.ts` (`ConfirmationGate`, including `clear`); `packages/engine/src/agent/coach-agent.ts` (`resetSession`) |
+| `model/channel-approval/ChannelApprovalHandshake.tla` | Telegram & Terminal delivery, blocked-notice single delivery & cancel-only control, `/start` + `resetSession` coupling (`WorkoutChangeSets.discard` & `ConfirmationGate.clear`), Terminal readline `control` arming & bare `yes`/`no` handling | `packages/core/src/workout-change-sets/service.ts` (`review`, `acknowledgeDelivery`, `resolve`, `discard`); `packages/core/src/channels/workout-approval.ts` (`deliverWorkoutReview`, `createTerminalWorkoutApproval`); `packages/core/src/channels/telegram.ts` (`runTurn`, `presentWorkoutReview`, `/start`, `wc:` callback, `cg:` callback); `packages/core/src/agent/confirmation-gate.ts` (`ConfirmationGate`, including `clear`); `packages/engine/src/agent/coach-agent.ts` (`resetSession`) |
 
 ## One-command run
 
@@ -43,10 +43,10 @@ node verification/models/verify-workout-change-sets/scripts/check.ts --confirm
 ```
 
 Exit codes:
-- `0`: live code facts match committed `.cfg` files, all ten rules hold as regression guards (no open findings), all witnesses and broken mutants fail as expected, and fingerprints match `4009c0b00`.
+- `0`: live code facts match committed `.cfg` files, all ten rules hold as regression guards (no open findings), all witnesses and broken mutants fail as expected, and fingerprints match `3f5d3b033`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java or TLC (`tla2tools@1.7.4`) is missing (auto-cached in `~/.cache/enduragent-verify/` on first run; override via `JAVA` and `TLA2TOOLS`).
-- `3`: a covered function changed since `af3df378d` (re-read the code, update the model/facts, and re-confirm).
+- `3`: a covered function changed since `3f5d3b033` (re-read the code, update the model/facts, and re-confirm).
 
 ## Rules checked (plain English)
 

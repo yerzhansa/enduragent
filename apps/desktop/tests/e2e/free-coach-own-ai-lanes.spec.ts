@@ -64,6 +64,10 @@ test("the OpenRouter lane signs in from Or use your own AI as today (US9.2, SC-0
   await expect(coachSetupCard(page).locator('[data-setup-row="ai"]')).toHaveCount(0, {
     timeout: 30_000,
   });
+  await expect
+    .poll(() => fakes.openRouter.chats.filter((chat) => !chat.freeCoach && !chat.turn).length)
+    .toBe(1);
+  expect(fakes.openRouter.freeCoachTurns()).toEqual([]);
   expect(fakes.credits.paths()).toEqual(["GET /desktop/catalog"]);
   await expect(freeCoachNotices(page)).toHaveCount(0);
 });

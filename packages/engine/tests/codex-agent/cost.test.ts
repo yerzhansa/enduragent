@@ -17,30 +17,44 @@ const USAGE = {
 };
 
 describe("codex-agent price ids (AC-13)", () => {
-  it("prices the three catalogued model ids exactly", () => {
+  it("prices each known model id exactly", () => {
     expect(Object.keys(CODEX_AGENT_PRICE_TABLE).sort()).toEqual([
       "gpt-5.6-luna",
-      "gpt-5.6-sol",
       "gpt-5.6-terra",
+      "gpt-6-luna",
+      "gpt-6.2-sol",
     ]);
-    expect(resolveCodexAgentPriceId("gpt-5.6-sol")).toBe("gpt-5.6-sol");
+    expect(CODEX_AGENT_PRICE_TABLE["gpt-6-luna"]).toEqual({
+      input: 0.2,
+      output: 0.75,
+      cacheRead: 0.02,
+      cacheWrite: 0,
+    });
+    expect(CODEX_AGENT_PRICE_TABLE["gpt-6.2-sol"]).toEqual({
+      input: 4,
+      output: 15,
+      cacheRead: 0.2,
+      cacheWrite: 0,
+    });
+    expect(resolveCodexAgentPriceId("gpt-6-luna")).toBe("gpt-6-luna");
+    expect(resolveCodexAgentPriceId("gpt-6.2-sol")).toBe("gpt-6.2-sol");
     expect(resolveCodexAgentPriceId("gpt-5.6-terra")).toBe("gpt-5.6-terra");
     expect(resolveCodexAgentPriceId("gpt-5.6-luna")).toBe("gpt-5.6-luna");
   });
 
   it("falls back by family substring so a future model id still prices", () => {
     expect(resolveCodexAgentPriceId("gpt-5.9-terra-preview")).toBe("gpt-5.6-terra");
-    expect(resolveCodexAgentPriceId("GPT-5.9-LUNA")).toBe("gpt-5.6-luna");
+    expect(resolveCodexAgentPriceId("GPT-5.9-LUNA")).toBe("gpt-6-luna");
     expect(resolveCodexAgentPriceId("gpt-6.0-quasar")).toBe(CODEX_AGENT_FALLBACK_PRICE_ID);
     expect(resolveCodexAgentPriceId("")).toBe(CODEX_AGENT_FALLBACK_PRICE_ID);
-    expect(codexAgentRates("gpt-6.0-quasar")).toEqual(CODEX_AGENT_PRICE_TABLE["gpt-5.6-sol"]);
+    expect(codexAgentRates("gpt-6.0-quasar")).toEqual(CODEX_AGENT_PRICE_TABLE["gpt-6.2-sol"]);
   });
 });
 
 describe("priceCodexAgentInclusiveUsage (AC-13)", () => {
   it("treats inputTokens as inclusive of cached reads and writes", () => {
-    const priced = priceCodexAgentInclusiveUsage("gpt-5.6-sol", USAGE);
-    const rates = CODEX_AGENT_PRICE_TABLE["gpt-5.6-sol"];
+    const priced = priceCodexAgentInclusiveUsage("gpt-6.2-sol", USAGE);
+    const rates = CODEX_AGENT_PRICE_TABLE["gpt-6.2-sol"];
     expect(rates).toBeDefined();
     if (rates === undefined || priced === undefined) return;
 
@@ -59,7 +73,7 @@ describe("priceCodexAgentInclusiveUsage (AC-13)", () => {
   });
 
   it("never returns a negative uncached component when cached exceeds input", () => {
-    const priced = priceCodexAgentInclusiveUsage("gpt-5.6-luna", {
+    const priced = priceCodexAgentInclusiveUsage("gpt-6-luna", {
       inputTokens: 100,
       outputTokens: 10,
       cacheReadTokens: 400,
@@ -72,7 +86,7 @@ describe("priceCodexAgentInclusiveUsage (AC-13)", () => {
   it("prices an uncatalogued id at the family fallback rather than returning undefined", () => {
     const fallback = priceCodexAgentInclusiveUsage("gpt-5.9-sol-preview", USAGE);
     expect(fallback).toBeDefined();
-    expect(fallback).toEqual(priceCodexAgentInclusiveUsage("gpt-5.6-sol", USAGE));
+    expect(fallback).toEqual(priceCodexAgentInclusiveUsage("gpt-6.2-sol", USAGE));
   });
 
   it("rejects malformed token counts", () => {
@@ -82,17 +96,17 @@ describe("priceCodexAgentInclusiveUsage (AC-13)", () => {
       { ...USAGE, cacheReadTokens: Number.NaN },
       { ...USAGE, cacheWriteTokens: Number.POSITIVE_INFINITY },
     ]) {
-      expect(priceCodexAgentInclusiveUsage("gpt-5.6-sol", usage)).toBeUndefined();
+      expect(priceCodexAgentInclusiveUsage("gpt-6.2-sol", usage)).toBeUndefined();
     }
   });
 });
 
 describe("codexAgentCacheReadSavingsUsd (AC-13)", () => {
   it("values a cache read at the difference between input and cache-read rates", () => {
-    const rates = CODEX_AGENT_PRICE_TABLE["gpt-5.6-sol"];
+    const rates = CODEX_AGENT_PRICE_TABLE["gpt-6.2-sol"];
     expect(rates).toBeDefined();
     if (rates === undefined) return;
-    expect(codexAgentCacheReadSavingsUsd("gpt-5.6-sol", 400_000)).toBeCloseTo(
+    expect(codexAgentCacheReadSavingsUsd("gpt-6.2-sol", 400_000)).toBeCloseTo(
       ((rates.input - rates.cacheRead) * 400_000) / 1_000_000,
       12,
     );
@@ -102,7 +116,7 @@ describe("codexAgentCacheReadSavingsUsd (AC-13)", () => {
     expect(codexAgentCacheReadSavingsUsd("gpt-5.9-terra-preview", 500_000)).toBe(
       codexAgentCacheReadSavingsUsd("gpt-5.6-terra", 500_000),
     );
-    expect(codexAgentCacheReadSavingsUsd("gpt-5.6-sol", -1)).toBeNull();
-    expect(codexAgentCacheReadSavingsUsd("gpt-5.6-sol", 1.5)).toBeNull();
+    expect(codexAgentCacheReadSavingsUsd("gpt-6.2-sol", -1)).toBeNull();
+    expect(codexAgentCacheReadSavingsUsd("gpt-6.2-sol", 1.5)).toBeNull();
   });
 });

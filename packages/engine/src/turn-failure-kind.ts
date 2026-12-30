@@ -12,7 +12,7 @@ const TURN_FAILURE_KINDS = {
   model_unavailable: "model",
   rate_limit: "rate",
   network: "network",
-  timeout: "network",
+  timeout: "timeout",
   server_error: "network",
   free_data_policy: "data_policy",
   overflow: "other",
@@ -41,6 +41,7 @@ const HELD_FAILURE_KINDS = {
   "free-coach-credits": "billing",
   "free-coach-other-device": "auth",
   "free-coach-unavailable": null,
+  "provider-refused": null,
 } as const satisfies Record<AgentErrorKind, HeldTurnFailureKind | null>;
 
 export function heldTurnFailureKind(kind: AgentErrorKind): HeldTurnFailureKind | null {

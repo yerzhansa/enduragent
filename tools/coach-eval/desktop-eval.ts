@@ -127,13 +127,14 @@ async function desktopPorts(
       }),
       planningRead: { getPlanningReadModel: async () => activePlan(today) },
       planCreation: {
-        open: async () => ({ status: "opened", outcome: "created" }),
+        open: async () => ({ status: "opened", outcome: "created", draftReady: false }),
         change: async () => ({ status: "no-creation" }),
       },
       ...({
         workoutPreparation: workoutCard(evalCase.pending?.(today), recorder),
         workoutToolPolicy: { modeFor: () => "review-card" },
         planChangeInReply: planChangeCard,
+        toolCallLimit: "none",
       } satisfies Required<Omit<ChatEnginePorts, "chatSender" | "freeCoach">>),
     },
   };

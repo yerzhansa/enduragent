@@ -6,7 +6,6 @@ import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
 import { useEnduragentStore } from "../src/state/store";
 import { FreeCoachRow } from "../src/ui/free-coach/FreeCoachRow";
 import { PrivacySection } from "../src/ui/settings/PrivacySection";
-import { PRIVACY_SENT, PRIVACY_SENT_NO_CHECK_IN } from "../src/ui/usage/copy";
 import {
   CONNECTED,
   USAGE_ON,
@@ -17,18 +16,11 @@ import {
 
 afterEach(stopFreeCoach);
 
-const SENT_LINE =
-  "When free credits run low, run out or are paused, when you press Buy credits, and when you delete your Enduragent account";
-const FREE_MODEL_LINE = "When a free model is offered, and when it is used";
+const NEVER_LINE =
+  "Usage data never includes ride data, power, heart rate, workout steps, or what you or the coach write. It never includes API keys, sign-in tokens, passwords, your name or your email.";
 
 function account(): HTMLElement | null {
   return document.querySelector<HTMLElement>("[data-free-coach-account]");
-}
-
-function list(name: string): string[] {
-  const heading = screen.getByRole("heading", { name });
-  const items = heading.parentElement?.querySelectorAll("li") ?? [];
-  return [...items].map((item) => item.textContent ?? "");
 }
 
 describe("Settings › Privacy and the Enduragent account", () => {
@@ -96,30 +88,16 @@ describe("Settings › Privacy and the Enduragent account", () => {
     ).toBeDisabled();
   });
 
-  it("names the Google account under Never sent and adds the Free Coach line to What we send", async () => {
-    await startWith(USED_BEFORE_OTHER_LANE, { usage: USAGE_ON });
+  it.each([
+    ["Free Coach is offered", true],
+    ["there is no Google client ID", false],
+  ])("says the same never-sent line and shows no lists when %s", async (_, offered) => {
+    await startWith(USED_BEFORE_OTHER_LANE, { offered, usage: USAGE_ON });
     render(<PrivacySection />);
-    expect(list("Never sent")).toContain("Your name, email or Google account");
-    const sent = list("What we send");
-    expect(sent).toContain(SENT_LINE);
-    expect(sent.indexOf(SENT_LINE)).toBe(sent.indexOf(FREE_MODEL_LINE) + 1);
-    expect(sent).toHaveLength(PRIVACY_SENT.length + 1);
-  });
-
-  it("adds the line also with the daily check-in off", async () => {
-    await startWith(USED_BEFORE_OTHER_LANE, { usage: { ...USAGE_ON, checkInOffBy: "X=1" } });
-    render(<PrivacySection />);
-    const sent = list("What we send");
-    expect(sent).toContain(SENT_LINE);
-    expect(sent).toHaveLength(PRIVACY_SENT_NO_CHECK_IN.length + 1);
-  });
-
-  it("shows today's lists with no Google client ID", async () => {
-    await startWith(USED_BEFORE_OTHER_LANE, { offered: false, usage: USAGE_ON });
-    render(<PrivacySection />);
-    expect(list("What we send")).not.toContain(SENT_LINE);
-    expect(list("What we send")).toHaveLength(PRIVACY_SENT.length);
-    expect(list("Never sent")).not.toContain("Your name, email or Google account");
-    expect(useEnduragentStore.getState().freeCoachFlows.offered).toBe(false);
+    const section = screen.getByRole("region", { name: "Privacy" });
+    expect(section.querySelector("[data-privacy-never]")).toHaveTextContent(NEVER_LINE);
+    expect(within(section).queryAllByRole("listitem")).toEqual([]);
+    expect(section).not.toHaveTextContent("Google account");
+    expect(useEnduragentStore.getState().freeCoachFlows.offered).toBe(offered);
   });
 });

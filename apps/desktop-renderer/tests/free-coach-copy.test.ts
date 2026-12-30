@@ -13,7 +13,6 @@ import {
   aiRowTooltipCopy,
   SETUP_LANE_MENU_HINTS,
 } from "../src/ui/onboarding/copy";
-import { privacyNeverItems } from "../src/ui/usage/copy";
 import { createOnboardingState } from "../src/onboarding/machine";
 
 const english = JSON.parse(
@@ -82,9 +81,6 @@ const FREE_COACH_ENGLISH: Readonly<Record<string, string>> = {
   pausedSubtitle: "Free credits are paused this month",
   privacyAccount: "You used Free Coach on {{computer}} before.",
   privacyDeleted: "Your {{product}} account was deleted.",
-  privacyNeverName: "Your name, email or Google account",
-  privacySent:
-    "When free credits run low, run out or are paused, when you press Buy credits, and when you delete your {{product}} account",
   receiptNotEnough: "Coach AI: {{provider}}, not enough free credits for a reply",
   receiptOtherDevice: "Coach AI: {{provider}} signed in on another device",
   signInAgain: "Sign in again",
@@ -120,7 +116,6 @@ const LABELS = new Set([
   "signOut",
   "switchAi",
 ]);
-const LISTS = new Set(["privacyNeverName", "privacySent"]);
 
 const placeholders = (text: string): string[] =>
   [...text.matchAll(/\{\{(\w+)\}\}/gu)].map(([, name]) => name ?? "").sort();
@@ -152,7 +147,6 @@ describe("Free Coach English copy", () => {
         ...sentences.map((sentence) => sentence.split(/\s+/u).filter(Boolean).length),
       );
       expect([key, text.length <= 160]).toEqual([key, true]);
-      if (LISTS.has(key)) continue;
       expect([key, words <= 18]).toEqual([key, true]);
       if (key === "deleteCopy") expect(sentences).toHaveLength(2);
       else expect([key, sentences.length]).toEqual([key, 1]);
@@ -219,14 +213,13 @@ describe("Free Coach English copy", () => {
   });
 });
 
-describe("today's AI and Privacy texts without a Google client ID", () => {
+describe("today's AI texts without a Google client ID", () => {
   const unset = (offered: boolean) =>
     say(aiRowMessageCopy(null, createOnboardingState(), false, null, undefined, offered).subtitle);
   const tooltip = (offered: boolean) => {
     const copy = aiRowTooltipCopy(offered);
     return [say(copy.label), say(copy.lead), say(copy.body)];
   };
-  const never = (offered: boolean) => privacyNeverItems(offered).map(say).at(-1);
 
   it("keeps today's exact text when Free Coach is not offered", () => {
     expect(unset(false)).toBe("Required — Enduragent doesn't include one");
@@ -235,8 +228,6 @@ describe("today's AI and Privacy texts without a Google client ID", () => {
       "Enduragent has no AI of its own",
       "It runs on a ChatGPT subscription, a Claude Code sign-in, an OpenRouter sign-in, or an API key you supply. Whichever you pick stays on this Mac.",
     ]);
-    expect(never(false)).toBe("Your name or email. There is no Enduragent account.");
-    expect(privacyNeverItems(false)).toHaveLength(5);
   });
 
   it("uses the Free Coach text only when Free Coach is offered", () => {
@@ -246,7 +237,5 @@ describe("today's AI and Privacy texts without a Google client ID", () => {
       "Free Coach or your own AI",
       "Sign in with Google for Free Coach, or use ChatGPT, Claude Code, OpenRouter or an API key.",
     ]);
-    expect(never(true)).toBe("Your name, email or Google account");
-    expect(privacyNeverItems(true)).toHaveLength(5);
   });
 });

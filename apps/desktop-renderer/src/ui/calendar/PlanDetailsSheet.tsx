@@ -149,6 +149,7 @@ function EndConfirmView(props: {
         className="mt-0.5 size-4 accent-danger"
         checked={end.removeChanges}
         disabled={endChoiceLocked(end)}
+        data-usage="calendar.plan.end-remove-changes"
         onChange={(event) => props.onRemoveChanges(event.currentTarget.checked)}
       />
       {say("plan.calendar.details.endRemoveChanges", { count })}
@@ -209,13 +210,20 @@ function EndConfirmView(props: {
         </p>
       ) : null}
       <div className="flex justify-end gap-2">
-        <KeepFocusButton type="button" variant="outline" disabled={busy} onClick={props.onCancel}>
+        <KeepFocusButton
+          type="button"
+          variant="outline"
+          disabled={busy}
+          data-usage="calendar.plan.end-cancel"
+          onClick={props.onCancel}
+        >
           {say("plan.calendar.details.cancel")}
         </KeepFocusButton>
         <KeepFocusButton
           type="button"
           variant="destructive"
           disabled={busy}
+          data-usage="calendar.plan.end-confirm"
           onClick={props.onConfirm}
         >
           {say("plan.calendar.details.endAction")}
@@ -260,6 +268,7 @@ export function PlanDetailsSheet(props: {
         type="button"
         variant="outline"
         disabled={detailsEnding(state)}
+        data-usage="calendar.plan.close-details"
         onClick={props.onClose}
       >
         {say("plan.calendar.details.close")}
@@ -365,6 +374,7 @@ export function PlanDetailsSheet(props: {
           type="button"
           variant="outline"
           disabled={detailsEnding(state)}
+          data-usage="calendar.plan.replace"
           onClick={props.onReplace}
         >
           {say("plan.calendar.details.replaceAction")}
@@ -388,6 +398,7 @@ export function PlanDetailsSheet(props: {
             type="button"
             variant="outline"
             className="border-danger text-danger"
+            data-usage="calendar.plan.end"
             onClick={props.onStartEnd}
           >
             {say("plan.calendar.details.endAction")}

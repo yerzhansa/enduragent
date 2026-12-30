@@ -1,6 +1,6 @@
 {
   "name": "@enduragent/engine",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "private": true,
   "description": "Private coaching engine boundary and sport contract.",
   "type": "module",
@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@ai-sdk/alibaba": "^1.0.78",
-    "@ai-sdk/anthropic": "^3.0.69",
+    "@ai-sdk/anthropic": "^3.0.150",
     "@ai-sdk/deepseek": "^2.0.84",
     "@ai-sdk/google": "^3.0.63",
     "@ai-sdk/openai": "^3.0.52",

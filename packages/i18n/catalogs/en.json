@@ -247,6 +247,10 @@
           "oneLap": "Your file has one lap for the whole ride, so only the whole ride is compared.",
           "reading": "Reading the laps in your file…"
         },
+        "missingPower": "some power readings missing",
+        "missingPowerInfo": "Seconds with no power reading count as 0 W, so this average is lower than you rode.",
+        "missingPowerInfoLabel": "Missing power readings",
+        "missingPowerLine": "* Some seconds have no power reading.",
         "notDone": "Not done",
         "planned": "Planned",
         "step": {
@@ -262,7 +266,7 @@
       "race": {
         "chart": {
           "captionHour": "Average power in each hour of the race.",
-          "captionIntervals": "Laps and best efforts are in intervals.icu.",
+          "captionIntervals": "Best efforts are in intervals.icu.",
           "captionTwenty": "Average power in each 20 minutes of the race.",
           "hours": "{{from}}–{{to}} h",
           "hoursEnd": "{{from}} h–end",
@@ -286,8 +290,118 @@
       },
       "refreshFailed": "The rides could not be refreshed. This shows what was read before.",
       "retry": "Retry",
+      "rows": {
+        "calculated": "calculated",
+        "calculatedInfo": "Average power counts every second of the lap, including zeros. Average heart rate counts only the seconds your sensor recorded.",
+        "calculatedInfoLabel": "How these are calculated",
+        "calculatedLine": "* Calculated from this ride’s recording.",
+        "column": {
+          "ascent": "Ascent",
+          "avgAltitude": "Avg altitude",
+          "avgCadence": "Avg cadence",
+          "avgGrade": "Avg grade",
+          "avgHeartRate": "Avg heart rate",
+          "avgPower": "Avg power",
+          "avgSpeed": "Avg speed",
+          "avgStepLength": "Avg step length",
+          "avgStride": "Avg stride",
+          "avgTemperature": "Avg temperature",
+          "avgTorque": "Avg torque",
+          "calories": "Calories",
+          "decoupling": "Decoupling",
+          "descent": "Descent",
+          "distance": "Distance",
+          "elapsed": "Elapsed",
+          "heartRateZoneTime": "Heart rate zone {{zone}}",
+          "intensity": "Intensity",
+          "leftBalance": "Left leg",
+          "load": "Load",
+          "maxAltitude": "Max altitude",
+          "maxCadence": "Max cadence",
+          "maxDownGrade": "Steepest descent",
+          "maxHeartRate": "Max heart rate",
+          "maxPower": "Max power",
+          "maxPowerToWeight": "Max power to weight",
+          "maxSpeed": "Max speed",
+          "maxTemperature": "Max temperature",
+          "maxTorque": "Max torque",
+          "maxUpGrade": "Steepest climb",
+          "minAltitude": "Min altitude",
+          "minCadence": "Min cadence",
+          "minHeartRate": "Min heart rate",
+          "minPower": "Min power",
+          "minSpeed": "Min speed",
+          "minTorque": "Min torque",
+          "name": "Name",
+          "powerToWeight": "Power to weight",
+          "powerVariability": "5 s power variability",
+          "powerZone": "Power zone",
+          "powerZoneFrom": "Power zone from",
+          "powerZoneTime": "Power zone {{zone}}",
+          "powerZoneTo": "Power zone to",
+          "start": "Start",
+          "strainFromCp": "Strain from CP",
+          "strainFromPMax": "Strain from Pmax",
+          "strainFromWPrime": "Strain from W′",
+          "strainScore": "Strain score",
+          "time": "Time",
+          "type": "Type",
+          "wbalEnd": "W′ balance at end",
+          "wbalStart": "W′ balance at start",
+          "weightedPower": "Weighted power",
+          "work": "Work",
+          "workAboveFtp": "Work above FTP"
+        },
+        "intervals": {
+          "failed": "The intervals did not load from intervals.icu.",
+          "loading": "Loading intervals…",
+          "notRecorded": "intervals.icu has no intervals for this ride.",
+          "rowLabel": "Interval",
+          "showAll_one": "Show all {{count}} intervals",
+          "showAll_other": "Show all {{count}} intervals",
+          "source": "From intervals.icu",
+          "sourceSynced": "From intervals.icu, as last synced",
+          "title": "Intervals"
+        },
+        "laps": {
+          "failed": "The laps did not load from your ride file.",
+          "loading": "Loading laps…",
+          "noFile": "This ride has no device file, so it has no laps.",
+          "notRecorded": "Your device recorded no laps on this ride.",
+          "rowLabel": "Lap",
+          "showAll_one": "Show all {{count}} laps",
+          "showAll_other": "Show all {{count}} laps",
+          "source": "From your device’s ride file",
+          "title": "Laps",
+          "waiting": "Laps appear once this ride’s file arrives."
+        },
+        "number": "#",
+        "showFirst": "Show first {{rows}}",
+        "type": {
+          "coolDown": "Cool-down",
+          "recovery": "Recovery",
+          "warmUp": "Warm-up",
+          "work": "Work"
+        },
+        "unit": {
+          "bpm": "bpm",
+          "celsius": "°C",
+          "kilocalories": "kcal",
+          "kilojoules": "kJ",
+          "kilometres": "km",
+          "kmh": "km/h",
+          "metres": "m",
+          "newtonMetres": "N·m",
+          "percent": "%",
+          "percentFtp": "% of FTP",
+          "rpm": "rpm",
+          "watts": "W",
+          "wattsPerKilo": "W/kg"
+        }
+      },
       "showInCalendar": "Show in calendar",
       "stats": {
+        "bestEfforts": "Best efforts",
         "bpm": "{{bpm}} bpm",
         "distance": "Distance",
         "exertion": "Perceived exertion",
@@ -295,7 +409,6 @@
         "heartRate": "Average heart rate",
         "kilometres": "{{kilometres}} km",
         "label": "Ride facts",
-        "laps": "Laps and best efforts",
         "load": "Load",
         "notGiven": "Not given",
         "notRecorded": "Not recorded",
@@ -437,8 +550,7 @@
         "fastAndCheap": "fast & cheap",
         "faster": "faster",
         "manyModels": "one key, many models",
-        "mostCapable": "most capable",
-        "recommended": "recommended"
+        "mostCapable": "most capable"
       },
       "modelName": "Model name",
       "modelNameIsRequired": "Model name is required",
@@ -571,6 +683,7 @@
       "providerCredentials": "The model provider rejected the API key — check your provider credentials.",
       "providerCredits": "Your {{provider}} account doesn’t have enough credits. Add credits with {{provider}}, then send your message again.",
       "providerDown": "The model provider is having trouble — try again in a few minutes.",
+      "providerRefused": "{{provider}} refused the request. Choose another model or AI in Settings, then send your message again.",
       "rateLimit": "Rate limited — please try again shortly.",
       "rateLimitDefault": "Rate limited — please try again in about a minute.",
       "rateLimitMinutes_one": "Rate limited — please try again in ~{{minutes}} minute.",
@@ -788,6 +901,10 @@
       "capWaits": "You’ve reached today’s {{amount}} spend cap, so new messages wait until tomorrow.",
       "capWarns": "You’ve reached today’s {{amount}} spend cap, but you can keep chatting.",
       "chatGptSignIn": "Sign in with ChatGPT",
+      "check": {
+        "notAnswering": "{{provider}} didn’t answer a test message, so replies may fail.",
+        "unreachable": "{{product}} couldn’t reach {{provider}}, so replies may fail."
+      },
       "connecting": "Chat is still connecting, so new messages wait and then send by themselves.",
       "discard": "Discard",
       "failed": "The coach couldn’t respond.",
@@ -819,6 +936,7 @@
       "openSettings": "Open Settings",
       "providerDown": "The model provider is having trouble — try again in a few minutes.",
       "rateLimited": "This key is being limited right now, so try again in a few minutes.",
+      "refused": "{{provider}} refused this request.",
       "retry": "Retry",
       "signInAgain": "Sign in again",
       "signInEnded": "Your {{provider}} sign-in is no longer valid.",
@@ -1032,11 +1150,10 @@
       "feedback": {
         "activated": "Plan activated locally.",
         "activationFailed": "Activation could not be saved locally. Your previous Plan is unchanged.",
-        "activationUncertain": "The activation result could not be confirmed. The Calendar will show the current state after refresh.",
+        "activationUncertain": "Activation could not be confirmed. Press Activate Plan to check again.",
         "eventBeforeStart": "Choose an event date on or after the Plan start.",
-        "planChanged": "The Plan changed. Check it in the Calendar and confirm again.",
-        "planReadFailed": "The current Plan could not be read. Open the Calendar to refresh it before activating.",
-        "readLibrary": "Check your Plan in the Calendar and confirm again.",
+        "planChanged": "Your current Plan changed. Press Activate Plan again.",
+        "planReadFailed": "Your current Plan could not be checked. Press Activate Plan again.",
         "workoutsUnavailable": "No workouts fit in this Plan under your limits, so edit the limits to continue."
       },
       "focus": {
@@ -1123,6 +1240,11 @@
         "updated_other": "Updated for your {{limits}} limits"
       },
       "newPlan": "New Plan",
+      "notice": {
+        "changed": "Your Draft changed. Check it before you activate.",
+        "ready": "Your Draft is ready.",
+        "showDraft": "Show Draft"
+      },
       "noWorkouts": "No Workouts this week.",
       "phases": {
         "base": "Base",
@@ -1489,10 +1611,8 @@
   },
   "desktop": {
     "credentials": {
-      "macRecovery": "unlock your login keychain",
       "macUnavailable": "{{operatingSystem}} encryption is unavailable. Make sure Keychain is available, then try again.",
       "windowsIdentityFailed": "{{operatingSystem}} desktop identity binding failed",
-      "windowsRecovery": "make sure {{operatingSystem}} credential encryption (DPAPI) is available",
       "windowsUnavailable": "{{operatingSystem}} credential encryption (DPAPI) is unavailable. Quit and reopen {{product}}, then try again.",
       "windowsUserDataFailed": "{{operatingSystem}} user data binding failed"
     },
@@ -1533,48 +1653,15 @@
       "restartPc": "restart your PC"
     },
     "tray": {
-      "checkingConnection": "Checking connection",
-      "closeHint": "Close the window without quitting. Right-click the menu-bar icon for more options.",
-      "coach": "Cycling coach",
-      "menuBarStatus": "{{product}} menu bar status",
       "open": "Open {{product}}",
       "quit": "Quit {{product}}",
-      "ready": "Ready when you are",
-      "residency": "Residency",
-      "running": "{{product}} is running",
-      "runningInMenuBar": "Running in the menu bar",
       "settings": "Settings…",
-      "startAtLogin": "Start in background at login",
-      "tag": {
-        "active": "active",
-        "attention": "attention",
-        "checking": "checking",
-        "conflict": "conflict",
-        "off": "off",
-        "online": "online",
-        "paused": "paused",
-        "retrying": "retrying",
-        "starting": "starting",
-        "warning": "warning"
-      },
-      "telegram": {
-        "conflict": "Another poller owns the bot",
-        "connected": "Connected to Telegram",
-        "connecting": "Connecting to Telegram",
-        "missedMessages": "Check for missed messages",
-        "needsAttention": "Telegram needs attention",
-        "off": "Telegram is off",
-        "reconnecting": "Telegram is reconnecting",
-        "suspended": "Telegram is paused while this Mac sleeps",
-        "tokenRejected": "Telegram token rejected",
-        "transferRequired": "Bot transfer required"
-      }
+      "startAtLogin": "Start in background at login"
     }
   },
   "feedback": {
     "button": "Feedback",
     "close": "Close",
-    "detail": "Goes to the {{product}} authors, not to your coach.",
     "failed": "Couldn't send that note. It's still in the box — try again.",
     "label": "Your note",
     "placeholder": "What went wrong, or what would help?",
@@ -1640,8 +1727,6 @@
     "pausedSubtitle": "Free credits are paused this month",
     "privacyAccount": "You used Free Coach on {{computer}} before.",
     "privacyDeleted": "Your {{product}} account was deleted.",
-    "privacyNeverName": "Your name, email or Google account",
-    "privacySent": "When free credits run low, run out or are paused, when you press Buy credits, and when you delete your {{product}} account",
     "receiptNotEnough": "Coach AI: {{provider}}, not enough free credits for a reply",
     "receiptOtherDevice": "Coach AI: {{provider}} signed in on another device",
     "signInAgain": "Sign in again",
@@ -2506,7 +2591,7 @@
       "repairRequired": "Saved credential status needs to be reloaded before setup can continue.",
       "reset": {
         "confirm": "Remove all credentials",
-        "detail": "This removes every saved AI credential, {{chatgpt}} profile, {{intervals}} key, and {{telegram}} token from {{computer}}. Accounts and imported data stay.",
+        "detail": "This removes every saved AI credential, {{chatgpt}} profile, and {{intervals}} key from {{computer}}. Accounts and imported data stay.",
         "title": "Remove all credentials?"
       },
       "retry": "Retry",
@@ -2535,30 +2620,13 @@
     },
     "preferences": "Preferences",
     "privacy": {
-      "bot": "The switch also covers the Telegram bot this app runs.",
-      "more": "Full list on the privacy page",
+      "more": "What we send",
       "never": {
-        "keys": "API keys, sign-in tokens or passwords",
-        "messages": "What you or the coach write",
-        "name": "Your name or email. There is no {{product}} account.",
-        "plan": "Your Plan",
-        "title": "Never sent",
-        "training": "Your rides, power, heart rate or other training data"
+        "content": "Usage data never includes ride data, power, heart rate, workout steps, or what you or the coach write.",
+        "identity": "It never includes API keys, sign-in tokens, passwords, your name or your email."
       },
       "sent": {
-        "checkIn": "Once a day, even with this switch off: a check-in with the app version, your OS and a random ID",
-        "fields": "With each one: a random install ID, the app version, your OS and your country",
-        "freeModel": "When a free model is offered, and when it is used",
-        "ip": "Your country comes from your IP address. Our server reads it, then deletes the IP.",
-        "lifeHappened": "When you use Life happened on today's workout (only 45 min, can't ride, or tired or sick), undo it, or start or end Keep it easy early; never the workout or its duration",
-        "messages": "How many messages you send, never what they say",
-        "pages": "When the app opens, and which pages you open",
-        "planSteps": "The step of making a new Plan you reached: goal, week, limits, or draft",
-        "planWeek": "You accepted your usual week, and where it came from: history, preference, preset, or athlete",
-        "replies": "For each coach reply: the provider and model, its length in tokens, how long it took, and whether it finished",
-        "steps": "When you connect an AI provider or intervals.icu, make a Plan, approve or reject workout changes, or open an Activity review",
-        "telegram": "When you connect, pair or remove a Telegram bot, when a chat with it starts, and which bot commands you use, never what you type after them",
-        "title": "What we send"
+        "ip": "Your country comes from your IP address. Our server reads it, then deletes the IP."
       },
       "title": "Privacy",
       "usage": {
@@ -2566,7 +2634,7 @@
         "managedNoCheckIn": "Off because {{variable}} is set on this computer. The daily check-in is off too ({{checkInVariable}}). Change it outside {{product}}.",
         "off": "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
         "offNoCheckIn": "Off. The daily check-in is off too ({{variable}}).",
-        "on": "Anonymous counts that show us what to improve.",
+        "on": "Anonymous data about how you use the app, such as screens, buttons, settings and your AI model.",
         "title": "Share usage data"
       },
       "where": "It goes through our server to PostHog, in the US."
@@ -2633,186 +2701,6 @@
       "todayDate": "Today · {{date}}",
       "unavailable": "Spend data unavailable."
     },
-    "telegram": {
-      "attention": {
-        "conflict": "Another app is already using this bot. Stop it there, then choose Check again.",
-        "credentialUnavailable": "The saved bot token can’t be read. Quit and reopen {{product}} and choose Check again, or delete and reconnect the bot.",
-        "daemonUnavailable": "The local coaching service is unavailable. Keep {{product}} open, then choose Check again.",
-        "drainRequired": "A {{telegram}} reply is still finishing. Wait a moment, then try again.",
-        "encryption": "Secure token storage is unavailable. Quit and reopen {{product}}, {{recoveryAction}}, then choose Check again.",
-        "homeMismatch": "Desktop is connected to a different athlete home. Restart {{product}}, then check again.",
-        "identityUnknown": "The saved {{telegram}} connection could not be verified. Choose Check again before trying another action.",
-        "invalidToken": "{{telegram}} rejected the saved token. Delete this connection, then connect a new bot with a copied token from {{botFather}}.",
-        "offline": "{{telegram}} is temporarily offline. {{product}} will retry while {{computer}} is awake and online.",
-        "startFailed": "{{telegram}} could not start. Keep {{product}} open, check the internet connection, then choose Check again.",
-        "storageFailed": "The encrypted bot credential could not be saved. Check local disk access and try again.",
-        "storageUncertain": "{{telegram}} settings may not have been saved completely. Keep {{telegram}} unchanged and choose Check again before trying another action.",
-        "transferRequired": "This bot belongs to another {{product}} installation or hosted deployment. Delete the connection there, then reconnect it here with a copied token.",
-        "unsafeBackend": "{{product}} won’t read the bot token without secure storage. Quit and reopen {{product}}, then choose Check again."
-      },
-      "availability": "{{telegram}} works only while {{product}} and its local coaching service are running, and {{computer}} is awake and online.",
-      "channel": {
-        "conflict": "Polling conflict",
-        "connecting": "Connecting",
-        "failed": "Needs attention",
-        "off": "Off",
-        "online": "Online",
-        "reconnecting": "Reconnecting",
-        "suspended": "Paused while asleep",
-        "tokenRejected": "Token rejected",
-        "transferRequired": "Transfer required",
-        "waitingForCredential": "Needs bot token"
-      },
-      "check": "Check again",
-      "delete": {
-        "action": "Delete",
-        "confirm": "Delete connection",
-        "detail": "This turns the bot off, deletes its encrypted token and allowed-user access from {{computer}}. The {{telegram}} bot and its chat remain in {{telegram}}.",
-        "title": "Delete @{{botUsername}} from {{computer}}?"
-      },
-      "detail": "A dedicated bot is best; it shares your athlete memory, training data, and Plans. Chat history from a previous bot does not move.",
-      "disable": "Turn off",
-      "enable": "Turn on",
-      "feedback": {
-        "failure": {
-          "change": "{{telegram}} settings could not be changed. Try again.",
-          "changeStorageUnverified": "The change was not applied because storage could not be verified. Restart {{product}} and check this setting before trying again.",
-          "changeUncertain": "The {{telegram}} change may have started, but {{product}} could not confirm whether it finished. Restart {{product}} and check this setting before trying again.",
-          "clipboardClearFailed": "The clipboard could not be cleared, so the copied token was not used. The current {{telegram}} bot is unchanged.",
-          "clipboardUnavailable": "The clipboard could not be read. No {{telegram}} token was used.",
-          "connectUncertain": "{{product}} could not confirm the {{telegram}} connection. Restart {{product}} and check {{telegram}} before trying again.",
-          "invalidToken": "{{telegram}} rejected the copied token. The current {{telegram}} bot is unchanged.",
-          "invalidTokenFormat": "The clipboard does not contain a valid {{telegram}} bot token. The current {{telegram}} bot is unchanged.",
-          "pairing": "Pairing could not start. Check the bot connection and try again.",
-          "pairingUncertain": "The primary {{telegram}} user may have been saved, but {{product}} could not verify storage. Restart {{product}} and check {{telegram}} before pairing again.",
-          "pasteToken": "The bot token could not be verified or saved. Copy a fresh token from {{botFather}} and try again.",
-          "removeStorageUnverified": "{{product}} could not confirm the {{telegram}} connection was deleted. Restart {{product}} and check {{telegram}} before trying again.",
-          "removeUncertain": "{{telegram}} connection deletion may not have completed. Restart {{product}} and check whether the bot is still connected before trying again.",
-          "senders": "The allowed-user list could not be changed. Check the user ID and try again.",
-          "storageFailed": "The copied token could not be stored. The current {{telegram}} bot is unchanged.",
-          "tokenNotApplied": "The copied token was not applied. The current {{telegram}} bot is unchanged.",
-          "tokenStorageUnverified": "The copied token was not saved; your {{telegram}} bot is unchanged. Restart {{product}} and check {{telegram}} before trying again.",
-          "unsafeAccess": "{{product}} won’t read the bot token without secure storage. Quit and reopen {{product}}, then choose Check again.",
-          "unsafeToken": "{{product}} won’t save the bot token without secure storage. Quit and reopen {{product}}, copy the token again, then retry.",
-          "unsafeTokenUnchanged": "Without secure storage the token wasn’t saved; your {{telegram}} bot is unchanged. Quit and reopen {{product}}, then copy it again.",
-          "validationUnavailable": "{{telegram}} could not verify the copied token right now. The current {{telegram}} bot is unchanged.",
-          "webhook": "The webhook could not be removed. Check the internet connection and try again.",
-          "webhookRemovalRequired": "The copied bot still uses a webhook. Remove the webhook, then delete the current connection and connect this bot."
-        },
-        "health": {
-          "conflict": "Another service is polling this bot. Stop that deployment, then check again.",
-          "connecting": "{{telegram}} is connecting.",
-          "failed": "{{telegram}} needs attention. Keep the app open, check the connection, and try again.",
-          "gap": "{{telegram}} reconnected after a long gap. Some messages may not have arrived.",
-          "invalidToken": "{{telegram}} rejected this token. Delete the connection, then connect a new bot with a fresh token from {{botFather}}.",
-          "off": "{{telegram}} is off.",
-          "online": "{{telegram}} is online.",
-          "transferRequired": "This bot is still owned by another Desktop installation. Delete the connection there before connecting it here.",
-          "waitingForToken": "Copy a bot token from {{botFather}}, then paste it from the clipboard."
-        },
-        "pairing": {
-          "cancelled": "{{telegram}} pairing was cancelled.",
-          "connected": "{{telegram}} connected to @{{username}}. Pairing needs to be set up.",
-          "expired": "The pairing code expired before it was used. Create a new code when you are ready.",
-          "paired": "{{telegram}} is paired with its primary user.",
-          "ready": "Pairing code ready. Send it to the bot in {{telegram}}.",
-          "refused": "Pairing was refused because this bot already has a primary user.",
-          "replaced": "A new {{telegram}} pairing code is ready. Send it to the bot in {{telegram}}.",
-          "storageFailed": "The primary {{telegram}} user could not be saved. Check local disk access and try pairing again.",
-          "unavailable": "Pairing is unavailable until the {{telegram}} bot can connect."
-        },
-        "platform": {
-          "encryptionAccess": "Secure token storage is unavailable. Quit and reopen {{product}}, {{recoveryAction}}, then choose Check again.",
-          "encryptionSave": "Secure token storage is unavailable. Quit and reopen {{product}}, {{recoveryAction}}, copy the bot token again, then retry.",
-          "encryptionUnchanged": "Secure storage is unavailable, so your {{telegram}} bot is unchanged. Quit and reopen {{product}}, {{recoveryAction}}, then copy the token again.",
-          "offline": "{{telegram}} is offline. {{product}} will keep trying while {{computer}} is awake and online.",
-          "removed": "{{telegram}} connection deleted from {{computer}}.",
-          "suspended": "{{telegram}} polling is paused while {{computer}} sleeps.",
-          "webhookConnect": "The copied bot still uses a webhook. Remove the webhook before pairing it with {{computer}}.",
-          "webhookVerified": "Bot verified. Remove its webhook before pairing it with {{computer}}."
-        },
-        "sender": {
-          "added": "{{telegram}} user added.",
-          "daemonUncertain": "The allowed-user list may have changed, but {{product}} could not confirm it. Restart {{product}} and check the list.",
-          "removed": "{{telegram}} user removed.",
-          "storageUncertain": "The allowed-user list may have changed, but {{product}} could not verify storage. Restart {{product}} and check the list before trying again."
-        },
-        "unavailable": "{{telegram}} settings aren’t available. Keep the app open and try again.",
-        "working": {
-          "acknowledgeGap": "Clearing the {{telegram}} delivery warning…",
-          "addSender": "Adding a {{telegram}} user…",
-          "beginPairing": "Creating a private pairing code…",
-          "cancelPairing": "Cancelling pairing…",
-          "disable": "Turning {{telegram}} off…",
-          "enable": "Turning {{telegram}} on…",
-          "pasteToken": "Reading and verifying the {{telegram}} token…",
-          "reconcile": "Checking the {{telegram}} connection…",
-          "remove": "Deleting the {{telegram}} connection…",
-          "removeSender": "Removing the {{telegram}} user…",
-          "removeWebhook": "Removing the bot’s webhook…"
-        }
-      },
-      "gap": {
-        "acknowledge": "Acknowledge",
-        "detail": "The bot resumed after a long gap, so messages sent during that time may not have reached {{product}}. Check the {{telegram}} chat before clearing this warning.",
-        "title": "Check {{telegram}} for missed messages"
-      },
-      "paired": "Paired with a primary {{telegram}} user",
-      "pairing": {
-        "cancel": "Cancel pairing",
-        "code": "{{telegram}} pairing code",
-        "detail": "A one-minute code ensures only the person with access to {{computer}} can claim the bot.",
-        "expired": "The pairing code expired before it was used. Create a new code when you are ready.",
-        "expires": "Expires {{time}}",
-        "instruction": "Send this code as a private message to @{{username}}. The first account to send it becomes the primary user, and the bot stays online.",
-        "primary": "Pair the primary user",
-        "refused": "Pairing was refused because this bot already has a primary user.",
-        "restart": "Create new code and turn on",
-        "start": "Start pairing and turn on",
-        "storageFailed": "The primary {{telegram}} user could not be saved. Check local disk access and try pairing again.",
-        "storageUncertain": "The primary {{telegram}} user may have been saved, but {{product}} could not verify storage. Restart {{product}} and check {{telegram}} before pairing again.",
-        "title": "Pair your {{telegram}} account",
-        "unavailable": "Pairing is unavailable until the {{telegram}} bot can connect."
-      },
-      "reloadDetail": "Reload the saved connection status before trying another action.",
-      "retry": "Retry",
-      "sender": {
-        "add": "Add user",
-        "additional": "Additional allowed user",
-        "addTitle": "Add a {{telegram}} user ID",
-        "advanced": "Advanced · allowed users",
-        "help": "Add only people you trust to use your coach and shared athlete data.",
-        "list": "Allowed {{telegram}} users",
-        "loadFailed": "Allowed users could not be loaded. {{product}} will try again automatically.",
-        "loading": "Loading allowed users…",
-        "primary": "Primary user · required",
-        "remove": "Remove",
-        "removeAria": "Remove {{telegram}} user {{senderId}}",
-        "removeConfirm": "Remove user",
-        "removeDetail": "This user loses access to your coach and athlete data until you add sender ID {{senderId}} again.",
-        "removeTitle": "Remove {{telegram}} user {{senderId}}?",
-        "validation": "Enter a numeric {{telegram}} user ID with at least two digits."
-      },
-      "setup": {
-        "afterBotfather": "for a bot, copy its token, then return here. {{product}} reads the token directly from the clipboard; there is no token field.",
-        "ask": "Ask",
-        "cancel": "Cancel",
-        "cancelAria": "Cancel {{telegram}} bot setup",
-        "connect": "Connect",
-        "detail": "Connect a {{telegram}} bot with a copied token.",
-        "paste": "Paste token from clipboard",
-        "title": "Create a bot with {{botFather}}"
-      },
-      "suspended": "{{telegram}} polling resumes when {{computer}} wakes.",
-      "title": "Channels",
-      "unavailable": "{{telegram}} status unavailable",
-      "verified": "Bot verified; starting pairing turns {{telegram}} on",
-      "webhook": {
-        "detail": "{{telegram}} cannot deliver to a webhook and {{computer}} at the same time. This explicit action keeps pending updates and lets Desktop begin polling.",
-        "remove": "Remove webhook",
-        "title": "Remove the existing webhook"
-      }
-    },
     "title": "Settings",
     "units": {
       "detail": "Distance and body mass follow this setting. Cycling power-to-weight remains W/kg.",
@@ -2836,6 +2724,9 @@
       "cancelLabel": "Cancel API key setup",
       "change": "Change",
       "chatgptActivating": "Signed in · Activating coach…",
+      "check": {
+        "checking": "Checking that {{provider}} answers…"
+      },
       "choose": "Choose",
       "claude": {
         "badge": {
@@ -2901,8 +2792,7 @@
         "fastAndCheap": "fast & cheap",
         "faster": "faster",
         "manyModels": "one key, many models",
-        "mostCapable": "most capable",
-        "recommended": "recommended"
+        "mostCapable": "most capable"
       },
       "modelVia": "{{model}} (via {{provider}})",
       "otherModel": "Other model…",
@@ -2958,7 +2848,6 @@
       "retryActivation": "Retry activation",
       "signIn": "Sign in with {{chatgpt}}"
     },
-    "chatSubtitle": "Connect what your coach needs. {{telegram}} is optional and never blocks Chat.",
     "checking": {
       "heading": "Checking your setup",
       "rowSubtitle": "Checking what is already connected…",
@@ -2999,10 +2888,13 @@
       },
       "receipt": {
         "ai": "Coach AI connected: {{provider}}",
+        "aiChecking": "Checking Coach AI: {{provider}}…",
         "aiCreditsRanOut": "Coach AI: {{provider}}, credits ran out",
         "aiFreeBlocked": "Coach AI: {{provider}} free model blocked",
         "aiKeyFailed": "Coach AI: {{provider}} key not working",
         "aiNoCredits": "Coach AI: {{provider}}, no credits yet",
+        "aiNotAnswering": "Coach AI: {{provider}} didn’t answer a test message",
+        "aiUnreachable": "Coach AI: {{provider}} couldn’t be reached",
         "training": "Training data connected: {{source}}",
         "trainingFiles": "Training data added: ride files"
       },
@@ -3099,31 +2991,6 @@
     "settingsHeading": "Setup",
     "startCoaching": "Start coaching",
     "statusUnavailable": "Setup status couldn’t be loaded. Check that {{product}} is running, then try again.",
-    "telegram": {
-      "announcement": "{{telegram}} bot setup opened below this row.",
-      "ask": "Ask",
-      "availability": "{{telegram}} works while {{product}} is running and {{computer}} is awake and online.",
-      "cancelLabel": "Cancel {{telegram}} bot setup",
-      "checkAgain": "Check again",
-      "connecting": "Connecting…",
-      "create": "Create",
-      "createAfterBotFather": "for a bot, copy its token, then return here. {{product}} reads and verifies the token directly from the clipboard; the token is never shown.",
-      "createCopy": "Ask {{botFather}} for a bot, copy its token, then return here. {{product}} reads and verifies the token directly from the clipboard; the token is never shown.",
-      "createLabel": "Create {{telegram}} bot",
-      "createTitle": "Create a bot with {{botFather}}",
-      "delete": "Delete",
-      "deleteConnection": "Delete connection",
-      "deleteCopy": "This turns {{telegram}} off and deletes the encrypted token and allowed-user access from {{computer}}. The {{telegram}} bot and chat remain in {{telegram}}.",
-      "deleteLabel": "Delete the {{telegram}} connection",
-      "deleteTitle": "Delete the {{telegram}} connection?",
-      "deleting": "Deleting…",
-      "notDeleted": "The {{telegram}} connection was not deleted from {{computer}}.",
-      "optional": "Optional",
-      "unappliedToken": "The copied token was not applied. The current {{telegram}} bot is unchanged.",
-      "useToken": "Use copied token",
-      "verified": "Bot verified · @{{username}}",
-      "verifiedPrefix": "Bot verified"
-    },
     "training": {
       "cancelLabel": "Cancel {{intervals}} setup",
       "cancelSignIn": "Cancel sign-in",
@@ -3185,10 +3052,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "{{operatingSystem}} encryption is unavailable. Make sure {{keychain}} is available, then try again.",
         "windows": "{{operatingSystem}} credential encryption ({{encryption}}) is unavailable. Quit and reopen {{product}}, then try again."
-      },
-      "credentialRecoveryAction": {
-        "mac": "unlock your login keychain",
-        "windows": "make sure {{operatingSystem}} credential encryption ({{encryption}}) is available"
       }
     }
   },

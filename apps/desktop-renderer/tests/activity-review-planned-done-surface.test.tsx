@@ -1,5 +1,5 @@
 import { renderLocalized as render } from "./language-harness";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PlanCalendarRide, PlanCalendarRidePlanDetail } from "@enduragent/coach-contract";
 import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
@@ -261,7 +261,7 @@ describe("planned against done on a confirmed ride", () => {
       "Weighted average power",
       "Average heart rate",
       "Perceived exertion",
-      "Laps and best efforts",
+      "Best efforts",
     ]);
     expect(facts).toHaveTextContent("Weighted average power229 W");
     expect(within(facts).getByRole("link", { name: "Open in intervals.icu" })).toHaveAttribute(
@@ -281,6 +281,81 @@ describe("planned against done on a confirmed ride", () => {
       expect(element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     expect(order.every((element) => element !== null)).toBe(true);
+  });
+
+  it("marks a lap whose missing power readings lower its average, and explains it in an info tooltip", () => {
+    const dropout = MAIN_SLOTS.map((entry, index) =>
+      index === 3
+        ? slot(
+            3,
+            480,
+            done(480, 196, { powerReadingsMissing: true, power: { kind: "below", watts: 56 } }),
+          )
+        : entry,
+    );
+    show(
+      stepsDetail({
+        alignedBy: byLaps(dropout, [
+          { kind: "step", slot: 0 },
+          { kind: "repeat", role: "work", reps: [{ rep: 1, slot: 1 }], averagePowerW: 258 },
+          { kind: "repeat", role: "work", reps: [{ rep: 2, slot: 3 }], averagePowerW: 196 },
+          { kind: "repeat", role: "work", reps: [{ rep: 3, slot: 5 }], averagePowerW: 263 },
+          ...MAIN_ROWS.slice(2),
+        ]),
+      }),
+    );
+    render(<ActivityReviewView />);
+
+    expect(rows()[3]).toEqual([
+      "Rep 2",
+      "8 min at 252–265 W",
+      "8 min at 196 W* some power readings missing",
+      "56 W below",
+    ]);
+    expect(document.querySelectorAll("[data-missing-power]")).toHaveLength(1);
+    expect(document.querySelector("[data-planned-done]")).toHaveTextContent(
+      "* Some seconds have no power reading.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Missing power readings" }));
+    expect(
+      screen.getByText(
+        "Seconds with no power reading count as 0 W, so this average is lower than you rode.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("marks a shared row when one of its laps has missing power readings, and nothing without them", () => {
+    show(stepsDetail());
+    render(<ActivityReviewView />);
+
+    expect(document.querySelector("[data-missing-power]")).toBeNull();
+    expect(document.querySelector("[data-planned-done-missing-power]")).toBeNull();
+
+    const missing = (at: number, seconds: number, watts: number) =>
+      MAIN_SLOTS.map((entry, index) =>
+        index === at
+          ? slot(at, seconds, done(seconds, watts, { ...IN_BAND, powerReadingsMissing: true }))
+          : entry,
+      );
+    show(stepsDetail({ alignedBy: byLaps(missing(3, 480, 256), MAIN_ROWS) }));
+
+    expect(rows()[2]).toEqual([
+      "Reps 1 to 3",
+      "8 min at 252–265 W",
+      "8 min at 258, 256, 263 W* some power readings missing",
+      "As planned",
+    ]);
+
+    show(stepsDetail({ alignedBy: byLaps(missing(4, 240, 120), MAIN_ROWS) }));
+
+    expect(rows()[4]).toEqual([
+      "Recoveries",
+      "3 × 4 min easy",
+      "3 × 4 min, 148 W* some power readings missing",
+      "As planned",
+    ]);
+    expect(document.querySelectorAll("[data-missing-power]")).toHaveLength(1);
+    expect(document.querySelector("[data-planned-done-missing-power]")).not.toBeNull();
   });
 
   it("draws the done line up to where a short step stopped, never across its gap", () => {

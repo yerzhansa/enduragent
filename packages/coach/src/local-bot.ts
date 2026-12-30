@@ -1,25 +1,22 @@
 import {
   bootstrapReference,
-  getCoachHome,
-  reportFatal,
-  runBinary,
-  type BinaryConfig,
-  type PreparedCoachComposition,
+  type AthleteDataReader,
   type Config,
+  type ReferenceRuntime,
   type Sport,
 } from "@enduragent/core";
 import { resolveAthleteHome, type AthleteHome } from "@enduragent/kernel-node/home";
-import { cyclingSport } from "@enduragent/sport-cycling";
-import { migrateCyclingLegacySections } from "@enduragent/sport-cycling/migrate";
-import { createStoreRuntime, type StoreRuntime, type StoreRuntimeDependencies } from "./store-runtime.js";
+import {
+  createStoreRuntime,
+  type StoreRuntime,
+  type StoreRuntimeDependencies,
+} from "./store-runtime.js";
 
-const cyclingBinary: BinaryConfig = Object.freeze({
-  binaryName: "cycling-coach",
-  displayName: "Cycling Coach",
-  dataSubdir: "cycling",
-  keychainPrefix: "cycling-coach",
-  homeEnvVar: "CYCLING_COACH_HOME",
-});
+export interface PreparedCoachComposition {
+  readonly athleteData?: AthleteDataReader;
+  readonly reference?: ReferenceRuntime;
+  readonly close?: () => Promise<void>;
+}
 
 export interface LocalBotDependencies {
   readonly env?: Record<string, string | undefined>;
@@ -44,37 +41,24 @@ export async function prepareStoreCoachComposition(
     sport: input.sport,
     startScheduler: false,
     attemptLedgerForRun: () => {
-      if (runtime === undefined) throw new Error("Store runtime has not started its paired window.");
+      if (runtime === undefined)
+        throw new Error("Store runtime has not started its paired window.");
       return runtime.attemptLedgerForRun();
     },
   });
-  runtime = (dependencies.createRuntime ?? ((options) => createStoreRuntime(options)))({
+  const storeRuntime = (dependencies.createRuntime ?? ((options) => createStoreRuntime(options)))({
     env,
     config: input.config,
     home,
     reference,
     dependencies: dependencies.runtimeDependencies,
   });
-  await runtime.runWindow();
-  runtime.startScheduler();
+  runtime = storeRuntime;
+  await storeRuntime.runWindow();
+  storeRuntime.startScheduler();
   return Object.freeze({
-    athleteData: runtime.athleteData,
+    athleteData: storeRuntime.athleteData,
     reference,
-    close: () => runtime!.close(),
+    close: () => storeRuntime.close(),
   });
-}
-
-async function main(): Promise<void> {
-  try {
-    await runBinary(cyclingSport, cyclingBinary, {
-      prepare: (input) => prepareStoreCoachComposition(input),
-      onStartup: (memory) => migrateCyclingLegacySections(memory),
-    });
-  } catch (error) {
-    reportFatal(error, { dataDir: getCoachHome(cyclingBinary.binaryName) });
-  }
-}
-
-if (process.argv[1] !== undefined && import.meta.url === new URL(process.argv[1], "file:").href) {
-  await main();
 }

@@ -1,17 +1,25 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
+import { USAGE_EVENT_NAMES, USAGE_EVENT_RENDERER_EVENTS } from "@enduragent/coach-contract";
 import {
   createDesktopUsageEvents,
   readDesktopUsageEventsState,
+  usageDayMarkFile,
+  usageLastVersionFile,
   USAGE_EVENTS_ENDPOINT_VARIABLE,
   type DesktopUsageEvents,
 } from "@enduragent/core";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type * as RendererTypes from "../../desktop-renderer/src/usage-events/types.js";
 import type { DesktopRelease } from "../src/main/desktop-heartbeat.js";
-import { createDesktopUsage, publishUsageEventsEndpoint } from "../src/main/desktop-usage.js";
+import {
+  createDesktopUsage,
+  publishUsageEventsEndpoint,
+  startupErrorCause,
+  type DesktopLaunch,
+} from "../src/main/desktop-usage.js";
 import {
   DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL,
   DESKTOP_USAGE_EVENTS_READ_CHANNEL,
@@ -39,10 +47,20 @@ function harness(
   options: {
     readonly environment?: Readonly<Record<string, string | undefined>>;
     readonly trusted?: boolean;
+    readonly launch?: DesktopLaunch;
+    readonly storeInstall?: boolean;
+    readonly lastVersion?: unknown;
+    readonly now?: () => number;
   } = {},
 ) {
   const homeRoot = mkdtempSync(join(tmpdir(), "desktop-usage-events-"));
   roots.push(homeRoot);
+  if (options.lastVersion !== undefined) {
+    writeFileSync(
+      join(homeRoot, usageLastVersionFile("desktop")),
+      JSON.stringify(options.lastVersion),
+    );
+  }
   const sent: Array<Record<string, unknown>> = [];
   const release: DesktopRelease = {
     official: false,
@@ -64,6 +82,9 @@ function harness(
       return events;
     },
     isTrusted: () => options.trusted ?? true,
+    ...(options.launch === undefined ? {} : { launch: () => options.launch as DesktopLaunch }),
+    ...(options.storeInstall === undefined ? {} : { storeInstall: options.storeInstall }),
+    ...(options.now === undefined ? {} : { now: options.now }),
   });
   const handlers = new Map<string, Handler>();
   usage.installIpc(
@@ -162,6 +183,145 @@ describe("desktop usage events first launch and switch", () => {
   });
 });
 
+describe("desktop usage events about the version in use", () => {
+  it("says how the app was opened", async () => {
+    for (const launch of ["user", "login"] as const) {
+      const test = harness({ launch });
+      test.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL);
+      await test.settled();
+      expect(test.sent[0]).toMatchObject({ event: "app_opened", properties: { launch } });
+      test.usage.close();
+    }
+  });
+
+  it("reports an update once, with the version before it and how it was installed", async () => {
+    const test = harness({ lastVersion: { version: "0.5.0" } });
+    test.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL);
+    await test.settled();
+    expect(test.sent.map((body) => [body.event, body.properties])).toEqual([
+      ["app_opened", {}],
+      ["app_updated", { from_version: "0.5.0", how: "other" }],
+    ]);
+    expect(test.sent[1]).toMatchObject({ app_version: "0.6.0" });
+    expect(
+      JSON.parse(readFileSync(join(test.homeRoot, usageLastVersionFile("desktop")), "utf8")),
+    ).toEqual({ version: "0.6.0" });
+    test.usage.close();
+
+    const store = harness({ lastVersion: { version: "0.5.0" }, storeInstall: true });
+    store.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL);
+    await store.settled();
+    expect(store.sent[1]).toMatchObject({
+      event: "app_updated",
+      properties: { from_version: "0.5.0", how: "store" },
+    });
+    store.usage.close();
+  });
+
+  it("carries the restart button across the restart, and reports an install that did not happen", async () => {
+    const before = harness({ lastVersion: { version: "0.6.0" } });
+    before.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL);
+    before.usage.expectUpdate("0.7.0", "restart-button");
+    await before.settled();
+    expect(before.sent.map((body) => body.event)).toEqual(["app_opened"]);
+    const marked: unknown = JSON.parse(
+      readFileSync(join(before.homeRoot, usageLastVersionFile("desktop")), "utf8"),
+    );
+    expect(marked).toEqual({
+      version: "0.6.0",
+      pending: { toVersion: "0.7.0", how: "restart-button" },
+    });
+    before.usage.close();
+
+    const stillOld = harness({ lastVersion: marked });
+    stillOld.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL);
+    await stillOld.settled();
+    expect(stillOld.sent.map((body) => [body.event, body.properties])).toEqual([
+      ["app_opened", {}],
+      ["update_failed", { stage: "install", outcome: "failed" }],
+    ]);
+    stillOld.usage.close();
+  });
+
+  it("names startup errors by cause", () => {
+    expect(startupErrorCause("contention")).toBe("contention");
+    expect(startupErrorCause("version-mismatch")).toBe("version-mismatch");
+    expect(startupErrorCause("restart-exhausted")).toBe("service-stopped");
+    expect(startupErrorCause("termination-failed")).toBe("unavailable");
+    expect(startupErrorCause("unexpected")).toBe("unexpected");
+  });
+});
+
+describe("desktop usage events around feedback", () => {
+  it("links sent feedback to the page it was sent from, and to nothing before a page opened", async () => {
+    const test = harness();
+    const id = "a1b2c3d4-e5f6-4789-a012-3456789abcde";
+    test.usage.recordFeedbackSent(id);
+    test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, {
+      name: "page_opened",
+      properties: { page: "calendar" },
+    });
+    test.usage.recordFeedbackSent(id);
+    await test.settled();
+    expect(test.sent.map((body) => [body.event, body.properties])).toEqual([
+      ["page_opened", { page: "calendar" }],
+      ["feedback_sent", { page: "calendar", feedback_id: id }],
+    ]);
+    expect(test.sent[0]?.session_id).toBe(test.sent[1]?.session_id);
+    expect(test.sent[1]?.session_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/u);
+    test.usage.close();
+  });
+
+  it("sends no feedback event while sharing is off", async () => {
+    const test = harness();
+    test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, {
+      name: "page_opened",
+      properties: { page: "chat" },
+    });
+    await test.settled();
+    test.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "sharing", sharing: false });
+    test.usage.recordFeedbackSent("a1b2c3d4-e5f6-4789-a012-3456789abcde");
+    await test.settled();
+    expect(test.sent.map((body) => body.event)).toEqual(["page_opened"]);
+    test.usage.close();
+  });
+});
+
+describe("desktop usage events daily state", () => {
+  const STATE = { name: "app_state", properties: { ai_lane: "none", language: "en" } };
+  const at = (day: number, hour: number): number => new Date(2026, 11, day, hour).getTime();
+
+  it("sends the app state once per local day", async () => {
+    let now = at(27, 9);
+    const test = harness({ now: () => now });
+    test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, STATE);
+    now = at(27, 23);
+    test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, STATE);
+    now = at(28, 0);
+    test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, STATE);
+    await test.settled();
+    expect(test.sent.map((body) => [body.event, body.properties])).toEqual([
+      ["app_state", STATE.properties],
+      ["app_state", STATE.properties],
+    ]);
+    expect(
+      JSON.parse(readFileSync(join(test.homeRoot, usageDayMarkFile("desktop")), "utf8")),
+    ).toEqual({ day: "2026-12-28" });
+    test.usage.close();
+  });
+
+  it("keeps the day open while sharing is off, so it is sent once sharing is on", async () => {
+    const test = harness({ now: () => at(27, 9) });
+    test.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "sharing", sharing: false });
+    test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, STATE);
+    test.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "sharing", sharing: true });
+    test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, STATE);
+    await test.settled();
+    expect(test.sent.map((body) => body.event)).toEqual(["app_state"]);
+    test.usage.close();
+  });
+});
+
 describe("desktop usage events locked off", () => {
   it("names the variable or CI service, refuses state writes, and sends nothing", async () => {
     for (const [environment, lock] of [
@@ -253,27 +413,34 @@ describe("desktop usage events contract", () => {
     expectTypeOf<RendererTypes.UsageEventsView>().toEqualTypeOf<UsageEventsView>();
     expectTypeOf<RendererTypes.UsageEventsChange>().toEqualTypeOf<UsageEventsChange>();
     expectTypeOf<RendererTypes.UsageEventsLock>().toEqualTypeOf<UsageEventsLock>();
-    const rendererNames: Record<RendererTypes.RendererUsageEvent["name"], true> = {
-      page_opened: true,
-      provider_connected: true,
-      intervals_connected: true,
-      message_sent: true,
-      plan_created: true,
-      plan_creation_step_reached: true,
-      plan_creation_week_accepted: true,
-      change_set_decided: true,
-      life_happened_applied: true,
-      life_happened_undone: true,
-      keep_it_easy_decided: true,
-      activity_review_opened: true,
-      telegram_bot_connected: true,
-      telegram_paired: true,
-      telegram_disconnected: true,
-      free_model_offered: true,
-      free_model_used: true,
-      buy_credits_clicked: true,
-    };
-    expect(Object.keys(rendererNames).sort()).toEqual([...RENDERER_USAGE_EVENTS].sort());
+    expectTypeOf<RendererTypes.RendererUsageEvent["name"]>().toEqualTypeOf<
+      (typeof USAGE_EVENT_RENDERER_EVENTS)[number]
+    >();
+    expect(RENDERER_USAGE_EVENTS).toBe(USAGE_EVENT_RENDERER_EVENTS);
+    const neverFromTheWindow = USAGE_EVENT_NAMES.filter(
+      (name) => !RENDERER_USAGE_EVENTS.includes(name),
+    );
+    expect(neverFromTheWindow.sort()).toEqual([
+      "app_opened",
+      "app_updated",
+      "calendar_custom_opened",
+      "calendar_custom_removed",
+      "coach_reply_finished",
+      "enduragent_account_erased",
+      "feedback_sent",
+      "free_credits_exhausted",
+      "free_credits_low",
+      "free_grants_paused_shown",
+      "startup_error_shown",
+      "tray_item_used",
+      "update_check_finished",
+      "update_downloaded",
+      "update_failed",
+      "workout_review_canceled",
+      "workout_review_failed",
+      "workout_review_sent",
+      "workout_review_shown",
+    ]);
   });
 
   it("parses views, changes and renderer events strictly", () => {
@@ -321,12 +488,16 @@ describe("desktop usage events contract", () => {
       parseRendererUsageEvent({ name: "change_set_decided", properties: { decision: "approved" } }),
     ).toBeUndefined();
 
-    for (const name of ["telegram_bot_connected", "telegram_paired", "telegram_disconnected"]) {
-      expect(parseRendererUsageEvent({ name })).toEqual({ name, properties: {} });
-      expect(parseRendererUsageEvent({ name, properties: { username: "bot" } })).toBeUndefined();
+    for (const name of [
+      "telegram_bot_connected",
+      "telegram_paired",
+      "telegram_disconnected",
+      "telegram_command_used",
+    ]) {
+      expect(parseRendererUsageEvent({ name })).toBeUndefined();
     }
     expect(
-      parseRendererUsageEvent({ name: "telegram_command_used", properties: { command: "plan" } }),
+      parseRendererUsageEvent({ name: "intervals_connected", properties: { username: "rider" } }),
     ).toBeUndefined();
   });
 });

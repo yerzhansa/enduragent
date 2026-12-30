@@ -8,8 +8,15 @@ import {
   type ConversationHistoryActions,
   type ConversationHistoryState,
 } from "../state/conversation-history-slice";
+import { recordUsage } from "../usage-events/record";
 
 const REFUSAL_REREAD_MS = 5_000;
+
+const SCOPE_SENT = {
+  "older-than-90-days": "90-days",
+  "older-than-1-year": "1-year",
+  everything: "everything",
+} as const satisfies Record<ConversationHistoryScope, string>;
 
 export interface ConversationHistoryController extends ConversationHistoryActions {
   dispose(): void;
@@ -58,7 +65,10 @@ export function createConversationHistoryController(input: {
           outcome = answer.reason;
           refresh();
         } else outcome = answer.status;
-        if (outcome === "deleted") await input.afterErase();
+        if (outcome === "deleted") {
+          recordUsage({ name: "history_deleted", properties: { scope: SCOPE_SENT[scope] } });
+          await input.afterErase();
+        }
       } catch {
         if (outcome !== "deleted") outcome = "failed";
       } finally {

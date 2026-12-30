@@ -218,7 +218,7 @@ async function confirmReplacement(scenario: Scenario, connected = true) {
   expect((await scenario.backend.card())?.calendarWindow).toEqual(
     connected ? { startDate: "1998-01-04", endDate: "1998-01-09" } : null,
   );
-  await scenario.page.getByRole("button", { name: "Activate Plan", exact: true }).click();
+  await scenario.page.locator('[data-opens-confirm="activate"]').click();
   const dialog = scenario.page.getByRole("dialog", { name: "Close and activate?", exact: true });
   await expect(dialog).toContainText("closes and the new Plan starts now; today’s workout stays.");
   await expect(dialog).toContainText(
@@ -248,7 +248,7 @@ test("opens the Calendar with the Approve sheet once a new Plan is activated in 
   const scenario = await launch(playwright, { waitForApprove: true });
   try {
     await replacementDraft(scenario);
-    await scenario.page.getByRole("button", { name: "Activate Plan", exact: true }).click();
+    await scenario.page.locator('[data-opens-confirm="activate"]').click();
     await scenario.page
       .getByRole("dialog", { name: "Close and activate?", exact: true })
       .getByRole("button", { name: "Activate new Plan", exact: true })
@@ -292,7 +292,7 @@ test("keeps the old Plan on intervals.icu until the Replace is approved, then ta
     expect(oldLater.length, "the old Plan's later workouts on intervals.icu").toBeGreaterThan(0);
 
     await replacementDraft(scenario);
-    await scenario.page.getByRole("button", { name: "Activate Plan", exact: true }).click();
+    await scenario.page.locator('[data-opens-confirm="activate"]').click();
     const dialog = scenario.page.getByRole("dialog", { name: "Close and activate?", exact: true });
     await expect
       .soft(dialog)

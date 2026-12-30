@@ -34,10 +34,7 @@ import {
   credentialChangesBlocked,
   repairRequiredCredential,
 } from "../../settings/credential-controller";
-import {
-  nonTelegramSettingsMutationActive,
-  settingsMutationActive,
-} from "../../state/settings-slice";
+import { settingsMutationActive } from "../../state/settings-slice";
 import { coachSetup, coachSignIn as signInInFlight } from "../../state/onboarding-slice";
 import { freeCoachOffered } from "../../state/free-coach-slice";
 import { freeCoachView } from "../../free-coach/view";
@@ -47,6 +44,9 @@ import { focusDropped, freeCoachFocusTarget, returnFocusWhenReady } from "../fre
 import { FREE_COACH_COPY } from "../free-coach/copy";
 import { freeCoachSignInResult, SignInStatus } from "../free-coach/SignInStatus";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
+import { aiCheckRow } from "./ai-check-row";
+import { useCoachProviderName } from "./CoachSetupTimeline";
 import {
   AI_PANEL_ANNOUNCEMENTS,
   aiRowTooltipCopy,
@@ -92,11 +92,7 @@ export function AiRow(props: {
   const freeCoachWaiting = freeCoachResult?.kind === "waiting";
   const freeCoachRowShown = useFreeCoachRowShown() && props.placement === "settings";
   const tooltip = aiRowTooltipCopy(freeCoachShown);
-  const settingsMutating = useEnduragentStore((state) =>
-    props.placement === "settings"
-      ? settingsMutationActive(state.settings)
-      : nonTelegramSettingsMutationActive(state.settings),
-  );
+  const settingsMutating = useEnduragentStore((state) => settingsMutationActive(state.settings));
   const repairRequired = repairRequiredCredential(credentialSettings) !== null;
   const setupBlocked =
     surface.loading ||
@@ -152,6 +148,9 @@ export function AiRow(props: {
   const chatGptLoginPending =
     chatGptPhase === "waiting-for-browser" || chatGptPhase === "completing-sign-in";
   const openRouter = surface.openRouter;
+  const sending = useEnduragentStore((state) => state.coachChat.state?.sending);
+  const aiCheck = useEnduragentStore((state) => state.coachChat.state?.aiCheck);
+  const providerName = useCoachProviderName();
   const openRouterStored = wizard.credentialStatus.openrouter === "configured";
   const previousOpenRouterPhase = useRef(openRouter.signIn.phase);
   const closePanel = (): void => {
@@ -295,6 +294,10 @@ export function AiRow(props: {
           freeCoachShown,
         );
   const hasDisplayedProvider = lane !== null || showsActiveProviderOutsideCatalogue;
+  const checked =
+    ready && picked === null && panel === null
+      ? aiCheckRow(sending, aiCheck, configuration?.active?.provider ?? null, providerName)
+      : null;
   const keyProviders = apiKeyProviders(configuration);
   const keySlot = DESKTOP_CREDENTIAL_SLOTS.find((slot) => slot === draft?.provider.provider);
   const ownsError = errorSection(wizard.fixedError, surface.lastCommit) === "provider";
@@ -307,7 +310,16 @@ export function AiRow(props: {
     return (anthropic ?? keyProviders[0])?.provider ?? null;
   };
 
+  const laneChosen = (next: SetupLane): void => {
+    if (actions === null || (ready && next === lane)) return;
+    recordUsage({
+      name: "ai_lane_chosen",
+      properties: { lane: next, from: coach ? "setup-card" : "settings" },
+    });
+  };
+
   const choose = (next: SetupLane): void => {
+    laneChosen(next);
     if (next !== "openrouter") actions?.openRouter.dismiss();
     const reactivatesOpenRouter = next === "openrouter" && lane !== next && openRouterStored;
     const opensPanel =
@@ -341,6 +353,7 @@ export function AiRow(props: {
   };
 
   const pasteKeyInstead = (): void => {
+    laneChosen("api-key");
     actions?.selectProvider("openrouter");
     setPicked("api-key");
     setPanelLane("api-key");
@@ -462,7 +475,7 @@ export function AiRow(props: {
                 ? "pending"
                 : lane === "openrouter" && openRouter.credit === "never-paid"
                   ? "attention"
-                  : "ready"
+                  : (checked?.status ?? "ready")
           }
           title={
             coach
@@ -486,7 +499,7 @@ export function AiRow(props: {
                       ? FREE_COACH_COPY.signingInGoogle
                       : COACH_SETUP_COPY.aiSubtitle,
                   )
-                : say(copy.subtitle)
+                : say(checked?.subtitle ?? copy.subtitle)
           }
           announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
           {...(coach
@@ -507,6 +520,7 @@ export function AiRow(props: {
                   variant="default"
                   size="sm"
                   data-setup-trigger="ai"
+                  data-usage="setup.ai.open-picker"
                   disabled={controlsDisabled}
                   onClick={() => {
                     actions?.detectClaudeCli();
@@ -567,6 +581,9 @@ export function AiRow(props: {
                   type="button"
                   variant="ghost"
                   size="sm"
+                  data-usage={
+                    chatGptLoginPending ? "setup.ai.cancel-sign-in" : "setup.ai.close-panel"
+                  }
                   disabled={chatGptLoginPending ? surface.loading : controlsDisabled}
                   {...(chatGptLoginPending
                     ? { "aria-label": say(CHATGPT_CANCEL_SIGN_IN_LABEL) }
@@ -583,6 +600,9 @@ export function AiRow(props: {
                 type="button"
                 variant="default"
                 size="sm"
+                data-usage={
+                  chatGptStored ? "setup.ai.retry-chatgpt-activation" : "setup.ai.sign-in-chatgpt"
+                }
                 disabled={controlsDisabled}
                 onClick={() => {
                   if (chatGptStored) actions?.retryChatGptActivation();

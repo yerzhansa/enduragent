@@ -1,5 +1,5 @@
 import { Worker, type WorkerOptions } from "node:worker_threads";
-import type { RideFileLap } from "@enduragent/kernel/planning";
+import { RideRowFieldsSchema, type RideFileLap } from "@enduragent/kernel/planning";
 import { storable, type FileLaps } from "./ride-file-parse.js";
 
 export interface RideFileParseLimits {
@@ -38,9 +38,12 @@ function lapOf(value: unknown): RideFileLap | null {
     return null;
   }
   const { startUtc, elapsedS, timerS } = value;
-  return typeof startUtc === "number" && typeof elapsedS === "number" && typeof timerS === "number"
-    ? { startUtc, elapsedS, timerS }
-    : null;
+  if (typeof startUtc !== "number" || typeof elapsedS !== "number" || typeof timerS !== "number") {
+    return null;
+  }
+  if (!("fields" in value)) return { startUtc, elapsedS, timerS };
+  const fields = RideRowFieldsSchema.safeParse(value.fields);
+  return fields.success ? { startUtc, elapsedS, timerS, fields: fields.data } : null;
 }
 
 function fileLapsOf(message: unknown): FileLaps | null {

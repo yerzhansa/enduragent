@@ -160,7 +160,7 @@ const FACTS: readonly Fact[] = [
     file: `${CHAT}/feed.ts`,
     code: "createChatFeed",
     rules: ["tick-shows-a-gap"],
-    sha: "c7f2e3831911",
+    sha: "ecaf6824c2ae",
   },
   {
     file: `${CHAT}/wire.ts`,

@@ -3,6 +3,7 @@ import type { StateCreator } from "zustand";
 import type { DesktopCoachClient } from "../coach-client";
 import { EMPTY_CHAT, type ChatSurface } from "../coach-chat/state";
 import { freeCoachKeyed } from "../onboarding/coach-setup";
+import type { RendererUsageEvent } from "../usage-events/types";
 import type { EnduragentState } from "./store";
 
 export interface CoachChatActions {
@@ -20,6 +21,7 @@ export interface CoachChatActions {
   loadTo(seq: number): Promise<void>;
   open(): void;
   moveOldMessages(): void;
+  record(event: RendererUsageEvent): void;
 }
 
 export interface ComposerPrefill {

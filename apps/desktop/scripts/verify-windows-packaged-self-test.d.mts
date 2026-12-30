@@ -19,6 +19,8 @@ export function observeProcessExit(child: ProcessExitSource): Promise<ProcessExi
 
 export function createWindowsSecurityControlPipeName(candidate: string): string;
 
+export function selfTestFailureCode(stdout: string): string;
+
 export interface DesktopStartupObserver {
   write(chunk: unknown): void;
   describe(): string;
@@ -66,8 +68,6 @@ export type SecuritySmokeShutdownStage =
   | "stdin-accepted"
   | "residency-closed"
   | "ipc-closed"
-  | "telegram-power-closed"
-  | "telegram-coordinator-closed"
   | "daemon-closed"
   | "exit-requested";
 

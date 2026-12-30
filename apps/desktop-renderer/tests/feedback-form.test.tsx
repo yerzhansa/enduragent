@@ -9,6 +9,8 @@ import {
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useEnduragentStore } from "../src/state/store";
+import { USAGE_SURFACE_START } from "../src/state/usage-slice";
 import { Sidebar } from "../src/ui/sidebar/Sidebar";
 import { renderLocalized as render } from "./language-harness";
 
@@ -47,7 +49,17 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  useEnduragentStore.setState({ usage: USAGE_SURFACE_START });
 });
+
+function share(sharing: boolean): void {
+  useEnduragentStore.setState({
+    usage: {
+      ...USAGE_SURFACE_START,
+      view: { canSend: true, sharing, lock: null, checkInOffBy: null },
+    },
+  });
+}
 
 function entry(): HTMLElement {
   return screen.getByRole("button", { name: "Feedback" });
@@ -173,10 +185,35 @@ describe("the Feedback form", () => {
   });
 });
 
+describe("the Feedback form and usage data", () => {
+  it.each([
+    ["sharing is on", () => share(true)],
+    ["sharing is off", () => share(false)],
+    ["the app has not read the switch yet", () => undefined],
+  ])("shows no info button about usage data when %s", async (_, arrange) => {
+    arrange();
+    render(<Sidebar />);
+    const form = await openForm();
+
+    expect(within(form).queryByRole("button", { name: /usage data/iu })).toBeNull();
+    expect(form).not.toHaveTextContent("usage data");
+  });
+});
+
+it("shows only the title, the note box and the buttons, and still names the box for screen readers", async () => {
+  render(<Sidebar />);
+  const form = await openForm();
+
+  expect(form).not.toHaveTextContent("Goes to the Enduragent authors");
+  expect(form.querySelector("label")).toBeNull();
+  expect(note(form)).toHaveAccessibleName("Your note");
+  expect(note(form)).toHaveAttribute("placeholder", "What went wrong, or what would help?");
+});
+
 it("the guide describes the Feedback form for desktop", async () => {
   const guide = await readFile(resolve(import.meta.dirname, "../../../guides/privacy.md"), "utf8");
   const section = guide.split("### Feedback\n\n")[1]?.split("\n\n")[0]?.replaceAll("\n", " ");
   expect(section).toContain("choose **Feedback** in the sidebar");
-  expect(section).toContain("On Telegram, send `/feedback` with a note");
-  expect(section).toContain("the channel (`telegram` or `desktop`)");
+  expect(section).toContain("The app sends the note to `feedback.enduragent.icu`");
+  expect(section).toContain("the channel (`desktop`)");
 });

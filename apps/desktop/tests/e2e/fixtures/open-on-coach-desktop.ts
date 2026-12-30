@@ -100,6 +100,7 @@ export interface OpenOnCoachDesktop {
   readonly page: Page;
   readonly modelRequests: readonly ModelRequest[];
   readonly usageEvents: readonly CapturedUsageEvent[];
+  readonly usageEventsRefused: readonly number[];
   readonly authorizeLog: string;
   dropRide(): Promise<void>;
   dropRecentRide(): Promise<void>;
@@ -422,6 +423,7 @@ export const test = base.extend<{
         },
         modelRequests,
         usageEvents: worker.captured,
+        usageEventsRefused: worker.refused,
         authorizeLog,
         dropRide: () => dropRideFile(page!, ride),
         dropRecentRide: () => dropRideFile(page!, recentRide),

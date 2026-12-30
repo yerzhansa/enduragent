@@ -7,7 +7,6 @@ import {
   USAGE_EVENT_PAGES,
   USAGE_EVENT_SURFACE_ONLY,
   USAGE_EVENT_SURFACES,
-  USAGE_EVENT_SURFACES_WITH_OS,
   UsageEventPropertySchemas,
   type UsageEventName,
   type UsageEventSurface,
@@ -38,26 +37,6 @@ const NO_PROPERTY_EVENTS = [
   "enduragent_account_erased",
 ] as const;
 
-const RENDERER_EVENTS_BEFORE_FREE_COACH = [
-  "page_opened",
-  "provider_connected",
-  "intervals_connected",
-  "message_sent",
-  "plan_created",
-  "plan_creation_step_reached",
-  "plan_creation_week_accepted",
-  "change_set_decided",
-  "life_happened_applied",
-  "life_happened_undone",
-  "keep_it_easy_decided",
-  "activity_review_opened",
-  "telegram_bot_connected",
-  "telegram_paired",
-  "telegram_disconnected",
-  "free_model_offered",
-  "free_model_used",
-];
-
 function body(
   event: string,
   surface: UsageEventSurface,
@@ -68,7 +47,7 @@ function body(
     install_id: INSTALL_ID,
     surface,
     app_version: "0.6.0",
-    ...(USAGE_EVENT_SURFACES_WITH_OS.has(surface) ? { os: "macos" } : {}),
+    os: "macos",
     properties,
   };
 }
@@ -144,9 +123,8 @@ describe("Free Coach usage events", () => {
   });
 
   it("lets the window record only Buy credits among the five", () => {
-    expect([...RENDERER_USAGE_EVENTS].sort()).toEqual(
-      [...RENDERER_EVENTS_BEFORE_FREE_COACH, "buy_credits_clicked"].sort(),
-    );
+    expect(RENDERER_USAGE_EVENTS).toContain("buy_credits_clicked");
+    for (const name of NO_PROPERTY_EVENTS) expect(RENDERER_USAGE_EVENTS).not.toContain(name);
     expect(
       parseRendererUsageEvent({
         name: "buy_credits_clicked",

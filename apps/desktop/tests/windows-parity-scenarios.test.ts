@@ -62,7 +62,7 @@ async function expectStage(
 }
 
 describe("Windows parity scenario manifests", () => {
-  it("loads the frozen Chat, Settings, Training, Telegram and Shell/Lifecycle manifests with tested deterministic rows", async () => {
+  it("loads the frozen Chat, Settings, Training and Shell/Lifecycle manifests with tested deterministic rows", async () => {
     const collection = await loadWindowsParityScenarios();
 
     expect(collection.schemaVersion).toBe(1);
@@ -73,7 +73,7 @@ describe("Windows parity scenario manifests", () => {
         (scenario) => scenario.automation === "deterministic",
       ).length,
       vmOnly: collection.scenarios.filter((scenario) => scenario.automation === "vm-only").length,
-    }).toEqual({ total: 121, deterministic: 94, vmOnly: 27 });
+    }).toEqual({ total: 97, deterministic: 76, vmOnly: 21 });
     expect(new Set(collection.scenarios.map((scenario) => scenario.id)).size).toBe(
       collection.scenarios.length,
     );
@@ -124,24 +124,6 @@ describe("Windows parity scenario manifests", () => {
       "training.sync.retryable-recovery",
       "training.sync.protocol-failure",
       "training.sidebar.sync-chip",
-      "telegram.setup.clipboard-connect",
-      "telegram.setup.refusal-recovery",
-      "telegram.connection.delete-only",
-      "telegram.pairing.webhook-removal",
-      "telegram.pairing.primary-user",
-      "telegram.allowed-senders.management",
-      "telegram.allowed-senders.recovery",
-      "telegram.status.redacted-projection",
-      "telegram.lifecycle.daemon-binding",
-      "telegram.lifecycle.turn-off-on",
-      "telegram.lifecycle.conflict-rejection",
-      "telegram.power.sleep-wake",
-      "telegram.power.delivery-gap",
-      "telegram.storage.encrypted-profile",
-      "telegram.storage.failure-truth",
-      "telegram.storage.diagnostics",
-      "telegram.tray.status-projection",
-      "telegram.release-chain.shutdown-drain",
       "shell.bootstrap.user-data",
       "shell.bootstrap.app-identity",
       "shell.single-instance.activation",
@@ -163,6 +145,7 @@ describe("Windows parity scenario manifests", () => {
       "updater.unsigned.version-floor",
       "storage.first-run.configuration",
       "storage.windows.durable-writes",
+      "storage.windows.telegram-cleanup",
     ]);
     expect(Object.isFrozen(collection)).toBe(true);
     expect(Object.isFrozen(collection.manifests)).toBe(true);
@@ -191,7 +174,7 @@ describe("Windows parity scenario manifests", () => {
     expect(Object.isFrozen(scenario.tests)).toBe(true);
   });
 
-  it("registers future Training and Telegram manifests without changing the loader contract", async () => {
+  it("registers future manifests without changing the loader contract", async () => {
     const readFile = reader({
       "chat-settings.scenarios.json": manifest([deterministic()]),
       "training.scenarios.json": manifest([
@@ -202,7 +185,7 @@ describe("Windows parity scenario manifests", () => {
           automation: "vm-only",
         },
       ]),
-      "telegram.scenarios.json": manifest([deterministic("telegram.synthetic")]),
+      "synthetic-surface.scenarios.json": manifest([deterministic("surface.synthetic")]),
     });
 
     const collection = await loadWindowsParityScenarios(
@@ -211,7 +194,7 @@ describe("Windows parity scenario manifests", () => {
         manifestNames: [
           "chat-settings.scenarios.json",
           "training.scenarios.json",
-          "telegram.scenarios.json",
+          "synthetic-surface.scenarios.json",
         ],
       },
       { readFile },
@@ -220,12 +203,12 @@ describe("Windows parity scenario manifests", () => {
     expect(collection.manifests).toEqual([
       "chat-settings.scenarios.json",
       "training.scenarios.json",
-      "telegram.scenarios.json",
+      "synthetic-surface.scenarios.json",
     ]);
     expect(collection.scenarios.map((scenario) => scenario.id)).toEqual([
       "chat.synthetic",
       "training.synthetic",
-      "telegram.synthetic",
+      "surface.synthetic",
     ]);
     expect(readFile).toHaveBeenCalledTimes(3);
   });

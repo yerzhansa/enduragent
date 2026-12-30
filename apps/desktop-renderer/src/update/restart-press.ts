@@ -1,0 +1,14 @@
+import type { UsageEventProperties } from "@enduragent/coach-contract";
+import { recordUsage } from "../usage-events/record";
+import type { DesktopUpdateState } from "./controller";
+
+export function recordRestartPress(
+  state: DesktopUpdateState,
+  placement: UsageEventProperties<"update_restart_pressed">["placement"],
+): void {
+  if (state.status !== "downloaded") return;
+  recordUsage({
+    name: "update_restart_pressed",
+    properties: { placement, to_version: state.version },
+  });
+}

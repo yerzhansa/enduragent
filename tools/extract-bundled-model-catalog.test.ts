@@ -1,22 +1,17 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   ASAR_BUNDLED_CATALOG_ENTRY,
-  IMAGE_BUNDLED_CATALOG_ENTRY,
-  NPM_BUNDLED_CATALOG_ENTRY,
   writeBundledCatalogArtifact,
 } from "./bundled-model-catalog-artifact.js";
 import {
   assertArtifactMatchesGroup,
   extractBundledCatalog,
   normalizeAsarEntryPath,
-  type DockerCommandRunner,
 } from "./extract-bundled-model-catalog.js";
 import { jsonBytes, sha256 } from "./model-catalog-bytes.js";
 import type { ModelCatalogPublicationFile } from "./model-catalog-publication.js";
@@ -28,6 +23,7 @@ import {
   prepareReleaseGroup,
   type PreparedRelease,
 } from "./model-catalog-release-pin.js";
+import { packAsar, writeWindowsUnpackedCatalog } from "./windows-unpacked-catalog-fixture.js";
 
 const nextWriteFile = vi.hoisted((): { failure: Error | undefined } => ({ failure: undefined }));
 
@@ -52,11 +48,6 @@ const TRACKED_SEED = fileURLToPath(
   new URL("../packages/core/src/model-catalog-seed.generated.ts", import.meta.url),
 );
 const OTHER_DIGEST = CatalogDigestSchema.parse("ab".repeat(32));
-const IMAGES = ["cycling-coach", "enduragent"] as const;
-const PLATFORMS = ["linux/amd64", "linux/arm64"] as const;
-const desktopRequire = createRequire(
-  fileURLToPath(new URL("../apps/desktop/package.json", import.meta.url)),
-);
 
 function publicationFile(modelId: string): ModelCatalogPublicationFile {
   return {
@@ -120,77 +111,6 @@ function generatorWrapper(snapshot: unknown): string {
   return `export const GENERATED_MODEL_CATALOG_SEED = ${JSON.stringify(snapshot, null, 2)} as const;\n`;
 }
 
-function isAsarCreateModule(
-  value: unknown,
-): value is { createPackage: (src: string, dest: string) => Promise<unknown> } {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "createPackage" in value &&
-    typeof value.createPackage === "function"
-  );
-}
-
-function loadAsarCreate(): {
-  createPackage: (src: string, dest: string) => Promise<unknown>;
-} {
-  const loaded: unknown = desktopRequire("@electron/asar");
-  if (!isAsarCreateModule(loaded)) {
-    throw new Error("@electron/asar is unavailable");
-  }
-  return { createPackage: (src, dest) => loaded.createPackage(src, dest) };
-}
-
-function packTarball(
-  directory: string,
-  filename: string,
-  files: Readonly<Record<string, string | Uint8Array>>,
-): string {
-  const folder = join(directory, filename.replace(/\.tgz$/u, ""));
-  const listed: string[] = [];
-  for (const [relative, contents] of Object.entries(files)) {
-    const path = join(folder, relative);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, contents);
-    listed.push(relative);
-  }
-  const path = join(directory, filename);
-  execFileSync("tar", ["-czf", path, ...listed], { cwd: folder });
-  return path;
-}
-
-function dockerShim(bytes: Uint8Array): {
-  docker: DockerCommandRunner;
-  calls: string[][];
-} {
-  const calls: string[][] = [];
-  let next = 0;
-  const docker: DockerCommandRunner = async (args) => {
-    calls.push([...args]);
-    if (args[0] === "create") {
-      next += 1;
-      return `container-${next}\n`;
-    }
-    if (args[0] === "cp") {
-      const spec = args[1];
-      const dest = args[2];
-      if (spec === undefined || dest === undefined) {
-        throw new Error("docker cp requires a source and destination");
-      }
-      const file = spec.slice(spec.indexOf(":") + 1);
-      if (file !== IMAGE_BUNDLED_CATALOG_ENTRY) {
-        throw new Error(`docker cp must copy ${IMAGE_BUNDLED_CATALOG_ENTRY}`);
-      }
-      await mkdir(dirname(dest), { recursive: true });
-      await writeFile(dest, bytes);
-      return "";
-    }
-    if (args[0] === "rm") return "";
-    throw new Error(`unexpected docker ${args.join(" ")}`);
-  };
-  return { docker, calls };
-}
-
 describe("materialize and bundled catalog extract", () => {
   const trackedBefore = readFileSync(TRACKED_SEED);
   const workspaceRoot = mkdtempSync(join(tmpdir(), "catalog-materialize-"));
@@ -218,7 +138,7 @@ describe("materialize and bundled catalog extract", () => {
       prepared.snapshot,
     );
     asarPath = join(artifactRoot, "app.asar");
-    await loadAsarCreate().createPackage(asarSource, asarPath);
+    await packAsar(asarSource, asarPath);
   });
 
   afterAll(() => {
@@ -284,24 +204,6 @@ describe("materialize and bundled catalog extract", () => {
     );
   });
 
-  it("npm tarball sealed catalog extracts the same revision+digest for both package names", async () => {
-    const files = {
-      [NPM_BUNDLED_CATALOG_ENTRY]: sealedBytes,
-      "package/dist/index.js": "export const GENERATED_MODEL_CATALOG_SEED = { revision: 99 };\n",
-    };
-    const cycling = packTarball(artifactRoot, "cycling-coach.tgz", files);
-    const alias = packTarball(artifactRoot, "enduragent.tgz", files);
-    expect(readFileSync(join(artifactRoot, "enduragent", NPM_BUNDLED_CATALOG_ENTRY))).toEqual(
-      readFileSync(join(artifactRoot, "cycling-coach", NPM_BUNDLED_CATALOG_ENTRY)),
-    );
-    for (const path of [cycling, alias]) {
-      const extracted = await extractBundledCatalog({ kind: "npm-tarball", path });
-      expect(extracted.revision).toBe(prepared.record.revision);
-      expect(extracted.digest).toBe(prepared.record.digest);
-      assertArtifactMatchesGroup(extracted, prepared.binding);
-    }
-  });
-
   it("macOS zip with Enduragent.app asar extracts the same digest from core dist", async () => {
     const appRoot = join(artifactRoot, "macos");
     mkdirSync(join(appRoot, "Enduragent.app/Contents/Resources"), { recursive: true });
@@ -332,7 +234,7 @@ describe("materialize and bundled catalog extract", () => {
         );
         writeFileSync(join(asarSource, "padding.bin"), Buffer.alloc(previousUnzipMaxBuffer + 1));
         const largeAsar = join(largeRoot, "app.asar");
-        await loadAsarCreate().createPackage(asarSource, largeAsar);
+        await packAsar(asarSource, largeAsar);
         expect(statSync(largeAsar).size).toBeGreaterThan(previousUnzipMaxBuffer);
 
         const appRoot = join(largeRoot, "macos");
@@ -377,38 +279,11 @@ describe("materialize and bundled catalog extract", () => {
     );
   });
 
-  it("oci-image extract via docker shim for both GHCR names and both platforms", async () => {
-    const { docker, calls } = dockerShim(sealedBytes);
-    for (const image of IMAGES) {
-      for (const platform of PLATFORMS) {
-        const reference = `ghcr.io/yerzhansa/${image}:test`;
-        const extracted = await extractBundledCatalog(
-          { kind: "oci-image", reference, image, platform },
-          { docker },
-        );
-        expect(extracted.digest).toBe(prepared.record.digest);
-        expect(extracted.revision).toBe(prepared.record.revision);
-        assertArtifactMatchesGroup(extracted, prepared.binding);
-        expect(calls).toContainEqual(["create", "--platform", platform, reference]);
-        expect(
-          calls.some(
-            (call) =>
-              call[0] === "cp" &&
-              typeof call[1] === "string" &&
-              call[1].endsWith(`:${IMAGE_BUNDLED_CATALOG_ENTRY}`),
-          ),
-        ).toBe(true);
-      }
-    }
-    expect(calls.filter((call) => call[0] === "create")).toHaveLength(4);
-    expect(calls.filter((call) => call[0] === "rm")).toHaveLength(4);
-  });
-
   it("assertArtifactMatchesGroup throws on revision mismatch and digest mismatch", async () => {
-    const path = packTarball(artifactRoot, "assert-match.tgz", {
-      [NPM_BUNDLED_CATALOG_ENTRY]: sealedBytes,
+    const path = await writeWindowsUnpackedCatalog(join(artifactRoot, "assert-match"), {
+      [ASAR_BUNDLED_CATALOG_ENTRY]: sealedBytes,
     });
-    const extracted = await extractBundledCatalog({ kind: "npm-tarball", path });
+    const extracted = await extractBundledCatalog({ kind: "windows-unpacked", path });
     try {
       assertArtifactMatchesGroup(extracted, {
         ...prepared.binding,
@@ -435,41 +310,28 @@ describe("materialize and bundled catalog extract", () => {
   });
 
   it("unreadable artifact (missing, invalid JSON, non-catalog JSON) fails; JavaScript is ignored", async () => {
-    const empty = packTarball(artifactRoot, "empty-catalog.tgz", {
-      "package/dist/index.js": "export const GENERATED_MODEL_CATALOG_SEED = { revision: 1 };\n",
+    const coreDist = "node_modules/@enduragent/core/dist";
+    const empty = await writeWindowsUnpackedCatalog(join(artifactRoot, "empty-catalog"), {
+      [`${coreDist}/index.js`]:
+        "export const GENERATED_MODEL_CATALOG_SEED = { revision: 1 };\n",
     });
-    await expect(extractBundledCatalog({ kind: "npm-tarball", path: empty })).rejects.toMatchObject(
-      {
-        name: "BundledCatalogExtractError",
-        code: "unreadable",
-      },
-    );
-
-    const invalid = packTarball(artifactRoot, "invalid-catalog.tgz", {
-      [NPM_BUNDLED_CATALOG_ENTRY]: "not-json",
+    const invalid = await writeWindowsUnpackedCatalog(join(artifactRoot, "invalid-catalog"), {
+      [ASAR_BUNDLED_CATALOG_ENTRY]: "not-json",
     });
-    await expect(
-      extractBundledCatalog({ kind: "npm-tarball", path: invalid }),
-    ).rejects.toMatchObject({
-      name: "BundledCatalogExtractError",
-      code: "unreadable",
+    const other = await writeWindowsUnpackedCatalog(join(artifactRoot, "other-json"), {
+      [ASAR_BUNDLED_CATALOG_ENTRY]: `${JSON.stringify({ revision: 2 }, null, 2)}\n`,
     });
-
-    const other = packTarball(artifactRoot, "other-json.tgz", {
-      [NPM_BUNDLED_CATALOG_ENTRY]: `${JSON.stringify({ revision: 2 }, null, 2)}\n`,
-    });
-    await expect(extractBundledCatalog({ kind: "npm-tarball", path: other })).rejects.toMatchObject(
-      {
-        name: "BundledCatalogExtractError",
-        code: "unreadable",
-      },
-    );
+    for (const path of [empty, invalid, other]) {
+      await expect(extractBundledCatalog({ kind: "windows-unpacked", path })).rejects.toMatchObject(
+        { name: "BundledCatalogExtractError", code: "unreadable" },
+      );
+    }
 
     const extracted = await extractBundledCatalog({
-      kind: "npm-tarball",
-      path: packTarball(artifactRoot, "js-mismatch.tgz", {
-        [NPM_BUNDLED_CATALOG_ENTRY]: sealedBytes,
-        "package/dist/index.js": `var GENERATED_MODEL_CATALOG_SEED = ${JSON.stringify(seedSnapshot("synthetic-b"))};\n`,
+      kind: "windows-unpacked",
+      path: await writeWindowsUnpackedCatalog(join(artifactRoot, "js-mismatch"), {
+        [ASAR_BUNDLED_CATALOG_ENTRY]: sealedBytes,
+        [`${coreDist}/index.js`]: `var GENERATED_MODEL_CATALOG_SEED = ${JSON.stringify(seedSnapshot("synthetic-b"))};\n`,
       }),
     });
     expect(extracted.digest).toBe(prepared.record.digest);

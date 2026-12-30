@@ -53,12 +53,6 @@ const INTERVALS_WRITES: readonly IntervalsWrite[] = [
     needs: "CALENDAR:WRITE",
   },
   {
-    file: "packages/sport-running/src/tools.ts",
-    call: "events.create",
-    count: 1,
-    needs: "CALENDAR:WRITE",
-  },
-  {
     file: "packages/sync-intervals-icu/src/source.ts",
     call: "POST",
     count: 1,

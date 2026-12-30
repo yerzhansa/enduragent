@@ -14,15 +14,10 @@ import {
 } from "../src/onboarding/controller";
 import type { ChatGptLoginProgress, ChatGptLoginResult } from "../src/onboarding/machine";
 import type { RideImportController } from "../src/ride-import";
-import type {
-  TelegramControlStatus,
-  TelegramSettingsFeedback,
-  TelegramSettingsState,
-} from "../src/settings/telegram-controller";
 import { createOnboardingViewAdapter } from "../src/state/adapters/onboarding";
 import { credentialDrafts } from "../src/state/credential-drafts";
 import { CLOSED_ONBOARDING, coachSetup } from "../src/state/onboarding-slice";
-import { EMPTY_SETTINGS_SURFACE, type TelegramSettingsPort } from "../src/state/settings-slice";
+import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { CoachSetupCard } from "../src/ui/onboarding/CoachSetupCard";
 import { SettingsSetupPanel } from "../src/ui/onboarding/SettingsSetupPanel";
@@ -52,46 +47,6 @@ export function resetOnboardingStore(): void {
     settings: EMPTY_SETTINGS_SURFACE,
     settingsPorts: null,
   });
-}
-
-export function testTelegramPort() {
-  return {
-    retry: vi.fn(),
-    pasteToken: vi.fn(),
-    enable: vi.fn(),
-    disable: vi.fn(),
-    remove: vi.fn(),
-    reconcile: vi.fn(),
-    removeWebhook: vi.fn(),
-    beginPairing: vi.fn(),
-    cancelPairing: vi.fn(),
-    acknowledgeGapWarning: vi.fn(),
-    addSender: vi.fn(),
-    removeSender: vi.fn(),
-  } satisfies TelegramSettingsPort;
-}
-
-export function readyTelegramSettings(
-  telegram: TelegramControlStatus,
-  feedback: TelegramSettingsFeedback | null = null,
-): Extract<TelegramSettingsState, { readonly status: "ready" }> {
-  return {
-    status: "ready",
-    telegram,
-    allowedSenders: { senders: [] },
-    senderLoadFailed: false,
-    announcement: feedback?.message ?? "",
-    healthAnnouncement: "",
-    feedback,
-  };
-}
-
-export function setTelegramSettings(state: TelegramSettingsState, port = testTelegramPort()) {
-  useEnduragentStore.setState({
-    settings: { ...useEnduragentStore.getState().settings, telegram: state },
-    settingsPorts: { telegram: port } as never,
-  });
-  return port;
 }
 
 export function mountWizard(input: {
@@ -340,7 +295,7 @@ export const TEST_LLM_CONFIGURATION: OnboardingLlmConfiguration = {
       provider: "zai",
       defaultModel: "glm-4.7",
       models: [{ value: "glm-4.7", label: "GLM-4.7" }],
-      defaultBaseUrl: "https://api.z.ai/api/openai/v1",
+      defaultBaseUrl: "https://api.z.ai/api/paas/v4",
     },
   ],
   active: { provider: "openai-codex", model: "gpt-5.5", kind: "listed" },

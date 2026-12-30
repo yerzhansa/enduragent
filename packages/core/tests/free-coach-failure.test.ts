@@ -79,7 +79,7 @@ describe("Free Coach failures from OpenRouter", () => {
     expect(classifyFailure(apiError(503), FREE_COACH)).toBe("server_error");
     expect(classifyFailure(apiError(400), FREE_COACH)).toBe("invalid_request");
     expect(classifyFailure(apiError(404, { error: { message: "Not here" } }), FREE_COACH)).toBe(
-      "unknown",
+      "invalid_request",
     );
   });
 });

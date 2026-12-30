@@ -107,6 +107,7 @@ function ResultLine(props: {
           className="h-7 cursor-pointer rounded-ctl border border-surface bg-transparent px-2.5 text-xs text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-64 aria-disabled:opacity-64"
           disabled={props.busy}
           onClick={props.onUndo}
+          data-usage="calendar.today.undo"
           data-parity="life-happened-undo"
         >
           {say("plan.calendar.lifeHappened.undo")}
@@ -143,6 +144,7 @@ function Options(props: {
           onClick={() => {
             if (applied !== option) actions?.tap(option);
           }}
+          data-usage="calendar.today.option"
           data-parity="life-happened-option"
           data-option={option}
         >
@@ -266,6 +268,7 @@ function PopoverBody(props: {
           disabled={state.busy}
           className={cn(CHOICE, "border-brand")}
           onClick={() => actions?.keepEasy()}
+          data-usage="calendar.keep-easy.start"
           data-parity="keep-easy-offer"
         >
           <span className="text-sm font-medium text-brand">
@@ -300,6 +303,7 @@ function PopoverBody(props: {
           type="button"
           className="cursor-pointer self-start border-0 bg-transparent p-0 text-xs text-brand underline underline-offset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
           onClick={props.onDetails}
+          data-usage="calendar.today.details"
           data-parity="life-happened-details"
         >
           {say("plan.calendar.lifeHappened.details")}
@@ -330,7 +334,11 @@ export function LifeHappenedCard(props: {
         else actions?.close();
       }}
     >
-      <PopoverTrigger {...props.trigger} data-parity="life-happened-card">
+      <PopoverTrigger
+        {...props.trigger}
+        data-usage="calendar.today.open"
+        data-parity="life-happened-card"
+      >
         {props.children}
       </PopoverTrigger>
       <PopoverContent

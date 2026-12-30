@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ChatQueueSnapshotSchema, PROTOCOL_VERSION } from "../src/index.js";
 
 describe("chat queue contract", () => {
-  it("ships protocol 42", () => {
-    expect(PROTOCOL_VERSION).toBe(42);
+  it("ships protocol 43", () => {
+    expect(PROTOCOL_VERSION).toBe(43);
   });
 
   it("requires exact FIFO positions, unique submission ids, and a head-owned recovery claim", () => {

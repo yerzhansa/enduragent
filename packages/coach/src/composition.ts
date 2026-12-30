@@ -34,7 +34,6 @@ import {
   extractRetryAfterMs,
   isIntervalsCredentialRejected,
   loadStoredProfileSnapshot,
-  makeChatClient,
   persistResolvedModelProfiles,
   readsGenericLlmApiKey,
   resolveSecretRef,
@@ -158,6 +157,7 @@ import { createProactiveCards } from "./proactive-cards/wiring.js";
 import { observedAttachmentAdmission } from "./attachment-admission-observed.js";
 import type { LocalCoachOperations } from "./composition-operations.js";
 import { createPlanMirrorCalendarAdapter } from "./planning-calendar.js";
+import { chatClientFor, rideRowsFor } from "./ride-rows-wiring.js";
 import { createOneFtpAnchorResolver } from "./one-ftp-anchor.js";
 import { createOneFtpPlanAdapter } from "./one-ftp-plan.js";
 import * as desktop from "./desktop-plan-creation-rules.js";
@@ -903,6 +903,14 @@ export async function createLocalCoachComposition(
       now,
       logger,
     });
+    const intervalsClient = () => chatClientFor(approvedConfig().intervals);
+    const rideRows = rideRowsFor({
+      archiveDir: input.home.archiveDir,
+      store: input.context.store,
+      client: intervalsClient,
+      now,
+      logger,
+    });
     const buildBundle = async (
       config: Config,
       catalog: AcceptedModelCatalogRecord = catalogForRebuild(),
@@ -939,13 +947,7 @@ export async function createLocalCoachComposition(
         projectedConfig.models,
       );
       currentEngineConfig = projectedConfig;
-      const legacyClient =
-        config.intervals.apiKey.length === 0
-          ? null
-          : makeChatClient({
-              apiKey: config.intervals.apiKey,
-              athleteId: config.intervals.athleteId,
-            });
+      const legacyClient = chatClientFor(config.intervals);
       const confirmations = new ConfirmationGate(now);
       const ports: EngineHostPorts = {
         ...chatWiring.enginePorts,
@@ -968,7 +970,7 @@ export async function createLocalCoachComposition(
         secrets: { resolve: resolveSecretRef },
         platform: {
           legacyClient,
-          athleteData: runtime.athleteData,
+          athleteData: rideRows.wrap(runtime.athleteData),
           calendarMutations:
             legacyClient === null
               ? createMissingPlatformCalendarMutations()
@@ -1432,12 +1434,6 @@ export async function createLocalCoachComposition(
       calendarConnected: async () => intervalsConfigured(),
     };
     const planChangeOperations = createPlanChangeOperations(planChangeInput);
-    const intervalsClient = () => {
-      const intervals = approvedConfig().intervals;
-      return intervals.apiKey.length === 0
-        ? null
-        : makeChatClient({ apiKey: intervals.apiKey, athleteId: intervals.athleteId });
-    };
     const planCalendar = createPlanMirrorCalendarAdapter(intervalsClient, analysisImport.archive);
     const dateKeyOfMs = dateKeyOfMsIn(() => planningTimezone);
     const oneFtp = createOneFtpWiring({
@@ -1470,7 +1466,7 @@ export async function createLocalCoachComposition(
     };
     const drain = createPlanCalendarDrain(calendarDeps);
     const kickAfter = kickDrainAfter(drain, () => closing);
-    const calendarOperations = createPlanCalendarOperations(calendarDeps);
+    const calendarOperations = createPlanCalendarOperations({ ...calendarDeps, rideRows });
     const proactive = createProactiveCards({
       ...calendarDeps,
       timezone: () => planningTimezone,

@@ -15,6 +15,11 @@ import {
   REQUIRED_ASAR_UNPACK_PATTERNS,
   WORKOUT_CHART_FONT_ASAR_PATH,
 } from "../scripts/package-inventory.mjs";
+import {
+  LOGIN_CHECK_MARKER,
+  LOGIN_CHECK_PACKAGE_NAME,
+} from "../scripts/support/packaged-login-check/package-plan.js";
+import { ACCEPTANCE_OS_LOGIN_MARKER_ENV } from "../scripts/support/packaged-login-check/startup-mode.js";
 import { readBuilderAuthority, verifyPackageLayout } from "../scripts/verify-package-layout.mjs";
 import { MACOS_LOCALE_LPROJ_NAMES } from "../scripts/package-locales.mjs";
 
@@ -308,9 +313,7 @@ async function syntheticPackage(): Promise<SyntheticPackage> {
     writeArchive("out/main/index.js"),
     writeArchive("out/main/daemon-utility.js"),
     writeArchive("out/preload/index.cjs"),
-    writeArchive("out/preload/tray.cjs"),
     writeArchive("out/renderer/index.html", "<!doctype html>\n"),
-    writeArchive("out/renderer/tray.html", "<!doctype html>\n"),
     writeArchive("package.json", sourceManifestBytes),
     writeArchive(KEYCHAIN_BINDING_ASAR_PATH, machoBundle(stagedBindingUuid)),
     writeArchive("resources/self-test/matrix.json", matrix),
@@ -364,18 +367,15 @@ describe("desktop package layout", () => {
     ).resolves.toBeUndefined();
   });
 
-  it.each(["index.cjs", "tray.cjs"])(
-    "rejects a sandboxed %s preload with a relative runtime dependency",
-    async (preload) => {
-      const fixture = await syntheticPackage();
-      await fixture.writeArchive(`out/preload/${preload}`, 'require("./chunks/shared.cjs");\n');
-      await fixture.rebuild();
+  it("rejects a sandboxed preload with a relative runtime dependency", async () => {
+    const fixture = await syntheticPackage();
+    await fixture.writeArchive("out/preload/index.cjs", 'require("./chunks/shared.cjs");\n');
+    await fixture.rebuild();
 
-      await expect(
-        verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-      ).rejects.toThrow("sandboxed preload has a relative runtime dependency");
-    },
-  );
+    await expect(
+      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+    ).rejects.toThrow("sandboxed preload has a relative runtime dependency");
+  });
 
   it.each(telegramRuntimePackages.slice(1))(
     "rejects a missing Telegram runtime dependency entry for $name",
@@ -914,33 +914,32 @@ describe("desktop package layout", () => {
     ).rejects.toThrow("known plaintext secret marker");
   });
 
-  it.each([
-    "ENDURAGENT_ACCEPTANCE_TELEGRAM_BOT_API_ORIGIN",
-    "ENDURAGENT_ACCEPTANCE_OS_LOGIN_LAUNCH",
-  ])("rejects acceptance-only runtime marker %s from a canonical package", async (marker) => {
+  it("rejects the login check's startup marker from a canonical package", async () => {
     const fixture = await syntheticPackage();
-    await fixture.writeArchive("out/main/daemon-utility.js", marker);
+    await fixture.writeArchive("out/main/index.js", ACCEPTANCE_OS_LOGIN_MARKER_ENV);
     await fixture.rebuild();
     await expect(
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
     ).rejects.toThrow("acceptance-only package marker");
   });
 
-  it("rejects the acceptance ASAR metadata identity from a canonical package", async () => {
-    const fixture = await syntheticPackage();
-    await fixture.writeArchive(
-      "package.json",
-      `${JSON.stringify({
-        ...sourceManifest,
-        name: "enduragent-desktop-telegram-acceptance",
-        enduragentDesktopTelegramAcceptance: true,
-      })}\n`,
-    );
-    await fixture.rebuild();
-    await expect(
-      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-    ).rejects.toThrow("acceptance-only package marker");
-  });
+  it.each([{ name: LOGIN_CHECK_PACKAGE_NAME }, { [LOGIN_CHECK_MARKER]: true }])(
+    "rejects the login check metadata %o from a canonical package",
+    async (metadata) => {
+      const fixture = await syntheticPackage();
+      await fixture.writeArchive(
+        "package.json",
+        `${JSON.stringify({
+          ...sourceManifest,
+          ...metadata,
+        })}\n`,
+      );
+      await fixture.rebuild();
+      await expect(
+        verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+      ).rejects.toThrow("acceptance-only package marker");
+    },
+  );
 
   it("scans external and unpacked files for synthetic secret markers", async () => {
     const externalFixture = await syntheticPackage();
@@ -997,7 +996,6 @@ describe("desktop package layout", () => {
     "out/main/daemon-utility.js",
     "out/preload/index.cjs",
     "out/renderer/index.html",
-    "out/renderer/tray.html",
     "package.json",
     "resources/self-test/matrix.json",
     "resources/self-test/matrix.sha256",
@@ -1009,6 +1007,19 @@ describe("desktop package layout", () => {
     await expect(
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
     ).rejects.toThrow("required runtime file is missing from ASAR");
+  });
+
+  it.each([
+    "out/renderer/tray.html",
+    "out/renderer/other.html",
+    "out/renderer/assets/tray-Ck5naIW_.js",
+  ])("rejects a second page or the deleted menu bar popup: %s", async (path) => {
+    const fixture = await syntheticPackage();
+    await fixture.writeArchive(path);
+    await fixture.rebuild();
+    await expect(
+      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+    ).rejects.toThrow("unexpected renderer page or menu bar popup script in ASAR");
   });
 
   it("rejects stale ASAR staging bytes", async () => {

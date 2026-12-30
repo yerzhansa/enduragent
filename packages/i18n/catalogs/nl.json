@@ -128,7 +128,11 @@
           "repsTwo": "Herhalingen {{first}} en {{second}}",
           "whole": "Hele rit"
         },
-        "title": "Gepland tegenover gedaan"
+        "title": "Gepland tegenover gedaan",
+        "missingPower": "enkele vermogensmetingen ontbreken",
+        "missingPowerLine": "* Sommige seconden hebben geen vermogensmeting.",
+        "missingPowerInfoLabel": "Ontbrekende vermogensmetingen",
+        "missingPowerInfo": "Seconden zonder vermogensmeting tellen als 0 W, dus dit gemiddelde is lager dan je reed."
       },
       "refreshFailed": "De ritten konden niet worden vernieuwd. Dit is wat eerder is gelezen.",
       "retry": "Opnieuw proberen",
@@ -141,7 +145,6 @@
         "heartRate": "Gemiddelde hartslag",
         "kilometres": "{{kilometres}} km",
         "label": "Ritgegevens",
-        "laps": "Rondes en beste inspanningen",
         "load": "Trainingsbelasting",
         "notGiven": "Niet opgegeven",
         "notRecorded": "Niet geregistreerd",
@@ -149,7 +152,8 @@
         "power": "Gemiddeld vermogen",
         "time": "Rijtijd",
         "watts": "{{watts}} W",
-        "weightedPower": "Gewogen gemiddeld vermogen"
+        "weightedPower": "Gewogen gemiddeld vermogen",
+        "bestEfforts": "Beste inspanningen"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · geen trainingsschema",
@@ -337,7 +341,7 @@
       "race": {
         "chart": {
           "captionHour": "Gemiddeld vermogen in elk uur van de wedstrijd.",
-          "captionIntervals": "Rondes en beste inspanningen staan in intervals.icu.",
+          "captionIntervals": "Beste inspanningen staan in intervals.icu.",
           "captionTwenty": "Gemiddeld vermogen in elk blok van 20 minuten van de wedstrijd.",
           "hours": "{{from}}–{{to}} u",
           "hoursEnd": "{{from}} u–einde",
@@ -362,6 +366,115 @@
       "legacyKey": {
         "body": "Geplakte API-sleutels werken niet meer. Meld je aan met {{intervals}} om te blijven synchroniseren; je ritten en controles blijven hier.",
         "signIn": "Aanmelden"
+      },
+      "rows": {
+        "number": "#",
+        "calculated": "berekend",
+        "calculatedLine": "* Berekend uit de opname van deze rit.",
+        "calculatedInfoLabel": "Zo worden deze berekend",
+        "calculatedInfo": "Gemiddeld vermogen telt elke seconde van de ronde mee, ook nullen. Gemiddelde hartslag telt alleen de seconden mee die je sensor registreerde.",
+        "showFirst": "Eerste {{rows}} tonen",
+        "laps": {
+          "title": "Rondes",
+          "rowLabel": "Ronde",
+          "source": "Uit het ritbestand van je apparaat",
+          "loading": "Rondes laden…",
+          "failed": "De rondes konden niet uit het bestand van je rit worden geladen.",
+          "noFile": "Deze rit heeft geen bestand van een apparaat, dus ook geen rondes.",
+          "notRecorded": "Je apparaat heeft tijdens deze rit geen rondes geregistreerd.",
+          "waiting": "Rondes verschijnen zodra het bestand van deze rit binnen is.",
+          "showAll_one": "{{count}} ronde tonen",
+          "showAll_other": "Alle {{count}} rondes tonen"
+        },
+        "intervals": {
+          "title": "Intervallen",
+          "rowLabel": "Interval",
+          "source": "Uit intervals.icu",
+          "sourceSynced": "Uit intervals.icu, bij de laatste synchronisatie",
+          "loading": "Intervallen laden…",
+          "failed": "De intervallen konden niet uit intervals.icu worden geladen.",
+          "notRecorded": "intervals.icu heeft geen intervallen voor deze rit.",
+          "showAll_one": "{{count}} interval tonen",
+          "showAll_other": "Alle {{count}} intervallen tonen"
+        },
+        "type": {
+          "work": "Inspanning",
+          "recovery": "Herstel",
+          "warmUp": "Warming-up",
+          "coolDown": "Cooling-down"
+        },
+        "column": {
+          "time": "Tijd",
+          "avgPower": "Gem. vermogen",
+          "avgHeartRate": "Gem. hartslag",
+          "type": "Type",
+          "name": "Naam",
+          "distance": "Afstand",
+          "start": "Start",
+          "maxPower": "Max. vermogen",
+          "maxHeartRate": "Max. hartslag",
+          "weightedPower": "Gewogen vermogen",
+          "elapsed": "Verstreken tijd",
+          "minPower": "Min. vermogen",
+          "intensity": "Intensiteit",
+          "powerToWeight": "Vermogen per kilo",
+          "powerZone": "Vermogenszone",
+          "minHeartRate": "Min. hartslag",
+          "avgCadence": "Gem. cadans",
+          "maxCadence": "Max. cadans",
+          "minCadence": "Min. cadans",
+          "avgSpeed": "Gem. snelheid",
+          "maxSpeed": "Max. snelheid",
+          "minSpeed": "Min. snelheid",
+          "work": "Arbeid",
+          "workAboveFtp": "Arbeid boven FTP",
+          "calories": "Calorieën",
+          "load": "Trainingsbelasting",
+          "ascent": "Stijging",
+          "descent": "Daling",
+          "avgAltitude": "Gem. hoogte",
+          "minAltitude": "Min. hoogte",
+          "maxAltitude": "Max. hoogte",
+          "avgGrade": "Gem. helling",
+          "maxUpGrade": "Steilste klim",
+          "maxDownGrade": "Steilste afdaling",
+          "leftBalance": "Linkerbeen",
+          "avgTemperature": "Gem. temperatuur",
+          "maxTemperature": "Max. temperatuur",
+          "avgTorque": "Gem. koppel",
+          "maxTorque": "Max. koppel",
+          "minTorque": "Min. koppel",
+          "wbalStart": "W′-balans aan het begin",
+          "wbalEnd": "W′-balans aan het einde",
+          "powerZoneTime": "Vermogenszone {{zone}}",
+          "heartRateZoneTime": "Hartslagzone {{zone}}",
+          "avgStepLength": "Gem. paslengte",
+          "avgStride": "Gem. pas",
+          "decoupling": "Ontkoppeling",
+          "maxPowerToWeight": "Max. vermogen per kilo",
+          "powerVariability": "5 s vermogensvariatie",
+          "powerZoneFrom": "Vermogenszone van",
+          "powerZoneTo": "Vermogenszone tot",
+          "strainFromCp": "Strain uit CP",
+          "strainFromPMax": "Strain uit Pmax",
+          "strainFromWPrime": "Strain uit W′",
+          "strainScore": "Strain-score"
+        },
+        "unit": {
+          "watts": "W",
+          "bpm": "bpm",
+          "kilometres": "km",
+          "rpm": "rpm",
+          "kmh": "km/h",
+          "kilojoules": "kJ",
+          "kilocalories": "kcal",
+          "metres": "m",
+          "percent": "%",
+          "percentFtp": "% van FTP",
+          "celsius": "°C",
+          "wattsPerKilo": "W/kg",
+          "newtonMetres": "N·m"
+        }
       }
     }
   },
@@ -401,30 +514,9 @@
     },
     "preferences": "Voorkeuren",
     "privacy": {
-      "bot": "De schakelaar geldt ook voor de Telegram-bot die deze app draait.",
-      "more": "Volledige lijst op de privacypagina",
-      "never": {
-        "keys": "API-sleutels, aanmeldtokens of wachtwoorden",
-        "messages": "Wat jij of de coach schrijft",
-        "name": "Je naam of e-mailadres. Er bestaat geen {{product}}-account.",
-        "plan": "Je trainingsschema",
-        "title": "Nooit verstuurd",
-        "training": "Je ritten, vermogen, hartslag of andere trainingsgegevens"
-      },
+      "more": "Wat we versturen",
       "sent": {
-        "checkIn": "Eén keer per dag, ook als deze schakelaar uit staat: een signaal met de appversie, je OS en een willekeurige ID",
-        "fields": "Bij elk hiervan: een willekeurige installatie-ID, de appversie, je OS en je land",
-        "freeModel": "Wanneer een gratis model wordt aangeboden en wanneer het wordt gebruikt",
-        "ip": "Je land wordt afgeleid van je IP-adres. Onze server leest het en verwijdert daarna het IP-adres.",
-        "messages": "Hoeveel berichten je verstuurt, nooit wat erin staat",
-        "pages": "Wanneer de app opent en welke pagina's je opent",
-        "planSteps": "Welke stap je bereikte bij het maken van een nieuw trainingsschema: doel, week, limieten of concept",
-        "planWeek": "Dat je je gebruikelijke week hebt geaccepteerd, en waar die vandaan kwam: geschiedenis, voorkeur, voorinstelling of zelf ingesteld",
-        "replies": "Voor elk antwoord van de coach: de aanbieder en het model, de lengte in tokens, hoe lang het duurde en of het werd voltooid",
-        "steps": "Wanneer je een AI-aanbieder of intervals.icu koppelt, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
-        "telegram": "Wanneer je een Telegram-bot verbindt, koppelt of verwijdert, wanneer een chat met de bot begint, en welke botopdrachten je gebruikt, nooit wat je erachter typt",
-        "title": "Wat we versturen",
-        "lifeHappened": "Wanneer je 'Iets tussengekomen' gebruikt voor de training van vandaag (maar 45 min, kan niet fietsen, of moe of ziek), het ongedaan maakt, of 'Rustig aan' start of eerder beëindigt; nooit de training of de duur ervan"
+        "ip": "Je land wordt afgeleid van je IP-adres. Onze server leest het en verwijdert daarna het IP-adres."
       },
       "title": "Privacy",
       "usage": {
@@ -432,10 +524,14 @@
         "managedNoCheckIn": "Uit omdat {{variable}} op deze computer is ingesteld. Het dagelijkse signaal staat ook uit ({{checkInVariable}}). Wijzig dit buiten {{product}}.",
         "off": "Uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
         "offNoCheckIn": "Uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
-        "on": "Anonieme tellingen die ons laten zien wat we kunnen verbeteren.",
+        "on": "Anonieme gegevens over hoe je de app gebruikt, zoals schermen, knoppen, instellingen en je AI-model.",
         "title": "Gebruiksgegevens delen"
       },
-      "where": "De gegevens gaan via onze server naar PostHog, in de VS."
+      "where": "De gegevens gaan via onze server naar PostHog, in de VS.",
+      "never": {
+        "content": "Gebruiksgegevens bevatten nooit ritgegevens, vermogen, hartslag, trainingsstappen of wat jij of de coach schrijft.",
+        "identity": "Ze bevatten nooit API-sleutels, aanmeldtokens, wachtwoorden, je naam of je e-mailadres."
+      }
     },
     "units": {
       "detail": "Afstand en lichaamsgewicht volgen deze instelling. De verhouding tussen vermogen en gewicht bij het fietsen blijft in W/kg.",
@@ -725,7 +821,7 @@
       "repairRequired": "De status van opgeslagen toegangsgegevens moet opnieuw worden geladen voordat de configuratie kan doorgaan.",
       "reset": {
         "confirm": "Alle toegangsgegevens verwijderen",
-        "detail": "Dit verwijdert alle opgeslagen AI-toegangsgegevens, {{chatgpt}}-profielen, {{intervals}}-sleutels en {{telegram}}-tokens van {{computer}}. Accounts en geïmporteerde gegevens blijven behouden.",
+        "detail": "Dit verwijdert alle opgeslagen AI-toegangsgegevens, {{chatgpt}}-profielen en {{intervals}}-sleutels van {{computer}}. Accounts en geïmporteerde gegevens blijven behouden.",
         "title": "Alle toegangsgegevens verwijderen?"
       },
       "retry": "Opnieuw proberen",
@@ -814,186 +910,6 @@
       "todayDate": "Vandaag · {{date}}",
       "unavailable": "Uitgavengegevens niet beschikbaar."
     },
-    "telegram": {
-      "attention": {
-        "conflict": "Een andere app gebruikt deze bot al. Stop dat daar en kies daarna Opnieuw controleren.",
-        "credentialUnavailable": "Het opgeslagen bottoken kan niet worden gelezen. Sluit {{product}} af, open het opnieuw en kies Opnieuw controleren, of verwijder de bot en koppel hem opnieuw.",
-        "daemonUnavailable": "De lokale coachservice is niet beschikbaar. Houd {{product}} open en kies Opnieuw controleren.",
-        "drainRequired": "Een antwoord via {{telegram}} wordt nog afgerond. Wacht even en probeer het opnieuw.",
-        "encryption": "Beveiligde tokenopslag is niet beschikbaar. Sluit {{product}} af, open het opnieuw, {{recoveryAction}} en kies daarna Opnieuw controleren.",
-        "homeMismatch": "Desktop is verbonden met een andere atleetomgeving. Start {{product}} opnieuw op en controleer opnieuw.",
-        "identityUnknown": "De opgeslagen verbinding met {{telegram}} kon niet worden geverifieerd. Kies Opnieuw controleren voordat je iets anders probeert.",
-        "invalidToken": "{{telegram}} heeft het opgeslagen token geweigerd. Verwijder deze verbinding en koppel een nieuwe bot met een gekopieerd token van {{botFather}}.",
-        "offline": "{{telegram}} is tijdelijk offline. {{product}} probeert het opnieuw zolang {{computer}} wakker en online is.",
-        "startFailed": "{{telegram}} kon niet starten. Houd {{product}} open, controleer de internetverbinding en kies Opnieuw controleren.",
-        "storageFailed": "De versleutelde toegangsgegevens van de bot konden niet worden opgeslagen. Controleer de toegang tot de lokale schijf en probeer het opnieuw.",
-        "storageUncertain": "De instellingen van {{telegram}} zijn mogelijk niet volledig opgeslagen. Laat {{telegram}} ongewijzigd en kies Opnieuw controleren voordat je iets anders probeert.",
-        "transferRequired": "Deze bot hoort bij een andere installatie of gehoste implementatie van {{product}}. Verwijder de verbinding daar en koppel de bot hier opnieuw met een gekopieerd token.",
-        "unsafeBackend": "{{product}} leest het bottoken niet zonder beveiligde opslag. Sluit {{product}} af, open het opnieuw en kies daarna Opnieuw controleren."
-      },
-      "availability": "{{telegram}} werkt alleen zolang {{product}} en de lokale coachservice actief zijn en {{computer}} wakker en online is.",
-      "channel": {
-        "conflict": "Conflict bij ophalen van updates",
-        "connecting": "Verbinden",
-        "failed": "Aandacht nodig",
-        "off": "Uit",
-        "online": "Online",
-        "reconnecting": "Opnieuw verbinden",
-        "suspended": "Gepauzeerd tijdens slaapstand",
-        "tokenRejected": "Token geweigerd",
-        "transferRequired": "Overdracht vereist",
-        "waitingForCredential": "Bottoken nodig"
-      },
-      "check": "Opnieuw controleren",
-      "delete": {
-        "action": "Verwijderen",
-        "confirm": "Verbinding verwijderen",
-        "detail": "Dit schakelt de bot uit en verwijdert het versleutelde token en de toegang voor toegestane gebruikers van {{computer}}. De {{telegram}}-bot en de bijbehorende chat blijven in {{telegram}}.",
-        "title": "@{{botUsername}} van {{computer}} verwijderen?"
-      },
-      "detail": "Een aparte bot is het beste; die deelt je atleetgeheugen, trainingsgegevens en trainingsschema’s. Chatgeschiedenis van een vorige bot wordt niet overgenomen.",
-      "disable": "Uitschakelen",
-      "enable": "Inschakelen",
-      "feedback": {
-        "failure": {
-          "change": "De instellingen van {{telegram}} konden niet worden gewijzigd. Probeer het opnieuw.",
-          "changeStorageUnverified": "De wijziging is niet toegepast omdat de opslag niet kon worden geverifieerd. Start {{product}} opnieuw op en controleer deze instelling voordat je het nogmaals probeert.",
-          "changeUncertain": "De wijziging in {{telegram}} is mogelijk gestart, maar {{product}} kon niet bevestigen of deze is voltooid. Start {{product}} opnieuw op en controleer deze instelling voordat je het nogmaals probeert.",
-          "clipboardClearFailed": "Het klembord kon niet worden gewist. Daarom is het gekopieerde token niet gebruikt. De huidige {{telegram}}-bot is ongewijzigd.",
-          "clipboardUnavailable": "Het klembord kon niet worden gelezen. Er is geen {{telegram}}-token gebruikt.",
-          "connectUncertain": "{{product}} kon de verbinding met {{telegram}} niet bevestigen. Start {{product}} opnieuw op en controleer {{telegram}} voordat je het nogmaals probeert.",
-          "invalidToken": "{{telegram}} heeft het gekopieerde token geweigerd. De huidige {{telegram}}-bot is ongewijzigd.",
-          "invalidTokenFormat": "Het klembord bevat geen geldig {{telegram}}-bottoken. De huidige {{telegram}}-bot is ongewijzigd.",
-          "pairing": "Het koppelen kon niet starten. Controleer de botverbinding en probeer het opnieuw.",
-          "pairingUncertain": "De primaire {{telegram}}-gebruiker is mogelijk opgeslagen, maar {{product}} kon de opslag niet verifiëren. Start {{product}} opnieuw op en controleer {{telegram}} voordat je opnieuw koppelt.",
-          "pasteToken": "Het bottoken kon niet worden geverifieerd of opgeslagen. Kopieer een nieuw token van {{botFather}} en probeer het opnieuw.",
-          "removeStorageUnverified": "{{product}} kon niet bevestigen dat de verbinding met {{telegram}} is verwijderd. Start {{product}} opnieuw op en controleer {{telegram}} voordat je het nogmaals probeert.",
-          "removeUncertain": "Het verwijderen van de verbinding met {{telegram}} is mogelijk niet voltooid. Start {{product}} opnieuw op en controleer of de bot nog verbonden is voordat je het nogmaals probeert.",
-          "senders": "De lijst met toegestane gebruikers kon niet worden gewijzigd. Controleer de gebruikers-ID en probeer het opnieuw.",
-          "storageFailed": "Het gekopieerde token kon niet worden opgeslagen. De huidige {{telegram}}-bot is ongewijzigd.",
-          "tokenNotApplied": "Het gekopieerde token is niet toegepast. De huidige {{telegram}}-bot is ongewijzigd.",
-          "tokenStorageUnverified": "Het gekopieerde token is niet opgeslagen; je {{telegram}}-bot is ongewijzigd. Start {{product}} opnieuw op en controleer {{telegram}} voordat je het nogmaals probeert.",
-          "unsafeAccess": "{{product}} leest het bottoken niet zonder beveiligde opslag. Sluit {{product}} af, open het opnieuw en kies daarna Opnieuw controleren.",
-          "unsafeToken": "{{product}} slaat het bottoken niet op zonder beveiligde opslag. Sluit {{product}} af, open het opnieuw, kopieer het token opnieuw en probeer het nogmaals.",
-          "unsafeTokenUnchanged": "Zonder beveiligde opslag is het token niet opgeslagen; je {{telegram}}-bot is ongewijzigd. Sluit {{product}} af, open het opnieuw en kopieer het token opnieuw.",
-          "validationUnavailable": "{{telegram}} kon het gekopieerde token nu niet verifiëren. De huidige {{telegram}}-bot is ongewijzigd.",
-          "webhook": "De webhook kon niet worden verwijderd. Controleer de internetverbinding en probeer het opnieuw.",
-          "webhookRemovalRequired": "De bot van het gekopieerde token gebruikt nog een webhook. Verwijder de webhook, verwijder daarna de huidige verbinding en verbind deze bot."
-        },
-        "health": {
-          "conflict": "Een andere service vraagt deze bot al om updates. Stop die implementatie en controleer opnieuw.",
-          "connecting": "{{telegram}} maakt verbinding.",
-          "failed": "{{telegram}} heeft aandacht nodig. Houd de app open, controleer de verbinding en probeer het opnieuw.",
-          "gap": "{{telegram}} is na een lange onderbreking opnieuw verbonden. Sommige berichten zijn mogelijk niet aangekomen.",
-          "invalidToken": "{{telegram}} heeft dit token geweigerd. Verwijder de verbinding en koppel een nieuwe bot met een nieuw token van {{botFather}}.",
-          "off": "{{telegram}} is uitgeschakeld.",
-          "online": "{{telegram}} is online.",
-          "transferRequired": "Deze bot hoort nog bij een andere Desktop-installatie. Verwijder de verbinding daar voordat je de bot hier verbindt.",
-          "waitingForToken": "Kopieer een bottoken van {{botFather}} en plak het vanaf het klembord."
-        },
-        "pairing": {
-          "cancelled": "Het koppelen met {{telegram}} is geannuleerd.",
-          "connected": "{{telegram}} verbonden met @{{username}}. De koppeling moet nog worden ingesteld.",
-          "expired": "De koppelcode is verlopen voordat deze werd gebruikt. Maak een nieuwe code wanneer je zover bent.",
-          "paired": "{{telegram}} is gekoppeld aan de primaire gebruiker.",
-          "ready": "Koppelcode klaar. Stuur deze naar de bot in {{telegram}}.",
-          "refused": "De koppeling is geweigerd omdat deze bot al een primaire gebruiker heeft.",
-          "replaced": "Er staat een nieuwe {{telegram}}-koppelcode klaar. Stuur deze naar de bot in {{telegram}}.",
-          "storageFailed": "De primaire {{telegram}}-gebruiker kon niet worden opgeslagen. Controleer de toegang tot de lokale schijf en probeer opnieuw te koppelen.",
-          "unavailable": "Koppelen is niet beschikbaar totdat de {{telegram}}-bot verbinding kan maken."
-        },
-        "platform": {
-          "encryptionAccess": "Beveiligde tokenopslag is niet beschikbaar. Sluit {{product}} af, open het opnieuw, {{recoveryAction}} en kies daarna Opnieuw controleren.",
-          "encryptionSave": "Beveiligde tokenopslag is niet beschikbaar. Sluit {{product}} af, open het opnieuw, {{recoveryAction}}, kopieer het bottoken opnieuw en probeer het nogmaals.",
-          "encryptionUnchanged": "Beveiligde opslag is niet beschikbaar, dus je {{telegram}}-bot is ongewijzigd. Sluit {{product}} af, open het opnieuw, {{recoveryAction}} en kopieer daarna het token opnieuw.",
-          "offline": "{{telegram}} is offline. {{product}} blijft het proberen zolang {{computer}} wakker en online is.",
-          "removed": "Verbinding met {{telegram}} verwijderd van {{computer}}.",
-          "suspended": "Het ophalen van {{telegram}}-updates is gepauzeerd terwijl {{computer}} slaapt.",
-          "webhookConnect": "De bot van het gekopieerde token gebruikt nog een webhook. Verwijder de webhook voordat je de bot aan {{computer}} koppelt.",
-          "webhookVerified": "Bot geverifieerd. Verwijder de webhook voordat je de bot aan {{computer}} koppelt."
-        },
-        "sender": {
-          "added": "{{telegram}}-gebruiker toegevoegd.",
-          "daemonUncertain": "De lijst met toegestane gebruikers is mogelijk gewijzigd, maar {{product}} kon dit niet bevestigen. Start {{product}} opnieuw op en controleer de lijst.",
-          "removed": "{{telegram}}-gebruiker verwijderd.",
-          "storageUncertain": "De lijst met toegestane gebruikers is mogelijk gewijzigd, maar {{product}} kon de opslag niet verifiëren. Start {{product}} opnieuw op en controleer de lijst voordat je het nogmaals probeert."
-        },
-        "unavailable": "De instellingen van {{telegram}} zijn niet beschikbaar. Houd de app open en probeer het opnieuw.",
-        "working": {
-          "acknowledgeGap": "De bezorgwaarschuwing van {{telegram}} wissen…",
-          "addSender": "Een {{telegram}}-gebruiker toevoegen…",
-          "beginPairing": "Een privékoppelcode maken…",
-          "cancelPairing": "Koppeling annuleren…",
-          "disable": "{{telegram}} uitschakelen…",
-          "enable": "{{telegram}} inschakelen…",
-          "pasteToken": "Het {{telegram}}-token lezen en verifiëren…",
-          "reconcile": "De verbinding met {{telegram}} controleren…",
-          "remove": "De verbinding met {{telegram}} verwijderen…",
-          "removeSender": "De {{telegram}}-gebruiker verwijderen…",
-          "removeWebhook": "De webhook van de bot verwijderen…"
-        }
-      },
-      "gap": {
-        "acknowledge": "Bevestigen",
-        "detail": "De bot is na een lange onderbreking hervat. Berichten die in die tijd zijn verstuurd, hebben {{product}} mogelijk niet bereikt. Controleer de {{telegram}}-chat voordat je deze waarschuwing wist.",
-        "title": "Controleer {{telegram}} op gemiste berichten"
-      },
-      "paired": "Gekoppeld aan een primaire {{telegram}}-gebruiker",
-      "pairing": {
-        "cancel": "Koppeling annuleren",
-        "code": "{{telegram}}-koppelcode",
-        "detail": "Een code die één minuut geldig is, zorgt ervoor dat alleen iemand met toegang tot {{computer}} de bot kan claimen.",
-        "expired": "De koppelcode is verlopen voordat deze werd gebruikt. Maak een nieuwe code wanneer je zover bent.",
-        "expires": "Verloopt om {{time}}",
-        "instruction": "Stuur deze code als privébericht naar @{{username}}. Het eerste account dat de code stuurt, wordt de primaire gebruiker en de bot blijft online.",
-        "primary": "De primaire gebruiker koppelen",
-        "refused": "De koppeling is geweigerd omdat deze bot al een primaire gebruiker heeft.",
-        "restart": "Nieuwe code maken en inschakelen",
-        "start": "Koppeling starten en inschakelen",
-        "storageFailed": "De primaire {{telegram}}-gebruiker kon niet worden opgeslagen. Controleer de toegang tot de lokale schijf en probeer opnieuw te koppelen.",
-        "storageUncertain": "De primaire {{telegram}}-gebruiker is mogelijk opgeslagen, maar {{product}} kon de opslag niet verifiëren. Start {{product}} opnieuw op en controleer {{telegram}} voordat je opnieuw koppelt.",
-        "title": "Je {{telegram}}-account koppelen",
-        "unavailable": "Koppelen is niet beschikbaar totdat de {{telegram}}-bot verbinding kan maken."
-      },
-      "reloadDetail": "Laad de opgeslagen verbindingsstatus opnieuw voordat je iets anders probeert.",
-      "retry": "Opnieuw proberen",
-      "sender": {
-        "add": "Gebruiker toevoegen",
-        "additional": "Extra toegestane gebruiker",
-        "addTitle": "Een {{telegram}}-gebruikers-ID toevoegen",
-        "advanced": "Geavanceerd · toegestane gebruikers",
-        "help": "Voeg alleen mensen toe die je vertrouwt met je coach en gedeelde atleetgegevens.",
-        "list": "Toegestane {{telegram}}-gebruikers",
-        "loadFailed": "Toegestane gebruikers konden niet worden geladen. {{product}} probeert het automatisch opnieuw.",
-        "loading": "Toegestane gebruikers laden…",
-        "primary": "Primaire gebruiker · vereist",
-        "remove": "Verwijderen",
-        "removeAria": "{{telegram}}-gebruiker {{senderId}} verwijderen",
-        "removeConfirm": "Gebruiker verwijderen",
-        "removeDetail": "Deze gebruiker verliest toegang tot je coach en atleetgegevens totdat je afzender-ID {{senderId}} opnieuw toevoegt.",
-        "removeTitle": "{{telegram}}-gebruiker {{senderId}} verwijderen?",
-        "validation": "Voer een numerieke {{telegram}}-gebruikers-ID van minstens twee cijfers in."
-      },
-      "setup": {
-        "afterBotfather": "om een bot, kopieer het token en keer hier terug. {{product}} leest het token rechtstreeks van het klembord. Er is geen invoerveld voor het token.",
-        "ask": "Vraag",
-        "cancel": "Annuleren",
-        "cancelAria": "Configuratie van {{telegram}}-bot annuleren",
-        "connect": "Verbinden",
-        "detail": "Verbind een {{telegram}}-bot met een gekopieerd token.",
-        "paste": "Token vanaf klembord plakken",
-        "title": "Een bot maken met {{botFather}}"
-      },
-      "suspended": "Het ophalen van {{telegram}}-updates wordt hervat wanneer {{computer}} ontwaakt.",
-      "title": "Kanalen",
-      "unavailable": "{{telegram}}-status niet beschikbaar",
-      "verified": "Bot geverifieerd. Start de koppeling om {{telegram}} in te schakelen",
-      "webhook": {
-        "detail": "{{telegram}} kan niet tegelijk aan een webhook en {{computer}} leveren. Deze expliciete actie behoudt wachtende updates en laat Desktop beginnen met het ophalen van updates.",
-        "remove": "Webhook verwijderen",
-        "title": "De bestaande webhook verwijderen"
-      }
-    },
     "title": "Instellingen"
   },
   "setup": {
@@ -1073,8 +989,7 @@
         "fastAndCheap": "snel en goedkoop",
         "faster": "sneller",
         "manyModels": "één sleutel, veel modellen",
-        "mostCapable": "meest capabel",
-        "recommended": "aanbevolen"
+        "mostCapable": "meest capabel"
       },
       "modelVia": "{{model}} (via {{provider}})",
       "otherModel": "Ander model…",
@@ -1103,6 +1018,9 @@
       "trigger": {
         "set": "De AI voor je coach wijzigen",
         "unset": "De AI voor je coach kiezen"
+      },
+      "check": {
+        "checking": "Controleren of {{provider}} antwoordt…"
       }
     },
     "chatgpt": {
@@ -1130,7 +1048,6 @@
       "retryActivation": "Activering opnieuw proberen",
       "signIn": "Aanmelden met {{chatgpt}}"
     },
-    "chatSubtitle": "Koppel wat je coach nodig heeft. {{telegram}} is optioneel en blokkeert Chat nooit.",
     "checking": {
       "heading": "Je configuratie controleren",
       "rowSubtitle": "Controleren wat al is verbonden…",
@@ -1176,7 +1093,10 @@
         "aiCreditsRanOut": "Coach-AI: {{provider}}, tegoed op",
         "aiFreeBlocked": "Coach-AI: gratis model van {{provider}} geblokkeerd",
         "aiKeyFailed": "Coach-AI: {{provider}}-sleutel werkt niet",
-        "aiNoCredits": "Coach-AI: {{provider}}, nog geen tegoed"
+        "aiNoCredits": "Coach-AI: {{provider}}, nog geen tegoed",
+        "aiChecking": "Coach-AI controleren: {{provider}}…",
+        "aiNotAnswering": "Coach-AI: {{provider}} reageerde niet op een testbericht",
+        "aiUnreachable": "Coach-AI: {{provider}} was niet bereikbaar"
       },
       "rides": {
         "dismiss": "Sluiten"
@@ -1271,31 +1191,6 @@
     "settingsHeading": "Configuratie",
     "startCoaching": "Coaching starten",
     "statusUnavailable": "De configuratiestatus kon niet worden geladen. Controleer of {{product}} actief is en probeer het opnieuw.",
-    "telegram": {
-      "announcement": "De configuratie van de {{telegram}}-bot is onder deze rij geopend.",
-      "ask": "Vraag",
-      "availability": "{{telegram}} werkt zolang {{product}} actief is en {{computer}} wakker en online is.",
-      "cancelLabel": "Configuratie van {{telegram}}-bot annuleren",
-      "checkAgain": "Opnieuw controleren",
-      "connecting": "Verbinden…",
-      "create": "Maken",
-      "createAfterBotFather": "om een bot, kopieer het token en keer hier terug. {{product}} leest en verifieert het token rechtstreeks van het klembord. Het token wordt nooit getoond.",
-      "createCopy": "Vraag {{botFather}} om een bot, kopieer het token en keer hier terug. {{product}} leest en verifieert het token rechtstreeks van het klembord. Het token wordt nooit getoond.",
-      "createLabel": "{{telegram}}-bot maken",
-      "createTitle": "Een bot maken met {{botFather}}",
-      "delete": "Verwijderen",
-      "deleteConnection": "Verbinding verwijderen",
-      "deleteCopy": "Dit schakelt {{telegram}} uit en verwijdert het versleutelde token en de toegang voor toegestane gebruikers van {{computer}}. De {{telegram}}-bot en chat blijven in {{telegram}}.",
-      "deleteLabel": "De verbinding met {{telegram}} verwijderen",
-      "deleteTitle": "De verbinding met {{telegram}} verwijderen?",
-      "deleting": "Verwijderen…",
-      "notDeleted": "De verbinding met {{telegram}} is niet van {{computer}} verwijderd.",
-      "optional": "Optioneel",
-      "unappliedToken": "Het gekopieerde token is niet toegepast. De huidige {{telegram}}-bot is ongewijzigd.",
-      "useToken": "Gekopieerd token gebruiken",
-      "verified": "Bot geverifieerd · @{{username}}",
-      "verifiedPrefix": "Bot geverifieerd"
-    },
     "training": {
       "cancelLabel": "{{intervals}}-configuratie annuleren",
       "cancelSignIn": "Aanmelden annuleren",
@@ -1357,10 +1252,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "Versleuteling van {{operatingSystem}} is niet beschikbaar. Zorg dat {{keychain}} beschikbaar is en probeer het opnieuw.",
         "windows": "Versleuteling van toegangsgegevens door {{operatingSystem}} ({{encryption}}) is niet beschikbaar. Sluit {{product}} af, open het opnieuw en probeer het nogmaals."
-      },
-      "credentialRecoveryAction": {
-        "mac": "ontgrendel je inlogsleutelhanger",
-        "windows": "zorg dat versleuteling van toegangsgegevens door {{operatingSystem}} ({{encryption}}) beschikbaar is"
       }
     }
   },
@@ -2245,8 +2136,7 @@
         "fastAndCheap": "snel en goedkoop",
         "faster": "sneller",
         "manyModels": "één sleutel, veel modellen",
-        "mostCapable": "meest capabel",
-        "recommended": "aanbevolen"
+        "mostCapable": "meest capabel"
       },
       "modelName": "Modelnaam",
       "modelNameIsRequired": "Modelnaam is verplicht",
@@ -2387,7 +2277,8 @@
       "keyRateLimited": "Deze sleutel wordt nu beperkt.",
       "freeCoachCredits": "Je gratis credits zijn op. Open {{product}} op je computer om een andere AI te kiezen.",
       "freeCoachNotEnough": "Er zijn niet genoeg gratis credits meer voor een antwoord. Open {{product}} op je computer om een andere AI te kiezen.",
-      "freeCoachOtherDevice": "Free Coach is aangemeld op een ander apparaat. Open {{product}} op je computer om je opnieuw aan te melden."
+      "freeCoachOtherDevice": "Free Coach is aangemeld op een ander apparaat. Open {{product}} op je computer om je opnieuw aan te melden.",
+      "providerRefused": "{{provider}} heeft het verzoek geweigerd. Kies een ander model of een andere AI in Instellingen en stuur je bericht daarna opnieuw."
     },
     "fallback": {
       "stepLimit": "Ik heb het maximale aantal stappen bereikt bij het verzamelen van gegevens. Vraag me om door te gaan, dan pak ik het op waar ik gebleven was.",
@@ -2433,10 +2324,8 @@
   },
   "desktop": {
     "credentials": {
-      "macRecovery": "ontgrendel je inlogsleutelhanger",
       "macUnavailable": "Versleuteling in {{operatingSystem}} is niet beschikbaar. Zorg dat Sleutelhanger beschikbaar is en probeer het opnieuw.",
       "windowsIdentityFailed": "Het koppelen van de identiteit van de desktopapp in {{operatingSystem}} is mislukt",
-      "windowsRecovery": "zorg dat versleuteling van toegangsgegevens (DPAPI) in {{operatingSystem}} beschikbaar is",
       "windowsUnavailable": "Versleuteling van toegangsgegevens (DPAPI) in {{operatingSystem}} is niet beschikbaar. Sluit {{product}} af, open het opnieuw en probeer het nogmaals.",
       "windowsUserDataFailed": "Het koppelen van gebruikersgegevens in {{operatingSystem}} is mislukt"
     },
@@ -2477,42 +2366,10 @@
       "restartPc": "start je pc opnieuw op"
     },
     "tray": {
-      "checkingConnection": "Verbinding controleren",
-      "closeHint": "Sluit het venster zonder de app af te sluiten. Klik met de rechtermuisknop op het pictogram in de menubalk voor meer opties.",
-      "coach": "Wielercoach",
-      "menuBarStatus": "Status van {{product}} in de menubalk",
       "open": "{{product}} openen",
       "quit": "{{product}} afsluiten",
-      "ready": "Klaar wanneer jij dat bent",
-      "residency": "Op de achtergrond actief",
-      "running": "{{product}} is actief",
-      "runningInMenuBar": "Actief in de menubalk",
       "settings": "Instellingen…",
-      "startAtLogin": "Op de achtergrond starten bij inloggen",
-      "tag": {
-        "active": "actief",
-        "attention": "aandacht nodig",
-        "checking": "controleren",
-        "conflict": "conflict",
-        "off": "uit",
-        "online": "online",
-        "paused": "gepauzeerd",
-        "retrying": "opnieuw proberen",
-        "starting": "starten",
-        "warning": "waarschuwing"
-      },
-      "telegram": {
-        "conflict": "Een ander proces haalt berichten op voor de bot",
-        "connected": "Verbonden met Telegram",
-        "connecting": "Verbinding maken met Telegram",
-        "missedMessages": "Controleer op gemiste berichten",
-        "needsAttention": "Telegram heeft aandacht nodig",
-        "off": "Telegram staat uit",
-        "reconnecting": "Telegram maakt opnieuw verbinding",
-        "suspended": "Telegram is gepauzeerd zolang deze Mac in de sluimerstand staat",
-        "tokenRejected": "Telegram-token geweigerd",
-        "transferRequired": "Botoverdracht vereist"
-      }
+      "startAtLogin": "Op de achtergrond starten bij inloggen"
     }
   },
   "workouts": {
@@ -2786,7 +2643,12 @@
       "retry": "Opnieuw proberen",
       "signInAgain": "Opnieuw aanmelden",
       "signInEnded": "Je aanmelding bij {{provider}} is niet meer geldig.",
-      "stopped": "Antwoord gestopt; het deel dat al geschreven was, blijft bewaard."
+      "stopped": "Antwoord gestopt; het deel dat al geschreven was, blijft bewaard.",
+      "refused": "{{provider}} heeft dit verzoek geweigerd.",
+      "check": {
+        "notAnswering": "{{provider}} reageerde niet op een testbericht, dus antwoorden kunnen mislukken.",
+        "unreachable": "{{product}} kon {{provider}} niet bereiken, dus antwoorden kunnen mislukken."
+      }
     },
     "openCalendar": "Kalender openen",
     "planChange": {
@@ -2996,11 +2858,10 @@
       "feedback": {
         "activated": "Trainingsschema lokaal geactiveerd.",
         "activationFailed": "De activering kon niet lokaal worden opgeslagen. Je vorige trainingsschema is ongewijzigd.",
-        "activationUncertain": "Het resultaat van de activering kon niet worden bevestigd. Na het vernieuwen toont de Kalender de huidige status.",
+        "activationUncertain": "De activering kon niet worden bevestigd. Druk op Trainingsschema activeren om het opnieuw te controleren.",
         "eventBeforeStart": "Kies een evenementdatum op of na de start van het trainingsschema.",
-        "planChanged": "Het trainingsschema is gewijzigd. Bekijk het in de Kalender en bevestig opnieuw.",
-        "planReadFailed": "Het huidige trainingsschema kon niet worden gelezen. Open de Kalender om het te vernieuwen voordat je activeert.",
-        "readLibrary": "Bekijk je trainingsschema in de Kalender en bevestig opnieuw.",
+        "planChanged": "Je huidige trainingsschema is gewijzigd. Druk opnieuw op Trainingsschema activeren.",
+        "planReadFailed": "Je huidige trainingsschema kon niet worden gecontroleerd. Druk opnieuw op Trainingsschema activeren.",
         "workoutsUnavailable": "Binnen je grenzen past geen training in dit trainingsschema; pas de grenzen aan om verder te gaan."
       },
       "focus": {
@@ -3088,6 +2949,11 @@
       },
       "newPlan": "Nieuw trainingsschema",
       "noWorkouts": "Geen trainingen deze week.",
+      "notice": {
+        "changed": "Je concept is gewijzigd. Controleer het voordat je activeert.",
+        "ready": "Je concept is klaar.",
+        "showDraft": "Concept tonen"
+      },
       "phases": {
         "base": "Basis",
         "build": "Opbouw",
@@ -3449,7 +3315,6 @@
   "feedback": {
     "button": "Feedback",
     "close": "Sluiten",
-    "detail": "Gaat naar de makers van {{product}}, niet naar je coach.",
     "failed": "Dat bericht kon niet worden verzonden. Het blijft in het vak — probeer het opnieuw.",
     "label": "Je notitie",
     "placeholder": "Wat ging er mis, of wat zou helpen?",
@@ -3513,8 +3378,6 @@
     "pausedSubtitle": "Gratis credits zijn deze maand gepauzeerd",
     "privacyAccount": "Je hebt Free Coach eerder gebruikt op {{computer}}.",
     "privacyDeleted": "Je {{product}}-account is verwijderd.",
-    "privacyNeverName": "Je naam, e-mailadres of Google-account",
-    "privacySent": "Wanneer gratis credits bijna op, op of gepauzeerd zijn, wanneer je op Credits kopen klikt en wanneer je je {{product}}-account verwijdert",
     "receiptNotEnough": "Coach-AI: {{provider}}, niet genoeg gratis credits voor een antwoord",
     "receiptOtherDevice": "Coach-AI: {{provider}} aangemeld op een ander apparaat",
     "signInAgain": "Opnieuw aanmelden",

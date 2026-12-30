@@ -15,6 +15,8 @@ import type {
 import type { CatalogKey } from "@enduragent/i18n";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { CoachChatActions } from "../state/coach-chat-slice";
+import type { RendererUsageEvent } from "../usage-events/types";
+import { shownDraft } from "./shown-draft";
 
 type Card = PlanCreationCardModel;
 
@@ -37,7 +39,12 @@ export interface LimitsEditor {
     | null;
 }
 
-export type FocusTarget = "step" | "discard" | "activate";
+export type FocusTarget = "step" | "discard" | "activate" | "activate-opener";
+
+export interface ShownDraft {
+  readonly creationId: string;
+  readonly shown: string;
+}
 
 export interface PlanCreationScreen {
   readonly creationId: string | null;
@@ -51,6 +58,8 @@ export interface PlanCreationScreen {
     readonly kind: "discarded" | "activated";
     readonly afterSeq: number | null;
   } | null;
+  readonly buttonInView: boolean | null;
+  readonly remembered: string | null;
   readonly focus: { readonly target: FocusTarget; readonly revision: number } | null;
 }
 
@@ -63,11 +72,20 @@ const NOTHING_OPEN: PlanCreationScreen = {
   error: null,
   draftChanged: false,
   ended: null,
+  buttonInView: null,
+  remembered: null,
   focus: null,
 };
 
 const KEY = "plan-creation";
 const FAILED: CatalogKey = "coachChat.actionFailed";
+const ANSWER_TRIES = 3;
+const TRY_AGAIN_MS = 200;
+
+type ActivateRefusal = Extract<
+  RendererUsageEvent,
+  { readonly name: "plan_activate_finished" }
+>["properties"]["reason"];
 
 type Command =
   | { readonly kind: "set"; readonly input: PlanCreationInput }
@@ -78,6 +96,7 @@ export interface PlanCreationReads {
   readonly active: () => ChatPlan["active"] | undefined;
   readonly lastSeq: () => number | null;
   readonly actions: () => CoachChatActions | null;
+  readonly readPlan: () => Promise<boolean>;
 }
 
 export interface PlanCreation {
@@ -93,6 +112,8 @@ export interface PlanCreation {
   closeConfirm(): void;
   discard(): void;
   openActivate(): void;
+  showDraft(): void;
+  reportButton(inView: boolean | null, draft: ShownDraft | null): void;
   activate(): void;
   dispose(): void;
 }
@@ -105,6 +126,68 @@ export function hasWorkouts(card: Card | null): boolean {
   return card?.draft?.weeks.some((week) => week.workouts.length > 0) === true;
 }
 
+type DraftField = Extract<
+  RendererUsageEvent,
+  { readonly name: "plan_draft_edited" }
+>["properties"]["field"];
+
+function rideDays(week: PlanCreationWeek): readonly number[] | null {
+  return week.mode === "fixed" ? week.usableWeekdays : null;
+}
+
+function editedFields(
+  card: Card,
+  input: PlanCreationInput,
+  editing: EditableStep | null,
+): readonly DraftField[] {
+  if (input.key === "goal" || input.key === "limits") return [input.key];
+  const differ = (before: unknown, after: unknown): boolean =>
+    JSON.stringify(before) !== JSON.stringify(after);
+  if (input.key === "overrides") {
+    return (["start", "ftp"] as const).filter((field) =>
+      differ(card.overrides[field], input.value[field]),
+    );
+  }
+  if (editing === "week") return ["week"];
+  const before = card.week.value;
+  const after = input.value;
+  const fields: DraftField[] = [];
+  if (before?.weeklyHoursLimit !== after.weeklyHoursLimit) fields.push("hours");
+  if (before === null || differ(rideDays(before), rideDays(after))) fields.push("days");
+  if (before?.longestWorkoutHours !== after.longestWorkoutHours) fields.push("longest");
+  return fields;
+}
+
+function chosenGoal(goal: PlanCreationInputGoal): RendererUsageEvent {
+  switch (goal.kind) {
+    case "event-candidate":
+      return { name: "plan_goal_chosen", properties: { kind: "event-from-calendar" } };
+    case "event-manual":
+      return { name: "plan_goal_chosen", properties: { kind: "event-typed" } };
+    case "focus":
+      return { name: "plan_goal_chosen", properties: { kind: "focus", focus: goal.focus } };
+  }
+}
+
+function planCreationUsage(
+  card: Card,
+  command: Command,
+  editing: EditableStep | null,
+): readonly RendererUsageEvent[] {
+  if (command.kind !== "set")
+    return [{ name: "plan_quick_change_used", properties: { change: command.change } }];
+  const { input } = command;
+  const goal = input.key === "goal" ? [chosenGoal(input.value)] : [];
+  if (card.step !== "draft") return goal;
+  return [
+    ...goal,
+    ...editedFields(card, input, editing).map((field): RendererUsageEvent => ({
+      name: "plan_draft_edited",
+      properties: { field },
+    })),
+  ];
+}
+
 function rejectionCode(error: unknown): unknown {
   return error instanceof CoachRpcRemoteError &&
     error.data !== null &&
@@ -112,6 +195,13 @@ function rejectionCode(error: unknown): unknown {
     "code" in error.data
     ? error.data.code
     : null;
+}
+
+export function draftUnseen(
+  { remembered }: Pick<PlanCreationScreen, "remembered">,
+  card: Card | null,
+): boolean {
+  return remembered !== null && shownDraft(card) !== remembered;
 }
 
 export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
@@ -123,14 +213,27 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
   let editorToken = 0;
   let previewToken = 0;
   let attempt: PlanCreationActivateRpcParams | null = null;
+  let unconfirmed: PlanCreationActivateRpcParams | null = null;
+  let confirming: string | null = null;
   let revision = 0;
   let followed = false;
+  let lastRemembered: Pick<PlanCreationScreen, "creationId" | "remembered"> | null = null;
   let lastStep: PlanCreationStep | null = null;
 
   const focus = (target: FocusTarget): void => show({ focus: { target, revision: ++revision } });
   const busy = (): boolean => now().saving || reads.actions() === null;
   const ask = <T>(key: string, request: Parameters<CoachChatActions["ask"]>[1]) =>
     (reads.actions()?.ask(key, request) ?? Promise.resolve(null)) as Promise<T | null>;
+
+  const record = (event: RendererUsageEvent): void => reads.actions()?.record(event);
+  screen.subscribe((next, previous) => {
+    const failed =
+      (next.error !== null && previous.error === null) ||
+      (next.limits?.readFailed === true && previous.limits?.readFailed !== true);
+    if (failed) record({ name: "error_shown", properties: { where: "plan-creation.failed" } });
+  });
+  const planRead = async (): Promise<boolean> =>
+    reads.active() !== undefined || ((await reads.readPlan()) && reads.active() !== undefined);
 
   const settle = (card: Card | null): void => {
     const waiting = shownOnScreen;
@@ -181,13 +284,19 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
 
   const follow = (card: Card | null): void => {
     const before = now();
+    if (unconfirmed !== null && card?.creationId !== unconfirmed.creationId) void confirmLater();
     if (card?.creationId !== before.creationId) {
       attempt = null;
       settle(card);
+      if (before.creationId !== null) lastRemembered = before;
       show({
         ...NOTHING_OPEN,
         creationId: card?.creationId ?? null,
         ended: card === null ? before.ended : null,
+        remembered:
+          card?.creationId === lastRemembered?.creationId
+            ? (lastRemembered?.remembered ?? null)
+            : null,
         focus: before.focus,
       });
       editorToken += 1;
@@ -197,6 +306,7 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
       if (before.confirm === "activate" && !hasWorkouts(card)) show({ confirm: null });
       if (card.step !== lastStep) focus("step");
     }
+    if (now().remembered === null) show({ remembered: shownDraft(card) });
     followed = true;
     lastStep = card?.step ?? null;
     followEditor(card);
@@ -205,13 +315,17 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
   const send = async (command: Command): Promise<void> => {
     const card = reads.creation();
     if (!live || card === null || busy() || now().confirm !== null) return;
+    const { editing } = now();
     show({ saving: true, error: null });
     const result = await ask<Awaited<ReturnType<typeof setCall>>>(KEY, (client) =>
       setCall(client, card, command),
     );
     if (!live) return;
     if (result?.status === "set") {
+      for (const event of planCreationUsage(card, command, editing)) record(event);
       show({ draftChanged: false });
+      if (reads.active() === undefined) await reads.readPlan();
+      if (!live) return;
       const shown = await new Promise<boolean>((done) => {
         shownOnScreen = { card: result.planCreation, done };
         settle(reads.creation());
@@ -224,6 +338,78 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
     } else {
       show({ saving: false, error: FAILED });
     }
+  };
+
+  const finish = (
+    outcome: "activated" | "refused" | "unconfirmed",
+    reason?: ActivateRefusal,
+  ): void =>
+    record({
+      name: "plan_activate_finished",
+      properties: reason === undefined ? { outcome } : { outcome, reason },
+    });
+
+  const refuse = (reason: NonNullable<ActivateRefusal>, error: CatalogKey): void => {
+    show({ error });
+    if (now().confirm === null) focus("activate");
+    finish("refused", reason);
+  };
+
+  const answerOf = async (
+    params: PlanCreationActivateRpcParams,
+  ): Promise<ActivateAnswer | null> => {
+    for (let tries = 1; ; tries += 1) {
+      const result = await ask<ActivateAnswer>(KEY, (client) => activateCall(client, params));
+      const known = result !== null && (result.status !== "refused" || result.code !== null);
+      if (known) return result;
+      if (!live || tries === ANSWER_TRIES) return null;
+      await new Promise((done) => setTimeout(done, TRY_AGAIN_MS * tries));
+    }
+  };
+
+  const refuseChangedDraft = (): void => {
+    show({ confirm: null, draftChanged: true });
+    focus("activate");
+    finish("refused", "draft-changed");
+  };
+
+  const answered = (result: ActivateAnswer): void => {
+    if (result.status === "activated") {
+      attempt = null;
+      show({ confirm: null, error: null, ended: { kind: "activated", afterSeq: reads.lastSeq() } });
+      finish("activated");
+    } else if (result.status === "draft-changed") {
+      refuseChangedDraft();
+    } else if (result.status === "refused" && result.code === "version-conflict") {
+      attempt = null;
+      show({ confirm: null });
+      refuse("plan-changed", "coachChat.planCreation.feedback.planChanged");
+    } else {
+      if (result.status === "refused") attempt = null;
+      show({ confirm: null });
+      refuse("not-saved", "coachChat.planCreation.feedback.activationFailed");
+    }
+  };
+
+  const confirmed = async (): Promise<"activated" | "not-activated" | "unknown"> => {
+    const params = unconfirmed;
+    if (params === null) return "not-activated";
+    const result = await answerOf(params);
+    if (!live || result === null) return "unknown";
+    unconfirmed = null;
+    if (result.status !== "activated") {
+      show({ error: null });
+      return "not-activated";
+    }
+    answered(result);
+    return "activated";
+  };
+
+  const confirmLater = async (): Promise<void> => {
+    if (now().saving) return;
+    show({ saving: true });
+    await confirmed();
+    if (live) show({ saving: false });
   };
 
   const settledFrom = async (request: Promise<unknown>): Promise<void> => {
@@ -288,7 +474,7 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
       const { confirm } = now();
       if (confirm === null || now().saving) return;
       show({ confirm: null, error: null });
-      focus(confirm);
+      focus(confirm === "activate" ? "activate-opener" : confirm);
     },
     discard() {
       const card = reads.creation();
@@ -301,6 +487,7 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
           if (result === null) return show({ error: FAILED });
           if (result.status === "discarded") {
             show({ confirm: null, ended: { kind: "discarded", afterSeq: reads.lastSeq() } });
+            record({ name: "plan_creation_discarded", properties: { step: card.step } });
           } else {
             show({
               confirm: null,
@@ -312,73 +499,89 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
       );
     },
     openActivate() {
-      const card = reads.creation();
       const { confirm, editing } = now();
-      if (busy() || confirm !== null || editing !== null || !hasWorkouts(card)) return;
-      if (reads.active() === undefined) {
-        show({ error: "coachChat.planCreation.feedback.planReadFailed" });
+      if (busy() || confirm !== null || editing !== null || !hasWorkouts(reads.creation())) return;
+      record({ name: "plan_activate_pressed" });
+      const pressed = shownDraft(reads.creation());
+      if (now().buttonInView === false && draftUnseen(now(), reads.creation())) {
+        return refuseChangedDraft();
+      }
+      if (reads.active() !== undefined && unconfirmed === null) {
+        confirming = pressed;
+        show({ confirm: "activate", error: null });
         return;
       }
-      show({ confirm: "activate", error: null });
+      void (async () => {
+        show({ saving: true, error: null });
+        const earlier = await confirmed();
+        const read = earlier === "not-activated" && (await planRead());
+        if (!live) return;
+        show({ saving: false });
+        if (earlier === "activated") return;
+        if (earlier === "unknown") {
+          show({ error: "coachChat.planCreation.feedback.activationUncertain" });
+          focus("activate");
+          return finish("unconfirmed");
+        }
+        if (!read) return refuse("plan-unread", "coachChat.planCreation.feedback.planReadFailed");
+        if (!hasWorkouts(reads.creation())) return;
+        if (shownDraft(reads.creation()) !== pressed) return refuseChangedDraft();
+        confirming = pressed;
+        show({ confirm: "activate", error: null });
+      })();
+    },
+    showDraft: () => focus("activate"),
+    reportButton(inView, draft) {
+      if (draft !== null && draft.creationId !== now().creationId) return;
+      const seen = inView === true && draft !== null ? { remembered: draft.shown } : {};
+      show({ buttonInView: inView, ...seen });
     },
     activate() {
-      const card = reads.creation();
-      const active = reads.active();
-      const draft = card?.draft ?? null;
-      if (card === null || draft === null || now().confirm !== "activate" || now().saving) return;
-      if (active === undefined) {
-        show({ error: "coachChat.planCreation.feedback.readLibrary" });
-        return;
-      }
-      const incumbent = active === null ? null : { planId: active.planId, version: active.version };
-      if (
-        attempt?.creationId !== card.creationId ||
-        attempt.expectedVersion !== card.version ||
-        attempt.outputFingerprint !== draft.outputFingerprint ||
-        JSON.stringify(attempt.incumbent) !== JSON.stringify(incumbent)
-      ) {
-        attempt = {
-          commandId: crypto.randomUUID(),
-          creationId: card.creationId,
-          expectedVersion: card.version,
-          incumbent,
-          outputFingerprint: draft.outputFingerprint,
-        };
-      }
-      const params = attempt;
-      void settledFrom(
-        ask<Awaited<ReturnType<typeof activateCall>>>(KEY, (client) =>
-          activateCall(client, params),
-        ).then((result) => {
-          if (!live) return;
-          if (result?.status === "activated") {
-            attempt = null;
-            show({ confirm: null, ended: { kind: "activated", afterSeq: reads.lastSeq() } });
-          } else if (result?.status === "draft-changed") {
-            show({ confirm: null, saving: false, draftChanged: true });
-            focus("activate");
-          } else if (result?.status === "rejected") {
-            show({
-              confirm: null,
-              saving: false,
-              error: "coachChat.planCreation.feedback.activationFailed",
-            });
-          } else {
-            const code = result?.status === "refused" ? result.code : null;
-            if (code !== null) attempt = null;
-            show({
-              confirm: null,
-              saving: false,
-              error:
-                code === "version-conflict"
-                  ? "coachChat.planCreation.feedback.planChanged"
-                  : code === "not-ready" || code === "command-conflict"
-                    ? "coachChat.planCreation.feedback.activationFailed"
-                    : "coachChat.planCreation.feedback.activationUncertain",
-            });
-          }
-        }),
-      );
+      if (now().confirm !== "activate" || now().saving) return;
+      void (async () => {
+        show({ saving: true, error: null });
+        const read = await planRead();
+        if (!live) return;
+        const card = reads.creation();
+        const active = reads.active();
+        const draft = card?.draft ?? null;
+        if (!read || active === undefined) {
+          show({ saving: false });
+          return refuse("plan-unread", "coachChat.planCreation.feedback.planReadFailed");
+        }
+        if (card === null || draft === null) return show({ saving: false, confirm: null });
+        if (shownDraft(card) !== confirming) {
+          show({ saving: false });
+          return refuseChangedDraft();
+        }
+        const incumbent =
+          active === null ? null : { planId: active.planId, version: active.version };
+        if (
+          attempt?.creationId !== card.creationId ||
+          attempt.expectedVersion !== card.version ||
+          attempt.outputFingerprint !== draft.outputFingerprint ||
+          JSON.stringify(attempt.incumbent) !== JSON.stringify(incumbent)
+        ) {
+          attempt = {
+            commandId: crypto.randomUUID(),
+            creationId: card.creationId,
+            expectedVersion: card.version,
+            incumbent,
+            outputFingerprint: draft.outputFingerprint,
+          };
+        }
+        const params = attempt;
+        const result = await answerOf(params);
+        if (!live) return;
+        show({ saving: false });
+        if (result === null) {
+          unconfirmed = params;
+          show({ confirm: null, error: "coachChat.planCreation.feedback.activationUncertain" });
+          focus("activate");
+          return finish("unconfirmed");
+        }
+        answered(result);
+      })();
     },
     dispose() {
       live = false;
@@ -421,6 +624,8 @@ function readCall(client: Client, text: string) {
 function discardCall(client: Client, card: Card) {
   return client.call("plan_creation.discard", commandFields(card));
 }
+
+type ActivateAnswer = Awaited<ReturnType<typeof activateCall>>;
 
 async function activateCall(client: Client, params: PlanCreationActivateRpcParams) {
   try {

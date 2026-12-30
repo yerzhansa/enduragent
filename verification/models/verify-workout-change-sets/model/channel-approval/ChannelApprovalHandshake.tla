@@ -9,7 +9,6 @@ EXTENDS Naturals
 \*   - packages/core/src/workout-change-sets/service.ts: review, acknowledgeDelivery, resolve, discard
 \*   - packages/core/src/channels/workout-approval.ts: deliverWorkoutReview, createTerminalWorkoutApproval
 \*   - packages/core/src/channels/telegram.ts: runTurn, presentWorkoutReview, /start, wc:, cg:
-\*   - packages/core/src/run-binary.ts: terminalWorkoutApproval, readline line handler, _promptProposalConfirm
 \*   - packages/core/src/agent/confirmation-gate.ts: ConfirmationGate (clear)
 \*   - packages/engine/src/agent/coach-agent.ts: resetSession
 
@@ -80,7 +79,7 @@ CoachProposesWorkouts ==
   /\ UNCHANGED <<channel, convEpoch, cgPending, cgEpoch, termControl, terminalYesNoTested>>
 
 \* deliverWorkoutReview() delivers review-ready -> acknowledgeDelivery() arms inline buttons / Terminal control
-\* (workout-approval.ts:20-46, telegram.ts:454-496, run-binary.ts:720).
+\* (workout-approval.ts:20-46, telegram.ts:454-496).
 DeliverPendingReview ==
   /\ wcsState = "review-ready"
   /\ wcsState' = "awaiting-approval"
@@ -100,7 +99,7 @@ ApproveHitsPreflightBlock ==
   /\ UNCHANGED <<channel, convEpoch, wcsEpoch, cgPending, cgEpoch, terminalYesNoTested>>
 
 \* Subsequent unrelated chat turn completes and runs presentWorkoutReview() + confirmations.peek()
-\* (telegram.ts:427-446, run-binary.ts:719-720, service.ts:517-522).
+\* (telegram.ts:427-446, service.ts:517-522).
 UnrelatedChatTurn ==
   /\ wcsState /= "review-ready"
   /\ LET
@@ -192,7 +191,7 @@ ClickOldConfirmButtonAfterReset ==
   /\ UNCHANGED <<channel, convEpoch, wcsState, wcsEpoch, blockedDelivered, termControl, terminalYesNoTested>>
 
 \* In CLI mode, a revision turn fails while Terminal has an armed control, leaving the set abandoned
-\* (run-binary.ts:704-720, service.ts:490-502).
+\* (service.ts:490-502).
 RevisionFailsInTerminal ==
   /\ channel = "terminal"
   /\ wcsState = "awaiting-approval"
@@ -213,7 +212,7 @@ DeliverAbandonedInTerminal ==
   /\ UNCHANGED <<channel, convEpoch, blockedDelivered, cgPending, cgEpoch, terminalYesNoTested>>
 
 \* In CLI mode with an armed Terminal approval, athlete types conversational "yes" or "no" in reply to coach
-\* (run-binary.ts:695, workout-approval.ts:75-101).
+\* (workout-approval.ts:75-101).
 TerminalConversationalYesNo ==
   /\ channel = "terminal"
   /\ termControl = "armed"

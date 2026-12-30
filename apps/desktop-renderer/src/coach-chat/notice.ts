@@ -1,6 +1,7 @@
 import {
   FREE_COACH_PROVIDER,
   type AiFailedHold,
+  type BuyCreditsPlacement,
   type ChatQueueHold,
   type ChatState,
   type FreeCoachView,
@@ -20,6 +21,11 @@ export type ChatNotice =
       readonly stopped: StoppedReply;
       readonly canRetry: boolean;
       readonly keptAtStop: boolean;
+    }
+  | {
+      readonly kind: "ai-check";
+      readonly status: "not-answering" | "unreachable";
+      readonly provider: string;
     }
   | { readonly kind: "free-coach-held"; readonly submissionId: string | null }
   | { readonly kind: "free-model" }
@@ -112,6 +118,10 @@ export function chatNotice(
     );
     return { kind: "stopped", stopped, canRetry, keptAtStop };
   }
+  const check = state?.aiCheck;
+  if (check?.status === "not-answering" || check?.status === "unreachable") {
+    return { kind: "ai-check", status: check.status, provider: check.provider };
+  }
   if (freeHold === "model" && state?.freeCoach?.modelUpdate !== "applying") {
     return {
       kind: "free-coach-held",
@@ -124,4 +134,13 @@ export function chatNotice(
     return { kind: "free-coach-low", credits: feed.credits };
   }
   return link === "lost" ? { kind: "connecting" } : null;
+}
+
+export function leavesRoomForDraftLine(
+  notice: ChatNotice | null,
+  buyCredits: BuyCreditsPlacement | null,
+): boolean {
+  if (notice === null) return true;
+  if (notice.kind === "free-coach-low") return buyCredits !== "low_credits_notice";
+  return notice.kind === "free-model" || notice.kind === "connecting";
 }

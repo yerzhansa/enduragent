@@ -24,6 +24,7 @@ export const TurnFailureKindSchema = z.enum([
   "model",
   "rate",
   "network",
+  "timeout",
   "data_policy",
   "other",
 ]);
@@ -51,6 +52,7 @@ export const AgentErrorKindSchema = z.enum([
   "free-coach-credits",
   "free-coach-other-device",
   "free-coach-unavailable",
+  "provider-refused",
 ]);
 export type AgentErrorKind = z.infer<typeof AgentErrorKindSchema>;
 
@@ -130,6 +132,13 @@ export const TextDeltaEventSchema = z
   })
   .strict();
 
+export const TextResetEventSchema = z
+  .object({
+    type: z.literal("text-reset"),
+    turnId: z.string(),
+  })
+  .strict();
+
 export const DecisionRequestedEventSchema = z
   .object({
     type: z.literal("decision-requested"),
@@ -179,6 +188,7 @@ export const TurnEventSchema = z.discriminatedUnion("type", [
   InterruptedEventSchema,
   ErrorEventSchema,
   TextDeltaEventSchema,
+  TextResetEventSchema,
   DecisionRequestedEventSchema,
   PlanReferenceSelectedEventSchema,
   PlanCreationOpenedEventSchema,

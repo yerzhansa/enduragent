@@ -45,6 +45,9 @@ export function coachReceiptMessage(receipt: CoachReceipt, providerName: string)
 
 const AI_RECEIPT_TONES = {
   connected: "success",
+  checking: "neutral",
+  "not-answering": "warning",
+  unreachable: "warning",
   "other-device": "warning",
   "key-failed": "warning",
   "no-credits-yet": "warning",
@@ -86,13 +89,20 @@ export function RidesChip(): ReactElement {
     >
       <span className="min-w-0 flex-[1_1_260px] text-xs text-ink-2">{subtitle}</span>
       <span className="flex items-center gap-1">
-        <Button type="button" variant="outline" size="xs" onClick={requestIntervalsSignIn}>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          data-usage="setup.rides-chip.connect"
+          onClick={requestIntervalsSignIn}
+        >
           {say(COACH_SETUP_COPY.connectIntervals)}
         </Button>
         <Button
           type="button"
           variant="ghost"
           size="xs"
+          data-usage="setup.rides-chip.import"
           disabled={actions === null}
           onClick={() => actions?.chooseImportFiles()}
         >
@@ -103,6 +113,7 @@ export function RidesChip(): ReactElement {
           variant="ghost"
           size="icon-sm"
           className="text-ink-2"
+          data-usage="setup.rides-chip.dismiss"
           aria-label={say(COACH_SETUP_COPY.dismissRides)}
           onClick={() => {
             dismiss();

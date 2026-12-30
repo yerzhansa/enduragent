@@ -29,7 +29,7 @@ import type { LedgerEventInput } from "./sport/ledger-event.js";
 import type { SourceProvenance } from "./provenance.js";
 import type { ClaudeWorkingAreaPort } from "./agent/claude-cli/working-area.js";
 import type { PlanCreationChange } from "./agent/plan-creation-tool.js";
-import type { TurnBudget } from "./agent/turn-budget.js";
+import type { ToolCallLimit, TurnBudget } from "./agent/turn-budget.js";
 import type { FreeCoachPort } from "./free-coach-port.js";
 
 export type EngineDataSource = "platform" | "store";
@@ -468,7 +468,8 @@ export type CallerRole =
   | "sync-triage"
   | "dream"
   | "intent-translation"
-  | "coach-text";
+  | "coach-text"
+  | "connection-check";
 
 export interface UsageCost {
   readonly input: number;
@@ -557,6 +558,7 @@ export type ModelTransportDecorator = (next: ModelTransport) => ModelTransport;
 export interface ChatStreamTimeouts {
   readonly ttftMs: number;
   readonly interChunkMs: number;
+  readonly workingMs?: number;
 }
 
 export interface AthleteStateReaderPort {
@@ -577,11 +579,15 @@ export interface PlanningReadPort {
 }
 
 export type PlanCreationOpenResult =
-  | { readonly status: "opened"; readonly outcome: "created" | "resumed" }
+  | {
+      readonly status: "opened";
+      readonly outcome: "created" | "resumed";
+      readonly draftReady: boolean;
+    }
   | { readonly status: "unavailable" };
 
 export type PlanCreationChangeResult =
-  | { readonly status: "changed" }
+  | { readonly status: "changed"; readonly draftReady: boolean }
   | { readonly status: "no-creation" }
   | { readonly status: "rejected"; readonly reason: string }
   | { readonly status: "unavailable" };
@@ -651,6 +657,7 @@ export interface ChatSenderPort {
 export interface EngineHostPorts {
   readonly workoutPreparation?: WorkoutPreparationPort;
   readonly workoutToolPolicy?: WorkoutToolPolicyPort;
+  readonly toolCallLimit?: ToolCallLimit;
   readonly planChangeInReply?: PlanChangeInReplyPort;
   readonly chatSender?: ChatSenderPort;
   readonly freeCoach?: FreeCoachPort;

@@ -128,7 +128,11 @@
           "repsTwo": "Toistot {{first}} ja {{second}}",
           "whole": "Koko lenkki"
         },
-        "title": "Suunniteltu ja tehty rinnakkain"
+        "title": "Suunniteltu ja tehty rinnakkain",
+        "missingPower": "osa tehomittauksista puuttuu",
+        "missingPowerLine": "* Joiltakin sekunneilta puuttuu tehomittaus.",
+        "missingPowerInfoLabel": "Puuttuvat tehomittaukset",
+        "missingPowerInfo": "Sekunnit ilman tehomittausta lasketaan 0 W:ksi, joten tämä keskiarvo on pienempi kuin ajoit."
       },
       "refreshFailed": "Lenkkejä ei voitu päivittää. Tässä näkyy aiemmin luettu tilanne.",
       "retry": "Yritä uudelleen",
@@ -141,7 +145,6 @@
         "heartRate": "Keskisyke",
         "kilometres": "{{kilometres}} km",
         "label": "Lenkin tiedot",
-        "laps": "Kierrokset ja parhaat suoritukset",
         "load": "Harjoituskuorma",
         "notGiven": "Ei annettu",
         "notRecorded": "Ei tallennettu",
@@ -149,7 +152,8 @@
         "power": "Keskiteho",
         "time": "Ajoaika",
         "watts": "{{watts}} W",
-        "weightedPower": "Painotettu keskiteho"
+        "weightedPower": "Painotettu keskiteho",
+        "bestEfforts": "Parhaat suoritukset"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ei suunnitelmaa",
@@ -337,7 +341,7 @@
       "race": {
         "chart": {
           "captionHour": "Keskiteho kilpailun jokaisena tuntina.",
-          "captionIntervals": "Kierrokset ja parhaat suoritukset löytyvät intervals.icu-palvelusta.",
+          "captionIntervals": "Parhaat suoritukset löytyvät intervals.icu-palvelusta.",
           "captionTwenty": "Keskiteho kilpailun jokaisena 20 minuutin jaksona.",
           "hours": "{{from}}–{{to}} h",
           "hoursEnd": "{{from}} h–loppu",
@@ -362,6 +366,115 @@
       "legacyKey": {
         "body": "Liitetyt API-avaimet eivät enää toimi. Kirjaudu palvelulla {{intervals}}, jotta synkronointi jatkuu; lenkkisi ja tarkastelusi pysyvät tässä.",
         "signIn": "Kirjaudu"
+      },
+      "rows": {
+        "number": "#",
+        "calculated": "laskettu",
+        "calculatedLine": "* Laskettu tämän lenkin tallenteesta.",
+        "calculatedInfoLabel": "Näin nämä lasketaan",
+        "calculatedInfo": "Keskiteho laskee mukaan kierroksen jokaisen sekunnin, myös nollat. Keskisyke laskee mukaan vain sekunnit, jotka anturisi tallensi.",
+        "showFirst": "Näytä ensimmäiset {{rows}}",
+        "laps": {
+          "title": "Kierrokset",
+          "rowLabel": "Kierros",
+          "source": "Laitteesi lenkkitiedostosta",
+          "loading": "Ladataan kierroksia…",
+          "failed": "Kierroksia ei voitu ladata lenkin tiedostosta.",
+          "noFile": "Tällä lenkillä ei ole laitteen tiedostoa, joten sillä ei ole kierroksia.",
+          "notRecorded": "Laitteesi ei tallentanut kierroksia tällä lenkillä.",
+          "waiting": "Kierrokset näkyvät, kun tämän lenkin tiedosto saapuu.",
+          "showAll_one": "Näytä {{count}} kierros",
+          "showAll_other": "Näytä kaikki {{count}} kierrosta"
+        },
+        "intervals": {
+          "title": "Intervallit",
+          "rowLabel": "Intervalli",
+          "source": "Lähde: intervals.icu",
+          "sourceSynced": "Lähde: intervals.icu, viimeisin synkronointi",
+          "loading": "Ladataan intervalleja…",
+          "failed": "Intervalleja ei voitu ladata intervals.icu-palvelusta.",
+          "notRecorded": "intervals.icu-palvelussa ei ole intervalleja tälle lenkille.",
+          "showAll_one": "Näytä {{count}} intervalli",
+          "showAll_other": "Näytä kaikki {{count}} intervallia"
+        },
+        "type": {
+          "work": "Työ",
+          "recovery": "Palautuminen",
+          "warmUp": "Lämmittely",
+          "coolDown": "Jäähdyttely"
+        },
+        "column": {
+          "time": "Aika",
+          "avgPower": "Keskiteho",
+          "avgHeartRate": "Keskisyke",
+          "type": "Tyyppi",
+          "name": "Nimi",
+          "distance": "Matka",
+          "start": "Alku",
+          "maxPower": "Maksimiteho",
+          "maxHeartRate": "Maksimisyke",
+          "weightedPower": "Painotettu teho",
+          "elapsed": "Kokonaisaika",
+          "minPower": "Minimiteho",
+          "intensity": "Intensiteetti",
+          "powerToWeight": "Teho-painosuhde",
+          "powerZone": "Tehoalue",
+          "minHeartRate": "Minimisyke",
+          "avgCadence": "Keskikadenssi",
+          "maxCadence": "Maksimikadenssi",
+          "minCadence": "Minimikadenssi",
+          "avgSpeed": "Keskinopeus",
+          "maxSpeed": "Maksiminopeus",
+          "minSpeed": "Miniminopeus",
+          "work": "Työ",
+          "workAboveFtp": "Työ yli FTP:n",
+          "calories": "Kalorit",
+          "load": "Harjoituskuorma",
+          "ascent": "Nousu",
+          "descent": "Lasku",
+          "avgAltitude": "Keskikorkeus",
+          "minAltitude": "Minimikorkeus",
+          "maxAltitude": "Maksimikorkeus",
+          "avgGrade": "Keskijyrkkyys",
+          "maxUpGrade": "Jyrkin nousu",
+          "maxDownGrade": "Jyrkin lasku",
+          "leftBalance": "Vasen jalka",
+          "avgTemperature": "Keskilämpötila",
+          "maxTemperature": "Maksimilämpötila",
+          "avgTorque": "Keskivääntö",
+          "maxTorque": "Maksimivääntö",
+          "minTorque": "Minimivääntö",
+          "wbalStart": "W′-tase alussa",
+          "wbalEnd": "W′-tase lopussa",
+          "powerZoneTime": "Tehoalue {{zone}}",
+          "heartRateZoneTime": "Sykealue {{zone}}",
+          "avgStepLength": "Keskiaskelpituus",
+          "avgStride": "Keskiaskel",
+          "decoupling": "Irtikytkentä",
+          "maxPowerToWeight": "Suurin teho-painosuhde",
+          "powerVariability": "5 s tehon vaihtelu",
+          "powerZoneFrom": "Tehoalueen alaraja",
+          "powerZoneTo": "Tehoalueen yläraja",
+          "strainFromCp": "CP-strain",
+          "strainFromPMax": "Pmax-strain",
+          "strainFromWPrime": "W′-strain",
+          "strainScore": "Strain-pisteet"
+        },
+        "unit": {
+          "watts": "W",
+          "bpm": "bpm",
+          "kilometres": "km",
+          "rpm": "rpm",
+          "kmh": "km/h",
+          "kilojoules": "kJ",
+          "kilocalories": "kcal",
+          "metres": "m",
+          "percent": "%",
+          "percentFtp": "% FTP:stä",
+          "celsius": "°C",
+          "wattsPerKilo": "W/kg",
+          "newtonMetres": "N·m"
+        }
       }
     }
   },
@@ -401,30 +514,9 @@
     },
     "preferences": "Asetukset",
     "privacy": {
-      "bot": "Kytkin koskee myös Telegram-bottia, jota tämä sovellus pyörittää.",
-      "more": "Koko luettelo tietosuojasivulla",
-      "never": {
-        "keys": "API-avaimet, kirjautumistunnisteet tai salasanat",
-        "messages": "Mitä sinä tai valmentaja kirjoitatte",
-        "name": "Nimesi tai sähköpostiosoitteesi. {{product}}-tiliä ei ole olemassa.",
-        "plan": "Suunnitelmasi",
-        "title": "Ei lähetetä koskaan",
-        "training": "Ajosi, tehosi, sykkeesi tai muut harjoitustietosi"
-      },
+      "more": "Mitä lähetämme",
       "sent": {
-        "checkIn": "Kerran päivässä, vaikka tämä kytkin olisi pois päältä: tilaviesti, jossa on sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID",
-        "fields": "Jokaisen mukana: satunnainen asennus-ID, sovelluksen versio, käyttöjärjestelmäsi ja maasi",
-        "freeModel": "Kun ilmaista mallia tarjotaan ja kun sitä käytetään",
-        "ip": "Maasi päätellään IP-osoitteestasi. Palvelimemme lukee sen ja poistaa sitten IP-osoitteen.",
-        "messages": "Kuinka monta viestiä lähetät, ei koskaan niiden sisältöä",
-        "pages": "Kun sovellus avataan ja mitä sivuja avaat",
-        "planSteps": "Mihin vaiheeseen pääsit uuden suunnitelman teossa: tavoite, viikko, rajat tai luonnos",
-        "planWeek": "Kun hyväksyt tavallisen viikkosi, ja mistä se tuli: historia, asetus, valmis pohja tai urheilija",
-        "replies": "Jokaisesta valmentajan vastauksesta: palveluntarjoaja ja malli, pituus tokeneina, kuinka kauan se kesti ja valmistuiko se",
-        "steps": "Kun yhdistät tekoälyn palveluntarjoajan tai palvelun intervals.icu, teet suunnitelman, hyväksyt tai hylkäät harjoitusmuutoksia tai avaat Suoritusten tarkastelun",
-        "telegram": "Kun yhdistät, muodostat pariliitoksen tai poistat Telegram-botin, kun keskustelu sen kanssa alkaa, ja mitä botin komentoja käytät, ei koskaan sitä, mitä kirjoitat niiden perään",
-        "title": "Mitä lähetämme",
-        "lifeHappened": "Kun käytät toimintoa ”Elämä yllätti” tämän päivän harjoituksessa (vain 45 min, en pääse ajamaan, tai väsynyt tai sairas), kumoat sen tai aloitat ”Kevyesti”-jakson tai lopetat sen etuajassa; ei koskaan harjoitusta tai sen kestoa"
+        "ip": "Maasi päätellään IP-osoitteestasi. Palvelimemme lukee sen ja poistaa sitten IP-osoitteen."
       },
       "title": "Tietosuoja",
       "usage": {
@@ -432,10 +524,14 @@
         "managedNoCheckIn": "Pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella. Myös päivittäinen tilaviesti on pois käytöstä ({{checkInVariable}}). Muuta sitä sovelluksen {{product}} ulkopuolella.",
         "off": "Pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
         "offNoCheckIn": "Pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
-        "on": "Nimettömiä lukumääriä, jotka näyttävät meille, mitä parantaa.",
+        "on": "Nimettömiä tietoja siitä, miten käytät sovellusta, kuten näkymistä, painikkeista, asetuksista ja tekoälymallistasi.",
         "title": "Jaa käyttötiedot"
       },
-      "where": "Tiedot kulkevat palvelimemme kautta PostHog-palveluun Yhdysvalloissa."
+      "where": "Tiedot kulkevat palvelimemme kautta PostHog-palveluun Yhdysvalloissa.",
+      "never": {
+        "content": "Käyttötiedot eivät koskaan sisällä lenkkitietoja, tehoa, sykettä, harjoituksen vaiheita tai sitä, mitä sinä tai valmentaja kirjoitatte.",
+        "identity": "Ne eivät koskaan sisällä API-avaimia, kirjautumistunnisteita, salasanoja, nimeäsi tai sähköpostiosoitettasi."
+      }
     },
     "units": {
       "detail": "Matka ja kehonpaino noudattavat tätä asetusta. Pyöräilyn teho-painosuhteen yksikkö on edelleen W/kg.",
@@ -725,7 +821,7 @@
       "repairRequired": "Tallennettujen tunnistautumistietojen tila on ladattava uudelleen ennen käyttöönoton jatkamista.",
       "reset": {
         "confirm": "Poista kaikki tunnistautumistiedot",
-        "detail": "Tämä poistaa kaikki tallennetut tekoälyn tunnistautumistiedot, {{chatgpt}}-profiilit, {{intervals}}-avaimet ja {{telegram}}-tunnisteet tietokoneelta {{computer}}. Tilit ja tuodut tiedot säilyvät.",
+        "detail": "Tämä poistaa kaikki tallennetut tekoälyn tunnistautumistiedot, {{chatgpt}}-profiilit ja {{intervals}}-avaimet tietokoneelta {{computer}}. Tilit ja tuodut tiedot säilyvät.",
         "title": "Poistetaanko kaikki tunnistautumistiedot?"
       },
       "retry": "Yritä uudelleen",
@@ -814,187 +910,7 @@
       "todayDate": "Tänään · {{date}}",
       "unavailable": "Kulutustiedot eivät ole saatavilla."
     },
-    "title": "Asetukset",
-    "telegram": {
-      "attention": {
-        "conflict": "Toinen sovellus käyttää jo tätä bottia. Pysäytä se siellä ja valitse sitten Tarkista uudelleen.",
-        "credentialUnavailable": "Tallennettua botin tunnistetta ei voi lukea. Sulje {{product}}, avaa se uudelleen ja valitse Tarkista uudelleen, tai poista botti ja yhdistä se uudelleen.",
-        "daemonUnavailable": "Paikallinen valmennuspalvelu ei ole käytettävissä. Pidä {{product}} auki ja valitse sitten Tarkista uudelleen.",
-        "drainRequired": "{{telegram}}-vastausta viimeistellään vielä. Odota hetki ja yritä uudelleen.",
-        "encryption": "Tunnisteen suojattu tallennustila ei ole käytettävissä. Sulje {{product}} ja avaa se uudelleen, {{recoveryAction}} ja valitse sitten Tarkista uudelleen.",
-        "homeMismatch": "Työpöytäsovellus on yhdistetty eri urheilijan kotihakemistoon. Käynnistä {{product}} uudelleen ja tarkista sitten uudelleen.",
-        "identityUnknown": "Tallennettua {{telegram}}-yhteyttä ei voitu vahvistaa. Valitse Tarkista uudelleen ennen muun toiminnon yrittämistä.",
-        "invalidToken": "{{telegram}} hylkäsi tallennetun tunnisteen. Poista tämä yhteys ja yhdistä sitten uusi botti palvelusta {{botFather}} kopioidulla tunnisteella.",
-        "offline": "{{telegram}} on tilapäisesti poissa verkosta. {{product}} yrittää uudelleen, kun {{computer}} on hereillä ja verkossa.",
-        "startFailed": "{{telegram}} ei käynnistynyt. Pidä {{product}} auki, tarkista internetyhteys ja valitse sitten Tarkista uudelleen.",
-        "storageFailed": "Botin salattua tunnistautumistietoa ei voitu tallentaa. Tarkista paikallisen levyn käyttöoikeudet ja yritä uudelleen.",
-        "storageUncertain": "{{telegram}}-asetukset eivät ehkä tallentuneet kokonaan. Pidä {{telegram}} ennallaan ja valitse Tarkista uudelleen ennen muun toiminnon yrittämistä.",
-        "transferRequired": "Tämä botti kuuluu toiseen sovelluksen {{product}} asennukseen tai palvelinasennukseen. Poista yhteys siellä ja yhdistä se sitten tänne kopioidulla tunnisteella.",
-        "unsafeBackend": "{{product}} ei lue botin tunnistetta ilman suojattua tallennustilaa. Sulje {{product}}, avaa se uudelleen ja valitse sitten Tarkista uudelleen."
-      },
-      "availability": "{{telegram}} toimii vain, kun {{product}} ja sen paikallinen valmennuspalvelu ovat käynnissä ja {{computer}} on hereillä ja verkossa.",
-      "channel": {
-        "conflict": "Viestien hakuristiriita",
-        "connecting": "Yhdistetään",
-        "failed": "Vaatii huomiota",
-        "off": "Pois päältä",
-        "online": "Verkossa",
-        "reconnecting": "Yhdistetään uudelleen",
-        "suspended": "Keskeytetty lepotilan ajaksi",
-        "tokenRejected": "Tunniste hylätty",
-        "transferRequired": "Siirto vaaditaan",
-        "waitingForCredential": "Botin tunniste tarvitaan"
-      },
-      "check": "Tarkista uudelleen",
-      "delete": {
-        "action": "Poista",
-        "confirm": "Poista yhteys",
-        "detail": "Tämä sammuttaa botin ja poistaa sen salatun tunnisteen sekä sallittujen käyttäjien käyttöoikeudet tietokoneelta {{computer}}. {{telegram}}-botti ja sen keskustelu säilyvät palvelussa {{telegram}}.",
-        "title": "Poistetaanko @{{botUsername}} tietokoneelta {{computer}}?"
-      },
-      "detail": "Erillinen botti on paras; se jakaa urheilijaa koskevan muistin, harjoitustiedot ja suunnitelmat. Edellisen botin keskusteluhistoria ei siirry.",
-      "disable": "Poista käytöstä",
-      "enable": "Ota käyttöön",
-      "feedback": {
-        "failure": {
-          "change": "{{telegram}}-asetuksia ei voitu muuttaa. Yritä uudelleen.",
-          "changeStorageUnverified": "Muutosta ei otettu käyttöön, koska tallennustilaa ei voitu varmistaa. Käynnistä {{product}} uudelleen ja tarkista tämä asetus ennen uutta yritystä.",
-          "changeUncertain": "{{telegram}}-muutos saattoi käynnistyä, mutta {{product}} ei voinut vahvistaa sen valmistumista. Käynnistä {{product}} uudelleen ja tarkista tämä asetus ennen uutta yritystä.",
-          "clipboardClearFailed": "Leikepöytää ei voitu tyhjentää, joten kopioitua tunnistetta ei käytetty. Nykyinen {{telegram}}-botti säilyy ennallaan.",
-          "clipboardUnavailable": "Leikepöytää ei voitu lukea. Yhtään {{telegram}}-tunnistetta ei käytetty.",
-          "connectUncertain": "{{product}} ei voinut vahvistaa {{telegram}}-yhteyttä. Käynnistä {{product}} uudelleen ja tarkista {{telegram}} ennen uutta yritystä.",
-          "invalidToken": "{{telegram}} hylkäsi kopioidun tunnisteen. Nykyinen {{telegram}}-botti säilyy ennallaan.",
-          "invalidTokenFormat": "Leikepöydällä ei ole kelvollista {{telegram}}-botin tunnistetta. Nykyinen {{telegram}}-botti säilyy ennallaan.",
-          "pairing": "Pariliitosta ei voitu aloittaa. Tarkista botin yhteys ja yritä uudelleen.",
-          "pairingUncertain": "Ensisijainen {{telegram}}-käyttäjä on ehkä tallennettu, mutta {{product}} ei voinut varmistaa tallennustilaa. Käynnistä {{product}} uudelleen ja tarkista {{telegram}} ennen uutta pariliitosta.",
-          "pasteToken": "Botin tunnistetta ei voitu vahvistaa tai tallentaa. Kopioi uusi tunniste palvelusta {{botFather}} ja yritä uudelleen.",
-          "removeStorageUnverified": "{{product}} ei voinut vahvistaa, että {{telegram}}-yhteys poistettiin. Käynnistä {{product}} uudelleen ja tarkista {{telegram}} ennen uutta yritystä.",
-          "removeUncertain": "{{telegram}}-yhteyden poisto ei ehkä valmistunut. Käynnistä {{product}} uudelleen ja tarkista, onko botti yhä yhdistetty, ennen uutta yritystä.",
-          "senders": "Sallittujen käyttäjien luetteloa ei voitu muuttaa. Tarkista käyttäjätunnus ja yritä uudelleen.",
-          "storageFailed": "Kopioitua tunnistetta ei voitu tallentaa. Nykyinen {{telegram}}-botti säilyy ennallaan.",
-          "tokenNotApplied": "Kopioitua tunnistetta ei otettu käyttöön. Nykyinen {{telegram}}-botti säilyy ennallaan.",
-          "tokenStorageUnverified": "Kopioitua tunnistetta ei tallennettu; {{telegram}}-bottisi säilyy ennallaan. Käynnistä {{product}} uudelleen ja tarkista {{telegram}} ennen uutta yritystä.",
-          "unsafeAccess": "{{product}} ei lue botin tunnistetta ilman suojattua tallennustilaa. Sulje {{product}}, avaa se uudelleen ja valitse sitten Tarkista uudelleen.",
-          "unsafeToken": "{{product}} ei tallenna botin tunnistetta ilman suojattua tallennustilaa. Sulje {{product}}, avaa se uudelleen, kopioi tunniste uudelleen ja yritä sitten uudelleen.",
-          "unsafeTokenUnchanged": "Ilman suojattua tallennustilaa tunnistetta ei tallennettu; {{telegram}}-bottisi säilyy ennallaan. Sulje {{product}}, avaa se uudelleen ja kopioi tunniste sitten uudelleen.",
-          "validationUnavailable": "{{telegram}} ei voinut juuri nyt vahvistaa kopioitua tunnistetta. Nykyinen {{telegram}}-botti säilyy ennallaan.",
-          "webhook": "Webhookia ei voitu poistaa. Tarkista internetyhteys ja yritä uudelleen.",
-          "webhookRemovalRequired": "Kopioitua tunnistetta käyttävä botti käyttää yhä webhookia. Poista webhook, poista sitten nykyinen yhteys ja yhdistä tämä botti."
-        },
-        "health": {
-          "conflict": "Toinen palvelu hakee tämän botin viestejä. Pysäytä kyseinen palvelinasennus ja tarkista sitten uudelleen.",
-          "connecting": "{{telegram}} yhdistää.",
-          "failed": "{{telegram}} vaatii huomiota. Pidä sovellus auki, tarkista yhteys ja yritä uudelleen.",
-          "gap": "{{telegram}} yhdistyi uudelleen pitkän katkoksen jälkeen. Osa viesteistä ei ehkä saapunut.",
-          "invalidToken": "{{telegram}} hylkäsi tämän tunnisteen. Poista yhteys ja yhdistä sitten uusi botti palvelusta {{botFather}} saadulla uudella tunnisteella.",
-          "off": "{{telegram}} on pois päältä.",
-          "online": "{{telegram}} on verkossa.",
-          "transferRequired": "Tämä botti kuuluu yhä toiseen työpöytäsovelluksen asennukseen. Poista yhteys siellä ennen sen yhdistämistä tänne.",
-          "waitingForToken": "Kopioi botin tunniste palvelusta {{botFather}} ja liitä se sitten leikepöydältä."
-        },
-        "pairing": {
-          "cancelled": "{{telegram}}-pariliitos peruutettiin.",
-          "connected": "{{telegram}} yhdistetty bottiin @{{username}}. Pariliitos on määritettävä.",
-          "expired": "Pariliitoskoodi vanheni ennen käyttöä. Luo uusi koodi, kun olet valmis.",
-          "paired": "{{telegram}} on liitetty ensisijaiseen käyttäjään.",
-          "ready": "Pariliitoskoodi on valmis. Lähetä se botille palvelussa {{telegram}}.",
-          "refused": "Pariliitos hylättiin, koska tällä botilla on jo ensisijainen käyttäjä.",
-          "replaced": "Uusi {{telegram}}-pariliitoskoodi on valmis. Lähetä se botille palvelussa {{telegram}}.",
-          "storageFailed": "Ensisijaista {{telegram}}-käyttäjää ei voitu tallentaa. Tarkista paikallisen levyn käyttöoikeudet ja yritä pariliitosta uudelleen.",
-          "unavailable": "Pariliitos ei ole käytettävissä ennen kuin {{telegram}}-botti voi muodostaa yhteyden."
-        },
-        "platform": {
-          "encryptionAccess": "Tunnisteen suojattu tallennustila ei ole käytettävissä. Sulje {{product}} ja avaa se uudelleen, {{recoveryAction}} ja valitse sitten Tarkista uudelleen.",
-          "encryptionSave": "Tunnisteen suojattu tallennustila ei ole käytettävissä. Sulje {{product}} ja avaa se uudelleen, {{recoveryAction}}, kopioi botin tunniste uudelleen ja yritä sitten uudelleen.",
-          "encryptionUnchanged": "Suojattu tallennustila ei ole käytettävissä, joten {{telegram}}-bottisi säilyy ennallaan. Sulje {{product}}, avaa se uudelleen, {{recoveryAction}}, ja kopioi tunniste sitten uudelleen.",
-          "offline": "{{telegram}} on poissa verkosta. {{product}} jatkaa yrittämistä, kun {{computer}} on hereillä ja verkossa.",
-          "removed": "{{telegram}}-yhteys poistettu tietokoneelta {{computer}}.",
-          "suspended": "{{telegram}}-viestien haku on keskeytetty, kun {{computer}} on lepotilassa.",
-          "webhookConnect": "Kopioitua tunnistetta käyttävä botti käyttää yhä webhookia. Poista webhook ennen botin liittämistä tietokoneeseen {{computer}}.",
-          "webhookVerified": "Botti vahvistettu. Poista sen webhook ennen botin liittämistä tietokoneeseen {{computer}}."
-        },
-        "sender": {
-          "added": "{{telegram}}-käyttäjä lisätty.",
-          "daemonUncertain": "Sallittujen käyttäjien luettelo on ehkä muuttunut, mutta {{product}} ei voinut vahvistaa sitä. Käynnistä {{product}} uudelleen ja tarkista luettelo.",
-          "removed": "{{telegram}}-käyttäjä poistettu.",
-          "storageUncertain": "Sallittujen käyttäjien luettelo on ehkä muuttunut, mutta {{product}} ei voinut varmistaa tallennustilaa. Käynnistä {{product}} uudelleen ja tarkista luettelo ennen uutta yritystä."
-        },
-        "unavailable": "{{telegram}}-asetukset eivät ole käytettävissä. Pidä sovellus auki ja yritä uudelleen.",
-        "working": {
-          "acknowledgeGap": "Poistetaan {{telegram}}-viestien toimitusvaroitusta…",
-          "addSender": "Lisätään {{telegram}}-käyttäjää…",
-          "beginPairing": "Luodaan yksityistä pariliitoskoodia…",
-          "cancelPairing": "Peruutetaan pariliitosta…",
-          "disable": "Poistetaan {{telegram}} käytöstä…",
-          "enable": "Otetaan {{telegram}} käyttöön…",
-          "pasteToken": "Luetaan ja vahvistetaan {{telegram}}-tunnistetta…",
-          "reconcile": "Tarkistetaan {{telegram}}-yhteyttä…",
-          "remove": "Poistetaan {{telegram}}-yhteyttä…",
-          "removeSender": "Poistetaan {{telegram}}-käyttäjää…",
-          "removeWebhook": "Poistetaan botin webhookia…"
-        }
-      },
-      "gap": {
-        "acknowledge": "Kuittaa",
-        "detail": "Botti jatkoi toimintaansa pitkän katkoksen jälkeen, joten sen aikana lähetetyt viestit eivät ehkä saavuttaneet sovellusta {{product}}. Tarkista {{telegram}}-keskustelu ennen tämän varoituksen poistamista.",
-        "title": "Tarkista puuttuvat viestit palvelusta {{telegram}}"
-      },
-      "paired": "Liitetty ensisijaiseen {{telegram}}-käyttäjään",
-      "pairing": {
-        "cancel": "Peruuta pariliitos",
-        "code": "{{telegram}}-pariliitoskoodi",
-        "detail": "Minuutin voimassa oleva koodi varmistaa, että vain henkilö, jolla on pääsy tietokoneelle {{computer}}, voi ottaa botin käyttöön.",
-        "expired": "Pariliitoskoodi vanheni ennen käyttöä. Luo uusi koodi, kun olet valmis.",
-        "expires": "Vanhenee {{time}}",
-        "instruction": "Lähetä tämä koodi yksityisviestinä käyttäjälle @{{username}}. Ensimmäisenä koodin lähettävästä tilistä tulee ensisijainen käyttäjä, ja botti pysyy verkossa.",
-        "primary": "Liitä ensisijainen käyttäjä",
-        "refused": "Pariliitos hylättiin, koska tällä botilla on jo ensisijainen käyttäjä.",
-        "restart": "Luo uusi koodi ja ota käyttöön",
-        "start": "Aloita pariliitos ja ota käyttöön",
-        "storageFailed": "Ensisijaista {{telegram}}-käyttäjää ei voitu tallentaa. Tarkista paikallisen levyn käyttöoikeudet ja yritä pariliitosta uudelleen.",
-        "storageUncertain": "Ensisijainen {{telegram}}-käyttäjä on ehkä tallennettu, mutta {{product}} ei voinut varmistaa tallennustilaa. Käynnistä {{product}} uudelleen ja tarkista {{telegram}} ennen uutta pariliitosta.",
-        "title": "Liitä {{telegram}}-tilisi",
-        "unavailable": "Pariliitos ei ole käytettävissä ennen kuin {{telegram}}-botti voi muodostaa yhteyden."
-      },
-      "reloadDetail": "Lataa tallennetun yhteyden tila uudelleen ennen muun toiminnon yrittämistä.",
-      "retry": "Yritä uudelleen",
-      "sender": {
-        "add": "Lisää käyttäjä",
-        "additional": "Muu sallittu käyttäjä",
-        "addTitle": "Lisää {{telegram}}-käyttäjätunnus",
-        "advanced": "Lisäasetukset · sallitut käyttäjät",
-        "help": "Lisää vain henkilöitä, joiden luotat käyttävän valmentajaasi ja yhteisiä urheilijatietoja.",
-        "list": "Sallitut {{telegram}}-käyttäjät",
-        "loadFailed": "Sallittuja käyttäjiä ei voitu ladata. {{product}} yrittää uudelleen automaattisesti.",
-        "loading": "Ladataan sallittuja käyttäjiä…",
-        "primary": "Ensisijainen käyttäjä · pakollinen",
-        "remove": "Poista",
-        "removeAria": "Poista {{telegram}}-käyttäjä {{senderId}}",
-        "removeConfirm": "Poista käyttäjä",
-        "removeDetail": "Tämä käyttäjä menettää pääsyn valmentajaasi ja urheilijatietoihisi, kunnes lisäät lähettäjätunnuksen {{senderId}} uudelleen.",
-        "removeTitle": "Poistetaanko {{telegram}}-käyttäjä {{senderId}}?",
-        "validation": "Anna numeerinen {{telegram}}-käyttäjätunnus, jossa on vähintään kaksi numeroa."
-      },
-      "setup": {
-        "afterBotfather": "luomaan botti, kopioi sen tunniste ja palaa sitten tänne. {{product}} lukee tunnisteen suoraan leikepöydältä. Tunnisteelle ei ole kenttää.",
-        "ask": "Pyydä palvelua",
-        "cancel": "Peruuta",
-        "cancelAria": "Peruuta {{telegram}}-botin käyttöönotto",
-        "connect": "Yhdistä",
-        "detail": "Yhdistä {{telegram}}-botti kopioidulla tunnisteella.",
-        "paste": "Liitä tunniste leikepöydältä",
-        "title": "Luo botti palvelussa {{botFather}}"
-      },
-      "suspended": "{{telegram}}-viestien haku jatkuu, kun {{computer}} herää.",
-      "title": "Kanavat",
-      "unavailable": "{{telegram}}-tila ei ole saatavilla",
-      "verified": "Botti vahvistettu. Pariliitoksen aloittaminen ottaa palvelun {{telegram}} käyttöön",
-      "webhook": {
-        "detail": "{{telegram}} ei voi toimittaa viestejä webhookiin ja tietokoneelle {{computer}} samanaikaisesti. Tämä toiminto säilyttää odottavat päivitykset ja antaa työpöytäsovelluksen aloittaa viestien haun.",
-        "remove": "Poista webhook",
-        "title": "Poista nykyinen webhook"
-      }
-    }
+    "title": "Asetukset"
   },
   "setup": {
     "ai": {
@@ -1073,8 +989,7 @@
         "fastAndCheap": "nopea ja edullinen",
         "faster": "nopeampi",
         "manyModels": "yksi avain, monta mallia",
-        "mostCapable": "kyvykkäin",
-        "recommended": "suositeltu"
+        "mostCapable": "kyvykkäin"
       },
       "modelVia": "{{model}} (palveluntarjoaja {{provider}})",
       "otherModel": "Muu malli…",
@@ -1103,6 +1018,9 @@
       "trigger": {
         "set": "Vaihda valmentajasi käyttämä tekoäly",
         "unset": "Valitse valmentajasi käyttämä tekoäly"
+      },
+      "check": {
+        "checking": "Tarkistetaan, että {{provider}} vastaa…"
       }
     },
     "chatgpt": {
@@ -1130,7 +1048,6 @@
       "retryActivation": "Yritä käyttöönottoa uudelleen",
       "signIn": "Kirjaudu palvelulla {{chatgpt}}"
     },
-    "chatSubtitle": "Yhdistä valmentajasi tarvitsemat palvelut. {{telegram}} on valinnainen eikä koskaan estä keskustelua.",
     "checking": {
       "heading": "Tarkistetaan käyttöönottoasi",
       "rowSubtitle": "Tarkistetaan jo yhdistettyjä palveluja…",
@@ -1176,7 +1093,10 @@
         "aiCreditsRanOut": "Valmentajan tekoäly: {{provider}}, krediitit loppuivat",
         "aiFreeBlocked": "Valmentajan tekoäly: palvelun {{provider}} ilmainen malli estetty",
         "aiKeyFailed": "Valmentajan tekoäly: {{provider}}-avain ei toimi",
-        "aiNoCredits": "Valmentajan tekoäly: {{provider}}, ei vielä krediittejä"
+        "aiNoCredits": "Valmentajan tekoäly: {{provider}}, ei vielä krediittejä",
+        "aiChecking": "Tarkistetaan valmentajan tekoälyä: {{provider}}…",
+        "aiNotAnswering": "Valmentajan tekoäly: {{provider}} ei vastannut testiviestiin",
+        "aiUnreachable": "Valmentajan tekoäly: palveluun {{provider}} ei saatu yhteyttä"
       },
       "rides": {
         "dismiss": "Sulje"
@@ -1271,31 +1191,6 @@
     "settingsHeading": "Käyttöönotto",
     "startCoaching": "Aloita valmennus",
     "statusUnavailable": "Käyttöönoton tilaa ei voitu ladata. Tarkista, että {{product}} on käynnissä, ja yritä sitten uudelleen.",
-    "telegram": {
-      "announcement": "{{telegram}}-botin käyttöönotto avautui tämän rivin alle.",
-      "ask": "Pyydä palvelua",
-      "availability": "{{telegram}} toimii, kun {{product}} on käynnissä ja {{computer}} on hereillä ja verkossa.",
-      "cancelLabel": "Peruuta {{telegram}}-botin käyttöönotto",
-      "checkAgain": "Tarkista uudelleen",
-      "connecting": "Yhdistetään…",
-      "create": "Luo",
-      "createAfterBotFather": "luomaan botti, kopioi sen tunniste ja palaa sitten tänne. {{product}} lukee ja vahvistaa tunnisteen suoraan leikepöydältä. Tunnistetta ei koskaan näytetä.",
-      "createCopy": "Pyydä palvelua {{botFather}} luomaan botti, kopioi sen tunniste ja palaa sitten tänne. {{product}} lukee ja vahvistaa tunnisteen suoraan leikepöydältä. Tunnistetta ei koskaan näytetä.",
-      "createLabel": "Luo {{telegram}}-botti",
-      "createTitle": "Luo botti palvelussa {{botFather}}",
-      "delete": "Poista",
-      "deleteConnection": "Poista yhteys",
-      "deleteCopy": "Tämä poistaa palvelun {{telegram}} käytöstä sekä salatun tunnisteen ja sallittujen käyttäjien käyttöoikeudet tietokoneelta {{computer}}. {{telegram}}-botti ja keskustelu säilyvät palvelussa {{telegram}}.",
-      "deleteLabel": "Poista {{telegram}}-yhteys",
-      "deleteTitle": "Poistetaanko {{telegram}}-yhteys?",
-      "deleting": "Poistetaan…",
-      "notDeleted": "{{telegram}}-yhteyttä ei poistettu tietokoneelta {{computer}}.",
-      "optional": "Valinnainen",
-      "unappliedToken": "Kopioitua tunnistetta ei otettu käyttöön. Nykyinen {{telegram}}-botti säilyy ennallaan.",
-      "useToken": "Käytä kopioitua tunnistetta",
-      "verified": "Botti vahvistettu · @{{username}}",
-      "verifiedPrefix": "Botti vahvistettu"
-    },
     "training": {
       "cancelLabel": "Peruuta palvelun {{intervals}} käyttöönotto",
       "cancelSignIn": "Peruuta kirjautuminen",
@@ -1357,10 +1252,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "Käyttöjärjestelmän {{operatingSystem}} salaus ei ole käytettävissä. Varmista, että {{keychain}} on käytettävissä, ja yritä sitten uudelleen.",
         "windows": "Käyttöjärjestelmän {{operatingSystem}} tunnistautumistietojen salaus ({{encryption}}) ei ole käytettävissä. Sulje {{product}} ja avaa se uudelleen. Yritä sitten uudelleen."
-      },
-      "credentialRecoveryAction": {
-        "mac": "avaa kirjautumisavainnippusi lukitus",
-        "windows": "varmista, että käyttöjärjestelmän {{operatingSystem}} tunnistautumistietojen salaus ({{encryption}}) on käytettävissä"
       }
     }
   },
@@ -2080,8 +1971,7 @@
         "fastAndCheap": "nopea ja edullinen",
         "faster": "nopeampi",
         "manyModels": "yksi avain, monta mallia",
-        "mostCapable": "kyvykkäin",
-        "recommended": "suositeltu"
+        "mostCapable": "kyvykkäin"
       },
       "modelName": "Mallin nimi",
       "modelNameIsRequired": "Mallin nimi on pakollinen",
@@ -2222,7 +2112,8 @@
       "keyRateLimited": "Tätä avainta rajoitetaan juuri nyt.",
       "freeCoachCredits": "Ilmaiset krediittisi on käytetty. Avaa {{product}} tietokoneellasi ja valitse toinen tekoäly.",
       "freeCoachNotEnough": "Ilmaisia krediittejä ei ole enää tarpeeksi vastaukseen. Avaa {{product}} tietokoneellasi ja valitse toinen tekoäly.",
-      "freeCoachOtherDevice": "Free Coach on kirjautuneena toisella laitteella. Avaa {{product}} tietokoneellasi ja kirjaudu uudelleen."
+      "freeCoachOtherDevice": "Free Coach on kirjautuneena toisella laitteella. Avaa {{product}} tietokoneellasi ja kirjaudu uudelleen.",
+      "providerRefused": "{{provider}} hylkäsi pyynnön. Valitse Asetuksissa toinen malli tai tekoäly ja lähetä viestisi sitten uudelleen."
     },
     "fallback": {
       "stepLimit": "Tietojen keräämiseen varatut vaiheet loppuivat. Pyydä minua jatkamaan, niin jatkan siitä, mihin jäin.",
@@ -2433,10 +2324,8 @@
   },
   "desktop": {
     "credentials": {
-      "macRecovery": "avaa kirjautumisavainnippusi lukitus",
       "macUnavailable": "Käyttöjärjestelmän {{operatingSystem}} salaus ei ole käytettävissä. Varmista, että avainnippu on käytettävissä, ja yritä sitten uudelleen.",
       "windowsIdentityFailed": "Työpöytäsovelluksen identiteetin sidonta käyttöjärjestelmässä {{operatingSystem}} epäonnistui",
-      "windowsRecovery": "varmista, että käyttöjärjestelmän {{operatingSystem}} tunnistautumistietojen salaus (DPAPI) on käytettävissä",
       "windowsUnavailable": "Käyttöjärjestelmän {{operatingSystem}} tunnistautumistietojen salaus (DPAPI) ei ole käytettävissä. Lopeta {{product}}, avaa se uudelleen ja yritä sitten uudelleen.",
       "windowsUserDataFailed": "Käyttäjätietojen sidonta käyttöjärjestelmässä {{operatingSystem}} epäonnistui"
     },
@@ -2477,42 +2366,10 @@
       "restartPc": "käynnistä PC uudelleen"
     },
     "tray": {
-      "checkingConnection": "Tarkistetaan yhteyttä",
-      "closeHint": "Sulje ikkuna lopettamatta sovellusta. Saat lisää vaihtoehtoja napsauttamalla valikkorivin kuvaketta hiiren oikealla painikkeella.",
-      "coach": "Pyöräilyvalmentaja",
-      "menuBarStatus": "Sovelluksen {{product}} tila valikkorivillä",
       "open": "Avaa {{product}}",
       "quit": "Lopeta {{product}}",
-      "ready": "Valmiina, kun sinäkin olet",
-      "residency": "Toiminta taustalla",
-      "running": "{{product}} on käynnissä",
-      "runningInMenuBar": "Käynnissä valikkorivillä",
       "settings": "Asetukset…",
-      "startAtLogin": "Käynnistä taustalla sisäänkirjautumisen yhteydessä",
-      "tag": {
-        "active": "käytössä",
-        "attention": "huomio",
-        "checking": "tarkistetaan",
-        "conflict": "ristiriita",
-        "off": "pois päältä",
-        "online": "verkossa",
-        "paused": "keskeytetty",
-        "retrying": "yritetään uudelleen",
-        "starting": "käynnistyy",
-        "warning": "varoitus"
-      },
-      "telegram": {
-        "conflict": "Toinen viestejä hakeva palvelu hallitsee bottia",
-        "connected": "Yhdistetty palveluun Telegram",
-        "connecting": "Yhdistetään palveluun Telegram",
-        "missedMessages": "Tarkista, onko viestejä jäänyt saapumatta",
-        "needsAttention": "Telegram vaatii huomiota",
-        "off": "Telegram on pois päältä",
-        "reconnecting": "Telegram yhdistää uudelleen",
-        "suspended": "Telegram on keskeytetty tämän Macin ollessa lepotilassa",
-        "tokenRejected": "Telegram-tunniste hylättiin",
-        "transferRequired": "Botti on siirrettävä"
-      }
+      "startAtLogin": "Käynnistä taustalla sisäänkirjautumisen yhteydessä"
     }
   },
   "workouts": {
@@ -2786,7 +2643,12 @@
       "retry": "Yritä uudelleen",
       "signInAgain": "Kirjaudu uudelleen",
       "signInEnded": "Kirjautumisesi palveluun {{provider}} ei ole enää voimassa.",
-      "stopped": "Vastaus pysäytettiin, ja jo kirjoitettu osa säilyy."
+      "stopped": "Vastaus pysäytettiin, ja jo kirjoitettu osa säilyy.",
+      "refused": "{{provider}} hylkäsi tämän pyynnön.",
+      "check": {
+        "notAnswering": "{{provider}} ei vastannut testiviestiin, joten vastaukset voivat epäonnistua.",
+        "unreachable": "{{product}} ei saanut yhteyttä palveluun {{provider}}, joten vastaukset voivat epäonnistua."
+      }
     },
     "openCalendar": "Avaa kalenteri",
     "planChange": {
@@ -2996,11 +2858,10 @@
       "feedback": {
         "activated": "Suunnitelma aktivoitu paikallisesti.",
         "activationFailed": "Aktivointia ei voitu tallentaa paikallisesti. Aiempi suunnitelmasi säilyy ennallaan.",
-        "activationUncertain": "Aktivoinnin tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
+        "activationUncertain": "Aktivointia ei voitu vahvistaa. Tarkista uudelleen painamalla Aktivoi suunnitelma.",
         "eventBeforeStart": "Valitse tapahtuman päivämäärä, joka on suunnitelman alkupäivänä tai sen jälkeen.",
-        "planChanged": "Suunnitelma muuttui. Tarkista se kalenterista ja vahvista uudelleen.",
-        "planReadFailed": "Nykyistä suunnitelmaa ei voitu lukea. Avaa kalenteri ja päivitä se ennen aktivointia.",
-        "readLibrary": "Tarkista suunnitelmasi kalenterista ja vahvista uudelleen.",
+        "planChanged": "Nykyinen suunnitelmasi muuttui. Paina Aktivoi suunnitelma uudelleen.",
+        "planReadFailed": "Nykyistä suunnitelmaasi ei voitu tarkistaa. Paina Aktivoi suunnitelma uudelleen.",
         "workoutsUnavailable": "Rajoissasi tähän suunnitelmaan ei mahdu yhtään harjoitusta, joten muokkaa rajoja jatkaaksesi."
       },
       "focus": {
@@ -3088,6 +2949,11 @@
       },
       "newPlan": "Uusi suunnitelma",
       "noWorkouts": "Ei harjoituksia tällä viikolla.",
+      "notice": {
+        "changed": "Luonnoksesi muuttui. Tarkista se ennen aktivointia.",
+        "ready": "Luonnoksesi on valmis.",
+        "showDraft": "Näytä luonnos"
+      },
       "phases": {
         "base": "Peruskunto",
         "build": "Kehitys",
@@ -3449,7 +3315,6 @@
   "feedback": {
     "button": "Palaute",
     "close": "Sulje",
-    "detail": "Menee {{product}}-sovelluksen tekijöille, ei valmentajallesi.",
     "failed": "Viestiä ei voitu lähettää. Se on yhä kentässä — yritä uudelleen.",
     "label": "Muistiinpanosi",
     "placeholder": "Mikä meni pieleen, tai mikä auttaisi?",
@@ -3513,8 +3378,6 @@
     "pausedSubtitle": "Ilmaiset krediitit on keskeytetty tässä kuussa",
     "privacyAccount": "Olet käyttänyt Free Coachia aiemmin tietokoneella {{computer}}.",
     "privacyDeleted": "{{product}}-tilisi poistettiin.",
-    "privacyNeverName": "Nimesi, sähköpostiosoitteesi tai Google-tilisi",
-    "privacySent": "Kun ilmaiset krediitit ovat vähissä, loppuvat tai keskeytetään, kun painat Osta krediittejä ja kun poistat {{product}}-tilisi",
     "receiptNotEnough": "Valmentajan tekoäly: {{provider}}, ilmaiset krediitit eivät riitä vastaukseen",
     "receiptOtherDevice": "Valmentajan tekoäly: {{provider}} kirjautuneena toisella laitteella",
     "signInAgain": "Kirjaudu uudelleen",

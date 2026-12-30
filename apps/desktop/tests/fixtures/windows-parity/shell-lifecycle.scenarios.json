@@ -47,7 +47,7 @@
     {
       "id": "shell.tray.native-menu",
       "surface": "shell-tray",
-      "expected": "Windows tray right-click builds a fresh native Open Enduragent, Start in background at login, and Quit Enduragent menu from current Startup Apps truth, without creating the macOS popover.",
+      "expected": "Windows tray right-click builds a fresh native Open Enduragent, Start in background at login, and Quit Enduragent menu from current Startup Apps truth.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/residency.test.ts > uses the Windows tray icon as-is and opens the main window on left click",
@@ -85,7 +85,7 @@
     {
       "id": "shell.windows.power-events",
       "surface": "shell-power",
-      "expected": "A real Windows suspend and resume leaves the installed resident shell available from the tray and lets the shipped power lifecycle reconcile without changing durable login or channel intent. This remains VM-only because synthetic event emitters cannot prove OS power delivery or post-wake shell residency.",
+      "expected": "A real Windows suspend and resume leaves the installed resident shell available from the tray without changing durable login intent. This remains VM-only because synthetic event emitters cannot prove OS power delivery or post-wake shell residency.",
       "automation": "vm-only"
     },
     {
@@ -169,7 +169,7 @@
     {
       "id": "package.startup.mode",
       "surface": "packaged-startup",
-      "expected": "The packaged-acceptance startup adapter consumes only the exact one-shot OS-login marker, forces an unmarked acceptance launch to manual, and deletes and rejects every non-exact marker.",
+      "expected": "The packaged login check's startup adapter consumes only the exact one-shot OS-login marker, forces an unmarked launch to manual, and deletes and rejects every non-exact marker.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/packaged-startup-mode.test.ts > consumes an exact marker and injects one OS-login observation",
@@ -180,12 +180,12 @@
     {
       "id": "package.process.safety",
       "surface": "packaged-process",
-      "expected": "Packaged acceptance installs its exact quit control before production startup, treats only spawn followed by exit zero without a signal as clean, and permits release only after successful execution and a clear process scan.",
+      "expected": "The packaged login check installs its exact quit control before production startup, treats only exit zero without a signal as clean, and reports no leftover process only after three clear scans in a row.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/packaged-process-safety.test.ts > registers an exact, fragmented stdin quit frame before production startup",
-        "apps/desktop/tests/packaged-process-safety.test.ts > requires spawn followed by close zero with no signal",
-        "apps/desktop/tests/packaged-process-safety.test.ts > permits release only after successful execution, clean direct exits, and a clear scan"
+        "apps/desktop/tests/packaged-process-safety.test.ts > accepts only an exit with code zero and no signal",
+        "apps/desktop/tests/packaged-process-safety.test.ts > reports no leftover process only after three clear scans in a row"
       ]
     },
     {
@@ -248,6 +248,16 @@
       ]
     },
     {
+      "id": "storage.windows.telegram-cleanup",
+      "surface": "storage",
+      "expected": "The first start after the update deletes the saved Telegram token, its state files, and the allowed-user list without a directory sync, and a file that Windows refuses to delete never stops the start.",
+      "automation": "deterministic",
+      "tests": [
+        "apps/desktop/tests/legacy-telegram-cleanup.test.ts > does the same on Windows without a folder sync",
+        "apps/desktop/tests/legacy-telegram-cleanup.test.ts > deletes all others when one file refuses, keeps the list, and finishes later"
+      ]
+    },
+    {
       "id": "shell.windows.second-launch",
       "surface": "shell-activation",
       "expected": "Launching the installed Start menu shortcut twice leaves one Enduragent process family and brings the existing main window to the foreground from normal, minimized, and close-to-tray states. This remains VM-only because it requires the real Windows single-instance lock, process table, and foreground activation policy.",
@@ -304,19 +314,13 @@
     {
       "id": "uninstall.durable.coaching-data",
       "surface": "windows-reinstall",
-      "expected": "After seed, uninstall, and same-user reinstall, current and past conversations, coach memory and provenance, Reference snapshots, sync history, spend state, and Telegram allowed-user access reopen unchanged. This remains VM-only because it requires inventorying and reopening every durable athlete-data class across the real uninstall boundary.",
+      "expected": "After seed, uninstall, and same-user reinstall, current and past conversations, coach memory and provenance, Reference snapshots, sync history, and spend state reopen unchanged. This remains VM-only because it requires inventorying and reopening every durable athlete-data class across the real uninstall boundary.",
       "automation": "vm-only"
     },
     {
       "id": "uninstall.durable.desktop-credentials",
       "surface": "windows-reinstall",
       "expected": "After seed, uninstall, and same-user reinstall, every configured provider and Intervals.icu credential remains ciphertext at rest and decrypts to a usable value only for the owning Windows user. This remains VM-only because DPAPI continuity and ownership cannot be proved without the original Windows user profile across uninstall and reinstall.",
-      "automation": "vm-only"
-    },
-    {
-      "id": "uninstall.durable.telegram-channel",
-      "surface": "windows-reinstall",
-      "expected": "After seed, uninstall, and same-user reinstall, the Telegram bot profile still decrypts, and its enabled intent, power-gap state, pairing identity, and allowed-user access reopen unchanged. This remains VM-only because it requires real DPAPI, daemon, and preserved user-data behavior across uninstall and reinstall.",
       "automation": "vm-only"
     },
     {

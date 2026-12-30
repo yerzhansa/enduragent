@@ -97,8 +97,16 @@ describe("turn failure copy", () => {
 
   it("keeps the existing copy for the other failures", () => {
     expect(shown("network", "deepseek").kind).toBe("provider-down");
-    for (const failure of ["budget", "overflow", "invalid_request", "unknown"] as const) {
+    for (const failure of ["budget", "overflow", "unknown"] as const) {
       expect(shown(failure, "anthropic")).toEqual(GENERIC);
     }
+  });
+
+  it("says that the provider refused the request, and what to change", () => {
+    expect(shown("invalid_request", "zai")).toEqual({
+      kind: "provider-refused",
+      text: "Z.AI refused the request. Choose another model or AI in Settings, then send your message again.",
+    });
+    expect(shown("invalid_request", "openai-codex").text).toContain("ChatGPT refused the request.");
   });
 });

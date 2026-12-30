@@ -4,7 +4,6 @@ import { join } from "node:path";
 import type { UsageEvent } from "@enduragent/coach-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createNpmCoachLanguage } from "../src/language-preference.js";
-import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
 import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
 
 const grammyFake = vi.hoisted(() => ({
@@ -71,7 +70,7 @@ async function buildBot(sharing: boolean) {
     clear: vi.fn(),
   };
   const { createTelegramBot } = await import("../src/channels/telegram.js");
-  const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
+  const { createTestTelegramHost } = await import("./helpers/telegram-test-host.js");
   saveAllowedSenders(dataDir, () => ({
     ...defaultPairingState(),
     dmPolicy: "allowlist",
@@ -79,10 +78,8 @@ async function buildBot(sharing: boolean) {
     primaryOperator: "777",
   }));
   const host = {
-    ...createNpmTelegramHost({
-      shutdown: async () => undefined,
+    ...createTestTelegramHost({
       language: createNpmCoachLanguage(dataDir),
-      binary: cyclingBinary,
       confirmations: confirmations as never,
       dataDir,
     }),
@@ -121,12 +118,12 @@ function ctx(text = "how was my ride?") {
 }
 
 describe("Telegram usage events", () => {
-  it("counts a new conversation and a sent message without their text", async () => {
+  it("counts a sent message without its text", async () => {
     const { recorded, drainPending, handler } = await buildBot(true);
     const context = ctx();
     await handler("on", "message:text")(context);
     await drainPending();
-    expect(recorded).toEqual([{ name: "conversation_started" }, { name: "message_sent" }]);
+    expect(recorded).toEqual([{ name: "message_sent" }]);
     expect(JSON.stringify(recorded)).not.toContain("ride");
   });
 
@@ -146,18 +143,5 @@ describe("Telegram usage events", () => {
     const replies = context.reply.mock.calls.map((call) => String(call[0]));
     expect(replies.some((reply) => reply.startsWith("Welcome to Cycling Coach!"))).toBe(true);
     expect(replies.some((reply) => reply.includes(WELCOME_USAGE))).toBe(false);
-  });
-
-  it("counts /start as a new conversation only when the reset succeeds", async () => {
-    const ok = await buildBot(true);
-    await ok.handler("command", "start")(ctx());
-    await ok.drainPending();
-    expect(ok.recorded).toEqual([{ name: "conversation_started" }]);
-
-    const failing = await buildBot(true);
-    failing.engine.resetSession.mockRejectedValueOnce(new Error("boom"));
-    await failing.handler("command", "start")(ctx());
-    await failing.drainPending();
-    expect(failing.recorded).toEqual([]);
   });
 });

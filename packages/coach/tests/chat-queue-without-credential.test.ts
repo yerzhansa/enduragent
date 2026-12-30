@@ -272,9 +272,11 @@ describe("Coach with no AI credential saved", () => {
   it("WaitingMessageNeverStuck, MessageSentOnlyWhenSent: sends the waiting message once after an AI is saved", async () => {
     const home = await freshHome();
     let generated = 0;
+    let checked = 0;
     const replies: ModelTransportDecorator = () => ({
-      generate: async () => {
-        generated += 1;
+      generate: async (request) => {
+        if (request.options.caller === "connection-check") checked += 1;
+        else generated += 1;
         const usage = {
           inputTokens: 1,
           outputTokens: 1,
@@ -319,6 +321,7 @@ describe("Coach with no AI credential saved", () => {
         waiting: [{ kind: "message", text: "Synthetic question before any AI." }],
       });
       expect(generated).toBe(0);
+      expect(checked).toBe(0);
       expect(recorded).toEqual([]);
 
       await expect(
@@ -326,6 +329,7 @@ describe("Coach with no AI credential saved", () => {
       ).resolves.toMatchObject({ status: "applied" });
       await vi.waitFor(() => expect(sent()).toHaveLength(1));
       expect(generated).toBe(1);
+      expect(checked).toBe(1);
       expect((await firstState(chat)).waiting).toEqual([]);
 
       await lifecycle.operations.configureRuntime({ llm: { api_key: "synthetic-anthropic-key" } });

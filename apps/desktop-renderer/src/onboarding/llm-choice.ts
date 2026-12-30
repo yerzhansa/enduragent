@@ -1,4 +1,6 @@
-import type { OnboardingLlmConfiguration, OnboardingLlmSelection } from "./bridge";
+import { usageEventModel } from "@enduragent/coach-contract";
+import { recordUsage } from "../usage-events/record";
+import type { OnboardingLlmConfiguration, OnboardingLlmSelection, SavedModel } from "./bridge";
 import type { ChatGptStatus, CredentialSlotStatus } from "./machine";
 import {
   draftForProvider,
@@ -26,6 +28,18 @@ export interface LlmChoice {
   choose(provider: string): boolean;
   edit(change: LlmDraftEdit): boolean;
   recordActive(selection: OnboardingLlmSelection): boolean;
+}
+
+function modelChanged(before: SavedModel | null, now: SavedModel | null): void {
+  if (now === null) return;
+  if (before?.provider === now.provider && before.model === now.model) return;
+  recordUsage({
+    name: "model_changed",
+    properties: {
+      provider: now.provider,
+      model: usageEventModel(now.model, now.kind === "listed"),
+    },
+  });
 }
 
 export function createLlmChoice(): LlmChoice {
@@ -79,7 +93,9 @@ export function createLlmChoice(): LlmChoice {
     },
     recordActive(selection) {
       if (configuration === undefined) return false;
+      const before = configuration.active;
       configuration = withSavedSelection(configuration, selection);
+      modelChanged(before, configuration.active);
       editedByAthlete = false;
       return true;
     },

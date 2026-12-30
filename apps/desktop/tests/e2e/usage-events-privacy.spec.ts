@@ -8,7 +8,8 @@ import { expect, test as chatTest } from "./fixtures/chat-desktop.js";
 import { test as firstRunTest } from "./fixtures/first-run-desktop.js";
 
 const QUIET_MS = 1_500;
-const EXPECTED_OS = process.platform === "win32" ? "windows" : "macos";
+const EXPECTED_OS =
+  process.platform === "win32" ? "windows" : process.platform === "darwin" ? "macos" : "linux";
 const SETUP_USAGE_LINE_TEXT =
   "Enduragent shares anonymous usage data, never your messages, Plan, rides or keys. What we send · Turn off in Settings";
 const PRIVACY_HREF = "https://enduragent.icu/privacy.html";
@@ -34,7 +35,17 @@ const SWITCHES_CLEARED: Readonly<Record<string, string>> = Object.freeze({
   DO_NOT_TRACK: "",
   ENDURAGENT_TELEMETRY: "",
 });
-const BODY_KEYS = ["app_version", "event", "install_id", "os", "properties", "surface"];
+const BODY_KEYS = [
+  "app_version",
+  "arch",
+  "event",
+  "install_id",
+  "os",
+  ...(EXPECTED_OS === "linux" ? [] : ["os_version"]),
+  "properties",
+  "session_id",
+  "surface",
+];
 
 interface EventRecorder {
   readonly endpoint: string;
@@ -234,8 +245,12 @@ setupTest.describe("usage events from first launch", () => {
           message:
             "ADR-0095 Slice 2: first launch must send app_opened and page_opened immediately without clicking OK",
         })
-        .toEqual(["app_opened", "page_opened"]);
-      expect(recorder.bodies.map((body) => body.properties)).toEqual([{}, { page: "chat" }]);
+        .toEqual(["app_opened", "page_opened", "setup_shown"]);
+      expect(recorder.bodies.map((body) => body.properties)).toEqual([
+        { launch: "user" },
+        { page: "chat" },
+        {},
+      ]);
       expectValidEnvelopes(recorder);
 
       await turnOffInSettings.click();
@@ -307,7 +322,7 @@ setupTest.describe(
             message:
               "ADR-0095 Slice 2: existing sharing: true state with noticeAcknowledged: false must send immediately",
           })
-          .toEqual(["app_opened", "page_opened"]);
+          .toEqual(["app_opened", "page_opened", "setup_shown"]);
 
         await openPage(page, "Settings");
         await expect(page.locator("[data-settings-privacy]")).toHaveAttribute("data-state", "on");
@@ -369,7 +384,10 @@ test.describe("usage events on configured desktop", () => {
           "ADR-0095 Slice 2: configured desktop must send app_opened and page_opened from launch without clicking OK",
       })
       .toEqual(["app_opened", "page_opened"]);
-    expect(recorder.bodies.map((body) => body.properties)).toEqual([{}, { page: "chat" }]);
+    expect(recorder.bodies.map((body) => body.properties)).toEqual([
+      { launch: "user" },
+      { page: "chat" },
+    ]);
 
     const prompt = "Synthetic usage check message.";
     await page.getByRole("textbox", { name: "Message your coach" }).fill(prompt);
@@ -379,9 +397,11 @@ test.describe("usage events on configured desktop", () => {
     coach.finish("Synthetic reply.");
     await expect(page.getByText("Synthetic reply.", { exact: true })).toBeVisible();
     expect(
-      recorder.bodies.map((body) => body.event).slice(2),
-      "ADR-0095 Slice 3: the app window no longer sends message_sent; the coach process does once the AI accepts the message (waiting-messages.spec.ts)",
-    ).toEqual([]);
+      recorder.bodies
+        .slice(2)
+        .map((body) => (body.event === "control_used" ? body.properties : body.event)),
+      "ADR-0095 Slice 3: the app window sends the Send press and no message_sent; the coach process sends that once the AI accepts the message (waiting-messages.spec.ts)",
+    ).toEqual([{ control: "chat.composer.send" }]);
 
     expect(recorder.bodies.map((body) => body.event)).not.toContain("conversation_started");
     expect(JSON.stringify(recorder.bodies)).not.toContain(prompt);

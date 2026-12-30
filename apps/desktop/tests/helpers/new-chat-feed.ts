@@ -104,6 +104,7 @@ export interface NewChatFeed {
   showDraft(text: string, attachments: readonly ChatAttachmentComposerItem[]): void;
   answer(answer: Answer | null): void;
   failToOpen(fails: boolean): void;
+  loseLink(): void;
   startAgain(): void;
 }
 
@@ -118,12 +119,13 @@ function changesOf(before: ChatState, after: ChatState): readonly ChatChange[] {
     upsert.length > 0 && { kind: "items", upsert },
     differs("today") && { kind: "day", today: after.today },
     differs("reply") && { kind: "reply", reply },
-    differs("waiting", "stopped", "sending", "question") && {
+    differs("waiting", "stopped", "sending", "question", "aiCheck") && {
       kind: "queue",
       waiting,
       stopped,
       sending,
       question,
+      aiCheck: after.aiCheck ?? null,
     },
     differs("workout") && { kind: "workout", workout: after.workout },
     differs("plan", "planPlaces") && { kind: "plan", plan, planPlaces },
@@ -141,6 +143,7 @@ export function createNewChatFeed(start: Partial<ChatState> = {}): NewChatFeed {
   let turns = 0;
   let answer: Answer | null = null;
   let fails = false;
+  let lost = false;
   const watches = new Set<(event: ChatWatchEvent) => boolean>();
   const actions: ChatAction[] = [];
 
@@ -190,6 +193,7 @@ export function createNewChatFeed(start: Partial<ChatState> = {}): NewChatFeed {
   return {
     chat: {
       watch(listener) {
+        if (lost) throw new Error("the chat link is lost");
         let finish: (result: ChatWatchResult) => void;
         const ended = new Promise<ChatWatchResult>((resolve) => {
           finish = resolve;
@@ -255,6 +259,10 @@ export function createNewChatFeed(start: Partial<ChatState> = {}): NewChatFeed {
     },
     failToOpen(next) {
       fails = next;
+    },
+    loseLink() {
+      lost = true;
+      send({ kind: "tick", epoch: randomUUID(), seq });
     },
     startAgain() {
       epoch = randomUUID();

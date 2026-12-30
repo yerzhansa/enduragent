@@ -160,7 +160,7 @@ class ScriptedCoach {
         case "getRuntimeConfig":
           return response({
             schemaVersion: 3,
-            llm: { provider: "openai-codex", model: "gpt-5.6-sol", credential_configured: true },
+            llm: { provider: "openai-codex", model: "gpt-6-luna", credential_configured: true },
             intervals: {
               athlete_id: "0",
               credential_configured: false,

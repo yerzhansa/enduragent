@@ -13,10 +13,7 @@ import {
   credentialChangesBlocked,
   repairRequiredCredential,
 } from "../../settings/credential-controller";
-import {
-  nonTelegramSettingsMutationActive,
-  settingsMutationActive,
-} from "../../state/settings-slice";
+import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
 import { intervalsPastedKeyRetired } from "../../state/sync-slice";
 import {
@@ -136,11 +133,7 @@ export function TrainingRow(props: {
   const busy = wizard.busy;
   const credentialSettings = useEnduragentStore((state) => state.settings.credentials);
   const credentialPort = useEnduragentStore((state) => state.settingsPorts?.credentials ?? null);
-  const settingsMutating = useEnduragentStore((state) =>
-    props.placement === "settings"
-      ? settingsMutationActive(state.settings)
-      : nonTelegramSettingsMutationActive(state.settings),
-  );
+  const settingsMutating = useEnduragentStore((state) => settingsMutationActive(state.settings));
   const repairRequired = repairRequiredCredential(credentialSettings) !== null;
   const controlsDisabled =
     onboardingCredentialMutationActive(surface) ||
@@ -282,6 +275,7 @@ export function TrainingRow(props: {
             ref={triggerRef}
             type="button"
             data-setup-trigger="training"
+            data-usage="setup.intervals.open-sign-in"
             variant="default"
             size="sm"
             disabled={controlsDisabled}
@@ -300,6 +294,7 @@ export function TrainingRow(props: {
             ref={triggerRef}
             type="button"
             data-setup-trigger="training"
+            data-usage="setup.intervals.connect"
             variant="outline"
             size="sm"
             disabled={controlsDisabled}
@@ -320,6 +315,7 @@ export function TrainingRow(props: {
     rowActions.push(
       <Button
         key="import"
+        data-usage="setup.rides.import"
         type="button"
         variant="ghost"
         size="sm"
@@ -386,6 +382,7 @@ export function TrainingRow(props: {
                   variant="ghost"
                   size="sm"
                   disabled={controlsDisabled}
+                  data-usage="setup.intervals.close-panel"
                   aria-label={say(TRAINING_CANCEL_LABEL)}
                   onClick={() => {
                     closePanel();
@@ -401,6 +398,7 @@ export function TrainingRow(props: {
                   type="button"
                   variant="ghost"
                   size="sm"
+                  data-usage="setup.intervals.cancel-sign-in"
                   disabled={actions === null}
                   onClick={() => actions?.cancelIntervalsSignIn()}
                 >
@@ -411,6 +409,7 @@ export function TrainingRow(props: {
                 type="button"
                 variant="default"
                 size="sm"
+                data-usage="setup.intervals.sign-in"
                 disabled={controlsDisabled}
                 onClick={connect}
               >
@@ -424,6 +423,7 @@ export function TrainingRow(props: {
               variant="link"
               size="sm"
               className={SETUP_LINK_BUTTON}
+              data-usage="setup.rides.import"
               disabled={controlsDisabled}
               onClick={() => {
                 actions?.chooseImportFiles();
@@ -438,6 +438,7 @@ export function TrainingRow(props: {
               variant="link"
               size="sm"
               className={SETUP_LINK_BUTTON}
+              data-usage="setup.intervals.reopen-sign-in"
               disabled={actions === null}
               onClick={() => actions?.reopenIntervalsSignIn()}
             >
@@ -452,6 +453,7 @@ export function TrainingRow(props: {
           {retryable ? (
             <Button
               ref={retryRef}
+              data-usage="setup.intervals.retry-saved"
               type="button"
               variant="link"
               size="sm"

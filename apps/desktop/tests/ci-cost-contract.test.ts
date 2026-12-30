@@ -1,7 +1,10 @@
-import { access, readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { macOnlySpecs, requiresMac } from "../../../tools/ui-verification/desktop-scope.js";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -13,14 +16,12 @@ function job(workflow: string, name: string): string {
 
 describe("CI cost contract", () => {
   let ci = "";
-  let image = "";
   let e2eConfig = "";
   let uiStatesConfig = "";
 
   beforeAll(async () => {
-    [ci, image, e2eConfig, uiStatesConfig] = await Promise.all([
+    [ci, e2eConfig, uiStatesConfig] = await Promise.all([
       readFile(join(repositoryRoot, ".github/workflows/ci.yml"), "utf8"),
-      readFile(join(repositoryRoot, ".github/workflows/publish-image.yml"), "utf8"),
       readFile(join(repositoryRoot, "apps/desktop/playwright.e2e.config.ts"), "utf8"),
       readFile(join(repositoryRoot, "apps/desktop/playwright.ui-states.config.ts"), "utf8"),
     ]);
@@ -32,7 +33,6 @@ describe("CI cost contract", () => {
     const testGate = job(ci, "test");
     expect(check.match(/pnpm install --frozen-lockfile/gu)).toHaveLength(1);
     expect(check).toContain("run: pnpm check");
-    expect(check).toContain("Pack and smoke cycling-coach");
     expect(check).not.toContain("Test Desktop E2E on Linux");
     expect(check).not.toContain("xvfb-run");
     expect(testLinux).toContain("shard: [1, 2, 3, 4]");
@@ -45,47 +45,44 @@ describe("CI cost contract", () => {
     expect(ci).not.toContain("test_shards:");
   });
 
-  it("splits Desktop E2E and integrations onto Linux while keeping macOS native checks on two runners", async () => {
+  it("splits Desktop E2E and integrations onto Linux and keeps one Mac job for the paths that need it", async () => {
     const native = job(ci, "desktop-packaged-native");
-    const e2eMacos = job(ci, "desktop-e2e-macos");
+    const uiStatesLinux = job(ci, "desktop-ui-states-linux");
     const e2eLinux = job(ci, "desktop-e2e-linux");
     const integrationLinux = job(ci, "desktop-integration-linux");
     const packagedStatus = job(ci, "desktop-packaged-self-test");
     const secretsStatus = job(ci, "secrets-macos");
-    expect(ci.match(/runs-on: macos-[^\r\n]+/gu)).toEqual([
-      "runs-on: macos-26",
-      "runs-on: macos-26",
-    ]);
+    expect(ci.match(/runs-on: macos-[^\r\n]+/gu)).toEqual(["runs-on: macos-26"]);
     expect(native).toContain("runs-on: macos-26");
     expect(native).toContain("needs: desktop-scope");
-    expect(native).toContain("if: needs.desktop-scope.outputs.native == 'true'");
+    expect(native).toContain("if: needs.desktop-scope.outputs.mac == 'true'");
     expect(native).toContain("package:dir");
     expect(native).toContain("--prepared-package");
     expect(native).not.toContain("-- --prepared-package");
-    expect(native).not.toContain("test:e2e");
+    expect(native).toContain("ENDURAGENT_E2E_SCOPE: macos-only");
+    expect(native).toContain("run: pnpm --filter @enduragent/desktop test:e2e");
+    expect(native.indexOf("package:dir")).toBeLessThan(native.indexOf("test:e2e"));
+    expect(native.indexOf("test:e2e")).toBeLessThan(native.indexOf("package:login-check:prepared"));
     expect(native).not.toContain("pnpm check:ui-states");
     expect(job(ci, "check")).not.toContain("pnpm check:ui-states");
-    expect(native).toContain(
-      "run: pnpm --filter @enduragent/desktop package:telegram-acceptance:prepared",
+    expect(native).toContain("run: pnpm --filter @enduragent/desktop package:login-check:prepared");
+    expect(native.indexOf("package:login-check:prepared")).toBeLessThan(
+      native.indexOf("run: pnpm --filter @enduragent/desktop test:packaged-login-check"),
     );
     expect(native).toContain("Test macOS Keychain secrets");
     expect(native).toContain("node_version=\"$(node -p 'process.version')\"");
     expect(native).toContain("node ../../node_modules/vitest/vitest.mjs run tests/secrets");
     expect(native).not.toContain("@enduragent/core exec node");
 
-    expect(e2eMacos).toContain("runs-on: macos-26");
-    expect(e2eMacos).toContain("needs: desktop-scope");
-    expect(e2eMacos).toContain("if: needs.desktop-scope.outputs.native == 'true'");
-    expect(e2eMacos).not.toContain("matrix:");
-    expect(e2eMacos).not.toContain("package:dir");
-    expect(e2eMacos).toContain("run: pnpm --filter @enduragent/desktop build");
-    expect(e2eMacos).toContain("Verify native application UI states");
-    expect(e2eMacos).toContain("run: pnpm check:ui-states");
-    expect(e2eMacos).toContain("desktop-ui-states-macos-artifacts");
-    expect(e2eMacos).toContain("ENDURAGENT_E2E_SCOPE: macos-only");
-    expect(e2eMacos).toContain("run: pnpm --filter @enduragent/desktop test:e2e");
-    expect(e2eMacos).toContain("desktop-e2e-macos-artifacts");
-    expect(e2eMacos).toContain("if: failure() || cancelled()");
+    expect(uiStatesLinux).toContain("runs-on: ubuntu-latest");
+    expect(uiStatesLinux).toContain("needs: desktop-scope");
+    expect(uiStatesLinux).toContain("if: needs.desktop-scope.outputs.native == 'true'");
+    expect(uiStatesLinux).toContain("run: pnpm --filter @enduragent/desktop build");
+    expect(uiStatesLinux).toContain(
+      'run: xvfb-run -a -s "-screen 0 1600x1600x24" pnpm check:ui-states',
+    );
+    expect(uiStatesLinux).toContain("desktop-ui-states-linux-artifacts");
+    expect(uiStatesLinux).toContain("if: failure() || cancelled()");
 
     expect(e2eLinux).toContain("runs-on: ubuntu-latest");
     expect(e2eLinux).toContain("needs: desktop-scope");
@@ -124,42 +121,42 @@ describe("CI cost contract", () => {
     expect(uiStatesConfig).toContain("fullyParallel: true");
     expect(uiStatesConfig).toContain("workers: 3");
 
-    const macosOnlySpecs = [...e2eConfig.matchAll(/"\*\*\/([^"]+\.spec\.ts)"/gu)]
-      .map((match) => match[1])
-      .filter(
-        (name): name is string => name !== undefined && name !== "application-ui-states.spec.ts",
-      );
-    expect(macosOnlySpecs.length).toBeGreaterThanOrEqual(4);
-    for (const spec of macosOnlySpecs) {
-      await expect(
-        access(join(repositoryRoot, "apps/desktop/tests/e2e", spec)),
-      ).resolves.toBeUndefined();
-    }
-
+    expect(e2eConfig).toContain('scope === "macos-only" ? { grep: MACOS_ONLY }');
+    expect(e2eConfig).toContain('scope === "linux" ? { grepInvert: MACOS_ONLY }');
     expect(packagedStatus).toContain("runs-on: ubuntu-latest");
-    expect(packagedStatus).toContain("desktop-packaged-native");
-    expect(packagedStatus).toContain("desktop-e2e-macos");
-    expect(packagedStatus).toContain("desktop-e2e-linux");
-    expect(packagedStatus).toContain("desktop-integration-linux");
-    expect(packagedStatus).toContain("E2E_MACOS_RESULT: ${{ needs.desktop-e2e-macos.result }}");
-    expect(packagedStatus).toContain("E2E_LINUX_RESULT: ${{ needs.desktop-e2e-linux.result }}");
-    expect(packagedStatus).toContain(
-      "INTEGRATION_LINUX_RESULT: ${{ needs.desktop-integration-linux.result }}",
-    );
-    expect(packagedStatus).toContain('test "$E2E_MACOS_RESULT" = success');
-    expect(packagedStatus).toContain('test "$E2E_LINUX_RESULT" = success');
-    expect(packagedStatus).toContain('test "$INTEGRATION_LINUX_RESULT" = success');
-    expect(packagedStatus).toContain('test "$E2E_MACOS_RESULT" = skipped');
-    expect(packagedStatus).toContain('test "$E2E_LINUX_RESULT" = skipped');
-    expect(packagedStatus).toContain('test "$INTEGRATION_LINUX_RESULT" = skipped');
     expect(secretsStatus).toContain("runs-on: ubuntu-latest");
     expect(secretsStatus).toContain("needs: [desktop-scope, desktop-packaged-native]");
     expect(ci).not.toContain("desktop-integration-macos:");
+    expect(ci).not.toContain("desktop-e2e-macos");
   });
+
+  it("counts exactly the spec files with a @macos-only test as Mac paths", () => {
+    const desktopRoot = join(repositoryRoot, "apps/desktop");
+    const cli = createRequire(join(desktopRoot, "package.json")).resolve("@playwright/test/cli");
+    const listed = spawnSync(
+      process.execPath,
+      [cli, "test", "--config=playwright.e2e.config.ts", "--list", "--reporter=json"],
+      {
+        cwd: desktopRoot,
+        encoding: "utf8",
+        env: { ...process.env, ENDURAGENT_E2E_SCOPE: "macos-only" },
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
+    expect(listed.status, listed.stderr).toBe(0);
+    const { suites } = JSON.parse(listed.stdout) as {
+      readonly suites: readonly { readonly file: string }[];
+    };
+    const tagged = [...new Set(suites.map(({ file }) => `apps/desktop/tests/e2e/${file}`))];
+    expect(tagged.sort()).toEqual([...macOnlySpecs].sort());
+    expect(tagged.filter((path) => !requiresMac(path))).toEqual([]);
+  }, 60_000);
 
   it("detects native scope before installing workspace dependencies", () => {
     const scope = job(ci, "desktop-scope");
     expect(scope).toContain("native: ${{ steps.scope.outputs.native }}");
+    expect(scope).toContain("mac: ${{ steps.scope.outputs.mac }}");
+    expect(scope).toContain("HEAD_REF: ${{ github.head_ref }}");
     expect(scope).toContain("fetch-depth: 0");
     expect(scope).toContain("node-version: 24");
     expect(scope).toContain("run: node tools/ui-verification/desktop-scope.ts");
@@ -195,11 +192,5 @@ describe("CI cost contract", () => {
     expect(store).toContain('pnpm --filter "@enduragent/coach..." build');
     expect(store).toContain("Import-Module Appx -UseWindowsPowerShell");
     expect(store).not.toContain("package:win-store");
-  });
-
-  it("caches Docker layers and cancels obsolete image builds", () => {
-    expect(image).toContain("cancel-in-progress: true");
-    expect(image).toContain("cache-from: type=gha,scope=cycling-coach");
-    expect(image).toContain("cache-to: type=gha,mode=max,scope=cycling-coach");
   });
 });

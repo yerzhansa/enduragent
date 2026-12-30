@@ -5,13 +5,14 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogTitle,
   DialogTrigger,
 } from "@enduragent/ui";
 import { Check, LoaderCircle } from "lucide-react";
-import { useId, useRef, useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import { sendFeedback, type FeedbackOutcome } from "../../feedback/controller";
+import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 
 export function FeedbackDialog(props: { readonly trigger: ReactElement }): ReactElement {
   const { say } = usePhrasebook();
@@ -19,7 +20,6 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<"writing" | "sending" | FeedbackOutcome>("writing");
   const field = useRef<HTMLTextAreaElement>(null);
-  const id = useId();
   const sending = status === "sending";
 
   const send = async (): Promise<void> => {
@@ -27,6 +27,9 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
     const outcome = await sendFeedback(note);
     if (outcome === "sent") setNote("");
     setStatus(outcome);
+    if (outcome === "failed") {
+      recordUsage({ name: "error_shown", properties: { where: "feedback.send-failed" } });
+    }
   };
 
   return (
@@ -34,7 +37,13 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
       open={open}
       onOpenChange={(next) => {
         if (sending) return;
-        if (next) setStatus("writing");
+        if (next) {
+          setStatus("writing");
+          recordUsage({
+            name: "feedback_opened",
+            properties: { page: useEnduragentStore.getState().activeView },
+          });
+        }
         setOpen(next);
       }}
     >
@@ -53,31 +62,25 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
               {say("feedback.sent")}
             </p>
             <div className="flex justify-end pt-1.5">
-              <DialogClose render={<Button autoFocus />}>{say("feedback.close")}</DialogClose>
+              <DialogClose render={<Button data-usage="feedback.form.close" autoFocus />}>
+                {say("feedback.close")}
+              </DialogClose>
             </div>
           </>
         ) : (
           <>
-            <DialogDescription className="m-0">
-              {say("feedback.detail", { product: "Enduragent" })}
-            </DialogDescription>
-            <div className="flex flex-col gap-1">
-              <label htmlFor={id} className="text-xs font-medium">
-                {say("feedback.label")}
-              </label>
-              <textarea
-                ref={field}
-                id={id}
-                className="block field-sizing-content max-h-60 min-h-26 w-full resize-none overflow-y-auto rounded-ctl border border-input bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-2 read-only:opacity-64 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
-                placeholder={say("feedback.placeholder")}
-                value={note}
-                readOnly={sending}
-                onChange={(event) => {
-                  setNote(event.target.value);
-                  setStatus("writing");
-                }}
-              />
-            </div>
+            <textarea
+              ref={field}
+              aria-label={say("feedback.label")}
+              className="block field-sizing-content max-h-60 min-h-26 w-full resize-none overflow-y-auto rounded-ctl border border-input bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-2 read-only:opacity-64 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
+              placeholder={say("feedback.placeholder")}
+              value={note}
+              readOnly={sending}
+              onChange={(event) => {
+                setNote(event.target.value);
+                setStatus("writing");
+              }}
+            />
             {status === "failed" || status === "too-long" ? (
               <p className="m-0 text-xs text-danger" role="alert">
                 {status === "failed"
@@ -87,11 +90,19 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
             ) : null}
             <div className="flex justify-end gap-2 pt-1.5">
               <DialogClose
-                render={<Button variant="outline" className="bg-surface" disabled={sending} />}
+                render={
+                  <Button
+                    data-usage="feedback.form.cancel"
+                    variant="outline"
+                    className="bg-surface"
+                    disabled={sending}
+                  />
+                }
               >
                 {say("common.cancel")}
               </DialogClose>
               <Button
+                data-usage="feedback.form.send"
                 className="aria-disabled:opacity-100"
                 disabled={sending || note.trim() === ""}
                 focusableWhenDisabled={sending}

@@ -1,7 +1,11 @@
-import type { PlanCreationCardModel } from "@enduragent/coach-contract";
+import {
+  chatPlan,
+  withoutCalendarConfirms,
+  type PlanCreationCardModel,
+} from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
-import { useEffect, useState, type ReactElement } from "react";
+import { useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPlanCreation, visibleStep } from "../../../coach-chat/plan-creation";
 import { useEnduragentStore } from "../../../state/store";
 import { OwedCardLine } from "../cards/CardShell";
@@ -10,6 +14,7 @@ import { DraftAnswers, DraftCard } from "./DraftCard";
 import { GoalStep } from "./GoalStep";
 import { LimitsDraftSummary, LimitsStep } from "./LimitsStep";
 import {
+  ActivateOpenerContext,
   AnswerRow,
   ENDED_LINE,
   PlanCreationContext,
@@ -45,6 +50,7 @@ function StepCard(props: {
         size="xs"
         variant="ghost"
         className="text-brand"
+        data-usage="plan-creation.step.back"
         disabled={disabled}
         onClick={() => flow.edit(null)}
       >
@@ -185,7 +191,24 @@ function Ended(): ReactElement | null {
   );
 }
 
-export function FlowCard(): ReactElement {
+async function readPlanIntoChat(): Promise<boolean> {
+  const { coachChatActions, showCoachChat } = useEnduragentStore.getState();
+  const list =
+    (await coachChatActions?.ask("plan-creation:plan", (client) => client.call("plan.list", {}))) ??
+    null;
+  const state = useEnduragentStore.getState().coachChat.state;
+  if (list === null || state === null) return false;
+  showCoachChat({
+    state: {
+      ...state,
+      plan: chatPlan(withoutCalendarConfirms(list)),
+      unread: state.unread.filter((part) => part !== "plan"),
+    },
+  });
+  return true;
+}
+
+export function PlanCreationProvider(props: { readonly children: ReactNode }): ReactElement {
   const model = useEnduragentStore((state) => state.coachChat.state?.plan?.creation ?? null);
   const [flow] = useState(() =>
     createPlanCreation({
@@ -198,18 +221,43 @@ export function FlowCard(): ReactElement {
       },
       lastSeq: () => useEnduragentStore.getState().coachChat.state?.items.at(-1)?.seq ?? null,
       actions: () => useEnduragentStore.getState().coachChatActions,
+      readPlan: readPlanIntoChat,
     }),
   );
   const planUnread = useEnduragentStore(
     (state) => state.coachChat.state?.unread.includes("plan") === true,
   );
-  useEffect(() => flow.follow(model), [flow, model, planUnread]);
+  const opener = useRef<HTMLElement>(null);
+  const loaded = useEnduragentStore((state) => state.coachChat.state !== null);
+  useEffect(() => {
+    if (loaded) flow.follow(model);
+  }, [flow, loaded, model, planUnread]);
   useEffect(() => () => flow.dispose(), [flow]);
   return (
     <PlanCreationContext value={flow}>
+      <ActivateOpenerContext value={opener}>{props.children}</ActivateOpenerContext>
+    </PlanCreationContext>
+  );
+}
+
+function Card(): ReactElement {
+  const model = useEnduragentStore((state) => state.coachChat.state?.plan?.creation ?? null);
+  return (
+    <>
       {model === null ? <Ended /> : <Flow model={model} />}
       <DiscardDialog />
       <ActivateDialog />
-    </PlanCreationContext>
+    </>
+  );
+}
+
+export function FlowCard(): ReactElement {
+  const provided = useContext(PlanCreationContext) !== null;
+  return provided ? (
+    <Card />
+  ) : (
+    <PlanCreationProvider>
+      <Card />
+    </PlanCreationProvider>
   );
 }

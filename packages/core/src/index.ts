@@ -1,11 +1,4 @@
-export type { BinaryConfig } from "./binary.js";
 export { getCoachHome } from "./coach-home.js";
-
-export { runSetup } from "./setup.js";
-
-export { runBinary } from "./run-binary.js";
-export type { PreparedCoachComposition, RunBinaryHooks } from "./run-binary.js";
-export { reportFatal } from "./process-guard.js";
 
 export type {
   CoreDeps,
@@ -114,34 +107,6 @@ export type { MemoryJournalEntry } from "./memory/journal.js";
 export type { EnvSecretRef, ExecSecretRef, SecretRef, SecretsResolver } from "./secrets/types.js";
 export { SecretResolutionError, isSecretRef } from "./secrets/types.js";
 export { resolveSecretRef, _resolveSecretRefWithOverrides } from "./secrets/resolve.js";
-export {
-  detectBackends,
-  _detectBackendsWithOverrides,
-  findInPath,
-} from "./secrets/backends/detect.js";
-export type { BackendAvailability, KeychainState, OpState } from "./secrets/backends/detect.js";
-export {
-  KeychainUnsafeValueError,
-  KeychainUnsupportedPlatformError,
-  assertKeychainSafeValue,
-  keychainItemDelete,
-  keychainItemExists,
-  keychainItemUpsert,
-  keychainLoginPath,
-  keychainSecretRef,
-} from "./secrets/backends/keychain.js";
-export type { KeychainOverrides } from "./secrets/backends/keychain.js";
-export {
-  OpVaultAmbiguousError,
-  SecretTooLargeError,
-  opItemCreate,
-  opItemDelete,
-  opItemGet,
-  opItemUpdate,
-  opSecretRef,
-  opVaultList,
-  redactTemplateForLog,
-} from "./secrets/backends/op.js";
 
 export type { IntervalsClient } from "./intervals.js";
 
@@ -252,7 +217,6 @@ export {
 } from "./auth/sign-in-rejection.js";
 export { TokenRefreshError } from "./auth/refresh-failure.js";
 export type { RefreshFailure, RefreshFailureReason } from "./auth/refresh-failure.js";
-export { runCodexLogin } from "./auth/openai-codex-login.js";
 export { CodexLoginError, loginCodex, refreshCodexToken } from "./agent/codex/oauth.js";
 export type {
   CodexCredentials,
@@ -352,11 +316,6 @@ export type {
   TelegramSetupApi,
   TelegramSetupDependencies,
 } from "./channels/telegram-setup.js";
-export { createNpmTelegramHost, notifyNpmTelegramUpdate } from "./channels/npm-telegram-host.js";
-export type {
-  CreateNpmTelegramHostInput,
-  TelegramUpdateMessageSender,
-} from "./channels/npm-telegram-host.js";
 export type {
   TelegramAccessCapabilities,
   TelegramAuthorizationCapabilities,
@@ -489,33 +448,10 @@ export { createAuthMiddleware } from "./channels/telegram-access.js";
 export { escapeHtmlText } from "./channels/html-escape.js";
 export type { CreateAuthMiddlewareOpts } from "./channels/telegram-access.js";
 
-export {
-  buildCheckUrl,
-  checkForUpdate,
-  getCurrentVersion,
-  getInstanceId,
-  getKnownTelegramChatIds,
-  isManagedDeploy,
-  isStableCalVer,
-  isUpdateAvailable,
-  MANAGED_DEPLOY_UPDATE_NOTICE,
-  readUpdateNotice,
-  recordUpdateNotice,
-  selfUpdate,
-} from "./updater.js";
-export type { UpdateInfo, UpdateNotice } from "./updater.js";
-
-export { fetchLatestReleaseNotes } from "./release-notes.js";
-export type {
-  FetchLatestReleaseNotesOptions,
-  ReleaseNotesFetch,
-  ReleaseNotesResult,
-  RepoInfo,
-} from "./release-notes.js";
-
 export * from "./usage-events/index.js";
 
 export { openDesktopWorkoutSet } from "./workout-change-sets/desktop.js";
+export { checkWorkoutStore } from "./workout-change-sets/store-check.js";
 export type {
   CardWorkout,
   DesktopWorkoutSet,

@@ -1,5 +1,5 @@
 import type { ConfirmationGate, ConversationStorePort, Memory } from "@enduragent/core";
-import type { IntentTranslationPort } from "@enduragent/engine";
+import type { ConnectionCheck, IntentTranslationPort } from "@enduragent/engine";
 import type {
   CoachWritersPort,
   MorningCheckWriterPort,
@@ -12,6 +12,7 @@ import type { SpendMeterService } from "./spend-meter.js";
 export interface RuntimeBundle {
   readonly intentTranslator?: IntentTranslationPort;
   readonly coachText?: CoachWritersPort;
+  readonly connectionCheck?: ConnectionCheck;
   readonly engine: CoachEngine;
   readonly memory: Memory;
   readonly chatStore: ConversationStorePort;

@@ -1,6 +1,6 @@
 // Model-checks Telegram access control, allowlist resolution, two-phase
-// .telegram-access-reset fence, PID lockfile, operator capture, and setup.ts
-// secret commit/cleanup against the live TypeScript code.
+// .telegram-access-reset fence, and PID lockfile against the live TypeScript
+// code.
 //
 //   node verification/models/verify-telegram-access-capture/scripts/check.ts
 //   node verification/models/verify-telegram-access-capture/scripts/check.ts --model <name>

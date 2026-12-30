@@ -127,7 +127,12 @@ export function WorkoutSheet(props: {
     >
       <div className="flex items-start justify-between gap-2">
         <span className="pt-1.5 text-xs text-ink-2">{caption}</span>
-        <Button type="button" variant="outline" onClick={props.onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          data-usage="calendar.workout.close"
+          onClick={props.onClose}
+        >
           {say("plan.calendar.workout.close")}
         </Button>
       </div>
@@ -162,13 +167,19 @@ export function WorkoutSheet(props: {
       {read.plan === null ? null : <WorkoutNote planId={read.plan.planId} workout={workout} />}
       <div className="flex flex-wrap gap-2">
         {props.canMove ? (
-          <Button type="button" variant="outline" onClick={props.onMove}>
+          <Button
+            type="button"
+            variant="outline"
+            data-usage="calendar.workout.move"
+            onClick={props.onMove}
+          >
             {say("plan.calendar.workout.move")}
           </Button>
         ) : null}
         <Button
           type="button"
           variant="outline"
+          data-usage="calendar.workout.ask-coach"
           onClick={() =>
             props.onAsk(
               say("plan.calendar.workout.askDraft", {
@@ -183,6 +194,7 @@ export function WorkoutSheet(props: {
           <Button
             type="button"
             variant="outline"
+            data-usage="calendar.workout.export"
             aria-expanded={exporting}
             onClick={() => setExporting((open) => !open)}
           >

@@ -1,0 +1,57 @@
+{
+  "goal": {
+    "kind": "event",
+    "name": "Synthetic Gran Fondo",
+    "date": "2001-04-20"
+  },
+  "week": {
+    "mode": "fixed",
+    "weeklyHoursLimit": 3.5,
+    "longestWorkoutHours": 3,
+    "usableWeekdays": [
+      4
+    ],
+    "baseline": "starting-again"
+  },
+  "limits": {
+    "rules": [
+      {
+        "kind": "no-training",
+        "start": "2001-03-03",
+        "end": "2001-03-14"
+      },
+      {
+        "kind": "no-hard-training",
+        "start": "2001-03-26",
+        "end": "2001-04-02"
+      },
+      {
+        "kind": "weekday-duration",
+        "day": 3,
+        "minutes": 59
+      },
+      {
+        "kind": "weekday-duration",
+        "day": 6,
+        "minutes": 142
+      },
+      {
+        "kind": "fixed-ride",
+        "day": 7,
+        "minutes": 23,
+        "effort": "easy"
+      }
+    ]
+  },
+  "overrides": {
+    "ftp": {
+      "kind": "typed",
+      "watts": 168
+    },
+    "maxHardSessionsPerWeek": 3
+  },
+  "today": "2001-01-30",
+  "ftp": 307,
+  "firstDay": 1,
+  "fingerprintSource": null
+}

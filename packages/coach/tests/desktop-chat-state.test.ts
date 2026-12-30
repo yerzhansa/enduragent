@@ -133,6 +133,7 @@ describe("the state of the desktop Chat", () => {
         reason: "rate_limit",
       },
       sending: { kind: "ready", capReachedUsd: null },
+      aiCheck: null,
       question: null,
       workout: null,
       plan: {

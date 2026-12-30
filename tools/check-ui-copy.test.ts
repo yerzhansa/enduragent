@@ -145,16 +145,14 @@ describe("check-ui-copy", () => {
     ).toEqual(["settings.privacy.short: allowlist", "settings.privacy.gone: allowlist"]);
   });
 
-  it("checks Free Coach copy and lets only its Privacy line past the word limit", () => {
+  it("checks Free Coach copy with no line past the word limit", () => {
     expect(rules({ "freeCoach.hint": "One. Two. Three." })).toEqual(["freeCoach.hint: sentences"]);
     const english: unknown = JSON.parse(
       readFileSync(new URL("../packages/i18n/catalogs/en.json", import.meta.url), "utf8"),
     );
     const freeCoach = (english as { freeCoach: Record<string, string> }).freeCoach;
     const withoutAllowlist = findUiCopyProblems({ freeCoach }, {});
-    expect(withoutAllowlist.map((problem) => `${problem.key}: ${problem.rule}`)).toEqual([
-      "freeCoach.privacySent: words",
-    ]);
-    expect(ALLOWLIST["freeCoach.privacySent"]?.category).toBe("legal");
+    expect(withoutAllowlist.map((problem) => `${problem.key}: ${problem.rule}`)).toEqual([]);
+    expect(Object.keys(ALLOWLIST).filter((key) => key.startsWith("freeCoach."))).toEqual([]);
   });
 });

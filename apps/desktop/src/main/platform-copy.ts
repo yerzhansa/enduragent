@@ -10,7 +10,6 @@ export interface DesktopPlatformProjection {
     readonly computer: string;
     readonly operatingSystem: "macOS" | "Windows";
     readonly credentialEncryptionUnavailable: string;
-    readonly credentialRecoveryAction: string;
     readonly restartComputer: string;
     readonly rideImportDescription: string;
   };
@@ -49,10 +48,6 @@ export function desktopPlatformProjection(
           platformEnglish(english.credentials.windowsUnavailable))
         : (phrasebook?.say("desktop.credentials.macUnavailable", tokens) ??
           platformEnglish(english.credentials.macUnavailable)),
-      credentialRecoveryAction: windows
-        ? (phrasebook?.say("desktop.credentials.windowsRecovery", tokens) ??
-          platformEnglish(english.credentials.windowsRecovery))
-        : (phrasebook?.say("desktop.credentials.macRecovery") ?? english.credentials.macRecovery),
       restartComputer: windows
         ? (phrasebook?.say("desktop.platform.restartPc") ?? english.platform.restartPc)
         : (phrasebook?.say("desktop.platform.restartMac") ?? english.platform.restartMac),

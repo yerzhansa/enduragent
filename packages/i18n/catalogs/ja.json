@@ -128,7 +128,11 @@
           "repsTwo": "{{first}}回目と{{second}}回目",
           "whole": "ライド全体"
         },
-        "title": "予定と実施の比較"
+        "title": "予定と実施の比較",
+        "missingPower": "一部のパワー記録がありません",
+        "missingPowerLine": "* パワーの記録がない秒があります。",
+        "missingPowerInfoLabel": "パワーの記録がない秒について",
+        "missingPowerInfo": "パワーの記録がない秒は0 Wとして計算するため、この平均は実際より低くなります。"
       },
       "refreshFailed": "ライドを更新できませんでした。以前に読み込んだ内容を表示しています。",
       "retry": "再試行",
@@ -141,7 +145,6 @@
         "heartRate": "平均心拍数",
         "kilometres": "{{kilometres}} km",
         "label": "ライドのデータ",
-        "laps": "ラップとベスト記録",
         "load": "負荷",
         "notGiven": "未入力",
         "notRecorded": "記録なし",
@@ -149,7 +152,8 @@
         "power": "平均パワー",
         "time": "ライド時間",
         "watts": "{{watts}} W",
-        "weightedPower": "加重平均パワー"
+        "weightedPower": "加重平均パワー",
+        "bestEfforts": "ベスト記録"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · プランなし",
@@ -336,7 +340,7 @@
       "race": {
         "chart": {
           "captionHour": "レース中の1時間ごとの平均パワーです。",
-          "captionIntervals": "ラップとベスト記録はintervals.icuで確認できます。",
+          "captionIntervals": "ベスト記録はintervals.icuで確認できます。",
           "captionTwenty": "レース中の20分ごとの平均パワーです。",
           "hours": "{{from}}〜{{to}}時間",
           "hoursEnd": "{{from}}時間〜終了",
@@ -359,6 +363,113 @@
       "legacyKey": {
         "body": "貼り付けたAPIキーは使えなくなりました。ライドと確認はここに残るので、{{intervals}}でサインインして同期を続けてください。",
         "signIn": "サインイン"
+      },
+      "rows": {
+        "number": "#",
+        "calculated": "計算値",
+        "calculatedLine": "* このライドの記録から計算した値です。",
+        "calculatedInfoLabel": "計算方法について",
+        "calculatedInfo": "平均パワーは、ゼロを含むラップの全秒数で計算します。平均心拍数は、センサーが記録した秒数だけで計算します。",
+        "showFirst": "最初の{{rows}}件を表示",
+        "laps": {
+          "title": "ラップ",
+          "rowLabel": "ラップ",
+          "source": "デバイスのライドファイルから取得",
+          "loading": "ラップを読み込み中…",
+          "failed": "ライドファイルからラップを読み込めませんでした。",
+          "noFile": "このライドにはデバイスのファイルがないため、ラップもありません。",
+          "notRecorded": "このライドでは、デバイスにラップが記録されていません。",
+          "waiting": "このライドのファイルが届くと、ラップが表示されます。",
+          "showAll_other": "全{{count}}ラップを表示"
+        },
+        "intervals": {
+          "title": "インターバル",
+          "rowLabel": "インターバル",
+          "source": "intervals.icuから取得",
+          "sourceSynced": "intervals.icuから取得（前回の同期時点）",
+          "loading": "インターバルを読み込み中…",
+          "failed": "intervals.icuからインターバルを読み込めませんでした。",
+          "notRecorded": "intervals.icuにこのライドのインターバルはありません。",
+          "showAll_other": "全{{count}}インターバルを表示"
+        },
+        "type": {
+          "work": "ワーク",
+          "recovery": "リカバリー",
+          "warmUp": "ウォームアップ",
+          "coolDown": "クールダウン"
+        },
+        "column": {
+          "time": "時間",
+          "avgPower": "平均パワー",
+          "avgHeartRate": "平均心拍数",
+          "type": "種類",
+          "name": "名前",
+          "distance": "距離",
+          "start": "開始",
+          "maxPower": "最大パワー",
+          "maxHeartRate": "最大心拍数",
+          "weightedPower": "加重パワー",
+          "elapsed": "経過時間",
+          "minPower": "最小パワー",
+          "intensity": "強度",
+          "powerToWeight": "パワーウェイトレシオ",
+          "powerZone": "パワーゾーン",
+          "minHeartRate": "最小心拍数",
+          "avgCadence": "平均ケイデンス",
+          "maxCadence": "最大ケイデンス",
+          "minCadence": "最小ケイデンス",
+          "avgSpeed": "平均速度",
+          "maxSpeed": "最高速度",
+          "minSpeed": "最低速度",
+          "work": "仕事量",
+          "workAboveFtp": "FTP超の仕事量",
+          "calories": "カロリー",
+          "load": "負荷",
+          "ascent": "獲得標高",
+          "descent": "下降量",
+          "avgAltitude": "平均標高",
+          "minAltitude": "最低標高",
+          "maxAltitude": "最高標高",
+          "avgGrade": "平均勾配",
+          "maxUpGrade": "最大上り勾配",
+          "maxDownGrade": "最大下り勾配",
+          "leftBalance": "左脚",
+          "avgTemperature": "平均温度",
+          "maxTemperature": "最高温度",
+          "avgTorque": "平均トルク",
+          "maxTorque": "最大トルク",
+          "minTorque": "最小トルク",
+          "wbalStart": "開始時のW′バランス",
+          "wbalEnd": "終了時のW′バランス",
+          "powerZoneTime": "パワーゾーン{{zone}}",
+          "heartRateZoneTime": "心拍ゾーン{{zone}}",
+          "avgStepLength": "平均歩幅",
+          "avgStride": "平均ストライド",
+          "decoupling": "デカップリング",
+          "maxPowerToWeight": "最大パワーウェイトレシオ",
+          "powerVariability": "5秒パワー変動",
+          "powerZoneFrom": "パワーゾーン下限",
+          "powerZoneTo": "パワーゾーン上限",
+          "strainFromCp": "CPのストレイン",
+          "strainFromPMax": "Pmaxのストレイン",
+          "strainFromWPrime": "W′のストレイン",
+          "strainScore": "ストレインスコア"
+        },
+        "unit": {
+          "watts": "W",
+          "bpm": "bpm",
+          "kilometres": "km",
+          "rpm": "rpm",
+          "kmh": "km/h",
+          "kilojoules": "kJ",
+          "kilocalories": "kcal",
+          "metres": "m",
+          "percent": "%",
+          "percentFtp": "FTPに対する%",
+          "celsius": "°C",
+          "wattsPerKilo": "W/kg",
+          "newtonMetres": "N·m"
+        }
       }
     }
   },
@@ -398,30 +509,9 @@
     },
     "preferences": "環境設定",
     "privacy": {
-      "bot": "このスイッチは、このアプリが実行するTelegramボットにも適用されます。",
-      "more": "全項目はプライバシーページに掲載しています",
-      "never": {
-        "keys": "APIキー、サインイン用トークン、パスワード",
-        "messages": "あなたやコーチが書いた内容",
-        "name": "名前やメールアドレス。{{product}}のアカウントはありません。",
-        "plan": "プラン",
-        "title": "送信しないもの",
-        "training": "ライド、パワー、心拍数などのトレーニングデータ"
-      },
+      "more": "送信する内容",
       "sent": {
-        "checkIn": "1日1回、このスイッチがオフでも送信されるもの: アプリのバージョン、OS、ランダムなIDを含む確認信号",
-        "fields": "それぞれに、ランダムなインストールID、アプリのバージョン、OS、国が付きます",
-        "freeModel": "無料モデルが提示されたときと、それが使われたとき",
-        "ip": "国はIPアドレスから判定します。当社のサーバーはIPアドレスを読み取った後、削除します。",
-        "messages": "送信したメッセージの数（内容は送信しません）",
-        "pages": "アプリを開いたタイミングと、開いたページ",
-        "planSteps": "新しいプランの作成で到達したステップ：目標、いつもの週、制限、下書きのいずれか",
-        "planWeek": "いつもの週を確定したことと、その出どころ：履歴、保存済みの週、基準の週、本人の設定のいずれか",
-        "replies": "コーチの返信ごとに、プロバイダーとモデル、トークン数での長さ、かかった時間、最後まで完了したかどうか",
-        "steps": "AIプロバイダーやintervals.icuを接続したとき、プランを作成したとき、ワークアウトの変更を承認または却下したとき、アクティビティの確認を開いたとき",
-        "telegram": "Telegramボットを接続、ペアリング、削除したとき、ボットとのチャットが始まったとき、および使用したボットコマンドの種類（コマンドの後に入力した内容は送信しません）",
-        "title": "送信する内容",
-        "lifeHappened": "今日のワークアウトで「予定変更」（45分だけ、乗れない、疲れている・体調不良）を使ったとき、それを元に戻したとき、「軽めに」を開始したときや早めに終了したとき（ワークアウトの内容や時間は送信しません）"
+        "ip": "国はIPアドレスから判定します。当社のサーバーはIPアドレスを読み取った後、削除します。"
       },
       "title": "プライバシー",
       "usage": {
@@ -429,10 +519,14 @@
         "managedNoCheckIn": "このコンピュータで{{variable}}が設定されているため、オフです。1日1回の確認信号もオフです（{{checkInVariable}}）。{{product}}の外部で変更してください。",
         "off": "オフです。アプリのバージョン、OS、ランダムなIDを含む1日1回の確認信号だけは、引き続き送信されます。",
         "offNoCheckIn": "オフです。1日1回の確認信号もオフです（{{variable}}）。",
-        "on": "改善すべき点を把握するための匿名の集計です。",
+        "on": "画面、ボタン、設定、AIモデルなど、アプリの使い方に関する匿名のデータです。",
         "title": "利用データを共有"
       },
-      "where": "データは当社のサーバーを経由して、米国のPostHogに送られます。"
+      "where": "データは当社のサーバーを経由して、米国のPostHogに送られます。",
+      "never": {
+        "content": "利用データに、ライドのデータ、パワー、心拍数、ワークアウトのステップ、あなたやコーチが書いた内容が含まれることはありません。",
+        "identity": "APIキー、サインイン用トークン、パスワード、名前、メールアドレスも含まれません。"
+      }
     },
     "units": {
       "detail": "距離と体重はこの設定に従います。サイクリングのパワーウェイトレシオはW/kgのままです。",
@@ -720,7 +814,7 @@
       "repairRequired": "セットアップを続けるには、保存済みの認証情報の状態を再読み込みする必要があります。",
       "reset": {
         "confirm": "すべての認証情報を削除",
-        "detail": "保存済みのAI認証情報、{{chatgpt}}プロファイル、{{intervals}}キー、{{telegram}}トークンをすべて{{computer}}から削除します。アカウントとインポートしたデータは残ります。",
+        "detail": "保存済みのAI認証情報、{{chatgpt}}プロファイル、{{intervals}}キーをすべて{{computer}}から削除します。アカウントとインポートしたデータは残ります。",
         "title": "すべての認証情報を削除しますか？"
       },
       "retry": "再試行",
@@ -809,187 +903,7 @@
       "todayDate": "今日 · {{date}}",
       "unavailable": "利用額のデータを利用できません。"
     },
-    "title": "設定",
-    "telegram": {
-      "attention": {
-        "conflict": "別のアプリがすでにこのボットを使用しています。そちらで停止してから「再確認」を選んでください。",
-        "credentialUnavailable": "保存済みのボットトークンを読み取れません。{{product}}を終了して開き直し「再確認」を選ぶか、ボットを削除して接続し直してください。",
-        "daemonUnavailable": "このコンピュータのコーチサービスを利用できません。{{product}}を開いたまま「再確認」を選んでください。",
-        "drainRequired": "{{telegram}}の返信処理がまだ終わっていません。少し待ってから、もう一度お試しください。",
-        "encryption": "トークンの安全なストレージを利用できません。{{product}}を終了して開き直し、{{recoveryAction}}、「再確認」を選んでください。",
-        "homeMismatch": "デスクトップアプリは別のアスリートの保存領域に接続されています。{{product}}を再起動して再確認してください。",
-        "identityUnknown": "保存済みの{{telegram}}接続を確認できませんでした。別の操作を試す前に「再確認」を選んでください。",
-        "invalidToken": "{{telegram}}が保存済みのトークンを拒否しました。この接続を削除し、{{botFather}}からコピーしたトークンで新しいボットを接続してください。",
-        "offline": "{{telegram}}は一時的にオフラインです。{{computer}}がスリープせずオンラインの間、{{product}}が再試行します。",
-        "startFailed": "{{telegram}}を起動できませんでした。{{product}}を開いたままインターネット接続を確認し、「再確認」を選んでください。",
-        "storageFailed": "暗号化したボットの認証情報を保存できませんでした。このコンピュータのディスクへのアクセスを確認して、もう一度お試しください。",
-        "storageUncertain": "{{telegram}}設定の保存が完了していない可能性があります。{{telegram}}を変更せず、別の操作を試す前に「再確認」を選んでください。",
-        "transferRequired": "このボットは別の{{product}}インストールまたはホスティング環境に属しています。そちらの接続を削除してから、コピーしたトークンを使ってここで接続し直してください。",
-        "unsafeBackend": "安全なストレージがないため、{{product}}はボットトークンを読み取りません。{{product}}を終了して開き直し、「再確認」を選んでください。"
-      },
-      "availability": "{{telegram}}は、{{product}}とこのコンピュータのコーチサービスが実行中で、{{computer}}がスリープせずオンラインの間のみ動作します。",
-      "channel": {
-        "conflict": "ポーリングの競合",
-        "connecting": "接続中",
-        "failed": "確認が必要です",
-        "off": "オフ",
-        "online": "オンライン",
-        "reconnecting": "再接続中",
-        "suspended": "スリープ中のため一時停止",
-        "tokenRejected": "トークンが拒否されました",
-        "transferRequired": "移行が必要です",
-        "waitingForCredential": "ボットトークンが必要です"
-      },
-      "check": "再確認",
-      "delete": {
-        "action": "削除",
-        "confirm": "接続を削除",
-        "detail": "ボットをオフにし、暗号化したトークンと許可ユーザーのアクセス権を{{computer}}から削除します。{{telegram}}のボットとチャットは{{telegram}}に残ります。",
-        "title": "{{computer}}から@{{botUsername}}を削除しますか？"
-      },
-      "detail": "専用のボットがおすすめで、アスリートに関する記憶、トレーニングデータ、プランを共有します。以前のボットのチャット履歴は引き継がれません。",
-      "disable": "オフにする",
-      "enable": "オンにする",
-      "feedback": {
-        "failure": {
-          "change": "{{telegram}}設定を変更できませんでした。もう一度お試しください。",
-          "changeStorageUnverified": "ストレージを検証できなかったため、変更は適用されませんでした。{{product}}を再起動し、この設定を確認してから、もう一度お試しください。",
-          "changeUncertain": "{{telegram}}の変更は開始された可能性がありますが、{{product}}は完了を確認できませんでした。{{product}}を再起動し、この設定を確認してから、もう一度お試しください。",
-          "clipboardClearFailed": "クリップボードを消去できなかったため、コピーしたトークンは使用されませんでした。現在の{{telegram}}ボットは変更されていません。",
-          "clipboardUnavailable": "クリップボードを読み取れませんでした。{{telegram}}のトークンは使用されていません。",
-          "connectUncertain": "{{product}}は{{telegram}}の接続を確認できませんでした。{{product}}を再起動し、{{telegram}}を確認してから、もう一度お試しください。",
-          "invalidToken": "{{telegram}}がコピーしたトークンを拒否しました。現在の{{telegram}}ボットは変更されていません。",
-          "invalidTokenFormat": "クリップボードに有効な{{telegram}}ボットトークンがありません。現在の{{telegram}}ボットは変更されていません。",
-          "pairing": "ペアリングを開始できませんでした。ボットの接続を確認して、もう一度お試しください。",
-          "pairingUncertain": "{{telegram}}のメインユーザーは保存された可能性がありますが、{{product}}はストレージを検証できませんでした。{{product}}を再起動して{{telegram}}を確認してから、ペアリングをやり直してください。",
-          "pasteToken": "ボットトークンを確認または保存できませんでした。{{botFather}}から新しいトークンをコピーして、もう一度お試しください。",
-          "removeStorageUnverified": "{{product}}は{{telegram}}接続が削除されたことを確認できませんでした。{{product}}を再起動して{{telegram}}を確認してから、もう一度お試しください。",
-          "removeUncertain": "{{telegram}}接続の削除が完了していない可能性があります。{{product}}を再起動し、ボットがまだ接続されているか確認してから、もう一度お試しください。",
-          "senders": "許可ユーザーの一覧を変更できませんでした。ユーザーIDを確認して、もう一度お試しください。",
-          "storageFailed": "コピーしたトークンを保存できませんでした。現在の{{telegram}}ボットは変更されていません。",
-          "tokenNotApplied": "コピーしたトークンは適用されませんでした。現在の{{telegram}}ボットは変更されていません。",
-          "tokenStorageUnverified": "コピーしたトークンは保存されず、{{telegram}}ボットは変更されていません。{{product}}を再起動して{{telegram}}を確認してから、もう一度お試しください。",
-          "unsafeAccess": "安全なストレージがないため、{{product}}はボットトークンを読み取りません。{{product}}を終了して開き直し、「再確認」を選んでください。",
-          "unsafeToken": "安全なストレージがないため、{{product}}はボットトークンを保存しません。{{product}}を終了して開き直し、トークンをコピーし直してから再試行してください。",
-          "unsafeTokenUnchanged": "安全なストレージがないためトークンは保存されず、{{telegram}}ボットは変更されていません。{{product}}を終了して開き直し、もう一度コピーしてください。",
-          "validationUnavailable": "現在、{{telegram}}でコピーしたトークンを確認できません。現在の{{telegram}}ボットは変更されていません。",
-          "webhook": "Webhookを削除できませんでした。インターネット接続を確認して、もう一度お試しください。",
-          "webhookRemovalRequired": "コピーしたトークンのボットはまだWebhookを使用しています。Webhookを削除し、現在の接続を削除してから、このボットを接続してください。"
-        },
-        "health": {
-          "conflict": "別のサービスがこのボットをポーリングしています。そちらの稼働環境で停止してから再確認してください。",
-          "connecting": "{{telegram}}に接続中です。",
-          "failed": "{{telegram}}の確認が必要です。アプリを開いたまま接続を確認し、もう一度お試しください。",
-          "gap": "{{telegram}}が長い中断の後に再接続しました。一部のメッセージが届いていない可能性があります。",
-          "invalidToken": "{{telegram}}がこのトークンを拒否しました。接続を削除し、{{botFather}}から取得した新しいトークンで新しいボットを接続してください。",
-          "off": "{{telegram}}はオフです。",
-          "online": "{{telegram}}はオンラインです。",
-          "transferRequired": "このボットはまだ別のデスクトップアプリのインストールに属しています。そちらの接続を削除してから、ここで接続してください。",
-          "waitingForToken": "{{botFather}}からボットトークンをコピーし、クリップボードから貼り付けてください。"
-        },
-        "pairing": {
-          "cancelled": "{{telegram}}のペアリングをキャンセルしました。",
-          "connected": "{{telegram}}が@{{username}}に接続されました。ペアリングの設定が必要です。",
-          "expired": "使用する前にペアリングコードの有効期限が切れました。準備ができたら新しいコードを作成してください。",
-          "paired": "{{telegram}}はメインユーザーとペアリングされています。",
-          "ready": "ペアリングコードを作成しました。{{telegram}}でボットに送信してください。",
-          "refused": "このボットにはすでにメインユーザーがいるため、ペアリングは拒否されました。",
-          "replaced": "新しい{{telegram}}ペアリングコードを作成しました。{{telegram}}でボットに送信してください。",
-          "storageFailed": "{{telegram}}のメインユーザーを保存できませんでした。このコンピュータのディスクへのアクセスを確認し、ペアリングをやり直してください。",
-          "unavailable": "{{telegram}}ボットが接続できるまで、ペアリングは利用できません。"
-        },
-        "platform": {
-          "encryptionAccess": "トークンの安全なストレージを利用できません。{{product}}を終了して開き直し、{{recoveryAction}}、「再確認」を選んでください。",
-          "encryptionSave": "トークンの安全なストレージを利用できません。{{product}}を終了して開き直し、{{recoveryAction}}、ボットトークンをコピーし直して再試行してください。",
-          "encryptionUnchanged": "安全なストレージを利用できないため、{{telegram}}ボットは変更されていません。{{product}}を終了して開き直し、{{recoveryAction}}、トークンをコピーし直してください。",
-          "offline": "{{telegram}}はオフラインです。{{computer}}がスリープせずオンラインの間、{{product}}が再試行を続けます。",
-          "removed": "{{computer}}から{{telegram}}の接続を削除しました。",
-          "suspended": "{{computer}}のスリープ中は{{telegram}}のポーリングを一時停止します。",
-          "webhookConnect": "コピーしたトークンのボットはまだWebhookを使用しています。{{computer}}とペアリングする前にWebhookを削除してください。",
-          "webhookVerified": "ボットを確認しました。{{computer}}とペアリングする前にWebhookを削除してください。"
-        },
-        "sender": {
-          "added": "{{telegram}}ユーザーを追加しました。",
-          "daemonUncertain": "許可ユーザーの一覧は変更された可能性がありますが、{{product}}は確認できませんでした。{{product}}を再起動して一覧を確認してください。",
-          "removed": "{{telegram}}ユーザーを削除しました。",
-          "storageUncertain": "許可ユーザーの一覧は変更された可能性がありますが、{{product}}はストレージを検証できませんでした。{{product}}を再起動して一覧を確認してから、もう一度お試しください。"
-        },
-        "unavailable": "{{telegram}}設定を利用できません。アプリを開いたまま、もう一度お試しください。",
-        "working": {
-          "acknowledgeGap": "{{telegram}}の配信警告を消去中…",
-          "addSender": "{{telegram}}ユーザーを追加中…",
-          "beginPairing": "非公開のペアリングコードを作成中…",
-          "cancelPairing": "ペアリングをキャンセル中…",
-          "disable": "{{telegram}}をオフにしています…",
-          "enable": "{{telegram}}をオンにしています…",
-          "pasteToken": "{{telegram}}トークンを読み取って確認中…",
-          "reconcile": "{{telegram}}の接続を確認中…",
-          "remove": "{{telegram}}の接続を削除中…",
-          "removeSender": "{{telegram}}ユーザーを削除中…",
-          "removeWebhook": "ボットのWebhookを削除中…"
-        }
-      },
-      "gap": {
-        "acknowledge": "確認済みにする",
-        "detail": "ボットが長い中断の後に再開したため、その間に送信されたメッセージが{{product}}に届いていない可能性があります。この警告を消す前に{{telegram}}のチャットを確認してください。",
-        "title": "{{telegram}}で未受信のメッセージを確認してください"
-      },
-      "paired": "{{telegram}}のメインユーザーとペアリング済み",
-      "pairing": {
-        "cancel": "ペアリングをキャンセル",
-        "code": "{{telegram}}のペアリングコード",
-        "detail": "有効期限が1分のコードにより、{{computer}}にアクセスできる人だけがボットを登録できます。",
-        "expired": "使用する前にペアリングコードの有効期限が切れました。準備ができたら新しいコードを作成してください。",
-        "expires": "有効期限: {{time}}",
-        "instruction": "このコードを@{{username}}にプライベートメッセージで送信してください。最初に送信したアカウントがメインユーザーになり、ボットはオンライン状態を維持します。",
-        "primary": "メインユーザーをペアリング",
-        "refused": "このボットにはすでにメインユーザーがいるため、ペアリングは拒否されました。",
-        "restart": "新しいコードを作成してオンにする",
-        "start": "ペアリングを開始してオンにする",
-        "storageFailed": "{{telegram}}のメインユーザーを保存できませんでした。このコンピュータのディスクへのアクセスを確認し、ペアリングをやり直してください。",
-        "storageUncertain": "{{telegram}}のメインユーザーは保存された可能性がありますが、{{product}}はストレージを検証できませんでした。{{product}}を再起動して{{telegram}}を確認してから、ペアリングをやり直してください。",
-        "title": "{{telegram}}アカウントをペアリング",
-        "unavailable": "{{telegram}}ボットが接続できるまで、ペアリングは利用できません。"
-      },
-      "reloadDetail": "別の操作を試す前に、保存済みの接続状態を再読み込みしてください。",
-      "retry": "再試行",
-      "sender": {
-        "add": "ユーザーを追加",
-        "additional": "追加の許可ユーザー",
-        "addTitle": "{{telegram}}ユーザーIDを追加",
-        "advanced": "詳細設定 · 許可ユーザー",
-        "help": "コーチと共有アスリートデータの利用を信頼して任せられる人だけを追加してください。",
-        "list": "許可された{{telegram}}ユーザー",
-        "loadFailed": "許可ユーザーを読み込めませんでした。{{product}}が自動的に再試行します。",
-        "loading": "許可ユーザーを読み込み中…",
-        "primary": "メインユーザー · 必須",
-        "remove": "削除",
-        "removeAria": "{{telegram}}ユーザー{{senderId}}を削除",
-        "removeConfirm": "ユーザーを削除",
-        "removeDetail": "送信者ID{{senderId}}を再び追加するまで、このユーザーはコーチとアスリートデータにアクセスできなくなります。",
-        "removeTitle": "{{telegram}}ユーザー{{senderId}}を削除しますか？",
-        "validation": "2桁以上の数字で{{telegram}}ユーザーIDを入力してください。"
-      },
-      "setup": {
-        "afterBotfather": "にボットの作成を依頼し、トークンをコピーしてここに戻ってください。{{product}}はクリップボードからトークンを直接読み取ります。トークンの入力欄はありません。",
-        "ask": "まず",
-        "cancel": "キャンセル",
-        "cancelAria": "{{telegram}}ボットのセットアップをキャンセル",
-        "connect": "接続",
-        "detail": "コピーしたトークンで{{telegram}}ボットを接続します。",
-        "paste": "クリップボードからトークンを貼り付け",
-        "title": "{{botFather}}でボットを作成"
-      },
-      "suspended": "{{computer}}がスリープから復帰すると、{{telegram}}のポーリングを再開します。",
-      "title": "チャンネル",
-      "unavailable": "{{telegram}}の状態を利用できません",
-      "verified": "ボットを確認しました。ペアリングを開始すると{{telegram}}がオンになります",
-      "webhook": {
-        "detail": "{{telegram}}はWebhookと{{computer}}に同時に配信できません。この操作では保留中の更新を維持し、デスクトップアプリがポーリングを開始できるようにします。",
-        "remove": "Webhookを削除",
-        "title": "既存のWebhookを削除"
-      }
-    }
+    "title": "設定"
   },
   "setup": {
     "ai": {
@@ -1068,8 +982,7 @@
         "fastAndCheap": "高速・低料金",
         "faster": "より高速",
         "manyModels": "1つのキーで多数のモデル",
-        "mostCapable": "最高性能",
-        "recommended": "推奨"
+        "mostCapable": "最高性能"
       },
       "modelVia": "{{model}}（{{provider}}経由）",
       "otherModel": "その他のモデル…",
@@ -1098,6 +1011,9 @@
       "trigger": {
         "set": "コーチに使用するAIを変更",
         "unset": "コーチに使用するAIを選択"
+      },
+      "check": {
+        "checking": "{{provider}}が応答するか確認中…"
       }
     },
     "chatgpt": {
@@ -1125,7 +1041,6 @@
       "retryActivation": "有効化を再試行",
       "signIn": "{{chatgpt}}でサインイン"
     },
-    "chatSubtitle": "コーチに必要な接続を設定してください。{{telegram}}は任意で、未設定でもチャットを利用できます。",
     "checking": {
       "heading": "セットアップを確認中",
       "rowSubtitle": "接続済みの項目を確認中…",
@@ -1171,7 +1086,10 @@
         "aiCreditsRanOut": "コーチのAI: {{provider}}、クレジットがなくなりました",
         "aiFreeBlocked": "コーチのAI: {{provider}}の無料モデルがブロックされています",
         "aiKeyFailed": "コーチのAI: {{provider}}のキーが機能していません",
-        "aiNoCredits": "コーチのAI: {{provider}}、まだクレジットがありません"
+        "aiNoCredits": "コーチのAI: {{provider}}、まだクレジットがありません",
+        "aiChecking": "コーチのAIを確認中: {{provider}}…",
+        "aiNotAnswering": "コーチのAI: {{provider}}がテストメッセージに応答しませんでした",
+        "aiUnreachable": "コーチのAI: {{provider}}に接続できませんでした"
       },
       "rides": {
         "dismiss": "閉じる"
@@ -1265,31 +1183,6 @@
     "settingsHeading": "セットアップ",
     "startCoaching": "コーチングを開始",
     "statusUnavailable": "セットアップの状態を読み込めませんでした。{{product}}が実行中であることを確認して、もう一度お試しください。",
-    "telegram": {
-      "announcement": "この行の下に{{telegram}}ボットのセットアップを開きました。",
-      "ask": "まず",
-      "availability": "{{telegram}}は、{{product}}が実行中で、{{computer}}がスリープせずオンラインの間に動作します。",
-      "cancelLabel": "{{telegram}}ボットのセットアップをキャンセル",
-      "checkAgain": "再確認",
-      "connecting": "接続中…",
-      "create": "作成",
-      "createAfterBotFather": "にボットの作成を依頼し、トークンをコピーしてここに戻ってください。{{product}}はクリップボードからトークンを直接読み取って確認します。トークンは表示されません。",
-      "createCopy": "{{botFather}}にボットの作成を依頼し、トークンをコピーしてここに戻ってください。{{product}}はクリップボードからトークンを直接読み取って確認します。トークンは表示されません。",
-      "createLabel": "{{telegram}}ボットを作成",
-      "createTitle": "{{botFather}}でボットを作成",
-      "delete": "削除",
-      "deleteConnection": "接続を削除",
-      "deleteCopy": "{{telegram}}をオフにし、暗号化したトークンと許可ユーザーのアクセス権を{{computer}}から削除します。{{telegram}}のボットとチャットは{{telegram}}に残ります。",
-      "deleteLabel": "{{telegram}}の接続を削除",
-      "deleteTitle": "{{telegram}}の接続を削除しますか？",
-      "deleting": "削除中…",
-      "notDeleted": "{{computer}}から{{telegram}}の接続は削除されませんでした。",
-      "optional": "任意",
-      "unappliedToken": "コピーしたトークンは適用されませんでした。現在の{{telegram}}ボットは変更されていません。",
-      "useToken": "コピーしたトークンを使用",
-      "verified": "ボット確認済み · @{{username}}",
-      "verifiedPrefix": "ボット確認済み"
-    },
     "training": {
       "cancelLabel": "{{intervals}}のセットアップをキャンセル",
       "cancelSignIn": "サインインをキャンセル",
@@ -1351,10 +1244,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "{{operatingSystem}}の暗号化を利用できません。{{keychain}}を利用できることを確認して、もう一度お試しください。",
         "windows": "{{operatingSystem}}の認証情報の暗号化（{{encryption}}）を利用できません。{{product}}を終了して開き直し、もう一度お試しください。"
-      },
-      "credentialRecoveryAction": {
-        "mac": "ログインキーチェーンのロックを解除して",
-        "windows": "{{operatingSystem}}の認証情報の暗号化（{{encryption}}）を利用できることを確認して"
       }
     }
   },
@@ -2027,8 +1916,7 @@
         "fastAndCheap": "高速・低価格",
         "faster": "より高速",
         "manyModels": "1つのキーで複数モデル",
-        "mostCapable": "最も高性能",
-        "recommended": "推奨"
+        "mostCapable": "最も高性能"
       },
       "modelName": "モデル名",
       "modelNameIsRequired": "モデル名は必須です",
@@ -2162,7 +2050,8 @@
       "keyRateLimited": "このキーは現在制限されています。",
       "freeCoachCredits": "無料クレジットを使い切りました。別のAIを選ぶには、コンピューターで{{product}}を開いてください。",
       "freeCoachNotEnough": "返信に必要な無料クレジットが足りません。別のAIを選ぶには、コンピューターで{{product}}を開いてください。",
-      "freeCoachOtherDevice": "Free Coachは別のデバイスでサインインしています。もう一度サインインするには、コンピューターで{{product}}を開いてください。"
+      "freeCoachOtherDevice": "Free Coachは別のデバイスでサインインしています。もう一度サインインするには、コンピューターで{{product}}を開いてください。",
+      "providerRefused": "{{provider}}がリクエストを拒否しました。設定で別のモデルまたはAIを選択してから、もう一度メッセージを送信してください。"
     },
     "fallback": {
       "stepLimit": "データを集めている途中で処理ステップの上限に達しました。続けてほしいと伝えてもらえれば、中断したところから再開します。",
@@ -2369,10 +2258,8 @@
   },
   "desktop": {
     "credentials": {
-      "macRecovery": "ログインキーチェーンのロックを解除して",
       "macUnavailable": "{{operatingSystem}}の暗号化を利用できません。キーチェーンを利用できることを確認してから、もう一度お試しください。",
       "windowsIdentityFailed": "{{operatingSystem}}のデスクトップアプリの識別情報を紐付けできませんでした",
-      "windowsRecovery": "{{operatingSystem}}の資格情報の暗号化（DPAPI）を利用できることを確認して",
       "windowsUnavailable": "{{operatingSystem}}の資格情報の暗号化（DPAPI）を利用できません。{{product}}を終了して開き直し、もう一度お試しください。",
       "windowsUserDataFailed": "{{operatingSystem}}のユーザーデータを紐付けできませんでした"
     },
@@ -2413,42 +2300,10 @@
       "restartPc": "PCを再起動して"
     },
     "tray": {
-      "checkingConnection": "接続を確認中",
-      "closeHint": "アプリを終了せずにウインドウを閉じます。その他のオプションは、メニューバーのアイコンを右クリックすると表示されます。",
-      "coach": "サイクリングコーチ",
-      "menuBarStatus": "{{product}}のメニューバーの状態",
       "open": "{{product}}を開く",
       "quit": "{{product}}を終了",
-      "ready": "いつでも始められます",
-      "residency": "常駐",
-      "running": "{{product}}は実行中です",
-      "runningInMenuBar": "メニューバーで実行中",
       "settings": "設定…",
-      "startAtLogin": "ログイン時にバックグラウンドで起動",
-      "tag": {
-        "active": "稼働中",
-        "attention": "要確認",
-        "checking": "確認中",
-        "conflict": "競合",
-        "off": "オフ",
-        "online": "オンライン",
-        "paused": "一時停止中",
-        "retrying": "再試行中",
-        "starting": "起動中",
-        "warning": "警告"
-      },
-      "telegram": {
-        "conflict": "別のポーリングプロセスがボットを使用しています",
-        "connected": "Telegramに接続済み",
-        "connecting": "Telegramに接続中",
-        "missedMessages": "見逃したメッセージを確認",
-        "needsAttention": "Telegramの確認が必要です",
-        "off": "Telegramはオフです",
-        "reconnecting": "Telegramに再接続中",
-        "suspended": "このMacのスリープ中はTelegramが一時停止します",
-        "tokenRejected": "Telegramのトークンが拒否されました",
-        "transferRequired": "ボットの移行が必要です"
-      }
+      "startAtLogin": "ログイン時にバックグラウンドで起動"
     }
   },
   "workouts": {
@@ -2722,7 +2577,12 @@
       "retry": "再試行",
       "signInAgain": "もう一度サインイン",
       "signInEnded": "{{provider}}のサインインが無効になりました。",
-      "stopped": "返信を停止しました。書き終えた部分は残ります。"
+      "stopped": "返信を停止しました。書き終えた部分は残ります。",
+      "refused": "{{provider}}がこのリクエストを拒否しました。",
+      "check": {
+        "notAnswering": "{{provider}}がテストメッセージに応答しなかったため、返信に失敗する可能性があります。",
+        "unreachable": "{{product}}が{{provider}}に接続できなかったため、返信に失敗する可能性があります。"
+      }
     },
     "openCalendar": "カレンダーを開く",
     "planChange": {
@@ -2923,11 +2783,10 @@
       "feedback": {
         "activated": "プランをこのコンピュータで有効にしました。",
         "activationFailed": "有効化をこのコンピュータに保存できませんでした。これまでのプランは変更されていません。",
-        "activationUncertain": "有効化の結果を確認できませんでした。更新するとカレンダーに現在の状態が表示されます。",
+        "activationUncertain": "有効化を確認できませんでした。「プランを有効にする」を押して、もう一度確認してください。",
         "eventBeforeStart": "イベントの日付はプランの開始日以降にしてください。",
-        "planChanged": "プランが変更されました。カレンダーで確認してから、再度確定してください。",
-        "planReadFailed": "現在のプランを読み込めませんでした。有効にする前に、カレンダーを開いて更新してください。",
-        "readLibrary": "カレンダーでプランを確認してから、再度確定してください。",
+        "planChanged": "現在のプランが変更されました。もう一度「プランを有効にする」を押してください。",
+        "planReadFailed": "現在のプランを確認できませんでした。もう一度「プランを有効にする」を押してください。",
         "workoutsUnavailable": "設定した制限ではこのプランにワークアウトが入りません。続けるには制限を編集してください。"
       },
       "focus": {
@@ -3009,6 +2868,11 @@
       },
       "newPlan": "新しいプラン",
       "noWorkouts": "今週のワークアウトはありません。",
+      "notice": {
+        "changed": "下書きが変更されました。有効にする前に確認してください。",
+        "ready": "下書きの準備ができました。",
+        "showDraft": "下書きを表示"
+      },
       "phases": {
         "base": "ベース",
         "build": "ビルド",
@@ -3355,7 +3219,6 @@
   "feedback": {
     "button": "フィードバック",
     "close": "閉じる",
-    "detail": "コーチではなく、{{product}}の開発者に届きます。",
     "failed": "メモを送れませんでした。入力欄に残っています。もう一度お試しください。",
     "label": "メモ",
     "placeholder": "何がうまくいかなかったか、何があると助かるかを教えてください",
@@ -3414,8 +3277,6 @@
     "pausedSubtitle": "今月は無料クレジットを一時停止中",
     "privacyAccount": "以前に{{computer}}でFree Coachを使ったことがあります。",
     "privacyDeleted": "{{product}}アカウントは削除されました。",
-    "privacyNeverName": "名前、メールアドレス、Googleアカウント",
-    "privacySent": "無料クレジットが少なくなったとき、なくなったとき、一時停止されたとき、「クレジットを購入」を押したとき、{{product}}アカウントを削除したとき",
     "receiptNotEnough": "コーチのAI: {{provider}}、返信に必要な無料クレジットが不足",
     "receiptOtherDevice": "コーチのAI: {{provider}}、別のデバイスでサインイン中",
     "signInAgain": "もう一度サインイン",

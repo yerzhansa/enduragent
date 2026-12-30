@@ -74,8 +74,6 @@ export const SECURITY_SMOKE_SHUTDOWN_STAGES = Object.freeze([
   "stdin-accepted",
   "residency-closed",
   "ipc-closed",
-  "telegram-power-closed",
-  "telegram-coordinator-closed",
   "daemon-closed",
   "exit-requested",
 ]);
@@ -133,7 +131,7 @@ export async function createWindowsSecurityControlPipe(pipeName, create = create
       accepted = socket;
       connectionSettled = true;
       resolveConnection(socket);
-      void stopServer().catch(() => {});
+      void Promise.allSettled([stopServer()]);
     });
     await new Promise((resolveListen, rejectListen) => {
       const fail = () => {
@@ -150,9 +148,7 @@ export async function createWindowsSecurityControlPipe(pipeName, create = create
     });
   } catch {
     accepted?.destroy();
-    try {
-      server?.close();
-    } catch {}
+    await Promise.allSettled([stopServer()]);
     throw new Error("packaged Windows control pipe setup failed");
   }
   const failConnection = () => {
@@ -585,8 +581,20 @@ function launchApplication(executable, args, environment) {
   };
 }
 
+export function selfTestFailureCode(stdout) {
+  try {
+    const code = JSON.parse(stdout).error.code;
+    return /^[A-Z_]{1,64}$/u.test(code) ? code : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 function parseSingleJsonLine(result, label) {
-  checked(result.code === 0 && result.signal === null, `${label} exited unsuccessfully`);
+  checked(
+    result.code === 0 && result.signal === null,
+    `${label} exited unsuccessfully; error=${selfTestFailureCode(result.stdout)}`,
+  );
   checked(result.stderr === "", `${label} wrote an error stream`);
   const lines = result.stdout.split(/\r?\n/u).filter((line) => line.length > 0);
   checked(lines.length === 1 && result.stdout.endsWith("\n"), `${label} output was not one line`);
