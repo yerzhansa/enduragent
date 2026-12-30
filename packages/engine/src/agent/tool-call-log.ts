@@ -3,14 +3,13 @@ import type { ModelMessage } from "ai";
 let calls = 0;
 
 export class ToolCallLog {
-  private readonly messages: ModelMessage[];
+  private seen: ModelMessage[] = [];
+  private notSeenYet: ModelMessage[] = [];
 
   constructor(
     private readonly idPrefix: string,
-    sent: readonly ModelMessage[],
-  ) {
-    this.messages = [...sent];
-  }
+    private readonly sent: readonly ModelMessage[],
+  ) {}
 
   nextCallId(): string {
     calls += 1;
@@ -18,15 +17,25 @@ export class ToolCallLog {
   }
 
   seenByModel(): ModelMessage[] {
-    return [...this.messages];
+    return [...this.sent, ...this.seen];
   }
 
   answer(toolCallId: string, toolName: string, result: unknown): string {
     const value = typeof result === "string" ? result : JSON.stringify(result);
-    this.messages.push({
+    this.notSeenYet.push({
       role: "tool",
       content: [{ type: "tool-result", toolCallId, toolName, output: { type: "text", value } }],
     });
     return value;
+  }
+
+  messageEnded(): void {
+    this.seen.push(...this.notSeenYet);
+    this.notSeenYet = [];
+  }
+
+  sessionShortened(): void {
+    this.seen = [];
+    this.notSeenYet = [];
   }
 }

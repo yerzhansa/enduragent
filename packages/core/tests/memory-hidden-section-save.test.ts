@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { zodSchema, type ModelMessage } from "ai";
+import { zodSchema, type ModelMessage, type ToolCallPart } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { boundToolResultProvenance, unwrapBoundToolResult } from "@enduragent/engine";
 import {
@@ -53,9 +53,11 @@ function reply(tools = createMemoryTools(memory, SECTIONS)) {
       const sent = messages;
       const results: unknown[] = [];
       const answers: ModelMessage[] = [];
+      const asked: ToolCallPart[] = [];
       for (const { name, input } of batch) {
+        const toolCallId = `functions.${name}:${String(calls)}`;
         calls += 1;
-        const toolCallId = `call-${String(calls)}`;
+        asked.push({ type: "tool-call", toolCallId, toolName: name, input });
         const execute = tools[name].execute as (input: unknown, options: unknown) => unknown;
         const result = unwrapBoundToolResult(
           await execute(input, { toolCallId, messages: sent, experimental_context: context }),
@@ -73,11 +75,12 @@ function reply(tools = createMemoryTools(memory, SECTIONS)) {
           ],
         });
       }
-      messages = [...sent, ...answers];
+      messages = [...sent, { role: "assistant", content: asked }, ...answers];
       return results;
     },
     startAgainAfterAFailedCall(): void {
       messages = [question];
+      calls = 0;
     },
   };
 }
@@ -189,6 +192,29 @@ describe("saving to a memory section that the coach does not see", () => {
     expect(stored()).toContain(KNEE);
   });
 
+  it.each([
+    ["to another section", save("- 75 kg", "person")],
+    [
+      "of a daily note that names the section",
+      { name: "memory_write", input: { type: "daily", section: HISTORY, content: "Slept well" } },
+    ],
+  ] as const)(
+    "does not count a text of a failed model call when a save %s gets the same id",
+    async (_what, other) => {
+      await reply().step(save(KNEE));
+      const later = reply();
+      await later.step(save(BACK));
+      later.startAgainAfterAFailedCall();
+      await later.step(other);
+
+      const [answer] = await later.step(save(BACK));
+
+      expect(answer).toMatchObject(isRefusalWith(KNEE));
+      expect(stored()).toContain(KNEE);
+      expect(await later.step(save(BACK))).toEqual([{ saved: true }]);
+    },
+  );
+
   it("does not count a read that is too long for the model to get", async () => {
     await reply().step(save(KNEE), save("x".repeat(90_000), "notes"));
     const later = reply();
@@ -271,6 +297,22 @@ describe("saving to a memory section that the coach does not see", () => {
     expect(boundToolResultProvenance(answer)).toEqual(GARMIN);
   });
 
+  it("does not count a read when the caller reports that the model has no messages yet", async () => {
+    memory.writeSection(HISTORY, KNEE);
+    const { memory_read, memory_write } = createMemoryTools(memory, SECTIONS);
+    const options = { messages: [], experimental_context: {} };
+    await memory_read.execute!({}, { ...options, toolCallId: "call-1" });
+
+    const { input } = save(BACK);
+    const answer = await memory_write.execute!(input as never, {
+      ...options,
+      toolCallId: "call-2",
+    });
+
+    expect(answer).toMatchObject(isRefusalWith(KNEE));
+    expect(stored()).toContain(KNEE);
+  });
+
   it("protects the section too when the caller gives no reply and no messages", async () => {
     const { memory_write } = createMemoryTools(memory, SECTIONS);
     const write = (content: string) =>
@@ -282,6 +324,71 @@ describe("saving to a memory section that the coach does not see", () => {
     expect(await write("- Only this")).toMatchObject(isRefusalWith(KNEE));
 
     expect(stored()).toContain(BACK);
+  });
+});
+
+describe("a blind save that keeps every stored line of a section that the coach does not see", () => {
+  const OLD = "- Left knee hurts above 90 rpm\n- Saddle raised 5 mm";
+
+  it.each([
+    ["the old lines and a new one after them", `${OLD}\n${BACK}`],
+    [
+      "a new line before and between them",
+      `${BACK}\n- Left knee hurts above 90 rpm\n- New\n- Saddle raised 5 mm`,
+    ],
+    ["other spaces", "  -  Left knee  hurts above 90 rpm \r\n\t- Saddle raised 5 mm"],
+    ["empty lines between them", "- Left knee hurts above 90 rpm\n\n \n- Saddle raised 5 mm\n"],
+    ["other list marks", "* Left knee hurts above 90 rpm\n• Saddle raised 5 mm"],
+    ["no list marks", "Left knee hurts above 90 rpm\nSaddle raised 5 mm"],
+  ])("goes through with %s", async (_what, content) => {
+    memory.writeSection(HISTORY, OLD);
+
+    expect(await reply().step(save(content))).toEqual([{ saved: true }]);
+  });
+
+  it.each([
+    ["split", "whole", "NFD", "NFC"],
+    ["whole", "split", "NFC", "NFD"],
+  ] as const)(
+    "goes through when the memory holds %s letters and the save has %s ones",
+    async (_stored, _saved, storedForm, savedForm) => {
+      const line = "- Колено болит, велотренажёр и йога";
+      memory.writeSection(HISTORY, line.normalize(storedForm));
+
+      const content = `${line.normalize(savedForm)}\n${BACK}`;
+
+      expect(await reply().step(save(content))).toEqual([{ saved: true }]);
+      expect(stored()).toContain(content);
+    },
+  );
+
+  it.each([
+    ["the lines in another order", "- Saddle raised 5 mm\n- Left knee hurts above 90 rpm"],
+    ["a line that says more", `- Left knee hurts above 90 rpm, less now\n- Saddle raised 5 mm`],
+    ["another number", "- Left knee hurts above 80 rpm\n- Saddle raised 5 mm"],
+    ["only one of the lines", "- Saddle raised 5 mm"],
+  ])("is refused with %s", async (_what, content) => {
+    memory.writeSection(HISTORY, OLD);
+
+    expect(await reply().step(save(content))).toMatchObject([isRefusalWith("Left knee")]);
+    expect(stored()).toContain(OLD);
+  });
+
+  it("counts a line that is stored twice as two lines", async () => {
+    const twice = "Left knee:\n- hurts\nRight knee:\n- hurts";
+    memory.writeSection(HISTORY, twice);
+
+    expect(await reply().step(save("Left knee:\nRight knee:\n- hurts"))).toMatchObject([
+      isRefusalWith("Left knee"),
+    ]);
+    expect(await reply().step(save(`${twice}\n${BACK}`))).toEqual([{ saved: true }]);
+  });
+
+  it("does not take one saved line for two equal lines that follow each other", async () => {
+    memory.writeSection(HISTORY, "- hurts\n- hurts");
+
+    expect(await reply().step(save("- hurts"))).toMatchObject([isRefusalWith("- hurts\n- hurts")]);
+    expect(await reply().step(save("- hurts\n- hurts"))).toEqual([{ saved: true }]);
   });
 });
 

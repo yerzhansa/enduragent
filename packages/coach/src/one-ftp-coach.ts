@@ -7,6 +7,8 @@ import {
 import {
   createMemoryTools,
   getEffectiveSections,
+  keepsEveryLine,
+  wordsOfLine,
   type MemorySectionSpec,
   type MemorySnapshot,
   type PreserveTokens,
@@ -22,7 +24,8 @@ const FTP_VALUE = new RegExp(
   String.raw`\bFTP\b\s*(?:[:=]\s*)?(?:(?:is|was|of|now|set to)\s+)*${NUMBER}${UNIT}?|\b${NUMBER}${UNIT}\s+FTP\b`,
   "giu",
 );
-const SHOWN_FTP_PATTERN = /FTP \(see intervals\.icu\)/gu;
+const SHOWN_FTP_PATTERN = /FTP\s+\(see\s+intervals\.icu\)/giu;
+const ANY_FTP = new RegExp(`${FTP_VALUE.source}|${SHOWN_FTP_PATTERN.source}`, "giu");
 const TARGETS = new Set(["goals", "Current Plan"]);
 const GOAL_HISTORY = /^history: goals\b/u;
 
@@ -79,6 +82,39 @@ function redactQueryResult(result: unknown): unknown {
   return provenance === undefined ? redacted : bindToolResult(redacted, provenance);
 }
 
+function sameWordsKey(line: string): string {
+  return wordsOfLine(redactFtpValue(line)).toLowerCase();
+}
+
+function withStoredFtp(content: string, stored: string): string {
+  const storedLines = stored.split("\n").flatMap((line) => {
+    const ftps = line.match(ANY_FTP);
+    return ftps === null ? [] : [{ key: sameWordsKey(line), ftps }];
+  });
+  const lines = content.split("\n");
+  const keys = lines.map(sameWordsKey);
+  const shown = stored.split("\n").map(redactFtpValue).join("\n");
+  const isEveryLineKept = keepsEveryLine(stored, shown, content);
+
+  const provenFtps = (at: number): string[] => {
+    const isSameKey = (key: string): boolean => key === keys[at];
+    const twins = storedLines.filter(({ key }) => isSameKey(key));
+    if (keys.filter(isSameKey).length > twins.length) return [];
+    const holdTheSame = new Set(twins.map(({ ftps }) => ftps.join("\n"))).size === 1;
+    if (!holdTheSame && !isEveryLineKept) return [];
+    return twins[keys.slice(0, at).filter(isSameKey).length]?.ftps ?? [];
+  };
+
+  return lines
+    .map((line, at) => {
+      const isTyped = redactFtpValue(line) !== line;
+      const ftps = isTyped ? [] : provenFtps(at);
+      let next = 0;
+      return line.replace(SHOWN_FTP_PATTERN, (asSent) => ftps[next++] ?? asSent);
+    })
+    .join("\n");
+}
+
 export class OneFtpMemory extends Memory {
   private readingStoredContext = false;
 
@@ -101,15 +137,10 @@ export class OneFtpMemory extends Memory {
 
   override writeSection(...args: Parameters<Memory["writeSection"]>): void {
     const [section, content, ...rest] = args;
-    const stored = [...(this.readSection(section) ?? "").matchAll(FTP_VALUE)].map(
-      (match) => match[0],
-    );
-    let next = 0;
-    super.writeSection(
-      section,
-      content.replace(SHOWN_FTP_PATTERN, (shown) => stored[next++] ?? shown),
-      ...rest,
-    );
+    const saved = TARGETS.has(section)
+      ? content
+      : withStoredFtp(content, this.readSection(section) ?? "");
+    super.writeSection(section, saved, ...rest);
   }
 }
 
