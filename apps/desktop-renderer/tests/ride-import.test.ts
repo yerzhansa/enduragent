@@ -407,8 +407,10 @@ describe("dropped ride import routing", () => {
     };
     const resident = { importDroppedFiles: vi.fn() };
 
+    let windowTaken = false;
     const disposeRouter = subscribeToDroppedRideImports({
       subscribe,
+      windowTaken: () => windowTaken,
       onboarding,
       resident,
     });
@@ -421,6 +423,13 @@ describe("dropped ride import routing", () => {
     wizardOwnsDrop = false;
     listener?.(["/synthetic/resident.gpx"]);
     expect(resident.importDroppedFiles).toHaveBeenCalledWith(["/synthetic/resident.gpx"]);
+    expect(onboarding.importDroppedFiles).toHaveBeenCalledOnce();
+
+    windowTaken = true;
+    listener?.(["/synthetic/during-an-install.fit"]);
+    wizardOwnsDrop = true;
+    listener?.(["/synthetic/during-an-install.fit"]);
+    expect(resident.importDroppedFiles).toHaveBeenCalledOnce();
     expect(onboarding.importDroppedFiles).toHaveBeenCalledOnce();
 
     disposeRouter();

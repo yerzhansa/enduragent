@@ -337,6 +337,7 @@ function runTlc(
     java,
     [
       "-XX:+UseParallelGC",
+      `-Djava.io.tmpdir=${work}`,
       "-cp",
       jar,
       "tlc2.TLC",

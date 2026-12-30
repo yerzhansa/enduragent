@@ -568,7 +568,7 @@ export const STORE_INSTALL_FACTS: readonly StoreFact<StoreInstallFlag>[] = [
       ) &&
       has(
         block(s, "export function projectStoreUpdate(", PHASE),
-        '(phase.how === "window" ? { mayAsk: true } : {})',
+        'return { status: "installing", ...version, installCall: phase.how };',
       ),
   },
   {

@@ -12,14 +12,21 @@ export interface DesktopUsageFollow {
 }
 
 export function followDesktopUsage(
-  usage: Pick<DesktopUsage, "record" | "expectUpdate" | "settled" | "close">,
+  usage: Pick<DesktopUsage, "record" | "expectUpdate" | "settled" | "close"> &
+    Partial<Pick<DesktopUsage, "forgetUpdate">>,
   updateController: DesktopUpdateController,
   platform: NodeJS.Platform = process.platform,
 ): DesktopUsageFollow {
+  const forgetClick = (): void => usage.forgetUpdate?.();
+  if (updateController.lastInstallDeclined === true) forgetClick();
   const updates = followDesktopUpdateUsage({
     controller: updateController,
     record: (event) => usage.record(event),
     expectUpdate: (toVersion, how) => usage.expectUpdate(toVersion, how),
+    storeClick: {
+      remember: () => usage.expectUpdate(undefined, "restart-button"),
+      forget: forgetClick,
+    },
     installsOnQuit: desktopUpdateAutoInstallOnAppQuit(platform),
   });
   return {
