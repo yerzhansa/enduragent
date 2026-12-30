@@ -3,8 +3,6 @@ import { dirname } from "node:path";
 import { chmod, mkdir, open, readFile, readdir, rename, stat, unlink } from "node:fs/promises";
 import type { FileSystemPort } from "@enduragent/kernel/ports";
 import { ensureWindowsPrivateDirectory } from "../home/windows-home-policy.js";
-import { createFitDecoder } from "../ingest/fit-decoder.js";
-import { parseXmlBytes } from "../ingest/xml-file.js";
 
 export function nodeFileSystem(): FileSystemPort {
   return {
@@ -90,29 +88,4 @@ export async function removeFileIfPresent(path: string): Promise<void> {
     }
     throw error;
   }
-}
-
-export function createNodeFileStructuralValidator(): (input: {
-  readonly bytes: Uint8Array;
-  readonly ext: "fit" | "tcx" | "gpx";
-}) => Promise<void> {
-  return async (input) => {
-    try {
-      if (
-        input === null ||
-        typeof input !== "object" ||
-        !(input.bytes instanceof Uint8Array) ||
-        (input.ext !== "fit" && input.ext !== "tcx" && input.ext !== "gpx")
-      ) {
-        throw new TypeError("file failed structural validation");
-      }
-      if (input.ext === "fit") {
-        await createFitDecoder().decode(input.bytes);
-      } else if (parseXmlBytes(input.bytes, input.ext).quarantine !== null) {
-        throw new TypeError("file failed structural validation");
-      }
-    } catch {
-      throw new TypeError("file failed structural validation");
-    }
-  };
 }
