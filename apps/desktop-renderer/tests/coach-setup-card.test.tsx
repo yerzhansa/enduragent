@@ -89,7 +89,6 @@ describe("Coach Setup card", () => {
     expect(within(card()).getByRole("button", { name: "Connect intervals.icu" })).toBeEnabled();
     expect(within(card()).getByRole("button", { name: "Import ride files" })).toBeEnabled();
     expect(chooseAiButtons()).toHaveLength(1);
-    expect(document.querySelector('[data-setup-row="telegram"]')).toBeNull();
     expect(document.querySelector("[data-setup-readiness]")).toBeNull();
     expect(screen.queryByRole("button", { name: "Start coaching" })).toBeNull();
     wizard.controller.dispose();

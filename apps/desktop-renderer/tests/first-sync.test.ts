@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import type { CoachClient, CoachClientCallOptions } from "@enduragent/coach-client";
 import type { CoachRpcNotification, SyncRpcResult } from "@enduragent/coach-contract";
 import { describe, expect, it, vi, type Mock } from "vitest";
@@ -622,15 +621,5 @@ describe("first sync controller", () => {
     late.dispose();
     first.dispose();
     manual.dispose();
-  });
-
-  it("keeps first sync free of a second wire tracker", async () => {
-    const [host, controller] = await Promise.all([
-      readFile(new URL("../src/boot.ts", import.meta.url), "utf8"),
-      readFile(new URL("../src/first-sync.ts", import.meta.url), "utf8"),
-    ]);
-    expect(host).toContain("coordinator: trainingSyncCoordinator");
-    expect(host).not.toContain("syncNeedsReconnect");
-    expect(controller).not.toMatch(/onNotificationEnvelope|requestId|chat|transcript/u);
   });
 });

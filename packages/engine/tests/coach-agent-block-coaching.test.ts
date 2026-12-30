@@ -48,7 +48,6 @@ function mkAssistant(text: string) {
   };
 }
 
-/** Capture the main-turn system prompt (the one that is NOT the flush/summary call). */
 function captureMainPrompt() {
   const seen: string[] = [];
   const complete = vi.fn(async (params: { system?: string }) => {
@@ -76,16 +75,6 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
   }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   return new CoachAgent(cyclingSport as unknown as Sport, baseAgentConfig(dataDir));
@@ -102,12 +91,10 @@ describe("block_coaching consume side (degrade-and-disclose prompt block)", () =
 
     const prompt = seen.at(-1) ?? "";
     expect(prompt).toContain(DISCLOSE_MARKER);
-    // The block renders AFTER the cache boundary (volatile tail), not in the prefix.
     const boundaryIdx = prompt.indexOf(SYSTEM_PROMPT_CACHE_BOUNDARY.replace(/^\n\n---\n\n/, ""));
     const blockIdx = prompt.indexOf(DISCLOSE_MARKER);
     expect(boundaryIdx).toBeGreaterThanOrEqual(0);
     expect(blockIdx).toBeGreaterThan(boundaryIdx);
-    // Block-level form: the degrade block renders INSIDE block 2, never the prefix.
     const blocks = splitSystemPromptAtBoundary(prompt);
     expect(blocks).toBeDefined();
     expect(blocks!.volatile).toContain(DISCLOSE_MARKER);
@@ -138,7 +125,6 @@ describe("block_coaching consume side (degrade-and-disclose prompt block)", () =
     const { complete, seen } = captureMainPrompt();
     const agent = await setupAgent(complete);
 
-    // Required-red: a read that throws on bad JSON instead of safeReadJson breaks this.
     const text = await agent.chat("garbage-chat", "how's my training?");
     expect(text).toBe("all good");
     expect(seen.at(-1) ?? "").not.toContain(DISCLOSE_MARKER);
