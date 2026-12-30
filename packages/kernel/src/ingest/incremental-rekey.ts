@@ -436,7 +436,5 @@ AND (workout_key IS NOT ? OR session_key IS NOT ?) RETURNING id`, [keys.workout,
     effective: { tier3: DEFAULT_TIER3_THRESHOLDS, transition_window_s: DEFAULT_TRANSITION_WINDOW_S }, files: reports,
     inserts: { raw_file: [...insertedRaw.values()].filter(Boolean).length, source_record: [...insertedSource.values()].filter(Boolean).length },
     updates: { source_record: sourceUpdates, relinked_source_records: relinked }, clusters: allClusterReports,
-    threshold_near_misses: clusterPlan.dedup.threshold_near_misses, overlap_watchlist: clusterPlan.dedup.overlap_watchlist,
-    confirm_queue: clusterPlan.dedup.confirm_queue, applied_confirmations: clusterPlan.dedup.applied_confirmations,
-    brick_groups: clusterPlan.bricks.brick_groups, orphaned_overlays: orphans };
+    threshold_near_misses: clusterPlan.dedup.threshold_near_misses, orphaned_overlays: orphans };
 }

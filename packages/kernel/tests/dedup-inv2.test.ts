@@ -12,7 +12,6 @@ import {
   type ConcernValue,
   type ImportArtifact,
   type PlatformImportArtifact,
-  type PreparedFile,
   type PrepareFileResult,
 } from "../src/ingest/index.js";
 import type { ArchiveManager } from "../src/archive/index.js";
@@ -481,13 +480,6 @@ describe("global replan invariant", () => {
     expect(store.events.filter((event) => event.startsWith("delete:"))).toEqual(
       DERIVED_TABLES.map((table) => `delete:${table}`),
     );
-    expect(value.applied_confirmations).toEqual([
-      expect.objectContaining({
-        id: "0".repeat(26),
-        result: "orphaned",
-        reason: "confirmation_member_missing",
-      }),
-    ]);
     expect(value.orphaned_overlays).toEqual([
       {
         id: "0".repeat(26),

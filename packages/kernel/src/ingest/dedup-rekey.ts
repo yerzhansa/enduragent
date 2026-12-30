@@ -392,8 +392,7 @@ ORDER BY sha256 COLLATE BINARY ASC`)
   const clusterPlan = await measure("topology", () =>
     planClusters({ candidates, summaries, confirmations, settings: settingRows }, deps),
   );
-  const { dedup, bricks, planned, clusterReports, finalKeyByCandidate, incrementalClusters } =
-    clusterPlan;
+  const { dedup, planned, clusterReports, finalKeyByCandidate, incrementalClusters } = clusterPlan;
   const members = new Set(summaries.map((summary) => summary.member_id));
   const incomingRows = [...incomingAddresses.values()].sort((a, b) =>
     compareText(a.row.sha256, b.row.sha256),
@@ -601,10 +600,6 @@ ORDER BY sha256 COLLATE BINARY ASC`)
       updates: { source_record: sourceUpdates, relinked_source_records: relinked },
       clusters: clusterReports,
       threshold_near_misses: dedup.threshold_near_misses,
-      overlap_watchlist: dedup.overlap_watchlist,
-      confirm_queue: dedup.confirm_queue,
-      applied_confirmations: dedup.applied_confirmations,
-      brick_groups: bricks.brick_groups,
       orphaned_overlays: orphans,
     },
   };

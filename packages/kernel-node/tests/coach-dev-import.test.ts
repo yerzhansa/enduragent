@@ -45,10 +45,6 @@ const REPORT_KEYS = [
   "updates",
   "clusters",
   "threshold_near_misses",
-  "overlap_watchlist",
-  "confirm_queue",
-  "applied_confirmations",
-  "brick_groups",
   "orphaned_overlays",
 ] as const;
 const DETERMINISTIC_KEYS = [
@@ -57,10 +53,6 @@ const DETERMINISTIC_KEYS = [
   "effective",
   "clusters",
   "threshold_near_misses",
-  "overlap_watchlist",
-  "confirm_queue",
-  "applied_confirmations",
-  "brick_groups",
   "orphaned_overlays",
 ] as const;
 
@@ -136,36 +128,6 @@ const fullReportFixture: ImportReport = {
     },
   ],
   threshold_near_misses: [pair],
-  overlap_watchlist: [
-    {
-      ...pair,
-      reason: "expanded_overlap_unmerged",
-      expanded_a: { start_utc: 400, end_utc: 1600 },
-      expanded_b: { start_utc: 521, end_utc: 1721 },
-    },
-  ],
-  confirm_queue: [{ ...pair, reason: "tier3_serial_confirmation_required" }],
-  applied_confirmations: [
-    {
-      id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-      member_a: "member-a",
-      member_b: "member-b",
-      verdict: "merge",
-      hlc_physical_ms: 1,
-      hlc_counter: 0,
-      device_id: "device-1",
-      result: "edge_authorized",
-      reason: "effective_merge_confirmation",
-    },
-  ],
-  brick_groups: [
-    {
-      members: ["member-a", "member-b"],
-      families: ["swimming", "cycling"],
-      gap_s: 30,
-      effective_transition_window_s: 900,
-    },
-  ],
   orphaned_overlays: [
     {
       id: "overlay-1",

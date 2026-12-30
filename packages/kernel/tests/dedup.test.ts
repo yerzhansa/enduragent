@@ -67,7 +67,9 @@ describe("dedup tiers", () => {
   });
   it("[PR05-U13-009] reports expanded overlap beyond the near-miss envelope", () => {
     const result = plan([thresholdPresentation(1), thresholdPresentation(2, { start_utc: 2_100, duration_s: 1_000 })]);
-    expect(result.threshold_near_misses).toEqual([]); expect(result.overlap_watchlist).toHaveLength(1);
+    expect(result.threshold_near_misses).toEqual([]);
+    expect(result.overlap_watchlist).toEqual([expect.objectContaining({ reason: "expanded_overlap_unmerged",
+      expanded_a: { start_utc: 400, end_utc: 2_600 }, expanded_b: { start_utc: 1_500, end_utc: 3_700 } })]);
   });
   it("[PR05-U13-010] serializes one-zero overlap diagnostics without non-finite values", () => {
     const result = plan([thresholdPresentation(1, { duration_s: 0, distance_m: 0 }), thresholdPresentation(2, { duration_s: 1, distance_m: 1 })]);
@@ -152,7 +154,8 @@ describe("dedup tiers", () => {
   it("[PR05-GRAPH-010] preserves side metadata under inverse lexical candidate order", () => {
     const a = presentation(1, { candidate_id: `fit:${member(1)}:0:9`, file_id_serial: 9 });
     const b = presentation(2, { candidate_id: `fit:${member(2)}:0:0`, file_id_serial: 8 });
-    expect(plan([b, a]).confirm_queue[0]).toMatchObject({ member_a: member(1), candidate_a: a.summary.candidate_id, serial_a: 9 });
+    expect(plan([b, a]).confirm_queue[0]).toMatchObject({ member_a: member(1), candidate_a: a.summary.candidate_id, serial_a: 9,
+      reason: "tier3_serial_confirmation_required" });
   });
   it("[PR05-GRAPH-011] uses deterministic one-to-one matching for a member pair", () => {
     const a0 = presentation(1), a1 = presentation(1, { candidate_id: `fit:${member(1)}:0:1`, source_session_seq: 1, start_utc: 2_000 });

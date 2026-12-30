@@ -187,6 +187,14 @@ async function serializedCanonicalReaderOutput(store: Pick<SqlReadStore, "all">)
   });
 }
 
+async function savedQuestions(store: Pick<SqlReadStore, "all">): Promise<number> {
+  return (
+    await store.all(
+      "SELECT 1 FROM ingest_dedup_pair_state WHERE edge_tier IS NULL AND confirm_queue_json IS NOT NULL",
+    )
+  ).length;
+}
+
 describe("real SQLite dedup ordering", () => {
   it("[PR05-SQL-001] makes forward and reverse paths converge to identical state", async () => {
     const left = await fresh(),
@@ -223,7 +231,7 @@ describe("real SQLite dedup ordering", () => {
         archiveDir: fitXml.archiveDir,
         store: fitXml.store,
       });
-      expect(pendingFitXml.confirm_queue).toEqual([]);
+      expect(await savedQuestions(fitXml.store)).toBe(0);
       const fitXmlMembers = (
         await fitXml.store.all("SELECT sha256 FROM raw_file ORDER BY sha256")
       ).map((row) => row.sha256 as string);
@@ -239,7 +247,7 @@ describe("real SQLite dedup ordering", () => {
         archiveDir: serials.archiveDir,
         store: serials.store,
       });
-      expect(pendingSerials.confirm_queue).toHaveLength(1);
+      expect(await savedQuestions(serials.store)).toBe(1);
       const serialMembers = (
         await serials.store.all("SELECT sha256 FROM raw_file ORDER BY sha256")
       ).map((row) => row.sha256 as string);
@@ -303,7 +311,7 @@ describe("real SQLite dedup ordering", () => {
         [apiFirst, left],
         [fitFirst, right],
       ] as const) {
-        expect(report.confirm_queue).toEqual([]);
+        expect(await savedQuestions(value.store)).toBe(0);
         expect(report.clusters).toHaveLength(1);
         expect(report.clusters[0]).toMatchObject({ edge_tiers: ["tier3"] });
         expect(report.clusters[0]!.members).toHaveLength(2);

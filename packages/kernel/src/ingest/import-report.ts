@@ -2,14 +2,8 @@ import type { ArchiveInstant, ArchiveManager } from "../archive/types.js";
 import type { MigratorStore } from "../store/migrator.js";
 import type { RawFileRow, SourceArtifactDraft, SqlStore } from "../store/ports.js";
 import type { CanonicalPickResult, Candidate, LogicalSessionGroup } from "./canonical-pick.js";
-import type {
-  DedupCandidateSummary,
-  PairDiagnostic,
-  OverlapDiagnostic,
-  AppliedConfirmationReport,
-} from "./dedup.js";
+import type { DedupCandidateSummary, PairDiagnostic } from "./dedup.js";
 import type { PlatformImportArtifact } from "./source-ledger.js";
-import type { BrickReport } from "./brick-adjacency.js";
 import type { FIT_INGEST_VERSION } from "./types.js";
 
 export interface ImportArtifact {
@@ -144,9 +138,5 @@ export interface ImportReport {
   readonly updates: { readonly source_record: number; readonly relinked_source_records: number };
   readonly clusters: readonly ClusterReport[];
   readonly threshold_near_misses: readonly PairDiagnostic[];
-  readonly overlap_watchlist: readonly OverlapDiagnostic[];
-  readonly confirm_queue: readonly PairDiagnostic[];
-  readonly applied_confirmations: readonly AppliedConfirmationReport[];
-  readonly brick_groups: readonly BrickReport[];
   readonly orphaned_overlays: readonly OrphanReport[];
 }

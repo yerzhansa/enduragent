@@ -25,7 +25,6 @@ function present<T>(value: T | null | undefined, what: string): T {
 
 export interface ClusterPlanningResult {
   readonly dedup: DedupPlan;
-  readonly bricks: ReturnType<typeof planBrickAdjacency>;
   readonly planned: readonly PlannedCluster[];
   readonly clusterReports: readonly ClusterReport[];
   readonly finalKeyByCandidate: ReadonlyMap<
@@ -101,7 +100,6 @@ export async function planClusters(
   clusterReports.sort((a, b) => compareText(a.cluster_id, b.cluster_id));
   return {
     dedup,
-    bricks,
     planned,
     clusterReports,
     finalKeyByCandidate,
