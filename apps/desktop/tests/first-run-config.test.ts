@@ -12,7 +12,7 @@ import {
   writeFile as fileWrite,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { WindowsPrivatePathPolicyError } from "@enduragent/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
