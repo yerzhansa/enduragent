@@ -532,6 +532,71 @@ describe("the limits step", () => {
     expect(field).toHaveValue("I like gravel");
   });
 
+  it("offers to add the words again once they are changed after a failed read", async () => {
+    answers["plan_creation.read_limits"] = () => ({ status: "failed" });
+    const user = await show(planCreationCard("limits"));
+    const field = screen.getByLabelText("Limits to plan around");
+    await user.type(field, "Sore knee{Enter}");
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(limitsButton()).toHaveTextContent("Skip");
+    await user.type(field, " until 20 Dec");
+    expect(limitsButton()).toHaveTextContent("Add limits");
+    await user.click(limitsButton());
+    await waitFor(() =>
+      expect(sent("plan_creation.read_limits").at(-1)).toEqual({ text: "Sore knee until 20 Dec" }),
+    );
+  });
+
+  it("says Reading and takes no other words while the coach reads", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    answers["plan_creation.read_limits"] = () => new Promise((resolve) => (answer = resolve));
+    const user = await show(planCreationCard("limits"));
+    const field = screen.getByLabelText("Limits to plan around");
+    await user.type(field, "Away 24 to 27 Dec");
+    await user.click(limitsButton());
+    await waitFor(() => expect(limitsButton()).toHaveTextContent("Reading…"));
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    expect(field).toBeDisabled();
+    expect(field).toHaveValue("Away 24 to 27 Dec");
+    await user.click(limitsButton());
+    await act(async () => answer({ status: "read", rules: [TIME_OFF], unmatched: [] }));
+    expect(await screen.findByRole("list", { name: "Limits in this Plan" })).toBeVisible();
+    expect(field).toBeEnabled();
+    expect(field).toHaveValue("");
+    expect(limitsButton()).toHaveTextContent("Continue");
+    expect(limitsButton(), "the button keeps the keyboard focus").toHaveFocus();
+    expect(sent("plan_creation.read_limits")).toHaveLength(1);
+    expect(sent("plan_creation.set")).toEqual([]);
+  });
+
+  it.each([
+    { state: "read at once", answer: { status: "read", rules: [TIME_OFF], unmatched: [] } },
+    { state: "failed at once", answer: { status: "failed" } },
+  ])("takes two quick presses as one: $state", async ({ answer }) => {
+    answers["plan_creation.read_limits"] = () => answer;
+    const user = await show(planCreationCard("limits"));
+    await user.type(screen.getByLabelText("Limits to plan around"), "Away 24 to 27 Dec");
+    await user.dblClick(limitsButton());
+    await waitFor(() => expect(limitsButton()).not.toHaveTextContent(/Reading…|Add limits/u));
+    expect(sent("plan_creation.read_limits")).toHaveLength(1);
+    expect(sent("plan_creation.set"), "the result shows before the step goes on").toEqual([]);
+  });
+
+  it("still lets an athlete without an AI skip the step with words in the field", async () => {
+    useEnduragentStore.setState({
+      onboarding: {
+        ...READY_ONBOARDING,
+        readiness: { provider: false, trainingData: false },
+      },
+    });
+    const user = await show(planCreationCard("limits"));
+    await user.type(screen.getByLabelText("Limits to plan around"), "Sore knee");
+    expect(limitsButton()).toHaveTextContent("Skip");
+    await user.click(limitsButton());
+    await waitFor(() => expect(lastSet()).toMatchObject({ key: "limits", value: { rules: [] } }));
+    expect(sent("plan_creation.read_limits")).toEqual([]);
+  });
+
   it("calls the Draft below the limits a base Plan when the race comes after it", async () => {
     answers["plan_creation.preview"] = () => ({ status: "previewed", draft: basePlan() });
     await show(planCreationCard("limits"));
