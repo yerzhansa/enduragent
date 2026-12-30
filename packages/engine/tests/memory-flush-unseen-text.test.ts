@@ -294,20 +294,6 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
       expectStoredOnce(HISTORY, HILLS_IN_NEW_WORDS, KNEE);
     });
 
-    it("when the AI sends the date line of the section with Windows line ends in two saves", async () => {
-      storeWithTheCutAt(KNEE, `${HILLS}\n${KNEE}`);
-      const withADate = { section: HISTORY, dropsWhatItSaw: true };
-
-      await flush({
-        saves: [
-          { ...withADate, fact: `_updated: 1998-06-08\r\n${BACK}` },
-          { ...withADate, fact: `_updated: 1998-06-08\r\n${SADDLE}` },
-        ],
-      });
-
-      expectStoredOnce(HISTORY, SADDLE, KNEE);
-    });
-
     it("when the AI writes its own heading in two saves", async () => {
       storeWithTheCutAt(KNEE, `${HILLS}\n${KNEE}`);
       const underAHeading = { section: HISTORY, dropsWhatItSaw: true };
@@ -354,6 +340,34 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         after: ["- No asthma any more", "### Now", "- Inhaler every day"],
       },
       {
+        when: "the AI writes a list under the label that it had for plain text",
+        stored: ["Left knee:", "swollen"],
+        cutAt: "Left knee:",
+        sent: ["Left knee:", "- hurts"],
+        after: ["Left knee:", "- hurts", "Left knee:", "swollen"],
+      },
+      {
+        when: "the AI moves the line above it to the right",
+        stored: ["- Left knee", "  - hurts"],
+        cutAt: "  - hurts",
+        sent: ["  - Left knee", "  - Right knee"],
+        after: ["  - Left knee", "    - hurts", "  - Right knee"],
+      },
+      {
+        when: "it stands under a line with two spaces because of a tab",
+        stored: ["  - Left knee", "\t- hurts"],
+        cutAt: "  - Left knee",
+        sent: ["  - Left knee", "  - Right knee"],
+        after: ["  - Left knee", "\t- hurts", "  - Right knee"],
+      },
+      {
+        when: "the AI writes one heading for two equal ones",
+        stored: ["### Now", "- Asthma", "### Now", "- Inhaler every day"],
+        cutAt: "- Inhaler every day",
+        sent: ["### Now", "- Asthma"],
+        after: ["### Now", "- Asthma", "- Inhaler every day"],
+      },
+      {
         when: "it has no heading and the AI writes one",
         stored: [HILLS, KNEE],
         cutAt: KNEE,
@@ -371,6 +385,25 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
 
       expect(linesStoredIn(memory, HISTORY)).toEqual(after);
     });
+  });
+
+  it("keeps the line that it did not show when a later save drops an equal line with details", async () => {
+    store([
+      [FILLER, ""],
+      [HISTORY, "### Now\n- Inhaler\n- Asthma\n- Inhaler"],
+    ]);
+    fillMemoryUntilTheCutIsAt("- Asthma");
+    const details = "### Now\n- Asthma\n### Now\n- Inhaler\n  - Twice a day";
+    const save = { section: HISTORY, dropsWhatItSaw: true };
+
+    await flush({
+      saves: [
+        { ...save, fact: details },
+        { ...save, fact: BACK },
+      ],
+    });
+
+    expect(linesStoredIn(memory, HISTORY)).toEqual([BACK, "### Now", "- Inhaler"]);
   });
 
   describe("replaces a section that it showed in full", () => {
@@ -416,6 +449,20 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
       store([[HISTORY, `${HILLS}\tsince May\n- Left knee\u200b hurts`]]);
 
       await expectTheCorrectionIsSaved();
+    });
+
+    it("when an earlier save began with the date line and a Windows line end", async () => {
+      store([[HISTORY, HILLS]]);
+      const save = { section: HISTORY, dropsWhatItSaw: true };
+
+      await flush({
+        saves: [
+          { ...save, fact: `_updated: 1998-06-08\r\n${BACK}` },
+          { ...save, fact: SADDLE },
+        ],
+      });
+
+      expect(linesStoredIn(memory, HISTORY)).toEqual([SADDLE]);
     });
 
     it("when the shown text lost the tab that puts a line under another line", async () => {
