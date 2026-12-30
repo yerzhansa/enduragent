@@ -11,7 +11,7 @@ const ALREADY_SAVED = {
 } as const;
 
 const RULE_FOR_SAVED_NOTES =
-  "Do not save these daily notes or events again, also not in other words. Save every other fact as usual. A fact that is here only as a daily note can still need its own event or memory section.";
+  "Do not save these daily notes or events again, also not in other words. Save every other fact as usual. A fact that is here only as a daily note or an event can still need its own memory section. A fact that is here only as a daily note can still need its own event.";
 
 type NoteInput = Partial<Record<"type" | "content" | "text", unknown>> & {
   readonly date?: string;
@@ -34,8 +34,8 @@ function isSameNote(saved: SavedNote, note: SavedNote): boolean {
   return (
     saved.kind === note.kind &&
     plainWords(saved.text) === plainWords(note.text) &&
-    (saved.date ?? note.date) === note.date &&
-    (saved.type ?? note.type) === note.type
+    saved.date === note.date &&
+    saved.type === note.type
   );
 }
 
