@@ -322,7 +322,10 @@ export async function openCoach({
       vi.waitFor(async () =>
         expect((await firstState(chat)).waiting).toEqual([expect.objectContaining({ text })]),
       ),
-    replyRuns: () => vi.waitFor(async () => expect((await firstState(chat)).reply).not.toBeNull()),
+    replyRuns: () =>
+      vi.waitFor(async () => expect((await firstState(chat)).reply).not.toBeNull(), {
+        timeout: REPLY_MUST_END_MS,
+      }),
     swapWaits: () => vi.waitFor(() => expect(bundlesBuilt).toBeGreaterThan(builtAtStart)),
     swapIsDone: () =>
       vi.waitFor(

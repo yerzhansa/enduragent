@@ -17,6 +17,7 @@ import {
 
 type Coach = Awaited<ReturnType<typeof openCoach>>;
 type CoachOptions = NonNullable<Parameters<typeof openCoach>[0]>;
+type Turn = Parameters<Coach["beforeTheNext"]>[0];
 type HistoryDownload = NonNullable<CoachOperationsDependencies["backfill"]>;
 
 const SOON_MS = 10_000;
@@ -24,6 +25,7 @@ const NEW_KEY = "synthetic-new-key";
 const NEW_RIDES = "new rides";
 const OLDER_DATA = "older data";
 const disconnect = { intervals: { clear_credential: true } } as const;
+const saveNewKey = { intervals: { api_key: NEW_KEY, athlete_id: "synthetic" } } as const;
 const applied = { status: "applied" } as const;
 const refused = (reason: string) => ({ schemaVersion: 3, status: "refused", reason });
 const HISTORY_DOWNLOADED = {
@@ -112,11 +114,7 @@ async function syncNow({ app, downloads }: Held): Promise<string> {
 async function firstDownloadOfANewKey({ app, downloads }: Held): Promise<string> {
   await app.refresh();
   downloads.hold = true;
-  await expect(
-    app.coach.operations.configureRuntime({
-      intervals: { api_key: NEW_KEY, athlete_id: "synthetic" },
-    }),
-  ).resolves.toMatchObject(applied);
+  await expect(app.coach.operations.configureRuntime(saveNewKey)).resolves.toMatchObject(applied);
   await downloadsStarted(app, 2);
   return NEW_KEY;
 }
@@ -355,6 +353,33 @@ describe("a disconnect that does not succeed", { timeout: 30_000 }, () => {
     expect(held.app.downloads()).toBe(1);
   });
 
+  it("starts no download when the coach is told to stop while the download waits for its turn", async () => {
+    const hostAdapters = gate();
+    const held = await openWithHeldDownload({
+      ...fullDisk,
+      closeHostAdapters: () => hostAdapters.opened,
+    });
+    let storeLane: ReturnType<Coach["holdStoreLane"]> | undefined;
+    let closed: Promise<void> | undefined;
+    try {
+      await firstDownload(held);
+      held.app.beforeTheNext("runWindowAfter", () => {
+        storeLane = held.app.holdStoreLane();
+      });
+      await cannotWriteTheSettings(held.app);
+      await vi.waitFor(() => expect(storeLane, "the download waits").toBeDefined(), {
+        timeout: REPLY_MUST_END_MS,
+      });
+      closed = held.app.coach.close();
+      storeLane?.open();
+      await pass(SOON_MS);
+      expect(held.app.downloads(), "no download starts while the coach closes").toBe(1);
+    } finally {
+      hostAdapters.open();
+    }
+    await closed;
+  });
+
   it.each([0, 500, 1_000, 2_000])(
     "starts no download when the coach is told to stop %i ms later",
     async (laterMs) => {
@@ -491,39 +516,40 @@ describe(
       });
     });
 
+    async function happens(
+      turn: Turn,
+      act: (app: Coach, disk: { full: boolean }) => void,
+      options: CoachOptions = {},
+    ): Promise<Held> {
+      const disk = { full: true };
+      const held = await openWithHeldDownload({
+        ...options,
+        persistRuntimeConfig: () => {
+          if (disk.full) diskIsFull();
+        },
+      });
+      held.downloads.holdAll = true;
+      await firstDownload(held);
+      await historyIs(held.app, HISTORY_IN_PROGRESS);
+      await cannotWriteTheSettings(held.app);
+      await downloadsStarted(held.app, 2);
+      const acts = vi.fn(() => {
+        expect(held.downloads.order).toEqual([NEW_RIDES, NEW_RIDES]);
+        act(held.app, disk);
+      });
+      held.app.beforeTheNext(turn, acts);
+      held.provider.open();
+      await soon(() => expect(acts).toHaveReturned());
+      return held;
+    }
+
     describe.each([
       ["when the coach looks for older data", "runExclusive"],
       ["when the older data asks for its turn", "runWindowAfter"],
     ] as const)("after the new rides, %s", (_name, turn) => {
-      async function happens(
-        act: (app: Coach, disk: { full: boolean }) => void,
-        options: CoachOptions = {},
-      ): Promise<Held> {
-        const disk = { full: true };
-        const held = await openWithHeldDownload({
-          ...options,
-          persistRuntimeConfig: () => {
-            if (disk.full) diskIsFull();
-          },
-        });
-        held.downloads.holdAll = true;
-        await firstDownload(held);
-        await historyIs(held.app, HISTORY_IN_PROGRESS);
-        await cannotWriteTheSettings(held.app);
-        await downloadsStarted(held.app, 2);
-        const acts = vi.fn(() => {
-          expect(held.downloads.order).toEqual([NEW_RIDES, NEW_RIDES]);
-          act(held.app, disk);
-        });
-        held.app.beforeTheNext(turn, acts);
-        held.provider.open();
-        await soon(() => expect(acts).toHaveReturned());
-        return held;
-      }
-
       it("a second disconnect succeeds: nothing more is downloaded", async () => {
         let second: Promise<unknown> | undefined;
-        const { app, downloads } = await happens((coach, disk) => {
+        const { app, downloads } = await happens(turn, (coach, disk) => {
           disk.full = false;
           second = coach.coach.operations.configureRuntime(disconnect);
         });
@@ -535,7 +561,7 @@ describe(
 
       it("a second disconnect fails: the older data still goes on, once", async () => {
         let second: Promise<void> | undefined;
-        const { app, downloads } = await happens((coach) => {
+        const { app, downloads } = await happens(turn, (coach) => {
           second = cannotWriteTheSettings(coach);
         });
         await second;
@@ -551,6 +577,7 @@ describe(
         let closed: Promise<void> | undefined;
         try {
           const { downloads } = await happens(
+            turn,
             (coach) => {
               closed = coach.coach.close();
             },
@@ -563,6 +590,62 @@ describe(
         }
         await closed;
       });
+    });
+
+    it("uses a new key that is saved after the new rides", async () => {
+      const keys = new Set<string>();
+      let saved: Promise<unknown> | undefined;
+      const { downloads } = await happens(
+        "runExclusive",
+        (coach, disk) => {
+          disk.full = false;
+          saved = coach.coach.operations.configureRuntime(saveNewKey);
+        },
+        {
+          downloadHistory: async ({ apiKey }) => {
+            keys.add(apiKey);
+            return HISTORY_DOWNLOADED;
+          },
+        },
+      );
+      await expect(saved).resolves.toMatchObject(applied);
+      await soon(() => expect(downloads.order).toContain(OLDER_DATA));
+      await pass(SOON_MS);
+      expect([...keys], "the older data uses the new key").toEqual([NEW_KEY]);
+      expect(downloads.mostAtOnce).toBe(1);
+    });
+
+    it("is not asked for again after a later stop, when it went on and is done", async () => {
+      let full = true;
+      const downloadHistory = vi
+        .fn(historyIsDone)
+        .mockImplementationOnce(({ signal }) => aborted(signal));
+      const held = await openWithHeldDownload({
+        downloadHistory,
+        persistRuntimeConfig: () => {
+          if (full) diskIsFull();
+        },
+      });
+      void Promise.allSettled([onTheFirstPageOfTheFirstSync(held.app)]);
+      await vi.waitFor(() => expect(downloadHistory).toHaveBeenCalledOnce(), {
+        timeout: REPLY_MUST_END_MS,
+      });
+      await cannotWriteTheSettings(held.app);
+      await soon(() => expect(downloadHistory, "the older data goes on").toHaveBeenCalledTimes(2));
+      await pass(SOON_MS);
+      full = false;
+      const before = held.app.downloads();
+      held.downloads.hold = true;
+      await held.app.coach.operations.configureRuntime(saveNewKey);
+      await downloadsStarted(held.app, before + 1);
+      full = true;
+      await cannotWriteTheSettings(held.app);
+      held.provider.open();
+      await soon(() =>
+        expect(finishedSince(held.app, before), "the new rides arrive").toContain(NEW_KEY),
+      );
+      await pass(SOON_MS);
+      expect(downloadHistory, "it is not asked for again").toHaveBeenCalledTimes(2);
     });
 
     it.each([
@@ -581,9 +664,7 @@ describe(
       await Promise.allSettled([held.app.coach.operations.sync({})]);
       const before = held.app.downloads();
       held.downloads.hold = true;
-      await held.app.coach.operations.configureRuntime({
-        intervals: { api_key: NEW_KEY, athlete_id: "synthetic" },
-      });
+      await held.app.coach.operations.configureRuntime(saveNewKey);
       await downloadsStarted(held.app, before + 1);
       full = true;
       await cannotWriteTheSettings(held.app);
