@@ -2846,7 +2846,7 @@ describe("local coach composition", () => {
     expect(ownerSettled).toBe(true);
   });
 
-  it("backs all four methods with a real writer store, repository, resolver, and persisted render", async () => {
+  it("backs both chat and getAthleteState with a real writer store, repository, resolver, and persisted render", async () => {
     const home = await freshHome();
     await mkdir(home.storeDir, { recursive: true });
     const store = openSqliteStorage(join(home.storeDir, "store.db"));
