@@ -1221,7 +1221,11 @@ export async function createLocalCoachComposition(
           changesNothing ? "wait" : "refuse",
         ),
       );
-      if (replacement === "busy-replying") return "busy-replying";
+      if (replacement === "busy-replying") {
+        const endedTheRefresh = request.intervals?.clear_credential === true;
+        if (endedTheRefresh && initialRefreshStarted) scheduleInitialRefreshRetry();
+        return "busy-replying";
+      }
       if (request.llm !== undefined) chatWiring.recheck();
       if (request.intervals !== undefined && candidate.intervals.apiKey.length > 0) {
         if (initialRefreshStarted && initialRefreshConfigCaptured && intervalsOwnerReady) {
