@@ -41,7 +41,7 @@ describe("check-focus-calls", () => {
     expect(main([root])).toBe(1);
   });
 
-  it("allows the shared focus owner, test files and files on the allowlist", () => {
+  it("allows the shared focus owner and test files", () => {
     write(
       "apps/desktop-renderer/src/ui/focus-landing.ts",
       "export const f = (el: HTMLElement) => el.focus();\n",
@@ -50,11 +50,6 @@ describe("check-focus-calls", () => {
       "apps/desktop-renderer/src/ui/Thing.test.tsx",
       "export const f = (el: HTMLElement) => el.focus();\n",
     );
-    write(
-      "apps/desktop-renderer/src/boot.ts",
-      "export const f = (el: HTMLElement) => el.focus();\n",
-    );
-    write("tools/focus-calls-allowlist.txt", "apps/desktop-renderer/src/boot.ts\n");
     expect(disallowedFocusCalls(root)).toEqual([]);
     expect(main([root])).toBe(0);
   });
