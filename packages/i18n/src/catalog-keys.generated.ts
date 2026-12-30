@@ -2015,6 +2015,7 @@ export type CatalogKey =
   | "settings.application.downloadingUpdateMilestone"
   | "settings.application.downloadingUpdateProgress"
   | "settings.application.downloadingUpdateProgressWithSpeed"
+  | "settings.application.installWindowDetail"
   | "settings.application.notInstalled"
   | "settings.application.notStarted"
   | "settings.application.preparing"

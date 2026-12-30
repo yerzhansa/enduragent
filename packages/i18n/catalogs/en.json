@@ -2279,6 +2279,7 @@
       "downloadingUpdateProgress": "Downloading update — {{percent}}% ({{transferred}} / {{total}} MB)",
       "downloadingUpdateProgressWithSpeed": "Downloading update — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
       "downloadTimedOut": "Update download timed out. Quit and reopen {{product}} to try again.",
+      "installWindowDetail": "This can take a few minutes, and Windows may ask you to confirm.",
       "notInstalled": "The update was not installed",
       "notStarted": "The update did not start. Try again",
       "preparing": "Preparing update {{version}}…",
