@@ -221,14 +221,14 @@ const ROWS: readonly Row[] = [
   },
   {
     row: "downloaded",
-    state: { status: "downloaded" },
+    state: { status: "downloaded", store: true },
     sidebar: on("Restart to update"),
     settings: { text: "An update is ready", button: on("Restart to update") },
     click: "restart",
   },
   {
     row: "downloaded, with a version",
-    state: { status: "downloaded", version },
+    state: { status: "downloaded", version, store: true },
     sidebar: on("Restart to update", "Restart to update to version 0.18.0"),
     settings: {
       text: "Restart to update to version 0.18.0",
@@ -265,14 +265,14 @@ const ROWS: readonly Row[] = [
   },
   {
     row: "the same, after the next check",
-    state: { status: "downloaded", notice: "not-installed" },
+    state: { status: "downloaded", notice: "not-installed", store: true },
     sidebar: on("Restart to update"),
     settings: { text: "The update was not installed", button: on("Restart to update") },
     click: "restart",
   },
   {
     row: "the same, after the next check, with a version",
-    state: { status: "downloaded", version, notice: "not-installed" },
+    state: { status: "downloaded", version, notice: "not-installed", store: true },
     sidebar: on("Restart to update", "Restart to update to version 0.18.0"),
     settings: {
       text: "The update was not installed",
@@ -323,14 +323,14 @@ const ROWS: readonly Row[] = [
   },
   {
     row: "Restart to update clicked, but no answer or an error",
-    state: { status: "downloaded", notice: "not-started" },
+    state: { status: "downloaded", notice: "not-started", store: true },
     sidebar: on("Restart to update"),
     settings: { text: "The update did not start. Try again", button: on("Restart to update") },
     click: "restart",
   },
   {
     row: "Restart to update clicked, but no answer or an error, with a version",
-    state: { status: "downloaded", version, notice: "not-started" },
+    state: { status: "downloaded", version, notice: "not-started", store: true },
     sidebar: on("Restart to update", "Restart to update to version 0.18.0"),
     settings: {
       text: "The update did not start. Try again",
