@@ -1,10 +1,11 @@
 #!/bin/sh
 # One command for the verify-coach-change skill. Run from anywhere:
 #   sh .agents/skills/verify-coach-change/scripts/check.sh
-# It checks every rule of model/CoachChange.tla with TLC (one run per rule)
-# and runs scripts/summary-model-check.ts on the real runtime-config.ts, then
-# compares each result with expected-results.txt. Exit 0 means every rule
-# holds or breaks exactly as recorded there. Any difference exits 1.
+# It checks every rule of model/CoachChange.tla and model/SwapLanes.tla with
+# TLC (one run per rule), runs scripts/summary-model-check.ts on the real
+# runtime-config.ts, and compares each result with expected-results.txt.
+# Exit 0 means every rule holds or breaks exactly as recorded there. Any
+# difference exits 1.
 set -eu
 
 skill=$(cd "$(dirname "$0")/.." && pwd)
@@ -71,6 +72,38 @@ elif grep -q "No error has been found" "$work/deadlock.out"; then
 else
   echo "CoachChange NoDeadlock error" >> "$results"
 fi
+
+# SwapLanes: the locks around a swap. "code" is SwapLanes.cfg as it stands.
+# The other names change one constant, to show that the rule sees the fault.
+cp "$model/SwapLanes.tla" "$work/"
+lanes=$(sed -n '/^CONSTANTS/,/^SPECIFICATION/p' "$model/SwapLanes.cfg")
+swap_lanes() {
+  name=$1 constant=$2 value=$3 rule=$4
+  run="$name-$rule"
+  case $rule in
+    NoDeadlock) check="CHECK_DEADLOCK TRUE" ;;
+    EverythingEnds) check="PROPERTY $rule CHECK_DEADLOCK FALSE" ;;
+    *) check="INVARIANT $rule CHECK_DEADLOCK FALSE" ;;
+  esac
+  printf '%s\n%s\n' "$lanes" "$check" | sed "s/$constant = .*/$constant = $value/" > "$work/$run.cfg"
+  (cd "$work" && "$JAVA" -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 \
+    -metadir "$work/meta-$run" -config "$run.cfg" SwapLanes.tla > "$work/$run.out" 2>&1) || true
+  if grep -qE "Invariant $rule is violated|Temporal properties were violated|Deadlock reached" "$work/$run.out"; then
+    echo "SwapLanes $name $rule breaks" >> "$results"
+  elif grep -q "No error has been found" "$work/$run.out"; then
+    echo "SwapLanes $name $rule holds" >> "$results"
+  else
+    echo "SwapLanes $name $rule error" >> "$results"
+    sed -n '1,40p' "$work/$run.out" >&2
+  fi
+}
+lane_rules="TypeOK StoreLaneIsTheLastLock NoCallRunsAtTheSwap ClaimIsWrittenOnTheStoreLane NoDeadlock EverythingEnds"
+for rule in $lane_rules; do swap_lanes code SwapOffStoreLane TRUE "$rule"; done
+swap_lanes swap-on-the-store-lane SwapOffStoreLane FALSE StoreLaneIsTheLastLock
+swap_lanes swap-on-the-store-lane SwapOffStoreLane FALSE NoDeadlock
+swap_lanes claim-without-the-store-lane ClaimTakesStoreLane FALSE ClaimIsWrittenOnTheStoreLane
+swap_lanes reply-calls-back ReplyCallsBack TRUE NoDeadlock
+swap_lanes reply-waits-for-the-window ReplyWaitsForWindow TRUE NoDeadlock
 
 # The summary and memory model check runs on the real code. It imports
 # packages/core, which needs @enduragent/coach-contract built.
