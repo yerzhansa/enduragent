@@ -15,10 +15,13 @@ import { FLUSH_ROUTES } from "./helpers/flush-routes.js";
 import {
   cutTheShownTextAt,
   FILLER,
+  flushThrough,
   HISTORY,
+  linesShownOf,
   MEDICAL,
   rides,
   saveBeforeASummary,
+  saveTo,
 } from "./helpers/long-memory.js";
 import { linesStoredIn, RepeatingAi, type ScriptOfTheAi } from "./helpers/repeating-ai.js";
 
@@ -149,6 +152,50 @@ describe.each(FLUSH_ROUTES)("the request of a save before a summary, through $ro
     expect(cut).toContain("ALL facts that you see there and that still hold");
     expect(cut).not.toContain(SEND_ONLY_WHAT_IS_NEW);
     expect(added).toContain(SEND_ONLY_WHAT_IS_NEW);
+  });
+
+  it("loses no fact of the three kinds when the AI sends exactly what the text asks for", async () => {
+    const history = ["- Two knees", ...rides(5)];
+    memory.writeSection(MEDICAL, ASTHMA);
+    memory.writeSection(FILLER, "");
+    memory.writeSection(HISTORY, history.join("\n"));
+    memory.writeSection(GOALS, "- Ride 200 km");
+    cutTheShownTextAt(memory, "- 3: ");
+    let prompt = "";
+    const whatTheTextAsksFor = (section: string, newFact: string): string[] => {
+      const exception = prompt.split("\n").find((line) => line.includes(`: ${section}. A save`));
+      const asksForNewOnly = exception?.includes(SEND_ONLY_WHAT_IS_NEW) === true;
+      return asksForNewOnly ? [newFact] : [...linesShownOf(section, prompt), newFact];
+    };
+    const news = [
+      [MEDICAL, "- Low iron"],
+      [HISTORY, BACK],
+      [GOALS, "- Ride up a mountain"],
+    ] as const;
+    let isSaved = false;
+    const obedientAi = {
+      sessionIsShortened: () => false,
+      read: () => undefined,
+      write: () => {
+        if (isSaved) return [];
+        isSaved = true;
+        return news.map(([section, fact]) => saveTo(section, whatTheTextAsksFor(section, fact)));
+      },
+    };
+
+    const { writes } = await flushThrough(path.llmFor(obedientAi), memory, (text) => {
+      prompt = text;
+    });
+
+    expect(writes).toBe(3);
+    expect(linesShownOf(MEDICAL, prompt)).toEqual([ASTHMA]);
+    expect(linesShownOf(HISTORY, prompt)).toEqual(history.slice(0, 3));
+    expect(linesShownOf(GOALS, prompt)).toEqual([]);
+    expect(linesStoredIn(memory, MEDICAL)).toEqual([ASTHMA, "- Low iron"]);
+    expect(linesStoredIn(memory, HISTORY)).toEqual(expect.arrayContaining([...history, BACK]));
+    expect(linesStoredIn(memory, GOALS)).toEqual(
+      expect.arrayContaining(["- Ride 200 km", "- Ride up a mountain"]),
+    );
   });
 
   it("asks for all facts of each section when the whole memory is shown", async () => {

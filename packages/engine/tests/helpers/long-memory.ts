@@ -98,22 +98,17 @@ export function cutTheShownTextAt(memory: Memory, text: string): void {
   expect(memory.getContext().indexOf(text)).toBe(ATHLETE_CONTEXT_MAX_CHARS);
 }
 
-export async function saveBeforeASummary(
-  llmFor: (model: RepeatingAi) => LLM,
+export async function flushThrough(
+  llm: LLM,
   memory: Memory,
-  section: string,
-  saves: readonly (readonly string[])[],
+  readPrompt: (prompt: string) => void = () => undefined,
 ): Promise<{ prompt: string; writes: number }> {
-  const llm = llmFor(
-    new RepeatingAi(memory, {
-      saves: saves.map((lines) => ({ section, fact: lines.join("\n"), dropsWhatItSaw: true })),
-    }),
-  );
   let prompt = "";
   const { writes } = await runMemoryFlush({
     llm: {
       generate: (opts: GenerateOpts) => {
         prompt = String(opts.messages?.at(-1)?.content);
+        readPrompt(prompt);
         return llm.generate(opts);
       },
     } as LLM,
@@ -122,6 +117,32 @@ export async function saveBeforeASummary(
     memorySections: SECTIONS,
   });
   return { prompt, writes };
+}
+
+export const saveBeforeASummary = (
+  llmFor: (model: RepeatingAi) => LLM,
+  memory: Memory,
+  section: string,
+  saves: readonly (readonly string[])[],
+): Promise<{ prompt: string; writes: number }> =>
+  flushThrough(
+    llmFor(
+      new RepeatingAi(memory, {
+        saves: saves.map((lines) => ({ section, fact: lines.join("\n"), dropsWhatItSaw: true })),
+      }),
+    ),
+    memory,
+  );
+
+export function linesShownOf(section: string, shownText: string): string[] {
+  const rows = shownText.split("\n");
+  const start = rows.indexOf(`## ${section}`);
+  if (start < 0) return [];
+  const body = rows.slice(start + 1);
+  const next = body.findIndex((row) => row.startsWith("## ") || row.startsWith("[athlete context"));
+  return (next < 0 ? body : body.slice(0, next)).filter(
+    (row) => row.trim() !== "" && !row.startsWith("_updated: "),
+  );
 }
 
 const isHeadingOrLabel = (line: string): boolean => /^#|:$/u.test(line);
