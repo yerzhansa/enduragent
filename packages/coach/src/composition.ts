@@ -32,7 +32,6 @@ import {
   isIntervalsCredentialRejected,
   loadStoredProfileSnapshot,
   persistResolvedModelProfiles,
-  readsGenericLlmApiKey,
   resolveSecretRef,
   sessionConfigEnvironmentOwnership,
   withAcceptedOpenRouterFreeRoute,
@@ -89,7 +88,11 @@ import {
   replacePrivateFile,
   restoreRuntimeConfigFile,
 } from "./runtime-config-file.js";
-import { runtimeConfigUnchanged } from "./runtime-config-unchanged.js";
+import {
+  changesRuntimeConfig,
+  clearsChatGptProfile,
+  runtimeConfigRefusal,
+} from "./runtime-config-refusal.js";
 import {
   CHAT_ATTACHMENT_LIMITS,
   type CoachEngine,
@@ -274,35 +277,6 @@ const SESSION_FIELDS = [
   "resetArchiveRetentionDays",
   "timezone",
 ] as const;
-
-const LLM_CREDENTIAL_ENVIRONMENT_KEYS: Partial<Record<Config["llm"]["provider"], string>> = {
-  anthropic: "ANTHROPIC_API_KEY",
-  openai: "OPENAI_API_KEY",
-  google: "GOOGLE_GENERATIVE_AI_API_KEY",
-  deepseek: "DEEPSEEK_API_KEY",
-  qwen: "ALIBABA_API_KEY",
-  minimax: "MINIMAX_API_KEY",
-  kimi: "MOONSHOT_API_KEY",
-  zai: "ZAI_API_KEY",
-  openrouter: "OPENROUTER_API_KEY",
-};
-
-function nonemptyEnvironmentValue(
-  environment: Readonly<Record<string, string | undefined>>,
-  key: string | undefined,
-): boolean {
-  return key !== undefined && environment[key] !== undefined && environment[key] !== "";
-}
-
-function llmCredentialManagedByEnvironment(
-  environment: Readonly<Record<string, string | undefined>>,
-  provider: Config["llm"]["provider"],
-): boolean {
-  return (
-    nonemptyEnvironmentValue(environment, LLM_CREDENTIAL_ENVIRONMENT_KEYS[provider]) ||
-    (readsGenericLlmApiKey(provider) && nonemptyEnvironmentValue(environment, "LLM_API_KEY"))
-  );
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1026,22 +1000,8 @@ export async function createLocalCoachComposition(
       offStoreLane = holdsNoStoreLane,
     ): Promise<ConfigureRuntimeRpcRefusalReason | void> => {
       signal.throwIfAborted();
-      if (
-        request.llm?.clear_credential === true &&
-        request.llm.provider !== unapprovedConfig.llm.provider
-      ) {
-        return "credential-required";
-      }
-      if (
-        (request.llm?.clear_credential === true &&
-          llmCredentialManagedByEnvironment(input.env, unapprovedConfig.llm.provider)) ||
-        (request.intervals?.clear_credential === true &&
-          nonemptyEnvironmentValue(input.env, "INTERVALS_API_KEY")) ||
-        (request.intervals?.athlete_id !== undefined &&
-          input.env.INTERVALS_ATHLETE_ID !== undefined)
-      ) {
-        return "managed-by-environment";
-      }
+      const refusal = runtimeConfigRefusal(request, unapprovedConfig, input.env);
+      if (refusal !== undefined) return refusal;
       if (request.session !== undefined) {
         const ownership = sessionConfigEnvironmentOwnership(input.env);
         for (const field of SESSION_FIELDS) {
@@ -1160,14 +1120,10 @@ export async function createLocalCoachComposition(
           )?.profile,
         );
       }
-      const chatGptProfileClear =
-        request.llm?.clear_credential === true && unapprovedConfig.llm.provider === "openai-codex";
+      const chatGptProfileClear = clearsChatGptProfile(request, unapprovedConfig);
       const changesNothing =
-        pinnedCatalog === undefined &&
         pendingOwnerClaim === undefined &&
-        !chatGptProfileClear &&
-        nextFreeRoute === openRouterFreeRoute &&
-        runtimeConfigUnchanged(unapprovedConfig, candidate);
+        !changesRuntimeConfig(request, unapprovedConfig, openRouterFreeRoute, candidate);
       signal.throwIfAborted();
       const replacement = await offStoreLane(() =>
         reconfigurable.replace(

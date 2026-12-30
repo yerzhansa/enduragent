@@ -97,11 +97,6 @@ interface Lane {
   readonly waiting: Array<() => void>;
 }
 
-/**
- * Gives the store lane back during a wait, and takes it again after it. The store
- * lane is the last lock: work that holds it must not wait for a reply or for a call
- * that a settings swap keeps out, because these may need the store lane to end.
- */
 export type OffStoreLane = <T>(wait: () => Promise<T>) => Promise<T>;
 
 export const holdsNoStoreLane: OffStoreLane = (wait) => wait();
