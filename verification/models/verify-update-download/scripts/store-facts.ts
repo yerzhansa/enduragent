@@ -749,13 +749,15 @@ export const STORE_COVERED: readonly Covered[] = [
     kind: "block",
     file: WINDOW,
     needle: "const CLICK_ACTIONS",
-    models: "StoreAsk ClickDownload, ClickRestart, UpdateDownload AthleteClicksCheck",
+    models:
+      "StoreAsk CheckIsDue, ClickDownload, ClickRestart, UpdateDownload AthleteClicksCheck, AthleteClicksRestart",
   },
   {
     kind: "block",
     file: WINDOW,
     needle: "switch (action) {",
-    models: "StoreAsk ClickDownload, ClickRestart, UpdateDownload AthleteClicksCheck",
+    models:
+      "StoreAsk CheckIsDue, ClickDownload, ClickRestart, UpdateDownload AthleteClicksCheck, AthleteClicksRestart",
   },
   {
     kind: "block",
