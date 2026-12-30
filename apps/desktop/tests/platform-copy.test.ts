@@ -14,11 +14,7 @@ describe("desktop platform projection", () => {
       copy: {
         computer: "this Mac",
         operatingSystem: "macOS",
-        credentialEncryptionUnavailable:
-          "macOS encryption is unavailable. Make sure Keychain is available, then try again.",
         restartComputer: "restart your Mac",
-        rideImportDescription:
-          "Add FIT, TCX or GPX files from this Mac. You can also drop them onto the window.",
       },
     });
   });
@@ -43,11 +39,7 @@ describe("desktop platform projection", () => {
       copy: {
         computer: "this PC",
         operatingSystem: "Windows",
-        credentialEncryptionUnavailable:
-          "Windows credential encryption (DPAPI) is unavailable. Quit and reopen Enduragent, then try again.",
         restartComputer: "restart your PC",
-        rideImportDescription:
-          "Add FIT, TCX or GPX files from this PC. You can also drop them onto the window.",
       },
     });
     expect(JSON.stringify(projection)).not.toMatch(/[\\/](?:Users|home|tmp)[\\/]/u);
