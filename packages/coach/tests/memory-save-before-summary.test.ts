@@ -135,7 +135,7 @@ describe.each(PROGRAMS)("a long desktop chat through $program is shortened", ({ 
 
     await chat.coach.engine.chat({ chatId: "desktop", message: LATER_QUESTION });
 
-    const reply = chat.program.runs.findLast(({ caller }) => caller === "chat");
+    const reply = chat.program.runs.filter(({ caller }) => caller === "chat").at(-1);
     expect(reply?.prompt).toContain(LATER_QUESTION);
     const seen = `${reply?.instructions}\n${reply?.prompt}`;
     expect(seen.includes("ibuprofen"), "the coach sees the allergy").toBe(true);
@@ -147,7 +147,7 @@ describe.each(PROGRAMS)("a long desktop chat through $program is shortened", ({ 
 
     await chat.coach.engine.chat({ chatId: "desktop", message: LATER_QUESTION });
 
-    const reply = chat.program.runs.findLast(({ caller }) => caller === "chat");
+    const reply = chat.program.runs.filter(({ caller }) => caller === "chat").at(-1);
     expect(reply?.called).toEqual([
       { name: "conversation_search", answer: expect.stringContaining(ATHLETE_SAYS) },
     ]);
