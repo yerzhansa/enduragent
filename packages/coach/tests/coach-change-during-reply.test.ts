@@ -22,6 +22,7 @@ import {
   type LocalStoreRuntime,
 } from "../src/composition.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
+import { holdsNoStoreLane } from "../src/store-runtime.js";
 
 const ENV_KEYS = [
   "ANTHROPIC_API_KEY",
@@ -135,13 +136,16 @@ function storeRuntime(): LocalStoreRuntime {
     attemptLedgerForRun: () => ledger,
     runWindow,
     async runWindowAfter(work) {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return runWindow();
     },
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     async runActivityWrite(work) {
-      return { value: await runExclusive(work), activityReadAvailable: true };
+      return {
+        value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
+        activityReadAvailable: true,
+      };
     },
     abortActiveWindow: () => () => {},
     startScheduler() {},

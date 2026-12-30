@@ -12,6 +12,7 @@ import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { createCoachOperations } from "../src/operations.js";
 import { recordIntervalsCredentialResponse } from "@enduragent/core";
 import { encodeIntervalsOAuthCredential } from "../../core/src/intervals-credential.js";
+import { holdsNoStoreLane } from "../src/store-runtime.js";
 
 const home: AthleteHome = {
   root: "/synthetic/athlete",
@@ -87,15 +88,17 @@ function operationRuntime(
   };
   return {
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     abortActiveWindow: () => () => {},
     runActivityWrite: async (work) => ({
-      value: await runExclusive(work),
+      value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
       activityReadAvailable: true,
     }),
     runWindowAfter: (work) =>
       runExclusive(async () => {
-        const result = await runWindowAfter((signal) => work(signal, globalThis.fetch));
+        const result = await runWindowAfter((signal) =>
+          work(signal, globalThis.fetch, holdsNoStoreLane),
+        );
         return {
           ...result,
           droppedActivities: result.droppedActivities ?? EMPTY_DROPPED_ACTIVITIES,
@@ -331,7 +334,7 @@ describe("coach operations", () => {
           ...base,
           async runActivityWrite(work) {
             return {
-              value: await base.runExclusive(work),
+              value: await base.runExclusive((signal) => work(signal, holdsNoStoreLane)),
               activityReadAvailable: false,
             };
           },

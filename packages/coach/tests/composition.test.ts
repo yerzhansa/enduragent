@@ -321,7 +321,7 @@ function runtime(
       droppedActivities: EMPTY_DROPPED_ACTIVITIES,
     }),
     async runWindowAfter(work) {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return { ...(await runWindow()), droppedActivities: EMPTY_DROPPED_ACTIVITIES };
     },
     runExclusive,
@@ -329,7 +329,7 @@ function runtime(
     abortActiveWindow: () => () => {},
     async runActivityWrite(work) {
       return {
-        value: await runExclusive(work),
+        value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
         activityReadAvailable: true,
       };
     },
@@ -2143,7 +2143,7 @@ describe("local coach composition", () => {
     }).snapshot();
     const selectedRuntime = runtime(trace);
     const runWindowAfter = vi.fn<LocalStoreRuntime["runWindowAfter"]>(async (work) => {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       const current = runtimeOptions?.readConfig?.();
       if (current === undefined) throw new Error("Expected live runtime configuration.");
       windows.push({ ...current.intervals });
@@ -2362,7 +2362,7 @@ describe("local coach composition", () => {
       let runtimeOptions: LocalStoreRuntimeOptions | undefined;
       const selectedRuntime = runtime();
       const runWindowAfter = vi.fn<LocalStoreRuntime["runWindowAfter"]>(async (work) => {
-        await work(new AbortController().signal, globalThis.fetch);
+        await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
         windows.push(runtimeOptions?.readConfig?.().intervals.apiKey ?? "");
         return selectedRuntime.runWindow();
       });
@@ -2701,7 +2701,7 @@ describe("local coach composition", () => {
     const selectedRuntime = runtime(trace);
     const runWindowAfter = vi.fn<LocalStoreRuntime["runWindowAfter"]>((work) =>
       selectedRuntime.runExclusive(async (signal) => {
-        await work(signal, globalThis.fetch);
+        await work(signal, globalThis.fetch, holdsNoStoreLane);
         const current = runtimeOptions?.readConfig?.();
         if (current === undefined) throw new Error("Expected live runtime configuration.");
         windows.push({ ...current.intervals });
@@ -2795,7 +2795,7 @@ describe("local coach composition", () => {
     const runWindowAfter = vi.fn<LocalStoreRuntime["runWindowAfter"]>((work) => {
       windowController = new AbortController();
       activeWindow = (async () => {
-        await work(windowController!.signal, globalThis.fetch);
+        await work(windowController!.signal, globalThis.fetch, holdsNoStoreLane);
         return {
           published: true,
           counts,
@@ -5870,7 +5870,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     const runWindowAfter = vi.fn<LocalStoreRuntime["runWindowAfter"]>(async (work) => {
       const previous = active;
       if (previous !== undefined) await Promise.allSettled([previous]);
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return launchWindow();
     });
     const baseRuntime = runtime();

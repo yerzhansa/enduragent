@@ -134,7 +134,7 @@ import {
 } from "./plan-creation-composition.js";
 import {
   createStoreRuntime,
-  holdsNoStoreLane,
+  type OffStoreLane,
   type StoreRuntime,
   type StoreRuntimeDependencies,
   type StoreRuntimeOptions,
@@ -997,7 +997,7 @@ export async function createLocalCoachComposition(
     const applyRuntimeConfig = async (
       request: ConfigureRuntimeRpcParams,
       signal: AbortSignal,
-      offStoreLane = holdsNoStoreLane,
+      offStoreLane: OffStoreLane,
     ): Promise<ConfigureRuntimeRpcRefusalReason | void> => {
       signal.throwIfAborted();
       const refusal = runtimeConfigRefusal(request, unapprovedConfig, input.env);
@@ -1269,7 +1269,7 @@ export async function createLocalCoachComposition(
       let ownerSucceeded = false;
       initialRefreshPromise = initialPlanCompletion
         .then(() =>
-          runtime.runWindowAfter(async (signal, _fetch, offStoreLane = holdsNoStoreLane) => {
+          runtime.runWindowAfter(async (signal, _fetch, offStoreLane) => {
             const initializationSignal = AbortSignal.any([signal, initialRefreshController.signal]);
             initializationSignal.throwIfAborted();
             initialRefreshConfigCaptured = true;

@@ -61,7 +61,7 @@ import { readBackfillState } from "./backfill-state.js";
 import type { LocalStoreRuntime } from "./composition.js";
 import { isIntervalsCredentialUsable } from "./intervals-credential-usable.js";
 import type { CoachStoreWriterContext } from "./runtime.js";
-import type { OffStoreLane } from "./store-runtime.js";
+import { holdsNoStoreLane, type OffStoreLane } from "./store-runtime.js";
 import { createUnitsPreferenceService } from "./units-preference.js";
 
 import {
@@ -91,7 +91,7 @@ export interface CreateCoachOperationsInput {
   readonly applyRuntimeConfig: (
     request: ConfigureRuntimeRpcParams,
     signal: AbortSignal,
-    offStoreLane?: OffStoreLane,
+    offStoreLane: OffStoreLane,
   ) => Promise<ConfigureRuntimeRpcRefusalReason | void>;
   readonly verifyIntervalsCredential?: (
     request: VerifyIntervalsCredentialRpcParams,
@@ -328,8 +328,8 @@ export function createCoachOperations(
           : undefined;
       const configured = enqueueRuntimeConfiguration(async () => {
         const apply = async (
-          admissionSignal?: AbortSignal,
-          offStoreLane?: OffStoreLane,
+          admissionSignal: AbortSignal | undefined,
+          offStoreLane: OffStoreLane,
         ): Promise<ConfigureRuntimeRpcResult> => {
           const signal =
             admissionSignal === undefined
@@ -363,7 +363,7 @@ export function createCoachOperations(
           });
         };
         return parsedRequest.intervals === undefined
-          ? apply()
+          ? apply(undefined, holdsNoStoreLane)
           : input.runtime.runOutsideWindow(apply);
       });
       return releaseWindow === undefined ? configured : configured.finally(releaseWindow);

@@ -269,7 +269,7 @@ export class StoreRuntime {
     work: (
       signal: AbortSignal,
       fetchOffStoreLane: typeof globalThis.fetch,
-      offStoreLane?: OffStoreLane,
+      offStoreLane: OffStoreLane,
     ) => Promise<void>,
   ): Promise<StoreWindowResult> {
     if (typeof work !== "function")
@@ -305,7 +305,7 @@ export class StoreRuntime {
   }
 
   runOutsideWindow<T>(
-    work: (signal: AbortSignal, offStoreLane?: OffStoreLane) => Promise<T>,
+    work: (signal: AbortSignal, offStoreLane: OffStoreLane) => Promise<T>,
   ): Promise<T> {
     if (typeof work !== "function") {
       return Promise.reject(new TypeError("Exclusive work must be a function."));
@@ -528,7 +528,7 @@ LIMIT 1`,
   }
 
   runActivityWrite<T>(
-    work: (signal: AbortSignal, offStoreLane?: OffStoreLane) => Promise<T>,
+    work: (signal: AbortSignal, offStoreLane: OffStoreLane) => Promise<T>,
     workoutKeys: (value: T) => readonly string[],
   ): Promise<StoreWriteResult<T>> {
     return this.runOutsideWindow(async (signal, offStoreLane) => {
