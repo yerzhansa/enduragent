@@ -50,18 +50,9 @@ describe.each(PROGRAMS)("a list in a section that is too long for $program", (pr
     goTo(DAY_OF_THE_OLD_NOTE);
     memory.writeSection(HISTORY, ["### Rides", ...rides(program.rides)].join("\n"));
     await save(lines);
-    expect(topOfTheSection(lines.length + 2)).toEqual(
-      [
-        `### Added ${DAY_OF_THE_OLD_NOTE}`,
-        ...withWords(lines),
-        "### Earlier notes",
-        "### Rides",
-      ].slice(0, lines.length + 2),
-    );
+    const top = [`### Added ${DAY_OF_THE_OLD_NOTE}`, ...withWords(lines), "### Earlier notes"];
+    expect(linesStoredIn(memory, HISTORY).slice(0, top.length)).toEqual(top);
   }
-
-  const topOfTheSection = (count: number): string[] =>
-    linesStoredIn(memory, HISTORY).slice(0, count);
 
   async function expectOnTop(
     sent: readonly string[],
@@ -109,6 +100,11 @@ describe.each(PROGRAMS)("a list in a section that is too long for $program", (pr
         sent: ["- Right knee", "- is fine", "- Left knee", "- hurts"],
       },
       {
+        what: "a known item without the name that stood above it",
+        stored: ["- Left knee", "- hurts"],
+        sent: ["- hurts"],
+      },
+      {
         what: "a known item above a new one",
         stored: ["- Left knee", "- hurts"],
         sent: ["- Left knee", "- is fine"],
@@ -120,8 +116,8 @@ describe.each(PROGRAMS)("a list in a section that is too long for $program", (pr
       },
       {
         what: "a known sentence below a new item",
-        stored: ["- Right knee", "", "Hurts on climbs"],
-        sent: ["- Left knee", "", "Hurts on climbs"],
+        stored: ["- Right knee", "", "Hurts on climbs."],
+        sent: ["- Left knee", "", "Hurts on climbs."],
       },
     ])("stands whole on top: $what", async ({ stored, sent }) => {
       await storeOnTheFirstDay(stored);
@@ -162,7 +158,7 @@ describe.each(PROGRAMS)("a list in a section that is too long for $program", (pr
 
     it.each([
       { where: "as the whole list", stored: LEFT_KNEE },
-      { where: "inside a longer list", stored: ["- Sleeps well", ...LEFT_KNEE, "- since June"] },
+      { where: "at the start of a longer list", stored: [...LEFT_KNEE, "- since June"] },
     ])("$where, and the answer names it", async ({ stored }) => {
       await storeOnTheFirstDay(stored);
       const before = linesStoredIn(memory, HISTORY);

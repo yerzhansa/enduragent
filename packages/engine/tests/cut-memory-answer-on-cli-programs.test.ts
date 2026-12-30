@@ -311,7 +311,7 @@ describe("a memory answer that is too long for the program", () => {
     it("and says how many lines it did not add when the names do not fit", async () => {
       store([]);
 
-      const [answer = ""] = await save([...rides(count).slice(1), "### Back", BACK]);
+      const [answer = ""] = await save([...rides(count - 1), "### Back", BACK]);
 
       expect(program.cut(answer)).toBe(answer);
       expect(JSON.parse(answer).data).toMatchObject({ saved: true, notAddedCount: count - 1 });
