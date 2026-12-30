@@ -24,7 +24,7 @@ export interface StoreDownloadTracker {
 }
 
 function hasLastByte(progress: StoreProgress): boolean {
-  return progress.packageBytes > 0 && progress.downloadedBytes === progress.packageBytes;
+  return knowsItsSize(progress) && progress.downloadedBytes === progress.packageBytes;
 }
 
 function knowsItsSize(progress: StoreProgress): boolean {
