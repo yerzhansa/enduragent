@@ -584,9 +584,12 @@ type AttemptOutcome =
   | { readonly kind: "stale-census"; readonly servers: readonly string[] };
 
 function logFailedInterrupt(error: unknown): void {
-  const message = error instanceof Error ? error.message : String(error);
   console.warn(
-    JSON.stringify({ event: "codex_turn_interrupt_failed", error: message.slice(0, 200) }),
+    JSON.stringify({
+      event: "codex_turn_interrupt_failed",
+      error: error instanceof Error ? error.name : "unknown",
+      exitCode: error instanceof CodexProcessExitError ? error.exitCode : undefined,
+    }),
   );
 }
 

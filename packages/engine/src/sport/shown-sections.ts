@@ -106,7 +106,7 @@ function linesOf(text: string): string[] {
     .filter((line) => line !== "");
 }
 
-function keepsEveryLine(stored: string, shown: string, content: string): boolean {
+export function keepsEveryLine(stored: string, shown: string, content: string): boolean {
   const storedLines = linesOf(stored);
   const shownLines = linesOf(shown);
   const sameLines = shownLines.length === storedLines.length;
