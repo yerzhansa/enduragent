@@ -109,7 +109,12 @@ async function reply(
 }
 
 describe("a memory answer that is too long for the program", () => {
-  const LONG = [
+  type LongText = typeof UNKNOWN_MODEL & {
+    readonly text: string;
+    readonly lines: string[];
+    readonly sendsOnlyTheNewFact?: boolean;
+  };
+  const LONG: readonly LongText[] = [
     { ...UNKNOWN_MODEL, text: "English", lines: rides(300) },
     { ...UNKNOWN_MODEL, text: "Russian", lines: rides(200, RIDE_IN_RUSSIAN) },
     { ...KNOWN_MODEL, text: "English", lines: rides(1_050), sendsOnlyTheNewFact: true },
