@@ -357,8 +357,6 @@ function backend(overrides: Partial<CoachEngine> = {}): CoachEngine {
     resumeCoachDecision: async () => {
       throw new Error("not implemented");
     },
-    resetSession: async () => ({ memoryFlushed: true }),
-    hasSession: async () => ({ hasSession: false }),
     getAthleteState: async () => state,
     ...overrides,
   };
@@ -2724,13 +2722,13 @@ describe("local coach composition", () => {
         },
         createBackend: () =>
           backend({
-            hasSession: async () => {
+            getCoachDecision: async () => {
               if (holdCall) {
                 holdCall = false;
                 markCallEntered();
                 await callGate;
               }
-              return { hasSession: true };
+              return { decision: null };
             },
           }),
         createRepository: () => ({
@@ -2755,7 +2753,7 @@ describe("local coach composition", () => {
       true,
     );
 
-    const activeCall = lifecycle.engine.hasSession({ chatId: "race" });
+    const activeCall = lifecycle.engine.getCoachDecision({ chatId: "race" });
     await callEntered;
     const replacement = lifecycle.operations.configureRuntime({
       intervals: { api_key: "new-key", athlete_id: "new-athlete" },
@@ -2765,7 +2763,7 @@ describe("local coach composition", () => {
     const initialization = lifecycle.startInitialRefresh();
 
     releaseCall();
-    await expect(activeCall).resolves.toEqual({ hasSession: true });
+    await expect(activeCall).resolves.toEqual({ decision: null });
     await expect(replacement).resolves.toMatchObject({ status: "applied" });
     await expect(initialization).resolves.toBeUndefined();
     await vi.waitFor(() => expect(windows).toHaveLength(1));
@@ -2853,7 +2851,7 @@ describe("local coach composition", () => {
     expect(ownerSettled).toBe(true);
   });
 
-  it("backs all four methods with a real writer store, repository, resolver, and persisted render", async () => {
+  it("backs both chat and getAthleteState with a real writer store, repository, resolver, and persisted render", async () => {
     const home = await freshHome();
     await mkdir(home.storeDir, { recursive: true });
     const store = openSqliteStorage(join(home.storeDir, "store.db"));
@@ -2897,8 +2895,6 @@ describe("local coach composition", () => {
               return { text: "anchored" };
             },
             getAthleteState: () => input.ports.stateReader.getAthleteState(),
-            hasSession: async () => ({ hasSession: true }),
-            resetSession: async () => ({ memoryFlushed: true }),
           }),
         now: () => 1_752_796_800_000,
       },
@@ -2908,12 +2904,6 @@ describe("local coach composition", () => {
       text: "anchored",
     });
     expect(chatRequest?.turn?.resolvedCs).toMatchObject({ kind: "ftp", watts: 275 });
-    await expect(lifecycle.engine.hasSession({ chatId: "x" })).resolves.toEqual({
-      hasSession: true,
-    });
-    await expect(lifecycle.engine.resetSession({ chatId: "x" })).resolves.toEqual({
-      memoryFlushed: true,
-    });
     await expect(lifecycle.engine.getAthleteState()).resolves.toMatchObject({
       currentStatus: state.currentStatus,
       derivedMetrics: state.derivedMetrics,
@@ -3607,12 +3597,12 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
           const models = input.ports.config.models;
           return backend({
             chat: async () => ({ text: String(models.catalogRevision) }),
-            hasSession: async () => {
+            stopChat: async () => {
               if (models.catalogRevision === 17) {
                 enterOld();
                 await oldRelease;
               }
-              return { hasSession: models.catalogRevision === 17 };
+              return { stopped: models.catalogRevision === 17 };
             },
           });
         },
@@ -3628,7 +3618,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     );
 
     expect(received[0]?.ports.config.models.catalogRevision).toBe(17);
-    const pending = lifecycle.engine.hasSession({ chatId: "catalog" });
+    const pending = lifecycle.engine.stopChat!({ chatId: "catalog", turnId: "turn-1" });
     await oldEntered;
     await writeAcceptedModelCatalog(home, 18, 410_000, 18);
     let configurationSettled = false;
@@ -3680,7 +3670,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     expect(configurationSettled).toBe(false);
 
     releaseOld();
-    await expect(pending).resolves.toEqual({ hasSession: true });
+    await expect(pending).resolves.toEqual({ stopped: true });
     await expect(configuration).resolves.toMatchObject({ status: "applied" });
     await expect(
       lifecycle.engine.chat({ chatId: "catalog", message: "use revision 18" }),
@@ -3845,12 +3835,12 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         const generation = received.length;
         return backend({
           chat: async () => ({ text: input.ports.config.session.timezone }),
-          hasSession: async () => {
+          stopChat: async () => {
             if (generation === 1) {
               enterOld();
               await oldRelease;
             }
-            return { hasSession: input.ports.config.session.timezone === "UTC" };
+            return { stopped: input.ports.config.session.timezone === "UTC" };
           },
         });
       },
@@ -3861,7 +3851,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       createResolver: () => missingResolver(),
     });
 
-    const oldCall = lifecycle.engine.hasSession({ chatId: "bundle" });
+    const oldCall = lifecycle.engine.stopChat!({ chatId: "bundle", turnId: "turn-1" });
     await oldEntered;
     let configurationSettled = false;
     const configuration = lifecycle.operations
@@ -3894,7 +3884,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     expect(runWindowAfter).not.toHaveBeenCalled();
 
     releaseOld();
-    await expect(oldCall).resolves.toEqual({ hasSession: true });
+    await expect(oldCall).resolves.toEqual({ stopped: true });
     await expect(configuration).resolves.toEqual({
       schemaVersion: 3,
       status: "applied",
@@ -4607,12 +4597,12 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         const generation = builds;
         return backend({
           chat: async () => ({ text: input.ports.config.session.timezone }),
-          hasSession: async () => {
+          stopChat: async () => {
             if (generation === 1) {
               enterOld();
               await oldRelease;
             }
-            return { hasSession: input.ports.config.session.timezone === "UTC" };
+            return { stopped: input.ports.config.session.timezone === "UTC" };
           },
         });
       },
@@ -4624,7 +4614,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       operationsDependencies: { runtimeConfigurationDeadlineMs: 5 },
     });
 
-    const oldCall = lifecycle.engine.hasSession({ chatId: "timeout" });
+    const oldCall = lifecycle.engine.stopChat!({ chatId: "timeout", turnId: "turn-1" });
     await oldEntered;
     const expired = lifecycle.operations.configureRuntime({
       session: { timezone: "Europe/Berlin" },
@@ -4632,7 +4622,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     await new Promise((resolve) => setTimeout(resolve, 20));
     releaseOld();
 
-    await expect(oldCall).resolves.toEqual({ hasSession: true });
+    await expect(oldCall).resolves.toEqual({ stopped: true });
     await expect(expired).rejects.toThrow();
     await expect(lifecycle.operations.getRuntimeConfig({})).resolves.toMatchObject({
       session: { timezone: "UTC" },

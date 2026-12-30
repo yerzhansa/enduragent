@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HANG_VERSION, createFakeClaude, type FakeClaude } from "./helpers/fake-claude.js";
 import {
-  CLAUDE_CLI_VERSION_FLOOR,
   assertVersionAtLeast,
   compareVersions,
   parseClaudeVersion,
@@ -191,10 +190,6 @@ describe("resolveClaudeBinary", () => {
 });
 
 describe("version parsing and floor", () => {
-  it("pins the floor at the spike-validated release", () => {
-    expect(CLAUDE_CLI_VERSION_FLOOR).toBe("2.1.248");
-  });
-
   it("parses the version out of the CLI banner", () => {
     expect(parseClaudeVersion("2.1.248 (Claude Code)\n")).toBe("2.1.248");
     expect(parseClaudeVersion("no version here")).toBeNull();

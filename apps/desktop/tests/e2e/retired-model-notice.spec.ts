@@ -71,8 +71,6 @@ class ScriptedCoach {
         return response({ schemaVersion: 1, revision: 0, items: [] });
       case "getChatAttachmentComposer":
         return response(composer);
-      case "hasSession":
-        return response({ hasSession: false });
       case "getCoachDecision":
         return response({ decision: null });
       case "getTimelinePage":

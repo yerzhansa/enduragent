@@ -368,5 +368,5 @@ export function createChatQueueRunner(
             request.recheckHeldAi === true,
           ),
   } satisfies QueueOperations;
-  return { operations, withQueueAuthority };
+  return { operations };
 }

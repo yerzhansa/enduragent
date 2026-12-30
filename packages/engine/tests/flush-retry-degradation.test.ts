@@ -30,16 +30,6 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
   }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   const ports = baseAgentConfig(dataDir);
@@ -111,53 +101,63 @@ function eventsNamed(warnSpy: ReturnType<typeof vi.spyOn>, name: string) {
 }
 
 describe("flush retry and degradation", () => {
-  it("a transient flush failure recovers via retry on resetSession", async () => {
+  it("a transient flush failure after a stale reset recovers via retry", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     let n = 0;
     const complete = vi.fn(async () => {
       n++;
-      if (n === 1) throw new Error("boom");
-      return mkAssistant("noted");
+      if (n === 2) throw new Error("boom");
+      return mkAssistant(`turn-${n}`);
     });
     const { agent } = await setupAgent(complete);
     seedSession("retry-ok", STALE_FOUR.slice(0, 2));
 
-    await expect(agent.resetSession("retry-ok")).resolves.toEqual({ memoryFlushed: true });
+    expect(await agent.chat("retry-ok", "hello")).toContain("turn-1");
+    await drain("retry-ok");
 
-    expect(complete).toHaveBeenCalledTimes(2);
-    expect(agent.hasSession("retry-ok")).toBe(false);
+    expect(complete).toHaveBeenCalledTimes(3);
     expect(listArchives("retry-ok")).toHaveLength(1);
 
     const failed = eventsNamed(warnSpy, "memory_flush_failed");
     expect(failed).toHaveLength(1);
-    expect(failed[0].trigger).toBe("explicit-reset");
+    expect(failed[0].trigger).toBe("stale-reset");
     expect(failed[0].attempt).toBe(1);
     expect(failed[0].maxAttempts).toBe(2);
     expect(failed[0].error).toBe("boom");
     expect(
-      warnSpy.mock.calls.some((c) => String(c[0]).includes("Pre-reset memory flush failed")),
+      warnSpy.mock.calls.some((c) =>
+        String(c[0]).includes("Queued stale-reset memory flush failed"),
+      ),
     ).toBe(false);
   });
 
-  it("a persistent flush failure on resetSession degrades but still archives", async () => {
+  it("a persistent flush failure after a stale reset degrades but still archives", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let n = 0;
     const complete = vi.fn(async () => {
-      throw new Error("boom");
+      n++;
+      if (n > 1) throw new Error("boom");
+      return mkAssistant("turn-1");
     });
     const { agent } = await setupAgent(complete);
     seedSession("retry-dead", STALE_FOUR.slice(0, 2));
 
-    await expect(agent.resetSession("retry-dead")).resolves.toEqual({ memoryFlushed: false });
+    expect(await agent.chat("retry-dead", "hello")).toContain("turn-1");
+    await drain("retry-dead");
 
-    expect(complete).toHaveBeenCalledTimes(2);
+    expect(complete).toHaveBeenCalledTimes(3);
     expect(listArchives("retry-dead")).toHaveLength(1);
-    expect(agent.hasSession("retry-dead")).toBe(false);
+    const session = readFileSync(join(dataDir, "sessions", "retry-dead.jsonl"), "utf-8");
+    expect(session).toContain("hello");
+    expect(session).not.toContain("old-fact-1");
 
     const failed = eventsNamed(warnSpy, "memory_flush_failed");
     expect(failed).toHaveLength(2);
-    expect(failed.every((e) => e.trigger === "explicit-reset")).toBe(true);
+    expect(failed.every((e) => e.trigger === "stale-reset")).toBe(true);
     expect(
-      warnSpy.mock.calls.some((c) => String(c[0]).includes("Pre-reset memory flush failed")),
+      warnSpy.mock.calls.some((c) =>
+        String(c[0]).includes("Queued stale-reset memory flush failed"),
+      ),
     ).toBe(true);
   });
 

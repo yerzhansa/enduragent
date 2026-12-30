@@ -19,8 +19,6 @@ let tempHome: string;
 let origHome: string | undefined;
 let dataDir: string;
 
-// Reset per test: the stub tools close over these module-level records so the
-// test can observe what each turn's tool actually saw.
 const readAnchors: Record<string, ResolvedCs | null> = {};
 const counters = { zones: 0 };
 
@@ -61,9 +59,6 @@ function mkAssistant(opts: {
   };
 }
 
-// Two lines keeps history below the zero-write archive-deferral threshold while
-// making the session stale under dailyResetHour:4, so the turn awaits the
-// stale-reset flush before its main generate.
 function seedStaleSession(chatId: string): void {
   const sessionsDir = join(dataDir, "sessions");
   mkdirSync(sessionsDir, { recursive: true, mode: 0o700 });
@@ -134,16 +129,6 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
   }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   return new CoachAgent(makeStubRunningSport(), baseAgentConfig(dataDir));
@@ -207,7 +192,6 @@ describe("per-turn state does not bleed across a parked memory flush", () => {
 
     expect(resA).toContain("done");
     expect(resB).toBe("done");
-    // Shared-field regression: B's 5.0 would have clobbered A's before A's tool ran.
     expect(readAnchors.A?.criticalSpeedMps).toBe(4.0);
     expect(readAnchors.B?.criticalSpeedMps).toBe(5.0);
   });
@@ -243,10 +227,6 @@ describe("per-turn state does not bleed across a parked memory flush", () => {
 
     expect(resA).toContain("done");
     expect(resB).toBe("done");
-    // One underlying execution per turn: the two identical calls WITHIN a turn
-    // share one memoized execution, and the second turn is NOT served from the
-    // first turn's cache. Shared cross-turn cache would yield 1; per-turn
-    // memoization lost entirely would yield 4.
     expect(counters.zones).toBe(2);
   });
 
@@ -292,8 +272,6 @@ describe("per-turn state does not bleed across a parked memory flush", () => {
     const resA = await aPromise;
 
     expect(resB).toBe(TAINTED_BY_WRITES_MESSAGE);
-    // Load-bearing: with a shared/bled write record, A's first (timeout) error
-    // would observe writesCommitted > 0 and refuse instead of retrying.
     expect(resA).toContain("A ok");
     expect(aMainCalls).toBe(2);
   });
