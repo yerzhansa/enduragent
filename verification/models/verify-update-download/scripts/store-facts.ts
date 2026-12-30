@@ -103,9 +103,12 @@ const onlyKnownSkipWrites = (s: Source): boolean =>
   has(block(s, "const errorAfterClick ="), "skipStepOne = true;") &&
   has(block(s, "const mustDownload ="), "skipStepOne = true;");
 
+// The controller names requestQuit twice: its type, and the one call in startShutdown.
 const onlyClickRestarts = (s: Source): boolean => {
   const all = file(s, CONTROLLER);
   return (
+    count(all, /\brequestQuit\b/g) === 2 &&
+    has(block(s, "const startShutdown ="), "input.requestQuit();") &&
     count(all, /\bclickRestart\b/g) === 2 &&
     has(block(s, "restart() {"), 'phase.kind === "ready") attempt(clickRestart);') &&
     count(all, /\blistAfterRestartClick\b/g) === 2 &&
@@ -291,7 +294,7 @@ export const STORE_ASK_FACTS: readonly StoreFact<StoreAskFlag>[] = [
   },
   {
     name: "NoRepeat",
-    says: "that silent download does not start after one that failed",
+    says: "that silent download does not start while the app remembers one that failed",
     read: (s) =>
       has(
         block(s, "const listAnswers ="),
@@ -515,7 +518,11 @@ export const STORE_INSTALL_FACTS: readonly StoreFact<StoreInstallFlag>[] = [
     says: "a failure, a no and the limit are reported, and the coordinator reopens the app, also after a quit that throws",
     read: (s) =>
       has(block(s, "const startShutdown ="), "if (!closed) shutdownNotStarted();") &&
-      has(block(s, "const installEnds ="), "const report = reportFailure;", "report?.();") &&
+      has(block(s, "const askInstall ="), 'if (outcome !== "done") installEnds(outcome);') &&
+      has(
+        block(s, "const installEnds ="),
+        '{ activity.end("answered"); remember({ downloaded: memory.downloaded && install !== "limit", install }); const report = reportFailure; reportFailure = undefined; report?.(); }',
+      ) &&
       has(
         block(s, "completeInstallAfterDrain(_allowFinalQuit, onInstallError) {"),
         "reportFailure = onInstallError;",
@@ -528,12 +535,13 @@ export const STORE_INSTALL_FACTS: readonly StoreFact<StoreInstallFlag>[] = [
   },
   {
     name: "InstallLimit",
-    says: "the install has a limit that also counts after the controller was closed",
+    says: "the install has one limit from its call on, which also counts after the controller was closed",
     read: (s) =>
       has(
         block(s, "const askInstall ="),
-        'install.limit("install", STORE_INSTALL_LIMIT_MS, installLimit);',
+        'const install = beginActivity(); install.limit("install", STORE_INSTALL_LIMIT_MS, installLimit); install.run(store.install(update, how),',
       ) &&
+      count(file(s, CONTROLLER), /limit\("install"/gi) === 1 &&
       has(block(s, "const installLimit ="), 'activity.end("cancel"); installEnds("limit");') &&
       has(block(s, "close() {"), 'if (phase.kind !== "installing") giveUp(); }') &&
       !/\bphase = |\benter\(/.test(block(s, "close() {")),
