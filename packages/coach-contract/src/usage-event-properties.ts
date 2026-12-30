@@ -73,10 +73,10 @@ export const UsageEventPropertySchemas = {
     trigger: z.enum(["auto", "manual"]),
     result: z.enum(["current", "available", "failed"]),
   }),
-  update_downloaded: z.strictObject({ to_version: Version }),
+  update_downloaded: z.strictObject({ to_version: Version.optional() }),
   update_restart_pressed: z.strictObject({
     placement: z.enum(["sidebar", "settings"]),
-    to_version: Version,
+    to_version: Version.optional(),
   }),
   update_failed: z.strictObject({
     stage: z.enum(["check", "download", "install"]),

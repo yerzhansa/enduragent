@@ -568,7 +568,19 @@
       "title": "App",
       "unavailable": "Uppdateringar är inte tillgängliga",
       "version": "Version {{version}}",
-      "versionUnknown": "okänd"
+      "versionUnknown": "okänd",
+      "available": "En uppdatering är tillgänglig",
+      "confirmDownload": "Windows ber dig att bekräfta hämtningen",
+      "downloadAction": "Hämta uppdatering",
+      "downloadingUpdate": "Hämtar uppdatering",
+      "downloadingUpdateMilestone": "Hämtar uppdatering — {{percent}}%",
+      "downloadingUpdateProgress": "Hämtar uppdatering — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Hämtar uppdatering — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Det kan ta några minuter, och Windows kan be dig att bekräfta.",
+      "notInstalled": "Uppdateringen installerades inte",
+      "notStarted": "Uppdateringen startade inte. Försök igen",
+      "ready": "En uppdatering är redo att installeras",
+      "restartingUpdate": "Startar om för att installera uppdateringen"
     },
     "athlete": {
       "futurePrefix": "För framtida cykelturer: ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Starta om och uppdatera till version {{version}}",
       "restarting": "Startar om…",
-      "restartingVersion": "Startar om för att installera uppdatering till version {{version}}"
+      "restartingVersion": "Startar om för att installera uppdatering till version {{version}}",
+      "availableVersion": "Uppdatering till version {{version}} är tillgänglig",
+      "downloadVersion": "Hämta uppdatering {{version}}"
     },
     "views": {
       "activityReview": "Aktivitetsgranskning",

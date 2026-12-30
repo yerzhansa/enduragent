@@ -12,13 +12,34 @@ export interface PreloadUpdateDownloadProgress {
 export type PreloadUpdateState =
   | { readonly status: "disabled" | "store-managed" | "idle" | "checking" | "current" }
   | {
-      readonly status: "downloading";
-      readonly version: string;
-      readonly progress?: PreloadUpdateDownloadProgress;
+      readonly status: "available";
+      readonly version?: string;
+      readonly notice?: "not-started" | "download-failed" | "not-installed";
     }
-  | { readonly status: "preparing" | "downloaded" | "installing"; readonly version: string }
+  | {
+      readonly status: "asking-store" | "asking-permission" | "asking-restart";
+      readonly version?: string;
+    }
+  | {
+      readonly status: "downloading";
+      readonly version?: string;
+      readonly progress?: PreloadUpdateDownloadProgress;
+      readonly afterClick?: true;
+    }
+  | { readonly status: "preparing"; readonly version: string }
+  | {
+      readonly status: "downloaded";
+      readonly version?: string;
+      readonly notice?: "not-started" | "not-installed";
+    }
+  | { readonly status: "installing"; readonly version: string }
+  | {
+      readonly status: "installing";
+      readonly version?: string;
+      readonly installCall: "silent" | "window";
+    }
   | { readonly status: "restart-required"; readonly stage: "check" | "download" }
-  | { readonly status: "failed"; readonly stage: "check" | "download" };
+  | { readonly status: "failed"; readonly stage: "check" | "download" | "install" };
 
 function isStableVersion(value: unknown): value is string {
   return (
@@ -58,48 +79,99 @@ function parseUpdateDownloadProgress(value: unknown): PreloadUpdateDownloadProgr
   return { percent, transferredBytes, totalBytes, bytesPerSecond };
 }
 
+function onlyFields(
+  value: Record<string, unknown>,
+  required: readonly string[],
+  optional: readonly string[] = [],
+): void {
+  const present = optional.filter((key) => Object.hasOwn(value, key));
+  if (!exactKeys(value, [...required, ...present])) throw new TypeError();
+}
+
+function oneOf<Known extends string>(value: unknown, known: readonly Known[]): Known {
+  const found = known.find((candidate) => candidate === value);
+  if (found === undefined) throw new TypeError();
+  return found;
+}
+
+function parseVersion(value: unknown): string {
+  if (!isStableVersion(value)) throw new TypeError();
+  return value;
+}
+
+function parseOptionalVersion(value: Record<string, unknown>): { readonly version?: string } {
+  return Object.hasOwn(value, "version") ? { version: parseVersion(value.version) } : {};
+}
+
+function parseOptionalNotice<Notice extends string>(
+  value: Record<string, unknown>,
+  known: readonly Notice[],
+): { readonly notice?: Notice } {
+  return Object.hasOwn(value, "notice") ? { notice: oneOf(value.notice, known) } : {};
+}
+
 export function parseUpdateState(value: unknown): PreloadUpdateState {
-  if (!record(value) || typeof value.status !== "string") throw new TypeError();
-  if (["disabled", "store-managed", "idle", "checking", "current"].includes(value.status)) {
-    if (!exactKeys(value, ["status"])) throw new TypeError();
-    return {
-      status: value.status as "disabled" | "store-managed" | "idle" | "checking" | "current",
-    };
-  }
-  if (value.status === "downloading") {
-    const hasProgress = Object.hasOwn(value, "progress");
-    if (
-      !exactKeys(value, hasProgress ? ["status", "version", "progress"] : ["status", "version"]) ||
-      !isStableVersion(value.version)
-    ) {
+  if (!record(value)) throw new TypeError();
+  const { status } = value;
+  switch (status) {
+    case "disabled":
+    case "store-managed":
+    case "idle":
+    case "checking":
+    case "current":
+      onlyFields(value, ["status"]);
+      return { status };
+    case "available":
+      onlyFields(value, ["status"], ["version", "notice"]);
+      return {
+        status,
+        ...parseOptionalVersion(value),
+        ...parseOptionalNotice(value, ["not-started", "download-failed", "not-installed"]),
+      };
+    case "asking-store":
+    case "asking-permission":
+    case "asking-restart":
+      onlyFields(value, ["status"], ["version"]);
+      return { status, ...parseOptionalVersion(value) };
+    case "downloading":
+      onlyFields(value, ["status"], ["version", "progress", "afterClick"]);
+      if (Object.hasOwn(value, "afterClick") && value.afterClick !== true) throw new TypeError();
+      return {
+        status,
+        ...parseOptionalVersion(value),
+        ...(Object.hasOwn(value, "progress")
+          ? { progress: parseUpdateDownloadProgress(value.progress) }
+          : {}),
+        ...(value.afterClick === true ? { afterClick: true } : {}),
+      };
+    case "preparing":
+      onlyFields(value, ["status", "version"]);
+      return { status, version: parseVersion(value.version) };
+    case "downloaded":
+      onlyFields(value, ["status"], ["version", "notice"]);
+      return {
+        status,
+        ...parseOptionalVersion(value),
+        ...parseOptionalNotice(value, ["not-started", "not-installed"]),
+      };
+    case "installing":
+      if (!Object.hasOwn(value, "installCall")) {
+        onlyFields(value, ["status", "version"]);
+        return { status, version: parseVersion(value.version) };
+      }
+      onlyFields(value, ["status", "installCall"], ["version"]);
+      return {
+        status,
+        ...parseOptionalVersion(value),
+        installCall: oneOf(value.installCall, ["silent", "window"]),
+      };
+    case "restart-required":
+      onlyFields(value, ["status", "stage"]);
+      return { status, stage: oneOf(value.stage, ["check", "download"]) };
+    case "failed":
+      onlyFields(value, ["status", "stage"]);
+      return { status, stage: oneOf(value.stage, ["check", "download", "install"]) };
+    default:
       throw new TypeError();
-    }
-    return hasProgress
-      ? {
-          status: "downloading",
-          version: value.version,
-          progress: parseUpdateDownloadProgress(value.progress),
-        }
-      : {
-          status: "downloading",
-          version: value.version,
-        };
   }
-  if (["preparing", "downloaded", "installing"].includes(value.status)) {
-    if (!exactKeys(value, ["status", "version"]) || !isStableVersion(value.version)) {
-      throw new TypeError();
-    }
-    return {
-      status: value.status as "preparing" | "downloaded" | "installing",
-      version: value.version,
-    };
-  }
-  if (
-    (value.status !== "failed" && value.status !== "restart-required") ||
-    !exactKeys(value, ["status", "stage"]) ||
-    (value.stage !== "check" && value.stage !== "download")
-  ) {
-    throw new TypeError();
-  }
-  return { status: value.status, stage: value.stage };
 }

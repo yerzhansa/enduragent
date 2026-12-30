@@ -568,7 +568,19 @@
       "title": "Program",
       "unavailable": "Opdateringer er utilgængelige",
       "version": "Version {{version}}",
-      "versionUnknown": "ukendt"
+      "versionUnknown": "ukendt",
+      "available": "En opdatering er tilgængelig",
+      "confirmDownload": "Windows beder dig bekræfte, at opdateringen skal hentes",
+      "downloadAction": "Hent opdatering",
+      "downloadingUpdate": "Henter opdatering",
+      "downloadingUpdateMilestone": "Henter opdatering — {{percent}} %",
+      "downloadingUpdateProgress": "Henter opdatering — {{percent}} % ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Henter opdatering — {{percent}} % ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Det kan tage et par minutter, og Windows beder dig måske om at bekræfte.",
+      "notInstalled": "Opdateringen blev ikke installeret",
+      "notStarted": "Opdateringen startede ikke. Prøv igen",
+      "ready": "En opdatering er klar",
+      "restartingUpdate": "Genstarter for at installere opdateringen"
     },
     "athlete": {
       "futurePrefix": "For fremtidige ture: ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Genstart for at opdatere til version {{version}}",
       "restarting": "Genstarter…",
-      "restartingVersion": "Genstarter for at installere opdatering til version {{version}}"
+      "restartingVersion": "Genstarter for at installere opdatering til version {{version}}",
+      "availableVersion": "Opdatering til version {{version}} er tilgængelig",
+      "downloadVersion": "Hent opdatering {{version}}"
     },
     "views": {
       "activityReview": "Aktivitetsgennemgang",

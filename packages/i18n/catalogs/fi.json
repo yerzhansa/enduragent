@@ -568,7 +568,19 @@
       "title": "Sovellus",
       "unavailable": "Päivitykset eivät ole käytettävissä",
       "version": "Versio {{version}}",
-      "versionUnknown": "tuntematon"
+      "versionUnknown": "tuntematon",
+      "available": "Päivitys on saatavilla",
+      "confirmDownload": "Windows pyytää sinua vahvistamaan latauksen",
+      "downloadAction": "Lataa päivitys",
+      "downloadingUpdate": "Ladataan päivitystä",
+      "downloadingUpdateMilestone": "Ladataan päivitystä — {{percent}} %",
+      "downloadingUpdateProgress": "Ladataan päivitystä — {{percent}} % ({{transferred}} / {{total}} Mt)",
+      "downloadingUpdateProgressWithSpeed": "Ladataan päivitystä — {{percent}} % ({{transferred}} / {{total}} Mt · {{speed}} Mt/s)",
+      "installWindowDetail": "Tämä voi kestää muutaman minuutin, ja Windows saattaa pyytää vahvistusta.",
+      "notInstalled": "Päivitystä ei asennettu",
+      "notStarted": "Päivitys ei alkanut. Yritä uudelleen",
+      "ready": "Päivitys on valmis asennettavaksi",
+      "restartingUpdate": "Käynnistetään uudelleen päivityksen asentamiseksi"
     },
     "athlete": {
       "futurePrefix": "Tuleville lenkeille: ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Käynnistä uudelleen ja päivitä versioon {{version}}",
       "restarting": "Käynnistetään uudelleen…",
-      "restartingVersion": "Käynnistetään uudelleen päivitysversion {{version}} asentamiseksi"
+      "restartingVersion": "Käynnistetään uudelleen päivitysversion {{version}} asentamiseksi",
+      "availableVersion": "Päivitysversio {{version}} on saatavilla",
+      "downloadVersion": "Lataa päivitys {{version}}"
     },
     "views": {
       "activityReview": "Suoritusten tarkastelu",

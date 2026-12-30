@@ -563,7 +563,19 @@
       "title": "アプリケーション",
       "unavailable": "アップデートを利用できません",
       "version": "バージョン{{version}}",
-      "versionUnknown": "不明"
+      "versionUnknown": "不明",
+      "available": "アップデートがあります",
+      "confirmDownload": "Windowsがダウンロードの確認を求めています",
+      "downloadAction": "アップデートをダウンロード",
+      "downloadingUpdate": "ダウンロード中: アップデート",
+      "downloadingUpdateMilestone": "ダウンロード中: アップデート — {{percent}}%",
+      "downloadingUpdateProgress": "ダウンロード中: アップデート — {{percent}}%（{{transferred}} / {{total}} MB）",
+      "downloadingUpdateProgressWithSpeed": "ダウンロード中: アップデート — {{percent}}%（{{transferred}} / {{total}} MB・{{speed}} MB/s）",
+      "installWindowDetail": "数分かかることがあります。また、Windowsから確認を求められる場合があります。",
+      "notInstalled": "アップデートのインストールに失敗しました",
+      "notStarted": "アップデートを開始できませんでした。もう一度お試しください",
+      "ready": "アップデートの準備ができました",
+      "restartingUpdate": "再起動中、アップデートをインストールします"
     },
     "athlete": {
       "futurePrefix": "今後のライドについて — ",
@@ -1238,7 +1250,9 @@
     "update": {
       "installVersion": "再起動して更新、バージョン{{version}}",
       "restarting": "再起動中…",
-      "restartingVersion": "アップデートバージョン{{version}}をインストールするため再起動中"
+      "restartingVersion": "アップデートバージョン{{version}}をインストールするため再起動中",
+      "availableVersion": "バージョン{{version}}へのアップデートがあります",
+      "downloadVersion": "アップデートをダウンロード、バージョン{{version}}"
     },
     "views": {
       "activityReview": "アクティビティの確認",

@@ -1,6 +1,6 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { MessageSquareWarning } from "lucide-react";
-import type { ReactElement } from "react";
+import { useRef, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { cn } from "@enduragent/ui";
 import { VIEWS } from "../../app/views";
@@ -16,6 +16,7 @@ export function Sidebar(): ReactElement {
   const activeView = useEnduragentStore((state) => state.activeView);
   const setActiveView = useEnduragentStore((state) => state.setActiveView);
   const settingsBusy = useEnduragentStore((state) => settingsMutationActive(state.settings));
+  const activePage = useRef<HTMLButtonElement>(null);
   const navigationLocked = activeView === "settings" && settingsBusy;
 
   return (
@@ -30,6 +31,7 @@ export function Sidebar(): ReactElement {
             <Button
               data-usage="sidebar.view.open"
               key={view.id}
+              ref={active ? activePage : undefined}
               type="button"
               variant="ghost"
               size="default"
@@ -70,7 +72,7 @@ export function Sidebar(): ReactElement {
         />
       </div>
       <div className="grid gap-0.5 border-t border-line p-inset">
-        <UpdateAvailableButton locked={navigationLocked} />
+        <UpdateAvailableButton locked={navigationLocked} activePage={activePage} />
         <SyncChip />
       </div>
     </aside>

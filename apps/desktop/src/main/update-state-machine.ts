@@ -15,6 +15,7 @@ export interface DesktopUpdateDownloadProgress {
 }
 
 export type DesktopUpdateNotice = "not-started" | "download-failed" | "not-installed";
+export type DesktopInstallCall = "silent" | "window";
 
 export type DesktopUpdateState =
   | { readonly status: "disabled" }
@@ -38,7 +39,11 @@ export type DesktopUpdateState =
       readonly status: "asking-store" | "asking-permission" | "asking-restart";
       readonly version?: string;
     }
-  | { readonly status: "installing"; readonly version?: string; readonly mayAsk?: true }
+  | {
+      readonly status: "installing";
+      readonly version?: string;
+      readonly installCall?: DesktopInstallCall;
+    }
   | { readonly status: "restart-required"; readonly stage: "check" | "download" }
   | { readonly status: "failed"; readonly stage: "check" | "download" | "install" };
 
@@ -73,6 +78,7 @@ export interface DesktopUpdateController {
   readonly download?: () => DesktopUpdateState;
   readonly subscribe: (listener: (state: DesktopUpdateState) => void) => () => void;
   readonly isInstallRequested?: () => boolean;
+  readonly lastInstallDeclined?: boolean;
   readonly completeInstallAfterDrain: (
     allowFinalQuit: () => void,
     onInstallError?: () => void,
@@ -237,7 +243,7 @@ export function copyDesktopUpdateState(state: DesktopUpdateState): DesktopUpdate
       return {
         status: "installing",
         ...version,
-        ...(state.mayAsk === true ? { mayAsk: true } : {}),
+        ...(state.installCall === undefined ? {} : { installCall: state.installCall }),
       };
     case "failed":
       return { status: "failed", stage: state.stage };
