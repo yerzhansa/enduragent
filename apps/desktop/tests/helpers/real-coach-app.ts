@@ -35,7 +35,11 @@ export type StubReply =
   | { readonly text: string; readonly ending: StubEnding }
   | { readonly status: number; readonly message: string }
   | { readonly errorPage: string }
-  | { readonly toolCalls: readonly StubToolCall[]; readonly after?: Promise<void> }
+  | {
+      readonly toolCalls: readonly StubToolCall[];
+      readonly text?: string;
+      readonly after?: Promise<void>;
+    }
   | {
       readonly stallAfter: string;
       readonly rest?: Promise<string>;
@@ -120,8 +124,9 @@ export class StubModelProvider {
             type: "function",
             function: { name: call.name, arguments: JSON.stringify(call.arguments) },
           }));
+          const content = answer.text ?? null;
           void (answer.after ?? Promise.resolve()).then(() => {
-            response.write(chunk({ role: "assistant", content: null, tool_calls }, null));
+            response.write(chunk({ role: "assistant", content, tool_calls }, null));
             response.write(chunk({}, "tool_calls"));
             response.end("data: [DONE]\n\n");
           });

@@ -245,10 +245,6 @@ function prepareChange(change: CardChange): PreparedChange {
   }
 }
 
-export function prepareCyclingWorkoutChanges(input: unknown): Preparation {
-  return prepareChangeSet(workoutChangeSetInputSchema.parse(input));
-}
-
 function prepareChangeSet(checked: ChangeSetInput): Preparation {
   if (checked.kind === "incomplete") return checked;
   if (checked.kind === "revise") {

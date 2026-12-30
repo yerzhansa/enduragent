@@ -66,7 +66,7 @@ describe("legacy current Plan dual-write adapter", () => {
     });
     await writeRows(legacyPlan());
     await writeRows({ ...legacyPlan(), name: "Updated Plan" });
-    expect(await repository.count()).toBe(1);
+    expect(await store.get("SELECT count(*) AS count FROM plan")).toEqual({ count: 1 });
     expect(await repository.readByOriginId("32cc7944-facd-4b56-b1a1-7dfe43e4bfe7")).toMatchObject({
       name: "Updated Plan",
     });
@@ -108,7 +108,7 @@ describe("legacy current Plan dual-write adapter", () => {
           targetDate,
         }),
       ).rejects.toEqual(error);
-      await expect(repository.count()).resolves.toBe(0);
+      expect(await store.get("SELECT count(*) AS count FROM plan")).toEqual({ count: 0 });
     },
   );
 });

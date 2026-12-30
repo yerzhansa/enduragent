@@ -2,7 +2,7 @@
 
 ## Releases and updates
 
-The desktop app uses its own SemVer from `apps/desktop/package.json` and releases under `enduragent-desktop@<version>`. The protected macOS workflow signs with Developer ID, notarizes with Apple, verifies the DMG, ZIP, blockmap, and `latest-mac.yml`, runs the signed update round trip, and makes the tested release the updater feed only after those checks pass. Packaged update checks use `https://updates.enduragent.icu/`, which serves the GitHub Release artifacts without sending the client through GitHub's download redirects.
+The desktop app uses its own SemVer from `apps/desktop/package.json` and releases under `enduragent-desktop@<version>`. The protected macOS workflow signs with Developer ID, notarizes with Apple, verifies the DMG, ZIP, blockmap, and `latest-mac.yml`, checks the app's signed identity against an earlier release, and makes the tested release the updater feed only after those checks pass. Packaged update checks use `https://updates.enduragent.icu/`, which serves the GitHub Release artifacts without sending the client through GitHub's download redirects.
 
 Official releases send a separate installation heartbeat to `ping.enduragent.icu` at startup and
 on a daily timer, limited to one attempt per installation in any 24-hour period. It contains only
@@ -16,6 +16,6 @@ Windows users install Enduragent from the Microsoft Store. `pnpm --filter @endur
 
 CI builds the synthetic-identity Store package on `windows-latest`, checks `AppxManifest.xml`, and registers and runs the packaged self-test on both `windows-latest` and Windows Server 2022 (`windows-2022`, build 20348, older than Windows 11). That self-test also loads the native Microsoft Store module (`native/windows-store-binding`) from the registered package and asks it for updates, without downloading or installing any. The app does not use the module yet, and the Mac package check refuses it. For releases, `.github/workflows/desktop-windows-release.yml` runs automatically after macOS publication (or manually via `workflow_dispatch`), builds the real-identity `.appx` with the pinned model catalog, runs the packaged self-test on both Windows runners, generates a draft `whats-new.txt`, and uploads `windows-store-release-<version>` as a CI artifact ready for Partner Center upload. The installation heartbeat runs as in other official releases.
 
-## Open at Login and uninstalling
+## Start at login and uninstalling
 
-Turn off **Open at Login** from Enduragent's menu-bar menu before removing the app. macOS can retain an inactive background-items record after unregistering it; Electron may report that record as `not-registered`. This is expected when both login-launch flags are off and does not mean Enduragent starts at login.
+Turn off **Start in background at login** in Enduragent's menu-bar menu, or **Start Enduragent at login** in Settings › Calendar, before removing the app. macOS can retain an inactive background-items record after unregistering it; Electron may report that record as `not-registered`. This is expected when both login-launch flags are off and does not mean Enduragent starts at login.

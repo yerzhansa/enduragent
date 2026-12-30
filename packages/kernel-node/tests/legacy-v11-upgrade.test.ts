@@ -4,11 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bundledAcceptedCatalog, type Config } from "@enduragent/core";
-import {
-  createLegacyWriterFence,
-  createPlanCreationRepository,
-  createPlanRepository,
-} from "@enduragent/kernel/planning";
+import { createLegacyWriterFence, createPlanCreationRepository } from "@enduragent/kernel/planning";
 import { runMigrations, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { createLocalCoachComposition } from "../../coach/src/composition.js";
@@ -242,7 +238,7 @@ describe("legacy v11 store upgrade and startup", () => {
 
     await startCompositionUntilReferenceBootstrap();
 
-    expect(await createPlanRepository(store).count()).toBe(0);
+    expect(await store.get("SELECT COUNT(*) AS count FROM plan")).toEqual({ count: 0 });
     await expectNoMarker();
   });
 
@@ -338,7 +334,7 @@ describe("legacy v11 store upgrade and startup", () => {
 
     await startCompositionUntilReferenceBootstrap();
 
-    expect(await createPlanRepository(store).count()).toBe(0);
+    expect(await store.get("SELECT COUNT(*) AS count FROM plan")).toEqual({ count: 0 });
     await expectNoMarker();
     await expect(
       repository.discard({
@@ -381,7 +377,7 @@ describe("legacy v11 store upgrade and startup", () => {
 
     await startCompositionUntilReferenceBootstrap();
 
-    expect(await createPlanRepository(store).count()).toBe(0);
+    expect(await store.get("SELECT COUNT(*) AS count FROM plan")).toEqual({ count: 0 });
     expect(await store.get("SELECT COUNT(*) AS count FROM plan_workout")).toEqual({ count: 0 });
     await expectNoMarker();
   });

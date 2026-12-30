@@ -14,21 +14,6 @@ export type XmlQuarantineCode =
   | "xml.invalid_coordinate"
   | "xml.overlap";
 
-export const XML_QUARANTINE_CODES = [
-  "xml.invalid_utf8",
-  "xml.doctype_forbidden",
-  "xml.processing_instruction_forbidden",
-  "xml.parse",
-  "xml.namespace",
-  "xml.missing_required",
-  "xml.duplicate",
-  "xml.invalid_number",
-  "xml.invalid_time",
-  "xml.non_chronological",
-  "xml.invalid_coordinate",
-  "xml.overlap",
-] as const satisfies readonly XmlQuarantineCode[];
-
 export const XML_QUARANTINE_MESSAGE = {
   "xml.invalid_utf8": "Input is not valid UTF-8.",
   "xml.doctype_forbidden": "DTD and entity declarations are forbidden.",

@@ -1,6 +1,6 @@
 # UI copy standard
 
-Desktop UI strings are short, plain cycling English. `pnpm check:ui-copy` enforces the measurable parts of these rules on `packages/i18n/catalogs/en.json`, and root `pnpm check` runs it in CI.
+Desktop UI strings are short, plain cycling English. `pnpm check:ui-copy` checks the measurable parts of these rules on `packages/i18n/catalogs/en.json`. Root `pnpm check` runs it too, locally and in CI, and there a finding is only a warning.
 
 ## Scope
 
