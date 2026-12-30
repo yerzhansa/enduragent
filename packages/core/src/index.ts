@@ -38,6 +38,7 @@ export {
   type UsageLedgerReadResult,
 } from "./usage-ledger.js";
 export { usageLedgerPort } from "./usage-ledger-port.js";
+export { atomicWriteFileSync } from "./io/atomic-write-file-sync.js";
 export { atomicWriteJson } from "./io/atomic-write-json.js";
 export {
   MODEL_CATALOG_ENDPOINT,

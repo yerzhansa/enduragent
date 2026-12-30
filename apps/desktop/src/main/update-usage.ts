@@ -61,17 +61,22 @@ export function followDesktopUpdateUsage(input: {
       }
       manual = false;
     }
-    if (after.status === "failed" || after.status === "restart-required") {
+    if (
+      (after.status === "failed" || after.status === "restart-required") &&
+      after.stage !== "install"
+    ) {
       input.record({
         name: "update_failed",
         properties: { stage: after.stage, outcome: after.status },
       });
     }
-    if (after.status === "downloaded") {
+    if (after.status === "downloaded" && after.version !== undefined) {
       input.record({ name: "update_downloaded", properties: { to_version: after.version } });
       if (input.installsOnQuit) input.expectUpdate(after.version, "on-quit");
     }
-    if (after.status === "installing") input.expectUpdate(after.version, "restart-button");
+    if (after.status === "installing" && after.version !== undefined) {
+      input.expectUpdate(after.version, "restart-button");
+    }
   };
   const unsubscribe = input.controller.subscribe(observe);
   return {

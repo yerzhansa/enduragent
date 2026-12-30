@@ -1114,6 +1114,12 @@ export const COVERED: readonly Covered[] = [
   },
   {
     file: COMPOSITION,
+    needle: "const refuseDisconnectWhileReplying =",
+    kind: "block",
+    models: "AthleteDisconnects (a clear is refused before the lane while a reply runs)",
+  },
+  {
+    file: COMPOSITION,
     needle: "const changesNothing =",
     kind: "statement",
     models: "ReplyRuns (a clear with no key changes nothing and waits)",
