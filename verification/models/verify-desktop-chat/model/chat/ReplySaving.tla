@@ -20,6 +20,9 @@ EXTENDS Integers, FiniteSets, TLC
   reply fails. The claim keeps that the note was saved, and a new try of the turn is
   told so. The note is here and not in ChatQueue.tla, which is too large for it.
 
+  When a step of the reply fails and this run saved nothing, the engine tries again by
+  itself in the same run. A tool call of the failed step never starts.
+
   From a saved reply on, the steps are the same as in DesktopChat.tla, so cards
   and questions are not here.
 
@@ -28,7 +31,8 @@ EXTENDS Integers, FiniteSets, TLC
 
 CONSTANTS
   Msgs,       \* messages that the athlete can send, in this order
-  MaxEvents,  \* how many times the disk can fill, the app can quit or the AI can refuse
+  MaxEvents,  \* how many times the disk can fill, the app can quit, the AI can refuse or a
+              \* step can fail
   Without     \* the design rules that are taken out
 
 AllRules == {
@@ -36,7 +40,7 @@ AllRules == {
   "one-save-at-a-time", "close-saved-turns", "send-in-order", "unsaved-holds-the-queue",
   "save-again-without-a-press", "saving-wakes-the-queue", "part-is-no-reply",
   "new-try-forgets-the-end", "tell-the-saved-note", "claim-keeps-the-note",
-  "restart-keeps-the-note" }
+  "restart-keeps-the-note", "failed-step-starts-nothing" }
 
 ASSUME Without \subseteq AllRules
 
@@ -188,6 +192,20 @@ Refuse ==
   /\ events' = events + 1
   /\ UNCHANGED <<up, full, msg, kept, saving, saves, finished>>
 
+(* A step of the reply fails, for example because the service is down. The engine tries
+   again in the same run, so that try is not told of a note. The failed step can hold a
+   call that saves a note. That call must never start: the new try saves the note again.
+   With a note in the claim, this step changes nothing, so it is left out. *)
+StepFails ==
+  /\ reply = "thinking"
+  /\ ~noted.claim
+  /\ events < MaxEvents
+  /\ noted' \in IF On("failed-step-starts-nothing") \/ full \/ noted.times = 2
+                 THEN {noted}
+                 ELSE {noted, [noted EXCEPT !.times = @ + 1]}
+  /\ events' = events + 1
+  /\ UNCHANGED <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth>>
+
 (* When the disk is full, the claim perhaps cannot keep how the reply ended, and the
    written part of a cut reply is lost. *)
 EndsEarly(how) ==
@@ -275,7 +293,7 @@ Next ==
   \/ \E m \in Msgs : Send(m)
   \/ Retry \/ Discard
   \/ StartNext \/ StartAgain \/ Finish \/ StopOrFail \/ CutOff
-  \/ SaveNote \/ Refuse
+  \/ SaveNote \/ Refuse \/ StepFails
   \/ FirstSave \/ TickSaves \/ (\E s \in Savers : EndSave(s)) \/ CloseTurn
   \/ Fill \/ Free \/ Quit \/ Start
 
@@ -296,7 +314,8 @@ SavedAtMostOnce == \A m \in Msgs : saves[m] <= 1
    closed during the reply, the claim says nothing about its end. *)
 EndIsTrue == (Stopped /\ ~IsKept /\ ~InHistory(Claim)) => ended \in {"none", truth}
 
-(* Issue 519: a new try of the same turn does not save the note of an earlier try. *)
+(* Issue 519: a new try of the same turn does not save the note of an earlier try. This is
+   also so for the try that the engine starts by itself. *)
 NothingIsSavedTwice == noted.times <= 1
 
 DiscardedIsNeverSaved == \A m \in Msgs : msg[m] = "dropped" => saves[m] = 0

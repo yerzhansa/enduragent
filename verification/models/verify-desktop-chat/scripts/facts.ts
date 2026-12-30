@@ -277,6 +277,18 @@ const FACTS: readonly Fact[] = [
     sha: "edd0efada094",
   },
   {
+    file: `${ENGINE}/whole-steps.ts`,
+    code: "onlyWholeSteps",
+    rules: ["failed-step-starts-nothing"],
+    sha: "659ad871cd26",
+  },
+  {
+    file: `${ENGINE}/reply-end.ts`,
+    code: "textOfReply",
+    rules: ["part-is-no-reply"],
+    sha: "450a966d32e9",
+  },
+  {
     file: `${ENGINE}/reply-end.ts`,
     code: "requireWholeReply",
     rules: ["part-is-no-reply"],
