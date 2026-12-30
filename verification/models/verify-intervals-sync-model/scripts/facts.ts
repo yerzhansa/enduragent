@@ -1181,7 +1181,6 @@ export const AFTER_DISCONNECT_RULES: readonly RuleFact[] = [
       {
         when: (f) => !f.DownloadsAgain,
         fixedWith: { DownloadsAgain: true },
-        issue: "592",
         because: "a Disconnect that is refused or fails leaves the download stopped",
       },
     ],

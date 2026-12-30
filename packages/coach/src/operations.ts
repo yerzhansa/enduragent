@@ -86,6 +86,7 @@ export interface CreateCoachOperationsInput {
     read(): Promise<Readonly<{ apiKey: string; athleteId: string }>>;
   }>;
   readonly intervalsVerificationPending?: () => boolean;
+  readonly closing?: AbortSignal;
   readonly historyNewestDate: () => string;
   readonly calendarTimeZone: () => string;
   readonly refuseWhileReplying?: (
@@ -199,6 +200,24 @@ export function createCoachOperations(
     if (!isIntervalsCredentialUsable(credentials.apiKey)) return undefined;
     return (await readBackfillState(store)).kind === "in-progress" ? credentials : undefined;
   };
+  const windowWithPendingHistory = (stop: AbortSignal) =>
+    input.runtime.runWindowAfter(async (windowSignal, fetchOffStoreLane) => {
+      const signal = AbortSignal.any([stop, windowSignal]);
+      const credentials = await resumableHistoryCredentials(signal);
+      if (credentials === undefined) return;
+      await downloadHistory(credentials, signal, fetchOffStoreLane);
+    });
+  const closing = input.closing ?? new AbortController().signal;
+  const downloadAgain = async (): Promise<void> => {
+    try {
+      if (closing.aborted) return;
+      if (!isIntervalsCredentialUsable((await input.intervalsCredentials.read()).apiKey)) return;
+      await windowWithPendingHistory(closing);
+    } catch (error) {
+      if (closing.aborted) return;
+      createSubsystemLogger("sync", input.home.root).error("stopped_download_failed_again", error);
+    }
+  };
 
   const deliver = (
     onEvent: ((event: OperationProgressEvent) => void) | undefined,
@@ -287,12 +306,7 @@ export function createCoachOperations(
       try {
         const pending = await input.runtime.runExclusive(() => resumableHistoryCredentials(signal));
         if (pending === undefined) return;
-        await input.runtime.runWindowAfter(async (windowSignal, fetchOffStoreLane) => {
-          const resumeSignal = AbortSignal.any([signal, windowSignal]);
-          const credentials = await resumableHistoryCredentials(resumeSignal);
-          if (credentials === undefined) return;
-          await downloadHistory(credentials, resumeSignal, fetchOffStoreLane);
-        });
+        await windowWithPendingHistory(signal);
       } catch (error) {
         if (signal.aborted) return;
         createSubsystemLogger("sync", input.home.root).error(
@@ -338,10 +352,13 @@ export function createCoachOperations(
         callerSignal === undefined
           ? deadlineSignal
           : AbortSignal.any([deadlineSignal, callerSignal]);
-      const releaseWindow =
+      let stoppedADownload = false;
+      const letDownloadsIn =
         parsedRequest.intervals?.clear_credential === true
-          ? input.runtime.abortActiveWindow(new Error("intervals.icu credential cleared"))
-          : undefined;
+          ? input.runtime.abortActiveWindow(new Error("intervals.icu credential cleared"), () => {
+              stoppedADownload = true;
+            })
+          : () => undefined;
       const configured = enqueueRuntimeConfiguration(async () => {
         const apply = async (
           admissionSignal: AbortSignal | undefined,
@@ -354,7 +371,6 @@ export function createCoachOperations(
           signal.throwIfAborted();
           offerIntervalsCredential();
           const refusal = await input.applyRuntimeConfig(parsedRequest, signal, offStoreLane);
-          releaseWindow?.();
           if (refusal === undefined && parsedRequest.intervals?.clear_credential === true) {
             offeredIntervalsCredential = "";
           }
@@ -372,9 +388,14 @@ export function createCoachOperations(
         };
         return parsedRequest.intervals === undefined
           ? apply(undefined, holdsNoStoreLane)
-          : input.runtime.runOutsideWindow(apply);
+          : input.runtime.runOutsideWindow((admissionSignal, offStoreLane) =>
+              apply(admissionSignal, offStoreLane).finally(letDownloadsIn),
+            );
       });
-      return releaseWindow === undefined ? configured : configured.finally(releaseWindow);
+      return configured.finally(() => {
+        letDownloadsIn();
+        if (stoppedADownload) void downloadAgain();
+      });
     },
     verify_intervals_credential(
       request: VerifyIntervalsCredentialRpcParams,

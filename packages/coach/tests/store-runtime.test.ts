@@ -1303,6 +1303,26 @@ describe("StoreRuntime", () => {
     );
   });
 
+  it("tells only the first of two stops that it stopped the window", async () => {
+    const { runtime } = await makeRuntime();
+    const window = runtime.runWindowAfter(
+      (signal) =>
+        new Promise<void>((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }),
+    );
+    const stoppedByTheFirst = vi.fn();
+    const stoppedByTheSecond = vi.fn();
+    const letInAfterTheFirst = runtime.abortActiveWindow(new Error("first"), stoppedByTheFirst);
+    const letInAfterTheSecond = runtime.abortActiveWindow(new Error("second"), stoppedByTheSecond);
+    await expect(window).rejects.toThrow("first");
+    expect(stoppedByTheFirst).toHaveBeenCalledOnce();
+    expect(stoppedByTheSecond).not.toHaveBeenCalled();
+    letInAfterTheFirst();
+    letInAfterTheSecond();
+    await runtime.close();
+  });
+
   it("aborts a completed activity write before publication attestation on close", async () => {
     const readonlyStore = emptyReadonlyStore();
     const { runtime } = await makeRuntime(config, undefined, readonlyStore);

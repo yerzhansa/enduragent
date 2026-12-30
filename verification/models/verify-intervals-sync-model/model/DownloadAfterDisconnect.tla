@@ -38,8 +38,8 @@ VARIABLES
     aborted,  \* the download on the lane was told to stop
     queue,    \* who waits for the window lane, in order
     disc,     \* [Disconnects -> "idle" | "waits" | "applies" | "ended" | "done"]
-    pending,  \* windowAborts: Disconnects that stop each download that gets the lane
-    stopped,  \* the code's note that a Disconnect stopped a download
+    pending,  \* windowStops: Disconnects that stop each download that gets the lane
+    stopped,  \* Disconnects that noted that they stopped a download
     lost,     \* a Disconnect stopped a download, and none has finished since
     syncs,    \* syncs left: the first one, a scheduled one, "Sync now"
     quit,     \* the coach process was told to stop
@@ -61,7 +61,10 @@ EndsAtOnce(download) ==
     \/ key = "gone" /\ (download = "again" => ReadsKeyAtStart)
 
 \* store-runtime.ts admit(): the next waiter gets the window lane. A download that
-\* gets it while a Disconnect is pending is stopped before it starts.
+\* gets it while a Disconnect is pending is stopped before it starts. The Disconnect
+\* that was pressed first notes it; the others find it stopped already.
+FirstPending == IF "first" \in pending THEN {"first"} ELSE pending
+
 LaneGrants ==
     /\ lane = "free" /\ queue # <<>>
     /\ queue' = Tail(queue)
@@ -75,7 +78,7 @@ LaneGrants ==
          [] OTHER ->
             /\ lane' = next
             /\ aborted' = (pending # {})
-            /\ stopped' = (stopped \/ pending # {})
+            /\ stopped' = stopped \cup FirstPending
             /\ lost' = (lost \/ pending # {})
             /\ late' = (late \/ quit)
             /\ UNCHANGED disc
@@ -99,32 +102,31 @@ AthleteDisconnects(d) ==
     /\ disc' = [disc EXCEPT ![d] = "waits"]
     /\ pending' = pending \cup {d}
     /\ queue' = Append(queue, d)
-    /\ IF lane \in Downloads
-       THEN aborted' = TRUE /\ stopped' = TRUE /\ lost' = TRUE
+    /\ IF lane \in Downloads /\ ~aborted
+       THEN aborted' = TRUE /\ stopped' = stopped \cup {d} /\ lost' = TRUE
        ELSE UNCHANGED <<aborted, stopped, lost>>
     /\ UNCHANGED <<key, lane, syncs, quit, late>>
 
-\* The way out of applyRuntimeConfig. An error, also one after the key was removed,
-\* leaves the lane while the Disconnect is still pending.
+\* The way out of applyRuntimeConfig. Downloads may run again before the lane goes on,
+\* also after an error.
 DisconnectEnds(d, how) ==
     /\ lane = d
     /\ lane' = "free"
     /\ disc' = [disc EXCEPT ![d] = "ended"]
     /\ key' = IF how \in {"removed", "removed-then-threw"} THEN "gone" ELSE key
-    /\ pending' = IF how \in {"removed", "refused"} THEN pending \ {d} ELSE pending
+    /\ pending' = pending \ {d}
     /\ UNCHANGED <<aborted, queue, stopped, lost, syncs, quit, late>>
 
 \* configured.finally in configureRuntime.
 DisconnectLeaves(d) ==
     /\ disc[d] = "ended"
     /\ disc' = [disc EXCEPT ![d] = "done"]
-    /\ pending' = pending \ {d}
     /\ IF DownloadsAgain
-       THEN /\ stopped' = FALSE
-            /\ queue' = IF stopped /\ key = "in-use" /\ ~(quit /\ StopsAtQuit)
+       THEN /\ stopped' = stopped \ {d}
+            /\ queue' = IF d \in stopped /\ key = "in-use" /\ ~(quit /\ StopsAtQuit)
                         THEN Append(queue, "again") ELSE queue
        ELSE UNCHANGED <<stopped, queue>>
-    /\ UNCHANGED <<key, lane, aborted, lost, syncs, quit, late>>
+    /\ UNCHANGED <<key, lane, aborted, pending, lost, syncs, quit, late>>
 
 -----------------------------------------------------------------------------
 \* composition.ts close().
@@ -151,7 +153,7 @@ AllSettled ==
 Init ==
     /\ key = "in-use" /\ lane = "free" /\ aborted = FALSE /\ queue = <<>>
     /\ disc = [d \in Disconnects |-> "idle"] /\ pending = {}
-    /\ stopped = FALSE /\ lost = FALSE /\ syncs = MaxSyncs
+    /\ stopped = {} /\ lost = FALSE /\ syncs = MaxSyncs
     /\ quit = FALSE /\ late = FALSE
 
 Next == Automatic \/ Outside \/ AllSettled
@@ -183,14 +185,14 @@ WitnessRemovedAfterAFailure ==
     ~(key = "gone" /\ disc["first"] = "done" /\ lane = "second")
 
 WitnessQuitWithAStoppedDownload ==
-    ~(quit /\ stopped /\ disc["first"] = "ended")
+    ~(quit /\ "first" \in stopped /\ disc["first"] = "ended")
 
 TypeOK ==
     /\ key \in {"in-use", "gone"}
     /\ lane \in {"free"} \cup Downloads \cup Disconnects
     /\ \A i \in 1..Len(queue) : queue[i] \in Downloads \cup Disconnects
     /\ disc \in [Disconnects -> {"idle", "waits", "applies", "ended", "done"}]
-    /\ pending \subseteq Disconnects
-    /\ {aborted, stopped, lost, quit, late} \subseteq BOOLEAN
+    /\ pending \subseteq Disconnects /\ stopped \subseteq Disconnects
+    /\ {aborted, lost, quit, late} \subseteq BOOLEAN
     /\ syncs \in 0..MaxSyncs
 =============================================================================

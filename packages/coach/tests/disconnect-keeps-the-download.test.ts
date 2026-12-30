@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { recordIntervalsCredentialResponse } from "@enduragent/core";
+import { encodeIntervalsOAuthCredential } from "../../core/src/intervals-credential.js";
 import type { CoachOperationsDependencies } from "../src/operations.js";
 import { RUNTIME_CONFIGURATION_DEADLINE_MS } from "../src/operations.js";
 import { CLOCK_STEP_MS, pass, useCoachClock } from "./helpers/coach-clock.js";
@@ -237,6 +239,18 @@ describe("a disconnect that does not succeed", { timeout: 30_000 }, () => {
       ]),
     );
     expect(held.downloads.mostAtOnce).toBe(1);
+  });
+
+  it("starts no download with a key that intervals.icu rejected", async () => {
+    const signIn = encodeIntervalsOAuthCredential("synthetic-rejected-token");
+    onTestFinished(() => recordIntervalsCredentialResponse(signIn, 200));
+    const held = await openWithHeldDownload({ ...fullDisk, intervalsKey: signIn });
+    await firstDownload(held);
+    recordIntervalsCredentialResponse(signIn, 401);
+    await cannotWriteTheSettings(held.app);
+    held.provider.open();
+    await pass(SOON_MS);
+    expect(held.app.downloads()).toBe(1);
   });
 
   it("does not take a sync with it that waited behind it", async () => {
