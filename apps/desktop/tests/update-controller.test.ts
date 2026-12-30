@@ -1125,7 +1125,7 @@ describe("desktop update controller", () => {
 
     subject.controller.close();
     expect(native.listenerCount()).toBe(0);
-    expect(subject.controller.isInstallRequested?.()).toBe(false);
+    expect(subject.controller.isInstallRequested()).toBe(false);
     expect(subject.controller.restart()).toEqual({ status: "downloaded", version: "0.1.1" });
     expect(subject.quit).not.toHaveBeenCalled();
     expect(subject.controller.completeInstallAfterDrain(vi.fn())).toBe("not-requested");

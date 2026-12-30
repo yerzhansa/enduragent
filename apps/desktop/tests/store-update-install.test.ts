@@ -75,7 +75,7 @@ describe("the install after the shutdown", () => {
     await toReady(app.subject);
     await clickRestart(app.subject, silent);
     if (silent) await app.subject.fake.call("download-silent").answer("done");
-    expect(app.subject.controller.isInstallRequested?.()).toBe(true);
+    expect(app.subject.controller.isInstallRequested()).toBe(true);
     const names = app.subject.fake.names();
     finish();
     await settle();
@@ -89,7 +89,7 @@ describe("the install after the shutdown", () => {
   it("is kept when the shutdown closes the controller, and refuses each quit", async () => {
     const app = openWithCoordinator();
     await toInstall(app);
-    expect(app.subject.controller.isInstallRequested?.()).toBe(true);
+    expect(app.subject.controller.isInstallRequested()).toBe(true);
     expect(app.quit()).toBe("draining");
     expect(app.quit()).toBe("draining");
     expect(app.refused).toHaveBeenCalledTimes(3);

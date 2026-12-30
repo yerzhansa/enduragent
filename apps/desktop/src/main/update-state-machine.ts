@@ -72,7 +72,7 @@ export interface DesktopUpdateController {
   readonly restart: () => DesktopUpdateState;
   readonly download?: () => DesktopUpdateState;
   readonly subscribe: (listener: (state: DesktopUpdateState) => void) => () => void;
-  readonly isInstallRequested?: () => boolean;
+  readonly isInstallRequested: () => boolean;
   readonly completeInstallAfterDrain: (
     allowFinalQuit: () => void,
     onInstallError?: () => void,
