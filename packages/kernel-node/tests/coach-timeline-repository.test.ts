@@ -213,7 +213,7 @@ describe("coach timeline repository", () => {
       deletedEpisodes: 1,
       state: { originSeq: 3, flushedThroughSeq: 2, updatedAtMs: 9 },
     });
-    expect(await repository.readNewestEpisode()).toBeUndefined();
+    expect(await repository.readNewestEpisodes(1)).toEqual([]);
     expect((await repository.readModelEntries(0)).map((entry) => entry.id)).toEqual(["e3", "e4"]);
     expect(await repository.readPendingErasure()).toBeUndefined();
   });

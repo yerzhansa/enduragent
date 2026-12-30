@@ -450,9 +450,6 @@ describe("real SQLite dedup ordering", () => {
         async writeSnapshot() {
           throw new Error("unused");
         },
-        async readSnapshot() {
-          throw new Error("unused");
-        },
         async has() {
           return false;
         },

@@ -143,7 +143,6 @@ export interface CoachTimelineRepository {
   readErasedEntries(erasure: CoachTimelineErasure): Promise<CoachTimelineEntry[]>;
   readContextState(): Promise<CoachContextState | undefined>;
   writeContextState(state: CoachContextState): Promise<void>;
-  readNewestEpisode(): Promise<CoachContextEpisode | undefined>;
   readNewestEpisodes(limit: number): Promise<CoachContextEpisode[]>;
   insertEpisode(draft: CoachContextEpisodeDraft): Promise<void>;
   readEntriesInRange(fromSeq: number, throughSeq: number): Promise<CoachTimelineEntry[]>;

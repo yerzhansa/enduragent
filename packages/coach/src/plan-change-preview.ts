@@ -58,7 +58,7 @@ function races({ supportingEvents }: Pick<PlanCreationDraft, "supportingEvents">
 
 export async function readPlanChangesPaused(input: {
   calendarConnected: () => Promise<boolean>;
-  syncStatus: () => Promise<{ lastSuccessfulSyncAtMs: number | null; awaitingSync: boolean }>;
+  syncStatus: () => Promise<{ lastSuccessfulSyncAtMs: number | null }>;
   now: () => number;
 }): Promise<PlanChangesPaused> {
   if (!(await input.calendarConnected())) return null;

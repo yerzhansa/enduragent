@@ -349,7 +349,7 @@ describe("Plan library calendar projections", () => {
     });
     await approveFirstWeeks(test.store, planId);
     const repository = createPlanReconciliationRepository(test.store);
-    const job = await repository.readLatestJobByWindow(planId, "mirror");
+    const job = await repository.readLatestJob(planId, "mirror");
     if (job === undefined) throw new Error("Expected mirror job");
     const calendar = {
       status: "not-connected",
@@ -391,7 +391,7 @@ describe("Plan library calendar projections", () => {
     const { planId, draft } = await test.activate();
     await test.host["plan.close"]({ commandId: "close-calendar", planId, expectedVersion: 1 });
     const repository = createPlanReconciliationRepository(test.store);
-    const job = await repository.readLatestJobByWindow(planId, "cleanup");
+    const job = await repository.readLatestJob(planId, "cleanup");
     if (job === undefined) throw new Error("Expected cleanup job");
     const calendar = {
       status: "pending",
@@ -421,7 +421,7 @@ describe("Plan library calendar projections", () => {
         await test.host["plan.close"]({ commandId: "close-calendar", planId, expectedVersion: 1 });
       }
       const repository = createPlanReconciliationRepository(test.store);
-      const job = await repository.readLatestJobByWindow(planId, kind);
+      const job = await repository.readLatestJob(planId, kind);
       if (job === undefined) throw new Error("Expected calendar job");
       const error = kind === "mirror" ? "Calendar sync failed." : "Calendar cleanup failed.";
       for (let failureCount = 1; failureCount <= 6; failureCount += 1) {
@@ -494,7 +494,7 @@ describe("Plan library calendar projections", () => {
         currentThrough: null,
         error: null,
       });
-      const job = await repository.readLatestJobByWindow(planId, "mirror");
+      const job = await repository.readLatestJob(planId, "mirror");
       if (job === undefined) throw new Error("Expected mirror job");
       await repository.beginAttempt(job.id, job.updatedAtMs);
       await repository.verifyJob(job.id, job.updatedAtMs);

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   PlanReconciliationValidationError,
   createPlanReconciliationRepository,
+  type PlanReconciliationJobRecord,
   type PlanReconciliationRepository,
 } from "@enduragent/kernel/planning";
 import { runMigrations, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
@@ -129,6 +130,7 @@ describe("Plan reconciliation repository", () => {
       );
     }
     let sequence = 20;
+    const longest = new Map<string, PlanReconciliationJobRecord>();
     for (const planId of planIds) {
       for (const kind of ["mirror", "cleanup"] as const) {
         for (const window of [
@@ -136,22 +138,20 @@ describe("Plan reconciliation repository", () => {
           { windowStartDateKey: 19980826, windowEndDateKey: 19980901, createdAtMs: 20 },
           { windowStartDateKey: 19980826, windowEndDateKey: 19980902, createdAtMs: 10 },
         ]) {
-          await repository.createOrGetJob({
+          const created = await repository.createOrGetJob({
             ...job(),
             ...window,
             id: `01K${String(sequence++).padStart(23, "0")}`,
             planId,
             kind,
           });
+          if (window.windowEndDateKey === 19980902) longest.set(`${planId}:${kind}`, created);
         }
       }
     }
-    const expected = [];
-    for (const planId of planIds) {
-      for (const kind of ["cleanup", "mirror"] as const) {
-        expected.push(await repository.readLatestJobByWindow(planId, kind));
-      }
-    }
+    const expected = planIds.flatMap((planId) =>
+      ["cleanup", "mirror"].map((kind) => longest.get(`${planId}:${kind}`)),
+    );
     let queryCount = 0;
     const source = store;
     const counted = createPlanReconciliationRepository({
@@ -512,37 +512,12 @@ describe("Plan reconciliation repository", () => {
     );
   });
 
-  it("claims a pending job and preserves a fresh lease until its exact expiry", async () => {
-    const repository = await fresh();
-    await repository.createOrGetJob(job());
-    const running = await repository.claim(JOB_ID, 20, 50);
-    expect(running).toMatchObject({
-      status: "running",
-      attemptCount: 1,
-      resumedCount: 0,
-      lastResumedAttempt: null,
-      updatedAtMs: 20,
-    });
-    expect(await repository.claim(JOB_ID, 69, 50)).toBeUndefined();
-    expect(await repository.readJob(JOB_ID)).toEqual(running);
-    expect(await repository.claim(JOB_ID, 70, 50)).toMatchObject({
-      status: "running",
-      attemptCount: 2,
-      resumedCount: 1,
-      lastResumedAttempt: 2,
-      updatedAtMs: 70,
-    });
-    const verified = await repository.verifyJob(JOB_ID, 71);
-    expect(await repository.claim(JOB_ID, 200, 50)).toBeUndefined();
-    expect(await repository.readJob(JOB_ID)).toEqual(verified);
-  });
-
-  it("claims failed jobs as retries and resumes an interrupted retry", async () => {
+  it("begins failed jobs as retries and resumes an interrupted retry", async () => {
     const repository = await fresh();
     await repository.createOrGetJob(job());
     await repository.beginAttempt(JOB_ID, 20);
     await repository.failJob(JOB_ID, "calendar-list-failed", 21);
-    expect(await repository.claim(JOB_ID, 22, 50)).toMatchObject({
+    expect(await repository.beginAttempt(JOB_ID, 22)).toMatchObject({
       status: "retrying",
       attemptCount: 2,
       failureCount: 1,
@@ -552,9 +527,7 @@ describe("Plan reconciliation repository", () => {
       completedAtMs: null,
       updatedAtMs: 22,
     });
-    expect(await repository.claim(JOB_ID, 23, 50)).toBeUndefined();
-    expect(await repository.claim(JOB_ID, 71, 50)).toBeUndefined();
-    expect(await repository.claim(JOB_ID, 72, 50)).toMatchObject({
+    expect(await repository.beginAttempt(JOB_ID, 72)).toMatchObject({
       status: "retrying",
       attemptCount: 3,
       failureCount: 1,
@@ -564,20 +537,9 @@ describe("Plan reconciliation repository", () => {
     });
   });
 
-  it("serializes concurrent claims so only one obtains a pending job", async () => {
-    const repository = await fresh();
-    await repository.createOrGetJob(job());
-    const claims = await Promise.all([
-      repository.claim(JOB_ID, 20, 50),
-      repository.claim(JOB_ID, 20, 50),
-    ]);
-    expect(claims.filter((claim) => claim !== undefined)).toHaveLength(1);
-    expect(await repository.readJob(JOB_ID)).toMatchObject({ attemptCount: 1, resumedCount: 0 });
-  });
-
   it("reads the newest window even when an older window was updated later", async () => {
     const repository = await fresh();
-    expect(await repository.readLatestJobByWindow(PLAN_ID, "mirror")).toBeUndefined();
+    expect(await repository.readLatestJobsForLibrary()).toEqual([]);
     const older = await repository.createOrGetJob(job());
     const newer = await repository.createOrGetJob({
       ...job(),
@@ -600,7 +562,10 @@ describe("Plan reconciliation repository", () => {
     });
     await repository.beginAttempt(newer.id, 20);
     await repository.beginAttempt(older.id, 30);
-    expect(await repository.readLatestJobByWindow(PLAN_ID, "mirror")).toEqual(longest);
+    const mirrors = (await repository.readLatestJobsForLibrary()).filter(
+      ({ kind }) => kind === "mirror",
+    );
+    expect(mirrors).toEqual([longest]);
     expect(await repository.readLatestJob(PLAN_ID, "mirror")).toMatchObject({ id: older.id });
   });
 
@@ -626,7 +591,8 @@ describe("Plan reconciliation repository", () => {
     });
     await repository.beginAttempt(JOB_ID, 19);
     await repository.startItem(ITEM_ID, 20);
-    expect(await repository.markItemCreated(ITEM_ID, 21)).toMatchObject({ status: "created" });
+    await store?.run("UPDATE plan_reconciliation_item SET status='created' WHERE id=?", [ITEM_ID]);
+    expect(await repository.readItems(JOB_ID)).toMatchObject([{ status: "created" }]);
     await repository.verifyItem(ITEM_ID, 42, 22);
     expect(await repository.verifyJob(JOB_ID, 23)).toMatchObject({
       status: "verified",
