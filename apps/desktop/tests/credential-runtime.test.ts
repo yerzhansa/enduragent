@@ -207,6 +207,7 @@ async function pollCredentialStatuses(vault: CredentialVault): Promise<void> {
     resetAllCredentials: async () => ({ status: "reset", keyCleanupPending: false }),
     revokeIntervalsAccess: async () => "failed",
     isTrusted: () => true,
+    signInWaitsForReply: () => false,
     checkIntervalsCredentialOwner,
     openRouter: {
       ports: {

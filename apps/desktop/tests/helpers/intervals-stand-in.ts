@@ -21,6 +21,7 @@ const ATHLETE = {
 
 export class IntervalsStandIn {
   refusesOldSignIn = false;
+  newSignInUses = 0;
   private server: Server | undefined;
 
   private answer(path: string, isNewSignIn: boolean): readonly [number, unknown] {
@@ -34,7 +35,9 @@ export class IntervalsStandIn {
     const server = createServer((request, response) => {
       request.resume();
       const { pathname } = new URL(request.url ?? "/", "http://127.0.0.1");
-      const [status, body] = this.answer(pathname, request.headers.authorization === NEW_SIGN_IN);
+      const isNewSignIn = request.headers.authorization === NEW_SIGN_IN;
+      if (isNewSignIn) this.newSignInUses += 1;
+      const [status, body] = this.answer(pathname, isNewSignIn);
       response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
     });
     await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));

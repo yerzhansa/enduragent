@@ -91,6 +91,7 @@ const BRIDGE_KEYS = [
   "onDroppedChatAttachments",
   "onDroppedImportFiles",
   "onIntervalsSignInProgress",
+  "onIntervalsSignInSettled",
   "onOpenRouterSignInProgress",
   "onOpenSettings",
   "onUpdateState",

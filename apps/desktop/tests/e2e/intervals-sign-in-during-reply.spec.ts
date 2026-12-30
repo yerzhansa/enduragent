@@ -15,8 +15,10 @@ const LAST_WORDS = "for an hour tomorrow.";
 const OLD_SIGN_IN = `intervals-oauth:${"s".repeat(43)}`;
 const REPLY_RUNS_ON_MS = 38_000;
 const CONNECTS_AFTER_REPLY_MS = 20_000;
+const DISCONNECTS_WITHIN_MS = 2_000;
+const WOULD_BE_SENT_AGAIN_MS = 15_000;
 const STEP_REST_MS = process.env.ENDURAGENT_E2E_VIDEO === "1" ? 2_500 : 0;
-const WAITS_FOR_THE_REPLY = "Checking what is already connected…";
+const WAITS_FOR_THE_REPLY = "Completing sign-in…";
 const FAILURE_TEXTS = [
   "not working yet",
   "couldn’t be activated",
@@ -47,6 +49,7 @@ const test = realCoachAppTest({
       endReply = () => done(LAST_WORDS);
     });
     intervals.refusesOldSignIn = false;
+    intervals.newSignInUses = 0;
     await intervals.start();
     const path = join(athleteHome, "config", "config.yaml");
     const saved = await readFile(path, "utf8");
@@ -110,6 +113,12 @@ async function saveOldSignIn(page: Page): Promise<void> {
   expect(saved).toMatchObject({ status: "configured", runtimeReady: true });
 }
 
+const savedSignInState = (page: Page) =>
+  page.evaluate(async () => {
+    const statuses = await window.enduragentAuth.credentialStatuses();
+    return statuses.find(({ slot }) => slot === "intervals-icu")?.state;
+  });
+
 async function signIn(page: Page): Promise<void> {
   await openView(page, "Settings");
   await rest(page);
@@ -148,7 +157,7 @@ async function expectConnectedWithoutAClick(
   await rest(page);
   endReply();
   await expect(trainingRow(page), "the sign-in works after the reply").toContainText(
-    "Connected as Test Athlete",
+    "Connected · where your rides come from",
     { timeout: CONNECTS_AFTER_REPLY_MS },
   );
   await expect(settingsSetup(page).locator('[data-setup-panel="training-recovery"]')).toHaveCount(
@@ -199,4 +208,40 @@ test("a sign-in during a later reply is kept and connects when the reply ends", 
   await signIn(app.page);
   await app.page.waitForTimeout(8_000);
   await expectConnectedWithoutAClick(app.page, failures);
+});
+
+test("Disconnect while the sign-in waits for the first reply removes it for good", async ({
+  app,
+}) => {
+  test.setTimeout(180_000);
+  await startLongReply(app.page);
+  await signIn(app.page);
+  const row = trainingRow(app.page);
+  await expect(row.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled({
+    timeout: 30_000,
+  });
+  await app.page.waitForTimeout(8_000);
+  await row.getByRole("button", { name: "Disconnect Intervals.icu" }).click();
+  await rest(app.page);
+  const usesBeforeDisconnect = intervals.newSignInUses;
+  const confirm = settingsSetup(app.page).getByRole("button", { name: "Disconnect", exact: true });
+  await confirm.click();
+  await expect(row, "Disconnect answers while the reply still runs").toHaveAttribute(
+    "data-state",
+    "pending",
+    { timeout: DISCONNECTS_WITHIN_MS },
+  );
+  await expect
+    .poll(() => savedSignInState(app.page), { timeout: DISCONNECTS_WITHIN_MS })
+    .toBe("missing");
+  await app.page.screenshot({ path: test.info().outputPath("disconnected.png") });
+
+  await app.page.waitForTimeout(WOULD_BE_SENT_AGAIN_MS);
+  endReply();
+  await app.page.waitForTimeout(WOULD_BE_SENT_AGAIN_MS);
+  expect(await savedSignInState(app.page)).toBe("missing");
+  await expect(row).toHaveAttribute("data-state", "pending");
+  expect(intervals.newSignInUses, "the removed sign-in is not used again").toBe(
+    usesBeforeDisconnect,
+  );
 });

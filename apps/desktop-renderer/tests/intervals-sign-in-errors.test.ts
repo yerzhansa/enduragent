@@ -64,14 +64,17 @@ describe("intervalsMutationError", () => {
     },
   );
 
-  it("reports no error when the saved sign-in turns out to be active", () => {
-    expect(
-      intervalsMutationError({
-        outcome: "saved-not-active",
-        current: { slot: "intervals-icu", state: "configured", runtimeState: "active" },
-      }),
-    ).toBeNull();
-  });
+  it.each(["active", "waiting"] as const)(
+    "reports no error when the saved sign-in turns out to be %s",
+    (runtimeState) => {
+      expect(
+        intervalsMutationError({
+          outcome: "saved-not-active",
+          current: { slot: "intervals-icu", state: "configured", runtimeState },
+        }),
+      ).toBeNull();
+    },
+  );
 
   it.each([
     { state: "configured", runtimeState: "stored-inactive" },

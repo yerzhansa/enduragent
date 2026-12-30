@@ -26,6 +26,7 @@ import {
   DESKTOP_INTERVALS_SIGN_IN_CHANNEL,
   DESKTOP_INTERVALS_SIGN_IN_PROGRESS_CHANNEL,
   DESKTOP_INTERVALS_SIGN_IN_REOPEN_CHANNEL,
+  DESKTOP_INTERVALS_SIGN_IN_SETTLED_CHANNEL,
 } from "../src/main/constants.js";
 import { createActiveIntervalsCredentialPreflight } from "../src/main/credential-runtime.js";
 import {
@@ -36,6 +37,7 @@ import {
   type CredentialWriteResult,
 } from "../src/main/credential-vault.js";
 import {
+  announceIntervalsSignInSettled,
   createDesktopIntervalsCredentialVerifier,
   installDesktopIntervalsIpc,
   type DesktopIntervalsCredentialVerificationResult,
@@ -170,6 +172,7 @@ function setup(
       signal: AbortSignal,
     ) => Promise<DesktopIntervalsCredentialVerificationResult>;
     readonly writeResult?: CredentialWriteResult;
+    readonly signInWaitsForReply?: boolean;
     readonly vault?: Pick<CredentialVault, "credentialStatuses" | "runExclusiveMutation">;
   } = {},
 ) {
@@ -237,6 +240,7 @@ function setup(
     isTrusted: () => trust.value,
     signal: appController.signal,
     vault: vault as never,
+    signInWaitsForReply: () => options.signInWaitsForReply ?? false,
     verifyCredential,
   });
   const sender = options.sender ?? rendererSender().sender;
@@ -1100,6 +1104,33 @@ describe("Desktop Intervals.icu sign-in IPC", () => {
     } finally {
       await rm(value.base, { recursive: true, force: true });
     }
+  });
+
+  it("reports a saved sign-in that waits for a reply as waiting", async () => {
+    const runtime = setup({
+      writeResult: { slot: "intervals-icu", status: "configured", runtimeReady: false },
+      signInWaitsForReply: true,
+    });
+
+    await expect(runtime.signIn()).resolves.toEqual({
+      outcome: "saved-not-active",
+      current: { slot: "intervals-icu", state: "configured", runtimeState: "waiting" },
+    });
+  });
+
+  it("tells only the app's own live page that the wait of a sign-in has ended", () => {
+    const own = rendererSender();
+    const foreign = rendererSender("https://intervals.icu/oauth/authorize");
+    const closed = rendererSender();
+    closed.state.destroyed = true;
+
+    for (const { sender } of [own, foreign, closed]) {
+      announceIntervalsSignInSettled(sender as never);
+    }
+
+    expect(own.send.mock.calls).toEqual([[DESKTOP_INTERVALS_SIGN_IN_SETTLED_CHANNEL]]);
+    expect(foreign.send).not.toHaveBeenCalled();
+    expect(closed.send).not.toHaveBeenCalled();
   });
 
   it("retains an initial verified candidate when the coach cannot use it", async () => {
