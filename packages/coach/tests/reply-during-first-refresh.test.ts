@@ -175,7 +175,7 @@ async function openCoach({
         capture: async () => {
           downloads += 1;
           await download();
-          return undefined;
+          return undefined as never;
         },
       },
       createRuntime: (options) => (runtime = createStoreRuntime({ ...options, reference })),
