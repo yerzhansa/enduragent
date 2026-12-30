@@ -246,11 +246,13 @@ async function openCoach({
     replyRuns: () => vi.waitFor(async () => expect((await firstState(chat)).reply).not.toBeNull()),
     swapWaits: () => vi.waitFor(() => expect(bundlesBuilt).toBeGreaterThan(builtAtStart)),
     swapIsDone: () =>
-      vi.waitFor(async () =>
-        expect((await coach.operations.getRuntimeConfig({})).intervals).toMatchObject({
-          credential_configured: true,
-          credential_verification_pending: false,
-        }),
+      vi.waitFor(
+        async () =>
+          expect((await coach.operations.getRuntimeConfig({})).intervals).toMatchObject({
+            credential_configured: true,
+            credential_verification_pending: false,
+          }),
+        { timeout: REPLY_MUST_END_MS },
       ),
     save: (request: ConfigureRuntimeRpcParams) => {
       let answer: unknown;
@@ -297,6 +299,7 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.swapWaits();
     app.modelAnswer.open();
     await app.replyEnds();
+    await app.swapIsDone();
   });
 
   it("answers a message while intervals.icu still checks the account", async () => {
@@ -306,6 +309,8 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     app.modelAnswer.open();
     await app.send("during the check");
     await app.replyEnds();
+    app.ownerAnswer.open();
+    await app.swapIsDone();
   });
 
   it("ends a reply that runs when the account check ends", async () => {
@@ -318,6 +323,7 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.swapWaits();
     app.modelAnswer.open();
     await app.replyEnds();
+    await app.swapIsDone();
   });
 
   it("ends a reply that runs when a failed first refresh is tried again", async () => {
@@ -330,6 +336,7 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.swapWaits();
     app.modelAnswer.open();
     await app.replyEnds();
+    await app.swapIsDone();
   });
 
   it("ends a reply and then the save when the same intervals.icu key is saved again", async () => {
@@ -341,6 +348,7 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.swapWaits();
     app.modelAnswer.open();
     await app.replyEnds();
+    await app.swapIsDone();
     await expect(saved).resolves.toMatchObject({ status: "applied" });
   });
 
@@ -355,6 +363,7 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     app.ownerAnswer.open();
     app.modelAnswer.open();
     await app.replyEnds();
+    await app.swapIsDone();
     await expect(saved).resolves.toMatchObject({ status: "applied" });
   });
 
@@ -372,6 +381,7 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.swapWaits();
     app.modelAnswer.open();
     await app.replyEnds();
+    await app.swapIsDone();
     expect(app.timesModelAsked()).toBe(1);
   });
 
@@ -392,6 +402,7 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.swapWaits();
     app.modelAnswer.open();
     await app.replyEnds();
+    await app.swapIsDone();
     expect(app.toolAnswers, "every tool gave its real answer").toMatchObject([
       { data: { reason: "no-plan" } },
       { status: "no-plan" },
@@ -409,6 +420,8 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.modelAsked();
     await expect(app.stop()).resolves.toEqual({ status: "accepted" });
     await app.replyEnds();
+    app.ownerAnswer.open();
+    await app.swapIsDone();
   });
 
   it("stops a reply while the swap waits for it", async () => {
@@ -420,6 +433,7 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.swapWaits();
     await expect(app.stop()).resolves.toEqual({ status: "accepted" });
     await app.replyEnds();
+    await app.swapIsDone();
   });
 
   it("ends a reply that starts after the first refresh", async () => {
@@ -429,6 +443,7 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.refresh().catch(() => undefined);
     await app.send("after");
     await app.replyEnds();
+    await app.swapIsDone();
   });
 });
 
@@ -547,6 +562,32 @@ describe("a tried again Delete everything", { timeout: 15_000 }, () => {
     await app.replyEnds();
     await expect(erased).resolves.toMatchObject({ status: "empty" });
     await expect(saved).resolves.toMatchObject({ status: "applied" });
+  });
+});
+
+describe("a first intervals.icu key", { timeout: 15_000 }, () => {
+  it("lets no other store work run while its account claim is written", async () => {
+    const steps: string[] = [];
+    const written = gate();
+    const app = await openCoach({
+      intervalsKey: "",
+      claim: async () => {
+        steps.push("claim starts");
+        await written.opened;
+        steps.push("claim ends");
+      },
+    });
+    app.ownerAnswer.open();
+    const save = app.save(firstKey);
+    await vi.waitFor(() => expect(steps).toEqual(["claim starts"]));
+    const otherWork = app.coach.operations.getLanguagePreference({}).then(() => {
+      steps.push("other work ends");
+    });
+    await afterAllReadyWork();
+    written.open();
+    await otherWork;
+    expect(steps).toEqual(["claim starts", "claim ends", "other work ends"]);
+    await vi.waitFor(() => expect(save.answer()).toMatchObject({ status: "applied" }));
   });
 });
 
