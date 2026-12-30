@@ -67,26 +67,6 @@ export function isUtilityStartFrame(value: unknown): value is UtilityStartFrame 
   );
 }
 
-export function isUtilityShutdownFrame(value: unknown): value is UtilityShutdownFrame {
-  return (
-    value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === 1 &&
-    (value as { readonly type?: unknown }).type === "shutdown"
-  );
-}
-
-export function isUtilityTerminalAckFrame(value: unknown): value is UtilityTerminalAckFrame {
-  return (
-    value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === 1 &&
-    (value as { readonly type?: unknown }).type === "terminal-ack"
-  );
-}
-
 export function isUtilityTerminalFrame(value: unknown): value is UtilityTerminalFrame {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;

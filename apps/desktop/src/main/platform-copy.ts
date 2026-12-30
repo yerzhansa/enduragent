@@ -11,9 +11,7 @@ export interface DesktopPlatformProjection {
   readonly copy: {
     readonly computer: string;
     readonly operatingSystem: "macOS" | "Windows";
-    readonly credentialEncryptionUnavailable: string;
     readonly restartComputer: string;
-    readonly rideImportDescription: string;
   };
 }
 
@@ -35,10 +33,6 @@ export function desktopPlatformProjection(
   const computer = windows
     ? (phrasebook?.say("desktop.platform.computerPc") ?? english.platform.computerPc)
     : (phrasebook?.say("desktop.platform.computerMac") ?? english.platform.computerMac);
-  const platformEnglish = (text: string): string =>
-    text
-      .replaceAll("{{operatingSystem}}", tokens.operatingSystem)
-      .replaceAll("{{product}}", tokens.product);
   return Object.freeze({
     platform: windows ? "win32" : "darwin",
     firstDayOfWeek: regionFirstDayFromArguments(process.argv),
@@ -47,18 +41,9 @@ export function desktopPlatformProjection(
     copy: Object.freeze({
       computer,
       operatingSystem: tokens.operatingSystem,
-      credentialEncryptionUnavailable: windows
-        ? (phrasebook?.say("desktop.credentials.windowsUnavailable", tokens) ??
-          platformEnglish(english.credentials.windowsUnavailable))
-        : (phrasebook?.say("desktop.credentials.macUnavailable", tokens) ??
-          platformEnglish(english.credentials.macUnavailable)),
       restartComputer: windows
         ? (phrasebook?.say("desktop.platform.restartPc") ?? english.platform.restartPc)
         : (phrasebook?.say("desktop.platform.restartMac") ?? english.platform.restartMac),
-      rideImportDescription:
-        phrasebook?.say("desktop.filePicker.rideImportDescription", {
-          computer,
-        }) ?? english.filePicker.rideImportDescription.replaceAll("{{computer}}", computer),
     }),
   });
 }

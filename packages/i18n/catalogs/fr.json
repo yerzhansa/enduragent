@@ -1901,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "Le chiffrement de {{operatingSystem}} est indisponible. Vérifie que le trousseau est accessible, puis réessaie.",
       "windowsIdentityFailed": "La liaison de l'identité de l'application de bureau a échoué sous {{operatingSystem}}",
-      "windowsUnavailable": "Le chiffrement des identifiants de {{operatingSystem}} (DPAPI) est indisponible. Quitte et rouvre {{product}}, puis réessaie.",
       "windowsUserDataFailed": "La liaison des données utilisateur a échoué sous {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "Activité {{format}}",
       "attach": "Joindre",
       "attachTitle": "Joindre des fichiers au chat",
-      "exportRideTitle": "Exporter la sortie au format {{format}}",
       "exportWorkoutsTitle": "Exporter les entraînements planifiés au format {{format}}",
       "pastedImage": "Image collée{{extension}}",
       "rideFiles": "Fichiers de sorties",
-      "rideImportDescription": "Ajoute des fichiers FIT, TCX ou GPX depuis {{computer}}. Tu peux aussi les déposer dans la fenêtre.",
       "supportedFiles": "Fichiers pris en charge",
       "workoutArchive": "Archive d'entraînements"
     },

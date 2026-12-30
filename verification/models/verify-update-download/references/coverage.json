@@ -1,5 +1,5 @@
 {
-  "syncCommit": "ed29c743",
+  "syncCommit": "c2927eec",
   "fingerprints": {
     "apps/desktop/src/main/update-controller.ts :: const canCheck =": "d35b14ac61fd",
     "apps/desktop/src/main/update-controller.ts :: const isCurrent =": "2fab6590ccf5",
@@ -20,13 +20,13 @@
     "apps/desktop/src/main/update-controller.ts :: restart() {": "aecfae0a6b4a",
     "apps/desktop/src/main/update-controller.ts :: completeInstallAfterDrain(allowFinalQuit, onInstallError)": "f193332a9e92",
     "apps/desktop/src/main/update-controller.ts :: close() {": "4698bbd98885",
-    "apps/desktop/src/main/quit-coordinator.ts :: export async function completeDesktopShutdown(": "41cc8dbb66f2",
-    "apps/desktop/src/main/quit-coordinator.ts :: beforeQuit(event) {": "8f46b09bdbcb",
+    "apps/desktop/src/main/quit-coordinator.ts :: export async function completeDesktopShutdown(": "50550b090484",
+    "apps/desktop/src/main/quit-coordinator.ts :: beforeQuit(event) {": "636dffb0ceca",
     "apps/desktop/src/main/quit-coordinator.ts :: const exitOnce =": "9a0d8647ae0f",
     "apps/desktop/src/main/quit-coordinator.ts :: forceQuit() {": "04f3c232ca37",
     "apps/desktop/src/main/update-version-floor.ts :: recordRunningVersion(version)": "f69c6b4dfbd6",
     "apps/desktop/src/main/update-ipc.ts :: export function installDesktopUpdateIpc(": "0253a44175de",
-    "apps/desktop/src/main/index.ts :: const shutdown =": "551c3bdde45f",
+    "apps/desktop/src/main/index.ts :: const shutdown =": "73c7d7f2e2d7",
     "apps/desktop/src/main/index.ts :: const quitCoordinator =": "bd96428be2b7",
     "apps/desktop/src/main/index.ts :: \"before-quit\"": "b9bc2104d60b",
     "apps/desktop-renderer/src/update/controller.ts :: let phase: RendererUpdatePhase =": "e7583c617b64",

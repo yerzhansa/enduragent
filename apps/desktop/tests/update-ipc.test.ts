@@ -28,6 +28,7 @@ function setup() {
       subscriber = listener;
       return vi.fn();
     }),
+    isInstallRequested: () => false,
     completeInstallAfterDrain: vi.fn<DesktopUpdateController["completeInstallAfterDrain"]>(
       () => "not-requested",
     ),

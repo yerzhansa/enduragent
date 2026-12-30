@@ -2056,24 +2056,12 @@
       "sourceHash": "8f5272cec1d855645d8f783cc4a4ef182a4c827f791003521fc8e70177a0e8e9",
       "translatedBy": "model"
     },
-    "desktop.credentials.macUnavailable": {
-      "sourceHash": "63c437d752bdcceec20124691f80378650e6557d9ab2af72f990ad8f2b888436",
-      "translatedBy": "model"
-    },
     "desktop.credentials.windowsIdentityFailed": {
       "sourceHash": "d952137f57b9cccb4242698e0d7659a9b86c1a0d8209bb836003b1c8cba9e890",
       "translatedBy": "model"
     },
-    "desktop.credentials.windowsUnavailable": {
-      "sourceHash": "6f47f08c65d096eb1c97db0c661978fc0d4b7dbb85ea290c724f70b9050d207a",
-      "translatedBy": "model"
-    },
     "desktop.credentials.windowsUserDataFailed": {
       "sourceHash": "d6f01aca62287d717574f77fd942056951316a2721315de6a334e10338aa4d10",
-      "translatedBy": "model"
-    },
-    "desktop.filePicker.activityFormat": {
-      "sourceHash": "9bc8468252d714d73583ec7700ba718e13a6f9d1785a8bf6a6f3d60e0e22ff43",
       "translatedBy": "model"
     },
     "desktop.filePicker.attach": {
@@ -2082,10 +2070,6 @@
     },
     "desktop.filePicker.attachTitle": {
       "sourceHash": "7dfd56d5ea8a6ebf5df9f6b383f11e4e17c3367f41d719664d2b748df03df14f",
-      "translatedBy": "model"
-    },
-    "desktop.filePicker.exportRideTitle": {
-      "sourceHash": "b0eaa4df28c29993fb7795ecb8231d734db63106c63f5154730271f8586f2e14",
       "translatedBy": "model"
     },
     "desktop.filePicker.exportWorkoutsTitle": {
@@ -2098,10 +2082,6 @@
     },
     "desktop.filePicker.rideFiles": {
       "sourceHash": "05c30ee83da8ae0e0ff9526800abb1da62224439dbef4279a2adea406412b13a",
-      "translatedBy": "model"
-    },
-    "desktop.filePicker.rideImportDescription": {
-      "sourceHash": "3618fe2f81d8e95ac0351b5db308b36d09373069e499808167290f12dfd6b447",
       "translatedBy": "model"
     },
     "desktop.filePicker.supportedFiles": {
