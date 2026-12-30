@@ -101,8 +101,8 @@ function chatOpts(overrides: Partial<CodexAgentGenerateOpts> = {}): CodexAgentGe
   };
 }
 
-async function stage(script: string): Promise<FakeCodex> {
-  const created = await createFakeCodex({ script });
+async function stage(script: string, stderr?: string): Promise<FakeCodex> {
+  const created = await createFakeCodex({ script, stderr });
   fake = created;
   return created;
 }
@@ -513,18 +513,22 @@ describe("codexAgentGenerateText lane-owned bounds (AC-16)", () => {
   );
 
   it(
-    "writes to the log that the program closed before it answered the interrupt",
+    "logs an interrupt without an answer by error name and exit code, without the program's own text",
     async () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-      const staged = await stage("runaway-200-items");
+      const staged = await stage("runaway-200-items", "ERROR saving: Left knee hurts since 1998");
 
       const result = await codexAgentGenerateText(chatOpts(), ports(staged.binaryPath));
 
       expect(result.finishReason).toBe("stop");
       await vi.waitFor(() =>
-        expect(warn).toHaveBeenCalledWith(
-          expect.stringMatching(/"event":"codex_turn_interrupt_failed".*request was in flight/u),
-        ),
+        expect(warn.mock.calls).toEqual([
+          [
+            expect.stringMatching(
+              /^\{"event":"codex_turn_interrupt_failed","error":"CodexProcessExitError","exitCode":(?:0|null)\}$/u,
+            ),
+          ],
+        ]),
       );
     },
     TEST_TIMEOUT_MS,

@@ -236,8 +236,18 @@ describe("the desktop coach's one-FTP rules", () => {
 
   const FEB = "- FTP 282W in Feb (athlete, 1998-02-01)";
   const MAR = "- FTP 290W in Mar (athlete, 1998-03-01)";
-  const NEW = "- New: FTP (see intervals.icu) is the target now";
-  const shownIn = (line: string): string => line.replace(/FTP \d+W/u, "FTP (see intervals.icu)");
+  const SHOWN = "FTP (see intervals.icu)";
+  const NEW = `- New: ${SHOWN} is the target now`;
+  const shownIn = (line: string): string => line.replace(/FTP \d+W/u, SHOWN);
+
+  async function savedLines(stored: string[], content: string[]): Promise<string[]> {
+    const memory = new OneFtpMemory(await memoryRoot());
+    memory.writeSection("cycling-history", stored.join("\n"), "chat-tool");
+
+    memory.writeSection("cycling-history", content.join("\n"), "chat-tool");
+
+    return memory.readSection("cycling-history")?.split("\n").slice(-content.length) ?? [];
+  }
 
   it.each([
     ["one number typed and one shown", [FEB, MAR], [FEB, shownIn(MAR)], [FEB, MAR]],
@@ -252,39 +262,130 @@ describe("the desktop coach's one-FTP rules", () => {
       [` *  ${MAR.slice(2)}`],
     ],
     [
-      "a line that already says see intervals.icu",
-      [NEW, FEB],
-      [NEW, `${shownIn(FEB)}, first test`],
-      [NEW, `${FEB}, first test`],
+      "both forms in one line",
+      [`- ${SHOWN} now, FTP 282W in Feb`, MAR],
+      [shownIn(MAR), `- ${SHOWN} now, ${SHOWN} in Feb`],
+      [MAR, `- ${SHOWN} now, FTP 282W in Feb`],
     ],
     [
-      "both forms in one line",
-      ["- FTP (see intervals.icu) now, FTP 282W in Feb", MAR],
-      [shownIn(MAR), "- FTP (see intervals.icu) now, FTP (see intervals.icu) in Feb"],
-      [MAR, "- FTP (see intervals.icu) now, FTP 282W in Feb"],
+      "a small first letter",
+      ["- Ramp test: FTP 282W"],
+      [`- ramp test: ${SHOWN}`],
+      ["- ramp test: FTP 282W"],
+    ],
+    [
+      "two numbers in one line, and more spaces",
+      ["- FTP 290W now, FTP 282W in Feb"],
+      [`- FTP  (see intervals.icu) now, ${SHOWN} in Feb`],
+      ["- FTP 290W now, FTP 282W in Feb"],
+    ],
+    [
+      "both forms in one line, the shown one in lower case",
+      ["- ftp (see intervals.icu) now, FTP 282W in Feb"],
+      [`- ftp (see intervals.icu) now, ${SHOWN} in Feb`],
+      ["- ftp (see intervals.icu) now, FTP 282W in Feb"],
     ],
     [
       "two lines that look the same",
       ["- FTP 282W", "- FTP 290W"],
-      ["- FTP (see intervals.icu)", "- FTP 290W"],
+      [`- ${SHOWN}`, "- FTP 290W"],
       ["- FTP 282W", "- FTP 290W"],
     ],
-    ["other words in the line", [FEB], [`${shownIn(FEB)}, first test`], [`${FEB}, first test`]],
     [
-      "other words in one line, and a new line",
-      [FEB],
-      [NEW, `${shownIn(FEB)}, first test`],
-      [NEW, `${shownIn(FEB)}, first test`],
+      "two lines that look the same, and the second never held a number",
+      ["Before the crash", "- FTP 282W", "After the crash", `- ${SHOWN}`],
+      ["Before the crash", `- ${SHOWN}`, "After the crash", `- ${SHOWN}`, "- Knee hurts"],
+      ["Before the crash", "- FTP 282W", "After the crash", `- ${SHOWN}`, "- Knee hurts"],
+    ],
+    [
+      "two dated lines that look the same, and the second never held a number",
+      ["Road bike", FEB, "Time trial bike", shownIn(FEB)],
+      ["Road bike", shownIn(FEB), "Time trial bike", shownIn(FEB), "- Knee hurts"],
+      ["Road bike", FEB, "Time trial bike", shownIn(FEB), "- Knee hurts"],
+    ],
+    [
+      "the same number two times, one of them typed",
+      ["- FTP 202W", "- FTP 349W", "After the crash", "- FTP 202W"],
+      [`- ${SHOWN}`, `- ${SHOWN}`, "After the crash", "- FTP 202W"],
+      ["- FTP 202W", "- FTP 349W", "After the crash", "- FTP 202W"],
+    ],
+    [
+      "two lines that look the same, below a line that ends with FTP and one that starts with a number",
+      ["Long rides at FTP", "90 rpm is best", "- FTP 282W", "After the crash", "- FTP 290W"],
+      ["Long rides at FTP", "90 rpm is best", `- ${SHOWN}`, "After the crash", `- ${SHOWN}`],
+      ["Long rides at FTP", "90 rpm is best", "- FTP 282W", "After the crash", "- FTP 290W"],
+    ],
+    [
+      "one of two lines with the same words and the same number taken out",
+      ["Road bike", "- FTP 282W", "Time trial bike", "- FTP 282W"],
+      ["Time trial bike", `- ${SHOWN}`],
+      ["Time trial bike", "- FTP 282W"],
     ],
   ])("puts a stored FTP back into its own line: %s", async (_what, stored, content, expected) => {
+    expect(await savedLines(stored, content)).toEqual(expected);
+  });
+
+  it.each([
+    ["other words in the line", [FEB], [`${shownIn(FEB)}, first test`]],
+    [
+      "other words in one line, next to a line that never held a number",
+      [NEW, FEB],
+      [NEW, `${shownIn(FEB)}, first test`],
+    ],
+    ["other words in one line, and a new line", [FEB], [NEW, `${shownIn(FEB)}, first test`]],
+    [
+      "an old test replaced by a new one",
+      ["- Ramp test: FTP 282W (athlete, 1998-02-01)"],
+      [`- New ramp test: ${SHOWN} (athlete, 1998-06-01)`],
+    ],
+    [
+      "a line without a number taken out, other words in the next one, and a new line",
+      [`- ${SHOWN} day 0`, "- ftp 285 day 1"],
+      [`- ${SHOWN} day 1, first test`, `- ${SHOWN} new`],
+    ],
+    ["one of two equal lines taken out", ["- FTP 282W", "- FTP 290W"], [`- ${SHOWN}`]],
+    [
+      "one of two equal lines taken out with its heading",
+      ["Road bike", "- FTP 282W", "Time trial bike", "- FTP 260W"],
+      ["Time trial bike", `- ${SHOWN}`],
+    ],
+    [
+      "two equal lines that change places with their headings",
+      ["Road bike", "- FTP 282W", "Time trial bike", "- FTP 260W"],
+      ["Time trial bike", `- ${SHOWN}`, "Road bike", `- ${SHOWN}`],
+    ],
+    [
+      "a new line with the words of the old one",
+      ["Road bike", "- FTP 282W"],
+      ["Road bike", `- ${SHOWN}`, "Time trial bike", `- ${SHOWN}`],
+    ],
+    [
+      "a new number typed next to a line with the same words",
+      ["- FTP 282W"],
+      ["- FTP 290W", `- ${SHOWN}`],
+    ],
+  ])("saves the lines as sent when a number has no sure place: %s", async (_what, stored, sent) => {
+    expect(await savedLines(stored, sent)).toEqual(sent);
+  });
+
+  it.each([
+    [
+      "an old target does not become the FTP of today",
+      "- FTP 300W by June (athlete, 1998-02-01)",
+      `- FTP 310W by June (athlete, 1998-03-01)\n- Today: ${SHOWN}`,
+    ],
+    [
+      "a number that the coach took out does not come back",
+      "- FTP 300W by June",
+      `- ${SHOWN} by June`,
+    ],
+  ])("saves goals as sent: %s", async (_what, stored, sent) => {
     const memory = new OneFtpMemory(await memoryRoot());
-    memory.writeSection("cycling-history", stored.join("\n"), "chat-tool");
+    memory.writeSection("goals", stored, "chat-tool");
 
-    memory.writeSection("cycling-history", content.join("\n"), "chat-tool");
+    memory.writeSection("goals", sent, "chat-tool");
 
-    expect(memory.readSection("cycling-history")?.split("\n").slice(-expected.length)).toEqual(
-      expected,
-    );
+    expect(memory.getContext()).toContain(sent);
   });
 
   it("puts each stored FTP back in a save that the coach made without a read", async () => {
