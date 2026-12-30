@@ -158,7 +158,7 @@ export function createAiCheck(input: AiCheckInput): AiCheck {
         remember({ access, works: true, replyRefused: false });
       }
       const answered = STATUS_OF_RESULT[result];
-      const status = answered === "works" && replyRefused ? "not-answering" : answered;
+      const status = answered === "works" && replyRefused ? "refused" : answered;
       show({ access, view: { provider, status } });
     },
     replied() {

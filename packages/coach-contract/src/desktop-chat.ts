@@ -112,6 +112,7 @@ export const AiCheckViewSchema = z
       "billing",
       "model",
       "not-answering",
+      "refused",
       "unreachable",
     ]),
   })
