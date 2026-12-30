@@ -2009,20 +2009,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "Szyfrowanie w systemie {{operatingSystem}} jest niedostępne. Upewnij się, że pęk kluczy jest dostępny, a następnie spróbuj ponownie.",
       "windowsIdentityFailed": "Nie udało się powiązać tożsamości aplikacji komputerowej w systemie {{operatingSystem}}",
-      "windowsUnavailable": "Szyfrowanie danych dostępowych (DPAPI) w systemie {{operatingSystem}} jest niedostępne. Zamknij {{product}}, otwórz ponownie i spróbuj jeszcze raz.",
       "windowsUserDataFailed": "Nie udało się powiązać danych użytkownika w systemie {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "Aktywność {{format}}",
       "attach": "Załącz",
       "attachTitle": "Załącz pliki do czatu",
-      "exportRideTitle": "Eksportuj jazdę jako {{format}}",
       "exportWorkoutsTitle": "Eksportuj zaplanowane treningi jako {{format}}",
       "pastedImage": "Wklejony obraz{{extension}}",
       "rideFiles": "Pliki jazd",
-      "rideImportDescription": "Dodaj pliki FIT, TCX lub GPX z komputera ({{computer}}). Możesz też upuścić je w oknie.",
       "supportedFiles": "Obsługiwane pliki",
       "workoutArchive": "Archiwum treningów"
     },

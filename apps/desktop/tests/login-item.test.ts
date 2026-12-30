@@ -17,7 +17,6 @@ import { DESKTOP_APP_USER_MODEL_ID } from "../src/main/constants.js";
 import {
   BACKGROUND_AT_LOGIN_PREFERENCE_FILE_NAME,
   createBackgroundAtLoginPreferenceStore,
-  isCleanUnregisteredLoginItem,
   LOGIN_ITEM_PREFERENCE_DIRECTORY_MODE,
   LOGIN_ITEM_PREFERENCE_FILE_MODE,
   isLoginItemResidencyEnabled,
@@ -133,19 +132,6 @@ describe("login-item residency", () => {
       });
     } else {
       expect(getLoginItemSettings).toHaveBeenCalledWith();
-    }
-  });
-
-  it("accepts both clean statuses and rejects every active observation", () => {
-    expect(isCleanUnregisteredLoginItem(state("not-found") as never)).toBe(true);
-    expect(isCleanUnregisteredLoginItem(state("not-registered") as never)).toBe(true);
-    for (const value of [
-      state("not-found", true, false),
-      state("not-found", false, true),
-      state("enabled"),
-      state("requires-approval"),
-    ]) {
-      expect(isCleanUnregisteredLoginItem(value as never)).toBe(false);
     }
   });
 

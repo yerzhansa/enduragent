@@ -138,7 +138,6 @@ function slotGone(removed: RuntimeRetryOutcome<CredentialDeleteResult>): boolean
 export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): FreeCoachFlows {
   const clock = dependencies.clock ?? REAL_RUNTIME_RETRY_CLOCK;
   const google = dependencies.google ?? signInWithGoogle;
-  const lifetime = new AbortController();
   const { endpoints, credits, vault, send, usage, erasePending } = dependencies;
   let running: Attempt | null = null;
   let catalogRead: Promise<void> | null = null;
@@ -187,7 +186,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
         if (runtime === undefined) throw new TypeError("runtime not ready");
         await step(runtime);
       }),
-      { clock, limitMs: RUNTIME_RETRY_LIMIT_MS, signal: lifetime.signal },
+      { clock, limitMs: RUNTIME_RETRY_LIMIT_MS },
     );
 
   const apply = (
@@ -204,7 +203,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
   ): Promise<RuntimeRetryOutcome<CredentialDeleteResult>> =>
     retryRuntimeStep(
       deleteAttempt(() => vault.deleteCredential(FREE_COACH_PROVIDER)),
-      { clock, limitMs, signal: lifetime.signal },
+      { clock, limitMs },
     );
 
   const googleStep = <Result>(
@@ -217,7 +216,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
     return google<Result>({
       clientId,
       openExternal: dependencies.openBrowser,
-      signal: AbortSignal.any([attempt.abort.signal, lifetime.signal]),
+      signal: attempt.abort.signal,
       onAuthorizeUrl: (url) => {
         attempt.authorizeUrl = url;
       },
@@ -297,7 +296,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
     const signedIn = await googleStep(
       attempt,
       (phase) => report({ kind: "sign-in-phase", phase }),
-      (code) => credits.grant(code, lifetime.signal),
+      (code) => credits.grant(code),
     );
     if (signedIn.kind !== "exchanged") return { outcome: { status: signedIn.kind } };
     const granted = signedIn.value;
@@ -350,7 +349,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
     }
     if (key !== undefined) {
       report({ kind: "delete-phase", phase: "erase-with-key" });
-      const erased = await credits.erase({ key }, lifetime.signal);
+      const erased = await credits.erase({ key });
       if (erased.ok) return afterErased();
       const failure = erased.failure;
       const unusable =
@@ -364,7 +363,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       () => undefined,
       (code) => {
         report({ kind: "delete-phase", phase: "erase-with-code" });
-        return credits.erase(code, lifetime.signal);
+        return credits.erase(code);
       },
     );
     if (signedIn.kind === "canceled") return "canceled";
@@ -373,7 +372,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
   };
 
   const runCatalog = async (): Promise<void> => {
-    const read = await credits.readCatalog(lifetime.signal);
+    const read = await credits.readCatalog();
     if (!read.ok) return;
     const answer = read.answer;
     report({ kind: "catalog", ...answer, creditsOrigin: endpoints.catalogCreditsOrigin });

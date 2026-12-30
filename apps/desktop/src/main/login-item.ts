@@ -17,7 +17,6 @@ import {
 import { DESKTOP_APP_USER_MODEL_ID } from "./constants.js";
 import { assertWindowsPrivateFileAtPath, readWindowsPrivateFile } from "./windows-private-file.js";
 
-export const CLEAN_LOGIN_ITEM_STATUSES = ["not-found", "not-registered"] as const;
 export const BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME = "desktop-preferences-v1" as const;
 export const BACKGROUND_AT_LOGIN_PREFERENCE_FILE_NAME = "background-at-login.json" as const;
 export const LOGIN_ITEM_PREFERENCE_DIRECTORY_MODE = 0o700;
@@ -25,8 +24,6 @@ export const LOGIN_ITEM_PREFERENCE_FILE_MODE = 0o600;
 export const WINDOWS_BACKGROUND_AT_LOGIN_ARGUMENT = "--enduragent-background-at-login" as const;
 
 const MAX_PREFERENCE_FILE_BYTES = 1_024;
-
-export type CleanLoginItemStatus = (typeof CLEAN_LOGIN_ITEM_STATUSES)[number];
 
 export interface LoginItemResidencyState {
   readonly openAtLogin: boolean;
@@ -499,18 +496,4 @@ export function loginItemResidencyMatchesRequest(
   platform: NodeJS.Platform = process.platform,
 ): boolean {
   return openAtLogin ? isLoginItemResidencyEnabled(state, platform) : !state.openAtLogin;
-}
-
-export function isCleanUnregisteredLoginItem(
-  state: LoginItemResidencyState,
-): state is LoginItemResidencyState & {
-  readonly openAtLogin: false;
-  readonly executableWillLaunchAtLogin: false;
-  readonly status: CleanLoginItemStatus;
-} {
-  return (
-    state.openAtLogin === false &&
-    state.executableWillLaunchAtLogin === false &&
-    CLEAN_LOGIN_ITEM_STATUSES.includes(state.status as CleanLoginItemStatus)
-  );
 }

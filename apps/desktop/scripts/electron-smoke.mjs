@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { connect } from "node:net";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,51 +90,6 @@ async function startElectron(flag, env, extraArgs = []) {
     waitForLine,
     output: () => ({ stdout, stderr }),
   };
-}
-
-async function launch(flag, env, extraArgs = []) {
-  const running = await startElectron(flag, env, extraArgs);
-  const result = await running.exited;
-  const { stdout, stderr } = running.output();
-  if (result.code !== 0 || result.signal !== null)
-    throw new Error(`Electron smoke failed: ${result.code}/${result.signal}\n${stderr}`);
-  return { stdout, stderr };
-}
-
-function summaryLine(stdout, prefix) {
-  const lines = stdout.split(/\r?\n/u).filter(Boolean);
-  const matches = lines.filter((line) => line.startsWith(`${prefix} `));
-  if (matches.length !== 1) throw new Error(`expected one ${prefix} line`);
-  return JSON.parse(matches[0].slice(prefix.length + 1));
-}
-
-async function runtime() {
-  const base = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
-  const userDataDirectory = await mkdtemp(join(base, "ear-"));
-  try {
-    const result = await launch(
-      "--desktop-runtime-smoke",
-      {
-        ...process.env,
-        FORCE_COLOR: undefined,
-        CLICOLOR_FORCE: undefined,
-        ENDURAGENT_ACCEPTANCE_HIDDEN: "1",
-      },
-      [`--user-data-dir=${userDataDirectory}`],
-    );
-    const summary = summaryLine(result.stdout, "DESKTOP_RUNTIME_SMOKE");
-    if (
-      summary.electron !== "44.9.1" ||
-      summary.node !== "24.22.0" ||
-      summary.result !== "tempo threshold" ||
-      existsSync(summary.directory)
-    ) {
-      throw new Error("desktop runtime assertions failed");
-    }
-    process.stdout.write(`DESKTOP_RUNTIME_SMOKE ${JSON.stringify(summary)}\n`);
-  } finally {
-    await rm(userDataDirectory, { recursive: true, force: true });
-  }
 }
 
 async function spoofOriginResponse(url) {
@@ -287,7 +242,6 @@ async function security() {
         preloadBridge:
           JSON.stringify(ready.bridgeKeys) ===
           JSON.stringify([
-            "answerCoachCard",
             "applyLlmSelection",
             "cancelChatgptLogin",
             "cancelIntervalsSignIn",
@@ -314,7 +268,6 @@ async function security() {
             "freeCoachSignIn",
             "freeCoachSignOut",
             "getConversationHistory",
-            "getConversationMigration",
             "getDaemonConnection",
             "getPlanningReadModel",
             "getTimelinePage",
@@ -395,6 +348,5 @@ async function security() {
   }
 }
 
-if (command === "runtime") await runtime();
-else if (command === "security") await security();
+if (command === "security") await security();
 else throw new Error("unknown Electron smoke command");

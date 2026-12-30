@@ -1847,20 +1847,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "{{operatingSystem}} 加密不可用。请确认钥匙串可用后重试。",
       "windowsIdentityFailed": "{{operatingSystem}} 桌面应用身份绑定失败",
-      "windowsUnavailable": "{{operatingSystem}} 凭据加密（DPAPI）不可用。请退出并重新打开 {{product}} 后重试。",
       "windowsUserDataFailed": "{{operatingSystem}} 用户数据绑定失败"
     },
     "filePicker": {
-      "activityFormat": "{{format}} 活动",
       "attach": "附加",
       "attachTitle": "将文件附加到聊天",
-      "exportRideTitle": "将骑行导出为 {{format}}",
       "exportWorkoutsTitle": "将已安排的训练课程导出为 {{format}}",
       "pastedImage": "粘贴的图片{{extension}}",
       "rideFiles": "骑行文件",
-      "rideImportDescription": "从 {{computer}} 添加 FIT、TCX 或 GPX 文件。也可以将文件拖放到窗口中。",
       "supportedFiles": "支持的文件",
       "workoutArchive": "训练课程压缩包"
     },

@@ -303,7 +303,6 @@
   "no-empty": {
     "apps/desktop/scripts/accept-residency.mjs": 10,
     "apps/desktop/scripts/build-keychain-binding.mjs": 1,
-    "apps/desktop/scripts/test-safe-storage-packaged.mjs": 1,
     "apps/desktop/src/main/appearance-ipc.ts": 1,
     "apps/desktop/src/main/crash-telemetry.ts": 1,
     "apps/desktop/src/main/desktop-usage-ping.ts": 4,

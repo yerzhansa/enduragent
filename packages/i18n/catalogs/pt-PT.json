@@ -1901,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "A encriptação de {{operatingSystem}} está indisponível. Confirma que o porta-chaves está disponível e tenta novamente.",
       "windowsIdentityFailed": "Falha na associação da identidade da aplicação de computador em {{operatingSystem}}",
-      "windowsUnavailable": "A encriptação de credenciais (DPAPI) de {{operatingSystem}} está indisponível. Encerra e volta a abrir {{product}} e tenta novamente.",
       "windowsUserDataFailed": "Falha na associação dos dados do utilizador em {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "Atividade {{format}}",
       "attach": "Anexar",
       "attachTitle": "Anexar ficheiros à conversa",
-      "exportRideTitle": "Exportar volta como {{format}}",
       "exportWorkoutsTitle": "Exportar treinos planeados como {{format}}",
       "pastedImage": "Imagem colada{{extension}}",
       "rideFiles": "Ficheiros de voltas",
-      "rideImportDescription": "Adiciona ficheiros FIT, TCX ou GPX a partir de {{computer}}. Também os podes largar na janela.",
       "supportedFiles": "Ficheiros suportados",
       "workoutArchive": "Arquivo de treinos"
     },
