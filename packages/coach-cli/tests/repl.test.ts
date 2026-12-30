@@ -144,10 +144,9 @@ describe("coach CLI contract", () => {
       signal: new AbortController().signal,
       createSessionId: () => "second-id",
     });
-    expect(second.chat).toHaveBeenCalledWith({
-      chatId: "cli:second-id",
-      message: "three",
-    });
+    expect(second.chat.mock.calls.map(([request]) => request)).toEqual([
+      { chatId: "cli:second-id", message: "three" },
+    ]);
 
     for (const createSessionId of [
       () => "",
