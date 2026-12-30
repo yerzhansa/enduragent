@@ -9,9 +9,6 @@ export interface DesktopPlatformProjection {
   readonly copy: {
     readonly computer: "this Mac" | "this PC";
     readonly operatingSystem: "macOS" | "Windows";
-    readonly credentialEncryptionUnavailable: string;
-    readonly restartComputer: "restart your Mac" | "restart your PC";
-    readonly rideImportDescription: string;
   };
 }
 
@@ -22,11 +19,6 @@ const DARWIN_FALLBACK: DesktopPlatformProjection = Object.freeze({
   copy: Object.freeze({
     computer: "this Mac",
     operatingSystem: "macOS",
-    credentialEncryptionUnavailable:
-      "macOS encryption is unavailable. Make sure Keychain is available, then try again.",
-    restartComputer: "restart your Mac",
-    rideImportDescription:
-      "Add FIT, TCX or GPX files from this Mac. You can also drop them onto the window.",
   }),
 });
 

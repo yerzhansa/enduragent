@@ -6,11 +6,12 @@ import { FTP_PANEL_START } from "../src/activity-review/ftp-controller";
 import { RIDE_DETAIL_NONE } from "../src/activity-review/ride-detail-controller";
 import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
 import { refreshOpenCalendarPage, startCalendarPages } from "../src/page-wiring";
-import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore as store } from "../src/state/store";
 import { TODAY, ride, rideId, rides } from "./activity-review-fixture";
 import { calendarRead } from "./calendar-fixture";
 import { stepsDetail } from "./planned-done-fixture";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 interface CallParams {
   readonly action: string;

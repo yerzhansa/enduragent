@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { OnboardingLlmConfiguration } from "../src/onboarding/bridge";
-import { CLAUDE_CLI_STATES, type ClaudeCliState } from "../src/onboarding/constants";
-import { claudeCliPresentation } from "../src/onboarding/credential-presentation";
+import type { ClaudeCliState } from "../src/onboarding/constants";
 import {
-  aiRowCopy,
   apiKeyProviders,
-  claudeCliNote,
   errorSection,
   idleAiProvider,
   laneForProvider,
@@ -59,8 +56,6 @@ function stateWith(claudeCli: ClaudeCliState | null): OnboardingState {
   return claudeCli === null ? base : withClaudeCliStatus(base, { state: claudeCli });
 }
 
-const CLAUDE_CLI_CASES: readonly (ClaudeCliState | null)[] = [null, ...CLAUDE_CLI_STATES];
-
 describe("setup lanes", () => {
   it("maps providers onto the four setup lanes", () => {
     expect(laneForProvider("claude-cli")).toBe("claude-cli");
@@ -98,21 +93,8 @@ describe("setup lanes", () => {
     expect(apiKeyProviders(null)).toEqual([]);
   });
 
-  it.each(CLAUDE_CLI_CASES)("offers claude-cli before checking readiness: %s", (claudeCli) => {
-    const wizard = stateWith(claudeCli);
-    const lanes = offeredLanes(FULL_CONFIGURATION, wizard);
-    expect(lanes).toEqual(["claude-cli", "openai-codex", "openrouter", "api-key"]);
-  });
-
-  it("keeps a selected claude-cli lane listed even after it degrades", () => {
-    const wizard = stateWith("not-logged-in");
-    expect(offeredLanes(FULL_CONFIGURATION, wizard, "claude-cli")).toEqual([
-      "claude-cli",
-      "openai-codex",
-      "openrouter",
-      "api-key",
-    ]);
-    expect(offeredLanes(FULL_CONFIGURATION, wizard, "api-key")).toEqual([
+  it("offers claude-cli whenever the daemon exposes it", () => {
+    expect(offeredLanes(FULL_CONFIGURATION)).toEqual([
       "claude-cli",
       "openai-codex",
       "openrouter",
@@ -121,89 +103,11 @@ describe("setup lanes", () => {
   });
 
   it("offers nothing when the configuration is unavailable", () => {
-    expect(offeredLanes(null, stateWith("ready"))).toEqual([]);
+    expect(offeredLanes(null)).toEqual([]);
   });
 
   it("never offers claude-cli when the daemon does not expose it", () => {
-    expect(offeredLanes(NO_CLAUDE_CLI, stateWith("ready"))).toEqual([
-      "openai-codex",
-      "openrouter",
-      "api-key",
-    ]);
-  });
-
-  it("describes the unset row exactly", () => {
-    expect(aiRowCopy(null, stateWith(null), false)).toEqual({
-      title: "AI that powers your coach",
-      subtitle: "Required — Enduragent doesn't include one",
-    });
-    expect(aiRowCopy(null, stateWith("ready"), true)).toEqual({
-      title: "AI that powers your coach",
-      subtitle: "Required — Enduragent doesn't include one",
-    });
-  });
-
-  it.each([
-    {
-      lane: "claude-cli",
-      ready: false,
-      subtitle: "Powers your coach · sign in from a terminal to finish",
-    },
-    { lane: "openai-codex", ready: false, subtitle: "Powers your coach · sign in to finish" },
-    { lane: "api-key", ready: false, subtitle: "Powers your coach · add a key to finish" },
-    { lane: "openrouter", ready: false, subtitle: "Powers your coach · sign in to finish" },
-    { lane: "openrouter", ready: true, subtitle: "Connected · powers your coach" },
-    { lane: "openai-codex", ready: true, subtitle: "Connected · powers your coach" },
-    { lane: "api-key", ready: true, subtitle: "Connected · powers your coach" },
-    { lane: "free-coach", ready: false, subtitle: "Powers your coach · sign in to finish" },
-    { lane: "free-coach", ready: true, subtitle: "Connected · powers your coach" },
-  ] as const)("describes the $lane row when ready is $ready", ({ lane, ready, subtitle }) => {
-    const titles: Readonly<Record<SetupLane, string>> = {
-      "claude-cli": "Claude Code",
-      "openai-codex": "ChatGPT subscription",
-      openrouter: "OpenRouter",
-      "api-key": "API key",
-      "free-coach": "Free Coach",
-    };
-    expect(aiRowCopy(lane, stateWith(null), ready)).toEqual({ title: titles[lane], subtitle });
-  });
-
-  it("carries the claude-cli identity into a ready row", () => {
-    const wizard = withClaudeCliStatus(createOnboardingState(), {
-      state: "ready",
-      email: "athlete@example.test",
-      plan: "Max",
-    });
-    expect(aiRowCopy("claude-cli", wizard, true)).toEqual({
-      title: "Claude Code",
-      subtitle: "Powers your coach · Signed in as athlete@example.test - Claude Max subscription",
-    });
-  });
-
-  it.each(CLAUDE_CLI_CASES)("explains a selected unready claude-cli lane: %s", (claudeCli) => {
-    const wizard = stateWith(claudeCli);
-    const note = claudeCliNote(FULL_CONFIGURATION, wizard, "claude-cli");
-    if (claudeCli === "ready" || claudeCli === "ready-api-key") {
-      expect(note).toBeNull();
-      return;
-    }
-    if (claudeCli === null) {
-      expect(note).toBe("Choose Check again to verify Claude Code on this Mac.");
-      return;
-    }
-    expect(note).toBe(claudeCliPresentation(claudeCli).detail);
-    expect(note).not.toBeNull();
-  });
-
-  it("stays silent about claude-cli when the daemon does not expose it", () => {
-    expect(claudeCliNote(NO_CLAUDE_CLI, stateWith("not-logged-in"), "claude-cli")).toBeNull();
-    expect(claudeCliNote(null, stateWith("not-logged-in"), "claude-cli")).toBeNull();
-  });
-
-  it("offers an explicit check without claiming an idle probe is running", () => {
-    expect(claudeCliNote(FULL_CONFIGURATION, stateWith(null), "claude-cli")).toBe(
-      "Choose Check again to verify Claude Code on this Mac.",
-    );
+    expect(offeredLanes(NO_CLAUDE_CLI)).toEqual(["openai-codex", "openrouter", "api-key"]);
   });
 
   it("routes every error code to the row that owns it", () => {

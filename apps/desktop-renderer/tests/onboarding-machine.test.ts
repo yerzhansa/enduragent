@@ -4,10 +4,7 @@ import {
   chatGptUiPhase,
   claudeCliReady,
   createOnboardingState,
-  hasConfiguredModel,
   hasTrainingData,
-  nextStep,
-  previousStep,
   selectedProviderReady,
   toOnboardingCompletion,
   withCredentialStatuses,
@@ -22,8 +19,8 @@ import {
 } from "../src/onboarding/machine";
 
 describe("desktop onboarding machine", () => {
-  it("keeps the three ordered steps and exact guards", () => {
-    let state = createOnboardingState();
+  it("starts with exactly the fields the setup surface reads", () => {
+    const state = createOnboardingState();
     expect(Object.keys(state).sort()).toEqual([
       "busy",
       "chatGptCredentialState",
@@ -37,32 +34,12 @@ describe("desktop onboarding machine", () => {
       "credentialStatus",
       "fixedError",
       "importedRideFileCount",
-      "step",
     ]);
-    expect(nextStep(state)).toMatchObject({
-      step: "coach-keys",
-      fixedError: "credential-required",
-    });
-    state = withCredentialStatuses(state, [
-      { slot: "anthropic", state: "configured", runtimeState: "active" },
-    ]);
-    state = nextStep(state);
-    expect(state.step).toBe("training-data");
-    expect(nextStep(state)).toMatchObject({
-      step: "training-data",
-      fixedError: "training-data-required",
-    });
-    state = withImportedRideFileCount(state, 1);
-    state = nextStep(state);
-    expect(state.step).toBe("ready");
   });
 
   it("requires a runtime-ready restored or newly configured ChatGPT lane", () => {
     let state = createOnboardingState([], { state: "configured", runtimeReady: false });
-    expect(hasConfiguredModel(state)).toBe(false);
-    expect(nextStep(state).fixedError).toBe("credential-required");
     state = withChatGptStatus(state, { state: "configured", runtimeReady: true });
-    expect(nextStep(state).step).toBe("training-data");
     state = createOnboardingState();
     state = withChatGptPending(state, "operation-1");
     expect(state).toMatchObject({
@@ -96,7 +73,6 @@ describe("desktop onboarding machine", () => {
     state = withChatGptActivationPending(state);
     expect(state.chatGptRuntimeState).toBe("activating");
     state = withChatGptActivationResult(state, true);
-    expect(nextStep(state).step).toBe("training-data");
     state = withChatGptStatus(state, { state: "absent", runtimeReady: false });
     expect(state.chatGptCredentialState).toBe("absent");
   });
@@ -111,7 +87,6 @@ describe("desktop onboarding machine", () => {
     expect(state.chatGptCredentialState).toBe("expired");
     expect(chatGptUiPhase(state)).toBe("sign-in-expired");
     expect(chatGptSignedIn(state)).toBe(false);
-    expect(hasConfiguredModel(state)).toBe(false);
     expect(withChatGptActivationPending(state)).toBe(state);
     expect(withChatGptActivationResult(state, true)).toBe(state);
     state = withChatGptStatus(createOnboardingState(), expired);
@@ -137,7 +112,6 @@ describe("desktop onboarding machine", () => {
       { slot: "anthropic", state: "configured", runtimeState: "failed" },
     ]);
 
-    expect(hasConfiguredModel(failed)).toBe(false);
     expect(selectedProviderReady(failed, selection, selection)).toBe(false);
     expect(
       selectedProviderReady(failed, selection, {
@@ -164,27 +138,19 @@ describe("desktop onboarding machine", () => {
       { slot: "intervals-icu", state: "configured", runtimeState: "failed" },
     ]);
     expect(hasTrainingData(state)).toBe(false);
-    state = nextStep(state, true);
-    expect(nextStep(state)).toMatchObject({
-      step: "training-data",
-      fixedError: "training-data-required",
-    });
 
     state = withImportedRideFileCount(state, 1);
     expect(hasTrainingData(state)).toBe(true);
-    expect(nextStep(state).step).toBe("ready");
     expect(toOnboardingCompletion(state).requiresProviderSync).toBe(false);
   });
 
-  it("treats only a probe-ready Claude subscription lane as a configured model", () => {
+  it("treats only a probe-ready Claude subscription lane as ready", () => {
     let state = createOnboardingState([], { state: "absent", runtimeReady: false }, null);
     expect(state.claudeCliState).toBeNull();
     expect(state.claudeCliIdentity).toBeNull();
-    expect(nextStep(state).fixedError).toBe("credential-required");
 
     state = withClaudeCliStatus(state, { state: "not-logged-in" });
     expect(claudeCliReady(state)).toBe(false);
-    expect(nextStep(state).fixedError).toBe("credential-required");
 
     state = withClaudeCliStatus(state, {
       state: "ready",
@@ -195,7 +161,6 @@ describe("desktop onboarding machine", () => {
     expect(state.claudeCliIdentity).toBe(
       "Signed in as athlete@example.test - Claude Max subscription",
     );
-    expect(nextStep(state).step).toBe("training-data");
 
     state = withClaudeCliStatus(state, { state: "ready-api-key" });
     expect(claudeCliReady(state)).toBe(true);
@@ -208,17 +173,12 @@ describe("desktop onboarding machine", () => {
     expect(claudeCliReady(state)).toBe(false);
   });
 
-  it("preserves configured metadata and successful imports while moving back", () => {
+  it("keeps configured metadata and successful imports together, without a secret", () => {
     let state = createOnboardingState([
       { slot: "openrouter", state: "configured", runtimeState: "active" },
       { slot: "intervals-icu", state: "configured", runtimeState: "active" },
     ]);
-    state = nextStep(state);
     state = withImportedRideFileCount(state, 1);
-    state = nextStep(state);
-    state = previousStep(state);
-    state = previousStep(state);
-    expect(state.step).toBe("coach-keys");
     expect(state.credentialStatus.openrouter).toBe("configured");
     expect(state.importedRideFileCount).toBe(1);
     expect("secret" in state).toBe(false);

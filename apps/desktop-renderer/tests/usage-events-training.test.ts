@@ -385,11 +385,6 @@ describe("files in and out", () => {
       newest: "1998-01-12",
       format: "erg",
     });
-    await controller.exportActivity({
-      canonicalActivityId: rideId("a"),
-      localDate: "1998-01-12",
-      format: "fit",
-    });
     expect(events).toEqual([
       { name: "workouts_exported", properties: { format: "erg", result: recorded } },
     ]);

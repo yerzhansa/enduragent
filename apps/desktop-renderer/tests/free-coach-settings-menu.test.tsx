@@ -106,17 +106,14 @@ describe("the offered lanes", () => {
   const wizard = createOnboardingState();
 
   it("put Free Coach first when it is offered and keep today's order after it (FR-004)", () => {
-    const today = offeredLanes(TEST_LLM_CONFIGURATION, wizard);
+    const today = offeredLanes(TEST_LLM_CONFIGURATION);
     expect(today).not.toContain("free-coach");
-    expect(offeredLanes(TEST_LLM_CONFIGURATION, wizard, null, true)).toEqual([
-      "free-coach",
-      ...today,
-    ]);
+    expect(offeredLanes(TEST_LLM_CONFIGURATION, true)).toEqual(["free-coach", ...today]);
   });
 
   it("leave Free Coach out with no Google client ID or no configuration", () => {
-    expect(offeredLanes(TEST_LLM_CONFIGURATION, wizard, null, false)).not.toContain("free-coach");
-    expect(offeredLanes(null, wizard, null, true)).toEqual([]);
+    expect(offeredLanes(TEST_LLM_CONFIGURATION, false)).not.toContain("free-coach");
+    expect(offeredLanes(null, true)).toEqual([]);
   });
 });
 

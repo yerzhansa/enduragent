@@ -19,12 +19,6 @@
   }
 }
 
-@keyframes first-sync-sweep {
-  to {
-    transform: translateX(250%);
-  }
-}
-
 @keyframes update-progress-sweep {
   0% {
     transform: translateX(-100%);
@@ -90,31 +84,5 @@
 
   .composer-shell:not(:has(.composer)) .composer-adjacent {
     border-bottom: 0;
-  }
-
-  .composer-shell .chat-attachment-panel {
-    gap: 0;
-    margin: 0;
-  }
-
-  .composer-shell .chat-attachment-panel > * {
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .composer-shell .chat-attachment-panel > * + * {
-    border-top: 1px solid var(--line);
-  }
-
-  .composer-shell .chat-queue {
-    margin: 0;
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
   }
 }

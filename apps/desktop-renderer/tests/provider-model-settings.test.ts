@@ -60,8 +60,6 @@ function configuration(
 function fakeView() {
   let handlers:
     | {
-        readonly onOpen: () => void;
-        readonly onClose: () => void;
         readonly onRetry: () => void;
         readonly onProviderChange: (provider: string) => void;
         readonly onModelChange: (model: string) => void;
@@ -74,15 +72,12 @@ function fakeView() {
     bind: vi.fn((value) => {
       handlers = value;
     }),
-    open: vi.fn(),
     close: vi.fn(),
     render: vi.fn(),
     dispose: vi.fn(),
   };
   return {
     view,
-    open: () => handlers?.onOpen(),
-    close: () => handlers?.onClose(),
     retry: () => handlers?.onRetry(),
     provider: (value: string) => handlers?.onProviderChange(value),
     model: (value: string) => handlers?.onModelChange(value),
@@ -265,7 +260,6 @@ describe("provider and model settings controller", () => {
 
     const pending = controller.activate();
 
-    expect(subject.view.open).toHaveBeenCalled();
     expect(controller.state()).toEqual({ status: "loading" });
     expect(subject.view.render).toHaveBeenLastCalledWith({ status: "loading" });
 

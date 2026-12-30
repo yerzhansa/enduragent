@@ -9,9 +9,6 @@ export interface OnboardingCompletionStorage {
 }
 
 export interface OnboardingCompletionController {
-  isCompleted(): boolean;
-  openOnStartup(openSetup: () => Promise<void>): Promise<void>;
-  openManually(openSetup: () => Promise<void>): Promise<void>;
   complete(completion: OnboardingCompletion): void;
 }
 
@@ -30,11 +27,6 @@ export function createOnboardingCompletionController(options: {
   const completed = (): boolean => completionObserved || storedCompletion();
 
   return {
-    isCompleted: completed,
-    openOnStartup(openSetup) {
-      return completed() ? Promise.resolve() : openSetup();
-    },
-    openManually: (openSetup) => openSetup(),
     complete(completion) {
       const firstCompletion = !completed();
       completionObserved = true;

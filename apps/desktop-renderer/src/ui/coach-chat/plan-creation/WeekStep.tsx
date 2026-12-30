@@ -75,12 +75,9 @@ function ControlRow(props: {
   readonly label: string;
   readonly source?: string | null;
   readonly children: ReactNode;
-  readonly last?: boolean;
 }): ReactElement {
   return (
-    <div
-      className={`flex items-center gap-4 py-3 ${props.last === true ? "" : "border-b border-line"}`}
-    >
+    <div className="flex items-center gap-4 py-3 border-b border-line">
       <span className="flex min-w-0 flex-1 flex-col">
         <span id={props.labelId} className="text-sm leading-5 font-medium">
           {props.label}

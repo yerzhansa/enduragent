@@ -182,10 +182,7 @@ describe("ChatGPT onboarding lifecycle", () => {
     expect(bridge.cancelChatGptLogin).toHaveBeenCalledOnce();
     expect(bridge.cancelChatGptLogin).toHaveBeenCalledWith("cancelled-operation");
 
-    act(() => {
-      wizard.controller.close();
-    });
-    await wizard.open();
+    await act(() => wizard.controller.refresh());
     act(() => {
       wizard.controller.selectProvider("openai-codex");
       wizard.controller.startChatGptLogin();

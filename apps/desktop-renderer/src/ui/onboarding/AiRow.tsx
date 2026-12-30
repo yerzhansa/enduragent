@@ -268,7 +268,7 @@ export function AiRow(props: {
           : panelLane === "api-key"
             ? "api-key"
             : null;
-  const lanes = offeredLanes(configuration, wizard, lane, freeCoachShown);
+  const lanes = offeredLanes(configuration, freeCoachShown);
   const note = claudeCliNoteMessage(configuration, wizard, lane);
   const statusKnown = setupStatusKnown(surface);
   const identityMessage =
