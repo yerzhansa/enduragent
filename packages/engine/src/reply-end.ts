@@ -45,7 +45,7 @@ export function reachedStepLimit(
 }
 
 export class ReplyCutError extends Error {
-  constructor(readonly text: string) {
+  constructor() {
     super("The reply ended before it was finished.");
     this.name = "ReplyCutError";
   }
@@ -65,6 +65,6 @@ export function requireWholeReply(
 ): void {
   const { finishReason: reason, rawFinishReason: rawReason, endMark } = step;
   const end = replyEnd({ reason, rawReason, endMark, text, textBefore });
-  if (end === "cut") throw new ReplyCutError(text);
+  if (end === "cut") throw new ReplyCutError();
   if (end === "failed") throw new EmptyReplyError();
 }

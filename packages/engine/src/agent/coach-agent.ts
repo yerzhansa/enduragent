@@ -41,12 +41,8 @@ import {
   staticRuleBlocks,
   type WorkoutRuleOptions,
 } from "./system-prompt.js";
-import {
-  computeAssembledHash,
-  computeTemplateHash,
-  promptLineageSchemaVersion,
-  sha256_16,
-} from "./prompt-lineage.js";
+import { computeTemplateHash, sha256_16 } from "./prompt-lineage.js";
+import { keepInterruptedTurn, turnLineage } from "./interrupted-turn.js";
 import { drainSessionLocks, withSessionLock } from "./session-lock.js";
 import { createTurnContext } from "./turn-context.js";
 import {
@@ -730,41 +726,30 @@ export class CoachAgent {
           if (status.ok) reportFreeCoachReply(this.failureInput, costUsd);
         };
 
-        const lineageOf = (templateHash: string, sent: ModelMessage[]): ChatLineage => ({
-          templateHash,
-          assembledHash: computeAssembledHash(systemPrompt, sent),
-          provider: this.config.models.chat.provider,
-          model: this.config.models.chat.model,
-          lineageVersion: promptLineageSchemaVersion(sent),
-          provenance: ctx.provenance.value,
-        });
-
-        const keepInterrupted = async (coachText: string): Promise<string> => {
-          const sent = attachNativeMediaToCurrentUserMessage(
+        const withNativeMedia = (): ModelMessage[] =>
+          attachNativeMediaToCurrentUserMessage(
             messages,
             providerUserMessage,
             turn?.nativeMedia ?? [],
           );
+
+        const lineageOf = (templateHash: string, sent: ModelMessage[]): ChatLineage => {
+          const provenance = ctx.provenance.value;
+          return turnLineage({ config: this.config, templateHash, systemPrompt, sent, provenance });
+        };
+
+        const keepInterrupted = async (coachText: string): Promise<string> => {
           const templateHash = this.templateHashForChat(chatId, turnTools, chatTools.rules);
-          try {
-            await this.chatStore.appendTurn(
-              chatId,
-              userMessageWithTime,
-              coachText,
-              lineageOf(templateHash, sent),
-              turnId,
-            );
-            this.flusher.markTurnPersisted(chatId, turnId);
-          } catch (persistErr) {
-            console.warn("Interrupted session persistence failed", persistErr);
-          }
-          await this.recordTurn("turn-interrupted", {
-            chatId,
-            turnId,
-            completedAt: new Date(this.ports.now()).toISOString(),
-            athleteText,
-            coachText,
-            ...(turn?.attachments === undefined ? {} : { attachments: turn.attachments }),
+          const { attachments } = turn ?? {};
+          const completedAt = new Date(this.ports.now()).toISOString();
+          const kept = { chatId, turnId, completedAt, athleteText, coachText };
+          await keepInterruptedTurn({
+            chatStore: this.chatStore,
+            flusher: this.flusher,
+            record: (interrupted) => this.recordTurn("turn-interrupted", interrupted),
+            turn: attachments === undefined ? kept : { ...kept, attachments },
+            sentAthleteText: userMessageWithTime,
+            lineage: lineageOf(templateHash, withNativeMedia()),
           });
           return templateHash;
         };
@@ -865,11 +850,7 @@ export class CoachAgent {
                 contextProvenance,
                 provenanceOfMessages(messages),
               );
-              let providerMessages = attachNativeMediaToCurrentUserMessage(
-                messages,
-                providerUserMessage,
-                turn?.nativeMedia ?? [],
-              );
+              let providerMessages = withNativeMedia();
               let generationTools = turnTools;
               let result = await this.llm.generate({
                 system: systemPrompt,
@@ -1202,7 +1183,7 @@ export class CoachAgent {
             return streamedText;
           }
           const failure = classifiedTerminalFailure ?? this.classifyTurnFailure(terminalErr);
-          const kept = keptReply(terminalErr, streamedText, ctx.turnWrites);
+          const kept = keptReply(streamedText, ctx.turnWrites);
           if (kept !== undefined && !chatId.startsWith("plan:")) await keepInterrupted(kept.text);
           await failTurn(failure, kept);
           throw terminalErr;

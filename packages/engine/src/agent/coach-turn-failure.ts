@@ -12,7 +12,9 @@ import {
   type TurnFailure,
   type TurnFailurePresentation,
 } from "./coach-agent-copy.js";
+import { EMPTY_PROVENANCE } from "../provenance.js";
 import { ReplyCutError } from "../reply-end.js";
+import { renderGarminAttribution } from "./garmin-attribution.js";
 import { estimatePromptTokens, estimateTokens } from "./token-utils.js";
 import type { TurnWriteRecord } from "./turn-context.js";
 import { savedOnlyNotes } from "./turn-write-outcomes.js";
@@ -23,15 +25,10 @@ export interface TurnRequestSize {
   readonly tools: ToolSet;
 }
 
-export function keptReply(
-  error: unknown,
-  streamedText: string,
-  writes: TurnWriteRecord,
-): KeptReply | undefined {
-  const cutText = error instanceof ReplyCutError ? error.text : "";
-  const text = streamedText.trim() === "" ? cutText : streamedText;
+export function keptReply(text: string, writes: TurnWriteRecord): KeptReply | undefined {
   const noteSaved = savedOnlyNotes(writes);
-  return text.trim() === "" && !noteSaved ? undefined : { text, noteSaved };
+  const hasWords = renderGarminAttribution(text, EMPTY_PROVENANCE).trim() !== "";
+  return hasWords || noteSaved ? { text: hasWords ? text : "", noteSaved } : undefined;
 }
 
 export interface TurnFailureInput {
