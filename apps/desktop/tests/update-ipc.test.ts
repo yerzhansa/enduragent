@@ -113,7 +113,7 @@ describe("desktop update IPC", () => {
 
     state.dispose();
     state.dispose();
-    expect(state.ipcMain.removeHandler).toHaveBeenCalledTimes(3);
+    expect(state.ipcMain.removeHandler).toHaveBeenCalledTimes(4);
     expect(state.handlers.size).toBe(0);
   });
 
