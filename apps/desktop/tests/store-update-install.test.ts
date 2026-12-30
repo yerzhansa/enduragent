@@ -16,13 +16,20 @@ import {
   toReady,
 } from "./helpers/fake-store-updates.js";
 
-function openWithCoordinator(options: { readonly drain?: () => Promise<void> } = {}) {
+function openWithCoordinator(
+  options: { readonly drain?: () => Promise<void>; readonly quitThrows?: boolean } = {},
+) {
   const exits: number[] = [];
   const relaunch = vi.fn();
   const refused = vi.fn();
   const handoffTimers = new Set<object>();
   const quit = (): string => coordinator.beforeQuit({ preventDefault: refused });
-  const subject: StoreSubject = openStoreApp({ requestQuit: () => void quit() });
+  const subject: StoreSubject = openStoreApp({
+    requestQuit() {
+      quit();
+      if (options.quitThrows === true) throw new Error("synthetic quit failure");
+    },
+  });
   const coordinator = createDesktopQuitCoordinator({
     async drain() {
       subject.controller.close();
@@ -121,6 +128,36 @@ describe("the install after the shutdown", () => {
 
   it("does not run when the shutdown failed, and the app opens again", async () => {
     const app = openWithCoordinator({
+      drain: () => Promise.reject(new Error("synthetic drain failure")),
+    });
+    await toReady(app.subject);
+    await clickRestart(app.subject);
+    await settle();
+    expectReopenedOnce(app);
+    expect(app.subject.fake.count("install-window")).toBe(0);
+    expect(app.subject.disk.kept()).toEqual({ downloaded: true, install: "started" });
+  });
+});
+
+describe("a quit that throws after the shutdown began", () => {
+  it("goes on to the install, and never ends the app for good", async () => {
+    const app = openWithCoordinator({ quitThrows: true });
+    await toReady(app.subject);
+    await clickRestart(app.subject);
+    await settle();
+    expectStillWaiting(app);
+    const call = app.subject.fake.call("install-window");
+    expect(app.subject.logs).toEqual(["desktop-store-update quit-failed"]);
+    expect(app.quit()).toBe("draining");
+    expect(app.subject.disk.kept()).toEqual({ downloaded: true, install: "started" });
+    await call.answer("failed");
+    expectReopenedOnce(app);
+    expect(app.subject.disk.kept()).toEqual({ downloaded: true, install: "failed" });
+  });
+
+  it("opens the app again when the shutdown fails too", async () => {
+    const app = openWithCoordinator({
+      quitThrows: true,
       drain: () => Promise.reject(new Error("synthetic drain failure")),
     });
     await toReady(app.subject);

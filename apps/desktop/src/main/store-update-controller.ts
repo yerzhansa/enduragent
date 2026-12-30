@@ -380,7 +380,8 @@ export function createStoreUpdateController(input: {
     try {
       input.requestQuit();
     } catch {
-      shutdownNotStarted();
+      log("desktop-store-update quit-failed");
+      if (!closed) shutdownNotStarted();
     }
   };
 
