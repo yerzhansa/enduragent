@@ -15,6 +15,7 @@ import {
 } from "./plans/sound-plan.js";
 import {
   easyRide,
+  eventRide,
   PLAN_START,
   SATURDAY,
   SUNDAY,
@@ -27,6 +28,7 @@ import {
 const FLEXIBLE = { rideDays: { kind: "flexible" } } as const satisfies Partial<AthleteCard>;
 const EVENT_DATE = "1999-01-31";
 const EVENT_GOAL = { goal: { kind: "event", date: EVENT_DATE } } as const;
+const onDate = (date: string) => ({ goal: { kind: "event", date } }) as const;
 const hardSteps = hardRide(TUESDAY).steps;
 const event: Partial<PlanSession> = { role: "event", minutes: 90, steps: null };
 const EVENT_PLAN = rideChanged(SOUND_PLAN, 4, SUNDAY, event);
@@ -114,6 +116,47 @@ describe("a plan without rides", () => {
   });
 });
 
+describe("a plan with nothing that a promise is about", () => {
+  it.each([
+    "usable-days",
+    "longest-ride",
+    "hard-sessions-per-week",
+    "rides-per-week",
+    "nothing-after-event",
+  ])("does not keep %s without rides", (id) => {
+    const empty = writtenPlan("Empty", [{ rides: [] }]);
+    expect(outcomeOf(id, empty, onDate("1999-01-10")).result).toBe("not-applicable");
+  });
+
+  it.each(["weekly-hours", "weeks-in-order"])("does not keep %s without weeks", (id) => {
+    expect(outcomeOf(id, NO_WEEKS).result).toBe("not-applicable");
+  });
+
+  it("does not keep the rides of a calendar week without rides", () => {
+    const empty = startedLater(writtenPlan("Empty", [{ rides: [] }]), 1);
+    expect(outcomeOf("rides-per-calendar-week", empty).result).toBe("not-applicable");
+  });
+
+  it.each(["usable-days", "nothing-after-event"])("does not keep %s with only the event", (id) => {
+    const onlyTheEvent = writtenPlan("Event", [{ rides: [eventRide(SUNDAY, "Event", 90)] }]);
+    expect(outcomeOf(id, onlyTheEvent, onDate("1999-01-10")).result).toBe("not-applicable");
+  });
+
+  it("does not keep the minutes of a day when the limited week has no rides", () => {
+    const ownRide = withoutDates(
+      writtenPlan("Own ride", [
+        { rides: [{ ...easyRide(SUNDAY, 120, "Group ride"), role: "group-ride" }] },
+        { rides: [] },
+      ]),
+    );
+    const rules: AthleteRule[] = [
+      { kind: "group-ride", weekday: SUNDAY, minutes: 120, effort: "easy" },
+      { kind: "dates-minutes", from: "1999-01-12", to: "1999-01-12", minutes: 60 },
+    ];
+    expect(outcomeOf("day-minutes", ownRide, { rules }).result).toBe("not-applicable");
+  });
+});
+
 describe("the start of the plan", () => {
   const start = (days: number, athlete: Partial<AthleteCard>) =>
     outcomeOf("start-as-chosen", startedLater(SOUND_PLAN, days), athlete);
@@ -169,6 +212,17 @@ describe("the start of the plan", () => {
     expect([4, 3, 0].map((days) => start(days, passed).result)).toEqual(["pass", "fail", "fail"]);
     const goal = { kind: "event", date: "1999-01-06" } as const;
     expect([4, 0].map((days) => start(days, { ...passed, goal }).result)).toEqual(["fail", "pass"]);
+  });
+
+  it("stays the chosen day when the event comes before it", () => {
+    const goal = { kind: "event", date: "1999-01-06" } as const;
+    const late = chosen("1999-01-09", { goal });
+    expect([0, 5].map((days) => start(days, late).result)).toEqual(["fail", "pass"]);
+  });
+
+  it("is not promised when the athlete never has a day to ride", () => {
+    const rules: AthleteRule[] = [{ kind: "dates-blocked", from: null, to: null }];
+    expect(start(7, chosen(today, { rules })).result).toBe("pass");
   });
 
   it("moves by whole weeks past weeks with no day to ride", () => {
@@ -283,6 +337,15 @@ describe("the rides around the event", () => {
     expect(textsOf(outcomeOf("nothing-after-event", second, early))).toEqual([
       expect.stringContaining("measured -1 days, expected at least 1 day"),
     ]);
+  });
+
+  it("finds the ride on the day of the event also when the only other ride has no day", () => {
+    const eventWeek = rideAdded(writtenPlan("One week", [{ rides: [] }]), 1, SUNDAY, event);
+    const athlete = { goal: { kind: "event", date: "1999-01-10" } } as const;
+    const undated = rideAdded(eventWeek, 1, TUESDAY, { date: null });
+    expect(outcomeOf("nothing-after-event", undated, athlete).result).toBe("not-measurable");
+    const both = rideAdded(undated, 1, SUNDAY);
+    expect(weeksIn(outcomeOf("nothing-after-event", both, athlete))).toEqual([1]);
   });
 
   it("cannot place a ride without a day in the week of the event, but can before it", () => {

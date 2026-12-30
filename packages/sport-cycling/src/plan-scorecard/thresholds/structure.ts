@@ -12,6 +12,17 @@ const LONG_LIGHT_RUN: ThresholdSource = {
     "a rest lasts one or two weeks and a taper up to three, so a longer run of light weeks is a new, lower load",
 };
 
+const TAPER_STEP: ThresholdSource = {
+  kind: "researcher-draft",
+  reason:
+    "the first step of a taper takes away about a quarter of the riding, and loading weeks differ by less than 15 percent",
+};
+
+const LONGEST_TAPER: ThresholdSource = {
+  kind: "researcher-draft",
+  reason: "the longest taper, for an ultra or a stage race, takes 14 to 21 easier days",
+};
+
 const MOSTLY_OVER_UNDERS: ThresholdSource = {
   kind: "researcher-draft",
   reason: "a session is named after the work that fills more than half of its hard minutes",
@@ -46,6 +57,18 @@ export const STRUCTURE_THRESHOLDS = thresholdGroup({
     value: 3,
     unit: "weeks",
     source: LONG_LIGHT_RUN,
+    status: "provisional",
+  },
+  taperStepFrom: {
+    value: 15,
+    unit: "percent",
+    source: TAPER_STEP,
+    status: "provisional",
+  },
+  taperWeeksUpTo: {
+    value: 3,
+    unit: "weeks",
+    source: LONGEST_TAPER,
     status: "provisional",
   },
   tempoSessionUpTo: {

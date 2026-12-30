@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cyclingSport } from "@enduragent/sport-cycling";
-import type { CoachDecisionReadModel, TurnEvent } from "@enduragent/coach-contract";
+import type { CoachDecisionReadModel } from "@enduragent/coach-contract";
 import { CONVERSATION_RULES } from "../src/agent/continuous-conversation.js";
 import { computeTemplateHash } from "../src/agent/prompt-lineage.js";
 import { staticRuleBlocks } from "../src/agent/system-prompt.js";
@@ -50,17 +50,17 @@ describe("workout tools for each chat (C-008, D-017)", () => {
   it("each chat gets one mode for its tools, its text and its template hash", async () => {
     const chat = modeChat({ policy: desktopPolicy });
     const desktop = await firstCall(chat, "desktop");
-    const bot = await firstCall(chat, "telegram:73");
     const other = await firstCall(chat, "cli:default");
+    const oldBot = await firstCall(chat, "telegram:73");
 
     expect(workoutTools(desktop)).toEqual(REVIEW_TOOLS);
-    expect(workoutTools(bot)).toEqual([...DIRECT_WRITE_TOOLS].sort());
     expect(workoutTools(other)).toEqual([]);
+    expect(workoutTools(oldBot)).toEqual([]);
 
     const modes = [
       { options: desktop, chatId: "desktop", rules: { workoutMode: "review-card" as const } },
-      { options: bot, chatId: "telegram:73", rules: { confirmationGate: true } },
       { options: other, chatId: "cli:default", rules: { workoutMode: "none" as const } },
+      { options: oldBot, chatId: "telegram:73", rules: { workoutMode: "none" as const } },
     ];
     for (const { options, chatId, rules } of modes) {
       for (const block of staticRuleBlocks(cyclingSport.sessionClusterGapMinutes, rules)) {
@@ -68,14 +68,14 @@ describe("workout tools for each chat (C-008, D-017)", () => {
       }
       expect(chat.lineages.get(chatId)?.templateHash).toBe(hashOf(options, rules));
     }
-    expect(new Set([...chat.lineages.values()].map((item) => item.templateHash)).size).toBe(3);
+    expect(new Set([...chat.lineages.values()].map((item) => item.templateHash)).size).toBe(2);
     expect(desktop.system).not.toContain(CONVERSATION_RULES);
   });
 
   it("asks the policy once for each reply, so one reply never mixes two modes", async () => {
     let calls = 0;
     const chat = modeChat({
-      policy: () => (calls++ % 2 === 0 ? "review-card" : "direct-with-confirmation"),
+      policy: () => (calls++ % 2 === 0 ? "review-card" : "none"),
     });
     const first = await firstCall(chat, "desktop");
     expect(chat.modeFor).toHaveBeenCalledTimes(1);
@@ -105,43 +105,6 @@ describe("workout tools for each chat (C-008, D-017)", () => {
     for (const chatId of ["desktop", "cli:default"]) {
       expect(workoutTools(await firstCall(chat, chatId))).toEqual([]);
     }
-    const bot = await firstCall(chat, "telegram:73");
-    expect(workoutTools(bot)).toEqual([...DIRECT_WRITE_TOOLS].sort());
-  });
-
-  it.each([
-    { host: "has no confirmation", confirmations: false, chatId: "telegram:73" },
-    { host: "never asks in that chat", confirmations: true, chatId: "desktop" },
-  ])("starts no reply with direct tools when the host $host", async ({ confirmations, chatId }) => {
-    const chat = modeChat({ policy: () => "direct-with-confirmation", confirmations });
-    await expect(chat.agent.chat(chatId, "Add an easy hour today")).rejects.toThrow(
-      /cannot ask for confirmation/u,
-    );
-    expect(chat.coachCalls).toEqual([]);
-    expect(chat.createEvent).not.toHaveBeenCalled();
-  });
-
-  it("asks before the bot writes, and keeps the bot out of the workout card", async () => {
-    const results: unknown[] = [];
-    const events: TurnEvent[] = [];
-    const chat = modeChat({
-      policy: desktopPolicy,
-      onCoachCall: async (options) => {
-        const args = { date: TODAY, workout: easyRide };
-        results.push(await callTool(options, "intervals_create_workout", args));
-      },
-    });
-    await chat.agent.chat("telegram:73", "Add an easy hour today", undefined, (event) =>
-      events.push(event),
-    );
-    expect(results).toEqual([
-      expect.objectContaining({ data: expect.objectContaining({ pendingConfirmation: true }) }),
-    ]);
-    expect(chat.propose).toHaveBeenCalledTimes(1);
-    expect(chat.createEvent).not.toHaveBeenCalled();
-    expect(chat.settleTurn).not.toHaveBeenCalled();
-    expect(chat.checks).toEqual([]);
-    expect(events.map((event) => event.type)).toContain("text_delta");
   });
 
   it("prepares a set for the review card, and writes nothing", async () => {
@@ -171,7 +134,6 @@ describe("workout tools for each chat (C-008, D-017)", () => {
     );
     expect(chat.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
     expect(chat.createEvent).not.toHaveBeenCalled();
-    expect(chat.propose).not.toHaveBeenCalled();
   });
 
   it("never asks the policy about a Plan chat", async () => {
@@ -181,23 +143,15 @@ describe("workout tools for each chat (C-008, D-017)", () => {
     expect(chat.modeFor).not.toHaveBeenCalled();
   });
 
-  it("reports every tool that some chat can get", () => {
-    const chat = modeChat({ policy: desktopPolicy });
-    expect(chat.assembled()).toEqual(
-      expect.arrayContaining([...DIRECT_WRITE_TOOLS, ...REVIEW_TOOLS]),
-    );
-    expect(new Set(chat.assembled()).size).toBe(chat.assembled().length);
-  });
-
   it("records the mode's template hash for a reply that continues a Coach Question", async () => {
     const chat = modeChat({ policy: desktopPolicy });
     const hashes: string[] = [];
-    for (const chatId of ["desktop", "telegram:73"]) {
+    for (const chatId of ["desktop", "cli:default"]) {
       const decision = await chat.answerQuestion(chatId);
       hashes.push(continuationHash(decision));
     }
     expect(hashes).toEqual(
-      [{ workoutMode: "review-card" as const }, { confirmationGate: true }].map((rules) =>
+      [{ workoutMode: "review-card" as const }, { workoutMode: "none" as const }].map((rules) =>
         hashOf({}, rules),
       ),
     );
@@ -212,25 +166,58 @@ function continuationHash(decision: CoachDecisionReadModel): string {
 }
 
 describe("workout tools with no policy", () => {
-  it("gives every chat the direct tools and their confirmation when the host has no card", async () => {
+  it("gives no chat a workout tool when the host has no card", async () => {
     const chat = modeChat({ preparation: false });
     for (const chatId of ["desktop", "telegram:73", "cli:default"]) {
       const call = await firstCall(chat, chatId);
-      expect(workoutTools(call)).toEqual([...DIRECT_WRITE_TOOLS].sort());
-      expect(chat.lineages.get(chatId)?.templateHash).toBe(
-        hashOf(call, { confirmationGate: true }),
-      );
+      expect(toolNames(call)).toContain("memory_write");
+      expect(workoutTools(call)).toEqual([]);
+      expect(chat.lineages.get(chatId)?.templateHash).toBe(hashOf(call, { workoutMode: "none" }));
     }
   });
 
-  it("gives every chat today's set review when the host has one", async () => {
+  it("gives every chat the set review when the host has one", async () => {
     const chat = modeChat();
     for (const chatId of ["desktop", "telegram:73", "cli:default"]) {
       const call = await firstCall(chat, chatId);
       expect(workoutTools(call)).toEqual(REVIEW_TOOLS);
       expect(chat.lineages.get(chatId)?.templateHash).toBe(
-        hashOf(call, { confirmationGate: true, workoutPreparation: true }),
+        hashOf(call, { workoutPreparation: true }),
       );
     }
+  });
+});
+
+describe("tools that write to the calendar at once", () => {
+  const hosts = [true, false].flatMap((policy) =>
+    [true, false].flatMap((sportHasCard) =>
+      [true, false].flatMap((preparation) =>
+        [true, false].map((connected) => ({ policy, sportHasCard, preparation, connected })),
+      ),
+    ),
+  );
+
+  it.each(hosts)("no host can get one: %j", ({ policy, sportHasCard, preparation, connected }) => {
+    let fromSport: string[] = [];
+    const chat = modeChat({
+      sport: {
+        ...cyclingSport,
+        ...(sportHasCard ? {} : { workoutPreparation: undefined }),
+        tools: (deps) => {
+          const tools = cyclingSport.tools(deps);
+          fromSport = tools.map(({ name }) => name);
+          return tools;
+        },
+      },
+      ...(policy ? { policy: desktopPolicy } : {}),
+      preparation,
+      connected,
+    });
+    const names = chat.assembled();
+
+    expect(DIRECT_WRITE_TOOLS.every((name) => fromSport.includes(name))).toBe(connected);
+    expect(names).toContain("memory_write");
+    expect(names.filter((name) => DIRECT_WRITE_TOOLS.includes(name))).toEqual([]);
+    expect(new Set(names).size).toBe(names.length);
   });
 });

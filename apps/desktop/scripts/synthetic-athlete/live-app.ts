@@ -3,7 +3,7 @@ import { createWriteStream, existsSync, readFileSync, type WriteStream } from "n
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
-import { reservePort, waitForPage } from "../support/desktop-cdp.js";
+import { waitForOwnPort, waitForPage, type LaunchDiagnostics } from "../support/desktop-cdp.js";
 import { DESKTOP_ROOT } from "./desktop-build.js";
 import type { TestAthlete } from "./test-athlete.js";
 import { resolveElectronBinary } from "../electron-binary.js";
@@ -162,12 +162,11 @@ export async function startApp(input: {
   readonly log: (line: string) => void;
   readonly redact: (text: string) => string;
 }): Promise<RunningApp> {
-  const port = await reservePort();
   const appLog = new RedactedLog(input.home.logPath, input.redact);
   let output = "";
   const child = spawn(
     resolveElectronBinary(),
-    [DESKTOP_ROOT, `--remote-debugging-port=${port}`, "--remote-debugging-address=127.0.0.1"],
+    [DESKTOP_ROOT, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1"],
     {
       cwd: DESKTOP_ROOT,
       env: launchEnvironment(process.env, input.home, input.hidden),
@@ -183,15 +182,21 @@ export async function startApp(input: {
   child.stdout.on("data", collect("main"));
   child.stderr.on("data", collect("main!"));
   const exited = new Promise<void>((resolveExit) => child.once("exit", () => resolveExit()));
+  const readLaunchDiagnostics = (): LaunchDiagnostics => ({
+    stdout: "",
+    stderr: output,
+    exitCode: child.exitCode,
+    signalCode: child.signalCode,
+  });
+  const deadline = Date.now() + LAUNCH_TIMEOUT_MS;
   try {
-    await waitForPage(port, {
+    const port = await waitForOwnPort("DevTools", {
       timeoutMs: LAUNCH_TIMEOUT_MS,
-      readLaunchDiagnostics: () => ({
-        stdout: output,
-        stderr: "",
-        exitCode: child.exitCode,
-        signalCode: child.signalCode,
-      }),
+      readLaunchDiagnostics,
+    });
+    await waitForPage(port, {
+      timeoutMs: Math.max(1, deadline - Date.now()),
+      readLaunchDiagnostics,
     });
     const cdpUrl = `http://127.0.0.1:${port}`;
     const browser = await chromium.connectOverCDP(cdpUrl);

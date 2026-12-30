@@ -3,7 +3,6 @@ import {
   ATHLETE_FEEDBACK_ENDPOINT,
   ATHLETE_FEEDBACK_MAX_ATTEMPTS,
   ATHLETE_FEEDBACK_MAX_TEXT_CHARS,
-  parseFeedbackCommand,
   prepareFeedbackText,
   submitFeedback,
   type FeedbackRequestInit,
@@ -22,23 +21,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("parseFeedbackCommand", () => {
-  it("classifies slash drafts without posting", () => {
-    expect(parseFeedbackCommand("/plan")).toEqual({ kind: "other" });
-    expect(parseFeedbackCommand("/feedback")).toEqual({ kind: "usage" });
-    expect(parseFeedbackCommand("  /feedback   ")).toEqual({ kind: "usage" });
-    expect(parseFeedbackCommand("/feedback@EnduragentBot the watts look high")).toEqual({
+describe("prepareFeedbackText", () => {
+  it("trims a note, and refuses an empty or too long one", () => {
+    expect(prepareFeedbackText("  the watts look high\n")).toEqual({
       kind: "ready",
       text: "the watts look high",
     });
-    expect(parseFeedbackCommand("/FEEDBACK\nplease keep rest days")).toEqual({
-      kind: "ready",
-      text: "please keep rest days",
-    });
-    expect(parseFeedbackCommand(`/feedback ${"x".repeat(ATHLETE_FEEDBACK_MAX_TEXT_CHARS + 1)}`)).toEqual({
+    expect(prepareFeedbackText("   ")).toEqual({ kind: "usage" });
+    expect(prepareFeedbackText("x".repeat(ATHLETE_FEEDBACK_MAX_TEXT_CHARS + 1))).toEqual({
       kind: "too-long",
     });
-    expect(parseFeedbackCommand("/feedbackplease")).toEqual({ kind: "other" });
   });
 
   it("rejects a NUL in the note", () => {
@@ -82,7 +74,9 @@ describe("submitFeedback", () => {
     await expect(
       submitFeedback({ channel: "cli" as "desktop", id: ID, text: "hello", request }),
     ).resolves.toEqual({ ok: false, reason: "invalid" });
-    await expect(submitFeedback({ channel: "telegram", id: ID, text: "  ", request })).resolves.toEqual({
+    await expect(
+      submitFeedback({ channel: "desktop", id: ID, text: "  ", request }),
+    ).resolves.toEqual({
       ok: false,
       reason: "invalid",
     });
@@ -92,7 +86,7 @@ describe("submitFeedback", () => {
   it("does not retry a 400", async () => {
     const request = vi.fn(async () => ({ status: 400 }));
     await expect(
-      submitFeedback({ channel: "telegram", id: ID, text: "hello", request }),
+      submitFeedback({ channel: "desktop", id: ID, text: "hello", request }),
     ).resolves.toEqual({ ok: false, reason: "rejected" });
     expect(request).toHaveBeenCalledOnce();
   });

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { plansPerFinding, runOn, withoutFinding, type RunSummary } from "./athlete-run.js";
-import { findingsTooOften, mostWithoutPlanIn, type TooOften } from "./finding-rates.js";
+import { runOn, withoutFinding, type RunSummary } from "./athlete-run.js";
+import { tooOftenIn, type TooOften } from "./finding-rates.js";
 import { sampleAthletes } from "./random-athletes.js";
 
 export const SEALED_ATHLETES = 2000;
@@ -11,9 +11,7 @@ export type SealedRun =
   | {
       readonly kind: "done";
       readonly athletes: number;
-      readonly withoutPlan: number;
-      readonly brokenPromisesByCheck: Readonly<Record<string, number>>;
-      readonly plansPerFinding: Readonly<Record<string, number>>;
+      readonly brokenWithoutFinding: readonly string[];
       readonly tooOften: readonly TooOften[];
     };
 
@@ -21,17 +19,13 @@ export function seedFrom(secret: string): number {
   return createHash("sha256").update(secret).digest().readInt32BE(0);
 }
 
-function sealedCounts({ athletes, withoutPlan, failures }: RunSummary): SealedRun {
-  const counts: Record<string, number> = {};
-  for (const { checkId } of withoutFinding(failures)) counts[checkId] = (counts[checkId] ?? 0) + 1;
-  const perFinding = plansPerFinding(failures);
+function sealedReport(summary: RunSummary): SealedRun {
+  const broken = withoutFinding(summary.failures).map(({ checkId }) => checkId);
   return {
     kind: "done",
-    athletes,
-    withoutPlan: withoutPlan.length,
-    brokenPromisesByCheck: counts,
-    plansPerFinding: Object.fromEntries(perFinding),
-    tooOften: findingsTooOften(perFinding, athletes),
+    athletes: summary.athletes,
+    brokenWithoutFinding: [...new Set(broken)].sort(),
+    tooOften: tooOftenIn(summary),
   };
 }
 
@@ -46,7 +40,7 @@ export function sealedRun(
       note: "The sealed athletes were not checked: this run has no sealed seed.",
     };
   try {
-    return sealedCounts(run(sampleAthletes(seedFrom(secret), count)));
+    return sealedReport(run(sampleAthletes(seedFrom(secret), count)));
   } catch {
     return { kind: "crashed" };
   }
@@ -56,8 +50,7 @@ export function everyPromiseKept(run: SealedRun): boolean {
   return (
     run.kind === "done" &&
     run.athletes > 0 &&
-    run.withoutPlan <= mostWithoutPlanIn(run.athletes) &&
-    run.tooOften.length === 0 &&
-    Object.values(run.brokenPromisesByCheck).every((count) => count === 0)
+    run.brokenWithoutFinding.length === 0 &&
+    run.tooOften.length === 0
   );
 }

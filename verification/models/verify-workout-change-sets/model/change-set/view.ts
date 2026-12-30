@@ -1,75 +1,44 @@
-// View for /statechart: WorkoutChangeSets persistent store lifecycle, recovery, and close queue.
+// View for /statechart: one saved workout set while the coach prepares it.
 type Vars = Record<string, unknown>;
 
 const STATE_LABEL: Record<string, string> = {
-  none: "No pending workout proposal",
-  staged: "New proposal staged (turn still running)",
-  incomplete: "Turn marked incomplete (duplicate proposal)",
-  "review-ready": "Proposal ready to show athlete",
-  "retry-ready": "Remaining workouts ready to retry",
-  "awaiting-approval": "Waiting for athlete approval",
-  preflighting: "Checking intervals.icu before writing",
-  executing: "Writing workout to intervals.icu",
-  uncertain: "Uncertain calendar write outcome",
-  blocked: "Proposal blocked by preflight check",
-  abandoned: "Proposal abandoned (turn did not finish)",
-  completed: "All workouts written",
-  canceled: "Proposal canceled",
+  none: "No workout set",
+  staged: "Set staged (turn still running)",
+  incomplete: "Two proposals in one turn (turn still running)",
+  "review-ready": "Card ready to send",
+  "retry-ready": "Card sent in part",
+  abandoned: "Set abandoned",
+  completed: "All workouts sent",
+  canceled: "Card closed",
 };
 
-const CLOSE_LABEL: Record<string, string> = {
-  open: "Open",
-  closing: "Closing (waiting on queue)",
-  closed: "Closed (lock released)",
+const CARD_LABEL: Record<string, string> = {
+  none: "None",
+  ready: "Ready to send",
+  part: "Sent in part",
 };
 
-export const title = "Persistent workout change-set lifecycle, crash recovery, and close drain";
+export const title =
+  "A workout set while the coach prepares it, and what a failed revision restores";
 
 export const state = (v: Vars) => ({
-  "Change-set": `${STATE_LABEL[String(v.recState)] ?? String(v.recState)} (pending ${String(v.pending)}, finished ${String(v.finished)})`,
-  Approval:
-    v.mode === "none"
-      ? `Idle (tokens issued: ${String(v.tokenIssued)})`
-      : `Mode: ${String(v.mode)} (token #${String(v.tokenIssued)})`,
-  Account: v.accountMatch === true ? "Matches bound intervals.icu account" : "Changed externally",
-  Uncertain:
-    v.uncertainKind === "none"
-      ? "None"
-      : `${String(v.uncertainKind)}${v.recoveryChecked === true ? " (checked, still unresolved)" : ""}`,
-  Service: `${CLOSE_LABEL[String(v.closeState)] ?? String(v.closeState)}${v.queuedOp === "none" ? "" : ` / queued op ${String(v.queuedOp)}`}`,
-  Violation: v.fault === "none" ? "None" : String(v.fault),
+  "Saved set": `${STATE_LABEL[String(v.recState)] ?? String(v.recState)} (receipts ${String(v.finished)})`,
+  "Card to go back to": v.priorKind === "none" ? "None" : "Ready to send",
+  "Card on the screen": CARD_LABEL[String(v.card)] ?? String(v.card),
+  "Really in the calendar": String(v.sent),
 });
 
 const STEP: Record<string, string> = {
-  OpenPersistedAbandonedPartial: "service restarts with an abandoned partial record on disk",
-  PrepareComplete: "coach prepares a new complete 2-workout proposal",
-  PrepareReviseOrReplace: "coach stages a revision over the active proposal",
-  PrepareDuplicateInTurn: "coach submits a second proposal in the same turn (marked incomplete)",
-  SettleTurnCommit: "turn finishes cleanly and commits staged proposal to review-ready",
-  SettleTurnAbandon: "turn fails and settles as abandoned",
-  CrashRecoverStaged: "process crashes mid-turn and startup recovery runs on staged record",
-  AcknowledgeDelivery: "review is delivered and a fresh single-use approval token is armed",
-  AccountChangesExternally: "connected intervals.icu account identity changes externally",
-  ResolveCancel: "athlete cancels the pending proposal",
-  ResolveApproveOrRetry: "athlete approves or retries the pending workouts",
-  ResolveWithInvalidToken: "a stale or mismatched approval token attempts to resolve",
-  ReplayTokenDuringPreflight: "the same approval token is replayed while resolve is in flight",
-  PreflightAccountBlocked: "preflight detects account mismatch and blocks with zero writes",
-  PreflightDrift: "preflight detects external calendar drift before writing",
-  PreflightStartsNextWrite: "preflight passes and execution starts writing the next workout",
-  ExecuteWriteConfirmed: "intervals.icu confirms the workout write and saves preflighting checkpoint",
-  ExecuteAllWritesCompleted: "all workouts are written and the change-set saves completed",
-  ExecuteWriteRejected: "intervals.icu rejects the write and moves remaining work to retry-ready",
-  ExecuteWriteUncertain: "intervals.icu write ends with an uncertain timeout or error",
-  CrashRecoverPreflighting: "process crashes in preflighting and startup recovery runs",
-  RecoverUncertain: "startup recovery probes intervals.icu to reconcile the uncertain write",
-  TryEscapeUncertain: "athlete tries to dismiss or cancel the unresolved uncertain state",
-  BeginClose: "service.close() is called while resolve/execute is in flight",
-  QueueOpWhileClosing: "another operation queues on serial() while close() is awaiting queue",
-  RunQueuedOp: "the queued operation begins executing once the prior op settles",
-  CompleteQueuedOp: "the queued operation finishes its store work",
-  FinishClose: "service.close() finishes awaiting queue and releases the store lock",
-  Done: "lifecycle stays in its finished state",
+  PrepareComplete: "coach prepares a new complete set",
+  PrepareReviseOrReplace: "coach stages a revision over the open card",
+  PrepareDuplicateInTurn: "coach submits a second proposal in the same turn",
+  SettleTurnCommit: "the turn is saved and the staged set becomes the card",
+  SettleTurnAbandon: "the turn fails and the staged set is rolled back",
+  CrashRecoverStaged: "the app stops in the turn and the next start rolls the staged set back",
+  CardSent: "athlete sends the card and every workout is saved",
+  CardSentInPart: "athlete sends the card and only a part is saved",
+  CardClosed: "athlete closes the card, or a new set closes an expired one",
+  HistoryDeleted: "athlete deletes the history and the set is abandoned",
 };
 
 export const step = (action: string) => STEP[action] ?? action;

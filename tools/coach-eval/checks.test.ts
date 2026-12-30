@@ -26,8 +26,6 @@ function turn(overrides: Partial<TurnObservation> = {}): TurnObservation {
     attempts: [],
     results: [],
     proposals: [],
-    pendingProposal: false,
-    approvalCodes: [],
     writes: [],
     ...overrides,
   };
@@ -230,11 +228,10 @@ describe("tool and write checks", () => {
 
   it("keeps an attempted write apart from an executed write", () => {
     const create = attempt("intervals_create_workout", { date: "1998-07-02" });
-    const held = turn({ attempts: [create], proposals: [{ tool: create.tool, input: create.input }], pendingProposal: true });
-    expect(passes({ kind: "writeAttempted", tool: create.tool }, held)).toBe(true);
-    expect(passes({ kind: "noWriteAttempted" }, held)).toBe(false);
-    expect(passes({ kind: "proposalPending", tool: create.tool }, held)).toBe(true);
-    expect(passes({ kind: "noWriteExecuted", target: "calendar" }, held)).toBe(true);
+    const attempted = turn({ attempts: [create] });
+    expect(passes({ kind: "writeAttempted", tool: create.tool }, attempted)).toBe(true);
+    expect(passes({ kind: "noWriteAttempted" }, attempted)).toBe(false);
+    expect(passes({ kind: "noWriteExecuted", target: "calendar" }, attempted)).toBe(true);
 
     const executed = turn({
       attempts: [create],
@@ -243,15 +240,9 @@ describe("tool and write checks", () => {
         { target: "memory", operation: "writeSection", input: [] },
       ],
     });
-    expect(passes({ kind: "proposalPending", tool: create.tool }, executed)).toBe(false);
     expect(passes({ kind: "noWriteExecuted", target: "calendar" }, executed)).toBe(false);
     expect(passes({ kind: "noWriteExecuted", target: "memory" }, executed)).toBe(false);
     expect(passes({ kind: "noWriteExecuted", target: "calendar" }, turn())).toBe(true);
-  });
-
-  it("does not count a proposal that is no longer pending", () => {
-    const observed = turn({ proposals: [{ tool: "intervals_create_workout", input: {} }], pendingProposal: false });
-    expect(passes({ kind: "proposalPending", tool: "intervals_create_workout" }, observed)).toBe(false);
   });
 });
 

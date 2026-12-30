@@ -10,6 +10,9 @@ import { renderWithLanguage } from "./language-harness";
 
 const PRIVACY_URL = "https://enduragent.icu/privacy.html";
 
+const USAGE_ON_LINE =
+  "Anonymous data about how you use the app, such as screens, buttons, settings and your AI model.";
+
 const SHARING_ON: UsageEventsView = {
   canSend: true,
   sharing: true,
@@ -86,12 +89,33 @@ describe("usage copy with the daily check-in off", () => {
     show({ ...SHARING_ON, checkInOffBy: NO_PING });
     await renderIn(<PrivacySection />);
     section = screen.getByRole("region", { name: "Privacy" });
-    expect(section).toHaveTextContent("Anonymous counts that show us what to improve.");
+    expect(section).toHaveTextContent(USAGE_ON_LINE);
     expect(section).not.toHaveTextContent("check-in");
   });
 });
 
 describe("settings privacy section", () => {
+  it.each<[string, UsageEventsView | null, string]>([
+    ["loading", null, USAGE_ON_LINE],
+    ["on", SHARING_ON, USAGE_ON_LINE],
+    [
+      "off",
+      { ...SHARING_ON, sharing: false },
+      "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
+    ],
+    [
+      "turned off outside the app",
+      { ...SHARING_ON, lock: { kind: "variable", variable: "DO_NOT_TRACK=1" } },
+      "Off because DO_NOT_TRACK=1 is set on this computer. Only a daily check-in is still sent. Change it outside Enduragent.",
+    ],
+  ])("reads the line under the switch to a screen reader when %s", async (_, view, line) => {
+    show(view);
+    await renderIn(<PrivacySection />);
+    expect(screen.getByRole("switch", { name: "Share usage data" })).toHaveAccessibleDescription(
+      line,
+    );
+  });
+
   it("shows the switch on with one line for what is never sent and no lists", async () => {
     const bound = show(SHARING_ON);
     const user = userEvent.setup();
@@ -99,12 +123,12 @@ describe("settings privacy section", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Privacy" })).toBeInTheDocument();
     const section = screen.getByRole("region", { name: "Privacy" });
     expect(section).toHaveAttribute("data-state", "on");
-    expect(section).toHaveTextContent("Anonymous counts that show us what to improve.");
+    expect(section).toHaveTextContent(USAGE_ON_LINE);
     expect(within(section).queryByRole("heading", { name: "What we send" })).toBeNull();
     expect(within(section).queryByRole("heading", { name: "Never sent" })).toBeNull();
     expect(within(section).queryAllByRole("listitem")).toEqual([]);
     expect(section.querySelector("[data-privacy-never]")).toHaveTextContent(
-      "Usage data never includes what you or the coach write, your Plan, your rides, power, heart rate or other training data. It never includes API keys, sign-in tokens, passwords, your name or your email.",
+      "Usage data never includes ride data, power, heart rate, workout steps, or what you or the coach write. It never includes API keys, sign-in tokens, passwords, your name or your email.",
     );
     expect(section).not.toHaveTextContent("There is no Enduragent account");
     expect(section).toHaveTextContent(

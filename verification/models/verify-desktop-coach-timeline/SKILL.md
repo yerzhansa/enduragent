@@ -112,7 +112,7 @@ The four findings below broke rules (5) to (9) at `6330ca8ee`. Each now has a co
   - attachment and planning cleanup contents;
   - episode chaining beyond the watermark;
   - summary and digest content;
-  - other chats (Telegram, CLI) and their in-RAM flusher;
+  - other chats (CLI) and their in-RAM flusher;
   - decision writers (decision requested and settled entries). TL-1's window may let them land mid-erase as well; that is not checked;
   - the renderer.
 - **Liveness, not checked:** if `finishUnfinishedErasure` throws at startup, `timeline.start()` rejects and the daemon stays down until the next launch. `importCoachTimeline` does the same when reading or parsing the legacy transcript throws, because that happens before its `try`. While an erase keeps failing, card writes and compaction stay paused; the backoff retry, Try again, or the next launch ends the pause.

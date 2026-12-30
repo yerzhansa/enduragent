@@ -128,7 +128,6 @@ function applicationSourceRoots(input: {
   return [
     resolve(repository, "apps/desktop-renderer/src"),
     resolve(repository, "apps/desktop-renderer/index.html"),
-    resolve(repository, "apps/desktop-renderer/tray.html"),
     resolve(repository, "apps/desktop-renderer/vite.config.ts"),
     input.rendererPackagePath,
     resolve(repository, "apps/desktop/src"),

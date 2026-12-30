@@ -185,4 +185,51 @@ test.describe("Plan details", () => {
       await close(scenario);
     }
   });
+
+  test("keeps the test's mouse on ⓘ while a window next to it opens and closes", async ({
+    playwright,
+  }) => {
+    test.skip(
+      process.platform !== "linux",
+      "Only on Linux do shown test windows share one real mouse pointer.",
+    );
+    const scenario = await launch(
+      playwright,
+      async (backend) => {
+        const seed = await backend.seedActiveTraining();
+        if (seed.planId === null) throw new TypeError("Training Plan was not activated");
+        await backend.calendarIdle();
+        return isoDay(MONDAY);
+      },
+      "light",
+      { inspectMain: true },
+    );
+    try {
+      const { fixture, page } = scenario;
+      await openCalendar(scenario);
+      await page.getByRole("button", { name: "Plan details", exact: true }).click();
+      const replace = page
+        .locator("[data-plan-details]")
+        .getByRole("button", { name: "How replacing a Plan works" });
+      await replace.hover();
+      await fixture.evaluateMain(`
+        const { createRequire } = process.getBuiltinModule("module");
+        const { BrowserWindow } = createRequire(process.cwd() + "/package.json")("electron");
+        const neighbour = new BrowserWindow({ width: 1180, height: 820, show: false });
+        neighbour.showInactive();
+        await new Promise((shown) => setTimeout(shown, 100));
+        neighbour.destroy();
+      `);
+      await expect(
+        page.getByRole("dialog", { name: "How replacing a Plan works" }),
+        "the info text opens although another window came and went",
+      ).toBeVisible();
+      expect(
+        await replace.evaluate((button) => button.matches(":hover")),
+        "the button still has the test's mouse",
+      ).toBe(true);
+    } finally {
+      await close(scenario);
+    }
+  });
 });

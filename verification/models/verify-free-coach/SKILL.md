@@ -136,7 +136,7 @@ Fair steps are what Desktop does by itself: it sends a waiting message, its own 
 - **Continue with Google from Connected or Low.** The renderer offers it only in SignedOut, Paused, OutOfCredits and OtherDevice; the reducer would start a sign-in from any state with no flow.
 - **A key slot that does not go.** Sign out refuses when the slot stays ("not finished"), erase retries the slot without a limit, and a switch retries for a while and leaves the rest to the next launch. The model removes the key in one step, so `FlowsEnd` assumes that the slot goes in the end.
 - **The four existing lanes.** One "other" AI stands for them. It can reply or show the shared free-model offer.
-- **Buy credits, the daily spend limit, the Telegram bot, the usage data switch, a credential store reset and the words on the screen.** They do not change the Free Coach state.
+- **Buy credits, the daily spend limit, the usage data switch, a credential store reset and the words on the screen.** They do not change the Free Coach state.
 
 ## Bounds
 

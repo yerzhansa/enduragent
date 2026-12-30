@@ -18,7 +18,6 @@ const config: Config = {
   dataSource: "store",
   llm: { provider: "openai-codex", model: "gpt-5.4", apiKey: "" },
   intervals: { apiKey: "synthetic", athleteId: "0" },
-  telegram: { botToken: "" },
   session: {
     historyTokenBudgetRatio: 0.3,
     idleMinutes: 0,

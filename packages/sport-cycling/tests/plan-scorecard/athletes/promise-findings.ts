@@ -102,7 +102,7 @@ const hasRoomWithoutTheWeekBefore = (violation: Violation, failed: FailedPlan) =
     failed,
   );
 
-function input(
+export function athleteWith(
   fields: Pick<CreationBuildInput, "goal" | "week"> & Partial<CreationBuildInput>,
 ): CreationBuildInput {
   return {
@@ -118,11 +118,11 @@ function input(
 
 export const WHAT_STILL_HIDES = [
   "A random run cannot tell a new fault from a known finding when a known cause also fits the week, or a wrong refusal of a plan from a right one. It then only counts the plans with each finding and the lost plans. On average it stays green until a count is this much higher than today:",
-  "  2,000 athletes: 3.0 in 100 for one finding, 5.2 over the two largest, 10.5 at most, over all 14; 0.7 for lost plans",
-  "  8,000 athletes: 1.5 in 100 for one finding, 2.6 over the two largest, 4.9 at most, over all 14; 0.3 for lost plans",
-  "These are net increases, new minus gone, worked out from the limits. They do not say how many plans newly fail. One finding means the largest one; the others have less room. For two or all 14, the increases are added up. More athletes show smaller faults.",
-  "A fault that also removes known failures can break more plans than this and stay hidden, and no number here limits it. Two planted examples: easier weeks one week late gave 2.7 in 100 plans a finding they did not have. With a second fault added, up to 3.4 in 100 plans failed that had kept every promise before. Every run of 8,000 athletes with these faults stayed green.",
-  "Chance moves this. About 1 run in 100 stays green although the largest finding is up by 4.7 in 100 plans at 2,000 athletes or 2.3 at 8,000, or lost plans by 1.3 or 0.5.",
+  "  2,000 athletes: 3.0 in 100 for one finding, at most 5.2 over the two largest and 10.5 over all 14; 0.7 for lost plans",
+  "  8,000 athletes: 1.5 in 100 for one finding, at most 2.6 over the two largest and 4.9 over all 14; 0.3 for lost plans",
+  "These are net increases, new minus gone, worked out from the limits. They do not say how many plans newly fail. One finding means the largest one; the others have less room. For two or all 14, the increases are added up, and one count over its own limit is enough to turn the run red. To see a smaller fault, run more athletes.",
+  "A fault that repairs as many plans as it breaks is never counted, however many athletes run, and no number here limits it. Two planted examples, measured on 2026-12-28 and by no test since: easier weeks one week late gave 2.7 in 100 plans a finding they did not have. With a second fault added, that was 4.2 in one run, and up to 3.4 in 100 plans failed that had kept every promise before. Every run of 8,000 athletes with these faults stayed green. The merge list, merge-failures.txt, turned red for both.",
+  "Chance moves this. About 1 run in 100 stays green although the largest finding is up by 4.7 in 100 plans at 2,000 athletes or 2.3 at 8,000, or lost plans by 1.29 or 0.53.",
   "About 12 in 100 plans have a finding today. When the same finding gets worse in such a plan, a random run of any size does not count it. A promise that becomes undecided never turns a random run red; the merge tests limit that for seven checks.",
   "The merge list has no limit, but the fault must show in one of its own athletes. It misses a fault that shows in 1 of 1,000 athletes about 1 time in 7, and in 1 of 430 about 1 time in 100.",
 ].join("\n");
@@ -135,7 +135,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       "The planner caps a hard ride at 90 minutes and leaves the rest of the week's hours unused. The easier week has no hard ride, so its rides fill all of its hours and it can end up longer.",
     plansInShareRun: 3_324,
     explains: causedBy("hard-ride-cap"),
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
         mode: "fixed",
@@ -153,7 +153,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       "When the planner has one ride a week to plan, it gives a long ride half of the hours that are left. In the easier week half is under 60 minutes, so it plans an endurance ride instead, which has no such limit.",
     plansInShareRun: 315,
     explains: causedBy("long-ride-cap"),
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
         mode: "fixed",
@@ -171,7 +171,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       "The 60-minute fitness test takes the place of a longer ride, so that week can be shorter than the easier week after it.",
     plansInShareRun: 17,
     explains: causedBy("fitness-test-before"),
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "climbing", weeks: 18 },
       week: {
         mode: "fixed",
@@ -192,7 +192,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       "The fitness test always lasts 60 minutes. For a rider with about one hour a week it can land in the easier week, which then is as long as a normal week.",
     plansInShareRun: 13,
     explains: causedBy("fitness-test-inside"),
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
         mode: "flexible",
@@ -211,7 +211,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       "The athlete's limits leave the week before without any ride. The planner still calls the next week easier, although it cannot be lighter than an empty week.",
     plansInShareRun: 6_892,
     explains: causedBy("empty-week-before"),
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
         mode: "fixed",
@@ -230,7 +230,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       "The planner sizes each week from its share of the weekly hours and never compares two weeks. Days off, minute limits and group rides shorten the week before, and the easier week stays as long.",
     plansInShareRun: 14_350,
     explains: causedBy("athlete-limits"),
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
         mode: "fixed",
@@ -255,7 +255,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
         (session) => session !== undefined && isHardGroupRide(session, failed),
       );
     },
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
         mode: "fixed",
@@ -289,7 +289,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
         weekBefore?.sessions.includes(earlier) === true
       );
     },
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
         mode: "fixed",
@@ -315,7 +315,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     plansInShareRun: 8,
     explains: (violation, failed) =>
       violation.place.session === undefined && hasRoomWithoutHardGroupRides(violation, failed),
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "raise-ftp", weeks: 12 },
       week: {
         mode: "flexible",
@@ -344,7 +344,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       violation.place.session === undefined &&
       !hasRoomWithoutHardGroupRides(violation, failed) &&
       hasRoomWithoutDatedHardRides(violation, failed),
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "raise-ftp", weeks: 8 },
       week: {
         mode: "flexible",
@@ -375,7 +375,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       violation.place.session === undefined &&
       !hasRoomWithoutDatedHardRides(violation, failed) &&
       hasRoomWithoutTheWeekBefore(violation, failed),
-    example: input({
+    example: athleteWith({
       goal: { kind: "event", name: "Synthetic Gran Fondo", date: "1999-02-03" },
       week: {
         mode: "flexible",
@@ -401,7 +401,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
     explains: (violation, failed) =>
       violation.measured - fixedRidesOpeningTheNextWeek(violation, failed) <=
       (violation.expected.atMost ?? 0),
-    example: input({
+    example: athleteWith({
       goal: { kind: "event", name: "Synthetic Gran Fondo", date: "1999-06-20" },
       week: {
         mode: "fixed",
@@ -430,7 +430,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       const { groupRides, tests } = hardSessionsIn(weekAt(failed, place.week), failed);
       return groupRides > mostHardSessions(failed) && groupRides + tests === measured;
     },
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
         mode: "fixed",
@@ -458,7 +458,7 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       const { groupRides, tests } = hardSessionsIn(weekAt(failed, place.week), failed);
       return tests === 1 && groupRides === mostHardSessions(failed) && groupRides + 1 === measured;
     },
-    example: input({
+    example: athleteWith({
       goal: { kind: "focus", focus: "general", weeks: 8 },
       week: {
         mode: "fixed",
@@ -469,47 +469,6 @@ export const PROMISE_FINDINGS: readonly PromiseFinding[] = [
       },
       limits: { rules: [{ kind: "fixed-ride", day: 3, minutes: 90, effort: "hard" }] },
       overrides: { ftp: { kind: "test-first" }, maxHardSessionsPerWeek: 1 },
-    }),
-  },
-];
-
-export const NO_PLAN_FINDINGS: readonly Pick<PromiseFinding, "id" | "reason" | "example">[] = [
-  {
-    id: "no-plan-although-a-group-ride-has-a-day",
-    reason:
-      "The planner looks for the first day to ride only among the chosen ride days. When all of them are blocked it says that nothing fits, although it puts group rides and the event on other days too. With the same days limited to 1 minute the athlete does get a plan, group rides included.",
-    example: input({
-      goal: { kind: "focus", focus: "general", weeks: 8 },
-      week: {
-        mode: "fixed",
-        weeklyHoursLimit: 6,
-        longestWorkoutHours: 2,
-        usableWeekdays: [2],
-        baseline: "regular",
-      },
-      limits: {
-        rules: [
-          { kind: "weekday-unavailable", day: 2 },
-          { kind: "fixed-ride", day: 6, minutes: 90, effort: "easy" },
-        ],
-      },
-    }),
-  },
-  {
-    id: "no-plan-because-of-a-day-off-after-the-event",
-    reason:
-      "The same search does not stop at the event. A day off after the event moves the start past the event, and the planner asks for a later event date. Without that day off the athlete gets a plan with the event in it.",
-    example: input({
-      goal: { kind: "event", name: "Synthetic Gran Fondo", date: "1999-01-09" },
-      week: {
-        mode: "fixed",
-        weeklyHoursLimit: 6,
-        longestWorkoutHours: 2,
-        usableWeekdays: [2],
-        baseline: "regular",
-      },
-      limits: { rules: [{ kind: "time-off", start: "1999-01-12", end: "1999-01-12" }] },
-      overrides: { start: "1999-01-06" },
     }),
   },
 ];

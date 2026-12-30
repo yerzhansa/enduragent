@@ -841,7 +841,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
     ) {
       const chatId = (params.data as { readonly chatId: string }).chatId;
       if (
-        chatId.startsWith("telegram:") ||
         ((generic.data.method === "admitChatAttachment" ||
           generic.data.method === "admitPastedChatAttachment") &&
           chatId !== "desktop") ||

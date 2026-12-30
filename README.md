@@ -143,11 +143,12 @@ hours. The request contains the product, version, platform, and a random install
 athlete data, messages, or credentials. Set `ENDURAGENT_NO_USAGE_PING=1` to switch it off. Update
 checks are separate and go to `https://updates.enduragent.icu/`.
 
-Official Desktop releases also send anonymous usage data to `events.enduragent.icu`: counts such as
-pages opened, message sent and coach reply finished, with a random installation ID that is separate
-from the one above. Never chat text, your Plan, your rides or keys. Turn it off in the desktop
-app's Settings › Privacy, or set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is always off on
-CI. Turning it off leaves the daily request above running. What is sent:
+Official Desktop releases also send usage data to `events.enduragent.icu`: anonymous data about how
+you use the app, such as screens, buttons, settings and your AI model, with a random installation ID
+that is separate from the one above. Usage data never includes ride data, power, heart rate, workout
+steps, what you or the coach write, or keys. Turn it off in the desktop app's Settings › Privacy, or
+set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is always off on CI. Turning it off leaves the
+daily request above running. What is sent:
 [enduragent.icu/privacy.html](https://enduragent.icu/privacy.html).
 
 Tracing is separate and off by default. Only when the coach starts with both `ENDURAGENT_OTEL=1`
@@ -173,6 +174,7 @@ The website — what it is, how it works, screenshots and the full privacy polic
 | [Configuration](./guides/configuration.md) | Model options in `config.yaml` |
 | [Providers](./guides/providers.md) | Every model lane, in detail |
 | [Architecture](./guides/architecture.md) | Monorepo layout and conventions |
+| [Plan scorecard](./guides/plan-scorecard.md) | How developers check training plans against rules |
 | [Privacy](./guides/privacy.md) | Every outbound request, named |
 
 ## Development
@@ -187,8 +189,7 @@ pnpm check   # full workspace verification
 pnpm test    # vitest
 ```
 
-Built with the [Vercel AI SDK](https://sdk.vercel.ai/), [grammY](https://grammy.dev/),
-[Zod](https://zod.dev/), TypeScript, Vitest and [oxc](https://oxc.rs/); the desktop app is Electron.
+Built with the [Vercel AI SDK](https://sdk.vercel.ai/), [Zod](https://zod.dev/), TypeScript, Vitest and [oxc](https://oxc.rs/); the desktop app is Electron.
 
 ## Not medical advice
 

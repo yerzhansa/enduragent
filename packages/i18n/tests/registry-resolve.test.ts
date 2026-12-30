@@ -3,7 +3,6 @@ import { LanguageTagSchema, type LanguageTag } from "@enduragent/coach-contract"
 import {
   LANGUAGE_OPTIONS,
   describeLanguage,
-  telegramRegistrationCodes,
   normalizeLocaleHint,
   resolveLanguage,
   msg,
@@ -17,15 +16,7 @@ describe("language registry", () => {
       expect(option.endonym.length).toBeGreaterThan(0);
       expect(option.englishName.length).toBeGreaterThan(0);
       expect(Intl.getCanonicalLocales(option.defaultLocale)).toEqual([option.defaultLocale]);
-      expect(option.telegramCode).toMatch(/^[a-z]{2}$/);
     }
-  });
-  it("registers each Telegram code once using the first variant", () => {
-    const codes = telegramRegistrationCodes();
-    expect(codes).toHaveLength(15);
-    expect(new Set(codes.map(({ code }) => code)).size).toBe(codes.length);
-    expect(codes).toContainEqual({ code: "pt", representative: "pt-PT" });
-    expect(codes).toContainEqual({ code: "zh", representative: "zh-Hans" });
   });
   it("creates minimal message values", () => {
     expect(msg("common.save")).toEqual({ key: "common.save" });

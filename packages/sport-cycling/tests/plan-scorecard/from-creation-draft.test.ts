@@ -51,6 +51,15 @@ describe("the athlete card made from the builder's input", () => {
     });
   });
 
+  it("carries the date of the event", () => {
+    const goal = { kind: "event", name: "Valley Gran Fondo", date: "1999-02-27" } as const;
+    expect(athleteCardOf(v2Input({ goal })).goal).toEqual({ kind: "event", date: "1999-02-27" });
+  });
+
+  it("refuses a day that is no weekday", () => {
+    expect(() => athleteCardOf(v2Input({ firstDay: 8 }))).toThrow("A weekday is 1 to 7, not 8.");
+  });
+
   it("carries the chosen start and the wish to test first", () => {
     const overrides = { start: "1998-12-07", ftp: { kind: "test-first" } } as const;
     expect(athleteCardOf(v2Input({ overrides, firstDay: 7 }))).toMatchObject({
@@ -99,6 +108,24 @@ describe("the plan made from the builder's draft", () => {
     expect(byRole.get("group-ride")).toMatchObject({ steps: null, statedEffort: "hard" });
     expect(byRole.get("event")).toMatchObject({ steps: null, statedEffort: null });
     expect(byRole.get("fitness-test")?.statedEffort).toBeNull();
+  });
+
+  it("keeps an easy group ride easy", () => {
+    const rule = { kind: "fixed-ride", day: 6, minutes: 90, effort: "easy" } as const;
+    const groupRides = sessions(v2Input({ limits: { rules: [rule] } })).filter(
+      ({ role }) => role === "group-ride",
+    );
+    expect(new Set(groupRides.map(({ statedEffort }) => statedEffort))).toEqual(new Set(["easy"]));
+  });
+
+  it("is called after the event or the focus", () => {
+    const goal = { kind: "event", name: "Valley Gran Fondo", date: "1999-02-27" } as const;
+    expect(planOf(built(v2Input({ goal }))).title).toBe("Valley Gran Fondo");
+    expect(planOf(built(v2Input())).title).toBe("general");
+    const draft = built(v2Input());
+    const older = (outcome?: string) =>
+      planOf({ ...draft, goal: { kind: "fitness", weeks: 8, outcome } }).title;
+    expect([older("Ride every week"), older()]).toEqual(["Ride every week", "fitness"]);
   });
 
   it("copies what the draft says and corrects nothing", () => {
@@ -173,5 +200,12 @@ describe("the plan made from the builder's draft", () => {
         .map(({ number }) => number),
     );
     expect(weeks.every(({ claimedPhase }) => claimedPhase !== null)).toBe(true);
+  });
+
+  it("claims nothing for a week without a phase", () => {
+    const draft = built(v2Input());
+    const weeks = draft.weeks.map(({ phase: _phase, ...week }) => week);
+    for (const { claimedPhase, claimedEasier } of planOf({ ...draft, weeks }).weeks)
+      expect([claimedPhase, claimedEasier]).toEqual([null, null]);
   });
 });

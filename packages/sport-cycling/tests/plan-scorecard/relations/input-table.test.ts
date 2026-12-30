@@ -6,6 +6,7 @@ import { PAIR_RULES } from "../../../src/plan-scorecard/relations/index.js";
 import type { PairRule, PlanPair } from "../../../src/plan-scorecard/relations/pair-rule.js";
 import { PROVISIONAL_THRESHOLDS } from "../../../src/plan-scorecard/thresholds/index.js";
 import { sampleAthletes } from "../athletes/random-athletes.js";
+import { HANG_LIMIT_MS } from "../hang-limit.js";
 import { hardRide, SOUND_ATHLETE, SOUND_PLAN, withoutRides } from "../plans/sound-plan.js";
 import { easyRide, TUESDAY, writtenPlan } from "../plans/written-plan.js";
 import { BUILD_INPUT_FILE, builderInputsIn, type BuilderInputs } from "./builder-inputs.js";
@@ -86,7 +87,6 @@ describe("the table of the builder's inputs", () => {
 
 const MERGE_SEED = 20261228;
 const MERGE_ATHLETES = 60;
-const TIME_LIMIT_MS = 10_000;
 const [SHORT_WEEK] = writtenPlan("One short ride", [{ rides: [easyRide(TUESDAY, 5)] }]).weeks;
 
 type WrongPlanner = (pair: PlanPair) => ScorecardPlan | null;
@@ -117,7 +117,7 @@ describe("every rule of the table can fail", () => {
 
   beforeAll(() => {
     athletes = sampleAthletes(MERGE_SEED, MERGE_ATHLETES);
-  }, TIME_LIMIT_MS);
+  }, HANG_LIMIT_MS);
 
   it.each(EVERY_USE)(
     "%s",
@@ -134,7 +134,7 @@ describe("every rule of the table can fail", () => {
       const help = `${rule.id} fails for none of ${MERGE_ATHLETES} athletes, even with a planner that is wrong on purpose, so it guards nothing here. If the planner got better or the edit no longer fits, change the edit or remove this rule from the row in input-table.ts. Otherwise the rule itself is broken.`;
       expect(caught, help).toBe(true);
     },
-    TIME_LIMIT_MS,
+    HANG_LIMIT_MS,
   );
 });
 

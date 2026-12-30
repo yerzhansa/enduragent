@@ -4,6 +4,7 @@ import {
   climbingHasLongerEfforts,
   eventIsInThePlan,
   fitnessTestIsPlanned,
+  flexibleRidesHaveNoDay,
   groupRideFollowsItsDay,
   hardGroupRideIsHard,
   longerGroupRideIsKept,
@@ -122,10 +123,16 @@ const CASES: readonly (readonly [string, PairRule, Answers, Answers])[] = [
     rules(...toThursday, [{ kind: "weekday-blocked", weekday: SATURDAY }]),
   ],
   [
-    "a longer group ride: its day allows no more minutes",
+    "a longer group ride: its day allows almost no more minutes",
     longerGroupRideIsKept,
-    rules(...toLonger, [{ kind: "weekday-minutes", weekday: TUESDAY, minutes: 30 }]),
     rules(...toLonger, [{ kind: "weekday-minutes", weekday: TUESDAY, minutes: 31 }]),
+    rules(...toLonger, [{ kind: "weekday-minutes", weekday: TUESDAY, minutes: 32 }]),
+  ],
+  [
+    "a longer group ride: the weekly hours hold almost no more minutes",
+    longerGroupRideIsKept,
+    both({ weeklyMinutesLimit: 31 }, { rules: toLonger[0] }, { rules: toLonger[1] }),
+    both({ weeklyMinutesLimit: 32 }, { rules: toLonger[0] }, { rules: toLonger[1] }),
   ],
   [
     "time off: it closes no day of the plan",
@@ -168,6 +175,24 @@ const CASES: readonly (readonly [string, PairRule, Answers, Answers])[] = [
     climbingHasLongerEfforts,
     both({ rules: [{ kind: "dates-minutes", ...everyDay, minutes: 7 }] }),
     both({ rules: [{ kind: "dates-minutes", ...everyDay, minutes: 8 }] }),
+  ],
+  [
+    "longer efforts: the hard group ride leaves no time for a hard ride",
+    climbingHasLongerEfforts,
+    both({ weeklyMinutesLimit: 67, maxHardSessionsPerWeek: 2, rules: [hardTuesday] }),
+    both({ weeklyMinutesLimit: 68, maxHardSessionsPerWeek: 2, rules: [hardTuesday] }),
+  ],
+  [
+    "rides without a day: the group ride takes all weekly hours",
+    flexibleRidesHaveNoDay,
+    both({ weeklyMinutesLimit: 60, rideDays: flexible, rules: [easyTuesday] }),
+    both({ weeklyMinutesLimit: 61, rideDays: flexible, rules: [easyTuesday] }),
+  ],
+  [
+    "rides without a day: five group rides take every ride of the week",
+    flexibleRidesHaveNoDay,
+    both({ rideDays: flexible, rules: WORKING_DAYS.map(shortGroupRide) }),
+    both({ rideDays: flexible, rules: WORKING_DAYS.slice(1).map(shortGroupRide) }),
   ],
   [
     "a second hard session: the week has one ride day",
@@ -414,5 +439,14 @@ describe("a pair whose plans start on different days", () => {
     const moved = startedLater(SOUND_PLAN, 14);
     expect(judge(timeOffGivesLessRiding, SOUND_PLAN, moved, timeOff).result).toBe("not-applicable");
     expect(judge(timeOffGivesLessRiding, SOUND_PLAN, SOUND_PLAN, timeOff).result).toBe("fail");
+  });
+
+  it("is not asked for more riding by one more ride day, which one with the same start is", () => {
+    const oneMore = both({}, ...oneMoreDay([SUNDAY], THURSDAY));
+    const earlier = startedLater(SOUND_PLAN, -7);
+    expect(judge(moreRideDaysGiveMoreRiding, SOUND_PLAN, earlier, oneMore).result).toBe(
+      "not-applicable",
+    );
+    expect(judge(moreRideDaysGiveMoreRiding, SOUND_PLAN, SOUND_PLAN, oneMore).result).toBe("fail");
   });
 });

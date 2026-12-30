@@ -345,7 +345,7 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "RefreshReauthUsesFreshDiskToken",
         says: "When Process 2 hits reauth because Process 1 already rotated the OAuth token on disk, refreshWithReauthConfirmation adopts the fresh disk token instead of re-rotating the freshly written refresh token.",
-        harm: "Process 2 consumes Process 1's brand-new single-use refresh token, causing redundant token rotations and cascading RefreshTokenReusedError failures across concurrent CLI/Desktop/Telegram processes.",
+        harm: "Process 2 consumes Process 1's brand-new single-use refresh token, causing redundant token rotations and cascading RefreshTokenReusedError failures across concurrent CLI and Desktop processes.",
         breaksWhen: [
           {
             when: (f) => !f.ReauthChecksDiskSnapshot,

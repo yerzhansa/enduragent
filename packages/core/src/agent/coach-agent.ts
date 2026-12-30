@@ -3,7 +3,6 @@ import {
   createCoachEngine as createCanonicalCoachEngine,
   type EngineResolvedModelProfiles,
   type ModelTransportDecorator,
-  type WorkoutPreparationPort,
 } from "@enduragent/engine";
 import type {
   AnswerCoachDecisionRpcParams,
@@ -31,12 +30,10 @@ import type { Config } from "../config.js";
 import type { Memory } from "../memory/store.js";
 import type { Sport } from "../sport.js";
 import type { AcceptedModelCatalogRecord } from "../model-catalog.js";
-import { ConfirmationGate } from "./confirmation-gate.js";
 import { createEngineHostAdapter } from "./engine-host-adapter.js";
 import { legacyStateReader } from "./legacy-athlete-state-reader.js";
 
 export type LegacyAgentOverrides = {
-  readonly workoutPreparation?: WorkoutPreparationPort;
   readonly language?: CoachLanguage;
   readonly athleteData?: AthleteDataReader;
   readonly calendarMutations?: PlatformCalendarMutations;
@@ -51,23 +48,21 @@ export type LegacyAgentOverrides = {
 export class CoachAgent implements CoachEngine {
   private readonly engine: CoachEngine;
   private readonly memory: Memory;
-  readonly confirmations = new ConfirmationGate();
 
   constructor(sport: Sport, config: Config, overrides: LegacyAgentOverrides) {
-    const adapterOverrides = { ...overrides, confirmations: this.confirmations };
     const adapted =
       "models" in overrides
         ? createEngineHostAdapter({
             config,
             stateReader: legacyStateReader,
             models: overrides.models,
-            overrides: adapterOverrides,
+            overrides,
           })
         : createEngineHostAdapter({
             config,
             stateReader: legacyStateReader,
             catalog: overrides.catalog,
-            overrides: adapterOverrides,
+            overrides,
           });
     this.memory = adapted.memory;
     this.engine = createCanonicalCoachEngine({ sport, ports: adapted.ports });
