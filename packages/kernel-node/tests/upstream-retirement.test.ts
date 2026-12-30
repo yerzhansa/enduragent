@@ -831,6 +831,21 @@ ORDER BY r.note`);
       },
     );
 
+    it.each(READ_TABLES)(
+      "clears the row of %s when the note lands, so that the ride is read again",
+      async (_name, insert) => {
+        const value = await leftWith("Synthetic note");
+        await value.store.run(insert, [key(0)]);
+
+        await value.settle({}, { a: 0 });
+
+        const left = await value.store.all(`SELECT activity_id FROM ride_file_read
+UNION ALL SELECT activity_id FROM ride_interval_read
+UNION ALL SELECT activity_id FROM ride_stream_check`);
+        expect(left).toEqual([]);
+      },
+    );
+
     const TEXTLESS_REVIEWS = [
       [
         "nothing, after the athlete cleared a note",
@@ -841,6 +856,12 @@ ORDER BY r.note`);
         `INSERT INTO activity_review (activity_id, verdict_state, verdict_for, verdict_trigger, verdict_used_plan,
   verdict_used_note, verdict_started_at_ms, verdict_failed_by, replies, updated_at_ms)
 VALUES (?, 'failed', 'no-workout', 'opened', 0, 0, 8, 'model', 1, 9)`,
+      ],
+      [
+        "only a first verdict that is still being written",
+        `INSERT INTO activity_review (activity_id, verdict_state, verdict_for, verdict_trigger, verdict_used_plan,
+  verdict_used_note, verdict_started_at_ms, replies, updated_at_ms)
+VALUES (?, 'writing', 'no-workout', 'opened', 0, 0, 8, 1, 9)`,
       ],
     ] as const;
 
@@ -890,6 +911,26 @@ VALUES (?, 'failed', 'no-workout', 'opened', 0, 0, 8, 'model', 1, 9)`,
       await value.settle({ 0: ["a"] }, { a: 0 });
 
       expect(await value.notes(), "the note on the ride").toEqual({ 0: "newer note" });
+      expect(await value.parked(), "the older note").toEqual(["older note"]);
+    });
+
+    it("never lands an older note over a failed attempt that still holds an earlier verdict", async () => {
+      const value = await leftWith("older note");
+      await value.store.run(
+        `INSERT INTO activity_review (activity_id, verdict_state, verdict_for, verdict_trigger, verdict_used_plan,
+  verdict_used_note, verdict_started_at_ms, verdict_failed_by, replies, earlier_text, earlier_written_at_ms,
+  earlier_for, earlier_trigger, earlier_used_plan, earlier_used_note, earlier_replies, updated_at_ms)
+VALUES (?, 'failed', 'no-workout', 'asked', 0, 0, 8, 'model', 2, 'newer verdict', 7, 'no-workout', 'opened', 0, 0, 1, 9)`,
+        [key(0)],
+      );
+
+      await value.settle({ 0: ["a"] }, { a: 0 });
+
+      const shown = await value.store.get(
+        "SELECT earlier_text, note FROM activity_review WHERE activity_id = ?",
+        [key(0)],
+      );
+      expect(shown).toEqual({ earlier_text: "newer verdict", note: null });
       expect(await value.parked(), "the older note").toEqual(["older note"]);
     });
 
