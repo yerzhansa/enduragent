@@ -1,5 +1,18 @@
 import type { ToolExecutionOptions } from "ai";
+import { sanitizeUntrustedText } from "../agent/prompt-fence.js";
 import type { MemoryStorePort } from "../host-ports.js";
+import {
+  keepsEveryLineInPlace,
+  linesIn,
+  textOf,
+  withLinesUnderTheirParents,
+  withoutStamp,
+  withStoredHeadings,
+  wordsOfLine,
+  type PlacedLine,
+} from "./lines-in-place.js";
+
+export { wordsOfLine };
 
 export type MemoryToolName = "memory_read" | "memory_write";
 
@@ -15,9 +28,7 @@ interface ShownText {
 
 const SHOWN_TEXT_MAX_SERIALIZED_CHARS = 60_000;
 
-const UPDATED_STAMP_LINE = /^_updated: .*(?:\n|$)/u;
 const SECTION_START = /(?=^## )/mu;
-const LIST_MARK = /^[-*•] /u;
 
 const shownInReply = new WeakMap<object, Map<string, ShownText>>();
 const cutInInstructions = new WeakMap<object, ReadonlySet<string>>();
@@ -27,7 +38,7 @@ export function fitsInToolAnswer(text: string): boolean {
 }
 
 export function holdsText(body: string | null): boolean {
-  return body !== null && body.replace(UPDATED_STAMP_LINE, "").trim() !== "";
+  return body !== null && withoutStamp(body).trim() !== "";
 }
 
 export function sectionIn(context: string, section: string): string | undefined {
@@ -107,31 +118,15 @@ export function recordSaved(memory: MemoryStorePort, section: string, call: Tool
   else recordShown(memory, [section], "memory_write", call);
 }
 
-export function wordsOfLine(line: string): string {
-  return line.normalize("NFC").trim().replace(/\s+/gu, " ").replace(LIST_MARK, "");
-}
-
-export function factLinesOf(body: string): string[] {
-  return body
-    .replace(UPDATED_STAMP_LINE, "")
-    .split("\n")
-    .filter((line) => wordsOfLine(line) !== "");
-}
-
 function linesOf(text: string): string[] {
-  return factLinesOf(text).map(wordsOfLine);
+  return withoutStamp(text)
+    .split("\n")
+    .map(wordsOfLine)
+    .filter((words) => words !== "");
 }
 
-export interface StoredLine {
-  readonly text: string;
-  readonly shownText: string;
-}
-
-export function storedLines(memory: MemoryStorePort, section: string): StoredLine[] {
-  const stored = factLinesOf(memory.readSection(section) ?? "");
-  const shown = factLinesOf(textForCoach(memory, section) ?? "");
-  const isPaired = shown.length === stored.length;
-  return stored.map((text, at) => ({ text, shownText: (isPaired ? shown[at] : text) ?? text }));
+export function storedLines(memory: MemoryStorePort, section: string): PlacedLine[] {
+  return linesIn(memory.readSection(section) ?? "", textForCoach(memory, section) ?? "");
 }
 
 export function keepsEveryLine(stored: string, shown: string, content: string): boolean {
@@ -150,20 +145,28 @@ export function keepsEveryLine(stored: string, shown: string, content: string): 
   });
 }
 
-export function linesNotStoredYet(
+export function linesOfSave(content: string): PlacedLine[] {
+  return linesIn(withStoredHeadings(content));
+}
+
+export interface GrownSection {
+  readonly text: string;
+  readonly hasNewLines: boolean;
+  readonly notAdded: readonly string[];
+}
+
+export function sectionWithNewLines(
   memory: MemoryStorePort,
   section: string,
   content: string,
-): string[] {
-  const stored = storedLines(memory, section).map(({ text, shownText }) =>
-    [text, shownText].map(wordsOfLine),
-  );
-  return factLinesOf(content).filter((line) => {
-    const words = wordsOfLine(line);
-    const at = stored.findIndex((forms) => forms.includes(words));
-    if (at >= 0) stored.splice(at, 1);
-    return at < 0;
-  });
+): GrownSection {
+  const sent = linesOfSave(content);
+  const { lines, added, known } = withLinesUnderTheirParents(storedLines(memory, section), sent);
+  return {
+    text: textOf(lines),
+    hasNewLines: added.size > 0,
+    notAdded: known.map(({ text }) => text.trim()),
+  };
 }
 
 export function dropsUnseenText(
@@ -173,7 +176,9 @@ export function dropsUnseenText(
   call: ToolCall,
 ): boolean {
   const body = memory.readSection(section)?.trim() ?? "";
-  if (keepsEveryLine(body, textForCoach(memory, section) ?? "", content)) return false;
+  const inChat = textForCoach(memory, section) ?? "";
+  const stored = linesIn(body, inChat, sanitizeUntrustedText(inChat));
+  if (keepsEveryLineInPlace(stored, linesOfSave(content))) return false;
   const shown = shownTexts(memory, call).get(section);
   return shown === undefined || shown.body !== body || !modelHasAnswer(section, shown, call);
 }

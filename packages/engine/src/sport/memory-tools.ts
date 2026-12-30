@@ -19,9 +19,9 @@ import {
   dropsUnseenText,
   fitsInToolAnswer,
   isCutInInstructions,
-  linesNotStoredYet,
   recordSaved,
   recordShown,
+  sectionWithNewLines,
   textForCoach,
   type ToolCall,
 } from "./shown-sections.js";
@@ -54,18 +54,27 @@ function addNewLines(
   content: string,
   call: ToolCall,
 ): unknown {
-  const added = linesNotStoredYet(memory, section, content);
+  const { text, hasNewLines, notAdded } = sectionWithNewLines(memory, section, content);
   const rule = `"${section}" is too long to show here in full, so a save can only add lines to it. No stored line was changed or removed.`;
-  if (added.length === 0) {
+  if (!hasNewLines) {
     return { saved: false, reason: `Every line of this save is stored already. ${rule}` };
   }
   const provenance = unionProvenance(
     memory.provenanceForSection?.(section),
     getTurnContext(call)?.provenance.value ?? UNKNOWN_PROVENANCE,
   );
-  const text = [memory.readSection(section), ...added].join("\n");
   memory.writeSection(section, text, "chat-tool", provenance);
-  return { saved: true, note: `Your new lines were added. ${rule}` };
+  if (notAdded.length === 0) return { saved: true, note: `Your new lines were added. ${rule}` };
+  const note = `Only the new lines were added. The lines in notAdded are stored already, under the same heading. ${rule}`;
+  const naming = (count: number) => ({
+    saved: true,
+    note,
+    notAddedCount: notAdded.length,
+    notAdded: notAdded.slice(0, count),
+  });
+  let count = notAdded.length;
+  while (count > 0 && call.answerFits?.(naming(count)) === false) count = Math.floor(count / 2);
+  return naming(count);
 }
 
 function refuseUnseenSave(

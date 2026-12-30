@@ -1,67 +1,47 @@
 import type { MemoryStorePort } from "../host-ports.js";
-import { factLinesOf, sectionIn, storedLines, wordsOfLine } from "../sport/shown-sections.js";
+import {
+  linesIn,
+  linesWithoutTwin,
+  textOf,
+  withLinesUnderTheirParents,
+  type PlacedLine,
+} from "../sport/lines-in-place.js";
+import { linesOfSave, sectionIn, storedLines } from "../sport/shown-sections.js";
 import { truncateUtf16Safe } from "../text-truncate.js";
 import { sanitizeUntrustedText } from "./prompt-fence.js";
 
-interface LineInMemory {
-  readonly text: string;
-  readonly words: string;
-  readonly wordsInChat: string;
-}
-
-const shownWords = (line: string): string => wordsOfLine(sanitizeUntrustedText(line));
-
-function takeOne(lines: string[], ...wanted: readonly string[]): boolean {
-  const at = lines.findIndex((line) => wanted.includes(line));
-  if (at >= 0) lines.splice(at, 1);
-  return at >= 0;
-}
-
 export function linesShownInFull({ text, maxChars }: { text: string; maxChars: number }): string {
-  const sanitized = sanitizeUntrustedText(text);
-  const shown = truncateUtf16Safe(sanitized, maxChars);
-  const isLastLineWhole = shown.length === sanitized.length || sanitized[shown.length] === "\n";
-  return isLastLineWhole ? shown : shown.slice(0, shown.lastIndexOf("\n") + 1);
+  const shownChars = truncateUtf16Safe(sanitizeUntrustedText(text), maxChars).length;
+  let end = -1;
+  const isShownInFull = (line: string): boolean => {
+    end += 1 + sanitizeUntrustedText(line).length;
+    return end <= shownChars;
+  };
+  return text.replaceAll("\r\n", "\n").split("\n").filter(isShownInFull).join("\n");
 }
 
 export function keepingUnseenLines(
   memory: MemoryStorePort,
   shownText: string,
 ): Pick<MemoryStorePort, "writeSection"> {
-  const seenBySection = new Map<string, readonly string[]>();
+  const seenBySection = new Map<string, readonly PlacedLine[]>();
 
-  const seenLinesOf = (section: string): readonly string[] =>
-    seenBySection.get(section) ?? factLinesOf(sectionIn(shownText, section) ?? "").map(wordsOfLine);
-
-  const linesInMemory = (section: string): LineInMemory[] =>
-    storedLines(memory, section).map(({ text, shownText: textInChat }) => ({
-      text,
-      words: shownWords(text),
-      wordsInChat: shownWords(textInChat),
-    }));
-
-  function unseenLinesMissingIn(content: string, section: string): LineInMemory[] {
-    const seen = [...seenLinesOf(section)];
-    const sent = factLinesOf(content).map(shownWords);
-    const isSent = ({ words, wordsInChat }: LineInMemory): boolean =>
-      takeOne(sent, words, wordsInChat);
-    const unseen = linesInMemory(section).filter((line) => {
-      const isSeen = takeOne(seen, line.words);
-      if (isSeen) isSent(line);
-      return !isSeen;
-    });
-    return unseen.filter((line) => !isSent(line));
-  }
+  const seenLinesOf = (section: string): readonly PlacedLine[] =>
+    seenBySection.get(section) ?? linesIn(sectionIn(shownText, section) ?? "");
 
   return {
     writeSection(section, content, source, provenance) {
-      const missing = unseenLinesMissingIn(content, section);
-      const missingText = missing.map(({ text }) => text);
-      const kept = missing.length === 0 ? content : [content.trimEnd(), ...missingText].join("\n");
-      memory.writeSection(section, kept, source, provenance);
-      const seen = linesInMemory(section).map(({ words }) => words);
-      for (const { words } of missing) takeOne(seen, words);
-      seenBySection.set(section, seen);
+      const stored = storedLines(memory, section);
+      const unseen = new Set(linesWithoutTwin(stored, seenLinesOf(section)));
+      const isUnseen = (line: PlacedLine): boolean => unseen.has(line);
+      const { lines, added } = withLinesUnderTheirParents(linesOfSave(content), stored, isUnseen);
+      const text = textOf(lines);
+      memory.writeSection(section, added.size === 0 ? content : text, source, provenance);
+      const isFromTheAi = (_: PlacedLine, at: number): boolean => {
+        const line = lines[at];
+        return line !== undefined && !added.has(line);
+      };
+      seenBySection.set(section, linesIn(text).filter(isFromTheAi));
     },
   };
 }

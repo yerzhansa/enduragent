@@ -20,6 +20,7 @@ function withPlanState(context: string, planNone: boolean | undefined): string {
 
 export function sectionsCutInInstructions(context: string): ReadonlySet<string> {
   const whole = sanitizeUntrustedText(context);
+  if (whole.length <= ATHLETE_CONTEXT_MAX_CHARS) return new Set();
   const shown = whole.slice(0, ATHLETE_CONTEXT_MAX_CHARS);
   const names = [...whole.matchAll(SECTION_HEADING)].map(([, name = ""]) => name);
   return new Set(names.filter((name) => sectionIn(shown, name) !== sectionIn(whole, name)));
