@@ -100,6 +100,9 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
   const expectStored = (section: string, ...lines: string[]): void =>
     expect(linesStoredIn(memory, section)).toEqual(expect.arrayContaining(lines));
 
+  const expectStoredOnce = (section: string, ...lines: string[]): void =>
+    expect(linesStoredIn(memory, section).sort()).toEqual([...lines].sort());
+
   describe("keeps the old fact and the new one", () => {
     it.each([
       { cut: "right before the injury", at: KNEE },
@@ -213,6 +216,76 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
       await flush({ saves: [BACK_IS_NEW] }, () => store([[HISTORY, `${HILLS}\n${KNEE}`]]));
 
       expectStored(HISTORY, HILLS, KNEE, BACK);
+    });
+  });
+
+  describe("stores each fact once, with the line of the injury cut off", () => {
+    const HILLS_IN_NEW_WORDS = "- Recovers well after long climbs now";
+
+    function storeWithTheCutAt(text: string, history: string): void {
+      store([
+        [FILLER, ""],
+        [HISTORY, history],
+      ]);
+      fillMemoryUntilTheCutIsAt(text);
+    }
+
+    it("when the AI repeats the lines that it saw", async () => {
+      storeWithTheCutAt(KNEE, `${HILLS}\n${KNEE}`);
+
+      await flush({ saves: [BACK_IS_NEW] });
+
+      expectStoredOnce(HISTORY, HILLS, KNEE, BACK);
+    });
+
+    it("when the AI knows the injury from the conversation", async () => {
+      storeWithTheCutAt(KNEE, `${HILLS}\n${KNEE}`);
+
+      await flush({ saves: [{ section: HISTORY, fact: KNEE }] });
+
+      expectStoredOnce(HISTORY, HILLS, KNEE);
+    });
+
+    it("when two lines of the section have the same words", async () => {
+      storeWithTheCutAt("Right knee:", "Left knee:\n- hurts\nRight knee:\n- hurts");
+
+      await flush({ saves: [BACK_IS_NEW] });
+
+      expectStoredOnce(HISTORY, "Left knee:", "- hurts", "Right knee:", "- hurts", BACK);
+    });
+
+    it("when the AI writes a line that it saw in new words", async () => {
+      storeWithTheCutAt(KNEE, `${HILLS}\n${KNEE}`);
+
+      await flush({
+        saves: [{ section: HISTORY, fact: HILLS_IN_NEW_WORDS, dropsWhatItSaw: true }],
+      });
+
+      expectStoredOnce(HISTORY, HILLS_IN_NEW_WORDS, KNEE);
+    });
+
+    it("when a second save writes the line of the first save in new words", async () => {
+      storeWithTheCutAt(KNEE, `${HILLS}\n${KNEE}`);
+
+      await flush({
+        saves: [BACK_IS_NEW, { section: HISTORY, fact: HILLS_IN_NEW_WORDS, dropsWhatItSaw: true }],
+      });
+
+      expectStoredOnce(HISTORY, HILLS_IN_NEW_WORDS, KNEE);
+    });
+
+    it("when the AI writes its own heading in two saves", async () => {
+      storeWithTheCutAt(KNEE, `${HILLS}\n${KNEE}`);
+      const underAHeading = { section: HISTORY, dropsWhatItSaw: true };
+
+      await flush({
+        saves: [
+          { ...underAHeading, fact: `## Injuries\n${BACK}` },
+          { ...underAHeading, fact: `## Injuries\n${SADDLE}` },
+        ],
+      });
+
+      expectStoredOnce(HISTORY, "### Injuries", SADDLE, KNEE);
     });
   });
 

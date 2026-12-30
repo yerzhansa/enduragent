@@ -7,7 +7,7 @@ import { runMemoryFlush } from "../../engine/src/agent/memory-flush.js";
 import { ATHLETE_CONTEXT_MAX_CHARS } from "../../engine/src/agent/system-prompt.js";
 import { FLUSH_ROUTES } from "../../engine/tests/helpers/flush-routes.js";
 import { linesStoredIn, RepeatingAi } from "../../engine/tests/helpers/repeating-ai.js";
-import { OneFtpMemory, oneFtpCyclingSport } from "../src/one-ftp-coach.js";
+import { OneFtpMemory, oneFtpCyclingSport, redactFtpValue } from "../src/one-ftp-coach.js";
 
 vi.mock("../../engine/src/agent/codex/responses.js", () => ({ codexResponses: vi.fn() }));
 
@@ -28,6 +28,25 @@ afterEach(async () => {
 });
 
 describe("the memory save before a summary, with one FTP", () => {
+  it.each(FLUSH_ROUTES)(
+    "stores the FTP line once when the AI knows it from the chat, where the number is hidden, through $route",
+    async ({ llmFor }) => {
+      const memory = new OneFtpMemory(root);
+      memory.writeSection("notes", `- ${"x".repeat(ATHLETE_CONTEXT_MAX_CHARS)}`);
+      memory.writeSection(PROFILE, FTP);
+      const fact = `${redactFtpValue(FTP)}\n${MAX_HR}`;
+
+      await runMemoryFlush({
+        llm: llmFor(new RepeatingAi(memory, { saves: [{ section: PROFILE, fact }] })),
+        messages: [{ role: "user", content: "My max heart rate is 188." }],
+        memory,
+        memorySections: getEffectiveSections(oneFtpCyclingSport),
+      });
+
+      expect(linesStoredIn(memory, PROFILE)).toEqual([FTP, MAX_HR]);
+    },
+  );
+
   it.each(FLUSH_ROUTES)(
     "keeps an FTP line that it did not show, and never hides a number, through $route",
     async ({ llmFor }) => {
