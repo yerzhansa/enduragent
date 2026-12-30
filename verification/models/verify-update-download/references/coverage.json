@@ -1,5 +1,5 @@
 {
-  "syncCommit": "dbad7e6f",
+  "syncCommit": "7e837c2b",
   "fingerprints": {
     "apps/desktop/src/main/update-controller.ts :: const canCheck =": "d35b14ac61fd",
     "apps/desktop/src/main/update-controller.ts :: const isCurrent =": "2fab6590ccf5",
@@ -62,7 +62,7 @@
     "apps/desktop/src/main/store-update-controller.ts :: const forgetFailedInstall =": "7c0d7df7d4a3",
     "apps/desktop/src/main/store-update-controller.ts :: const clickDownload =": "927047e9e16e",
     "apps/desktop/src/main/store-update-controller.ts :: const clickRestart =": "2f4922b2501c",
-    "apps/desktop/src/main/store-update-controller.ts :: const listAfterRestartClick =": "f27e307bcbb5",
+    "apps/desktop/src/main/store-update-controller.ts :: const listAfterRestartClick =": "d37992e28558",
     "apps/desktop/src/main/store-update-controller.ts :: const startStepOne =": "66a9c8f21178",
     "apps/desktop/src/main/store-update-controller.ts :: const mustDownload =": "444b8e89ee73",
     "apps/desktop/src/main/store-update-controller.ts :: const waitForSixtySeconds =": "9818ff6e0db3",
