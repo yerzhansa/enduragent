@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { tool } from "ai";
 import { z } from "zod";
 import type { ToolSet } from "ai";
@@ -39,6 +39,7 @@ let fake: FakeCodex | null = null;
 const endpoints: CoachMcpEndpoint[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   while (endpoints.length > 0) await endpoints.pop()?.close();
   await fake?.cleanup();
   fake = null;
@@ -100,8 +101,8 @@ function chatOpts(overrides: Partial<CodexAgentGenerateOpts> = {}): CodexAgentGe
   };
 }
 
-async function stage(script: string): Promise<FakeCodex> {
-  const created = await createFakeCodex({ script });
+async function stage(script: string, stderr?: string): Promise<FakeCodex> {
+  const created = await createFakeCodex({ script, stderr });
   fake = created;
   return created;
 }
@@ -507,6 +508,28 @@ describe("codexAgentGenerateText lane-owned bounds (AC-16)", () => {
         threadId: "thread-1",
         turnId: "turn-1",
       });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "logs an interrupt without an answer by error name and exit code, without the program's own text",
+    async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const staged = await stage("runaway-200-items", "ERROR saving: Left knee hurts since 1998");
+
+      const result = await codexAgentGenerateText(chatOpts(), ports(staged.binaryPath));
+
+      expect(result.finishReason).toBe("stop");
+      await vi.waitFor(() =>
+        expect(warn.mock.calls).toEqual([
+          [
+            expect.stringMatching(
+              /^\{"event":"codex_turn_interrupt_failed","error":"CodexProcessExitError","exitCode":(?:0|null)\}$/u,
+            ),
+          ],
+        ]),
+      );
     },
     TEST_TIMEOUT_MS,
   );

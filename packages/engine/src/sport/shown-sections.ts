@@ -15,6 +15,7 @@ const SHOWN_TEXT_MAX_SERIALIZED_CHARS = 60_000;
 
 const UPDATED_STAMP_LINE = /^_updated: .*(?:\n|$)/u;
 const SECTION_START = /(?=^## )/mu;
+const LIST_MARK = /^[-*•] /u;
 
 const shownInReply = new WeakMap<object, Map<string, ShownText>>();
 
@@ -49,18 +50,30 @@ function shownTexts(memory: MemoryStorePort, call: ToolCall): Map<string, ShownT
   return texts;
 }
 
-function modelHasAnswer({ toolName, toolCallId }: ShownText, { messages }: ToolCall): boolean {
-  if (messages === undefined || messages.length === 0) return true;
-  return messages.some(
-    (message) =>
-      message.role === "tool" &&
-      message.content.some(
-        (part) =>
-          part.type === "tool-result" &&
-          part.toolCallId === toolCallId &&
-          part.toolName === toolName,
-      ),
+function savesTo(section: string, input: unknown): boolean {
+  const { type, section: named } = (input ?? {}) as { type?: unknown; section?: unknown };
+  return type === "memory" && named === section;
+}
+
+function modelHasAnswer(
+  section: string,
+  { toolName, toolCallId }: ShownText,
+  { messages }: ToolCall,
+): boolean {
+  if (messages === undefined) return true;
+  const isSameCall = (part: { toolCallId: string; toolName: string }): boolean =>
+    part.toolCallId === toolCallId && part.toolName === toolName;
+  const isAnswered = messages.some(
+    ({ role, content }) =>
+      role === "tool" && content.some((part) => part.type === "tool-result" && isSameCall(part)),
   );
+  if (!isAnswered || toolName === "memory_read") return isAnswered;
+  const calls = messages.flatMap(({ role, content }) =>
+    role === "assistant" && typeof content !== "string"
+      ? content.filter((part) => part.type === "tool-call").filter(isSameCall)
+      : [],
+  );
+  return calls.length === 0 || calls.some(({ input }) => savesTo(section, input));
 }
 
 export function recordShown(
@@ -81,9 +94,42 @@ export function recordSaved(memory: MemoryStorePort, section: string, call: Tool
   else recordShown(memory, [section], "memory_write", call);
 }
 
-export function hidesUnseenText(memory: MemoryStorePort, section: string, call: ToolCall): boolean {
+export function wordsOfLine(line: string): string {
+  return line.normalize("NFC").trim().replace(/\s+/gu, " ").replace(LIST_MARK, "");
+}
+
+function linesOf(text: string): string[] {
+  return text
+    .replace(UPDATED_STAMP_LINE, "")
+    .split("\n")
+    .map(wordsOfLine)
+    .filter((line) => line !== "");
+}
+
+export function keepsEveryLine(stored: string, shown: string, content: string): boolean {
+  const storedLines = linesOf(stored);
+  const shownLines = linesOf(shown);
+  const sameLines = shownLines.length === storedLines.length;
+  const lines = linesOf(content);
+  let next = 0;
+  return storedLines.every((line, index) => {
+    const shownLine = sameLines ? shownLines[index] : line;
+    const found = lines.findIndex(
+      (kept, at) => at >= next && (kept === line || kept === shownLine),
+    );
+    next = found + 1;
+    return found >= 0;
+  });
+}
+
+export function dropsUnseenText(
+  memory: MemoryStorePort,
+  section: string,
+  content: string,
+  call: ToolCall,
+): boolean {
   const body = memory.readSection(section)?.trim() ?? "";
-  if (!holdsText(body)) return false;
+  if (keepsEveryLine(body, textForCoach(memory, section) ?? "", content)) return false;
   const shown = shownTexts(memory, call).get(section);
-  return shown === undefined || shown.body !== body || !modelHasAnswer(shown, call);
+  return shown === undefined || shown.body !== body || !modelHasAnswer(section, shown, call);
 }
