@@ -147,7 +147,11 @@ describe("the updates of a Store install", () => {
       expect(subject.app.quit).not.toHaveBeenCalled();
       updates?.restart();
       await vi.advanceTimersByTimeAsync(0);
-      expect(updates?.state()).toEqual({ status: "installing", version: "0.19.0", mayAsk: true });
+      expect(updates?.state()).toEqual({
+        status: "installing",
+        version: "0.19.0",
+        installCall: "window",
+      });
       expect(subject.window.restore).toHaveBeenCalledTimes(minimized ? 1 : 0);
       expect(subject.window.show).toHaveBeenCalledOnce();
       expect(subject.app.quit).toHaveBeenCalledOnce();
