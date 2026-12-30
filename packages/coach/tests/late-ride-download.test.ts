@@ -10,6 +10,7 @@ import { createFakeRideFiles } from "../../../apps/desktop/tests/helpers/ride-fi
 import { landIcuStreams } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
 import { rideFileLaps } from "../src/ride-file-laps.js";
 import { rideFileStreams } from "../src/ride-file-streams.js";
+import { saveIfRideInApp } from "../src/ride-in-app.js";
 import { createRideRows } from "../src/ride-rows.js";
 import { ACTIVE_PLAN_ID, activatePlan, plannedWorkoutId } from "./helpers/active-plan.js";
 import {
@@ -249,6 +250,18 @@ describe("a download that ends after its ride left the app", { timeout: 60_000 }
         expect(await landedStreams(coach)).toBe(1);
         expect(await rowsOf(coach, activityId)).toEqual(["ride_stream_check"]);
     }
+  });
+
+  it("saves nothing for a ride in the app under the intervals.icu id of another ride", async () => {
+    const { coach, activityId } = await syncedRide();
+    const save = vi.fn(async () => undefined);
+    const saved = (providerActivityId: string) =>
+      saveIfRideInApp(coach.store, { activityId, providerActivityId }, save);
+
+    expect(await saved(OTHER_RIDE)).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+    expect(await saved(RIDE)).toBe(true);
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it("starts no wait for file data for a ride that is already gone", async () => {
