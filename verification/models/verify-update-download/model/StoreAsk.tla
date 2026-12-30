@@ -21,6 +21,7 @@ CONSTANTS
     IgnoreLate,            \* a result after a time limit does not count
     RetryAfterLimit,       \* no "restart required" as on Mac
     DownloadLimits,        \* 2 minutes without progress, 60 minutes in total
+    StepOneEnds,           \* step 1 has a limit that always comes, 10 minutes after its call
     PermissionEnds,        \* the wait for the permission window ends after 60 minutes
     OwnClock,              \* only those 60 minutes end it, not the 6-hour check
     SilentFailGivesButton, \* a failed silent download shows Download update
@@ -63,7 +64,8 @@ VARIABLES
 vars == <<phase, store, staged, old, disk, silentOk, proven, msg, clicked, calm, again, failed, bad>>
 
 CanCheck == {"idle", "upToDate", "checkFailed", "storeOnly", "available"}
-WithLimit == {"checking", "checkingAgain", "beforeDownload", "beforeRestart", "stepOne"}
+WithLimit == {"checking", "checkingAgain", "beforeDownload", "beforeRestart"}
+             \cup (IF StepOneEnds THEN {"stepOne"} ELSE {})
              \cup (IF DownloadLimits THEN {"silent", "download"} ELSE {})
              \cup (IF PermissionEnds THEN {"asking", "askingHour"} ELSE {})
 \* askingHour: the permission window is open for 60 minutes, and the app is about to go on.
@@ -227,8 +229,11 @@ AthleteSaysYes ==
     /\ UNCHANGED <<old, msg, clicked, rest, world>>
     /\ Ghost
 
+\* Windows ends the call of its window as canceled, before the download or while it runs. The
+\* download that step 1 started has no window, so there it is a failure (FailedDownload).
 AthleteSaysNo ==
-    /\ ~calm /\ phase = "asking" /\ phase' = "available" /\ msg' = "none" /\ clicked' = "no"
+    /\ ~calm /\ phase \in {"asking", "download"} /\ clicked = "download"
+    /\ phase' = "available" /\ msg' = "none" /\ clicked' = "no"
     /\ failed' = (failed /\ MemoryAfterNo)
     /\ UNCHANGED <<old, disk, proven, again, world>>
     /\ Ghost
@@ -330,8 +335,11 @@ MustDownload ==
     /\ UNCHANGED <<old, msg, failed, world>>
     /\ Ghost
 
+\* 2 minutes without progress, or 10 minutes in total, also after Deploying. A real download
+\* (MustDownload) takes the 10 minutes away. It then has the limits of DownloadLimit.
 StepOneLimit ==
-    /\ ~calm /\ phase = "stepOne" /\ phase' = "ready" /\ msg' = "notStarted" /\ clicked' = "no"
+    /\ StepOneEnds /\ ~calm /\ phase = "stepOne"
+    /\ phase' = "ready" /\ msg' = "notStarted" /\ clicked' = "no"
     /\ old' = old \cup {"dl"} /\ again' = SkipAfterFailedStepOne
     /\ UNCHANGED <<disk, proven, failed, world>>
     /\ Ghost
@@ -478,6 +486,8 @@ W_CalmListed == ~(calm /\ store # 0 /\ phase = "idle")
 W_BackFailedReady == ~(phase = "ready" /\ msg = "notInstalled")
 W_NotInstalledAvailable == ~(phase = "available" /\ msg = "notInstalled")
 W_SilentLater == [][~(phase = "checkingAgain" /\ phase' = "silent")]_vars
+W_NoWhileDownloading ==
+    [][~(phase = "download" /\ clicked = "download" /\ phase' = "available" /\ msg' = "none")]_vars
 W_KeptDownloadGoes == [][~(disk /\ phase' = "upToDate" /\ ~disk')]_vars
 W_NoStoreWithKeptDownload == ~(phase = "storeOnly" /\ disk)
 =============================================================================

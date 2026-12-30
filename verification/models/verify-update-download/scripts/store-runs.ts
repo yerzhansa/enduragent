@@ -89,6 +89,7 @@ const ask = (name: string, about: string, change: AskChange, rule: string): Stor
   const aboutSteps =
     (ASK_STEPS as readonly string[]).includes(rule) ||
     rule === "W_SilentLater" ||
+    rule === "W_NoWhileDownloading" ||
     rule === "W_KeptDownloadGoes";
   return {
     name: `ask-${name}`,
@@ -475,6 +476,7 @@ const askRuns: readonly StoreRun[] = [
     "ButtonStays",
   ),
   ask("break-no-limit", "A download without a limit", { DownloadLimits: false }, "ClockOrButton"),
+  ask("break-step-one-limit", "Step 1 without a limit", { StepOneEnds: false }, "ClockOrButton"),
   ask(
     "break-silent",
     "A failed silent download shows nothing",
@@ -496,6 +498,7 @@ const askRuns: readonly StoreRun[] = [
     "NotInstalledAvailable",
     "NoStoreWithKeptDownload",
     "SilentLater",
+    "NoWhileDownloading",
     "KeptDownloadGoes",
   ].map((state) => ask(`witness-${state}`, "Reachable", { CanCalm: true }, `W_${state}`)),
 ];

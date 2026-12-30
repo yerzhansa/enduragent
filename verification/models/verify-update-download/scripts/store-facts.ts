@@ -13,6 +13,7 @@ export type StoreAskFlag =
   | "IgnoreLate"
   | "RetryAfterLimit"
   | "DownloadLimits"
+  | "StepOneEnds"
   | "PermissionEnds"
   | "OwnClock"
   | "SilentFailGivesButton"
@@ -212,6 +213,23 @@ export const STORE_ASK_FACTS: readonly StoreFact<StoreAskFlag>[] = [
       has(block(s, "const runDownload ="), 'if (how === "silent") startDownloadLimits();') &&
       has(block(s, "const downloadReports ="), "startDownloadLimits();") &&
       has(block(s, "const downloadLimit ="), 'activity.end("cancel");', "return failedDownload();"),
+  },
+  {
+    name: "StepOneEnds",
+    says: "the second silent call has a limit that only a real download takes away",
+    read: (s) =>
+      inOrder(
+        block(s, "const runDownload ="),
+        "const download = beginActivity();",
+        'if (phase.kind === "stepOne") { download.limit("stepOne", STORE_STEP_ONE_LIMIT_MS, downloadLimit); }',
+        "store.download(",
+      ) &&
+      has(
+        block(s, "const downloadLimit ="),
+        'activity.end("cancel"); if (phase.kind === "stepOne") return errorAfterClick();',
+      ) &&
+      has(block(s, "const mustDownload ="), 'activity.clearLimit("stepOne");') &&
+      count(file(s, CONTROLLER), /clearLimit\("stepOne"\)/g) === 1,
   },
   {
     name: "PermissionEnds",
@@ -494,8 +512,9 @@ export const STORE_INSTALL_FACTS: readonly StoreFact<StoreInstallFlag>[] = [
   },
   {
     name: "ReopenAfterFailure",
-    says: "a failure, a no and the limit are reported, and the coordinator reopens the app",
+    says: "a failure, a no and the limit are reported, and the coordinator reopens the app, also after a quit that throws",
     read: (s) =>
+      has(block(s, "const startShutdown ="), "if (!closed) shutdownNotStarted();") &&
       has(block(s, "const installEnds ="), "const report = reportFailure;", "report?.();") &&
       has(
         block(s, "completeInstallAfterDrain(_allowFinalQuit, onInstallError) {"),

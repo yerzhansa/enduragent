@@ -134,7 +134,8 @@ StartShutdown ==
     /\ disk' = IF RecordStarted /\ RecordBeforeShutdown THEN "started" ELSE disk
     /\ UNCHANGED <<ver, ran60, files, win, allowed, clicked, why>>
 
-\* Windows refuses the registration while the app is still open: the button stays.
+\* Windows refuses the registration while the app is still open: the button stays. The same when
+\* the app cannot quit. An error of the quit after the shutdown began changes nothing.
 RegistrationRefused ==
     /\ IsWindows /\ RegisterBeforeShutdown
     /\ app = "waiting"
@@ -172,6 +173,7 @@ InstallFails ==
     /\ win' = win \ {"now"} /\ disk' = "failed" /\ app' = "leaving"
     /\ UNCHANGED <<ver, ran60, reg, files, call, allowed, clicked, why, line2>>
 
+\* Windows ends the call of its window as canceled: as its state, or the call itself.
 AthleteSaysNo ==
     /\ app = "installing" /\ "now" \in win /\ call = "window"
     /\ win' = win \ {"now"} /\ disk' = "declined" /\ app' = "leaving"
