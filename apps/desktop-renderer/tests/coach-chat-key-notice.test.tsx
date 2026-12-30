@@ -1,12 +1,13 @@
 import type { ChatState } from "@enduragent/coach-contract";
 import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { coachAiChoicesShown, coachSetup, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { coachAiChoicesShown, coachSetup } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
 import { NoticePlace } from "../src/ui/coach-chat/NoticePlace";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const WAITING_TEXT = "Plan my week around a Saturday race.";
 const WAITING: ChatState["waiting"] = [

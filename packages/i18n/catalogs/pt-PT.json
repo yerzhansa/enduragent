@@ -526,24 +526,8 @@
       "versionUnknown": "desconhecida"
     },
     "athlete": {
-      "credentialMissing": "Não há nenhuma credencial de conta de treino ligada. Usa a área de configuração acima para ligares uma.",
-      "detail": "Isto só permite identificar a conta de treino atualmente ligada. Não permite mudar de conta.",
-      "error": {
-        "credentialRequired": "Liga a conta de treino em Configuração antes de guardares o respetivo ID de atleta.",
-        "managedByEnvironment": "O ID de atleta é gerido fora de {{product}} e não foi alterado.",
-        "notApplied": "O ID de atleta não foi aplicado. Volta a ligar e a carregar antes de tentares novamente.",
-        "ownershipUnavailable": "Não foi possível verificar a conta de treino ligada. Volta a ligar e a carregar antes de tentares novamente.",
-        "requestFailed": "Não foi possível guardar o ID de atleta. A tua alteração continua aqui.",
-        "runtimeUnavailable": "Não foi possível recarregar a conta de treino atual. A tua alteração continua aqui.",
-        "trainingAccountMismatch": "Esse ID de atleta não identifica a conta de treino atualmente ligada."
-      },
       "futurePrefix": "Para voltas futuras: ",
-      "help": "Usa o identificador exato associado à credencial já ligada em Configuração.",
-      "id": "ID de atleta",
-      "loading": "A carregar definições da conta de treino…",
       "pastPrefix": "Para voltas anteriores: ",
-      "refreshing": "A voltar a ligar e a verificar a conta de treino atual…",
-      "reload": "Voltar a ligar e a carregar",
       "restriction": {
         "cause": "O {{strava}} não permite que ferramentas de IA de terceiros usem dados da sua API. A tua chave de API está correta.",
         "future": "Liga a tua fonte de registo diretamente a {{intervalsLower}} e mantém {{strava}} ligado. É gratuito e abrange as voltas futuras.",
@@ -551,20 +535,7 @@
         "past": "Usa Import All {{strava}} Data nas definições de {{intervalsLower}}. Isto abrange as voltas anteriores e requer uma subscrição de apoiante de {{intervalsLower}}.",
         "title_one": "{{restricted}} de {{total}} atividade está oculta pelo {{strava}}",
         "title_other": "{{restricted}} de {{total}} atividades estão ocultas pelo {{strava}}"
-      },
-      "reviewSetup": "Rever configuração",
-      "save": "Guardar ID de atleta",
-      "saved": "ID de atleta guardado.",
-      "saving": "A guardar ID de atleta…",
-      "title": "Conta de treino",
-      "unavailable": "As definições da conta de treino não estão disponíveis. Volta a ligar e a carregar.",
-      "validation": {
-        "athleteControlCharacters": "Os IDs de atleta não podem conter carateres de controlo.",
-        "athleteRequired": "Introduz o ID de atleta da conta de treino ligada.",
-        "athleteTooLong": "Os IDs de atleta têm de ter, no máximo, 512 carateres.",
-        "athleteWhitespace": "Os IDs de atleta não podem começar nem terminar com espaços em branco."
-      },
-      "verificationPending": "A verificar a conta de treino ligada… Os dados de treino ficam em pausa até a verificação terminar."
+      }
     },
     "calendar": {
       "approveEachWeek": "Aprovar cada semana",
@@ -577,15 +548,12 @@
     "coach": {
       "active": "Ativo",
       "activeUnavailable": "As definições do treinador ativo estão indisponíveis ou não foram configuradas.",
-      "automatic": "Automático",
       "changeRequired": "Alteração necessária",
       "chooseModel": "Escolhe um modelo",
       "chooseProvider": "Escolhe um fornecedor",
       "chooseProviderFirst": "Escolhe primeiro um fornecedor",
       "currentRoute": "Atualmente ativo: {{provider}} · {{model}}",
       "customModel": "Nome de modelo personalizado",
-      "endpoint": "Endpoint",
-      "endpointDetail": "{{product}} escolhe o endpoint do fornecedor para esta ligação.",
       "error": {
         "credentialRequired": "Este fornecedor precisa de uma credencial guardada para te orientar. Usa a área de configuração acima para adicionares uma.",
         "invalidInput": "Esse fornecedor ou modelo não foi aceite. Verifica o nome do modelo e tenta novamente.",
@@ -609,7 +577,6 @@
       "retry": "Tentar novamente",
       "reviewSetup": "Rever configuração",
       "route": "Ligação do treinador",
-      "save": "Guardar ligação do treinador",
       "saved": "Definições do treinador guardadas.",
       "saving": "A guardar definições do treinador…",
       "switchModel": "Mudar para {{model}}",
@@ -625,50 +592,25 @@
     },
     "conversation": {
       "ariaLabel": "Conversa e hora",
-      "detail": "Define quando as conversas se renovam e quanto contexto recente o teu treinador mantém.",
       "error": {
         "notApplied": "As definições de conversa não foram aplicadas. Volta a ligar e a carregar antes de tentares novamente.",
         "requestFailed": "Não foi possível guardar as definições de conversa. As tuas alterações continuam aqui.",
         "runtimeUnavailable": "Não foi possível recarregar as definições de conversa atuais. As tuas alterações continuam aqui."
       },
       "fields": {
-        "dailyResetHour": {
-          "help": "Hora local do atleta, de 0 a 23. Uma alteração pode fazer com que a tua próxima mensagem inicie uma nova conversa.",
-          "label": "Hora de reinício diário"
-        },
-        "historyTokenBudgetRatio": {
-          "help": "Percentagem do contexto do modelo reservada ao histórico da conversa, superior a 0% e até 100%.",
-          "label": "Limite do histórico"
-        },
-        "idleMinutes": {
-          "help": "Minutos inteiros sem mensagens até a conversa reiniciar. Usa 0 para desativar.",
-          "label": "Reinício por inatividade",
-          "suffix": "minutos"
-        },
-        "resetArchiveRetentionDays": {
-          "help": "Dias inteiros durante os quais se guardam as conversas arquivadas após reinício. Usa 0 para as manter para sempre. As alterações só se aplicam a futuras limpezas.",
-          "label": "Retenção do arquivo",
-          "suffix": "dias"
-        },
         "timezone": {
           "help": "Usa um fuso horário IANA, como {{timezone}}. {{product}} segue o fuso horário deste computador até guardares um aqui e mantém o teu a partir daí.",
           "label": "Fuso horário"
         }
       },
-      "fieldSuffix": " ({{suffix}})",
       "loading": "A carregar definições de conversa…",
       "refreshing": "A voltar a ligar e a verificar as definições atuais…",
       "reload": "Voltar a ligar e a carregar",
-      "save": "Guardar definições de conversa",
       "saved": "Definições de conversa guardadas.",
       "saving": "A guardar definições de conversa…",
       "title": "Conversa e hora",
       "unavailable": "As definições de conversa não estão disponíveis. Volta a ligar e a carregar.",
       "validation": {
-        "dailyResetHour": "Introduz uma hora inteira de 0 a 23.",
-        "historyTokenBudgetRatio": "Introduz um limite de histórico superior a 0% e não superior a 100%.",
-        "idleMinutes": "Introduz um número inteiro de minutos dentro do intervalo seguro, igual ou superior a 0.",
-        "resetArchiveRetentionDays": "Introduz um número inteiro de dias dentro do intervalo seguro, igual ou superior a 0.",
         "timezone": "Introduz um fuso horário IANA válido, como {{timezone}}."
       },
       "history": {
@@ -938,7 +880,6 @@
           "workingAreaUnavailable": "Não foi possível iniciar em segurança"
         },
         "checkAgain": "Escolhe Verificar novamente para verificares {{claudeCode}} neste Mac.",
-        "detail": "Usa a CLI do {{claudeCode}} já instalada e com sessão iniciada em {{computer}}. Não é necessária uma chave de API.",
         "identity": {
           "apiKey": "A usar a cobrança por chave de API da {{anthropic}}. A utilização é cobrada na tua conta de API.",
           "email": "Sessão iniciada como {{email}}",
@@ -1050,10 +991,7 @@
       "signIn": "Iniciar sessão com {{chatgpt}}"
     },
     "checking": {
-      "heading": "A verificar a tua configuração",
-      "rowSubtitle": "A verificar o que já está ligado…",
-      "status": "A verificar configuração…",
-      "subtitle": "A ler as ligações já guardadas neste computador. Pode demorar um pouco logo após o arranque."
+      "rowSubtitle": "A verificar o que já está ligado…"
     },
     "coach": {
       "ai": {
@@ -1140,7 +1078,6 @@
       "unsafeBackend": "A aplicação não consegue guardar essa chave em segurança com o sistema de armazenamento atual."
     },
     "footerNote": "Os teus dados de treino ficam em {{computer}}.",
-    "heading": "Põe o teu treinador a funcionar antes de conversares",
     "import": {
       "available": "{{imported}} importados e {{quarantined}} postos de parte. O treinador pode usar as tuas voltas.",
       "choosing": "À espera da seleção dos ficheiros de voltas…",
@@ -1186,11 +1123,9 @@
       "signInAgainHint": "Iniciar sessão novamente substitui a chave em {{computer}}. A chave antiga continua a funcionar em {{openrouter}} até a eliminares lá.",
       "tryAgain": "Tentar novamente"
     },
-    "requiredReady": "{{ready}} de {{total}} requisitos prontos",
     "retrySavedKeys": "Tentar novamente as chaves guardadas",
     "retryStatus": "Verificar novamente o estado da configuração",
     "settingsHeading": "Configuração",
-    "startCoaching": "Começar acompanhamento",
     "statusUnavailable": "Não foi possível carregar o estado da configuração. Verifica se {{product}} está em execução e tenta novamente.",
     "training": {
       "cancelLabel": "Cancelar configuração de {{intervals}}",
@@ -1306,12 +1241,9 @@
         "tooltipLabel": "Porque estão ocultas as atividades?",
         "tooltipLead_one": "{{formattedCount}} atividade oculta por {{source}}",
         "tooltipLead_other": "{{formattedCount}} atividades ocultas por {{source}}"
-      },
-      "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}}:{{second}} {{timezone}}",
-      "unknownTimestamp": "Hora de sincronização desconhecida"
+      }
     },
     "update": {
-      "availableVersion": "Está disponível a atualização para a versão {{version}}",
       "installVersion": "Reiniciar para atualizar para a versão {{version}}",
       "restarting": "A reiniciar…",
       "restartingVersion": "A reiniciar para instalar a atualização para a versão {{version}}"
@@ -1334,20 +1266,6 @@
     "notice": {
       "protocolFailure": "Não foi possível verificar a resposta do treinador. Tenta novamente.",
       "savedUnverified": "Guardei as tuas informações, mas não consegui verificar a minha resposta. Tenta novamente."
-    },
-    "planChange": {
-      "ftpWatts": "FTP em watts",
-      "futureChanges": "As alterações afetam os treinos futuros por concluir.",
-      "option": {
-        "ftp": "Corrigir FTP"
-      },
-      "separateCreation": "A criação do teu outro plano continua aberta."
-    },
-    "queued": {
-      "retry": "Tentar enviar novamente a mensagem interrompida"
-    },
-    "view": {
-      "closeContext": "Fechar"
     }
   },
   "plan": {
@@ -1916,163 +1834,6 @@
         "timeout": "A exportação demorou demasiado tempo. Tenta novamente.",
         "writeFailed": "Não foi possível guardar a exportação nessa localização."
       }
-    }
-  },
-  "cli": {
-    "language": {
-      "choose": "Escolhe o teu idioma"
-    },
-    "setup": {
-      "allowlistLockfileIsHeldByAnother": "Outro processo detém o ficheiro de bloqueio da lista de permissões. Executa `{{addSenderCommand}}` quando o libertar.",
-      "apiKey": "Chave de API de {{provider}}",
-      "baseUrlEnterForDefault": "URL base (Enter para usar a predefinição)",
-      "botTokenDidNotResolveTo": "O token do bot não corresponde a um bot válido do {{telegram}} ({{value1}}). A captura foi ignorada; volta a executar `{{setupCommand}}` depois de corrigires o token.",
-      "cancelSetup": "Cancelar configuração",
-      "captureDiscardedRunAddSenderId": "Captura descartada. Executa `{{addSenderCommand}}` mais tarde para te autorizares.",
-      "capturedOperatorIdTelegramNameFor": "Capturado o ID de operador {{capturedId}} ({{telegram}}: @{{value1}}, nome: {{value2}}) para o bot @{{botUsername}}. Guardar?",
-      "claudeCodeCliSetupCheckFailed": "A verificação da configuração de {{cli}} falhou: {{value1}}",
-      "claudeProvider": "Subscrição {{provider}} ({{cli}})",
-      "codexProvider": "{{provider}} (subscrição {{subscription}})",
-      "configWrittenToRunToStart": "Configuração guardada em {{CONFIG_FILE}}\n  Executa `{{binaryName}}` para iniciar.",
-      "deletedKeychainItem": "Item \"{{title}}\" eliminado do Keychain.",
-      "deletedPasswordItem": "Item \"{{title}}\" eliminado de {{passwordManager}}.",
-      "deleteTheOrphanItemSNow_one": "Eliminar agora {{formattedCount}} item órfão?",
-      "deleteTheOrphanItemSNow_other": "Eliminar agora {{formattedCount}} itens órfãos?",
-      "enterToKeepExisting": "{{label}} (Enter para manter o atual)",
-      "enterToSkip": "{{label}} (Enter para ignorar)",
-      "existingCodexOauthProfileFoundRe": "Encontrado um perfil OAuth de {{codex}} existente. Voltar a iniciar sessão?",
-      "failedToDeleteItem": "Não foi possível eliminar o item \"{{title}}\" de {{backend}}: {{value1}}",
-      "failedToPersistAllowlistRunAdd": "Não foi possível guardar a lista de permissões ({{value1}}). Executa `{{addSenderCommand}}` depois de resolveres o problema.",
-      "failedToSaveOauthProfile": "Não foi possível guardar o perfil OAuth: {{value1}}",
-      "intervalsIcuApiKey": "Chave de API de {{platform}}",
-      "intervalsIcuAthleteId": "ID de atleta de {{platform}}",
-      "isRequired": "{{label}} é obrigatório.",
-      "isRequiredWhenMigrating": "{{label}} é obrigatório ao migrar.",
-      "keepExistingNoWrite": "Manter o atual (sem guardar)",
-      "keepingTheRestOfSetupContinues": "A manter `{{prevProvider}}`; a restante configuração continua.",
-      "keepInYamlUnchanged": "Manter em {{prevBackend}} (YAML inalterado)",
-      "leftOnSubscriptionBillingSignIn": "Mantida a cobrança por subscrição. Inicia sessão com a tua subscrição {{claude}} e volta a executar a configuração.",
-      "model": "Modelo",
-      "modelHints": {
-        "balanced": "equilibrado",
-        "cheap": "barato",
-        "cheaper": "mais barato",
-        "cheapest": "o mais barato",
-        "experimental": "experimental",
-        "fast": "rápido",
-        "fastAndCheap": "rápido e barato",
-        "faster": "mais rápido",
-        "manyModels": "uma chave, vários modelos",
-        "mostCapable": "o mais capaz"
-      },
-      "modelName": "Nome do modelo",
-      "modelNameIsRequired": "O nome do modelo é obrigatório",
-      "modelVia": "{{model}} (via {{provider}})",
-      "multiplePasswordVaultsPickOne": "Existem vários cofres de {{passwordManager}}. Escolhe um:",
-      "needsSignIn": "é necessário iniciar sessão",
-      "noAccountConfigured": "nenhuma conta configurada",
-      "noChangesWritten": "Nenhuma alteração guardada.",
-      "noPairingCodeReceivedWithinThe": "Não foi recebido nenhum código de emparelhamento dentro do prazo de captura. Executa `{{addSenderCommand}}` quando souberes o teu ID de utilizador do {{telegram}} (envia uma mensagem privada ao bot para o receberes).",
-      "notInstalled": "não instalado",
-      "oauthSignInFailed": "O início de sessão OAuth falhou: {{value1}}",
-      "opCliError": "op: erro da CLI: {{detail}}",
-      "openaiCodexOauthComplete": "OAuth de {{provider}} {{codex}} concluído.",
-      "operatorAlreadyConfiguredIdAllowfromHas_one": "Operador já configurado (ID: {{operator}}; allowFrom tem {{formattedCount}} entrada). Capturar novamente? Todas as entradas existentes serão mantidas.",
-      "operatorAlreadyConfiguredIdAllowfromHas_other": "Operador já configurado (ID: {{operator}}; allowFrom tem {{formattedCount}} entradas). Capturar novamente? Todas as entradas existentes serão mantidas.",
-      "operatorRegisteredId": "Operador registado (ID: {{capturedId}}).",
-      "opSigninDidNotCompleteSuccessfully": "`{{signInCommand}}` não foi concluído com êxito. Escolhe outro armazenamento.",
-      "optInToAnthropicApiKey": "Ativar a cobrança por chave de API de {{provider}} ({{billingSetting}})? A utilização é cobrada na tua conta de API.",
-      "otherTypeModelName": "Outro (introduz o nome do modelo)",
-      "passwordBackendBecameUnavailableMidWizard": "O armazenamento de {{passwordManager}} ficou indisponível durante o assistente ({{value1}}).",
-      "passwordBackendNotOffered": "O armazenamento de {{passwordManager}} não está disponível. {{value1}}.",
-      "passwordCliSignedInAs": "CLI de {{passwordManager}} (sessão iniciada como {{signedInAs}})",
-      "passwordCliSignInFirst": "CLI de {{passwordManager}}. Inicia sessão primeiro",
-      "passwordDesktopAppIntegrationUnavailableQuit": "A integração com a aplicação de computador de {{passwordManager}} está indisponível; fecha e volta a abrir a aplicação {{passwordManager}} e executa novamente a configuração",
-      "passwordIsLockedUnlockTheDesktop": "{{passwordManager}} está bloqueado; desbloqueia a aplicação de computador e executa novamente a configuração",
-      "passwordItemAlreadyExistsInVault": "O item \"{{title}}\" de {{passwordManager}} já existe no cofre \"{{preExistingVault}}\". O que queres fazer?",
-      "passwordStillUnavailablePickAnotherBackend": "{{passwordManager}} continua indisponível. {{value1}}. Escolhe outro armazenamento.",
-      "pasteANewValueToMigrate": "Cola um novo valor para migrar para {{backend}}",
-      "pasteNewValue": "{{label}} (cola um novo valor)",
-      "plainConfigYaml": "{{configFile}} em texto simples",
-      "provider": "Fornecedor de LLM",
-      "replaceWithAProviderFromThis": "Substituir `{{prevProvider}}` por um fornecedor desta lista?",
-      "runClaudeOnceInYourTerminal": "Executa `{{command}}` uma vez no teu terminal e inicia sessão; depois, executa novamente a configuração.",
-      "runningOpSigninCompleteThePrompt": "A executar `{{signInCommand}}`. Conclui o pedido neste terminal.",
-      "setup": "{{displayName}} · Configuração",
-      "setupCancelled": "Configuração cancelada.",
-      "setupFailed": "A configuração falhou: {{value1}}",
-      "setupRequiresAnInteractiveTtySee": "{{setupCommand}} requer um TTY interativo. Consulta 'Non-interactive setup' no README para editares o YAML diretamente.\n",
-      "setupWillRegisterYourTelegramAccount": "A configuração vai registar a tua conta do {{telegram}} como operador principal. Envia ao teu bot o código de emparelhamento abaixo através da aplicação {{telegram}} dentro de {{seconds}} segundos.",
-      "signedInAs": "sessão iniciada como {{signedInAs}}",
-      "skippingOperatorCaptureExistingAllowlistPreserved": "A ignorar a captura do operador; a lista de permissões existente foi mantida.",
-      "startingOauthSignInChatgptPlus": "A iniciar sessão OAuth. Requer {{subscription}} ou superior.",
-      "storedInKeychain": "{{field}} guardado em {{keychain}} (serviço: {{keychainPrefix}}, conta: {{account}}). {{configFile}} guarda uma referência a {{securityCommand}}, não o segredo.",
-      "storedInPasswordVault": "{{field}} guardado no cofre \"{{resolvedVault}}\" de {{passwordManager}}.",
-      "storedUnencryptedOnDiskMode": "guardado no disco sem encriptação (modo {{permissions}})",
-      "switchBackendFromTo": "{{label}}: mudar o armazenamento de {{prevBackend}} para {{backend}}?",
-      "telegramBotToken": "Token do bot do {{telegram}}",
-      "trimmedWhitespaceFromPasted": "Removidos os espaços em branco no início e no fim do valor colado de {{field}}.",
-      "unknown": "desconhecido",
-      "unknownError": "erro desconhecido",
-      "update": "Atualizar {{CONFIG_FILE}}?",
-      "updatedInKeychain": "{{field}} atualizado em {{keychain}} (serviço: {{keychainPrefix}}, conta: {{account}}). {{configFile}} guarda uma referência a {{securityCommand}}, não o segredo.",
-      "updatedInPasswordVault": "{{field}} atualizado no cofre \"{{resolvedVault}}\" de {{passwordManager}}.",
-      "updateWithNewValue": "Atualizar com um novo valor",
-      "whereToStoreSecrets": "Onde guardar os segredos?",
-      "wizardFailedAfterCreatingNewBackend_one": "O assistente falhou após criar {{formattedCount}} novo item no armazenamento que ainda não consta de {{configFile}}.",
-      "wizardFailedAfterCreatingNewBackend_other": "O assistente falhou após criar {{formattedCount}} novos itens no armazenamento que ainda não constam de {{configFile}}.",
-      "wizardOrphanedBackendItemsCreatedThis": "[wizard] Itens órfãos criados no armazenamento nesta execução. Elimina-os manualmente se quiseres:",
-      "yourCurrentProviderIsNotOffered": "O teu fornecedor atual `{{prevProvider}}` não está disponível no assistente; voltar a executar a configuração vai substituí-lo."
-    },
-    "startup": {
-      "allowedSenders_one": "Remetente autorizado ({{formattedCount}}):",
-      "allowedSenders_other": "Remetentes autorizados ({{formattedCount}}):",
-      "botPollingConflict": "{{telegram}} indicou um conflito ({{code}}). Outra instância já está a consultar as mensagens deste token de bot. Para a outra instância e reinicia.",
-      "botTokenRejected": "{{telegram}} rejeitou o token do bot ({{status}}). O token foi revogado ou é inválido. Gera um novo com {{botFather}}, atualiza a configuração e reinicia.",
-      "canceled": "Cancelado.",
-      "capturedOperatorIdFor": "  ID de operador capturado para @{{botUsername}}",
-      "cliModeTypeYourMessage": "{{displayName}} (modo CLI). Escreve a tua mensagem:",
-      "codexCheckFailed": "A verificação de arranque da CLI de {{provider}} falhou: {{detail}}",
-      "codexDisabled": "O fornecedor de agente {{provider}} não está ativo nesta instância (define {{setting}} em {{config}}). É experimental e está desativado por predefinição.",
-      "codexWindowsUnsupported": "O fornecedor de agente {{provider}} ainda não é compatível com {{windows}} (apenas {{macos}} e {{linux}}). Acompanha o trabalho para {{windows}} nas tarefas pendentes do projeto.",
-      "configError": "Erro de configuração: {{message}}",
-      "confirmYN": "Confirmar: {{summary}}? [{{answers}}]: ",
-      "displayName": "  Nome a apresentar: {{value1}}",
-      "error": "Erro: {{msg}}",
-      "errorDetail": "Detalhes do erro:",
-      "hasNoAllowedSendersConfigured": "\n{{displayName}} não tem remetentes autorizados configurados.\n",
-      "linesLastModified_one": "  {{chatId}}  {{formattedCount}} linha  última alteração {{lastModified}}",
-      "linesLastModified_other": "  {{chatId}}  {{formattedCount}} linhas  última alteração {{lastModified}}",
-      "memoryFlushDidNotFinishBefore": "a gravação da memória não terminou antes de encerrar:",
-      "noLlmApiKeyFoundRun": "Não foi encontrada nenhuma chave de API de LLM. Executa `{{setupCommand}}` para configurar ou define {{apiKeyVariable}}. As variáveis de ambiente específicas dos fornecedores continuam a funcionar: {{anthropicVariable}}, {{openaiVariable}}, {{googleVariable}}, {{deepseekVariable}}, {{alibabaVariable}}, {{minimaxVariable}}, {{moonshotVariable}}, {{zaiVariable}} ou {{openrouterVariable}}.",
-      "operatorNotCapturedBotWillStart": "Operador não capturado ({{status}}). O bot vai iniciar em modo de emparelhamento. Envia-lhe uma mensagem privada para receberes o teu ID de utilizador e executa `{{addSenderCommand}}`.",
-      "operatorRegisteredIdStartingBot": "Operador registado (ID: {{capturedId}}). A iniciar o bot...",
-      "policy": "Política: {{dmPolicy}}",
-      "pressCtrlCToSkipYou": "(Prime {{interruptKey}} para ignorar. Podes executar `{{addSenderCommand}}` mais tarde.)\n",
-      "primaryOperator": "Operador principal: {{value1}}",
-      "saveThisAsThePrimaryOperator": "Guardar este utilizador como operador principal? [{{answers}}]: ",
-      "senderAdded": "Remetente {{id}} adicionado.",
-      "senderAddedAt": "  adicionado {{added}}",
-      "senderRemoved": "Remetente {{id}} removido.",
-      "sendYourBotThePairingCode": "Envia ao teu bot o código de emparelhamento abaixo a partir da tua conta do {{telegram}}, dentro de {{seconds}} segundos, para te registares como proprietário.\n",
-      "sessionCandidates_one": "Sessão candidata ({{formattedCount}}):",
-      "sessionCandidates_other": "Sessões candidatas ({{formattedCount}}):",
-      "shutdownEncounteredAnError": "Ocorreu um erro ao encerrar: {{value1}}",
-      "shuttingDownFinishingInFlightMessages": "\nA encerrar. A concluir as mensagens em curso...",
-      "startupHookFailedContinuingWithBinary": "O hook de arranque falhou: {{value1}}. A continuar o arranque do executável.",
-      "syncingTrainingDataFromIntervalsIcu": "a sincronizar dados de treino de {{platform}}…",
-      "telegram": "  {{telegram}}:     @{{value1}}",
-      "telegramModeIsRunningOpenTelegram": "{{displayName}} (modo {{telegram}}) está em execução. Abre o {{telegram}} e envia uma mensagem ao teu bot. {{interruptKey}} para parar.",
-      "telegramShutdownDrainIsUnavailable": "A conclusão das mensagens pendentes do {{telegram}} ao encerrar está indisponível",
-      "text": "  {{id}}{{value1}}",
-      "unknownCommand": "Comando desconhecido: {{command}}\n",
-      "usageCommandCommandsSetupInteractiveWizard": "Utilização: {{binaryName}} [command]\n\nComandos:\n  {{setup}}                     Assistente interativo para criar o ficheiro de configuração\n  {{version}}                   Mostrar a versão atual\n  {{addSender}}       Autorizar um ID de utilizador do {{telegram}} a interagir com o bot\n  {{removeSender}}    Revogar a autorização de um ID de utilizador do {{telegram}}\n  {{listSenders}}              Mostrar a lista de permissões atual e as sessões candidatas conhecidas\n  (nenhum)                    Iniciar o agente de treino (modo {{telegram}} ou CLI)\n\nOpções:\n  {{help}}                    Mostrar esta mensagem de ajuda",
-      "usageUserid": "Utilização: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID de utilizador:      {{capturedId}}"
-    },
-    "update": {
-      "installing": "A instalar {{package}}...",
-      "managedDeployment": "Esta instalação é atualizada através da imagem de contentor. Se as atualizações automáticas de imagens de {{railway}} estiverem ativas, {{railway}} volta a implementar a imagem mais recente de {{registry}} durante a janela de manutenção configurada; caso contrário, volta a implementar o serviço com a imagem mais recente em {{railway}}."
     }
   },
   "coach": {

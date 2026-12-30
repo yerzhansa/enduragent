@@ -2,7 +2,7 @@
   "font-size": {
     "apps/desktop-renderer/src/ui/onboarding/LanguageGate.tsx": 1,
     "apps/desktop-renderer/src/ui/settings/TrainingRestrictionCard.tsx": 4,
-    "apps/desktop-renderer/src/ui/settings/styles.ts": 12
+    "apps/desktop-renderer/src/ui/settings/styles.ts": 8
   },
   "corner-radius": {},
   "raw-color": {}

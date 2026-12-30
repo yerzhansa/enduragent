@@ -103,8 +103,6 @@ export interface CoachSetupView {
   readonly keyNotice: AiFailedHold | null;
   readonly freeOffer: FreeModelOfferReason | null;
   readonly freeModelInUse: boolean;
-  readonly freeModelBlocked: boolean;
-  readonly waitingMessage: "no-ai" | "ai-failed" | "free-offer" | null;
   readonly chooser: "setup-row" | "ai-needed-card" | "key-notice" | "free-model-card" | null;
   readonly receipts: readonly CoachReceipt[];
   readonly starters: CoachStarters | null;
@@ -142,8 +140,6 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       keyNotice: null,
       freeOffer: null,
       freeModelInUse: false,
-      freeModelBlocked: false,
-      waitingMessage: null,
       chooser: null,
       receipts: NO_RECEIPTS,
       starters: null,
@@ -248,8 +244,6 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
     keyNotice,
     freeOffer,
     freeModelInUse,
-    freeModelBlocked,
-    waitingMessage,
     chooser:
       aiNeededCard !== null
         ? "ai-needed-card"

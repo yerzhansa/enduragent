@@ -1,9 +1,5 @@
 import { PLATFORM_COPY } from "../../platform-copy";
 import { msg, type Message } from "@enduragent/i18n";
-import type {
-  AthleteSettingsSaveError,
-  AthleteSettingsValidationError,
-} from "../../settings/athlete-controller";
 import type { CredentialSettingsEntry } from "../../settings/credential-controller";
 import {
   INTERVALS_DISCONNECT_COPY,
@@ -25,26 +21,6 @@ export const COACH_SAVE_ERROR_COPY = {
   "configuration-unavailable": msg("settings.coach.unavailable"),
   "request-failed": msg("settings.coach.error.requestFailed"),
 } as const;
-
-export const ATHLETE_VALIDATION_COPY: Readonly<Record<AthleteSettingsValidationError, Message>> = {
-  "athlete-required": msg("settings.athlete.validation.athleteRequired"),
-  "athlete-whitespace": msg("settings.athlete.validation.athleteWhitespace"),
-  "athlete-too-long": msg("settings.athlete.validation.athleteTooLong"),
-  "athlete-control-characters": msg("settings.athlete.validation.athleteControlCharacters"),
-};
-
-export const ATHLETE_SAVE_ERROR_COPY: Readonly<Record<AthleteSettingsSaveError, Message>> = {
-  "credential-required": msg("settings.athlete.error.credentialRequired"),
-  "ownership-unavailable": msg("settings.athlete.error.ownershipUnavailable"),
-  "training-account-mismatch": msg("settings.athlete.error.trainingAccountMismatch"),
-  "managed-by-environment": msg("settings.athlete.error.managedByEnvironment", {
-    product: "Enduragent",
-  }),
-  "request-failed": msg("settings.athlete.error.requestFailed"),
-  "not-applied": msg("settings.athlete.error.notApplied"),
-  "runtime-unavailable": msg("settings.athlete.error.runtimeUnavailable"),
-  "busy-replying": msg("settings.athlete.error.requestFailed"),
-};
 
 export const MANAGED_BY_ENVIRONMENT_COPY = msg("settings.managedByEnvironment", {
   product: "Enduragent",

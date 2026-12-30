@@ -211,13 +211,6 @@
       "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > keeps the Settings AI Change trigger quiet and gives connected Intervals only Delete"
     },
     {
-      "id": "settings.training-account.identity",
-      "surface": "settings",
-      "expected": "The training account identifies the active Intervals.icu athlete and routes account changes through supported connection setup rather than an in-place athlete switch.",
-      "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/athlete-settings.test.ts > sends only the exact athlete patch for %s and rereads authority"
-    },
-    {
       "id": "settings.conversation.lifecycle",
       "surface": "settings",
       "expected": "Conversation settings expose timezone and conversation history to the athlete, save a valid timezone on blur or Enter, and preserve hidden reset, retention, and history configuration through a timezone-only patch.",
@@ -227,9 +220,9 @@
     {
       "id": "settings.spend.daily-cap",
       "surface": "settings",
-      "expected": "Spend shows the current daily cap and usage truth, publishes the cap warning to Chat, and saves a revised cap without losing an in-progress edit on refresh.",
+      "expected": "Spend shows the current daily cap and usage truth, and saves a revised cap without losing an in-progress edit on refresh.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/settings-surface.test.tsx > publishes the cap warning and saves a valid cap when the input loses focus"
+      "test": "apps/desktop-renderer/tests/settings-surface.test.tsx > saves a valid cap when the input loses focus"
     },
     {
       "id": "settings.preferences.units",

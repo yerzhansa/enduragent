@@ -47,18 +47,13 @@ export function PrivacySection(): ReactElement {
             : privacyUsageManagedNoCheckIn(lock.variable, checkInOffBy),
         )}
         variables={checkInOffBy === null ? [lock.variable] : [lock.variable, checkInOffBy]}
-        mono
       />
     ) : sharing || view === null ? (
       say(PRIVACY_COPY.usageOn)
     ) : checkInOffBy === null ? (
       say(PRIVACY_COPY.usageOff)
     ) : (
-      <VariableText
-        text={say(privacyUsageOffNoCheckIn(checkInOffBy))}
-        variables={[checkInOffBy]}
-        mono
-      />
+      <VariableText text={say(privacyUsageOffNoCheckIn(checkInOffBy))} variables={[checkInOffBy]} />
     );
   return (
     <>

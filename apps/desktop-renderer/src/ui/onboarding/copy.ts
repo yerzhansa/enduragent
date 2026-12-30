@@ -80,11 +80,6 @@ export const ERROR_COPY: Readonly<Record<OnboardingErrorCode, Message>> = {
   }),
 };
 
-export const CLAUDE_CLI_LANE_COPY = msg("setup.ai.claude.detail", {
-  computer: PLATFORM_COPY.computer,
-  claudeCode: "Claude Code",
-});
-
 export const CLAUDE_CLI_RECHECK_LABEL = msg("setup.ai.claude.recheck");
 
 export const CHATGPT_REFUSAL_COPY: Readonly<Record<ChatGptLoginRefusalReason, Message>> = {
@@ -97,14 +92,7 @@ export const CHATGPT_REFUSAL_COPY: Readonly<Record<ChatGptLoginRefusalReason, Me
   "runtime-unavailable": msg("setup.chatgpt.refusal.runtimeUnavailable", { chatgpt: "ChatGPT" }),
 };
 
-export const SETUP_HEADING = msg("setup.heading");
 export const SETUP_SETTINGS_HEADING = msg("setup.settingsHeading");
-
-export const SETUP_CHECKING_HEADING = msg("setup.checking.heading");
-
-export const SETUP_CHECKING_SUBTITLE = msg("setup.checking.subtitle");
-
-export const SETUP_STATUS_CHECKING_COPY = msg("setup.checking.status");
 
 export const SETUP_ROW_CHECKING_SUBTITLE = msg("setup.checking.rowSubtitle");
 export const SETUP_STATUS_UNAVAILABLE_COPY = msg("setup.statusUnavailable", {
@@ -145,21 +133,6 @@ export function freeCoachMenuHint(
     view.catalog?.starterCredits ?? FREE_COACH_STARTER_CREDITS_FALLBACK,
   );
 }
-
-export const AI_ROW_UNSET = {
-  title: "AI that powers your coach",
-  subtitle: "Required — Enduragent doesn't include one",
-} as const;
-
-export const AI_ROW_PREFIX = "Powers your coach";
-
-export const AI_ROW_PENDING = {
-  "claude-cli": "sign in from a terminal to finish",
-  "openai-codex": "sign in to finish",
-  openrouter: "sign in to finish",
-  "api-key": "add a key to finish",
-  "free-coach": "sign in to finish",
-} as const satisfies Readonly<Record<SetupLane, string>>;
 
 export const AI_TRIGGER_LABELS = {
   unset: msg("setup.ai.trigger.unset"),
@@ -403,8 +376,6 @@ export const IMPORT_FILES_LABEL = msg("setup.training.importFiles");
 export const RETRY_SAVED_KEYS_LABEL = msg("setup.retrySavedKeys");
 
 export const FOOTER_NOTE = msg("setup.footerNote", { computer: PLATFORM_COPY.computer });
-
-export const PRIMARY_LABEL = msg("setup.startCoaching");
 
 export function setupLaneMessage(
   lane: SetupLane,

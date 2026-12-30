@@ -402,7 +402,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
         <CoachAiPicker
           className="mb-0 ml-0"
           options={coachAiOptions({
-            offered: offeredLanes(surface.configuration, surface.wizard),
+            offered: offeredLanes(surface.configuration),
             claudeFound: claudeCliFound(surface.wizard.claudeCliState),
           })}
           apiKeyOffered={keyProviders.length > 0}
