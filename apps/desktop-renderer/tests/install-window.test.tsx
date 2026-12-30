@@ -1,6 +1,7 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { desktopPlatformProjection } from "../../desktop/src/main/platform-copy";
 import { Shell } from "../src/app/Shell";
 import { loadSettingsView } from "../src/app/views";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
@@ -35,9 +36,12 @@ function expectOnlyTheInstall(text: string): void {
   expect(line().closest('[inert], [aria-hidden="true"]')).toBeNull();
 }
 
-async function showApp(state: DesktopUpdateState = { status: "asking-restart" }) {
+async function showApp(
+  state: DesktopUpdateState = { status: "asking-restart" },
+  pendingAction?: DesktopUpdatePendingAction,
+) {
   useEnduragentStore.setState({
-    settings: { ...useEnduragentStore.getState().settings, update: surface(state) },
+    settings: { ...useEnduragentStore.getState().settings, update: surface(state, pendingAction) },
   });
   const onReady = vi.fn<() => void>();
   await renderWithLanguage(<Shell onReady={onReady} />);
@@ -63,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   useEnduragentStore.setState(START, true);
 });
 
@@ -159,6 +164,31 @@ describe("the whole window during a Store install", () => {
     expect(page()).toHaveAttribute("data-shell", "app");
     expect(screen.queryByText(FIRST_LINE, { exact: false })).toBeNull();
     expect(screen.getByRole("button", { name: "Restart to update" })).toBeInTheDocument();
+  });
+});
+
+describe("a window that opens before the update state is known", () => {
+  it.each([
+    ["the install text", SILENT, "installing"],
+    ["the app", { status: "current" }, "app"],
+    ["the app, also when the question failed", { status: "failed", stage: "check" }, "app"],
+  ] as const)("stays empty on Windows, and then shows %s", async (_name, state, shell) => {
+    vi.stubGlobal("enduragentAuth", {
+      ...window.enduragentAuth,
+      platform: desktopPlatformProjection("win32"),
+    });
+    const { onReady } = await showApp({ status: "idle" }, "hydrating");
+    expect(onReady).toHaveBeenCalledOnce();
+    expect(page()).toHaveAttribute("data-shell", "opening");
+    expect(page()).toBeEmptyDOMElement();
+    publish(state);
+    expect(page()).toHaveAttribute("data-shell", shell);
+  });
+
+  it("shows the app at once on a Mac", async () => {
+    await showApp({ status: "idle" }, "hydrating");
+    expect(page()).toHaveAttribute("data-shell", "app");
+    expect(screen.getByRole("navigation")).toBeInTheDocument();
   });
 });
 
