@@ -168,8 +168,7 @@ function harness(store = new ReportStore(), rawArchive = archive()) {
       store,
       archive: rawArchive,
       hashKey,
-      prepareFile: async (artifact: ImportArtifact) =>
-        prepare(artifact),
+      prepareFile: async (artifact: ImportArtifact) => prepare(artifact),
       canonicalPick,
       materializeClusterInTransaction: async () => {},
       ingestVersion: 4 as const,

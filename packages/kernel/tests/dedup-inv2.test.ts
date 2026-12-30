@@ -311,9 +311,7 @@ describe("global replan invariant", () => {
     const candidates = [...left.value.candidates, ...right.value.candidates];
     const summaries = [...left.value.summaries, ...right.value.summaries];
     const oracle = planDedup(candidates, summaries);
-    expect(planDedupFromPairStates(candidates, summaries, dedupPairStates(oracle))).toEqual(
-      oracle,
-    );
+    expect(planDedupFromPairStates(candidates, summaries, dedupPairStates(oracle))).toEqual(oracle);
   });
   it("[PR05-INV2-001] completes preparation and planning before writes", async () => {
     const store = new MemoryStore(),

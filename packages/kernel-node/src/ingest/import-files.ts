@@ -364,15 +364,12 @@ export async function importFilesWithReport(options: ImportFilesOptions): Promis
     }
     return inputs;
   });
-  return runtime.importBatchWithPreparation(
-    { files, platform_records: [] },
-    async (artifact) => {
-      const input = prepared.get(artifact.input_path);
-      return input !== undefined && input.sha256 === (await sha256(artifact.bytes))
-        ? input.result
-        : prepareActivityArtifactWithCrypto(artifact, crypto);
-    },
-  );
+  return runtime.importBatchWithPreparation({ files, platform_records: [] }, async (artifact) => {
+    const input = prepared.get(artifact.input_path);
+    return input !== undefined && input.sha256 === (await sha256(artifact.bytes))
+      ? input.result
+      : prepareActivityArtifactWithCrypto(artifact, crypto);
+  });
 }
 
 export function createNodeImportRuntime(options: NodeImportRuntimeOptions): NodeImportRuntime {

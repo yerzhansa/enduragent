@@ -112,16 +112,15 @@ describe("managed activity readers", () => {
 
   it("quarantines malformed activity content and isolates timeouts and managed-byte failures", async () => {
     const malformed = new Uint8Array([12, 0, 0, 0, 0, 0, 0, 0, 46, 70, 73, 84]);
-    await expect(
-      reader(malformed).read(source(malformed, "fit")),
-    ).resolves.toMatchObject({ outcome: "quarantined", code: expect.stringMatching(/^fit:/u) });
+    await expect(reader(malformed).read(source(malformed, "fit"))).resolves.toMatchObject({
+      outcome: "quarantined",
+      code: expect.stringMatching(/^fit:/u),
+    });
 
     const bytes = await fixture("brick-cycling.fit");
     const stalled = new URL("data:text/javascript,setInterval(() => {}, 1000)");
     expect(
-      await failure(
-        reader(bytes, { ...LIMITS, parserMs: 20 }, stalled).read(source(bytes, "fit")),
-      ),
+      await failure(reader(bytes, { ...LIMITS, parserMs: 20 }, stalled).read(source(bytes, "fit"))),
     ).toBe("parser_timeout");
     const broken = createManagedActivityReader({
       objects: {
@@ -131,8 +130,6 @@ describe("managed activity readers", () => {
       },
       limits: LIMITS,
     });
-    expect(await failure(broken.read(source(bytes, "fit")))).toBe(
-      "integrity_mismatch",
-    );
+    expect(await failure(broken.read(source(bytes, "fit")))).toBe("integrity_mismatch");
   });
 });
