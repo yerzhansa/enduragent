@@ -37,6 +37,7 @@ const STEP: Record<string, string> = {
   TryDuringRestart: "a try finds the coach not ready",
   TryFindsNothing: "a try finds no saved sign-in",
   AthleteRetries: "you press Retry saved keys",
+  AnotherPartSends: "another part of the app sends the sign-in",
   WindowReadsAgain: "Settings reads the state again",
   AthleteDisconnects: "you press Disconnect",
   RefusedDisconnectIsSentAgain: "the app sends the refused Disconnect again",

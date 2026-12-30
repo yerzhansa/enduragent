@@ -76,6 +76,7 @@ const VAULT = "apps/desktop/src/main/credential-vault.ts";
 const FREE_COACH_WIRING = "apps/desktop/src/main/free-coach/wiring.ts";
 const STARTUP = "apps/desktop/src/main/free-coach/erase-pending.ts";
 const RETRY = "apps/desktop/src/main/intervals-sign-in-retry.ts";
+const FREE_COACH_FLOWS = "apps/desktop/src/main/free-coach/flows.ts";
 const SUCCESSOR = "apps/desktop/src/main/successor-credential-vault.ts";
 const SLOT_RULES = "apps/desktop/src/main/intervals-slot-rules.ts";
 const WAITING_STATUS = "apps/desktop/src/main/intervals-waiting-status.ts";
@@ -166,6 +167,11 @@ export const FLAGS: readonly FlagFact[] = [
   },
 ];
 
+const tellsAtTheEnd = (s: Source): boolean =>
+  /if\s*\(\s*waitEnded\s*\|\|\s*\(plan\s*!==\s*undefined\s*&&\s*outcome\s*===\s*"works"\)\s*\)\s*input\.onSettled\?\.\(\)/.test(
+    s.code(s.block(RETRY, "const settle = (")),
+  );
+
 // SignInDuringReply.tla: a sign-in or a Disconnect that meets a coach reply.
 export const DURING_REPLY_FLAGS: readonly FlagFact[] = [
   {
@@ -214,10 +220,36 @@ export const DURING_REPLY_FLAGS: readonly FlagFact[] = [
       ),
   },
   {
+    name: "ChecksAgain",
+    says: "a sign-in that lost its approval to a reply and is refused afterwards is checked again and sent with the new approval",
+    read: (s) => {
+      const again = s.code(s.block(RETRY, "const withNewApproval = async <T>("));
+      return (
+        /outcome\s*===\s*"met-reply"\s*\)\s*approvalLost\s*=\s*true/.test(
+          s.code(s.block(RETRY, "const watch = async <T>(")),
+        ) &&
+        /if\s*\(\s*!approvalLost\s*\|\|\s*!refused\s*\)\s*throw\s+error/.test(again) &&
+        /\bawait\s+input\.check\(value\b[\s\S]*\breturn\s+await\s+reapply\(checked\.approval\)/.test(
+          again,
+        ) &&
+        /\bwithNewApproval\(value,\s*reapply\)/.test(
+          s.code(s.block(RETRY, "return {\n    observe:")),
+        ) &&
+        /\breapplyStoredCredential\([^)]*\bapproval\)/.test(
+          s.code(s.block(MAIN, "reapplyCredential(slot, value, ")),
+        ) &&
+        /\bcheck:\s*checkIntervalsKey\b/.test(
+          s.code(s.statement(MAIN, "const signInRetry = createIntervalsSignInRetry(")),
+        )
+      );
+    },
+  },
+  {
     name: "TellsWindow",
-    says: "main tells the window when the wait ends and after a coach restart, and the window reads the state again",
+    says: "main tells the window when a try ends the wait or works and after a coach restart, and the window reads the state again",
     read: (s) =>
-      /if\s*\(\s*waitEnded\s*\|\|\s*outcome\s*===\s*"works"\s*\)\s*input\.onSettled\?\.\(\)/.test(
+      tellsAtTheEnd(s) &&
+      /\bsettle\(nextPlan\(plan,\s*outcome\),\s*outcome\)/.test(
         s.code(s.block(RETRY, "const fire = async (")),
       ) &&
       /\bonSettled:\s*announceSignInSettled\b/.test(
@@ -228,6 +260,15 @@ export const DURING_REPLY_FLAGS: readonly FlagFact[] = [
       ) &&
       /\bonIntervalsSignInSettled\([\s\S]*\brefreshSignInStatus\b/.test(
         s.code(s.statement(BOOT, "const disposeSignInSettled =")),
+      ),
+  },
+  {
+    name: "TellsOfAnySend",
+    says: "main tells the window also when another part of the app sends the sign-in and ends the wait",
+    read: (s) =>
+      tellsAtTheEnd(s) &&
+      /\belse\s+settle\(firstPlan\(outcome\),\s*outcome\)/.test(
+        s.code(s.block(RETRY, "return {\n    observe:")),
       ),
   },
   {
@@ -702,10 +743,20 @@ export const DURING_REPLY_RULES: readonly RuleFact[] = [
         because: "a reply that never ends keeps Settings on Completing sign-in",
       },
       {
+        when: (f) => !f.ChecksAgain,
+        fixedWith: { ChecksAgain: true },
+        because: "with a refused athlete ID no try after the reply can work without an approval",
+      },
+      {
         when: (f) => !f.TellsWindow,
         fixedWith: { TellsWindow: true },
         issue: "589",
         because: "Settings keeps the state it read before the retry",
+      },
+      {
+        when: (f) => !f.TellsOfAnySend,
+        fixedWith: { TellsOfAnySend: true },
+        because: "Settings stays on Completing sign-in after another part of the app sent it",
       },
     ],
     breakWith: [
@@ -714,7 +765,9 @@ export const DURING_REPLY_RULES: readonly RuleFact[] = [
       { WatchesRestartSend: false },
       { TriesAfterReply: false },
       { WaitHasLimit: false },
+      { ChecksAgain: false },
       { TellsWindow: false },
+      { TellsOfAnySend: false },
     ],
     witness: "WitnessSignInWaitsForReply",
   },
@@ -1032,6 +1085,7 @@ export const DURING_REPLY_STEPS: Record<string, string> = {
   TryDuringRestart: "a try fires before the new coach process is ready and fails",
   TryFindsNothing: "a try fires after the sign-in was removed and sends nothing",
   AthleteRetries: "the athlete presses Retry saved keys",
+  AnotherPartSends: "a free coach sign-in sends every failed key again (repairVaultState)",
   WindowReadsAgain: "the window gets main's message and reads the state again",
   AthleteDisconnects: "the athlete confirms Disconnect in Settings",
   RefusedDisconnectIsSentAgain: "the retry sends the refused Disconnect again",
@@ -1351,9 +1405,39 @@ export const COVERED: readonly Covered[] = [
   },
   {
     file: RETRY,
+    needle: "const follow = (",
+    kind: "block",
+    models: "SignInDuringReply ApprovalAfter, TryFindsNothing (no plan forgets the lost approval)",
+  },
+  {
+    file: RETRY,
+    needle: "const settle = (",
+    kind: "block",
+    models: "SignInDuringReply Try, AnotherPartSends; TellsWindow, TellsOfAnySend",
+  },
+  {
+    file: RETRY,
+    needle: "const withNewApproval = async <T>(",
+    kind: "block",
+    models: "SignInDuringReply CheckedAnswer; ChecksAgain",
+  },
+  {
+    file: COMPOSITION,
+    needle: "const verifyIntervalsCredential = async (",
+    kind: "block",
+    models: "SignInDuringReply CheckedAnswer (no approval for a key of another account)",
+  },
+  {
+    file: FREE_COACH_FLOWS,
+    needle: "const repairVaultState = async (",
+    kind: "block",
+    models: "SignInDuringReply AnotherPartSends",
+  },
+  {
+    file: RETRY,
     needle: "const watch = async <T>(",
     kind: "block",
-    models: "ApplyStoredSignIn; SignInDuringReply FirstPlan (only intervals-icu)",
+    models: "ApplyStoredSignIn; SignInDuringReply FirstPlan, ApprovalAfter (only intervals-icu)",
   },
   {
     file: RETRY,
@@ -1406,9 +1490,9 @@ export const COVERED: readonly Covered[] = [
   },
   {
     file: RUNTIME,
-    needle: "reapplyStoredCredential(slot, value, storedCredentialSlots) {",
+    needle: "reapplyStoredCredential(slot, value, storedCredentialSlots, verificationApproval) {",
     kind: "block",
-    models: "ApplyStoredSignIn",
+    models: "ApplyStoredSignIn; SignInDuringReply CheckedAnswer",
   },
   {
     file: RUNTIME,

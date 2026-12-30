@@ -7,7 +7,13 @@
 (*                                                                         *)
 (* The app hands a sign-in to the coach on three ways: the saved one at    *)
 (* the app start, a new one of the athlete, and the saved one after the    *)
-(* coach process restarted. Each needs the retry.                          *)
+(* coach process restarted. Each needs the retry. Another part of the app  *)
+(* can send a sign-in that did not work yet at any time.                   *)
+(*                                                                         *)
+(* A new sign-in comes with an approval: the coach's check whose key it    *)
+(* is. The coach refuses a sign-in during a reply before it reads the      *)
+(* approval, so the tries after the reply have none. They need a new one   *)
+(* when intervals.icu refuses the saved athlete ID.                        *)
 (*                                                                         *)
 (* Each CONSTANT is one fact about the code; scripts/check.ts reads it     *)
 (* from the code before it runs TLC. SwapLanes.tla in verify-coach-change  *)
@@ -26,8 +32,14 @@ CONSTANTS
     TriesAfterReply,
     \* intervals-sign-in-retry.ts: the tries after a reply have a time limit.
     WaitHasLimit,
-    \* main tells the window when the wait ends, and the window reads again.
+    \* intervals-sign-in-retry.ts: a sign-in that lost its approval to a reply and
+    \* is refused afterwards is checked again and sent with the new approval.
+    ChecksAgain,
+    \* main tells the window when a try ends the wait or works, and the window reads
+    \* again.
     TellsWindow,
+    \* intervals-sign-in-retry.ts: the same after a send by another part of the app.
+    TellsOfAnySend,
     \* main index.ts: the vault's clearCredential goes through signInRetry.
     TriesDisconnectAgain
 
@@ -37,6 +49,7 @@ MaxSignIns == 2      \* Connect or Sign in again
 MaxDisconnects == 2
 MaxRestarts == 1
 MaxFlips == 2        \* network changes
+MaxOtherSends == 1   \* sends by another part of the app
 
 VARIABLES
     replying,      \* the coach runs a reply (runtime-bundle.ts runningTurns)
@@ -45,6 +58,9 @@ VARIABLES
     coachKey,      \* the key in the coach's runtime config: "none" | "old" | "saved".
                    \* "old" is the key from before a new sign-in that did not work yet
     saved,         \* the sign-in is on the computer
+    athleteIdWorks, \* intervals.icu accepts the athlete ID of the coach's settings. A
+                   \* sign-in that works with an approval replaces one that it refuses
+    approvalLost,  \* a reply refused the sign-in, and no send has worked since
     vault,         \* main's state of the slot: "none" | "active" | "failed"
     plan,          \* the retry: "none" | "after-reply" | "slow"
     coach,         \* "ready" | "restarting" | "sent": the saved sign-in went to
@@ -55,23 +71,32 @@ VARIABLES
                    \* | "not-working"
     told,          \* main's message is on its way to the window
     disc,          \* the last Disconnect: "none" | "refused" | "removed"
-    replies, signIns, disconnects, restarts, flips
+    replies, signIns, disconnects, restarts, flips, otherSends
 
-vars == <<replying, endless, network, coachKey, saved, vault, plan, coach, successor, window, row,
-          told, disc, replies, signIns, disconnects, restarts, flips>>
+vars == <<replying, endless, network, coachKey, saved, athleteIdWorks, approvalLost, vault, plan,
+          coach, successor, window, row, told, disc, replies, signIns, disconnects, restarts, flips,
+          otherSends>>
 
-bounds == <<replies, signIns, disconnects, restarts, flips>>
+approval == <<athleteIdWorks, approvalLost>>
+bounds == <<replies, signIns, disconnects, restarts, flips, otherSends>>
 
 -----------------------------------------------------------------------------
 (* Helpers *)
 
 \* The coach's answer to a sign-in. composition.ts refuseWhileReplying, then the
-\* owner check of applyRuntimeConfig, which needs the network. The same key again
-\* changes nothing and works.
-Answer ==
+\* owner check of applyRuntimeConfig, which needs the network, and an athlete ID that
+\* works or an approval. The same key again changes nothing and works.
+Answer(approved) ==
     IF coachKey = "saved" THEN "works"
     ELSE IF replying THEN "met-reply"
-    ELSE IF network = "up" THEN "works" ELSE "failed"
+    ELSE IF network = "up" /\ (athleteIdWorks \/ approved) THEN "works" ELSE "failed"
+
+\* A send through signInRetry.observe(). withNewApproval() checks the key again only
+\* when a reply took the approval, and a check with no network gives no answer, so the
+\* next try checks again. The model leaves out a key of another account: its check
+\* gives no approval (composition.ts verifyIntervalsCredential). A reply that starts
+\* between the check and the second send is the same as one that starts before the try.
+CheckedAnswer == Answer(ChecksAgain /\ approvalLost)
 
 \* intervals-sign-in-retry.ts firstPlan(), after a send that the retry watches.
 FirstPlan(watched, answer) ==
@@ -79,6 +104,14 @@ FirstPlan(watched, answer) ==
     ELSE CASE answer = "works" -> "none"
            [] answer = "failed" -> "slow"
            [] answer = "met-reply" -> IF TriesAfterReply THEN "after-reply" ELSE "none"
+
+\* watch() and follow(): a reply takes the approval, and a send that works needs none
+\* any more. The coach saves the athlete ID that the approval was given for.
+ApprovalAfter(answer) ==
+    /\ athleteIdWorks' = (athleteIdWorks \/ answer = "works")
+    /\ approvalLost' = CASE answer = "works" -> FALSE
+                         [] answer = "met-reply" -> TRUE
+                         [] answer = "failed" -> approvalLost
 
 KeyAfter(answer) == IF answer = "works" THEN "saved" ELSE coachKey
 StateAfter(answer) == IF answer = "works" THEN "active" ELSE "failed"
@@ -97,21 +130,21 @@ ReplyStarts ==
     /\ ~replying /\ replies > 0
     /\ replying' = TRUE
     /\ replies' = replies - 1
-    /\ UNCHANGED <<endless, network, coachKey, saved, vault, plan, coach, successor, window, row,
-                   told, disc, signIns, disconnects, restarts, flips>>
+    /\ UNCHANGED <<endless, network, coachKey, saved, approval, vault, plan, coach, successor, window,
+                   row, told, disc, signIns, disconnects, restarts, flips, otherSends>>
 
 ReplyEnds ==
     /\ replying /\ ~endless
     /\ replying' = FALSE
-    /\ UNCHANGED <<endless, network, coachKey, saved, vault, plan, coach, successor, window, row,
-                   told, disc, bounds>>
+    /\ UNCHANGED <<endless, network, coachKey, saved, approval, vault, plan, coach, successor, window,
+                   row, told, disc, bounds>>
 
 NetworkChanges ==
     /\ flips > 0
     /\ flips' = flips - 1
     /\ network' = IF network = "up" THEN "down" ELSE "up"
-    /\ UNCHANGED <<replying, endless, coachKey, saved, vault, plan, coach, successor, window, row,
-                   told, disc, replies, signIns, disconnects, restarts>>
+    /\ UNCHANGED <<replying, endless, coachKey, saved, approval, vault, plan, coach, successor,
+                   window, row, told, disc, replies, signIns, disconnects, restarts, otherSends>>
 
 -----------------------------------------------------------------------------
 (* The three ways a sign-in reaches the coach *)
@@ -122,17 +155,19 @@ AppStarts ==
     /\ window = "closed"
     /\ window' = "open"
     /\ IF saved
-       THEN /\ coachKey' = KeyAfter(Answer)
-            /\ vault' = StateAfter(Answer)
-            /\ plan' = FirstPlan(WatchesSavedSend, Answer)
-       ELSE UNCHANGED <<coachKey, vault, plan>>
+       THEN /\ coachKey' = KeyAfter(CheckedAnswer)
+            /\ vault' = StateAfter(CheckedAnswer)
+            /\ plan' = FirstPlan(WatchesSavedSend, CheckedAnswer)
+            /\ ApprovalAfter(CheckedAnswer)
+       ELSE UNCHANGED <<coachKey, approval, vault, plan>>
     /\ row' = Shown(vault', plan')
     /\ UNCHANGED <<replying, endless, network, saved, coach, successor, told, disc, bounds>>
 
 \* Settings: intervals-ipc.ts sign-in -> vault.writeCredential -> applyCredential.
 \* A sign-in refused with "busy-replying" stays saved (intervals-slot-rules.ts
 \* isSentAgainAfterReply). The key is a new one, so the coach's old key does not
-\* answer for it. The answer carries the state, so the row follows at once.
+\* answer for it. It comes with an approval, so the athlete ID does not matter here.
+\* The answer carries the state, so the row follows at once.
 AthleteSignsIn ==
     /\ window = "open" /\ coach = "ready" /\ signIns > 0
     /\ signIns' = signIns - 1
@@ -143,10 +178,11 @@ AthleteSignsIn ==
                        ELSE IF coachKey = "none" THEN "none" ELSE "old"
        /\ vault' = StateAfter(answer)
        /\ plan' = FirstPlan(WatchesNewSend, answer)
+       /\ ApprovalAfter(answer)
     /\ row' = Shown(vault', plan')
     /\ disc' = "none"
     /\ UNCHANGED <<replying, endless, network, coach, successor, window, told, replies, disconnects,
-                   restarts, flips>>
+                   restarts, flips, otherSends>>
 
 \* The coach process ends and a new one starts with no key. index.ts
 \* publishLifecycle marks the slot failed until the new process is ready.
@@ -157,18 +193,20 @@ CoachRestarts ==
     /\ replying' = FALSE
     /\ coachKey' = "none"
     /\ vault' = IF saved THEN "failed" ELSE "none"
-    /\ UNCHANGED <<endless, network, saved, plan, successor, window, row, told, disc, replies,
-                   signIns, disconnects, flips>>
+    /\ UNCHANGED <<endless, network, saved, approval, plan, successor, window, row, told, disc,
+                   replies, signIns, disconnects, flips, otherSends>>
 
-\* index.ts reapplyCredentials -> the successor vault's reapplyConfigured().
+\* index.ts reapplyCredentials -> the successor vault's reapplyConfigured(). This send
+\* is a first send, which does not check the key again. A later try does.
 SavedSignInMeetsNewCoach ==
     /\ coach = "restarting"
     /\ coach' = "sent"
     /\ IF saved
-       THEN /\ coachKey' = KeyAfter(Answer)
-            /\ successor' = StateAfter(Answer)
-            /\ plan' = FirstPlan(WatchesRestartSend, Answer)
-       ELSE UNCHANGED <<coachKey, successor, plan>>
+       THEN /\ coachKey' = KeyAfter(Answer(FALSE))
+            /\ successor' = StateAfter(Answer(FALSE))
+            /\ plan' = FirstPlan(WatchesRestartSend, Answer(FALSE))
+            /\ ApprovalAfter(Answer(FALSE))
+       ELSE UNCHANGED <<coachKey, approval, successor, plan>>
     /\ UNCHANGED <<replying, endless, network, saved, vault, window, row, told, disc, bounds>>
 
 \* index.ts onReady: replaceCredentialRuntimeStates, then the message to the window.
@@ -178,7 +216,8 @@ MainTakesOverResult ==
     /\ vault' = successor
     /\ successor' = "none"
     /\ told' = (told \/ TellsWindow)
-    /\ UNCHANGED <<replying, endless, network, coachKey, saved, plan, window, row, disc, bounds>>
+    /\ UNCHANGED <<replying, endless, network, coachKey, saved, approval, plan, window, row, disc,
+                   bounds>>
 
 -----------------------------------------------------------------------------
 (* The retry: intervals-sign-in-retry.ts fire() -> vault.retryFailed() *)
@@ -189,6 +228,7 @@ Try(answer, next) ==
     /\ coachKey' = KeyAfter(answer)
     /\ vault' = StateAfter(answer)
     /\ plan' = next
+    /\ ApprovalAfter(answer)
     /\ told' = (told \/ (TellsWindow /\ (answer = "works"
                                           \/ (plan = "after-reply" /\ next # "after-reply"))))
     /\ UNCHANGED <<replying, endless, network, saved, coach, successor, window, row, disc, bounds>>
@@ -200,7 +240,7 @@ CanTry == window = "open" /\ coach = "ready" /\ vault = "failed" /\ saved
 \* for another reason and the slow schedule takes over.
 TryAfterReply ==
     /\ plan = "after-reply" /\ CanTry /\ ~replying
-    /\ Try(Answer, IF Answer = "works" THEN "none" ELSE "slow")
+    /\ Try(CheckedAnswer, IF CheckedAnswer = "works" THEN "none" ELSE "slow")
 
 \* 10 minutes of "busy-replying": nextPlan() goes to the slow schedule.
 WaitLimitPasses ==
@@ -211,7 +251,7 @@ WaitLimitPasses ==
 \* 15 s, 60 s and on, and only online. A try that fails is planned again, so the
 \* model leaves it out.
 SlowTryWorks ==
-    /\ plan = "slow" /\ CanTry /\ Answer = "works"
+    /\ plan = "slow" /\ CanTry /\ CheckedAnswer = "works"
     /\ Try("works", "none")
 
 \* A try while the coach restarts: onReadyCoach throws, so it counts as failed and
@@ -222,26 +262,45 @@ TryDuringRestart ==
     /\ plan' = "slow"
     /\ successor' = IF coach = "sent" THEN "failed" ELSE successor
     /\ told' = (told \/ (TellsWindow /\ plan = "after-reply"))
-    /\ UNCHANGED <<replying, endless, network, coachKey, saved, vault, coach, window, row, disc, bounds>>
+    /\ UNCHANGED <<replying, endless, network, coachKey, saved, approval, vault, coach, window, row,
+                   disc, bounds>>
 
 \* The sign-in was removed while a try was planned.
 TryFindsNothing ==
     /\ plan # "none" /\ window = "open" /\ ~saved
     /\ plan' = "none"
+    /\ approvalLost' = FALSE
     /\ told' = (told \/ (TellsWindow /\ plan = "after-reply"))
-    /\ UNCHANGED <<replying, endless, network, coachKey, saved, vault, coach, successor, window, row,
-                   disc, bounds>>
+    /\ UNCHANGED <<replying, endless, network, coachKey, saved, athleteIdWorks, vault, coach,
+                   successor, window, row, disc, bounds>>
 
 \* "Retry saved keys": onboarding-ipc.ts -> vault.retryFailed(), then the statuses.
 \* It goes through observe(), so it starts the retry afresh: a new wait while a reply
 \* runs, or the first delay of the slow schedule.
 AthleteRetries ==
     /\ CanTry /\ row = "not-working"
-    /\ coachKey' = KeyAfter(Answer)
-    /\ vault' = StateAfter(Answer)
-    /\ plan' = FirstPlan(WatchesSavedSend, Answer)
+    /\ coachKey' = KeyAfter(CheckedAnswer)
+    /\ vault' = StateAfter(CheckedAnswer)
+    /\ plan' = FirstPlan(WatchesSavedSend, CheckedAnswer)
+    /\ ApprovalAfter(CheckedAnswer)
     /\ row' = Shown(vault', plan')
     /\ UNCHANGED <<replying, endless, network, saved, coach, successor, window, told, disc, bounds>>
+
+\* free-coach/flows.ts repairVaultState() -> vault.retryFailed(), after a sign-in to the
+\* free coach. It goes through observe() too, but its answer does not reach the window:
+\* only settle() can tell it.
+AnotherPartSends ==
+    /\ CanTry /\ otherSends > 0
+    /\ otherSends' = otherSends - 1
+    /\ coachKey' = KeyAfter(CheckedAnswer)
+    /\ vault' = StateAfter(CheckedAnswer)
+    /\ plan' = FirstPlan(WatchesSavedSend, CheckedAnswer)
+    /\ ApprovalAfter(CheckedAnswer)
+    /\ told' = (told \/ (TellsOfAnySend
+                          /\ \/ plan = "after-reply" /\ plan' # "after-reply"
+                             \/ plan # "none" /\ CheckedAnswer = "works"))
+    /\ UNCHANGED <<replying, endless, network, saved, coach, successor, window, row, disc, replies,
+                   signIns, disconnects, restarts, flips>>
 
 \* boot.ts onIntervalsSignInSettled -> refreshSignInStatus. A read that comes at a
 \* busy moment is caught up (timing.ts createCatchUpRead). The window also reads
@@ -250,8 +309,8 @@ WindowReadsAgain ==
     /\ told
     /\ told' = FALSE
     /\ row' = Shown(vault, plan)
-    /\ UNCHANGED <<replying, endless, network, coachKey, saved, vault, plan, coach, successor, window,
-                   disc, bounds>>
+    /\ UNCHANGED <<replying, endless, network, coachKey, saved, approval, vault, plan, coach,
+                   successor, window, disc, bounds>>
 
 -----------------------------------------------------------------------------
 (* Disconnect: vault.deleteCredential -> clearCredential *)
@@ -270,8 +329,8 @@ AthleteDisconnects ==
             /\ saved' = FALSE
             /\ vault' = "none"
             /\ row' = "none"
-    /\ UNCHANGED <<replying, endless, network, plan, coach, successor, window, told, replies, signIns,
-                   restarts, flips>>
+    /\ UNCHANGED <<replying, endless, network, approval, plan, coach, successor, window, told, replies,
+                   signIns, restarts, flips, otherSends>>
 
 \* Not in the code: a refused Disconnect that a retry sends again.
 RefusedDisconnectIsSentAgain ==
@@ -280,7 +339,8 @@ RefusedDisconnectIsSentAgain ==
     /\ coachKey' = "none"
     /\ saved' = FALSE
     /\ vault' = "none"
-    /\ UNCHANGED <<replying, endless, network, plan, coach, successor, window, row, told, disc, bounds>>
+    /\ UNCHANGED <<replying, endless, network, approval, plan, coach, successor, window, row, told,
+                   disc, bounds>>
 
 -----------------------------------------------------------------------------
 
@@ -294,7 +354,7 @@ Automatic ==
 \* Steps the athlete or the outside world takes.
 Outside ==
     \/ ReplyStarts \/ NetworkChanges \/ CoachRestarts
-    \/ AthleteSignsIn \/ AthleteRetries \/ AthleteDisconnects
+    \/ AthleteSignsIn \/ AthleteRetries \/ AthleteDisconnects \/ AnotherPartSends
 
 \* Nothing is left to do. Keeps TLC's deadlock check quiet for /statechart.
 AllSettled ==
@@ -307,13 +367,15 @@ Init ==
     /\ network \in {"up", "down"}
     /\ coachKey = "none"
     /\ saved \in BOOLEAN
+    /\ athleteIdWorks \in BOOLEAN
+    /\ approvalLost = FALSE
     /\ vault = "none"
     /\ plan = "none"
     /\ coach = "ready" /\ successor = "none"
     /\ window = "closed" /\ row = "none" /\ told = FALSE
     /\ disc = "none"
     /\ replies = MaxReplies /\ signIns = MaxSignIns /\ disconnects = MaxDisconnects
-    /\ restarts = MaxRestarts /\ flips = MaxFlips
+    /\ restarts = MaxRestarts /\ flips = MaxFlips /\ otherSends = MaxOtherSends
 
 Next == Automatic \/ Outside \/ AllSettled
 
@@ -328,23 +390,27 @@ Quiescent == ~ENABLED Automatic
 \* "Completing sign-in" only while a try after the reply is planned or main's message
 \* is on its way. Once nothing is left to run by itself, the sign-in works, unless
 \* intervals.icu cannot be reached or a reply never ends, and the row says what is
-\* true: "Connected", or "Signed in, but not working yet" with Retry.
+\* true: "Connected", or "Signed in, but not working yet" with Retry. A sign-in that a
+\* reply refused works also when intervals.icu refuses the saved athlete ID. One that
+\* no reply refused does not: that is an older limit, for example at an app start.
 RefusedSignInIsTriedUntilShown ==
     /\ (coach = "ready" /\ vault = "failed") => plan # "none"
     /\ (coach = "ready" /\ row = "completing") => (plan = "after-reply" \/ told)
     /\ Quiescent =>
-         /\ (saved /\ network = "up" /\ ~replying) => (coachKey = "saved" /\ vault = "active")
+         /\ (saved /\ network = "up" /\ ~replying /\ (athleteIdWorks \/ approvalLost))
+               => (coachKey = "saved" /\ vault = "active")
          /\ row = Shown(vault, plan)
          /\ row # "completing"
 
 \* The Coordinator's condition of 2026-12-30: a Disconnect that was refused with a
 \* text never happens by itself later. The sign-in stays, and it is in use again as
-\* soon as nothing is left to run.
+\* soon as nothing is left to run, with the same limit for the athlete ID.
 RefusedDisconnectNeverHappensLater ==
     disc = "refused" =>
         /\ saved
         /\ vault # "none"
-        /\ (Quiescent /\ network = "up" /\ ~replying) => coachKey = "saved"
+        /\ (Quiescent /\ network = "up" /\ ~replying /\ (athleteIdWorks \/ approvalLost))
+              => coachKey = "saved"
 
 (* Witnesses. TLC must find each of these false, or the rule above it is   *)
 (* about a state the model never reaches.                                   *)
@@ -361,6 +427,8 @@ TypeOK ==
     /\ network \in {"up", "down"}
     /\ coachKey \in {"none", "old", "saved"}
     /\ saved \in BOOLEAN
+    /\ athleteIdWorks \in BOOLEAN
+    /\ approvalLost \in BOOLEAN
     /\ vault \in {"none", "active", "failed"}
     /\ plan \in {"none", "after-reply", "slow"}
     /\ coach \in {"ready", "restarting", "sent"}
