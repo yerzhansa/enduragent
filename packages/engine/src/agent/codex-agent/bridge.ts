@@ -583,6 +583,13 @@ type AttemptOutcome =
   | { readonly kind: "result"; readonly result: GenerateResult }
   | { readonly kind: "stale-census"; readonly servers: readonly string[] };
 
+function logFailedInterrupt(error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  console.warn(
+    JSON.stringify({ event: "codex_turn_interrupt_failed", error: message.slice(0, 200) }),
+  );
+}
+
 async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
   const { opts, ports, endpoint, stateless, bounds } = input;
   const mcp: CodexMcpEndpointOverride | undefined =
@@ -617,10 +624,7 @@ async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
   const interrupt = (): void => {
     if (interrupted || threadId === "" || turnId === "") return;
     interrupted = true;
-    void session.client.request("turn/interrupt", { threadId, turnId }).then(
-      () => undefined,
-      () => undefined,
-    );
+    void session.client.request("turn/interrupt", { threadId, turnId }).catch(logFailedInterrupt);
   };
 
   try {

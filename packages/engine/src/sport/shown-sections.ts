@@ -50,18 +50,30 @@ function shownTexts(memory: MemoryStorePort, call: ToolCall): Map<string, ShownT
   return texts;
 }
 
-function modelHasAnswer({ toolName, toolCallId }: ShownText, { messages }: ToolCall): boolean {
+function savesTo(section: string, input: unknown): boolean {
+  const { type, section: named } = (input ?? {}) as { type?: unknown; section?: unknown };
+  return type === "memory" && named === section;
+}
+
+function modelHasAnswer(
+  section: string,
+  { toolName, toolCallId }: ShownText,
+  { messages }: ToolCall,
+): boolean {
   if (messages === undefined) return true;
-  return messages.some(
-    (message) =>
-      message.role === "tool" &&
-      message.content.some(
-        (part) =>
-          part.type === "tool-result" &&
-          part.toolCallId === toolCallId &&
-          part.toolName === toolName,
-      ),
+  const isSameCall = (part: { toolCallId: string; toolName: string }): boolean =>
+    part.toolCallId === toolCallId && part.toolName === toolName;
+  const isAnswered = messages.some(
+    ({ role, content }) =>
+      role === "tool" && content.some((part) => part.type === "tool-result" && isSameCall(part)),
   );
+  if (!isAnswered || toolName === "memory_read") return isAnswered;
+  const calls = messages.flatMap(({ role, content }) =>
+    role === "assistant" && typeof content !== "string"
+      ? content.filter((part) => part.type === "tool-call").filter(isSameCall)
+      : [],
+  );
+  return calls.length === 0 || calls.some(({ input }) => savesTo(section, input));
 }
 
 export function recordShown(
@@ -82,11 +94,15 @@ export function recordSaved(memory: MemoryStorePort, section: string, call: Tool
   else recordShown(memory, [section], "memory_write", call);
 }
 
+export function wordsOfLine(line: string): string {
+  return line.normalize("NFC").trim().replace(/\s+/gu, " ").replace(LIST_MARK, "");
+}
+
 function linesOf(text: string): string[] {
   return text
     .replace(UPDATED_STAMP_LINE, "")
     .split("\n")
-    .map((line) => line.trim().replace(/\s+/gu, " ").replace(LIST_MARK, ""))
+    .map(wordsOfLine)
     .filter((line) => line !== "");
 }
 
@@ -115,5 +131,5 @@ export function dropsUnseenText(
   const body = memory.readSection(section)?.trim() ?? "";
   if (keepsEveryLine(body, textForCoach(memory, section) ?? "", content)) return false;
   const shown = shownTexts(memory, call).get(section);
-  return shown === undefined || shown.body !== body || !modelHasAnswer(shown, call);
+  return shown === undefined || shown.body !== body || !modelHasAnswer(section, shown, call);
 }
