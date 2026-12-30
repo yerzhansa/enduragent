@@ -6,6 +6,7 @@ import {
   type CoachEngine,
   type ExitCode,
 } from "@enduragent/coach-contract";
+import { createUnfinishedReplyReader, printUnfinishedReply } from "./unfinished-reply.js";
 
 export interface CoachCliTerminal {
   readonly input: NodeJS.ReadableStream;
@@ -71,14 +72,23 @@ export async function runCoachRepl(options: RunCoachReplOptions): Promise<ExitCo
           rl.close();
           break;
         }
+        const reader = createUnfinishedReplyReader();
         try {
-          const response = await options.engine.chat({ chatId: sessionId, message });
+          const response = await options.engine.chat(
+            { chatId: sessionId, message },
+            reader.onEvent,
+          );
           options.terminal.stdout.write(`${response.text}\n`);
         } catch {
-          options.terminal.stderr.write("Enduragent could not complete this turn.\n");
-          exitCode = EXIT_AGENT_ERROR;
-          stopping = true;
-          rl.close();
+          const unfinished = reader.read();
+          if (unfinished === undefined) {
+            options.terminal.stderr.write("Enduragent could not complete this turn.\n");
+            exitCode = EXIT_AGENT_ERROR;
+            stopping = true;
+            rl.close();
+          } else {
+            printUnfinishedReply(unfinished, options.terminal);
+          }
         }
         if (stopping) break;
         if (options.terminal.isTTY && !inputEnded) {

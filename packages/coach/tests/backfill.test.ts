@@ -22,6 +22,7 @@ import {
 } from "../src/backfill.js";
 import { createCoachOperations } from "../src/operations.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
+import { holdsNoStoreLane } from "../src/store-runtime.js";
 
 const complete = JSON.stringify({
   v: 1,
@@ -455,17 +456,17 @@ FROM training_history_backfill_checkpoint`,
             return work(new AbortController().signal);
           },
           async runOutsideWindow(work) {
-            return work(new AbortController().signal);
+            return work(new AbortController().signal, holdsNoStoreLane);
           },
           abortActiveWindow: () => () => {},
           async runActivityWrite(work) {
             return {
-              value: await work(new AbortController().signal),
+              value: await work(new AbortController().signal, holdsNoStoreLane),
               activityReadAvailable: true,
             };
           },
           async runWindowAfter(work) {
-            await work(new AbortController().signal, globalThis.fetch);
+            await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
             return {
               published: true,
               legacySucceeded: true,

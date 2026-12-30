@@ -1,12 +1,18 @@
-import type { PlanCalendarWeek, PlanCalendarWeekStatus } from "@enduragent/coach-contract";
+import type {
+  PlanCalendarPlan,
+  PlanCalendarWeek,
+  PlanCalendarWeekStatus,
+} from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement } from "react";
 import {
   customSeconds,
+  weekFacts,
   weekTiming,
   type CalendarRow,
   type CalendarRowLabel,
   type CalendarTiming,
+  type WeekFacts,
 } from "../../calendar/grid";
 import type { CalendarText } from "./calendar-text";
 
@@ -41,35 +47,46 @@ function statusLine(
   }
 }
 
+interface WeekLines {
+  readonly time: readonly string[];
+  readonly state: readonly string[];
+}
+
 function weekLines(
   week: PlanCalendarWeek,
+  facts: WeekFacts,
   timing: CalendarTiming,
   connected: boolean,
   say: Say,
   text: CalendarText,
-): readonly string[] {
+): WeekLines {
   const planned = text.duration(week.plannedS);
-  const status = statusLine(week.status, connected, say, text);
+  const done = text.duration(week.doneS);
+  const line = facts.intervalsState ? statusLine(week.status, connected, say, text) : null;
+  const status = line === null ? [] : [line];
+  const onIntervals = week.status.kind === "on-intervals";
   if (timing !== "future") {
-    return [
-      say("plan.calendar.doneOf", { done: text.duration(week.doneS), planned }),
-      ...(week.toConfirm > 0
-        ? [say("plan.calendar.week.toConfirm", { count: week.toConfirm })]
-        : []),
-      ...(timing === "current" && status !== null && week.status.kind !== "on-intervals"
-        ? [status]
-        : []),
-    ];
+    const finished = week.doneS > 0 ? [done] : [];
+    return {
+      time: facts.plannedTime ? [say("plan.calendar.doneOf", { done, planned })] : finished,
+      state: [
+        ...(week.toConfirm > 0
+          ? [say("plan.calendar.week.toConfirm", { count: week.toConfirm })]
+          : []),
+        ...(timing === "current" && !onIntervals ? status : []),
+      ],
+    };
   }
-  if (week.status.kind === "on-intervals") {
-    return [say("plan.calendar.week.planned", { planned }), ...(status === null ? [] : [status])];
-  }
-  return [say("plan.calendar.week.planOnly", { planned }), ...(status === null ? [] : [status])];
+  const length = onIntervals
+    ? say("plan.calendar.week.planned", { planned })
+    : say("plan.calendar.week.planOnly", { planned });
+  return { time: facts.plannedTime ? [length] : [], state: status };
 }
 
 export function RowLabelCell(props: {
   readonly label: CalendarRowLabel;
   readonly row: CalendarRow;
+  readonly plan: PlanCalendarPlan | null;
   readonly today: number;
   readonly connected: boolean;
   readonly text: CalendarText;
@@ -82,17 +99,23 @@ export function RowLabelCell(props: {
     customS === null
       ? []
       : [say("plan.calendar.custom.weekTotal", { duration: text.duration(customS) })];
-  const withCustom = (planLines: readonly string[]): string[] => [
-    ...planLines.slice(0, 1),
-    ...custom,
-    ...planLines.slice(1),
-  ];
+  const planLines = (week: PlanCalendarWeek, timing: CalendarTiming): readonly string[] => {
+    const { time, state } = weekLines(
+      week,
+      weekFacts(props.plan, week),
+      timing,
+      connected,
+      say,
+      text,
+    );
+    return [...time, ...custom, ...state];
+  };
   let title: string;
   switch (label.kind) {
     case "training-week":
       title = say("plan.calendar.week.label", { week: label.week.index });
       lines.push(text.weekRange(label.week.startDateKey, label.week.endDateKey));
-      lines.push(...withCustom(weekLines(label.week, label.timing, connected, say, text)));
+      lines.push(...planLines(label.week, label.timing));
       break;
     case "week-start":
       title = say("plan.calendar.week.label", { week: label.week.index });
@@ -102,15 +125,7 @@ export function RowLabelCell(props: {
         }),
       );
       lines.push(
-        ...withCustom(
-          weekLines(
-            label.week,
-            weekTiming(label.week.startDateKey, label.week.endDateKey, today),
-            connected,
-            say,
-            text,
-          ),
-        ),
+        ...planLines(label.week, weekTiming(label.week.startDateKey, label.week.endDateKey, today)),
       );
       break;
     case "crossing":
@@ -122,15 +137,7 @@ export function RowLabelCell(props: {
         }),
       );
       lines.push(
-        ...withCustom(
-          weekLines(
-            label.to,
-            weekTiming(label.to.startDateKey, label.to.endDateKey, today),
-            connected,
-            say,
-            text,
-          ),
-        ),
+        ...planLines(label.to, weekTiming(label.to.startDateKey, label.to.endDateKey, today)),
       );
       break;
     case "week-end":

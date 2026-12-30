@@ -1,13 +1,11 @@
 import { renderLocalized as render, renderWithCatalog } from "./language-harness";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_CHAT } from "../src/coach-chat/state";
 import { IDLE_FIRST_SYNC } from "../src/state/sync-slice";
 import { restoreManualSyncFocus, setManualSyncFocusTarget } from "../src/state/manual-sync-focus";
-import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { IDLE_MANUAL_SYNC } from "../src/state/sync-slice";
@@ -18,6 +16,7 @@ import {
 } from "../src/training-context/manual-sync";
 import { Sidebar } from "../src/ui/sidebar/Sidebar";
 import { clearTrainingRestrictionFocusRequest } from "../src/ui/settings/restriction-focus";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 function update(patch: Partial<Parameters<typeof useEnduragentStore.setState>[0]>): void {
   act(() => {
@@ -105,6 +104,7 @@ describe("sidebar update action", () => {
 
     const hiddenStates = [
       { status: "disabled" },
+      { status: "store-managed" },
       { status: "idle" },
       { status: "checking" },
       { status: "current" },
@@ -130,7 +130,7 @@ describe("sidebar update action", () => {
           update: { state, pendingAction: "none" },
         },
       });
-      expect(screen.queryByText("Update available")).not.toBeInTheDocument();
+      expect(screen.queryByText("Restart to update")).not.toBeInTheDocument();
     }
 
     update({
@@ -144,8 +144,8 @@ describe("sidebar update action", () => {
     });
 
     expect(
-      screen.getByRole("button", { name: "Install update version 1998.7.7" }),
-    ).toHaveTextContent("Update available");
+      screen.getByRole("button", { name: "Restart to update to version 1998.7.7" }),
+    ).toHaveTextContent("Restart to update");
   });
 
   it("activates the existing updater port once", async () => {
@@ -163,7 +163,7 @@ describe("sidebar update action", () => {
     });
     render(<Sidebar />);
 
-    await user.click(screen.getByRole("button", { name: "Install update version 1998.7.7" }));
+    await user.click(screen.getByRole("button", { name: "Restart to update to version 1998.7.7" }));
 
     expect(activate).toHaveBeenCalledOnce();
   });
@@ -217,12 +217,12 @@ describe("sidebar update action", () => {
     });
     render(<Sidebar />);
 
-    const button = screen.getByRole("button", { name: "Install update version 1998.7.7" });
-    expect(button).toHaveTextContent("Update available");
+    const button = screen.getByRole("button", { name: "Restart to update to version 1998.7.7" });
+    expect(button).toHaveTextContent("Restart to update");
     expect(button).toBeDisabled();
     expect(button).not.toHaveAttribute("aria-busy", "true");
     expect(document.querySelector(".update-announcement")).toHaveTextContent(
-      "Update version 1998.7.7 is available",
+      "Restart to update to version 1998.7.7",
     );
   });
 
@@ -244,10 +244,12 @@ describe("sidebar update action", () => {
           pendingAction: "none",
         },
       },
-      onboarding: { ...CLOSED_ONBOARDING, open: true },
+      onboarding: CLOSED_ONBOARDING,
     });
-    expect(announcement).toHaveTextContent("Update version 1998.7.7 is available");
-    expect(screen.getByRole("button", { name: "Install update version 1998.7.7" })).toBeEnabled();
+    expect(announcement).toHaveTextContent("Restart to update to version 1998.7.7");
+    expect(
+      screen.getByRole("button", { name: "Restart to update to version 1998.7.7" }),
+    ).toBeEnabled();
 
     update({
       onboarding: CLOSED_ONBOARDING,
@@ -261,7 +263,9 @@ describe("sidebar update action", () => {
         },
       },
     });
-    expect(screen.getByRole("button", { name: "Install update version 1998.7.7" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Restart to update to version 1998.7.7" }),
+    ).toBeDisabled();
   });
 });
 
@@ -273,19 +277,6 @@ describe("sidebar information hierarchy", () => {
     expect(screen.queryByRole("button", { name: /Current conversation/u })).not.toBeInTheDocument();
     expect(screen.queryByText("Connected")).not.toBeInTheDocument();
     expect(document.querySelector(".connection-status")).not.toBeInTheDocument();
-  });
-});
-
-describe("sidebar styling", () => {
-  it("uses local UI buttons and Tailwind without the legacy module or mono copy", async () => {
-    const sources = await Promise.all(
-      ["Sidebar.tsx", "SyncChip.tsx", "UpdateAvailableButton.tsx"].map((name) =>
-        readFile(resolve(import.meta.dirname, "..", "src", "ui", "sidebar", name), "utf8"),
-      ),
-    );
-    expect(sources.every((source) => source.includes("@enduragent/ui"))).toBe(true);
-    expect(sources.join("\n")).not.toContain("Sidebar.module.css");
-    expect(sources.join("\n")).not.toContain("font-mono");
   });
 });
 

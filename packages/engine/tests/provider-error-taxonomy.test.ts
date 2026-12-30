@@ -27,29 +27,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// Drives the codex path: the in-house round-trip (codexResponses) is mocked.
 async function setupCodexAgent(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
-  }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
   }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   return new CoachAgent(cyclingSport as unknown as Sport, baseAgentConfig(dataDir));
 }
 
-// Drives the AI-SDK path (anthropic provider): the `ai` streamText call is
-// mocked. Network errors on this path are plain (not name="NetworkError"), so the
-// outer loop retries them — unlike the codex path.
 async function setupAiSdkAgent(streamText: ReturnType<typeof vi.fn>) {
   vi.doMock("ai", async () => {
     const actual = await vi.importActual<typeof import("ai")>("ai");
@@ -88,7 +74,7 @@ function aiSdkResult(text: string) {
     finishReason: Promise.resolve("stop"),
     usage: Promise.resolve(usage),
     totalUsage: Promise.resolve(usage),
-    steps: Promise.resolve([{}]),
+    steps: Promise.resolve([{ text: "", toolCalls: [] }]),
   };
 }
 
@@ -156,8 +142,6 @@ describe("provider error taxonomy", () => {
     const complete = vi.fn(async () => {
       n++;
       if (n === 1) {
-        // The codex round-trip throws an httpStatus-carrying error on a 5xx;
-        // normalizeError splits it into ServerError via the status, not rate-limit.
         const e = new Error("Server error (status=503)") as Error & { httpStatus?: number };
         e.httpStatus = 503;
         throw e;
@@ -170,7 +154,6 @@ describe("provider error taxonomy", () => {
     const agent = await setupCodexAgent(complete);
 
     const chatPromise = agent.chat("taxonomy-codex-5xx", "hello");
-    // A short advance (under the 5s rate-limit base) suffices for the server-error backoff.
     await vi.advanceTimersByTimeAsync(5_000);
     const text = await chatPromise;
 
@@ -184,10 +167,6 @@ describe("provider error taxonomy", () => {
   });
 
   it("retries a codex network error at exactly one layer (no outer re-retry)", async () => {
-    // The codex round-trip surfaces a raw thrown fetch (errno on the cause chain);
-    // normalizeError tags it NetworkError, so the outer loop classifies it for
-    // logging but does NOT re-enter its network retry — codex network is retried
-    // at exactly one layer.
     const complete = vi.fn(async () => {
       const e = Object.assign(new TypeError("fetch failed"), {
         cause: { code: "ECONNRESET" },
@@ -204,13 +183,10 @@ describe("provider error taxonomy", () => {
     await vi.advanceTimersByTimeAsync(20_000);
     const outcome = await settled;
 
-    // Exactly one library-level attempt; the outer loop does not retry the codex
-    // network class, so complete is invoked once and the turn surfaces the error.
     expect(outcome.ok).toBe(false);
     expect(complete).toHaveBeenCalledTimes(1);
     if (!outcome.ok) {
       const { isRateLimitError } = await import("../../core/src/agent/token-utils.js");
-      // The surfaced error is a network error, never mis-routed to rate-limit.
       expect(isRateLimitError(outcome.err)).toBe(false);
     }
     vi.useRealTimers();

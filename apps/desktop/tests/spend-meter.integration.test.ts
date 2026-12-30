@@ -673,6 +673,7 @@ describe.skipIf(
       "onDroppedChatAttachments",
       "onDroppedImportFiles",
       "onIntervalsSignInProgress",
+      "onIntervalsSignInSettled",
       "onOpenRouterSignInProgress",
       "onOpenSettings",
       "onUpdateState",

@@ -11,10 +11,10 @@ import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
 import { refreshOpenCalendarPage, startCalendarPages } from "../src/page-wiring";
 import { EMPTY_CHAT } from "../src/coach-chat/state";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore as store } from "../src/state/store";
 import { EMPTY_TRAINING_SURFACE } from "../src/state/training-slice";
 import { TODAY, ride, rideId, rides } from "./activity-review-fixture";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const SETTLED = { timeout: 5_000 };
 const RIDE = rideId("a");
@@ -125,7 +125,7 @@ async function stayAndSync(fake: ReturnType<typeof server>) {
   const before = fake.opens();
   for (let sync = 0; sync < 3; sync += 1) {
     act(() => refreshOpenCalendarPage(store));
-    act(() => store.setState({ runtimeReady: true }));
+    act(() => store.setState({}));
   }
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(fake.opens()).toBe(before);
@@ -138,7 +138,6 @@ function leave() {
 beforeEach(() => {
   store.setState({
     activeView: "chat",
-    runtimeReady: true,
     coachChat: EMPTY_CHAT,
     firstSync: { status: "idle" },
     training: EMPTY_TRAINING_SURFACE,

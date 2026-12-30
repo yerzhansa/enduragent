@@ -91,6 +91,7 @@ const BRIDGE_KEYS = [
   "onDroppedChatAttachments",
   "onDroppedImportFiles",
   "onIntervalsSignInProgress",
+  "onIntervalsSignInSettled",
   "onOpenRouterSignInProgress",
   "onOpenSettings",
   "onUpdateState",
@@ -1005,7 +1006,6 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
       documentOverflow: false,
     });
     expect(bridgeKeys).toEqual(BRIDGE_KEYS);
-    expect(calls.filter((call) => call.method === "hasSession")).toEqual([]);
 
     await chat.box.fill("  keep draft\n");
     const room = await readingRoom(chat);
@@ -1393,7 +1393,6 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
     const english = await createPhrasebook({ tag: "en", locale: "en-US" });
     const settingsLoadingCopy = (
       [
-        "settings.athlete.loading",
         "settings.coach.loading",
         "settings.conversation.loading",
         "settings.conversation.refreshing",

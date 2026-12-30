@@ -19,8 +19,7 @@
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/desktop-lifecycle.test.ts > binds the frozen AppUserModelID only on Windows",
-        "apps/desktop/tests/desktop-lifecycle.test.ts > fails closed when Windows rejects the AppUserModelID",
-        "apps/desktop/tests/desktop-lifecycle.test.ts > binds identity before scheme, lock, and window interaction in the production entry"
+        "apps/desktop/tests/desktop-lifecycle.test.ts > fails closed when Windows rejects the AppUserModelID"
       ]
     },
     {
@@ -31,7 +30,7 @@
       "tests": [
         "apps/desktop/tests/main-window-reopen.test.ts > restores, shows, and focuses a live window without reloading its page",
         "apps/desktop/tests/desktop-lifecycle.test.ts > coalesces early Windows activation and presents every later second launch",
-        "apps/desktop/tests/residency.test.ts > keeps the production failure adapter closed and gates the loser before bootstrap"
+        "apps/desktop/tests/residency.test.ts > ends a second launch before it starts a window, a tray icon or a coach process"
       ]
     },
     {
@@ -203,12 +202,13 @@
     {
       "id": "updater.unsigned.package-truth",
       "surface": "windows-updater",
-      "expected": "The Windows Store package is update-ineligible because the Store owns updates, leaves updater loading and scheduling off, and never shows the sidebar's Update available action while disabled.",
+      "expected": "The Windows Store package is update-ineligible because the Store owns updates, leaves updater loading and scheduling off, and never shows the sidebar's Restart to update action. Settings says that the Microsoft Store updates Enduragent, with no button.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/windows-store-package-plan.test.ts > seals the unsigned x64 AppX plan with the Partner Center identity",
-        "apps/desktop/tests/update-controller.test.ts > is silent when release eligibility is disabled",
-        "apps/desktop-renderer/tests/sidebar-surface.test.tsx > appears only when an update is ready and names its version"
+        "apps/desktop/tests/update-controller.test.ts > leaves a Store install to the Store without loading the updater",
+        "apps/desktop-renderer/tests/sidebar-surface.test.tsx > appears only when an update is ready and names its version",
+        "apps/desktop/tests/e2e/update-texts.spec.ts > Settings of a Store install says that the Microsoft Store updates the app"
       ]
     },
     {
@@ -232,8 +232,7 @@
         "apps/desktop/tests/first-run-config.test.ts > seeds and reopens a Windows configuration without POSIX mode assertions",
         "apps/desktop/tests/session-timezone.test.ts > rewrites the stored zone to the device zone when nothing is pinned",
         "apps/desktop/tests/session-timezone.test.ts > never rewrites the stored zone when config embeds the athlete pin",
-        "apps/desktop/tests/session-timezone-startup.integration.test.ts > adopts this computer's timezone into an unpinned config at start",
-        "apps/desktop/tests/first-run-config.test.ts > prepares the home, seeds the config, and adopts the device timezone before constructing the daemon supervisor"
+        "apps/desktop/tests/session-timezone-startup.integration.test.ts > adopts this computer's timezone into an unpinned config at start"
       ]
     },
     {
@@ -284,7 +283,7 @@
     {
       "id": "updater.windows.unsigned-ui",
       "surface": "windows-updater",
-      "expected": "The installed unsigned package starts and remains updater-disabled with no download traffic, staged update, Update available chip, or restart-to-install prompt. This remains VM-only because the final proof spans packaged metadata, the real runtime, network observation, and rendered Windows UI.",
+      "expected": "The installed unsigned package starts and remains updater-disabled with no download traffic, staged update, or Restart to update button in the sidebar or Settings. This remains VM-only because the final proof spans packaged metadata, the real runtime, network observation, and rendered Windows UI.",
       "automation": "vm-only"
     },
     {

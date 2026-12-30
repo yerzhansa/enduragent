@@ -449,6 +449,7 @@ async function readInside(
       totalWeeks: plan.totalWeeks,
       currentWeek,
       phase: phaseForWeek(plan, currentWeek),
+      mode: draft?.draft.mode ?? "fixed",
       sendsFromDateKey: await sendsFrom(deps.store, plan.id, deps.todayDateKey),
       weeks,
       workouts: calendarWorkouts,

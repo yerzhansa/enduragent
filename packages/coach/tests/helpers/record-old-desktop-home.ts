@@ -32,6 +32,7 @@ import { openCoachTimeline } from "../../src/coach-timeline/wiring.js";
 import { createLocalCoachComposition, type LocalStoreRuntime } from "../../src/composition.js";
 import { activatePlanCreation } from "./plan-creation-v2.js";
 import { IDLE_CHAT } from "./idle-chat.js";
+import { holdsNoStoreLane } from "../../src/store-runtime.js";
 
 const FIXTURE_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -163,13 +164,13 @@ function offlineRuntime(
     attemptLedgerForRun: () => ledger,
     runWindow,
     runWindowAfter: async (work) => {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return runWindow();
     },
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     runActivityWrite: async (work) => ({
-      value: await runExclusive(work),
+      value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
       activityReadAvailable: true,
     }),
     abortActiveWindow: () => () => undefined,
@@ -205,6 +206,7 @@ export async function openCoach(
     readonly llm?: Config["llm"];
     readonly athleteData?: Partial<LocalStoreRuntime["athleteData"]>;
     readonly onPorts?: (ports: EngineHostPorts) => void;
+    readonly sendsRealRequests?: boolean;
   } = {},
 ) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
@@ -235,14 +237,19 @@ export async function openCoach(
         return createCoachEngine(backend);
       },
       ...(options.now === undefined ? {} : { now: options.now }),
-      modelTransportDecorator: () => ({
-        generate: async (request) =>
-          generated(
-            request.options.caller === "chat" || request.options.caller === "intent-translation"
-              ? await reply(request)
-              : "Nothing new to save.",
-          ),
-      }),
+      ...(options.sendsRealRequests === true
+        ? {}
+        : {
+            modelTransportDecorator: () => ({
+              generate: async (request) =>
+                generated(
+                  request.options.caller === "chat" ||
+                    request.options.caller === "intent-translation"
+                    ? await reply(request)
+                    : "Nothing new to save.",
+                ),
+            }),
+          }),
     },
   );
   return {

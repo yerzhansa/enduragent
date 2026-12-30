@@ -1,19 +1,27 @@
-import { KEYLESS_LLM_PROVIDERS, isKeylessProvider } from "@enduragent/coach-contract";
+import {
+  KEYLESS_LLM_PROVIDERS,
+  isKeylessProvider,
+  type UnusableKeyFolder,
+} from "@enduragent/coach-contract";
 import {
   DESKTOP_CREDENTIAL_SLOTS,
-  ONBOARDING_STEP_IDS,
   type ClaudeCliState,
   type DesktopCredentialSlot,
   type ChatGptLoginRefusalReason,
-  type OnboardingStepId,
 } from "./constants";
 import { claudeCliIdentityLine } from "./credential-presentation";
+import { errorAfterStatusRead } from "./intervals-sign-in";
 
 const CHATGPT_SUBSCRIPTION_PROVIDER = KEYLESS_LLM_PROVIDERS[0];
 const CLAUDE_CLI_PROVIDER = KEYLESS_LLM_PROVIDERS[1];
 
 export type CredentialState = "missing" | "configured" | "re-prompt";
-export type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
+export type CredentialRuntimeState =
+  | "active"
+  | "waiting"
+  | "stored-inactive"
+  | "failed"
+  | "retired";
 
 export interface CredentialSlotStatus {
   readonly slot: DesktopCredentialSlot;
@@ -82,6 +90,7 @@ export type OnboardingErrorCode =
   | "encryption-unavailable"
   | "unsafe-backend"
   | "storage-failed"
+  | UnusableKeyFolder
   | "storage-uncertain"
   | "runtime-unavailable"
   | "credential-status-unavailable"
@@ -105,7 +114,6 @@ export type OnboardingErrorCode =
   | "training-data-required";
 
 export interface OnboardingState {
-  readonly step: OnboardingStepId;
   readonly credentialStatus: Readonly<Record<DesktopCredentialSlot, CredentialState>>;
   readonly credentialRuntimeStatus: Readonly<
     Record<DesktopCredentialSlot, CredentialRuntimeState | null>
@@ -152,7 +160,6 @@ export function createOnboardingState(
     credentialRuntimeStatus[status.slot] = status.runtimeState;
   }
   return {
-    step: "coach-keys",
     credentialStatus,
     credentialRuntimeStatus,
     chatGptCredentialState: chatGptCredentialState(chatGptStatus),
@@ -321,20 +328,11 @@ export function withCredentialStatuses(
     credentialStatus[status.slot] = status.state;
     credentialRuntimeStatus[status.slot] = status.runtimeState;
   }
-  return { ...state, credentialStatus, credentialRuntimeStatus };
-}
-
-export function hasConfiguredModel(state: OnboardingState): boolean {
-  return (
-    chatGptReady(state) ||
-    claudeCliReady(state) ||
-    DESKTOP_CREDENTIAL_SLOTS.some(
-      (slot) =>
-        slot !== "intervals-icu" &&
-        state.credentialStatus[slot] === "configured" &&
-        state.credentialRuntimeStatus[slot] === "active",
-    )
+  const fixedError = errorAfterStatusRead(
+    state.fixedError,
+    credentialRuntimeStatus["intervals-icu"],
   );
+  return { ...state, credentialStatus, credentialRuntimeStatus, fixedError };
 }
 
 export function selectedProviderReady(
@@ -370,30 +368,6 @@ export function hasTrainingData(state: OnboardingState): boolean {
       state.credentialRuntimeStatus["intervals-icu"] === "active") ||
     state.importedRideFileCount > 0
   );
-}
-
-export function nextStep(
-  state: OnboardingState,
-  runtimeModelConfigured = hasConfiguredModel(state),
-): OnboardingState {
-  const index = ONBOARDING_STEP_IDS.indexOf(state.step);
-  if (index >= ONBOARDING_STEP_IDS.length - 1) return state;
-  if (state.step === "coach-keys" && !runtimeModelConfigured) {
-    return { ...state, fixedError: "credential-required" };
-  }
-  if (state.step === "training-data" && !hasTrainingData(state)) {
-    return { ...state, fixedError: "training-data-required" };
-  }
-  const next = ONBOARDING_STEP_IDS[index + 1];
-  return next === undefined ? state : { ...state, step: next, fixedError: null };
-}
-
-export function previousStep(state: OnboardingState): OnboardingState {
-  const index = ONBOARDING_STEP_IDS.indexOf(state.step);
-  const previous = ONBOARDING_STEP_IDS[index - 1];
-  return index <= 0 || previous === undefined
-    ? state
-    : { ...state, step: previous, fixedError: null };
 }
 
 export function withBusy(state: OnboardingState, busy: boolean): OnboardingState {

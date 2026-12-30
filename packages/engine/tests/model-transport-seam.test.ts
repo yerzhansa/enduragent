@@ -68,7 +68,7 @@ function streamed(text: string) {
     finishReason: Promise.resolve(completed.finishReason),
     usage: Promise.resolve(completed.usage),
     totalUsage: Promise.resolve(completed.totalUsage),
-    steps: Promise.resolve([{}]),
+    steps: Promise.resolve([{ text: "", toolCalls: [] }]),
   };
 }
 

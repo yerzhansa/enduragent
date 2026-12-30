@@ -1,3 +1,4 @@
+import { UnusableKeyFolderSchema } from "@enduragent/coach-contract";
 import type { OpenRouterSignInPhase } from "@enduragent/core";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import {
@@ -62,7 +63,10 @@ export function parseOpenRouterSignInSelection(value: unknown): OnboardingLlmSel
 }
 
 export function openRouterStoreOutcome(result: CredentialWriteResult): OpenRouterStoreOutcome {
-  if (result.status !== "configured") return "not-saved";
+  if (result.status !== "configured") {
+    const folder = UnusableKeyFolderSchema.safeParse(result.reason);
+    return folder.success ? folder.data : "not-saved";
+  }
   return result.runtimeReady ? "connected" : "saved-not-active";
 }
 

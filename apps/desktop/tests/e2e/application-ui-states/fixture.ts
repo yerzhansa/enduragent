@@ -152,7 +152,6 @@ class ApplicationStateBackend {
       ) {
         return response(emptyAttachmentComposer);
       }
-      if (request.method === "hasSession") return response({ hasSession: false });
       if (request.method === "getCoachDecision") return response({ decision: null });
       if (request.method === "getTimelinePage") {
         return response({

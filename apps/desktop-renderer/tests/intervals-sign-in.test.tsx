@@ -390,7 +390,7 @@ describe("Intervals.icu sign-in panel", () => {
     wizard.controller.dispose();
   });
 
-  it("cancels a waiting sign-in when the setup surface closes", async () => {
+  it("stays busy after a new read until the cancelled sign-in settles", async () => {
     const user = userEvent.setup();
     const { bridge, signIn } = signInBridge();
     const wizard = mountWizard({ bridge });
@@ -398,30 +398,9 @@ describe("Intervals.icu sign-in panel", () => {
     await startSignIn(user, bridge);
 
     act(() => {
-      wizard.controller.close();
+      wizard.controller.cancelIntervalsSignIn();
     });
-
-    expect(bridge.cancelIntervalsSignIn).toHaveBeenCalledOnce();
-    expect(bridge.cancelIntervalsSignIn.mock.calls[0]).toEqual([]);
-    signIn.resolve({ outcome: "refused", reason: "sign-in-cancelled", current: MISSING });
-    await act(async () => {
-      await signIn.promise;
-    });
-    wizard.controller.dispose();
-    expect(bridge.cancelIntervalsSignIn).toHaveBeenCalledOnce();
-  });
-
-  it("stays busy after reopening until the cancelled sign-in settles", async () => {
-    const user = userEvent.setup();
-    const { bridge, signIn } = signInBridge();
-    const wizard = mountWizard({ bridge });
-    await wizard.open();
-    await startSignIn(user, bridge);
-
-    act(() => {
-      wizard.controller.close();
-    });
-    await wizard.open();
+    await act(() => wizard.controller.refresh());
 
     expect(signInPhase()).toBe("waiting-for-browser");
     expect(wizard.controller.state().busy).toBe(true);
@@ -454,7 +433,7 @@ describe("Intervals.icu sign-in panel", () => {
     wizard.controller.dispose();
   });
 
-  it("applies a sign-in that finishes after setup was closed and reopened", async () => {
+  it("applies a sign-in that finishes after setup reads its state again", async () => {
     const user = userEvent.setup();
     const { bridge, signIn } = signInBridge();
     const wizard = mountWizard({ bridge });
@@ -464,10 +443,7 @@ describe("Intervals.icu sign-in panel", () => {
       bridge.emitIntervalsSignInProgress("completing-sign-in");
     });
 
-    act(() => {
-      wizard.controller.close();
-    });
-    await wizard.open();
+    await act(() => wizard.controller.refresh());
     expect(buttonNames()).toEqual([COMPLETING]);
 
     signIn.resolve({ outcome: "applied", current: ACTIVE, athleteName: "Test Athlete" });
@@ -496,17 +472,16 @@ describe("Intervals.icu sign-in panel", () => {
     expect(bridge.cancelIntervalsSignIn).toHaveBeenCalledOnce();
   });
 
-  it("does not cancel anything when setup closes without a waiting sign-in", async () => {
+  it("does not cancel anything when setup is disposed without a waiting sign-in", async () => {
     const { bridge } = signInBridge();
     const wizard = mountWizard({ bridge });
     await wizard.open();
 
     act(() => {
-      wizard.controller.close();
+      wizard.controller.dispose();
     });
 
     expect(bridge.cancelIntervalsSignIn).not.toHaveBeenCalled();
-    wizard.controller.dispose();
   });
 
   describe("when intervals.icu stops accepting the sign-in", () => {

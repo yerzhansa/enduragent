@@ -8,7 +8,7 @@ import type {
   PreparationResult,
   WorkoutPreparationPort,
 } from "../workout-change-sets.js";
-import { getTurnContext, type TurnContext } from "./turn-context.js";
+import { getTurnContext, markActed, type TurnContext } from "./turn-context.js";
 
 const MAX_PRE_STAGE_PREPARATION_ATTEMPTS = 3;
 
@@ -159,6 +159,7 @@ export class WorkoutPreparationTurns {
       return result;
     }
     if (result.kind === "prepared") {
+      markActed(options);
       turn.phase = { kind: "staged", failureCountAtStaging: context.toolExecution.failureCount };
     } else if (result.kind === "refused") {
       turn.phase = { kind: "declined", allowRetry: true };

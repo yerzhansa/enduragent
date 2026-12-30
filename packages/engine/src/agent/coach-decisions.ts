@@ -39,6 +39,7 @@ import { withToolResultsAdjacent } from "./tool-result-order.js";
 import { toolLoopBound } from "./turn-budget.js";
 import { createTurnContext } from "./turn-context.js";
 import { traceTurn } from "./turn-trace.js";
+import { requireWholeReply, textOfReply } from "../reply-end.js";
 
 export interface ActiveChatTurn {
   readonly turnId: string;
@@ -343,7 +344,8 @@ export class CoachDecisions {
               }
             },
           });
-          const coachText = result.text.trim();
+          const coachText = textOfReply(result, context.acted).trim();
+          requireWholeReply(result, coachText, streamedText);
           if (coachText === "") throw new Error("Decision continuation returned no Coach text.");
           if (isPlan) assertPlanCoachReplyAuthority(coachText);
           const requestedPatch =

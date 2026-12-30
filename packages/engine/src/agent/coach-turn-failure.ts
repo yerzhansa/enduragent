@@ -6,16 +6,29 @@ import type { FreeCoachPort } from "../free-coach-port.js";
 import type { EngineConfig, EngineHostPorts } from "../host-ports.js";
 import {
   presentFreeCoachFailure,
+  NOTE_SAVED_MESSAGE,
+  NOTE_SAVED_REPLY_CUT_MESSAGE,
   presentTurnFailure,
   type TurnFailure,
   type TurnFailurePresentation,
 } from "./coach-agent-copy.js";
+import { EMPTY_PROVENANCE } from "../provenance.js";
+import { ReplyCutError } from "../reply-end.js";
+import { renderGarminAttribution } from "./garmin-attribution.js";
 import { estimatePromptTokens, estimateTokens } from "./token-utils.js";
+import type { TurnWriteRecord } from "./turn-context.js";
+import { savedOnlyNotes } from "./turn-write-outcomes.js";
 
 export interface TurnRequestSize {
   readonly messages: ModelMessage[];
   readonly systemPrompt: string;
   readonly tools: ToolSet;
+}
+
+export function keptReply(text: string, writes: TurnWriteRecord): KeptReply | undefined {
+  const noteSaved = savedOnlyNotes(writes);
+  const hasWords = renderGarminAttribution(text, EMPTY_PROVENANCE).trim() !== "";
+  return hasWords || noteSaved ? { text: hasWords ? text : "", noteSaved } : undefined;
 }
 
 export interface TurnFailureInput {
@@ -30,6 +43,11 @@ export interface FailedTurn {
   readonly request: () => TurnRequestSize;
 }
 
+export interface KeptReply {
+  readonly text: string;
+  readonly noteSaved: boolean;
+}
+
 const FREE_COACH = "enduragent-free";
 
 export function turnFailureOf(
@@ -38,6 +56,7 @@ export function turnFailureOf(
   provider: EngineConfig["models"]["chat"]["provider"],
 ): TurnFailure {
   if (err instanceof Error && err.name === "TurnBudgetExceededError") return "budget";
+  if (err instanceof ReplyCutError) return "cut";
   return classify(err, provider);
 }
 
@@ -95,7 +114,7 @@ async function freeCoachPresentation(
 export async function createTurnErrorEvent(
   input: TurnFailureInput,
   failure: TurnFailure,
-  turn: FailedTurn,
+  turn: FailedTurn & Partial<KeptReply>,
 ) {
   const errorClass: Extract<TurnEvent, { type: "error" }>["error_class"] =
     failure === "budget" ||
@@ -108,16 +127,21 @@ export async function createTurnErrorEvent(
     provider: input.config.models.chat.provider,
     claudeCliBilling: input.config.llm.claudeCli?.billing,
   };
+  const hasText = /\S/u.test(turn.text ?? "");
+  const shown = failure === "network" && hasText ? "cut" : failure;
   const freeCoach =
-    route.provider === FREE_COACH ? await freeCoachPresentation(input, failure, turn) : undefined;
-  const presentation = freeCoach ?? presentTurnFailure(failure, route);
+    route.provider === FREE_COACH ? await freeCoachPresentation(input, shown, turn) : undefined;
+  const { kind, message: cause } = freeCoach ?? presentTurnFailure(shown, route);
+  const saved = hasText ? NOTE_SAVED_REPLY_CUT_MESSAGE : NOTE_SAVED_MESSAGE;
+  const message = turn.noteSaved === true ? saved : cause;
   return {
     type: "error" as const,
     turnId: turn.turnId,
     chatId: turn.chatId,
     error_class: errorClass,
-    ...presentation,
-    athleteMessage: (await input.english).say(presentation.message),
+    kind,
+    message,
+    athleteMessage: (await input.english).say(message),
   };
 }
 

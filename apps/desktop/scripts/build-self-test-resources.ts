@@ -12,6 +12,10 @@ import {
   buildKeychainBinding,
   copyKeychainBindingToAsarStaging,
 } from "./build-keychain-binding.mjs";
+import {
+  buildWindowsStoreBinding,
+  copyWindowsStoreBindingToAsarStaging,
+} from "./build-windows-store-binding.js";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, "../../..");
@@ -102,7 +106,7 @@ async function main(): Promise<void> {
   const exportedOperations = [
     ...statisticsSource.matchAll(/export function (\w+)\(values: number\[\]\): number/gu),
   ]
-    .map((match) => match[1]!)
+    .flatMap((match) => match[1] ?? [])
     .sort();
   if (
     operationNames.length < 2 ||
@@ -167,8 +171,10 @@ async function main(): Promise<void> {
         ignoredActualPaths: deviations.get(metric) ?? [],
       });
     }
-    if (frozenValues.size !== 1) throw new Error("inconsistent snapshot time");
-    const frozenNow = [...frozenValues][0]!;
+    const [frozenNow] = frozenValues;
+    if (frozenNow === undefined || frozenValues.size !== 1) {
+      throw new Error("inconsistent snapshot time");
+    }
     generatedFixtures.push({
       slug,
       frozenNow,
@@ -251,6 +257,8 @@ async function main(): Promise<void> {
   try {
     await buildKeychainBinding(desktopRoot);
     await copyKeychainBindingToAsarStaging(desktopRoot, asarOutput);
+    await buildWindowsStoreBinding(desktopRoot);
+    await copyWindowsStoreBindingToAsarStaging(desktopRoot, asarOutput);
     await runStage();
   } catch (error) {
     await Promise.all([

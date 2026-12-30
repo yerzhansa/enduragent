@@ -54,6 +54,7 @@ function install() {
         throw new TypeError("not reached");
       },
     } as never,
+    signInWaitsForReply: () => false,
     verifyCredential: async () => ({ status: "verified" }) as never,
   });
   const signInFrom = (sender: ReturnType<typeof windowSender>["sender"]) =>

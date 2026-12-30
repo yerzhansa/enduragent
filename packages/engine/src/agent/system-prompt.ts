@@ -3,6 +3,7 @@ import type { SportPersona } from "../sport.js";
 import type { MemoryStorePort } from "../host-ports.js";
 import { LAYER_3_PROMPT_RULES } from "@enduragent/kernel/reference/validation";
 import { describeLanguage, type LanguageResolution } from "@enduragent/i18n";
+import { holdsText } from "../sport/shown-sections.js";
 import { wrapAthleteContextFence } from "./prompt-fence.js";
 
 export const ATHLETE_CONTEXT_MAX_CHARS = 20_000;
@@ -14,6 +15,17 @@ export const NO_PLAN_CONTEXT = "## Current Plan\nNo plan saved yet.";
 function withPlanState(context: string, planNone: boolean | undefined): string {
   if (planNone !== true) return context;
   return context ? `${context}\n\n${NO_PLAN_CONTEXT}` : NO_PLAN_CONTEXT;
+}
+
+function hiddenSectionNote(
+  memory: MemoryStorePort,
+  hiddenSections: readonly string[] = [],
+): string | undefined {
+  const names = hiddenSections.filter((name) => holdsText(memory.readSection(name)));
+  if (names.length === 0) return undefined;
+  return `# Saved But Not Shown
+
+These memory sections hold facts that Athlete Context does not show: ${names.join(", ")}. Call memory_read to read them before you give advice that they can change, and before you save to one of them.`;
 }
 
 export const SYSTEM_PROMPT_CACHE_BOUNDARY =
@@ -384,6 +396,8 @@ export function buildSystemPrompt(
         wrapAthleteContextFence({ text: context, maxChars: ATHLETE_CONTEXT_MAX_CHARS }),
     );
   }
+  const hiddenSections = hiddenSectionNote(memory, opts?.excludeSections);
+  if (hiddenSections !== undefined) volatileParts.push(hiddenSections);
   if (opts?.athleteSnapshot) {
     volatileParts.push(opts.athleteSnapshot);
   }

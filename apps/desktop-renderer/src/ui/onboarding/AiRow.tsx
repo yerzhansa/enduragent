@@ -14,11 +14,8 @@ import {
   DESKTOP_CREDENTIAL_SLOTS,
   ONBOARDING_LLM_PROVIDER_LABELS,
 } from "../../onboarding/constants";
-import {
-  setupStatusKnown,
-  type OnboardingActions,
-  type OnboardingSurfaceState,
-} from "../../onboarding/controller";
+import { type OnboardingActions, type OnboardingSurfaceState } from "../../onboarding/controller";
+import { setupStatusKnown } from "../../onboarding/status-read";
 import { chatGptReady, chatGptSignedIn, chatGptUiPhase } from "../../onboarding/machine";
 import { setupOperationRunning } from "../../onboarding/setup-operation";
 import {
@@ -268,7 +265,7 @@ export function AiRow(props: {
           : panelLane === "api-key"
             ? "api-key"
             : null;
-  const lanes = offeredLanes(configuration, wizard, lane, freeCoachShown);
+  const lanes = offeredLanes(configuration, freeCoachShown);
   const note = claudeCliNoteMessage(configuration, wizard, lane);
   const statusKnown = setupStatusKnown(surface);
   const identityMessage =

@@ -1,23 +1,48 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-const byteListeners = new AsyncLocalStorage<() => void>();
+export interface ProviderStreamWatch {
+  readonly alive: () => void;
+  endMark: boolean;
+}
 
-export function withProviderByteListener<T>(
-  listener: () => void,
+const LONGEST_END_MARK = 32;
+const END_MARK = /^data:\s*\[DONE\]\s*$/u;
+
+const watches = new AsyncLocalStorage<ProviderStreamWatch>();
+
+export function withProviderStreamWatch<T>(
+  watch: ProviderStreamWatch,
   run: () => Promise<T>,
 ): Promise<T> {
-  return byteListeners.run(listener, run);
+  return watches.run(watch, run);
+}
+
+export function providerStreamWatch(): Readonly<ProviderStreamWatch> | undefined {
+  return watches.getStore();
+}
+
+function endMarkReader(watch: ProviderStreamWatch): (chunk: Uint8Array) => void {
+  const decoder = new TextDecoder();
+  let line = "";
+  return (chunk) => {
+    const lines = `${line}${decoder.decode(chunk, { stream: true })}`.split(/\r\n|\n|\r/u);
+    line = (lines.at(-1) ?? "").slice(0, LONGEST_END_MARK);
+    if (lines.some((text) => END_MARK.test(text))) watch.endMark = true;
+  };
 }
 
 export const livenessFetch: typeof fetch = async (input, init) => {
-  const listener = byteListeners.getStore();
+  const watch = watches.getStore();
+  if (watch !== undefined) watch.endMark = false;
   const response = await fetch(input, init);
-  if (listener === undefined || response.body === null) return response;
-  listener();
+  if (watch === undefined || response.body === null) return response;
+  watch.alive();
+  const readEndMark = endMarkReader(watch);
   const body = response.body.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {
-        listener();
+        watch.alive();
+        readEndMark(chunk);
         controller.enqueue(chunk);
       },
     }),

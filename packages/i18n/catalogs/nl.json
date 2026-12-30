@@ -564,30 +564,15 @@
       "restartRequired": "Start {{product}} opnieuw op om updates te hervatten",
       "retry": "Update opnieuw proberen",
       "startFailed": "Updates konden niet starten. Sluit {{product}} af en open het opnieuw om het nogmaals te proberen.",
+      "storeManaged": "De Microsoft Store werkt {{product}} bij",
       "title": "Applicatie",
       "unavailable": "Updates niet beschikbaar",
       "version": "Versie {{version}}",
       "versionUnknown": "onbekend"
     },
     "athlete": {
-      "credentialMissing": "Er zijn geen toegangsgegevens voor een trainingsaccount gekoppeld. Gebruik het configuratiegedeelte hierboven om ze te koppelen.",
-      "detail": "Hiermee kun je alleen het momenteel gekoppelde trainingsaccount identificeren. Je kunt er niet mee van account wisselen.",
-      "error": {
-        "credentialRequired": "Koppel het trainingsaccount in Configuratie voordat je de atleet-ID opslaat.",
-        "managedByEnvironment": "De atleet-ID wordt buiten {{product}} beheerd en is niet gewijzigd.",
-        "notApplied": "De atleet-ID is niet toegepast. Maak opnieuw verbinding en laad opnieuw voordat je het nogmaals probeert.",
-        "ownershipUnavailable": "Het gekoppelde trainingsaccount kon niet worden geverifieerd. Maak opnieuw verbinding en laad opnieuw voordat je het nogmaals probeert.",
-        "requestFailed": "De atleet-ID kon niet worden opgeslagen. Je wijziging staat er nog.",
-        "runtimeUnavailable": "Het huidige trainingsaccount kon niet opnieuw worden geladen. Je wijziging staat er nog.",
-        "trainingAccountMismatch": "Die atleet-ID hoort niet bij het momenteel gekoppelde trainingsaccount."
-      },
       "futurePrefix": "Voor toekomstige ritten: ",
-      "help": "Gebruik de exacte ID die hoort bij de toegangsgegevens die al in Configuratie zijn gekoppeld.",
-      "id": "Atleet-ID",
-      "loading": "Trainingsaccountinstellingen laden…",
       "pastPrefix": "Voor eerdere ritten: ",
-      "refreshing": "Opnieuw verbinden en het huidige trainingsaccount controleren…",
-      "reload": "Opnieuw verbinden en laden",
       "restriction": {
         "cause": "{{strava}} staat niet toe dat AI-tools van derden gegevens uit de API gebruiken. Je API-sleutel is in orde.",
         "future": "Koppel je opnamebron rechtstreeks aan {{intervalsLower}} en houd {{strava}} gekoppeld. Dit is gratis en geldt voor toekomstige ritten.",
@@ -595,33 +580,17 @@
         "past": "Gebruik Alle {{strava}}-gegevens importeren in de instellingen van {{intervalsLower}}. Dit geldt voor eerdere ritten en vereist een supporterabonnement op {{intervalsLower}}.",
         "title_one": "{{restricted}} van {{total}} activiteit is verborgen door {{strava}}",
         "title_other": "{{restricted}} van {{total}} activiteiten zijn verborgen door {{strava}}"
-      },
-      "reviewSetup": "Configuratie bekijken",
-      "save": "Atleet-ID opslaan",
-      "saved": "Atleet-ID opgeslagen.",
-      "saving": "Atleet-ID opslaan…",
-      "title": "Trainingsaccount",
-      "unavailable": "Trainingsaccountinstellingen zijn niet beschikbaar. Maak opnieuw verbinding en laad opnieuw.",
-      "validation": {
-        "athleteControlCharacters": "Atleet-ID's mogen geen stuurtekens bevatten.",
-        "athleteRequired": "Voer de atleet-ID van het gekoppelde trainingsaccount in.",
-        "athleteTooLong": "Atleet-ID's mogen maximaal 512 tekens bevatten.",
-        "athleteWhitespace": "Atleet-ID's mogen niet beginnen of eindigen met witruimte."
-      },
-      "verificationPending": "Het gekoppelde trainingsaccount verifiëren… Trainingsgegevens blijven gepauzeerd totdat dit is voltooid."
+      }
     },
     "coach": {
       "active": "Actief",
       "activeUnavailable": "De actieve coachinstellingen zijn niet beschikbaar of niet geconfigureerd.",
-      "automatic": "Automatisch",
       "changeRequired": "Wijziging vereist",
       "chooseModel": "Kies een model",
       "chooseProvider": "Kies een aanbieder",
       "chooseProviderFirst": "Kies eerst een aanbieder",
       "currentRoute": "Momenteel actief: {{provider}} · {{model}}",
       "customModel": "Aangepaste modelnaam",
-      "endpoint": "Eindpunt",
-      "endpointDetail": "{{product}} kiest het eindpunt van de aanbieder voor deze route.",
       "error": {
         "credentialRequired": "Deze aanbieder heeft opgeslagen toegangsgegevens nodig om je te kunnen coachen. Voeg ze toe in het configuratiegedeelte hierboven.",
         "invalidInput": "Die aanbieder of dat model is niet geaccepteerd. Controleer de modelnaam en probeer het opnieuw.",
@@ -645,7 +614,6 @@
       "retry": "Opnieuw proberen",
       "reviewSetup": "Configuratie bekijken",
       "route": "Coachroute",
-      "save": "Coachroute opslaan",
       "saved": "Coachinstellingen opgeslagen.",
       "saving": "Coachinstellingen opslaan…",
       "switchModel": "Overstappen naar {{model}}",
@@ -661,50 +629,25 @@
     },
     "conversation": {
       "ariaLabel": "Gesprek en tijd",
-      "detail": "Stel in wanneer gesprekken opnieuw beginnen en hoeveel recente context je coach meeneemt.",
       "error": {
         "notApplied": "Gespreksinstellingen zijn niet toegepast. Maak opnieuw verbinding en laad opnieuw voordat je het nogmaals probeert.",
         "requestFailed": "Gespreksinstellingen konden niet worden opgeslagen. Je wijzigingen staan er nog.",
         "runtimeUnavailable": "De huidige gespreksinstellingen konden niet opnieuw worden geladen. Je wijzigingen staan er nog."
       },
       "fields": {
-        "dailyResetHour": {
-          "help": "Uur in de lokale tijd van de atleet, van 0 tot 23. Een wijziging kan ervoor zorgen dat je volgende bericht een nieuw gesprek begint.",
-          "label": "Uur voor dagelijks opnieuw instellen"
-        },
-        "historyTokenBudgetRatio": {
-          "help": "Deel van de modelcontext dat is gereserveerd voor de gespreksgeschiedenis, meer dan 0% en maximaal 100%.",
-          "label": "Ruimte voor geschiedenis"
-        },
-        "idleMinutes": {
-          "help": "Aantal hele minuten zonder bericht voordat het gesprek opnieuw begint. Gebruik 0 om dit uit te schakelen.",
-          "label": "Opnieuw instellen bij inactiviteit",
-          "suffix": "minuten"
-        },
-        "resetArchiveRetentionDays": {
-          "help": "Aantal hele dagen dat archieven van opnieuw ingestelde gesprekken bewaard blijven. Gebruik 0 om ze voor altijd te bewaren. Wijzigingen gelden alleen voor toekomstige opschoning.",
-          "label": "Bewaartermijn archief",
-          "suffix": "dagen"
-        },
         "timezone": {
           "help": "Gebruik een IANA-tijdzone, zoals {{timezone}}. {{product}} volgt de tijdzone van deze computer totdat je er hier een opslaat en blijft daarna jouw keuze gebruiken.",
           "label": "Tijdzone"
         }
       },
-      "fieldSuffix": " ({{suffix}})",
       "loading": "Gespreksinstellingen laden…",
       "refreshing": "Opnieuw verbinden en de huidige instellingen controleren…",
       "reload": "Opnieuw verbinden en laden",
-      "save": "Gespreksinstellingen opslaan",
       "saved": "Gespreksinstellingen opgeslagen.",
       "saving": "Gespreksinstellingen opslaan…",
       "title": "Gesprek en tijd",
       "unavailable": "Gespreksinstellingen zijn niet beschikbaar. Maak opnieuw verbinding en laad opnieuw.",
       "validation": {
-        "dailyResetHour": "Voer een heel uur van 0 tot 23 in.",
-        "historyTokenBudgetRatio": "Voer een ruimte voor geschiedenis in van meer dan 0% en maximaal 100%.",
-        "idleMinutes": "Voer een veilig geheel aantal minuten in, 0 of meer.",
-        "resetArchiveRetentionDays": "Voer een veilig geheel aantal dagen in, 0 of meer.",
         "timezone": "Voer een geldige IANA-tijdzone in, zoals {{timezone}}."
       },
       "history": {
@@ -937,7 +880,6 @@
           "workingAreaUnavailable": "Kon niet veilig starten"
         },
         "checkAgain": "Kies Opnieuw controleren om {{claudeCode}} op deze Mac te verifiëren.",
-        "detail": "Gebruikt de {{claudeCode}}-CLI die al op {{computer}} is geïnstalleerd en aangemeld. Geen API-sleutel nodig.",
         "identity": {
           "apiKey": "Facturering via {{anthropic}}-API-sleutel. Het gebruik wordt in rekening gebracht op je API-account.",
           "email": "Aangemeld als {{email}}",
@@ -1049,10 +991,7 @@
       "signIn": "Aanmelden met {{chatgpt}}"
     },
     "checking": {
-      "heading": "Je configuratie controleren",
-      "rowSubtitle": "Controleren wat al is verbonden…",
-      "status": "Configuratie controleren…",
-      "subtitle": "De verbindingen lezen die al op deze computer zijn opgeslagen. Dit kan vlak na het opstarten even duren."
+      "rowSubtitle": "Controleren wat al is verbonden…"
     },
     "coach": {
       "ai": {
@@ -1096,6 +1035,7 @@
         "aiNoCredits": "Coach-AI: {{provider}}, nog geen tegoed",
         "aiChecking": "Coach-AI controleren: {{provider}}…",
         "aiNotAnswering": "Coach-AI: {{provider}} reageerde niet op een testbericht",
+        "aiRefused": "Coach-AI: {{provider}} heeft je laatste bericht geweigerd",
         "aiUnreachable": "Coach-AI: {{provider}} was niet bereikbaar"
       },
       "rides": {
@@ -1118,6 +1058,9 @@
       "credentialSaveFailed": "Die sleutel kon niet worden opgeslagen. Probeer deze opnieuw in te voeren.",
       "credentialStatusUnavailable": "Die sleutel is opgeslagen, maar de status kon niet worden vernieuwd. Controleer het configuratiegedeelte opnieuw.",
       "endpointInvalid": "Voer een geldig HTTPS-eindpunt of een HTTP-loopbackeindpunt in.",
+      "folderUnusable": "{{product}} kan de sleutelmap {{folder}} niet gebruiken.",
+      "folderUnusableInfo": "Wijzig de naam van die map en start {{product}} opnieuw op. Als er daarna sleutels ontbreken, voeg je ze opnieuw toe.",
+      "folderUnusableInfoLabel": "Zo los je het probleem met de sleutelmap op",
       "intervalsOwnerUnavailable": "{{product}} kon niet bevestigen dat dit {{intervals}}-account bij de trainingsgegevens op {{computer}} hoort. Probeer het opnieuw wanneer de trainingsgegevens beschikbaar zijn.",
       "intervalsRuntimeUnavailable": "De aanmelding bij {{intervals}} kon niet worden geactiveerd. Meld je opnieuw aan.",
       "intervalsSavedNotActive": "Je aanmelding bij {{intervals}} is opgeslagen, maar de coach kon deze niet gaan gebruiken. Kies Opgeslagen sleutels opnieuw proberen om het nog eens te proberen.",
@@ -1139,7 +1082,6 @@
       "unsafeBackend": "De app kan die sleutel niet veilig opslaan met de huidige opslagvoorziening."
     },
     "footerNote": "Je trainingsgegevens blijven op {{computer}}.",
-    "heading": "Stel je coach in voordat je kunt chatten",
     "import": {
       "available": "{{imported}} geïmporteerd en {{quarantined}} apart gezet. De coach kan je ritten gebruiken.",
       "choosing": "Wachten op selectie van ritbestanden…",
@@ -1185,11 +1127,9 @@
       "signInAgainHint": "Als je je opnieuw aanmeldt, wordt de sleutel op {{computer}} vervangen. De oude sleutel blijft werken bij {{openrouter}} totdat je hem daar verwijdert.",
       "tryAgain": "Opnieuw proberen"
     },
-    "requiredReady": "{{ready}} van {{total}} vereiste onderdelen klaar",
     "retrySavedKeys": "Opgeslagen sleutels opnieuw proberen",
     "retryStatus": "Configuratiestatus opnieuw proberen",
     "settingsHeading": "Configuratie",
-    "startCoaching": "Coaching starten",
     "statusUnavailable": "De configuratiestatus kon niet worden geladen. Controleer of {{product}} actief is en probeer het opnieuw.",
     "training": {
       "cancelLabel": "{{intervals}}-configuratie annuleren",
@@ -1305,14 +1245,10 @@
         "tooltipLabel": "Waarom zijn activiteiten verborgen?",
         "tooltipLead_one": "{{formattedCount}} activiteit verborgen door {{source}}",
         "tooltipLead_other": "{{formattedCount}} activiteiten verborgen door {{source}}"
-      },
-      "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}}:{{second}} {{timezone}}",
-      "unknownTimestamp": "Onbekend synchronisatietijdstip"
+      }
     },
     "update": {
-      "available": "Update beschikbaar",
-      "availableVersion": "Updateversie {{version}} is beschikbaar",
-      "installVersion": "Updateversie {{version}} installeren",
+      "installVersion": "Opnieuw opstarten om bij te werken naar versie {{version}}",
       "restarting": "Opnieuw opstarten…",
       "restartingVersion": "Opnieuw opstarten om updateversie {{version}} te installeren"
     },
@@ -1334,20 +1270,6 @@
     "notice": {
       "protocolFailure": "Het antwoord van de coach kon niet worden geverifieerd. Probeer het opnieuw.",
       "savedUnverified": "Ik heb je informatie opgeslagen, maar kon mijn antwoord niet verifiëren. Probeer het opnieuw."
-    },
-    "planChange": {
-      "ftpWatts": "FTP in watt",
-      "futureChanges": "Wijzigingen gelden voor toekomstige, nog niet voltooide trainingen.",
-      "option": {
-        "ftp": "FTP corrigeren"
-      },
-      "separateCreation": "Het afzonderlijke trainingsschema dat je aanmaakt, staat nog open."
-    },
-    "queued": {
-      "retry": "Onderbroken bericht opnieuw proberen"
-    },
-    "view": {
-      "closeContext": "Sluiten"
     }
   },
   "plan": {
@@ -1486,7 +1408,8 @@
         "beforePlan": "Voor het trainingsschema",
         "rest": "Rustdag",
         "today": "{{day}} · Vandaag",
-        "weekStarts": "{{day}} · Week {{week}}"
+        "weekStarts": "{{day}} · Week {{week}}",
+        "notPicked": "Geen rit gekozen"
       },
       "details": {
         "aWorkout": "Een training",
@@ -1917,163 +1840,6 @@
       }
     }
   },
-  "cli": {
-    "language": {
-      "choose": "Kies je taal"
-    },
-    "setup": {
-      "allowlistLockfileIsHeldByAnother": "Het vergrendelingsbestand van de toegangslijst wordt door een ander proces vastgehouden. Voer `{{addSenderCommand}}` uit zodra het is vrijgegeven.",
-      "apiKey": "{{provider}}-API-sleutel",
-      "baseUrlEnterForDefault": "Basis-URL (Enter voor standaardwaarde)",
-      "botTokenDidNotResolveTo": "Het bottoken hoort niet bij een geldige {{telegram}}-bot ({{value1}}). Vastleggen overgeslagen. Voer `{{setupCommand}}` opnieuw uit zodra het token is hersteld.",
-      "cancelSetup": "Configuratie annuleren",
-      "captureDiscardedRunAddSenderId": "Vastgelegde gegevens verworpen. Voer later `{{addSenderCommand}}` uit om jezelf toegang te geven.",
-      "capturedOperatorIdTelegramNameFor": "Beheerders-ID {{capturedId}} vastgelegd ({{telegram}}: @{{value1}}, naam: {{value2}}) voor bot @{{botUsername}}. Opslaan?",
-      "claudeCodeCliSetupCheckFailed": "Configuratiecontrole van {{cli}} mislukt: {{value1}}",
-      "claudeProvider": "{{provider}}-abonnement ({{cli}})",
-      "codexProvider": "{{provider}} ({{subscription}}-abonnement)",
-      "configWrittenToRunToStart": "Configuratie opgeslagen in {{CONFIG_FILE}}\n  Voer `{{binaryName}}` uit om te starten.",
-      "deletedKeychainItem": "Keychain-onderdeel \"{{title}}\" verwijderd.",
-      "deletedPasswordItem": "{{passwordManager}}-onderdeel \"{{title}}\" verwijderd.",
-      "deleteTheOrphanItemSNow_one": "Het {{formattedCount}} ongekoppelde onderdeel nu verwijderen?",
-      "deleteTheOrphanItemSNow_other": "De {{formattedCount}} ongekoppelde onderdelen nu verwijderen?",
-      "enterToKeepExisting": "{{label}} (Enter om de bestaande waarde te behouden)",
-      "enterToSkip": "{{label}} (Enter om over te slaan)",
-      "existingCodexOauthProfileFoundRe": "Bestaand {{codex}}-OAuth-profiel gevonden. Opnieuw inloggen?",
-      "failedToDeleteItem": "Verwijderen van {{backend}}-onderdeel \"{{title}}\" mislukt: {{value1}}",
-      "failedToPersistAllowlistRunAdd": "Opslaan van de toegangslijst mislukt ({{value1}}). Voer `{{addSenderCommand}}` uit zodra het onderliggende probleem is opgelost.",
-      "failedToSaveOauthProfile": "Opslaan van OAuth-profiel mislukt: {{value1}}",
-      "intervalsIcuApiKey": "{{platform}}-API-sleutel",
-      "intervalsIcuAthleteId": "{{platform}}-atleet-ID",
-      "isRequired": "{{label}} is verplicht.",
-      "isRequiredWhenMigrating": "{{label}} is verplicht bij migratie.",
-      "keepExistingNoWrite": "Bestaande waarde behouden (niets opslaan)",
-      "keepingTheRestOfSetupContinues": "`{{prevProvider}}` blijft behouden. De rest van de configuratie gaat door.",
-      "keepInYamlUnchanged": "Behouden in {{prevBackend}} (YAML ongewijzigd)",
-      "leftOnSubscriptionBillingSignIn": "Facturering via abonnement blijft ingesteld. Log in met je {{claude}}-abonnement en voer de configuratie opnieuw uit.",
-      "model": "Model",
-      "modelHints": {
-        "balanced": "gebalanceerd",
-        "cheap": "goedkoop",
-        "cheaper": "goedkoper",
-        "cheapest": "goedkoopst",
-        "experimental": "experimenteel",
-        "fast": "snel",
-        "fastAndCheap": "snel en goedkoop",
-        "faster": "sneller",
-        "manyModels": "één sleutel, veel modellen",
-        "mostCapable": "meest capabel"
-      },
-      "modelName": "Modelnaam",
-      "modelNameIsRequired": "Modelnaam is verplicht",
-      "modelVia": "{{model}} (via {{provider}})",
-      "multiplePasswordVaultsPickOne": "Meerdere {{passwordManager}}-kluizen. Kies er één:",
-      "needsSignIn": "inloggen vereist",
-      "noAccountConfigured": "geen account ingesteld",
-      "noChangesWritten": "Geen wijzigingen opgeslagen.",
-      "noPairingCodeReceivedWithinThe": "Geen koppelcode ontvangen binnen de beschikbare tijd. Voer `{{addSenderCommand}}` uit zodra je je {{telegram}}-gebruikers-ID weet (stuur de bot een privébericht om die te ontvangen).",
-      "notInstalled": "niet geïnstalleerd",
-      "oauthSignInFailed": "Inloggen via OAuth mislukt: {{value1}}",
-      "opCliError": "op CLI-fout: {{detail}}",
-      "openaiCodexOauthComplete": "{{provider}} {{codex}} OAuth voltooid.",
-      "operatorAlreadyConfiguredIdAllowfromHas_one": "Beheerder al ingesteld (ID: {{operator}}; allowFrom bevat {{formattedCount}} vermelding). Opnieuw vastleggen? Alle bestaande vermeldingen blijven behouden.",
-      "operatorAlreadyConfiguredIdAllowfromHas_other": "Beheerder al ingesteld (ID: {{operator}}; allowFrom bevat {{formattedCount}} vermeldingen). Opnieuw vastleggen? Alle bestaande vermeldingen blijven behouden.",
-      "operatorRegisteredId": "Beheerder geregistreerd (ID: {{capturedId}}).",
-      "opSigninDidNotCompleteSuccessfully": "`{{signInCommand}}` is niet voltooid. Kies een andere backend.",
-      "optInToAnthropicApiKey": "Facturering via een {{provider}}-API-sleutel inschakelen ({{billingSetting}})? Gebruik wordt in rekening gebracht op je API-account.",
-      "otherTypeModelName": "Ander model (voer de modelnaam in)",
-      "passwordBackendBecameUnavailableMidWizard": "De {{passwordManager}}-backend werd tijdens de wizard onbeschikbaar ({{value1}}).",
-      "passwordBackendNotOffered": "De {{passwordManager}}-backend is niet beschikbaar. {{value1}}.",
-      "passwordCliSignedInAs": "{{passwordManager}} CLI (ingelogd als {{signedInAs}})",
-      "passwordCliSignInFirst": "{{passwordManager}} CLI, log eerst in",
-      "passwordDesktopAppIntegrationUnavailableQuit": "Integratie met de {{passwordManager}}-desktopapp is niet beschikbaar. Sluit de {{passwordManager}}-app af en open die opnieuw. Voer daarna de configuratie opnieuw uit",
-      "passwordIsLockedUnlockTheDesktop": "{{passwordManager}} is vergrendeld. Ontgrendel de desktopapp en voer de configuratie opnieuw uit",
-      "passwordItemAlreadyExistsInVault": "{{passwordManager}}-onderdeel \"{{title}}\" bestaat al in kluis \"{{preExistingVault}}\". Wat wil je doen?",
-      "passwordStillUnavailablePickAnotherBackend": "{{passwordManager}} is nog niet beschikbaar. {{value1}}. Kies een andere backend.",
-      "pasteANewValueToMigrate": "Plak een nieuwe waarde om naar {{backend}} te migreren",
-      "pasteNewValue": "{{label}} (plak een nieuwe waarde)",
-      "plainConfigYaml": "Onversleuteld in {{configFile}}",
-      "provider": "LLM-aanbieder",
-      "replaceWithAProviderFromThis": "`{{prevProvider}}` vervangen door een aanbieder uit deze lijst?",
-      "runClaudeOnceInYourTerminal": "Voer `{{command}}` één keer uit in je terminal en log in. Voer daarna de configuratie opnieuw uit.",
-      "runningOpSigninCompleteThePrompt": "`{{signInCommand}}` wordt uitgevoerd. Volg de instructies in deze terminal.",
-      "setup": "{{displayName}}: configuratie",
-      "setupCancelled": "Configuratie geannuleerd.",
-      "setupFailed": "Configuratie mislukt: {{value1}}",
-      "setupRequiresAnInteractiveTtySee": "{{setupCommand}} vereist een interactieve TTY. Zie README 'Non-interactive setup' om YAML rechtstreeks handmatig te bewerken.\n",
-      "setupWillRegisterYourTelegramAccount": "De configuratie registreert je {{telegram}}-account als primaire beheerder. Stuur de onderstaande koppelcode binnen {{seconds}} seconden vanuit je {{telegram}}-app naar je bot.",
-      "signedInAs": "ingelogd als {{signedInAs}}",
-      "skippingOperatorCaptureExistingAllowlistPreserved": "Vastleggen van de beheerder overgeslagen. De bestaande toegangslijst blijft behouden.",
-      "startingOauthSignInChatgptPlus": "Inloggen via OAuth starten. {{subscription}} of hoger vereist.",
-      "storedInKeychain": "{{field}} opgeslagen in {{keychain}} (service: {{keychainPrefix}}, account: {{account}}). {{configFile}} bevat een verwijzing naar {{securityCommand}}, niet het geheim.",
-      "storedInPasswordVault": "{{field}} opgeslagen in {{passwordManager}}-kluis \"{{resolvedVault}}\".",
-      "storedUnencryptedOnDiskMode": "onversleuteld opgeslagen op schijf (modus {{permissions}})",
-      "switchBackendFromTo": "{{label}}: backend wijzigen van {{prevBackend}} naar {{backend}}?",
-      "telegramBotToken": "{{telegram}}-bottoken",
-      "trimmedWhitespaceFromPasted": "Witruimte aan het begin en einde van geplakte {{field}} verwijderd.",
-      "unknown": "onbekend",
-      "unknownError": "onbekende fout",
-      "update": "{{CONFIG_FILE}} bijwerken?",
-      "updatedInKeychain": "{{field}} bijgewerkt in {{keychain}} (service: {{keychainPrefix}}, account: {{account}}). {{configFile}} bevat een verwijzing naar {{securityCommand}}, niet het geheim.",
-      "updatedInPasswordVault": "{{field}} bijgewerkt in {{passwordManager}}-kluis \"{{resolvedVault}}\".",
-      "updateWithNewValue": "Bijwerken met nieuwe waarde",
-      "whereToStoreSecrets": "Waar wil je geheimen opslaan?",
-      "wizardFailedAfterCreatingNewBackend_one": "De wizard is mislukt na het aanmaken van {{formattedCount}} nieuw backendonderdeel dat nog niet in {{configFile}} staat.",
-      "wizardFailedAfterCreatingNewBackend_other": "De wizard is mislukt na het aanmaken van {{formattedCount}} nieuwe backendonderdelen die nog niet in {{configFile}} staan.",
-      "wizardOrphanedBackendItemsCreatedThis": "[wizard] Ongekoppelde backendonderdelen aangemaakt tijdens deze uitvoering. Verwijder ze indien gewenst handmatig:",
-      "yourCurrentProviderIsNotOffered": "Je huidige aanbieder `{{prevProvider}}` is niet beschikbaar in de wizard. Als je de configuratie opnieuw uitvoert, wordt die vervangen."
-    },
-    "startup": {
-      "allowedSenders_one": "Toegestane afzender ({{formattedCount}}):",
-      "allowedSenders_other": "Toegestane afzenders ({{formattedCount}}):",
-      "botPollingConflict": "{{telegram}} meldde een conflict ({{code}}). Een andere instantie vraagt al berichten op met dit bottoken. Stop de andere instantie en start opnieuw.",
-      "botTokenRejected": "{{telegram}} heeft het bottoken geweigerd ({{status}}). Het token is ingetrokken of ongeldig. Maak een nieuw token met {{botFather}}, werk je configuratie bij en start opnieuw.",
-      "canceled": "Geannuleerd.",
-      "capturedOperatorIdFor": "  Beheerders-ID vastgelegd voor @{{botUsername}}",
-      "cliModeTypeYourMessage": "{{displayName}} (CLI-modus). Typ je bericht:",
-      "codexCheckFailed": "Opstartcontrole van {{provider}} CLI mislukt: {{detail}}",
-      "codexDisabled": "De {{provider}}-agentaanbieder is niet ingeschakeld op deze instantie (stel {{setting}} in {{config}} in). Deze is experimenteel en staat standaard uit.",
-      "codexWindowsUnsupported": "De {{provider}}-agentaanbieder wordt nog niet ondersteund op {{windows}} (alleen {{macos}} en {{linux}}). Volg de voortgang voor {{windows}} in de projectbacklog.",
-      "configError": "Configuratiefout: {{message}}",
-      "confirmYN": "Bevestigen: {{summary}}? [{{answers}}]: ",
-      "displayName": "  Weergavenaam: {{value1}}",
-      "error": "Fout: {{msg}}",
-      "errorDetail": "Foutdetails:",
-      "hasNoAllowedSendersConfigured": "\n{{displayName}} heeft geen toegestane afzenders ingesteld.\n",
-      "linesLastModified_one": "  {{chatId}}  {{formattedCount}} regel  laatst gewijzigd {{lastModified}}",
-      "linesLastModified_other": "  {{chatId}}  {{formattedCount}} regels  laatst gewijzigd {{lastModified}}",
-      "memoryFlushDidNotFinishBefore": "geheugenopslag was niet voltooid vóór het afsluiten:",
-      "noLlmApiKeyFoundRun": "Geen LLM-API-sleutel gevonden. Voer `{{setupCommand}}` uit om te configureren of stel {{apiKeyVariable}} in. Omgevingsvariabelen per aanbieder werken nog steeds: {{anthropicVariable}}, {{openaiVariable}}, {{googleVariable}}, {{deepseekVariable}}, {{alibabaVariable}}, {{minimaxVariable}}, {{moonshotVariable}}, {{zaiVariable}} of {{openrouterVariable}}.",
-      "operatorNotCapturedBotWillStart": "Beheerder niet vastgelegd ({{status}}). De bot start in koppelmodus. Stuur hem een privébericht om je gebruikers-ID te ontvangen en voer daarna `{{addSenderCommand}}` uit.",
-      "operatorRegisteredIdStartingBot": "Beheerder geregistreerd (ID: {{capturedId}}). Bot starten...",
-      "policy": "Beleid: {{dmPolicy}}",
-      "pressCtrlCToSkipYou": "(Druk op {{interruptKey}} om over te slaan. Je kunt later `{{addSenderCommand}}` uitvoeren.)\n",
-      "primaryOperator": "Primaire beheerder: {{value1}}",
-      "saveThisAsThePrimaryOperator": "Dit opslaan als primaire beheerder? [{{answers}}]: ",
-      "senderAdded": "Afzender {{id}} toegevoegd.",
-      "senderAddedAt": "  toegevoegd {{added}}",
-      "senderRemoved": "Afzender {{id}} verwijderd.",
-      "sendYourBotThePairingCode": "Stuur de onderstaande koppelcode binnen {{seconds}} seconden vanaf je eigen {{telegram}}-account naar je bot om het eigenaarschap op te eisen.\n",
-      "sessionCandidates_one": "Mogelijke sessie ({{formattedCount}}):",
-      "sessionCandidates_other": "Mogelijke sessies ({{formattedCount}}):",
-      "shutdownEncounteredAnError": "Er is een fout opgetreden bij het afsluiten: {{value1}}",
-      "shuttingDownFinishingInFlightMessages": "\nAfsluiten. Lopende berichten afronden...",
-      "startupHookFailedContinuingWithBinary": "Opstarthook mislukt: {{value1}}. Het uitvoerbare bestand wordt verder opgestart.",
-      "syncingTrainingDataFromIntervalsIcu": "trainingsgegevens uit {{platform}} synchroniseren…",
-      "telegram": "  {{telegram}}:     @{{value1}}",
-      "telegramModeIsRunningOpenTelegram": "{{displayName}} ({{telegram}}-modus) draait. Open {{telegram}} en stuur je bot een bericht. {{interruptKey}} om te stoppen.",
-      "telegramShutdownDrainIsUnavailable": "Het afronden van lopende {{telegram}}-berichten bij afsluiten is niet beschikbaar",
-      "text": "  {{id}}{{value1}}",
-      "unknownCommand": "Onbekende opdracht: {{command}}\n",
-      "usageCommandCommandsSetupInteractiveWizard": "Gebruik: {{binaryName}} [command]\n\nOpdrachten:\n  {{setup}}                     Interactieve wizard om het configuratiebestand te maken\n  {{version}}                   Huidige versie tonen\n  {{addSender}}       Een {{telegram}}-gebruikers-ID toegang geven tot de bot\n  {{removeSender}}    Toegang voor een eerder toegestane {{telegram}}-gebruikers-ID intrekken\n  {{listSenders}}              Huidige toegangslijst en bekende mogelijke sessies tonen\n  (geen)                    De coachagent starten ({{telegram}}- of CLI-modus)\n\nOpties:\n  {{help}}                    Dit hulpbericht tonen",
-      "usageUserid": "Gebruik: {{binaryName}} {{command}} <userId>",
-      "userId": "  Gebruikers-ID:      {{capturedId}}"
-    },
-    "update": {
-      "installing": "{{package}} installeren...",
-      "managedDeployment": "Deze installatie wordt bijgewerkt via de containerimage. Als automatische image-updates in {{railway}} zijn ingeschakeld, implementeert {{railway}} de nieuwste {{registry}}-image tijdens het ingestelde onderhoudsvenster. Implementeer de service anders opnieuw vanuit de nieuwste image in {{railway}}."
-    }
-  },
   "coach": {
     "error": {
       "modelUnavailable": "{{provider}} biedt dit model niet meer aan. Kies een ander model bij Instellingen, Coach en stuur je bericht daarna opnieuw.",
@@ -2088,7 +1854,13 @@
       "freeCoachCredits": "Je gratis credits zijn op. Open {{product}} op je computer om een andere AI te kiezen.",
       "freeCoachNotEnough": "Er zijn niet genoeg gratis credits meer voor een antwoord. Open {{product}} op je computer om een andere AI te kiezen.",
       "freeCoachOtherDevice": "Free Coach is aangemeld op een ander apparaat. Open {{product}} op je computer om je opnieuw aan te melden.",
-      "providerRefused": "{{provider}} heeft het verzoek geweigerd. Kies een ander model of een andere AI in Instellingen en stuur je bericht daarna opnieuw."
+      "noteSaved": "De coach heeft een notitie opgeslagen, maar je bericht kreeg geen antwoord.",
+      "noteSavedInfoLabel": "Wat er misging",
+      "noteSavedReplyCut": "De coach heeft een notitie opgeslagen, maar het antwoord werd afgebroken.",
+      "providerRefused": "{{provider}} heeft het verzoek geweigerd. Kies een ander model of een andere AI in Instellingen en stuur je bericht daarna opnieuw.",
+      "replyCut": "Het antwoord werd vóór het einde afgebroken.",
+      "replyCutInfo": "Opnieuw proberen schrijft een nieuw antwoord in de plaats, en Verwerpen bewaart wat hier staat.",
+      "replyCutInfoLabel": "Wat Opnieuw proberen en Verwerpen doen"
     },
     "fallback": {
       "stepLimit": "Ik heb het maximale aantal stappen bereikt bij het verzamelen van gegevens. Vraag me om door te gaan, dan pak ik het op waar ik gebleven was.",
@@ -2337,8 +2109,6 @@
       "freeModel": "Je gebruikt het gratis model van {{provider}}, met een beperkt aantal gratis aanvragen per dag.",
       "freeModelInfo": "{{provider}} staat per dag een beperkt aantal gratis aanvragen toe, en één antwoord kan er meerdere gebruiken.",
       "freeModelInfoLabel": "Over het gratis model van {{provider}}",
-      "interruptedNothingSaved": "Het antwoord werd afgebroken voordat er iets van was opgeslagen.",
-      "keptAtStop": "Alleen het deel dat was opgeslagen toen je op Stoppen drukte, blijft bewaard.",
       "key": {
         "addApiCredit": "API-tegoed toevoegen",
         "auth": "{{provider}} heeft deze sleutel niet geaccepteerd.",
@@ -2366,6 +2136,7 @@
       "refused": "{{provider}} heeft dit verzoek geweigerd.",
       "check": {
         "notAnswering": "{{provider}} reageerde niet op een testbericht, dus antwoorden kunnen mislukken.",
+        "refused": "{{provider}} heeft je laatste bericht geweigerd, dus stuur een nieuw bericht om het opnieuw te proberen.",
         "unreachable": "{{product}} kon {{provider}} niet bereiken, dus antwoorden kunnen mislukken."
       }
     },
@@ -2569,7 +2340,10 @@
         "titleFocus_one": "{{weeks}} week {{focus}}",
         "titleFocus_other": "{{weeks}} weken {{focus}}",
         "totals_one": "{{workouts}} training, in totaal {{hours}} u.",
-        "totals_other": "{{workouts}} trainingen, in totaal {{hours}} u."
+        "totals_other": "{{workouts}} trainingen, in totaal {{hours}} u.",
+        "titleBase_one": "Basisschema van {{weeks}} week",
+        "titleBase_other": "Basisschema van {{weeks}} weken",
+        "baseNote": "Dit basisschema eindigt op {{end}}; {{name}} komt later, op {{date}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} week",
@@ -2664,7 +2438,9 @@
         "summaryLabel": "Concept-trainingsschema, bijgewerkt",
         "title": "Waar moet het trainingsschema rekening mee houden?",
         "updated_one": "Bijgewerkt voor {{limits}} limiet",
-        "updated_other": "Bijgewerkt voor {{limits}} limieten"
+        "updated_other": "Bijgewerkt voor {{limits}} limieten",
+        "addFirst": "Limieten toevoegen",
+        "needsWorkingAi": "Je coach heeft een werkende AI nodig om deze limieten te lezen."
       },
       "newPlan": "Nieuw trainingsschema",
       "noWorkouts": "Geen trainingen deze week.",
@@ -2775,7 +2551,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} op {{target}}",
         "steady": "{{duration}} op {{target}}"
-      }
+      },
+      "pickDaily": "Je kiest je ritten dag voor dag in Chat.",
+      "untilApprove": "Er gaat niets naar intervals.icu totdat je goedkeurt."
     },
     "planReference": {
       "active": "Actief",
@@ -2815,6 +2593,7 @@
       "spendCap": "Dagelijkse uitgavenlimiet bereikt; het wordt morgen verstuurd of zodra je de limiet verhoogt."
     },
     "reply": {
+      "notComplete": "Dit antwoord is niet volledig.",
       "readingData": "Je trainingsgegevens controleren…",
       "stopFailed": "Kan het antwoord niet stoppen. Druk nogmaals op Stoppen.",
       "thinking": "De coach antwoordt…"

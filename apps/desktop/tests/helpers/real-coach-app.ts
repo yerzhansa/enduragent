@@ -24,8 +24,17 @@ export interface StubToolCall {
   readonly arguments: unknown;
 }
 
+export type StubEnding =
+  | "closed-without-a-reason"
+  | "connection-dropped"
+  | "reply-limit"
+  | "end-mark-without-a-reason";
+
 export type StubReply =
   | string
+  | { readonly text: string; readonly ending: StubEnding }
+  | { readonly status: number; readonly message: string }
+  | { readonly errorPage: string }
   | { readonly toolCalls: readonly StubToolCall[]; readonly after?: Promise<void> }
   | {
       readonly stallAfter: string;
@@ -37,7 +46,7 @@ export class StubModelProvider {
   readonly requests: ModelRequest[] = [];
   private readonly server: Server;
 
-  constructor(reply: (body: string) => StubReply) {
+  constructor(reply: (body: string) => StubReply, completion: () => string = () => "null") {
     this.server = createServer((request, response) => {
       let body = "";
       request.setEncoding("utf8");
@@ -62,7 +71,7 @@ export class StubModelProvider {
               choices: [
                 {
                   index: 0,
-                  message: { role: "assistant", content: "null" },
+                  message: { role: "assistant", content: completion() },
                   finish_reason: "stop",
                 },
               ],
@@ -80,11 +89,30 @@ export class StubModelProvider {
             choices: [{ index: 0, delta, finish_reason: finishReason }],
             ...(usage === undefined ? {} : { usage }),
           })}\n\n`;
+        const answer = reply(body);
+        if (typeof answer !== "string" && "status" in answer) {
+          response.writeHead(answer.status, { "content-type": "application/json" });
+          response.end(JSON.stringify({ error: { message: answer.message } }));
+          return;
+        }
+        if (typeof answer !== "string" && "errorPage" in answer) {
+          response.writeHead(200, { "content-type": "text/html" }).end(answer.errorPage);
+          return;
+        }
         response.writeHead(200, {
           "content-type": "text/event-stream",
           "cache-control": "no-cache",
         });
-        const answer = reply(body);
+        if (typeof answer !== "string" && "ending" in answer) {
+          response.write(chunk({ role: "assistant", content: answer.text }, null), () => {
+            if (answer.ending === "connection-dropped") setTimeout(() => response.destroy(), 100);
+          });
+          if (answer.ending === "reply-limit") response.write(chunk({}, "length"));
+          if (answer.ending === "end-mark-without-a-reason" || answer.ending === "reply-limit")
+            response.end("data: [DONE]\n\n");
+          if (answer.ending === "closed-without-a-reason") response.end();
+          return;
+        }
         if (typeof answer !== "string" && "toolCalls" in answer) {
           const tool_calls = answer.toolCalls.map((call, index) => ({
             index,
@@ -189,6 +217,7 @@ export interface RealCoachApp {
 export interface RealCoachAppOptions {
   readonly timezone: string;
   readonly reply: (body: string) => StubReply;
+  readonly completion?: () => string;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
   readonly launch?: () => {
     readonly environment: Record<string, string>;
@@ -214,7 +243,7 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       const userData = join(scratch, "u");
       await mkdir(join(athleteHome, "config"), { recursive: true, mode: 0o700 });
       await mkdir(userData, { recursive: true, mode: 0o700 });
-      const provider = new StubModelProvider(options.reply);
+      const provider = new StubModelProvider(options.reply, options.completion);
       const providerUrl = await provider.start();
       await writeFile(
         join(athleteHome, "config", "config.yaml"),

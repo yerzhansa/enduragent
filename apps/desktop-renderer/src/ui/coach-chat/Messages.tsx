@@ -3,6 +3,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, ChatTurn, MessageContent } from "@enduragent/ui";
 import { Clock, LoaderCircle } from "lucide-react";
 import { memo, useMemo, type ReactElement } from "react";
+import { chatNotice, noticeTellsOfPart } from "../../coach-chat/notice";
 import { coachMarkdown, withoutUnfinishedBlock } from "../../coach-chat/markdown";
 import { waitingMessages, type ChatSurface, type WaitingMessage } from "../../coach-chat/state";
 import { coachSetup } from "../../state/onboarding-slice";
@@ -44,14 +45,30 @@ const CoachText = memo(function CoachText({ text }: { readonly text: string }): 
   return <MessageContent>{content}</MessageContent>;
 });
 
-export function CoachMessage({ text }: { readonly text: string }): ReactElement | null {
+export function CoachMessage(props: {
+  readonly text: string;
+  readonly notComplete?: boolean;
+}): ReactElement | null {
   const { say } = usePhrasebook();
+  const { text, notComplete = false } = props;
   if (!/\S/u.test(text)) return null;
   return (
     <ChatTurn speaker="coach" label={say("coachChat.message.coach")}>
       <CoachText text={text} />
+      {notComplete ? (
+        <p className="m-0 mt-1 text-xs text-ink-2">{say("coachChat.reply.notComplete")}</p>
+      ) : null}
     </ChatTurn>
   );
+}
+
+function useNoNoticeTellsOf(turnId: string | null): boolean {
+  return useEnduragentStore((state) => {
+    if (turnId === null) return false;
+    const notice = chatNotice(state.coachChat, coachSetup(state));
+    if (notice?.kind !== "stopped" || notice.stopped.turnId !== turnId) return true;
+    return !noticeTellsOfPart(notice.stopped);
+  });
 }
 
 export const Entry = memo(function Entry(props: {
@@ -87,14 +104,17 @@ export const Exchange = memo(function Exchange({
   const running = useEnduragentStore((state) =>
     saved === null && live === "reply" ? (state.coachChat.state?.reply ?? null) : null,
   );
-  const stopped = useEnduragentStore((state) =>
-    saved === null && live === "stopped" ? (state.coachChat.state?.stopped ?? null) : null,
-  );
+  const stopped = useEnduragentStore((state) => {
+    const reply = live === "stopped" ? (state.coachChat.state?.stopped ?? null) : null;
+    return saved === null || reply?.reason === "not-saved" ? reply : null;
+  });
   const chat = useEnduragentStore((state) => (live === "waiting" ? state.coachChat : null));
   const head = chat === null ? null : waitingMessages(chat).head;
-  const unsaved = running ?? stopped;
-  if (saved === null && unsaved === null && head === null) return null;
   const turn = saved?.kind === "turn" ? saved : null;
+  const unsaved = running ?? stopped;
+  const isHalf = turn?.delivery === "interrupted" && unsaved === null;
+  const notComplete = useNoNoticeTellsOf(isHalf ? turn.turnId : null);
+  if (saved === null && unsaved === null && head === null) return null;
   const athleteText =
     saved?.athleteText ?? unsaved?.messages.map(({ text }) => text).join("\n\n") ?? head?.text;
   const files =
@@ -112,7 +132,11 @@ export const Exchange = memo(function Exchange({
       {saved?.kind === "decision-requested" && item !== null ? (
         <QuestionCard item={item} />
       ) : live === "waiting" ? null : (
-        <Reply text={turn?.coachText ?? unsaved?.text ?? ""} running={running} />
+        <Reply
+          text={unsaved?.text ?? turn?.coachText ?? ""}
+          running={running}
+          notComplete={notComplete}
+        />
       )}
       {turn?.planReference === undefined ? null : <PlanReference reference={turn.planReference} />}
       {turn?.planHandoff === undefined ? null : <PlanHandoff handoff={turn.planHandoff} />}
@@ -123,9 +147,11 @@ export const Exchange = memo(function Exchange({
 function Reply({
   text,
   running,
+  notComplete,
 }: {
   readonly text: string;
   readonly running: RunningReply | null;
+  readonly notComplete: boolean;
 }): ReactElement {
   const { say } = usePhrasebook();
   const coachText = running === null ? text : withoutUnfinishedBlock(text);
@@ -137,7 +163,7 @@ function Reply({
       data-chat-reply={running === null ? undefined : ""}
     >
       {running === null || /\S/u.test(coachText) ? (
-        <CoachMessage text={coachText} />
+        <CoachMessage text={coachText} notComplete={notComplete} />
       ) : (
         <p role="status" className="m-0 flex items-center gap-2 text-sm text-ink-2">
           <LoaderCircle

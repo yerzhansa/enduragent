@@ -9,13 +9,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesktopCoachClient, DesktopCoachClientProvider } from "../src/coach-client";
 import { createIntervalsSignInHealth } from "../src/intervals-sign-in-health";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import type { TrainingSyncState, TrainingSyncStateListener } from "../src/training-sync";
 import { Entry } from "../src/ui/coach-chat/Messages";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { runtimeSnapshot } from "./fake-coach-socket";
 import { renderLocalized } from "./language-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const PLAN_ID = `${"0".repeat(25)}P`;
 

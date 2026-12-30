@@ -4,11 +4,13 @@ import { join } from "node:path";
 import { tool } from "ai";
 import { z } from "zod";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Memory } from "../../core/src/memory/store.js";
 import { CoachAgent } from "../src/agent/coach-agent.js";
 import { TURN_WALL_CLOCK_MS } from "../src/agent/turn-budget.js";
 import { getTurnContext } from "../src/agent/turn-context.js";
 import { buildCoachMcpToolDefinitions } from "../src/agent/codex-agent/mcp-endpoint.js";
 import type { EngineHostPorts } from "../src/host-ports.js";
+import { createMemoryTools } from "../src/sport/memory-tools.js";
 import type { GenerateOptions, GenerateResult, Sport } from "../src/sport.js";
 import type { TurnEvent } from "@enduragent/coach-contract";
 import type {
@@ -426,23 +428,38 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(stored).not.toContain("definitely ready");
   });
 
-  it.each(["length", "tool-calls"] satisfies GenerateResult["finishReason"][])(
-    "keeps partial advice from a %s finish without workout failure copy",
-    async (finishReason) => {
-      const reply = "Keep the effort conversational and steady.";
-      const value = fixture({
-        responses: [reply, "no_preparation_required"],
-        finishReasons: [finishReason, "stop"],
-      });
+  it("keeps advice from a tool-calls finish without workout failure copy", async () => {
+    const reply = "Keep the effort conversational and steady.";
+    const value = fixture({
+      responses: [reply, "no_preparation_required"],
+      finishReasons: ["tool-calls", "stop"],
+    });
 
-      await expect(value.agent.chat("chat-1", "How hard should this ride feel?")).resolves.toBe(
-        reply,
-      );
-      expect(value.chatCalls).toHaveLength(2);
-      expect(value.chatCalls[1]?.tools).toBeUndefined();
-      expect(value.prepare).not.toHaveBeenCalled();
-    },
-  );
+    await expect(value.agent.chat("chat-1", "How hard should this ride feel?")).resolves.toBe(
+      reply,
+    );
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.chatCalls[1]?.tools).toBeUndefined();
+    expect(value.prepare).not.toHaveBeenCalled();
+  });
+
+  it("does not show or keep an unchecked draft that was cut off", async () => {
+    const events: TurnEvent[] = [];
+    const value = fixture({
+      streamText: true,
+      responses: ["Your workout review is ready, and"],
+      finishReason: "length",
+    });
+
+    await expect(
+      value.agent.chat("chat-1", "Add an easy ride tomorrow", undefined, (event) =>
+        events.push(event),
+      ),
+    ).rejects.toThrow("ended before it was finished");
+    expect(events.at(-1)).toMatchObject({ type: "error", kind: "reply-cut" });
+    expect(JSON.stringify(events)).not.toContain("workout review is ready");
+    expect((await value.chatStore.load("chat-1")).messages).toEqual([]);
+  });
 
   it.each([
     {
@@ -734,6 +751,37 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
   });
 
+  it("keeps the prepared workouts when the same reply is refused a save over a memory it has not seen", async () => {
+    const root = mkdtempSync(join(tmpdir(), "workout-host-memory-"));
+    roots.push(root);
+    const memory = new Memory(root);
+    memory.writeSection("cycling-history", "- Left knee hurts above 90 rpm");
+    const { memory_write } = createMemoryTools(memory, [
+      { name: "cycling-history", description: "Cycling injuries", inject: false },
+    ]);
+    const answers: unknown[] = [];
+    const value = fixture({
+      unrelatedTool: async () => {
+        const answer = await memory_write.execute!(
+          { type: "memory", section: "cycling-history", content: "- Lower back hurts" },
+          { toolCallId: "save-1", messages: [] },
+        );
+        answers.push(answer);
+        return answer;
+      },
+      responses: ["Your workout review is prepared."],
+      run: async (options) => {
+        await call(options);
+        await call(options, {}, "training_metrics_read");
+      },
+    });
+
+    await value.agent.chat("chat-1", "Add an easy ride. My lower back hurts too.");
+
+    expect(answers).toEqual([expect.objectContaining({ saved: false })]);
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+  });
+
   it("records incomplete preparation when schema validation prevents the first submission", async () => {
     const value = fixture({
       run: async (options) => {
@@ -902,7 +950,9 @@ describe("workout preparation at the Engine host boundary", () => {
         await call(options);
       },
     });
-    await value.agent.chat("chat-1", "Prepare");
+    await expect(value.agent.chat("chat-1", "Prepare")).rejects.toThrow(
+      "ended before it was finished",
+    );
     expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
   });
 

@@ -18,6 +18,7 @@ export interface StepLimitRecoveryInput {
   readonly system: string;
   readonly text: string;
   readonly finishReason: FinishReason;
+  readonly stepLimitReached: boolean;
   readonly messages: ModelMessage[];
   readonly cacheKey: string;
   readonly turnId: string;
@@ -26,7 +27,11 @@ export interface StepLimitRecoveryInput {
   readonly signal: AbortSignal;
 }
 
-async function truncationFloor(phrasebook: Promise<Phrasebook>): Promise<RecoveredText> {
+async function truncationFloor({
+  phrasebook,
+  stepLimitReached,
+}: StepLimitRecoveryInput): Promise<RecoveredText> {
+  if (!stepLimitReached) return { text: "", attributionBasis: "none" };
   return {
     text: (await phrasebook).say(STEP_LIMIT_TRUNCATION_MESSAGE),
     message: STEP_LIMIT_TRUNCATION_MESSAGE,
@@ -59,10 +64,10 @@ export async function recoverStepExhaustedText(
           result: recovery,
           reply: { text: recovery.text, attributionBasis: "prompt" },
         }
-      : { kind: "fixed", reply: await truncationFloor(input.phrasebook) };
+      : { kind: "fixed", reply: await truncationFloor(input) };
   } catch (recoveryErr) {
     if (input.signal.aborted) throw recoveryErr;
     console.warn("Step-limit recovery completion failed; using truncation floor", recoveryErr);
-    return { kind: "fixed", reply: await truncationFloor(input.phrasebook) };
+    return { kind: "fixed", reply: await truncationFloor(input) };
   }
 }

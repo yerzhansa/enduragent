@@ -53,6 +53,7 @@ export const AgentErrorKindSchema = z.enum([
   "free-coach-other-device",
   "free-coach-unavailable",
   "provider-refused",
+  "reply-cut",
 ]);
 export type AgentErrorKind = z.infer<typeof AgentErrorKindSchema>;
 

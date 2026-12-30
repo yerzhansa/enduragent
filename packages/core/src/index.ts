@@ -38,6 +38,7 @@ export {
   type UsageLedgerReadResult,
 } from "./usage-ledger.js";
 export { usageLedgerPort } from "./usage-ledger-port.js";
+export { atomicWriteFileSync } from "./io/atomic-write-file-sync.js";
 export { atomicWriteJson } from "./io/atomic-write-json.js";
 export {
   MODEL_CATALOG_ENDPOINT,
@@ -132,8 +133,11 @@ export {
   withoutClaim,
   withoutHold,
   withoutItem,
+  withReplyEnd,
+  withSavedNote,
   type ChatQueueItem,
   type ChatQueueRecord,
+  type ReplyEnd,
 } from "./agent/chat-queue-record.js";
 export {
   MAX_TRANSCRIPT_RECORD_BYTES,

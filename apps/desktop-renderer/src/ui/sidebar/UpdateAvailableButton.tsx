@@ -15,12 +15,12 @@ export function UpdateAvailableButton({ locked }: UpdateAvailableButtonProps): R
   const visible = update.state.status === "downloaded" || update.state.status === "installing";
   const restarting = update.pendingAction === "restarting" || update.state.status === "installing";
   const version = visible ? update.state.version : null;
-  const announcement =
+  const spoken =
     version === null
       ? ""
       : restarting
-        ? say("sidebar.update.restartingVersion", { version: version ?? "" })
-        : say("sidebar.update.availableVersion", { version });
+        ? say("sidebar.update.restartingVersion", { version })
+        : say("sidebar.update.installVersion", { version });
 
   return (
     <>
@@ -30,12 +30,8 @@ export function UpdateAvailableButton({ locked }: UpdateAvailableButtonProps): R
           type="button"
           variant="outline"
           size="default"
-          className="update-button w-full justify-center bg-surface font-medium text-ink hover:bg-surface-2"
-          aria-label={
-            restarting
-              ? say("sidebar.update.restartingVersion", { version: version ?? "" })
-              : say("sidebar.update.installVersion", { version: version ?? "" })
-          }
+          className="update-button h-auto min-h-ctl w-full justify-center bg-surface py-1 font-medium text-balance whitespace-normal text-ink hover:bg-surface-2"
+          aria-label={spoken}
           aria-busy={restarting ? "true" : undefined}
           disabled={locked || restarting || update.pendingAction !== "none" || updatePort === null}
           onClick={() => {
@@ -43,7 +39,9 @@ export function UpdateAvailableButton({ locked }: UpdateAvailableButtonProps): R
             updatePort?.activate();
           }}
         >
-          {restarting ? say("sidebar.update.restarting") : say("sidebar.update.available")}
+          {restarting
+            ? say("sidebar.update.restarting")
+            : say("settings.application.restartAction")}
         </Button>
       ) : null}
       <span
@@ -52,7 +50,7 @@ export function UpdateAvailableButton({ locked }: UpdateAvailableButtonProps): R
         aria-live="polite"
         aria-atomic="true"
       >
-        {announcement}
+        {spoken}
       </span>
     </>
   );

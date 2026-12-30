@@ -559,63 +559,32 @@
       "restartRequired": "업데이트를 재개하려면 {{product}}을(를) 다시 시작하세요",
       "retry": "업데이트 다시 시도",
       "startFailed": "업데이트를 시작하지 못했습니다. {{product}}을(를) 종료하고 다시 열어 시도하세요.",
+      "storeManaged": "Microsoft Store에서 {{product}}을(를) 업데이트합니다",
       "title": "애플리케이션",
       "unavailable": "업데이트를 사용할 수 없습니다",
       "version": "버전 {{version}}",
       "versionUnknown": "알 수 없음"
     },
     "athlete": {
-      "credentialMissing": "연결된 훈련 계정의 인증 정보가 없습니다. 위의 설정 영역에서 연결하세요.",
-      "detail": "현재 연결된 훈련 계정을 식별하는 용도로만 사용할 수 있습니다. 계정을 전환할 수는 없습니다.",
-      "error": {
-        "credentialRequired": "선수 ID를 저장하기 전에 초기 설정에서 훈련 계정을 연결하세요.",
-        "managedByEnvironment": "선수 ID는 {{product}} 외부에서 관리하므로 변경되지 않았습니다.",
-        "notApplied": "선수 ID가 적용되지 않았습니다. 다시 연결하고 새로고침한 후 다시 시도하세요.",
-        "ownershipUnavailable": "연결된 훈련 계정을 확인하지 못했습니다. 다시 연결하고 새로고침한 후 다시 시도하세요.",
-        "requestFailed": "선수 ID를 저장하지 못했습니다. 입력한 내용은 유지됩니다.",
-        "runtimeUnavailable": "현재 훈련 계정을 다시 불러오지 못했습니다. 입력한 내용은 유지됩니다.",
-        "trainingAccountMismatch": "해당 선수 ID는 현재 연결된 훈련 계정의 ID가 아닙니다."
-      },
       "futurePrefix": "향후 라이딩: ",
-      "help": "초기 설정에서 이미 연결한 인증 정보에 해당하는 정확한 식별자를 사용하세요.",
-      "id": "선수 ID",
-      "loading": "훈련 계정 설정 불러오는 중…",
       "pastPrefix": "지난 라이딩: ",
-      "refreshing": "다시 연결하여 현재 훈련 계정 확인 중…",
-      "reload": "다시 연결 및 새로고침",
       "restriction": {
         "cause": "{{strava}}는 제3자 AI 도구가 API 데이터를 쓰는 것을 허용하지 않습니다. API 키는 정상입니다.",
         "future": "기록 기기를 {{intervalsLower}}에 직접 연결하고 {{strava}} 연결도 유지하세요. 무료이며 향후 라이딩에 적용됩니다.",
         "helpAction": "해당 라이드를 가져오는 방법",
         "past": "{{intervalsLower}} 설정에서 모든 {{strava}} 데이터 가져오기를 사용하세요. 지난 라이딩에 적용되며 {{intervalsLower}} 후원자 구독이 필요합니다.",
         "title_other": "전체 활동 {{total}}개 중 {{restricted}}개가 {{strava}}에 의해 숨겨져 있습니다"
-      },
-      "reviewSetup": "초기 설정 확인",
-      "save": "선수 ID 저장",
-      "saved": "선수 ID가 저장되었습니다.",
-      "saving": "선수 ID 저장 중…",
-      "title": "훈련 계정",
-      "unavailable": "훈련 계정 설정을 사용할 수 없습니다. 다시 연결하고 새로고침하세요.",
-      "validation": {
-        "athleteControlCharacters": "선수 ID에는 제어 문자를 포함할 수 없습니다.",
-        "athleteRequired": "연결된 훈련 계정의 선수 ID를 입력하세요.",
-        "athleteTooLong": "선수 ID는 512자 이하여야 합니다.",
-        "athleteWhitespace": "선수 ID의 시작이나 끝에는 공백을 사용할 수 없습니다."
-      },
-      "verificationPending": "연결된 훈련 계정 확인 중… 완료될 때까지 훈련 데이터 처리가 일시 중지됩니다."
+      }
     },
     "coach": {
       "active": "활성",
       "activeUnavailable": "활성 코치 설정을 사용할 수 없거나 아직 설정되지 않았습니다.",
-      "automatic": "자동",
       "changeRequired": "변경 필요",
       "chooseModel": "모델 선택",
       "chooseProvider": "제공업체 선택",
       "chooseProviderFirst": "먼저 제공업체를 선택하세요",
       "currentRoute": "현재 활성: {{provider}} · {{model}}",
       "customModel": "사용자 지정 모델 이름",
-      "endpoint": "엔드포인트",
-      "endpointDetail": "{{product}}에서 이 코치 연결에 사용할 제공업체의 엔드포인트를 선택합니다.",
       "error": {
         "credentialRequired": "이 제공업체의 코칭을 사용하려면 인증 정보가 저장되어 있어야 합니다. 위의 설정 영역에서 추가하세요.",
         "invalidInput": "해당 제공업체 또는 모델이 허용되지 않았습니다. 모델 이름을 확인하고 다시 시도하세요.",
@@ -639,7 +608,6 @@
       "retry": "다시 시도",
       "reviewSetup": "초기 설정 확인",
       "route": "코치 연결",
-      "save": "코치 연결 저장",
       "saved": "코치 설정이 저장되었습니다.",
       "saving": "코치 설정 저장 중…",
       "switchModel": "{{model}}(으)로 전환",
@@ -655,50 +623,25 @@
     },
     "conversation": {
       "ariaLabel": "대화 및 시간",
-      "detail": "대화를 새로 시작하는 시점과 코치가 이어서 참고할 최근 대화의 양을 설정합니다.",
       "error": {
         "notApplied": "대화 설정이 적용되지 않았습니다. 다시 연결하고 새로고침한 후 다시 시도하세요.",
         "requestFailed": "대화 설정을 저장하지 못했습니다. 입력한 내용은 유지됩니다.",
         "runtimeUnavailable": "현재 대화 설정을 다시 불러오지 못했습니다. 입력한 내용은 유지됩니다."
       },
       "fields": {
-        "dailyResetHour": {
-          "help": "선수의 현지 시간 기준으로 0~23시입니다. 변경하면 다음 메시지에서 새 대화가 시작될 수 있습니다.",
-          "label": "일일 초기화 시각"
-        },
-        "historyTokenBudgetRatio": {
-          "help": "모델이 처리할 수 있는 맥락 중 대화 기록에 할당할 비율로, 0% 초과 100% 이하입니다.",
-          "label": "대화 기록 할당량"
-        },
-        "idleMinutes": {
-          "help": "메시지가 없는 상태에서 대화를 초기화하기까지 기다릴 시간을 분 단위 정수로 입력합니다. 0으로 설정하면 끕니다.",
-          "label": "미사용 시 초기화",
-          "suffix": "분"
-        },
-        "resetArchiveRetentionDays": {
-          "help": "초기화된 대화의 보관 기간을 일 단위 정수로 입력합니다. 0이면 영구 보관하며, 변경 사항은 앞으로의 정리에만 적용됩니다.",
-          "label": "대화 보관 기간",
-          "suffix": "일"
-        },
         "timezone": {
           "help": "{{timezone}} 등의 IANA 시간대를 사용하세요. 여기에서 저장하기 전까지 {{product}}은(는) 이 컴퓨터의 시간대를 따르며, 저장한 후에는 선택한 시간대를 유지합니다.",
           "label": "시간대"
         }
       },
-      "fieldSuffix": " ({{suffix}})",
       "loading": "대화 설정 불러오는 중…",
       "refreshing": "다시 연결하여 현재 설정 확인 중…",
       "reload": "다시 연결 및 새로고침",
-      "save": "대화 설정 저장",
       "saved": "대화 설정이 저장되었습니다.",
       "saving": "대화 설정 저장 중…",
       "title": "대화 및 시간",
       "unavailable": "대화 설정을 사용할 수 없습니다. 다시 연결하고 새로고침하세요.",
       "validation": {
-        "dailyResetHour": "0~23 사이의 정수로 시각을 입력하세요.",
-        "historyTokenBudgetRatio": "대화 기록 할당량을 0% 초과 100% 이하로 입력하세요.",
-        "idleMinutes": "분 단위로 0 이상의 안전한 범위의 정수를 입력하세요.",
-        "resetArchiveRetentionDays": "일 단위로 0 이상의 안전한 범위의 정수를 입력하세요.",
         "timezone": "{{timezone}} 등의 유효한 IANA 시간대를 입력하세요."
       },
       "history": {
@@ -930,7 +873,6 @@
           "workingAreaUnavailable": "안전하게 시작하지 못했습니다"
         },
         "checkAgain": "이 Mac의 {{claudeCode}}을(를) 확인하려면 다시 확인을 선택하세요.",
-        "detail": "{{computer}}에 이미 설치되고 로그인된 {{claudeCode}} CLI를 사용합니다. API 키는 필요하지 않습니다.",
         "identity": {
           "apiKey": "{{anthropic}} API 키 과금을 사용 중입니다. 사용량은 API 계정에 청구됩니다.",
           "email": "{{email}}(으)로 로그인됨",
@@ -1042,10 +984,7 @@
       "signIn": "{{chatgpt}}(으)로 로그인"
     },
     "checking": {
-      "heading": "설정 확인 중",
-      "rowSubtitle": "이미 연결된 항목 확인 중…",
-      "status": "설정 확인 중…",
-      "subtitle": "이 컴퓨터에 이미 저장된 연결을 읽고 있습니다. 앱 실행 직후에는 잠시 걸릴 수 있습니다."
+      "rowSubtitle": "이미 연결된 항목 확인 중…"
     },
     "coach": {
       "ai": {
@@ -1089,6 +1028,7 @@
         "aiNoCredits": "코치 AI: {{provider}}, 아직 크레딧 없음",
         "aiChecking": "코치 AI 확인 중: {{provider}}…",
         "aiNotAnswering": "코치 AI: {{provider}}에서 테스트 메시지에 응답하지 않음",
+        "aiRefused": "코치 AI: {{provider}}에서 마지막 메시지를 거부함",
         "aiUnreachable": "코치 AI: {{provider}}에 연결할 수 없음"
       },
       "rides": {
@@ -1111,6 +1051,9 @@
       "credentialSaveFailed": "키를 저장하지 못했습니다. 다시 입력하세요.",
       "credentialStatusUnavailable": "키가 저장되었지만 상태를 갱신하지 못했습니다. 설정 영역을 다시 확인하세요.",
       "endpointInvalid": "유효한 HTTPS 엔드포인트 또는 루프백 HTTP 엔드포인트를 입력하세요.",
+      "folderUnusable": "{{product}}에서 키 폴더 {{folder}}을(를) 사용할 수 없습니다.",
+      "folderUnusableInfo": "해당 폴더의 이름을 바꾸고 {{product}}을(를) 다시 시작하세요. 그 후 없는 키가 있으면 다시 추가하세요.",
+      "folderUnusableInfoLabel": "키 폴더 문제를 해결하는 방법",
       "intervalsOwnerUnavailable": "{{product}}에서 이 {{intervals}} 계정이 {{computer}}의 훈련 데이터와 일치하는지 확인하지 못했습니다. 훈련 데이터를 사용할 수 있을 때 다시 시도하세요.",
       "intervalsRuntimeUnavailable": "{{intervals}} 로그인을 활성화하지 못했습니다. 다시 로그인하세요.",
       "intervalsSavedNotActive": "{{intervals}} 로그인은 저장되었지만 코치가 사용을 시작하지 못했습니다. 저장된 키 다시 시도를 선택하여 다시 시도하세요.",
@@ -1132,7 +1075,6 @@
       "unsafeBackend": "앱에서 현재 저장소를 사용해 키를 안전하게 저장할 수 없습니다."
     },
     "footerNote": "훈련 데이터는 {{computer}}에 보관됩니다.",
-    "heading": "채팅하기 전에 코치를 실행하세요",
     "import": {
       "available": "{{imported}}를 가져오고 {{quarantined}}는 보류했습니다. 코치가 라이딩을 사용할 수 있습니다.",
       "choosing": "라이딩 파일 선택 대기 중…",
@@ -1177,11 +1119,9 @@
       "signInAgainHint": "다시 로그인하면 {{computer}}의 키가 교체됩니다. 이전 키는 {{openrouter}}에서 삭제할 때까지 계속 작동합니다.",
       "tryAgain": "다시 시도"
     },
-    "requiredReady": "필수 항목 {{total}}개 중 {{ready}}개 준비됨",
     "retrySavedKeys": "저장된 키 다시 시도",
     "retryStatus": "설정 상태 다시 확인",
     "settingsHeading": "초기 설정",
-    "startCoaching": "코칭 시작",
     "statusUnavailable": "설정 상태를 불러오지 못했습니다. {{product}}이(가) 실행 중인지 확인한 후 다시 시도하세요.",
     "training": {
       "cancelLabel": "{{intervals}} 설정 취소",
@@ -1293,14 +1233,10 @@
         "tooltipBody": "{{source}}는 제3자 AI 도구가 API 데이터를 쓰는 것을 허용하지 않습니다.",
         "tooltipLabel": "활동이 숨겨진 이유는 무엇인가요?",
         "tooltipLead_other": "{{source}}에 의해 활동 {{formattedCount}}개 숨겨짐"
-      },
-      "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}}:{{second}} {{timezone}}",
-      "unknownTimestamp": "동기화 시간 알 수 없음"
+      }
     },
     "update": {
-      "available": "업데이트 가능",
-      "availableVersion": "업데이트 버전 {{version}}을(를) 사용할 수 있습니다",
-      "installVersion": "업데이트 버전 {{version}} 설치",
+      "installVersion": "다시 시작하여 업데이트, 버전 {{version}}",
       "restarting": "다시 시작하는 중…",
       "restartingVersion": "업데이트 버전 {{version}} 설치를 위해 다시 시작하는 중"
     },
@@ -1322,20 +1258,6 @@
     "notice": {
       "protocolFailure": "코칭 답변을 검증하지 못했습니다. 다시 시도하세요.",
       "savedUnverified": "정보를 저장했지만 제 답변을 검증하지 못했습니다. 다시 시도하세요."
-    },
-    "planChange": {
-      "ftpWatts": "FTP(와트)",
-      "futureChanges": "변경은 아직 완료하지 않은 향후 훈련에 적용됩니다.",
-      "option": {
-        "ftp": "FTP 수정"
-      },
-      "separateCreation": "별도로 진행 중인 계획 생성이 아직 열려 있습니다."
-    },
-    "queued": {
-      "retry": "중단된 메시지 재시도"
-    },
-    "view": {
-      "closeContext": "닫기"
     }
   },
   "plan": {
@@ -1450,7 +1372,8 @@
         "beforePlan": "계획 시작 전",
         "rest": "휴식일",
         "today": "{{day}} · 오늘",
-        "weekStarts": "{{day}} · {{week}}주차"
+        "weekStarts": "{{day}} · {{week}}주차",
+        "notPicked": "선택한 라이딩 없음"
       },
       "details": {
         "aWorkout": "워크아웃",
@@ -1863,157 +1786,6 @@
       }
     }
   },
-  "cli": {
-    "language": {
-      "choose": "언어를 선택하세요"
-    },
-    "setup": {
-      "allowlistLockfileIsHeldByAnother": "다른 프로세스가 허용 목록 잠금 파일을 사용 중입니다. 잠금이 해제되면 `{{addSenderCommand}}`를 실행하세요.",
-      "apiKey": "{{provider}} API 키",
-      "baseUrlEnterForDefault": "기본 URL (Enter를 누르면 기본값 사용)",
-      "botTokenDidNotResolveTo": "토큰에 해당하는 유효한 {{telegram}} 봇을 찾지 못했습니다({{value1}}). 계정 확인을 건너뜁니다. 토큰을 수정한 후 `{{setupCommand}}`를 다시 실행하세요.",
-      "cancelSetup": "초기 설정 취소",
-      "captureDiscardedRunAddSenderId": "확인한 계정 정보를 저장하지 않았습니다. 나중에 `{{addSenderCommand}}`를 실행하여 본인 계정을 허용하세요.",
-      "capturedOperatorIdTelegramNameFor": "봇 @{{botUsername}}의 운영자 ID {{capturedId}}을(를) 확인했습니다({{telegram}}: @{{value1}}, 이름: {{value2}}). 저장할까요?",
-      "claudeCodeCliSetupCheckFailed": "{{cli}} 초기 설정 확인 실패: {{value1}}",
-      "claudeProvider": "{{provider}} 구독 ({{cli}})",
-      "codexProvider": "{{provider}} ({{subscription}} 구독)",
-      "configWrittenToRunToStart": "설정을 {{CONFIG_FILE}}에 저장했습니다.\n  `{{binaryName}}`를 실행하여 시작하세요.",
-      "deletedKeychainItem": "키체인 항목 \"{{title}}\"을(를) 삭제했습니다.",
-      "deletedPasswordItem": "{{passwordManager}} 항목 \"{{title}}\"을(를) 삭제했습니다.",
-      "deleteTheOrphanItemSNow_other": "연결되지 않은 항목 {{formattedCount}}개를 지금 삭제할까요?",
-      "enterToKeepExisting": "{{label}} (Enter를 누르면 기존 값 유지)",
-      "enterToSkip": "{{label}} (Enter를 누르면 건너뛰기)",
-      "existingCodexOauthProfileFoundRe": "기존 {{codex}} OAuth 프로필을 찾았습니다. 다시 로그인할까요?",
-      "failedToDeleteItem": "{{backend}} 항목 \"{{title}}\" 삭제 실패: {{value1}}",
-      "failedToPersistAllowlistRunAdd": "허용 목록을 저장하지 못했습니다({{value1}}). 원인을 해결한 후 `{{addSenderCommand}}`를 실행하세요.",
-      "failedToSaveOauthProfile": "OAuth 프로필 저장 실패: {{value1}}",
-      "intervalsIcuApiKey": "{{platform}} API 키",
-      "intervalsIcuAthleteId": "{{platform}} 선수 ID",
-      "isRequired": "{{label}} 항목은 필수입니다.",
-      "isRequiredWhenMigrating": "이전할 때는 {{label}} 항목이 필요합니다.",
-      "keepExistingNoWrite": "기존 값 유지 (저장하지 않음)",
-      "keepingTheRestOfSetupContinues": "`{{prevProvider}}`를 유지하고 나머지 초기 설정을 계속합니다.",
-      "keepInYamlUnchanged": "{{prevBackend}}에 유지 (YAML 변경 없음)",
-      "leftOnSubscriptionBillingSignIn": "구독 결제를 유지합니다. {{claude}} 구독 계정으로 로그인한 후 초기 설정을 다시 실행하세요.",
-      "model": "모델",
-      "modelHints": {
-        "balanced": "균형 잡힌 성능",
-        "cheap": "저렴함",
-        "cheaper": "더 저렴함",
-        "cheapest": "가장 저렴함",
-        "experimental": "실험적",
-        "fast": "빠름",
-        "fastAndCheap": "빠르고 저렴함",
-        "faster": "더 빠름",
-        "manyModels": "키 하나로 여러 모델 사용",
-        "mostCapable": "가장 뛰어난 성능"
-      },
-      "modelName": "모델 이름",
-      "modelNameIsRequired": "모델 이름을 입력하세요",
-      "modelVia": "{{model}} ({{provider}} 제공)",
-      "multiplePasswordVaultsPickOne": "{{passwordManager}} 보관함이 여러 개입니다. 하나를 선택하세요:",
-      "needsSignIn": "로그인 필요",
-      "noAccountConfigured": "설정된 계정 없음",
-      "noChangesWritten": "변경 사항을 저장하지 않았습니다.",
-      "noPairingCodeReceivedWithinThe": "제한 시간 내에 페어링 코드를 받지 못했습니다. {{telegram}} 사용자 ID를 확인한 후 `{{addSenderCommand}}`를 실행하세요. 봇에게 개인 메시지를 보내면 ID를 받을 수 있습니다.",
-      "notInstalled": "설치되지 않음",
-      "oauthSignInFailed": "OAuth 로그인 실패: {{value1}}",
-      "opCliError": "op CLI 오류: {{detail}}",
-      "openaiCodexOauthComplete": "{{provider}} {{codex}} OAuth 완료.",
-      "operatorAlreadyConfiguredIdAllowfromHas_other": "운영자가 이미 설정되어 있습니다(ID: {{operator}}, allowFrom 항목 {{formattedCount}}개). 다시 확인할까요? 기존 항목은 모두 유지됩니다.",
-      "operatorRegisteredId": "운영자를 등록했습니다(ID: {{capturedId}}).",
-      "opSigninDidNotCompleteSuccessfully": "`{{signInCommand}}`가 정상적으로 완료되지 않았습니다. 다른 저장소를 선택하세요.",
-      "optInToAnthropicApiKey": "{{provider}} API 키 결제({{billingSetting}})를 사용할까요? 사용 요금은 API 계정에 청구됩니다.",
-      "otherTypeModelName": "기타 (모델 이름 입력)",
-      "passwordBackendBecameUnavailableMidWizard": "초기 설정 중 {{passwordManager}} 저장소를 사용할 수 없게 되었습니다({{value1}}).",
-      "passwordBackendNotOffered": "{{passwordManager}} 저장소를 선택할 수 없습니다. {{value1}}.",
-      "passwordCliSignedInAs": "{{passwordManager}} CLI ({{signedInAs}} 계정으로 로그인됨)",
-      "passwordCliSignInFirst": "{{passwordManager}} CLI: 먼저 로그인하세요",
-      "passwordDesktopAppIntegrationUnavailableQuit": "{{passwordManager}} 데스크톱 앱 연동을 사용할 수 없습니다. {{passwordManager}} 앱을 종료하고 다시 연 후 초기 설정을 다시 실행하세요",
-      "passwordIsLockedUnlockTheDesktop": "{{passwordManager}}이(가) 잠겨 있습니다. 데스크톱 앱의 잠금을 해제한 후 초기 설정을 다시 실행하세요",
-      "passwordItemAlreadyExistsInVault": "{{passwordManager}} 보관함 \"{{preExistingVault}}\"에 \"{{title}}\" 항목이 이미 있습니다. 어떻게 할까요?",
-      "passwordStillUnavailablePickAnotherBackend": "여전히 {{passwordManager}}을(를) 사용할 수 없습니다. {{value1}}. 다른 저장소를 선택하세요.",
-      "pasteANewValueToMigrate": "{{backend}}로 이전하려면 새 값을 붙여넣으세요",
-      "pasteNewValue": "{{label}} (새 값 붙여넣기)",
-      "plainConfigYaml": "암호화하지 않은 {{configFile}}",
-      "provider": "LLM 제공업체",
-      "replaceWithAProviderFromThis": "`{{prevProvider}}`를 이 목록의 제공업체로 바꿀까요?",
-      "runClaudeOnceInYourTerminal": "터미널에서 `{{command}}`를 한 번 실행하여 로그인한 후 초기 설정을 다시 실행하세요.",
-      "runningOpSigninCompleteThePrompt": "`{{signInCommand}}` 실행 중입니다. 이 터미널의 안내를 완료하세요.",
-      "setup": "{{displayName}} 초기 설정",
-      "setupCancelled": "초기 설정을 취소했습니다.",
-      "setupFailed": "초기 설정 실패: {{value1}}",
-      "setupRequiresAnInteractiveTtySee": "{{setupCommand}} 명령에는 대화형 TTY가 필요합니다. YAML을 직접 편집하려면 README의 'Non-interactive setup'을 참고하세요.\n",
-      "setupWillRegisterYourTelegramAccount": "{{telegram}} 계정을 주 운영자로 등록합니다. {{seconds}}초 이내에 {{telegram}} 앱에서 아래 페어링 코드를 봇에게 보내세요.",
-      "signedInAs": "{{signedInAs}} 계정으로 로그인됨",
-      "skippingOperatorCaptureExistingAllowlistPreserved": "운영자 계정 확인을 건너뜁니다. 기존 허용 목록은 유지됩니다.",
-      "startingOauthSignInChatgptPlus": "OAuth 로그인을 시작합니다. {{subscription}} 이상이 필요합니다.",
-      "storedInKeychain": "{{field}} 항목을 {{keychain}}에 저장했습니다(서비스: {{keychainPrefix}}, 계정: {{account}}). {{configFile}}에는 비밀 정보 대신 {{securityCommand}} 참조를 저장합니다.",
-      "storedInPasswordVault": "{{field}} 항목을 {{passwordManager}} 보관함 \"{{resolvedVault}}\"에 저장했습니다.",
-      "storedUnencryptedOnDiskMode": "디스크에 암호화하지 않고 저장됨 (모드 {{permissions}})",
-      "switchBackendFromTo": "{{label}}: 저장소를 {{prevBackend}}에서 {{backend}}로 바꿀까요?",
-      "telegramBotToken": "{{telegram}} 봇 토큰",
-      "trimmedWhitespaceFromPasted": "붙여넣은 {{field}}의 앞뒤 공백을 제거했습니다.",
-      "unknown": "알 수 없음",
-      "unknownError": "알 수 없는 오류",
-      "update": "{{CONFIG_FILE}}을(를) 업데이트할까요?",
-      "updatedInKeychain": "{{keychain}}의 {{field}} 항목을 업데이트했습니다(서비스: {{keychainPrefix}}, 계정: {{account}}). {{configFile}}에는 비밀 정보 대신 {{securityCommand}} 참조를 저장합니다.",
-      "updatedInPasswordVault": "{{passwordManager}} 보관함 \"{{resolvedVault}}\"의 {{field}} 항목을 업데이트했습니다.",
-      "updateWithNewValue": "새 값으로 업데이트",
-      "whereToStoreSecrets": "비밀 정보를 어디에 저장할까요?",
-      "wizardFailedAfterCreatingNewBackend_other": "새 저장소 항목 {{formattedCount}}개를 만든 후 초기 설정에 실패했습니다. 이 항목들은 아직 {{configFile}}에 등록되지 않았습니다.",
-      "wizardOrphanedBackendItemsCreatedThis": "[wizard] 이번 실행에서 만든 연결되지 않은 저장소 항목입니다. 필요하면 직접 삭제하세요:",
-      "yourCurrentProviderIsNotOffered": "현재 제공업체 `{{prevProvider}}`는 초기 설정에서 선택할 수 없습니다. 초기 설정을 다시 실행하면 다른 제공업체로 바뀝니다."
-    },
-    "startup": {
-      "allowedSenders_other": "허용된 발신자 ({{formattedCount}}명):",
-      "botPollingConflict": "{{telegram}}에서 충돌({{code}})을 보고했습니다. 다른 인스턴스가 이미 이 봇 토큰을 폴링하고 있습니다. 다른 인스턴스를 중지한 후 다시 시작하세요.",
-      "botTokenRejected": "{{telegram}}에서 봇 토큰을 거부했습니다({{status}}). 토큰이 폐기되었거나 유효하지 않습니다. {{botFather}}에서 새 토큰을 생성하여 설정을 업데이트한 후 다시 시작하세요.",
-      "canceled": "취소했습니다.",
-      "capturedOperatorIdFor": "  @{{botUsername}}의 운영자 ID를 확인했습니다",
-      "cliModeTypeYourMessage": "{{displayName}} (CLI 모드). 메시지를 입력하세요:",
-      "codexCheckFailed": "{{provider}} CLI 시작 확인 실패: {{detail}}",
-      "codexDisabled": "이 인스턴스에서는 {{provider}} 에이전트 제공업체가 활성화되어 있지 않습니다({{config}}에서 {{setting}} 설정). 실험적 기능으로, 기본적으로 꺼져 있습니다.",
-      "codexWindowsUnsupported": "{{provider}} 에이전트 제공업체는 아직 {{windows}}를 지원하지 않습니다({{macos}} 및 {{linux}}만 지원). 프로젝트 백로그에서 {{windows}} 지원 진행 상황을 확인하세요.",
-      "configError": "설정 오류: {{message}}",
-      "confirmYN": "확인: {{summary}}? [{{answers}}]: ",
-      "displayName": "  표시 이름: {{value1}}",
-      "error": "오류: {{msg}}",
-      "errorDetail": "오류 세부 정보:",
-      "hasNoAllowedSendersConfigured": "\n{{displayName}}에 허용된 발신자가 설정되어 있지 않습니다.\n",
-      "linesLastModified_other": "  {{chatId}}  {{formattedCount}}줄  마지막 수정 {{lastModified}}",
-      "memoryFlushDidNotFinishBefore": "종료 전에 기억 저장을 완료하지 못했습니다:",
-      "noLlmApiKeyFoundRun": "LLM API 키를 찾지 못했습니다. `{{setupCommand}}`를 실행하여 설정하거나 {{apiKeyVariable}}을(를) 설정하세요. 제공업체별 환경 변수도 사용할 수 있습니다: {{anthropicVariable}}, {{openaiVariable}}, {{googleVariable}}, {{deepseekVariable}}, {{alibabaVariable}}, {{minimaxVariable}}, {{moonshotVariable}}, {{zaiVariable}}, {{openrouterVariable}}.",
-      "operatorNotCapturedBotWillStart": "운영자 계정을 확인하지 못했습니다({{status}}). 봇이 페어링 모드로 시작됩니다. 봇에게 개인 메시지를 보내 사용자 ID를 받은 후 `{{addSenderCommand}}`를 실행하세요.",
-      "operatorRegisteredIdStartingBot": "운영자를 등록했습니다(ID: {{capturedId}}). 봇 시작 중...",
-      "policy": "정책: {{dmPolicy}}",
-      "pressCtrlCToSkipYou": "({{interruptKey}}를 누르면 건너뜁니다. 나중에 `{{addSenderCommand}}`를 실행할 수 있습니다.)\n",
-      "primaryOperator": "주 운영자: {{value1}}",
-      "saveThisAsThePrimaryOperator": "이 계정을 주 운영자로 저장할까요? [{{answers}}]: ",
-      "senderAdded": "발신자 {{id}}을(를) 추가했습니다.",
-      "senderAddedAt": "  추가됨 {{added}}",
-      "senderRemoved": "발신자 {{id}}을(를) 삭제했습니다.",
-      "sendYourBotThePairingCode": "소유자로 등록하려면 {{seconds}}초 이내에 본인의 {{telegram}} 계정에서 아래 페어링 코드를 봇에게 보내세요.\n",
-      "sessionCandidates_other": "세션 후보 ({{formattedCount}}개):",
-      "shutdownEncounteredAnError": "종료 중 오류 발생: {{value1}}",
-      "shuttingDownFinishingInFlightMessages": "\n종료 중입니다. 처리 중인 메시지를 마무리하고 있습니다...",
-      "startupHookFailedContinuingWithBinary": "시작 훅 실패: {{value1}}. 실행 파일 시작을 계속합니다.",
-      "syncingTrainingDataFromIntervalsIcu": "{{platform}}에서 훈련 데이터 동기화 중…",
-      "telegram": "  {{telegram}}:     @{{value1}}",
-      "telegramModeIsRunningOpenTelegram": "{{displayName}} ({{telegram}} 모드) 실행 중입니다. {{telegram}}을(를) 열고 봇에게 메시지를 보내세요. 중지하려면 {{interruptKey}}를 누르세요.",
-      "telegramShutdownDrainIsUnavailable": "{{telegram}} 종료 시 대기 중인 메시지를 마무리하는 기능을 사용할 수 없습니다",
-      "text": "  {{id}}{{value1}}",
-      "unknownCommand": "알 수 없는 명령: {{command}}\n",
-      "usageCommandCommandsSetupInteractiveWizard": "사용법: {{binaryName}} [command]\n\n명령:\n  {{setup}}                     설정 파일을 만드는 대화형 초기 설정\n  {{version}}                   현재 버전 표시\n  {{addSender}}       {{telegram}} 사용자 ID의 봇 사용 허용\n  {{removeSender}}    이전에 허용한 {{telegram}} 사용자 ID의 권한 취소\n  {{listSenders}}              현재 허용 목록과 알려진 세션 후보 표시\n  (없음)                    코칭 에이전트 시작 ({{telegram}} 또는 CLI 모드)\n\n옵션:\n  {{help}}                    이 도움말 표시",
-      "usageUserid": "사용법: {{binaryName}} {{command}} <userId>",
-      "userId": "  사용자 ID:      {{capturedId}}"
-    },
-    "update": {
-      "installing": "{{package}} 설치 중...",
-      "managedDeployment": "이 배포는 컨테이너 이미지를 통해 업데이트됩니다. {{railway}} 이미지 자동 업데이트가 켜져 있으면 설정된 유지 관리 시간에 {{railway}}에서 최신 {{registry}} 이미지를 다시 배포합니다. 그렇지 않으면 {{railway}}에서 최신 이미지로 서비스를 다시 배포하세요."
-    }
-  },
   "coach": {
     "error": {
       "modelUnavailable": "{{provider}}에서 더 이상 이 모델을 제공하지 않습니다. 설정의 코치에서 다른 모델을 선택한 후 메시지를 다시 보내 주세요.",
@@ -2028,7 +1800,13 @@
       "freeCoachCredits": "무료 크레딧을 모두 사용했습니다. 다른 AI를 선택하려면 컴퓨터에서 {{product}}을(를) 여세요.",
       "freeCoachNotEnough": "답변에 필요한 무료 크레딧이 부족합니다. 다른 AI를 선택하려면 컴퓨터에서 {{product}}을(를) 여세요.",
       "freeCoachOtherDevice": "Free Coach가 다른 기기에서 로그인되어 있습니다. 다시 로그인하려면 컴퓨터에서 {{product}}을(를) 여세요.",
-      "providerRefused": "{{provider}}에서 요청을 거부했습니다. 설정에서 다른 모델이나 AI를 선택한 다음 메시지를 다시 보내 주세요."
+      "noteSaved": "코치가 메모를 저장했지만 메시지에 답변하지 못했습니다.",
+      "noteSavedInfoLabel": "문제 내용",
+      "noteSavedReplyCut": "코치가 메모를 저장했지만 답변이 끊겼습니다.",
+      "providerRefused": "{{provider}}에서 요청을 거부했습니다. 설정에서 다른 모델이나 AI를 선택한 다음 메시지를 다시 보내 주세요.",
+      "replyCut": "답변이 끝나기 전에 끊겼습니다.",
+      "replyCutInfo": "다시 시도는 새 답변으로 바꾸고, 버리기는 여기 있는 내용을 그대로 둡니다.",
+      "replyCutInfoLabel": "다시 시도와 버리기의 차이"
     },
     "fallback": {
       "stepLimit": "데이터를 모으다가 처리 단계 한도에 도달했습니다. 계속해 달라고 말씀하시면 멈춘 곳부터 이어가겠습니다.",
@@ -2277,8 +2055,6 @@
       "freeModel": "{{provider}} 무료 모델을 사용 중입니다. 하루 무료 요청 수가 제한되어 있습니다.",
       "freeModelInfo": "{{provider}}에서는 하루 무료 요청 수가 제한되며, 답변 하나에 여러 요청이 쓰일 수 있습니다.",
       "freeModelInfoLabel": "{{provider}} 무료 모델 정보",
-      "interruptedNothingSaved": "답변이 저장되기 전에 끊겼습니다.",
-      "keptAtStop": "중지를 눌렀을 때 저장된 부분만 남습니다.",
       "key": {
         "addApiCredit": "API 크레딧 추가",
         "auth": "{{provider}}에서 이 키를 받아들이지 않았습니다.",
@@ -2306,6 +2082,7 @@
       "refused": "{{provider}}에서 이 요청을 거부했습니다.",
       "check": {
         "notAnswering": "{{provider}}에서 테스트 메시지에 응답하지 않아 답변이 실패할 수 있습니다.",
+        "refused": "{{provider}}에서 마지막 메시지를 거부했습니다. 다시 시도하려면 새 메시지를 보내세요.",
         "unreachable": "{{product}}에서 {{provider}}에 연결하지 못해 답변이 실패할 수 있습니다."
       }
     },
@@ -2501,7 +2278,9 @@
         "titleEvent_other": "{{name}}까지 {{weeks}}주",
         "titleFitness_other": "{{weeks}}주 · {{name}}",
         "titleFocus_other": "{{weeks}}주 {{focus}} 계획",
-        "totals_other": "워크아웃 {{workouts}}개, 총 {{hours}}시간입니다."
+        "totals_other": "워크아웃 {{workouts}}개, 총 {{hours}}시간입니다.",
+        "titleBase_other": "{{weeks}}주 베이스 계획",
+        "baseNote": "이 베이스 계획은 {{end}}에 끝나며, {{name}} 날짜는 그 이후인 {{date}}입니다."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}}주",
@@ -2589,7 +2368,9 @@
         "skip": "건너뛰기",
         "summaryLabel": "계획 초안, 업데이트됨",
         "title": "계획에 반영할 일정이나 제한이 있나요?",
-        "updated_other": "제한 {{limits}}개를 반영해 업데이트됨"
+        "updated_other": "제한 {{limits}}개를 반영해 업데이트됨",
+        "addFirst": "제한 추가",
+        "needsWorkingAi": "코치가 이 제한을 읽으려면 작동하는 AI가 필요합니다."
       },
       "newPlan": "새 계획",
       "noWorkouts": "이번 주에는 워크아웃이 없습니다.",
@@ -2695,7 +2476,9 @@
       "workout": {
         "repeat": "{{target}}로 {{times}} × {{duration}}",
         "steady": "{{target}}로 {{duration}}"
-      }
+      },
+      "pickDaily": "라이딩은 채팅에서 하루씩 직접 고릅니다.",
+      "untilApprove": "승인하기 전에는 intervals.icu로 아무것도 전송되지 않습니다."
     },
     "planReference": {
       "active": "활성",
@@ -2735,6 +2518,7 @@
       "spendCap": "일일 지출 한도에 도달했습니다. 내일 또는 한도를 올리면 전송됩니다."
     },
     "reply": {
+      "notComplete": "이 답변은 완성되지 않았습니다.",
       "readingData": "훈련 데이터 확인 중…",
       "stopFailed": "답변을 중지할 수 없습니다. 중지를 다시 누르세요.",
       "thinking": "코치가 답변 중…"

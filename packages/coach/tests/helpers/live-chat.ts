@@ -92,6 +92,7 @@ export async function liveChat(
     readonly reply?: Reply;
     readonly llm?: Config["llm"];
     readonly prepare?: (home: AthleteHome) => void | Promise<void>;
+    readonly sendsRealRequests?: boolean;
   } = {},
 ) {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: START_MS });
@@ -113,6 +114,7 @@ export async function liveChat(
         now: () => Date.now(),
         llm,
         onPorts: (given) => (ports = given),
+        sendsRealRequests: options.sendsRealRequests ?? false,
       },
     );
     const invocations = createInvocationCoordinator();

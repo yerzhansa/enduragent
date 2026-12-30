@@ -208,6 +208,17 @@ describe("the calendar read", () => {
     await opened.close();
   });
 
+  it("takes the ride days of an older Plan without a saved Draft as fixed", async () => {
+    const opened = await store();
+    await activePlan(opened, [planWorkout(1, MONDAY)]);
+    const read = await readPlanCalendar(deps(opened), {
+      startDateKey: MONDAY,
+      endDateKey: MONDAY + 6,
+    });
+    expect(read.plan?.mode).toBe("fixed");
+    await opened.close();
+  });
+
   it("counts done time once per workout and leaves kept and removed workouts out of the totals", async () => {
     const opened = await store();
     const workouts = [

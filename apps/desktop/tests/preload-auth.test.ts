@@ -106,6 +106,7 @@ interface AuthBridge {
   cancelIntervalsSignIn(): Promise<unknown>;
   reopenIntervalsSignIn(): Promise<unknown>;
   onIntervalsSignInProgress(listener: (phase: unknown) => void): () => void;
+  onIntervalsSignInSettled(listener: () => void): () => void;
   openRouterSignIn(input: unknown): Promise<unknown>;
   startOpenRouterCodeSignIn(input: unknown): Promise<unknown>;
   useCopiedOpenRouterCode(operationId: unknown): Promise<unknown>;
@@ -381,6 +382,7 @@ describe("desktop preload ChatGPT auth", () => {
         "onDroppedChatAttachments",
         "onDroppedImportFiles",
         "onIntervalsSignInProgress",
+        "onIntervalsSignInSettled",
         "onOpenRouterSignInProgress",
         "onOpenSettings",
         "onUpdateState",
@@ -663,6 +665,16 @@ describe("desktop preload ChatGPT auth", () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  it("copies an Intervals.icu sign-in that waits for a reply", async () => {
+    const result = {
+      outcome: "saved-not-active",
+      current: { slot: "intervals-icu", state: "configured", runtimeState: "waiting" },
+    };
+    mocks.invoke.mockResolvedValueOnce(result);
+
+    await expect(bridge.signInWithIntervals()).resolves.toEqual(result);
+  });
+
   it("copies a retired pasted Intervals.icu key kept after a refused sign-in", async () => {
     const result = {
       outcome: "refused",
@@ -746,6 +758,8 @@ describe("desktop preload ChatGPT auth", () => {
     "encryption-unavailable",
     "unsafe-backend",
     "storage-failed",
+    "key-folder-unusable",
+    "telegram-folder-unusable",
     "runtime-unavailable",
   ] as const)("accepts the closed Intervals.icu refusal reason %s", async (reason) => {
     const result = {
@@ -880,6 +894,21 @@ describe("desktop preload ChatGPT auth", () => {
     expect(received).toHaveLength(2);
     expect(() => bridge.onIntervalsSignInProgress("listener" as never)).toThrow(TypeError);
     expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it("forwards the end of an Intervals.icu sign-in's wait without any content", () => {
+    const onSettled = ipcListener("desktop:intervals:sign-in-settled");
+    const listener = vi.fn();
+    const dispose = bridge.onIntervalsSignInSettled(listener);
+
+    onSettled(undefined, { credential: "fixture-token" });
+    expect(listener).toHaveBeenCalledExactlyOnceWith();
+
+    dispose();
+    dispose();
+    onSettled(undefined, undefined);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(() => bridge.onIntervalsSignInSettled("listener" as never)).toThrow(TypeError);
   });
 
   it("delivers Intervals.icu progress to every listener and rethrows a listener failure", () => {
@@ -1351,6 +1380,15 @@ describe("desktop preload ChatGPT auth", () => {
     ]);
   });
 
+  it("accepts a Store-managed update state with no extra fields", async () => {
+    mocks.invoke
+      .mockResolvedValueOnce({ status: "store-managed" })
+      .mockResolvedValueOnce({ status: "store-managed", version: "2026.7.23" });
+
+    await expect(bridge.getUpdateState()).resolves.toEqual({ status: "store-managed" });
+    await expect(bridge.getUpdateState()).rejects.toBeInstanceOf(TypeError);
+  });
+
   it("reads and sets Start at login with strict arguments and copied states", async () => {
     mocks.invoke
       .mockResolvedValueOnce({ kind: "known", enabled: false })
@@ -1651,6 +1689,12 @@ describe("desktop preload ChatGPT auth", () => {
       "enduragent:onboarding:credential-status",
       "enduragent:onboarding:credential-retry",
     ]);
+
+    const waiting = statuses.map((status) =>
+      status.slot === "intervals-icu" ? { ...status, runtimeState: "waiting" } : status,
+    );
+    mocks.invoke.mockResolvedValueOnce(waiting);
+    await expect(bridge.credentialStatuses()).resolves.toEqual(waiting);
   });
 
   it("validates credential recovery status, retry, and reset results", async () => {
@@ -1675,11 +1719,45 @@ describe("desktop preload ChatGPT auth", () => {
     ]);
   });
 
+  it.each(["key-folder-unusable", "telegram-folder-unusable"])(
+    "tells the window that a folder is the cause: %s",
+    async (reason) => {
+      const selection = {
+        catalogRevision: 7,
+        provider: "openrouter",
+        model: "athlete-model",
+        endpoint: { mode: "default" },
+      };
+      const answers = [
+        [{ state: "unavailable", folder: reason }, () => bridge.credentialRecoveryStatus()],
+        [{ status: "refused", reason }, () => bridge.resetAllCredentials()],
+        [
+          { credential: "anthropic", status: "refused", reason },
+          () => bridge.deleteCredential({ credential: "anthropic" }),
+        ],
+        [
+          { slot: "anthropic", status: "refused", reason },
+          () => bridge.writeCredential({ slot: "anthropic", value: "obviously-fake-key" }),
+        ],
+        [
+          { status: "refused", operationId: "or-1", reason },
+          () => bridge.openRouterSignIn({ operationId: "or-1", selection }),
+        ],
+      ] as const;
+      for (const [answer, ask] of answers) {
+        mocks.invoke.mockResolvedValueOnce(answer);
+        await expect(ask()).resolves.toEqual(answer);
+      }
+    },
+  );
+
   it("rejects widened or malformed credential recovery and reset results", async () => {
     for (const malformed of [
       { state: "ready", unverifiedEnvelopes: -1 },
       { state: "ready", unverifiedEnvelopes: 0, extra: true },
       { state: "locked", unverifiedEnvelopes: 1 },
+      { state: "locked", folder: "key-folder-unusable" },
+      { state: "unavailable", folder: "/Users/alex/credentials-v1" },
       { state: "unknown" },
     ]) {
       mocks.invoke.mockResolvedValueOnce(malformed);

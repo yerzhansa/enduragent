@@ -66,8 +66,6 @@ export function chatRpcDefault(request: ChatRpcRequest): readonly string[] {
     case "getChatAttachmentComposer":
     case "saveChatAttachmentDraftText":
       return rpcReply(emptyAttachmentComposer);
-    case "hasSession":
-      return rpcReply({ hasSession: true });
     case "getCoachDecision":
       return rpcReply({ decision: null });
     case "getChatQueue":

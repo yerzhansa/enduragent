@@ -110,7 +110,3 @@ export async function activate(page: Page): Promise<void> {
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: /^Activate (?:new )?Plan$/u }).click();
 }
-
-export async function cardVersion(backend: PlanCreationBackend): Promise<number> {
-  return (await backend.card())?.version ?? 0;
-}

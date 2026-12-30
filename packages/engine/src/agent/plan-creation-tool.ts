@@ -7,7 +7,7 @@ import {
 } from "@enduragent/coach-contract";
 import { z } from "zod";
 import type { PlanCreationPort } from "../host-ports.js";
-import { getTurnContext, type TurnContext } from "./turn-context.js";
+import { getTurnContext, markActed, type TurnContext } from "./turn-context.js";
 
 export const PLAN_CREATION_TOOL_NAME = "start_plan_creation";
 export const PLAN_CREATION_CHANGE_TOOL_NAME = "change_plan_creation";
@@ -68,7 +68,10 @@ export function createPlanCreationTool(input: { readonly planCreation: PlanCreat
       const context = getTurnContext(options);
       if (context?.chatId !== "desktop") return { status: "unavailable" as const };
       const result = await input.planCreation.open();
-      if (result.status === "opened") openedIn.add(context);
+      if (result.status === "opened") {
+        openedIn.add(context);
+        markActed(options);
+      }
       return result;
     },
   });
@@ -83,7 +86,10 @@ export function createPlanCreationChangeTool(input: { readonly planCreation: Pla
       const context = getTurnContext(options);
       if (context?.chatId !== "desktop") return { status: "unavailable" as const };
       const result = await input.planCreation.change(change);
-      if (result.status === "changed") openedIn.add(context);
+      if (result.status === "changed") {
+        openedIn.add(context);
+        markActed(options);
+      }
       return result;
     },
   });

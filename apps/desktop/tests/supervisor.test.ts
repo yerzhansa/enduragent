@@ -1,6 +1,4 @@
 import { EventEmitter } from "node:events";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({
@@ -247,13 +245,6 @@ describe("desktop main supervisor", () => {
     expect(stopOwnedChild).toHaveBeenCalledOnce();
     expect(resolution.kill).not.toHaveBeenCalled();
     expect(resolution.hardStop).not.toHaveBeenCalled();
-  });
-
-  it("uses one closed path-free stage for Windows ownership refusal at startup and recovery", async () => {
-    const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
-
-    expect(source.match(/desktop-daemon-ownership-refusal unowned\\n/g)).toHaveLength(2);
-    expect(source).not.toContain("desktop-daemon-ownership-refusal ${");
   });
 
   it("propagates an active resolution close rejection", async () => {

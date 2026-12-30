@@ -10,8 +10,8 @@ EXTENDS Naturals
 \*   - packages/engine/src/agent/session-lock.ts:
 \*       withSessionLock, drainSessionLocks
 \*   - packages/engine/src/agent/coach-agent.ts:
-\*       flushNewMessages, queueFlush, settle, chat (recovery flush + pre-compaction),
-\*       resetSession
+\*       flushNewMessages, queueFlush, settle,
+\*       chat (stale reset, recovery flush + pre-compaction)
 \*   - packages/core/src/agent/conversation-store.ts:
 \*       resetConversation, finishReset, recoverIntent
 
@@ -21,7 +21,7 @@ CONSTANTS
   DrainLoopsUntilLocksSettle,              \* session-lock.ts: drainSessionLocks loops over chained locks
   RecoveryFlushMergesRamAndDisk,           \* coach-agent.ts: recovery flush keeps disk archive when ramPending > 0
   PreCompactionFlushBoundsCountToHistory,  \* coach-agent.ts: pre-compaction flush does not over-advance past history
-  RecoverIntentPreservesFlushPending       \* conversation-store.ts: recoverIntent preserves flushPending flag
+  RecoverIntentPreservesFlushPending       \* conversation-store.ts: recoverIntent finishes the reset flush-pending
 
 VARIABLES
   proc,              \* "boot" | "running" | "closing" | "exited" | "crashed" | "rebooted"
@@ -33,7 +33,7 @@ VARIABLES
   drainState,        \* "idle" | "wait-p1" | "wait-p2" | "settled" (drainSessionLocks)
   flushEverChained,  \* TRUE if queueFlush chained P2 onto locks during an active turn
   memState,          \* "clean" | "ram-only" | "ram-and-disk" | "disk-only" | "flushed" | "dropped-disk"
-  resetIntent,       \* On-disk reset intent: "none" | "explicit-pending"
+  resetIntent,       \* On-disk reset intent: "none" | "pending"
   overAdvanced       \* "none" | "checked-ok" | "over-advanced" (pre-compaction lastFlushMessageCount)
 
 vars == <<
@@ -53,7 +53,7 @@ TypeOK ==
   /\ drainState \in {"idle", "wait-p1", "wait-p2", "settled"}
   /\ flushEverChained \in BOOLEAN
   /\ memState \in {"clean", "ram-only", "ram-and-disk", "disk-only", "flushed", "dropped-disk"}
-  /\ resetIntent \in {"none", "explicit-pending"}
+  /\ resetIntent \in {"none", "pending"}
   /\ overAdvanced \in {"none", "checked-ok", "over-advanced"}
 
 Init ==
@@ -234,15 +234,16 @@ PreCompactionTurnFails ==
        flushEverChained, memState, resetIntent
      >>
 
-\* Explicit resetSession (coach-agent.ts:2098-2110) fails its pre-reset flush, writes a
-\* ResetIntentRecord with flushPending=true in ConversationStore, and the process crashes
-\* before finishReset executes.
-ExplicitResetCrashesMidIntent ==
+\* A turn finds a stale session and resets it (coach-agent.ts chat). ConversationStore writes
+\* a ResetIntentRecord, and the process crashes before finishReset executes. An intent that
+\* an older version left on disk with reason "explicit-reset" is recovered the same way.
+StaleResetCrashesMidIntent ==
   /\ proc = "running"
+  /\ turnLock = "in-turn"
   /\ memState = "clean"
   /\ resetIntent = "none"
   /\ proc' = "crashed"
-  /\ resetIntent' = "explicit-pending"
+  /\ resetIntent' = "pending"
   /\ schedPhase' = "stopped"
   /\ turnLock' = "idle"
   /\ flushLock' = "none"
@@ -287,7 +288,7 @@ ProcessExits ==
 Reboot ==
   /\ proc \in {"exited", "crashed"}
   /\ proc' = "rebooted"
-  /\ IF resetIntent = "explicit-pending"
+  /\ IF resetIntent = "pending"
      THEN /\ resetIntent' = "none"
           /\ memState' =
                IF RecoverIntentPreservesFlushPending THEN "disk-only" ELSE "dropped-disk"
@@ -311,7 +312,7 @@ Next ==
   \/ StaleResetArchivesDisk
   \/ RecoveryFlushRuns
   \/ PreCompactionTurnFails
-  \/ ExplicitResetCrashesMidIntent
+  \/ StaleResetCrashesMidIntent
   \/ CloseStarts
   \/ ProcessExits
   \/ Reboot

@@ -210,6 +210,11 @@ export async function turnAttempts(
   }
 }
 
+export function hasCoachText({ displayJson }: Pick<CoachTimelineEntry, "displayJson">): boolean {
+  const { coachText } = JSON.parse(displayJson) as TranscriptTurnRecord;
+  return /\S/u.test(coachText);
+}
+
 export async function retriedTurnSeqs(
   repository: Pick<CoachTimelineRepository, "readEntriesById">,
   entries: readonly Pick<CoachTimelineEntry, "displayJson">[],

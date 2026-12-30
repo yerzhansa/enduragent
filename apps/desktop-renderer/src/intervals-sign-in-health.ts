@@ -121,6 +121,8 @@ export function createIntervalsSignInHealth(
     follow(coordinator, focusTarget) {
       let notInUse = false;
       let requestedForKey = false;
+      let lastSyncFailed = false;
+      let signInWasRefused = false;
       let recheck:
         | { readonly every: number; readonly timer: ReturnType<typeof setInterval> }
         | undefined;
@@ -134,8 +136,19 @@ export function createIntervalsSignInHealth(
         if (every === undefined) return;
         recheck = { every, timer: setInterval(() => void refresh(), every) };
       };
+      const replacesRefusedSignIn = (snapshot: RuntimeConfigSnapshot): boolean => {
+        const refused = intervalsSignInRejected(snapshot);
+        if (!refused && !snapshot.intervals.credential_configured) return false;
+        const replaces = signInWasRefused && !refused;
+        signInWasRefused = refused;
+        return replaces;
+      };
       const onSnapshot = (snapshot: RuntimeConfigSnapshot): void => {
-        if (!notInUse) return;
+        const replaced = replacesRefusedSignIn(snapshot);
+        if (!notInUse) {
+          if (replaced && lastSyncFailed) void coordinator.request();
+          return;
+        }
         if (!snapshot.intervals.credential_configured) {
           requestedForKey = false;
           return;
@@ -147,6 +160,7 @@ export function createIntervalsSignInHealth(
       snapshotListeners.add(onSnapshot);
       const unsubscribe = coordinator.subscribe((state) => {
         notInUse = signInNotInUse(state);
+        lastSyncFailed = state.status === "failed";
         if (!notInUse && !syncInProgress(state)) requestedForKey = false;
         recheckEvery(recheckEveryMs(state));
         if (state.status === "succeeded" || state.status === "failed") void refresh();
