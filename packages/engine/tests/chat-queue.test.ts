@@ -507,43 +507,6 @@ describe("engine durable chat queue", () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it("fences queue execution behind a paused reset for the same chat", async () => {
-    let releaseFlush!: () => void;
-    const flushStarted = new Promise<void>((resolve) => {
-      releaseFlush = resolve;
-    });
-    let allowFlush!: () => void;
-    const flushGate = new Promise<void>((resolve) => {
-      allowFlush = resolve;
-    });
-    const generate = vi.fn(async (request: ModelTransportRequest) => {
-      if (request.options.caller === "flush") {
-        releaseFlush();
-        await flushGate;
-        return generated("Flush complete");
-      }
-      return generated("Unexpected queue response");
-    });
-    const { engine, ports } = setup(undefined, generate);
-    ports.chatStore.overwriteHistory("desktop", [{ role: "user", content: "Earlier message" }]);
-    enqueue(ports, {
-      chatId: "desktop",
-      submissionId: "submission-1",
-      text: "Queued during reset race",
-    });
-
-    const reset = engine.resetSession({ chatId: "desktop" });
-    await flushStarted;
-    const resume = engine.resumeChatQueue!({ chatId: "desktop" });
-    await Promise.resolve();
-    expect(generate).toHaveBeenCalledTimes(1);
-    allowFlush();
-
-    await expect(reset).resolves.toMatchObject({ memoryFlushed: true });
-    await expect(resume).resolves.toMatchObject({ snapshot: { items: [] } });
-    expect(generate).toHaveBeenCalledTimes(1);
-  });
-
   it("reconciles a durably projected claimed turn without rerunning it", async () => {
     const generate = vi.fn(async () => generated("Unexpected"));
     const { engine, ports } = setup(undefined, generate);

@@ -101,31 +101,6 @@ function listArchives(chatId: string): string[] {
 }
 
 describe("reset-path flush guards", () => {
-  it("resetSession archives the session even when the memory flush throws", async () => {
-    const complete = vi.fn(async () => {
-      throw new Error("boom");
-    });
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const agent = await setupAgent(complete);
-    seedSession("reset-guard", [
-      { role: "user", content: "we agreed: hold volume this week", ts: STALE_TS },
-      { role: "assistant", content: "yes - hold volume, recheck Friday", ts: STALE_TS },
-    ]);
-
-    await expect(agent.resetSession("reset-guard")).resolves.toEqual({ memoryFlushed: false });
-
-    expect(complete).toHaveBeenCalledTimes(2);
-    expect(agent.hasSession("reset-guard")).toBe(false);
-    const archives = listArchives("reset-guard");
-    expect(archives).toHaveLength(1);
-    const archived = readFileSync(join(dataDir, "sessions", archives[0]), "utf-8");
-    expect(archived).toContain("hold volume this week");
-    expect(archived).toContain("recheck Friday");
-    expect(
-      warnSpy.mock.calls.some((c) => String(c[0]).includes("Pre-reset memory flush failed")),
-    ).toBe(true);
-  });
-
   it("freshness-expiry reset archives and the chat continues when the flush throws", async () => {
     let n = 0;
     const complete = vi.fn(async () => {
@@ -218,24 +193,6 @@ describe("reset-path flush guards", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("resetSession flushes and archives without a failure warn when the LLM is healthy", async () => {
-    const complete = vi.fn(async () => mkAssistant("noted"));
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const agent = await setupAgent(complete);
-    seedSession("healthy-reset", [
-      { role: "user", content: "remember my FTP is 247", ts: STALE_TS },
-    ]);
-
-    await expect(agent.resetSession("healthy-reset")).resolves.toEqual({ memoryFlushed: true });
-
-    expect(complete).toHaveBeenCalledTimes(1);
-    expect(agent.hasSession("healthy-reset")).toBe(false);
-    expect(listArchives("healthy-reset")).toHaveLength(1);
-    expect(
-      warnSpy.mock.calls.some((c) => String(c[0]).includes("Pre-reset memory flush failed")),
-    ).toBe(false);
   });
 });
 
@@ -357,13 +314,15 @@ describe("reset archive re-flush", () => {
     ]);
   }
 
-  it("a New conversation flush that failed is retried after a restart, then never again", async () => {
+  it("a stale reset while the model is down flushes after a restart, then never again", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { state, complete } = modelDownUntilHealthy();
     const before = await setupAgent(complete);
     seedKneeTalk("knee");
-    await expect(before.resetSession("knee")).resolves.toEqual({ memoryFlushed: false });
+    await expect(before.chat("knee", "hello")).rejects.toThrow("402 Payment Required");
+    await drain("knee");
     expect(state.flushCalls).toHaveLength(2);
+    expect(listArchives("knee")).toHaveLength(1);
 
     vi.resetModules();
     const restarted = await setupAgent(complete);
@@ -381,12 +340,13 @@ describe("reset archive re-flush", () => {
     expect(listFlushMarkers("knee")).toHaveLength(0);
   });
 
-  it("a New conversation flush that failed is retried once in the same process", async () => {
+  it("a stale reset while the model is down flushes once in the same process", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { state, complete } = modelDownUntilHealthy();
     const agent = await setupAgent(complete);
     seedKneeTalk("knee-same");
-    await expect(agent.resetSession("knee-same")).resolves.toEqual({ memoryFlushed: false });
+    await expect(agent.chat("knee-same", "hello")).rejects.toThrow("402 Payment Required");
+    await drain("knee-same");
 
     state.healthy = true;
     expect(await agent.chat("knee-same", "plan tomorrow")).toBe("reply-1");
@@ -400,18 +360,19 @@ describe("reset archive re-flush", () => {
     expect(listFlushMarkers("knee-same")).toHaveLength(0);
   });
 
-  it("a New conversation that saved its memory leaves nothing for a restarted coach to flush", async () => {
+  it("a stale reset that saved its memory leaves nothing for a restarted coach to flush", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { state, complete } = modelDownUntilHealthy();
     state.healthy = true;
     const before = await setupAgent(complete);
     seedKneeTalk("knee-saved");
-    await expect(before.resetSession("knee-saved")).resolves.toEqual({ memoryFlushed: true });
+    expect(await before.chat("knee-saved", "hello")).toContain("reply-1");
+    await drain("knee-saved");
     expect(state.flushCalls).toHaveLength(1);
 
     vi.resetModules();
     const restarted = await setupAgent(complete);
-    expect(await restarted.chat("knee-saved", "plan tomorrow")).toBe("reply-1");
+    expect(await restarted.chat("knee-saved", "plan tomorrow")).toBe("reply-2");
     await drain("knee-saved");
 
     expect(state.flushCalls).toHaveLength(1);

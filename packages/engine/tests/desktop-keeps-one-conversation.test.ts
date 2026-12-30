@@ -80,15 +80,14 @@ async function talkAcrossTheResetHour(chatId: string) {
   await agent.chat(chatId, "My left knee is sore after Sunday's ride.");
   vi.setSystemTime(new Date(AFTER_RESET_HOUR));
   const second = await agent.chat(chatId, "Should I still ride today?");
-  return { agent, second };
+  return { second };
 }
 
 describe("the desktop conversation across the daily reset hour", () => {
   it("keeps the desktop history with no fresh-session notice and no boundary", async () => {
-    const { agent, second } = await talkAcrossTheResetHour("desktop");
+    const { second } = await talkAcrossTheResetHour("desktop");
 
     expect(second).toBe("Keep tomorrow easy too.");
-    expect(agent.hasSession("desktop")).toBe(true);
     const session = readFileSync(join(dataDir, "sessions", "desktop.jsonl"), "utf8");
     expect(session).toContain("My left knee is sore after Sunday's ride.");
     expect(session).toContain("Should I still ride today?");

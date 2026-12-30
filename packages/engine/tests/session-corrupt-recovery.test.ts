@@ -3,6 +3,8 @@ import {
   mkdtempSync,
   rmSync,
   mkdirSync,
+  chmodSync,
+  linkSync,
   lstatSync,
   writeFileSync,
   readFileSync,
@@ -66,6 +68,11 @@ function seedRaw(chatId: string, content: string): void {
   writeFileSync(join(sessionsDir, `${chatId}.jsonl`), content, "utf-8");
 }
 
+async function drain(chatId: string): Promise<void> {
+  const { withSessionLock } = await import("../src/agent/session-lock.js");
+  await withSessionLock(chatId, async () => {});
+}
+
 function listArchives(chatId: string): string[] {
   return readdirSync(join(dataDir, "sessions")).filter((f) =>
     f.startsWith(`${chatId}.jsonl.reset.`),
@@ -79,17 +86,18 @@ function listSidecars(chatId: string): string[] {
 }
 
 describe("CoachAgent corrupt-session recovery", () => {
-  it("resetSession recovers a corrupt session: archive + sidecar, no throw", async () => {
+  it("a stale reset recovers a corrupt session: archive + sidecar, no throw", async () => {
     const complete = vi.fn(async () => mkAssistant("noted"));
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const agent = await setupAgent(complete);
     const valid = JSON.stringify({ role: "user", content: "we agreed: hold volume", ts: STALE_TS });
     seedRaw("corrupt-reset", `${valid}\n{"role":"assistant","content":"torn mid-wri`);
 
-    await expect(agent.resetSession("corrupt-reset")).resolves.toEqual({ memoryFlushed: true });
+    expect(await agent.chat("corrupt-reset", "hello")).toContain("Started a fresh session");
+    await drain("corrupt-reset");
 
-    expect(complete).toHaveBeenCalledTimes(1);
-    expect(agent.hasSession("corrupt-reset")).toBe(false);
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(complete.mock.calls[1])).toContain("hold volume");
 
     const archives = listArchives("corrupt-reset");
     expect(archives).toHaveLength(1);
@@ -124,24 +132,37 @@ describe("CoachAgent corrupt-session recovery", () => {
     expect(session).not.toContain("torn mid-wri");
   });
 
-  it("resetSession fails closed when the active session target is non-regular", async () => {
+  it("a stale reset fails closed when the session file has a second name", async () => {
     const complete = vi.fn();
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     const agent = await setupAgent(complete);
-    mkdirSync(join(dataDir, "sessions", "unreadable.jsonl"), { recursive: true });
+    const stale = JSON.stringify({ role: "user", content: "we agreed: hold volume", ts: STALE_TS });
+    seedRaw("shared", `${stale}\n`);
+    const session = join(dataDir, "sessions", "shared.jsonl");
+    chmodSync(session, 0o600);
+    linkSync(session, join(dataDir, "second-name.jsonl"));
 
-    await expect(agent.resetSession("unreadable")).rejects.toThrow(
+    await expect(agent.chat("shared", "hello")).rejects.toThrow(
       "Active reset session target is unsafe.",
     );
 
-    expect(
-      warnSpy.mock.calls.some((c) => String(c[0]).includes("Pre-reset session load failed")),
-    ).toBe(true);
+    expect(complete).not.toHaveBeenCalled();
+    expect(readFileSync(session, "utf-8")).toBe(`${stale}\n`);
+    expect(listArchives("shared")).toHaveLength(0);
+    await expect(agent.chat("shared", "hello again")).rejects.toThrow(
+      "Conversation storage recovery could not be completed.",
+    );
+  });
+
+  it("chat() stops before the model when the session target is non-regular", async () => {
+    const complete = vi.fn();
+    const agent = await setupAgent(complete);
+    mkdirSync(join(dataDir, "sessions", "unreadable.jsonl"), { recursive: true });
+
+    await expect(agent.chat("unreadable", "hello")).rejects.toThrow("EISDIR");
+
     expect(complete).not.toHaveBeenCalled();
     expect(lstatSync(join(dataDir, "sessions", "unreadable.jsonl")).isDirectory()).toBe(true);
     expect(listArchives("unreadable")).toHaveLength(0);
-    expect(() => agent.hasSession("unreadable")).toThrow(
-      "Conversation storage recovery could not be completed.",
-    );
   });
 });

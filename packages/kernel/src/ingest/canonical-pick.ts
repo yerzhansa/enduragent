@@ -40,7 +40,11 @@ export interface SwimLengthConcern {
   readonly length_type: string | null;
 }
 
-export type ConcernValue = ScalarConcern | readonly LapConcern[] | readonly SwimLengthConcern[] | XmlChannel;
+export type ConcernValue =
+  | ScalarConcern
+  | readonly LapConcern[]
+  | readonly SwimLengthConcern[]
+  | XmlChannel;
 
 export interface Candidate {
   readonly id: string;
@@ -83,7 +87,11 @@ export class CanonicalPickError extends Error {
   readonly candidateId: string | null;
   readonly concern: string | null;
 
-  constructor(code: CanonicalPickErrorCode, candidateId: string | null = null, concern: string | null = null) {
+  constructor(
+    code: CanonicalPickErrorCode,
+    candidateId: string | null = null,
+    concern: string | null = null,
+  ) {
     super(CANONICAL_PICK_ERROR_MESSAGE[code]);
     this.name = "CanonicalPickError";
     this.code = code;
@@ -123,61 +131,129 @@ export interface CanonicalPickResult {
       };
 }
 
-const CANDIDATE_KEYS = ["id", "origin", "workoutOrdinal", "sessionOrdinal", "rank", "concerns"] as const;
+const CANDIDATE_KEYS = [
+  "id",
+  "origin",
+  "workoutOrdinal",
+  "sessionOrdinal",
+  "rank",
+  "concerns",
+] as const;
 const GROUP_KEYS = ["id", "candidates", "fitSerialByCandidateId"] as const;
 const FILE_ORIGIN_KEYS = ["kind", "format", "rawSha256"] as const;
 const PLATFORM_ORIGIN_KEYS = ["kind", "source", "sourceRecordId", "persistedQualityRank"] as const;
-const LAP_KEYS = ["lap_seq", "start_utc", "elapsed_s", "timer_s", "distance_m", "summary_json"] as const;
+const LAP_KEYS = [
+  "lap_seq",
+  "start_utc",
+  "elapsed_s",
+  "timer_s",
+  "distance_m",
+  "summary_json",
+] as const;
 const LENGTH_KEYS = [
-  "lap_seq", "length_seq", "start_utc", "elapsed_s", "timer_s", "distance_m", "strokes", "stroke_type", "length_type",
+  "lap_seq",
+  "length_seq",
+  "start_utc",
+  "elapsed_s",
+  "timer_s",
+  "distance_m",
+  "strokes",
+  "stroke_type",
+  "length_type",
 ] as const;
 const FIXED_CHANNELS = new Set([
-  "time", "lat", "lng", "distance", "altitude", "speed", "heart_rate", "cadence", "fractional_cadence", "power",
-  "temperature", "stance_time", "stance_time_balance", "vertical_oscillation", "vertical_ratio", "step_length",
-  "left_right_balance", "respiration_rate",
+  "time",
+  "lat",
+  "lng",
+  "distance",
+  "altitude",
+  "speed",
+  "heart_rate",
+  "cadence",
+  "fractional_cadence",
+  "power",
+  "temperature",
+  "stance_time",
+  "stance_time_balance",
+  "vertical_oscillation",
+  "vertical_ratio",
+  "step_length",
+  "left_right_balance",
+  "respiration_rate",
 ]);
 const SCALAR_KEYS = new Set([
-  "session.sport", "session.sub_sport", "session.start_utc", "session.tz_offset_s", "session.local_date_key",
-  "session.elapsed_s", "session.timer_s", "session.moving_s", "session.distance_m", "session.is_transition",
+  "session.sport",
+  "session.sub_sport",
+  "session.start_utc",
+  "session.tz_offset_s",
+  "session.local_date_key",
+  "session.elapsed_s",
+  "session.timer_s",
+  "session.moving_s",
+  "session.distance_m",
+  "session.is_transition",
   "session.summary_json",
 ]);
-const DEV_CHANNEL = /^dev:([0-9a-f]{32}|idx-(0|[1-9][0-9]*)):(0|[1-9][0-9]*):(0|[1-9][0-9]*):(?:[a-z0-9._-]|%[0-9a-f]{2})+$/;
+const DEV_CHANNEL =
+  /^dev:([0-9a-f]{32}|idx-(0|[1-9][0-9]*)):(0|[1-9][0-9]*):(0|[1-9][0-9]*):(?:[a-z0-9._-]|%[0-9a-f]{2})+$/;
 const LOWER_HEX_64 = /^[0-9a-f]{64}$/;
-const CANDIDATE_ID = /^(?:(?:fit|tcx|gpx):[0-9a-f]{64}:(?:0|[1-9][0-9]*):(?:0|[1-9][0-9]*)|platform_api:[0-9a-f]{64}:0:0)$/;
+const CANDIDATE_ID =
+  /^(?:(?:fit|tcx|gpx):[0-9a-f]{64}:(?:0|[1-9][0-9]*):(?:0|[1-9][0-9]*)|platform_api:[0-9a-f]{64}:0:0)$/;
 
 type DataRecord = Record<string, unknown>;
 
-function fail(code: CanonicalPickErrorCode, candidateId: string | null = null, concern: string | null = null): never {
+function fail(
+  code: CanonicalPickErrorCode,
+  candidateId: string | null = null,
+  concern: string | null = null,
+): never {
   throw new CanonicalPickError(code, candidateId, concern);
 }
 
-function record(value: unknown, exactKeys: readonly string[] | null, code: CanonicalPickErrorCode, candidateId: string | null): DataRecord {
+function record(
+  value: unknown,
+  exactKeys: readonly string[] | null,
+  code: CanonicalPickErrorCode,
+  candidateId: string | null,
+): DataRecord {
   if (value === null || typeof value !== "object" || Array.isArray(value)) fail(code, candidateId);
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) fail(code, candidateId);
   if (Object.getOwnPropertySymbols(value).length > 0) fail(code, candidateId);
   const descriptors = Object.getOwnPropertyDescriptors(value);
   const keys = Object.keys(descriptors);
-  for (const key of keys) {
-    const descriptor = descriptors[key]!;
+  for (const descriptor of Object.values(descriptors)) {
     if (!("value" in descriptor) || !descriptor.enumerable) fail(code, candidateId);
   }
-  if (exactKeys && (keys.length !== exactKeys.length || exactKeys.some((key) => !Object.hasOwn(descriptors, key)))) {
+  if (
+    exactKeys &&
+    (keys.length !== exactKeys.length || exactKeys.some((key) => !Object.hasOwn(descriptors, key)))
+  ) {
     fail(code, candidateId);
   }
   const result = Object.create(null) as DataRecord;
-  for (const key of keys) result[key] = (descriptors[key] as PropertyDescriptor & { value: unknown }).value;
+  for (const key of keys)
+    result[key] = (descriptors[key] as PropertyDescriptor & { value: unknown }).value;
   return result;
 }
 
-function denseArray(value: unknown, code: CanonicalPickErrorCode, candidateId: string | null): readonly unknown[] {
+function denseArray(
+  value: unknown,
+  code: CanonicalPickErrorCode,
+  candidateId: string | null,
+): readonly unknown[] {
   if (!Array.isArray(value) || !Number.isSafeInteger(value.length)) fail(code, candidateId);
   if (Object.getOwnPropertySymbols(value).length > 0) fail(code, candidateId);
   const descriptors = Object.getOwnPropertyDescriptors(value);
   const allowed = new Set(["length"]);
   for (let index = 0; index < value.length; index += 1) allowed.add(String(index));
   for (const [key, descriptor] of Object.entries(descriptors)) {
-    if (!allowed.has(key) || (!("value" in descriptor)) || (key !== "length" && !descriptor.enumerable)) fail(code, candidateId);
+    if (
+      !allowed.has(key) ||
+      !("value" in descriptor) ||
+      (key !== "length" && !descriptor.enumerable)
+    )
+      fail(code, candidateId);
   }
   for (let index = 0; index < value.length; index += 1) {
     const descriptor = descriptors[String(index)];
@@ -216,8 +292,8 @@ function compareCodePoints(a: string, b: string): -1 | 0 | 1 {
     const l = left.next();
     const r = right.next();
     if (l.done || r.done) return l.done === r.done ? 0 : l.done ? -1 : 1;
-    const lc = l.value.codePointAt(0)!;
-    const rc = r.value.codePointAt(0)!;
+    const lc = l.value.codePointAt(0) ?? 0;
+    const rc = r.value.codePointAt(0) ?? 0;
     if (lc !== rc) return lc < rc ? -1 : 1;
   }
 }
@@ -237,7 +313,8 @@ function sortedJsonValue(value: unknown, seen: Set<object>): unknown {
   if (seen.has(value as object)) fail("canonical.concern_invalid");
   seen.add(value as object);
   const result = Object.create(null) as DataRecord;
-  for (const key of Object.keys(source).sort(compareCodePoints)) result[key] = sortedJsonValue(source[key], seen);
+  for (const key of Object.keys(source).sort(compareCodePoints))
+    result[key] = sortedJsonValue(source[key], seen);
   seen.delete(value as object);
   return result;
 }
@@ -258,31 +335,59 @@ function validateLapArray(value: unknown, candidateId: string): readonly LapConc
   let previous = -1;
   for (const entry of values) {
     const lap = record(entry, LAP_KEYS, "canonical.concern_invalid", candidateId);
-    if (!validSafeInteger(lap.lap_seq) || (lap.lap_seq as number) < 0 || (lap.lap_seq as number) <= previous) fail("canonical.concern_invalid", candidateId, "lap[]");
+    if (
+      !validSafeInteger(lap.lap_seq) ||
+      (lap.lap_seq as number) < 0 ||
+      (lap.lap_seq as number) <= previous
+    )
+      fail("canonical.concern_invalid", candidateId, "lap[]");
     previous = lap.lap_seq as number;
-    if (lap.start_utc !== null && !validNumber(lap.start_utc)) fail("canonical.concern_invalid", candidateId, "lap[]");
+    if (lap.start_utc !== null && !validNumber(lap.start_utc))
+      fail("canonical.concern_invalid", candidateId, "lap[]");
     for (const key of ["elapsed_s", "timer_s", "distance_m"] as const) {
-      if (lap[key] !== null && !validNonnegative(lap[key])) fail("canonical.concern_invalid", candidateId, "lap[]");
+      if (lap[key] !== null && !validNonnegative(lap[key]))
+        fail("canonical.concern_invalid", candidateId, "lap[]");
     }
-    if (lap.summary_json !== null && !validSummary(lap.summary_json)) fail("canonical.concern_invalid", candidateId, "lap[]");
+    if (lap.summary_json !== null && !validSummary(lap.summary_json))
+      fail("canonical.concern_invalid", candidateId, "lap[]");
   }
   return value as readonly LapConcern[];
 }
 
-function validateLengthArray(value: unknown, candidateId: string, lapSeqs: Set<number>): readonly SwimLengthConcern[] {
+function validateLengthArray(
+  value: unknown,
+  candidateId: string,
+  lapSeqs: Set<number>,
+): readonly SwimLengthConcern[] {
   const values = denseArray(value, "canonical.concern_invalid", candidateId);
   let previous: readonly [number, number] | null = null;
   for (const entry of values) {
     const length = record(entry, LENGTH_KEYS, "canonical.concern_invalid", candidateId);
-    if (!validSafeInteger(length.lap_seq) || (length.lap_seq as number) < 0 || !lapSeqs.has(length.lap_seq as number) ||
-        !validSafeInteger(length.length_seq) || (length.length_seq as number) < 0) fail("canonical.concern_invalid", candidateId, "swim_length[]");
+    if (
+      !validSafeInteger(length.lap_seq) ||
+      (length.lap_seq as number) < 0 ||
+      !lapSeqs.has(length.lap_seq as number) ||
+      !validSafeInteger(length.length_seq) ||
+      (length.length_seq as number) < 0
+    )
+      fail("canonical.concern_invalid", candidateId, "swim_length[]");
     const pair = [length.lap_seq as number, length.length_seq as number] as const;
-    if (previous && (pair[0] < previous[0] || (pair[0] === previous[0] && pair[1] <= previous[1]))) fail("canonical.concern_invalid", candidateId, "swim_length[]");
+    if (previous && (pair[0] < previous[0] || (pair[0] === previous[0] && pair[1] <= previous[1])))
+      fail("canonical.concern_invalid", candidateId, "swim_length[]");
     previous = pair;
-    if (length.start_utc !== null && !validNumber(length.start_utc)) fail("canonical.concern_invalid", candidateId, "swim_length[]");
-    for (const key of ["elapsed_s", "timer_s", "distance_m"] as const) if (length[key] !== null && !validNonnegative(length[key])) fail("canonical.concern_invalid", candidateId, "swim_length[]");
-    if (length.strokes !== null && (!validSafeInteger(length.strokes) || (length.strokes as number) < 0)) fail("canonical.concern_invalid", candidateId, "swim_length[]");
-    for (const key of ["stroke_type", "length_type"] as const) if (length[key] !== null && (typeof length[key] !== "string" || length[key] === "")) fail("canonical.concern_invalid", candidateId, "swim_length[]");
+    if (length.start_utc !== null && !validNumber(length.start_utc))
+      fail("canonical.concern_invalid", candidateId, "swim_length[]");
+    for (const key of ["elapsed_s", "timer_s", "distance_m"] as const)
+      if (length[key] !== null && !validNonnegative(length[key]))
+        fail("canonical.concern_invalid", candidateId, "swim_length[]");
+    if (
+      length.strokes !== null &&
+      (!validSafeInteger(length.strokes) || (length.strokes as number) < 0)
+    )
+      fail("canonical.concern_invalid", candidateId, "swim_length[]");
+    for (const key of ["stroke_type", "length_type"] as const)
+      if (length[key] !== null && (typeof length[key] !== "string" || length[key] === ""))
+        fail("canonical.concern_invalid", candidateId, "swim_length[]");
   }
   return value as readonly SwimLengthConcern[];
 }
@@ -291,38 +396,76 @@ function validChannelName(name: string): boolean {
   if (FIXED_CHANNELS.has(name)) return true;
   const match = DEV_CHANNEL.exec(name);
   if (!match) return false;
-  const app = match[1]!;
+  const app = match[1];
   const embedded = match[2];
   const developerIndex = Number(match[3]);
   const field = Number(match[4]);
   if (!Number.isSafeInteger(developerIndex) || !Number.isSafeInteger(field)) return false;
-  return embedded === undefined || (Number.isSafeInteger(Number(embedded)) && Number(embedded) === developerIndex && app === `idx-${embedded}`);
+  return (
+    embedded === undefined ||
+    (Number.isSafeInteger(Number(embedded)) &&
+      Number(embedded) === developerIndex &&
+      app === `idx-${embedded}`)
+  );
 }
 
-function validateChannel(value: unknown, name: string, candidateId: string, allowInterpolatedSamples: boolean): XmlChannel {
+function validateChannel(
+  value: unknown,
+  name: string,
+  candidateId: string,
+  allowInterpolatedSamples: boolean,
+): XmlChannel {
   const channel = record(value, ["timestamps", "values"], "canonical.concern_invalid", candidateId);
   const timestamps = denseArray(channel.timestamps, "canonical.concern_invalid", candidateId);
   const values = denseArray(channel.values, "canonical.concern_invalid", candidateId);
-  if (timestamps.length === 0 || timestamps.length !== values.length) fail("canonical.concern_invalid", candidateId, `stream:${name}`);
+  if (timestamps.length === 0 || timestamps.length !== values.length)
+    fail("canonical.concern_invalid", candidateId, `stream:${name}`);
   let hasValue = false;
   for (let index = 0; index < timestamps.length; index += 1) {
     const timestamp = timestamps[index];
     const entry = values[index];
-    if (!validNumber(timestamp) || (index > 0 && (timestamp as number) <= (timestamps[index - 1] as number))) fail("canonical.concern_invalid", candidateId, `stream:${name}`);
-    if (entry !== null && !validNumber(entry)) fail("canonical.concern_invalid", candidateId, `stream:${name}`);
+    if (
+      !validNumber(timestamp) ||
+      (index > 0 && (timestamp as number) <= (timestamps[index - 1] as number))
+    )
+      fail("canonical.concern_invalid", candidateId, `stream:${name}`);
+    if (entry !== null && !validNumber(entry))
+      fail("canonical.concern_invalid", candidateId, `stream:${name}`);
     if (entry !== null) hasValue = true;
-    if (name === "time" && entry !== timestamp) fail("canonical.concern_invalid", candidateId, "stream:time");
-    if (name === "lat" && entry !== null && ((entry as number) < -90 || (entry as number) > 90)) fail("canonical.concern_invalid", candidateId, `stream:${name}`);
-    if (name === "lng" && entry !== null && ((entry as number) < -180 || (entry as number) > 180)) fail("canonical.concern_invalid", candidateId, `stream:${name}`);
-    if (["distance", "speed", "power"].includes(name) && entry !== null && (entry as number) < 0) fail("canonical.concern_invalid", candidateId, `stream:${name}`);
-    if (name === "heart_rate" && entry !== null && ((!allowInterpolatedSamples && !Number.isInteger(entry)) || (entry as number) < 1 || (entry as number) > 255)) fail("canonical.concern_invalid", candidateId, `stream:${name}`);
-    if (name === "cadence" && entry !== null && ((!allowInterpolatedSamples && !Number.isInteger(entry)) || (entry as number) < 0 || (entry as number) > 255)) fail("canonical.concern_invalid", candidateId, `stream:${name}`);
+    if (name === "time" && entry !== timestamp)
+      fail("canonical.concern_invalid", candidateId, "stream:time");
+    if (name === "lat" && entry !== null && ((entry as number) < -90 || (entry as number) > 90))
+      fail("canonical.concern_invalid", candidateId, `stream:${name}`);
+    if (name === "lng" && entry !== null && ((entry as number) < -180 || (entry as number) > 180))
+      fail("canonical.concern_invalid", candidateId, `stream:${name}`);
+    if (["distance", "speed", "power"].includes(name) && entry !== null && (entry as number) < 0)
+      fail("canonical.concern_invalid", candidateId, `stream:${name}`);
+    if (
+      name === "heart_rate" &&
+      entry !== null &&
+      ((!allowInterpolatedSamples && !Number.isInteger(entry)) ||
+        (entry as number) < 1 ||
+        (entry as number) > 255)
+    )
+      fail("canonical.concern_invalid", candidateId, `stream:${name}`);
+    if (
+      name === "cadence" &&
+      entry !== null &&
+      ((!allowInterpolatedSamples && !Number.isInteger(entry)) ||
+        (entry as number) < 0 ||
+        (entry as number) > 255)
+    )
+      fail("canonical.concern_invalid", candidateId, `stream:${name}`);
   }
   if (!hasValue) fail("canonical.concern_invalid", candidateId, `stream:${name}`);
   return value as XmlChannel;
 }
 
-function validateConcerns(value: unknown, candidateId: string, allowInterpolatedSamples: boolean): Readonly<Record<string, ConcernValue>> {
+function validateConcerns(
+  value: unknown,
+  candidateId: string,
+  allowInterpolatedSamples: boolean,
+): Readonly<Record<string, ConcernValue>> {
   const concerns = record(value, null, "canonical.concern_invalid", candidateId);
   let lapSeqs = new Set<number>();
   if (Object.hasOwn(concerns, "lap[]")) {
@@ -343,7 +486,8 @@ function validateConcerns(value: unknown, candidateId: string, allowInterpolated
     }
     if (!SCALAR_KEYS.has(key)) fail("canonical.concern_invalid", candidateId, key);
     if (key === "session.sport" || key === "session.sub_sport") {
-      if (typeof entry !== "string" || entry.length === 0) fail("canonical.concern_invalid", candidateId, key);
+      if (typeof entry !== "string" || entry.length === 0)
+        fail("canonical.concern_invalid", candidateId, key);
     } else if (key === "session.is_transition") {
       if (typeof entry !== "boolean") fail("canonical.concern_invalid", candidateId, key);
     } else if (key === "session.summary_json") {
@@ -363,33 +507,74 @@ function validateCandidate(value: unknown): Candidate {
   const candidate = record(value, CANDIDATE_KEYS, "canonical.candidate_invalid", null);
   const id = typeof candidate.id === "string" ? candidate.id : null;
   if (!id || !CANDIDATE_ID.test(id)) fail("canonical.id_invalid");
-  if (!validSafeInteger(candidate.workoutOrdinal) || (candidate.workoutOrdinal as number) < 0 || !validSafeInteger(candidate.sessionOrdinal) || (candidate.sessionOrdinal as number) < 0) fail("canonical.candidate_invalid", id);
+  if (
+    !validSafeInteger(candidate.workoutOrdinal) ||
+    (candidate.workoutOrdinal as number) < 0 ||
+    !validSafeInteger(candidate.sessionOrdinal) ||
+    (candidate.sessionOrdinal as number) < 0
+  )
+    fail("canonical.candidate_invalid", id);
   const origin = record(candidate.origin, null, "canonical.origin_invalid", id);
   let expectedRank: QualityRank;
   if (origin.kind === "file") {
     record(candidate.origin, FILE_ORIGIN_KEYS, "canonical.origin_invalid", id);
-    if ((origin.format !== "fit" && origin.format !== "tcx" && origin.format !== "gpx") || typeof origin.rawSha256 !== "string" || !LOWER_HEX_64.test(origin.rawSha256)) fail("canonical.origin_invalid", id);
+    if (
+      (origin.format !== "fit" && origin.format !== "tcx" && origin.format !== "gpx") ||
+      typeof origin.rawSha256 !== "string" ||
+      !LOWER_HEX_64.test(origin.rawSha256)
+    )
+      fail("canonical.origin_invalid", id);
     const expectedId = `${origin.format}:${origin.rawSha256}:${candidate.workoutOrdinal}:${candidate.sessionOrdinal}`;
     if (id !== expectedId) fail("canonical.id_invalid", id);
-    expectedRank = origin.format === "fit" ? QUALITY_RANK.FIT : origin.format === "tcx" ? QUALITY_RANK.TCX : QUALITY_RANK.GPX;
+    expectedRank =
+      origin.format === "fit"
+        ? QUALITY_RANK.FIT
+        : origin.format === "tcx"
+          ? QUALITY_RANK.TCX
+          : QUALITY_RANK.GPX;
   } else if (origin.kind === "platform") {
     record(candidate.origin, PLATFORM_ORIGIN_KEYS, "canonical.origin_invalid", id);
-    if (origin.source !== "intervals-icu" || typeof origin.sourceRecordId !== "string" || !LOWER_HEX_64.test(origin.sourceRecordId) ||
-        !validNumber(origin.persistedQualityRank)) fail("canonical.origin_invalid", id);
-    try { assertQualityRank(origin.persistedQualityRank as number); } catch { fail("canonical.origin_invalid", id); }
-    if (origin.persistedQualityRank !== QUALITY_RANK.PLATFORM_API || candidate.workoutOrdinal !== 0 || candidate.sessionOrdinal !== 0) fail("canonical.origin_invalid", id);
+    if (
+      origin.source !== "intervals-icu" ||
+      typeof origin.sourceRecordId !== "string" ||
+      !LOWER_HEX_64.test(origin.sourceRecordId) ||
+      !validNumber(origin.persistedQualityRank)
+    )
+      fail("canonical.origin_invalid", id);
+    try {
+      assertQualityRank(origin.persistedQualityRank as number);
+    } catch {
+      fail("canonical.origin_invalid", id);
+    }
+    if (
+      origin.persistedQualityRank !== QUALITY_RANK.PLATFORM_API ||
+      candidate.workoutOrdinal !== 0 ||
+      candidate.sessionOrdinal !== 0
+    )
+      fail("canonical.origin_invalid", id);
     if (id !== `platform_api:${origin.sourceRecordId}:0:0`) fail("canonical.id_invalid", id);
     expectedRank = QUALITY_RANK.PLATFORM_API;
   } else fail("canonical.origin_invalid", id);
   let rank: QualityRank;
-  try { rank = assertQualityRank(candidate.rank as number); } catch { fail("canonical.rank_invalid", id); }
-  if (rank! !== expectedRank) fail("canonical.rank_invalid", id);
+  try {
+    rank = assertQualityRank(candidate.rank as number);
+  } catch {
+    fail("canonical.rank_invalid", id);
+  }
+  if (rank !== expectedRank) fail("canonical.rank_invalid", id);
   validateConcerns(candidate.concerns, id, origin.kind === "file" && origin.format === "fit");
   return value as Candidate;
 }
 
 function canonicalEquality(candidate: Candidate, fitSerial: number | null | undefined): string {
-  const value = { origin: candidate.origin, workoutOrdinal: candidate.workoutOrdinal, sessionOrdinal: candidate.sessionOrdinal, rank: candidate.rank, concerns: candidate.concerns, fitSerial: fitSerial ?? null };
+  const value = {
+    origin: candidate.origin,
+    workoutOrdinal: candidate.workoutOrdinal,
+    sessionOrdinal: candidate.sessionOrdinal,
+    rank: candidate.rank,
+    concerns: candidate.concerns,
+    fitSerial: fitSerial ?? null,
+  };
   return JSON.stringify(sortedJsonValue(value, new Set()));
 }
 
@@ -397,20 +582,46 @@ function canonicalConcern(value: ConcernValue): ConcernValue {
   return sortedJsonValue(value, new Set()) as ConcernValue;
 }
 
+function winnerOf(candidate: Candidate, concern: string): ConcernWinner {
+  const value = candidate.concerns[concern];
+  if (value === undefined) fail("canonical.concern_invalid", candidate.id, concern);
+  return {
+    concern,
+    candidateId: candidate.id,
+    rank: candidate.rank,
+    value: canonicalConcern(value),
+  };
+}
+
 function candidateOrder(fitSerials: Readonly<Record<string, number | null>>) {
   return (left: Candidate, right: Candidate): number => {
     if (left.rank !== right.rank) return right.rank - left.rank;
     if (left.rank === QUALITY_RANK.FIT && right.rank === QUALITY_RANK.FIT) {
-      const leftCount = Object.keys(left.concerns).filter((key) => key.startsWith("stream:")).length;
-      const rightCount = Object.keys(right.concerns).filter((key) => key.startsWith("stream:")).length;
+      const leftCount = Object.keys(left.concerns).filter((key) =>
+        key.startsWith("stream:"),
+      ).length;
+      const rightCount = Object.keys(right.concerns).filter((key) =>
+        key.startsWith("stream:"),
+      ).length;
       if (leftCount !== rightCount) return rightCount - leftCount;
-      const leftSerial = fitSerials[left.id]!;
-      const rightSerial = fitSerials[right.id]!;
+      const leftSerial = fitSerials[left.id] ?? null;
+      const rightSerial = fitSerials[right.id] ?? null;
       if ((leftSerial === null) !== (rightSerial === null)) return leftSerial === null ? 1 : -1;
-      if (leftSerial !== null && rightSerial !== null && leftSerial !== rightSerial) return leftSerial - rightSerial;
+      if (leftSerial !== null && rightSerial !== null && leftSerial !== rightSerial)
+        return leftSerial - rightSerial;
     }
     return compareCodePoints(left.id, right.id);
   };
+}
+
+function guessesTheDay(candidate: Candidate): boolean {
+  return (
+    candidate.origin.kind === "file" && !Object.hasOwn(candidate.concerns, "session.tz_offset_s")
+  );
+}
+
+function knownDayFirst(candidates: readonly Candidate[]): Candidate | undefined {
+  return candidates.find((candidate) => !guessesTheDay(candidate)) ?? candidates[0];
 }
 
 export function canonicalPick(groupValue: LogicalSessionGroup): CanonicalPickResult {
@@ -419,30 +630,51 @@ export function canonicalPick(groupValue: LogicalSessionGroup): CanonicalPickRes
   const presentations = denseArray(group.candidates, "canonical.group_invalid", null);
   if (presentations.length === 0) fail("canonical.group_invalid");
   const validated = presentations.map(validateCandidate);
-  const metadata = record(group.fitSerialByCandidateId, null, "canonical.fit_metadata_invalid", null);
+  const metadata = record(
+    group.fitSerialByCandidateId,
+    null,
+    "canonical.fit_metadata_invalid",
+    null,
+  );
   const uniqueById = new Map<string, Candidate>();
-  for (const candidate of validated) if (!uniqueById.has(candidate.id)) uniqueById.set(candidate.id, candidate);
-  const fitIds = [...uniqueById.values()].filter((candidate) => candidate.origin.kind === "file" && candidate.origin.format === "fit").map((candidate) => candidate.id).sort(compareCodePoints);
+  for (const candidate of validated)
+    if (!uniqueById.has(candidate.id)) uniqueById.set(candidate.id, candidate);
+  const fitIds = [...uniqueById.values()]
+    .filter((candidate) => candidate.origin.kind === "file" && candidate.origin.format === "fit")
+    .map((candidate) => candidate.id)
+    .sort(compareCodePoints);
   const metadataKeys = Object.keys(metadata).sort(compareCodePoints);
-  if (fitIds.length !== metadataKeys.length || fitIds.some((id, index) => id !== metadataKeys[index])) fail("canonical.fit_metadata_invalid");
+  if (
+    fitIds.length !== metadataKeys.length ||
+    fitIds.some((id, index) => id !== metadataKeys[index])
+  )
+    fail("canonical.fit_metadata_invalid");
   for (const id of metadataKeys) {
     const serial = metadata[id];
-    if (serial !== null && (!validSafeInteger(serial) || (serial as number) < 0)) fail("canonical.fit_metadata_invalid", id);
+    if (serial !== null && (!validSafeInteger(serial) || (serial as number) < 0))
+      fail("canonical.fit_metadata_invalid", id);
   }
   const equalityById = new Map<string, string>();
   for (const candidate of validated) {
-    const equality = canonicalEquality(candidate, metadata[candidate.id] as number | null | undefined);
+    const equality = canonicalEquality(
+      candidate,
+      metadata[candidate.id] as number | null | undefined,
+    );
     const prior = equalityById.get(candidate.id);
     if (prior !== undefined && prior !== equality) fail("canonical.same_id_conflict", candidate.id);
     equalityById.set(candidate.id, equality);
   }
-  const candidates = [...uniqueById.values()].sort(candidateOrder(metadata as Readonly<Record<string, number | null>>));
+  const candidates = [...uniqueById.values()].sort(
+    candidateOrder(metadata as Readonly<Record<string, number | null>>),
+  );
   const concerns = [...new Set(candidates.flatMap((candidate) => Object.keys(candidate.concerns)))];
   const remaining = concerns.filter((key) => key !== "stream:time").sort(compareCodePoints);
   const ordered = concerns.includes("stream:time") ? ["stream:time", ...remaining] : remaining;
   const winners: ConcernWinner[] = [];
   const diagnostics: ArbitrationDiagnostic[] = [];
-  const timeCandidate = candidates.find((candidate) => Object.hasOwn(candidate.concerns, "stream:time"));
+  const timeCandidate = candidates.find((candidate) =>
+    Object.hasOwn(candidate.concerns, "stream:time"),
+  );
   const selectedTime = timeCandidate?.concerns["stream:time"] as XmlChannel | undefined;
   if (timeCandidate && selectedTime) {
     winners.push({
@@ -455,14 +687,10 @@ export function canonicalPick(groupValue: LogicalSessionGroup): CanonicalPickRes
   for (const concern of ordered) {
     if (concern === "stream:time") continue;
     if (!concern.startsWith("stream:")) {
-      const candidate = candidates.find((entry) => Object.hasOwn(entry.concerns, concern));
+      const holders = candidates.filter((entry) => Object.hasOwn(entry.concerns, concern));
+      const candidate = concern === "session.local_date_key" ? knownDayFirst(holders) : holders[0];
       if (candidate) {
-        winners.push({
-          concern,
-          candidateId: candidate.id,
-          rank: candidate.rank,
-          value: canonicalConcern(candidate.concerns[concern]!),
-        });
+        winners.push(winnerOf(candidate, concern));
       }
       continue;
     }
@@ -470,23 +698,29 @@ export function canonicalPick(groupValue: LogicalSessionGroup): CanonicalPickRes
     for (const candidate of candidates) {
       if (!Object.hasOwn(candidate.concerns, concern)) continue;
       const channel = candidate.concerns[concern] as XmlChannel;
-      const eligible = selectedTime !== undefined && channel.timestamps.length === selectedTime.values.length &&
+      const eligible =
+        selectedTime !== undefined &&
+        channel.timestamps.length === selectedTime.values.length &&
         channel.timestamps.every((timestamp, index) => timestamp === selectedTime.values[index]);
-      if (!eligible) diagnostics.push({ code: "arbitration.timeline_mismatch", candidateId: candidate.id, concern });
+      if (!eligible)
+        diagnostics.push({
+          code: "arbitration.timeline_mismatch",
+          candidateId: candidate.id,
+          concern,
+        });
       else if (!winner) winner = candidate;
     }
     if (winner) {
-      winners.push({
-        concern,
-        candidateId: winner.id,
-        rank: winner.rank,
-        value: canonicalConcern(winner.concerns[concern]!),
-      });
+      winners.push(winnerOf(winner, concern));
     }
   }
   const winnerKeys = new Set(winners.map((winner) => winner.concern));
   const reasons: (
-    "missing_session_sport" | "missing_session_start_utc" | "missing_session_local_date_key" | "missing_session_is_transition" | "missing_stream_time"
+    | "missing_session_sport"
+    | "missing_session_start_utc"
+    | "missing_session_local_date_key"
+    | "missing_session_is_transition"
+    | "missing_stream_time"
   )[] = [];
   if (!winnerKeys.has("session.sport")) reasons.push("missing_session_sport");
   if (!winnerKeys.has("session.start_utc")) reasons.push("missing_session_start_utc");
@@ -497,6 +731,7 @@ export function canonicalPick(groupValue: LogicalSessionGroup): CanonicalPickRes
     groupId: group.id as string,
     winners,
     diagnostics,
-    materialization: reasons.length === 0 ? { status: "ready" } : { status: "not_materializable", reasons },
+    materialization:
+      reasons.length === 0 ? { status: "ready" } : { status: "not_materializable", reasons },
   };
 }

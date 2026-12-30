@@ -72,27 +72,32 @@ function gatedTransport(): {
   return { complete, reached, release: releaseTurn };
 }
 
-describe("resetSession runs under the per-chat session lock", () => {
+const NO_SESSION = { messages: [], lastMessageTime: null };
+const STALE_SESSION = { messages: [], lastMessageTime: "1969-12-31T00:00:00.000Z" };
+
+describe("a stale reset runs under the per-chat session lock", () => {
   it("a reset cannot interleave with an in-flight same-chat turn", async () => {
     const { complete, reached, release } = gatedTransport();
     const { agent, chatStore } = await setupAgent(complete);
+    const loadSpy = vi
+      .spyOn(chatStore, "load")
+      .mockReturnValueOnce(NO_SESSION)
+      .mockReturnValueOnce(STALE_SESSION);
     const resetSpy = vi.spyOn(chatStore, "resetConversation");
 
     const turn = agent.chat("c1", "hello");
     await reached;
-    expect(complete).toHaveBeenCalledTimes(1);
-
-    const reset = agent.resetSession("c1");
-    await Promise.resolve();
+    const next = agent.chat("c1", "good morning");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(loadSpy).toHaveBeenCalledTimes(1);
     expect(resetSpy).not.toHaveBeenCalled();
 
     release();
-    await Promise.all([turn, reset]);
+    await Promise.all([turn, next]);
 
-    expect(resetSpy).toHaveBeenCalledWith(
-      { chatId: "c1", boundaryAt: "1970-01-01T00:00:00.000Z", reason: "explicit-reset" },
-      { flushPending: false },
-    );
+    expect(resetSpy.mock.calls).toEqual([
+      [{ chatId: "c1", boundaryAt: "1970-01-01T00:00:00.000Z", reason: "stale-reset" }],
+    ]);
     expect(resetSpy.mock.invocationCallOrder[0]).toBeGreaterThan(
       complete.mock.invocationCallOrder[0],
     );
@@ -101,49 +106,30 @@ describe("resetSession runs under the per-chat session lock", () => {
   it("a reset for a different chat is NOT blocked by an in-flight turn", async () => {
     const { complete, reached, release } = gatedTransport();
     const { agent, chatStore } = await setupAgent(complete);
+    vi.spyOn(chatStore, "load").mockImplementation((chatId) =>
+      chatId === "c2" ? STALE_SESSION : NO_SESSION,
+    );
     const resetSpy = vi.spyOn(chatStore, "resetConversation");
 
     const turn = agent.chat("c1", "hello");
     await reached;
-    expect(complete).toHaveBeenCalledTimes(1);
+    const other = agent.chat("c2", "hello");
 
-    await expect(agent.resetSession("c2")).resolves.toEqual({ memoryFlushed: true });
-    expect(resetSpy).toHaveBeenCalledWith(
-      { chatId: "c2", boundaryAt: "1970-01-01T00:00:00.000Z", reason: "explicit-reset" },
-      { flushPending: false },
+    await vi.waitFor(() =>
+      expect(resetSpy.mock.calls).toEqual([
+        [{ chatId: "c2", boundaryAt: "1970-01-01T00:00:00.000Z", reason: "stale-reset" }],
+      ]),
     );
 
     release();
-    await turn;
-  });
-
-  it("resetSession's return value survives the lock wrap", async () => {
-    const complete = vi.fn(async () => mkAssistant("ok"));
-    const { agent } = await setupAgent(complete);
-    await expect(agent.resetSession("c3")).resolves.toEqual({ memoryFlushed: true });
-  });
-
-  it("propagates an explicit reset failure without generation or completed-turn delivery", async () => {
-    const complete = vi.fn(async () => mkAssistant("must not run"));
-    const { agent, chatStore } = await setupAgent(complete);
-    const failure = new Error("synthetic reset failure");
-    const resetSpy = vi.spyOn(chatStore, "resetConversation").mockImplementation(() => {
-      throw failure;
-    });
-
-    await expect(agent.resetSession("explicit-failure")).rejects.toBe(failure);
-    expect(resetSpy).toHaveBeenCalledTimes(1);
-    expect(complete).not.toHaveBeenCalled();
+    await Promise.all([turn, other]);
   });
 
   it("stops a stale turn before generation, transcript capture, or final text when reset fails", async () => {
     const complete = vi.fn(async () => mkAssistant("must not run"));
     const { agent, chatStore, transcriptWriter } = await setupAgent(complete);
     const failure = new Error("synthetic stale reset failure");
-    vi.spyOn(chatStore, "load").mockReturnValue({
-      messages: [],
-      lastMessageTime: "1969-12-31T00:00:00.000Z",
-    });
+    vi.spyOn(chatStore, "load").mockReturnValue(STALE_SESSION);
     const resetSpy = vi.spyOn(chatStore, "resetConversation").mockImplementation(() => {
       throw failure;
     });

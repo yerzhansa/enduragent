@@ -11,10 +11,6 @@ import {
   ChatResponseSchema,
   GetCoachDecisionRpcParamsSchema,
   GetCoachDecisionRpcResultSchema,
-  HasSessionRequestSchema,
-  HasSessionResponseSchema,
-  ResetSessionRequestSchema,
-  ResetSessionResponseSchema,
   ResumeCoachDecisionRpcParamsSchema,
   ResumeCoachDecisionRpcResultSchema,
   ResumeChatQueueRequestSchema,
@@ -196,14 +192,6 @@ export function createCoachEngineAdapter(input: CoachEngineAdapterInput): CoachE
       const refused = await refusal(parsed.chatId);
       if (refused !== undefined) return refuseQueue(parsed.chatId, refused);
       return queueStream((emit) => resume.call(input.backend, parsed, emit), onEvent);
-    },
-    async resetSession(request) {
-      const parsed = ResetSessionRequestSchema.parse(request);
-      return ResetSessionResponseSchema.parse(await input.backend.resetSession(parsed));
-    },
-    async hasSession(request) {
-      const parsed = HasSessionRequestSchema.parse(request);
-      return HasSessionResponseSchema.parse(await input.backend.hasSession(parsed));
     },
     async getAthleteState() {
       return AthleteStateSchema.parse(await input.getAthleteState());

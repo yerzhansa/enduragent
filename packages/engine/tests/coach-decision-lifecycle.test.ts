@@ -449,8 +449,13 @@ describe("coach decision lifecycle", () => {
     ).resolves.toMatchObject({ text: "Next chat response." });
   });
 
-  it("rejects a Conversation reset while an answer continuation is pending", async () => {
-    const { engine, store } = setup();
+  it("does not reset a stale Conversation while an answer continuation is pending", async () => {
+    const { engine, generate, store, chatStore } = setup();
+    vi.spyOn(chatStore, "load").mockReturnValue({
+      messages: [],
+      lastMessageTime: "1998-08-20T00:00:00.000Z",
+    });
+    const resetConversation = vi.spyOn(chatStore, "resetConversation");
     store.appendDecisionRequested({
       turnId: "turn-decision",
       decision: makeDecision("chat-reset"),
@@ -467,9 +472,11 @@ describe("coach decision lifecycle", () => {
       answeredAt: "2026-08-24T00:01:00.000Z",
     });
 
-    await expect(engine.resetSession({ chatId: "chat-reset" })).rejects.toThrow(
+    await expect(engine.chat({ chatId: "chat-reset", message: "Good morning" })).rejects.toThrow(
       "Resume the active Coach decision",
     );
+    expect(resetConversation).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
     expect(store.getDecision("chat-reset")).toMatchObject({
       status: "answered",
       continuation: { status: "pending" },

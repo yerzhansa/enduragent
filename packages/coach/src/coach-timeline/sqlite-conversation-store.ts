@@ -89,7 +89,6 @@ function recordOf<T extends TimelineContentRecord>(entry: CoachTimelineEntry): T
 
 export class SqliteConversationStore {
   private terminalTurnIds = new Set<string>();
-  private visibleEntries = 0;
   private pendingModel: { readonly turnId: string; readonly lines: SessionLine[] } | null = null;
   private unsaved: {
     readonly record: TranscriptTurnRecord;
@@ -114,16 +113,11 @@ export class SqliteConversationStore {
 
   async refresh(): Promise<void> {
     this.terminalTurnIds = new Set(await this.options.repository.readTerminalTurnIds());
-    this.visibleEntries = await this.options.repository.countVisibleEntries();
     this.options.changed?.({ kind: "everything" });
   }
 
   terminalTurnIdSet(): ReadonlySet<string> {
     return this.terminalTurnIds;
-  }
-
-  hasSession(): boolean {
-    return this.visibleEntries > 0;
   }
 
   async load(): Promise<{ messages: ModelMessage[]; lastMessageTime: string | null }> {
@@ -485,7 +479,6 @@ export class SqliteConversationStore {
       return seq;
     });
     if (inserted === undefined) return;
-    this.visibleEntries += 1;
     this.options.changed?.({ kind: "items", seq: inserted });
   }
 }
