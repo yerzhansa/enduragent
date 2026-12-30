@@ -45,7 +45,6 @@ function fixture(
     hostOptIn?: boolean;
     namesAttempts?: true;
     sportOptIn?: boolean;
-    confirmations?: EngineHostPorts["toolConfirmations"];
     replacedTools?: readonly string[];
     unrelatedTool?: () => unknown | Promise<unknown>;
     now?: EngineHostPorts["now"];
@@ -144,7 +143,6 @@ function fixture(
             ...(input.namesAttempts === true ? { namesAttempts: true } : {}),
           },
         }),
-    toolConfirmations: input.confirmations,
     onToolsAssembled: (value) => {
       names = value;
     },
@@ -633,10 +631,10 @@ describe("workout preparation at the Engine host boundary", () => {
     ]);
   });
   it.each([{ hostOptIn: false }, { sportOptIn: false }])(
-    "keeps legacy tools without both opt-ins: %j",
+    "gives no calendar write tool without both opt-ins: %j",
     async (optIn) => {
       const value = fixture(optIn);
-      expect(value.names).toEqual([...directNames, "plan_save"]);
+      expect(value.names).toEqual(["plan_save"]);
       await value.agent.chat("chat-1", "Hello");
       expect(value.settleTurn).not.toHaveBeenCalled();
       expect(value.captured()?.system).not.toContain("# Workout Set Review");
@@ -695,28 +693,6 @@ describe("workout preparation at the Engine host boundary", () => {
     await ask(other);
     expect(other.prepare.mock.calls[0]?.[0]).not.toHaveProperty("attemptId");
     expect(other.settleTurn.mock.calls[0]?.[0]).not.toHaveProperty("attemptId");
-  });
-
-  it("keeps deferred Plan confirmation executable after the workout turn settles", async () => {
-    let confirm: (() => Promise<unknown>) | undefined;
-    const value = fixture({
-      confirmations: {
-        gatedToolNames: new Set(["plan_save"]),
-        requiresConfirmation: () => true,
-        propose: async (input) => {
-          confirm = input.run;
-          return { pendingConfirmation: true, summary: "Plan pending" };
-        },
-      },
-      run: async (options) => {
-        await call(options, {}, "plan_save");
-      },
-    });
-    await value.agent.chat("chat-1", "Save plan");
-    expect(value.mutate).not.toHaveBeenCalled();
-    expect(confirm).toBeDefined();
-    await confirm?.();
-    expect(value.mutate).toHaveBeenCalledTimes(1);
   });
 
   it("abandons a staged proposal on athlete interruption", async () => {

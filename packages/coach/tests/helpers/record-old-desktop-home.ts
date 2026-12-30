@@ -122,7 +122,6 @@ function configOf(home: AthleteHome, intervalsKey = "", llm = RECORDED_LLM): Con
     dataSource: "store",
     llm,
     intervals: { apiKey: intervalsKey, athleteId: "synthetic" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

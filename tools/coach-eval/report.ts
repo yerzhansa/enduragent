@@ -80,8 +80,6 @@ export function mergeTurns(turns: readonly TurnObservation[]): TurnObservation {
     attempts: turns.flatMap((turn) => turn.attempts),
     results: turns.flatMap((turn) => turn.results),
     proposals: turns.flatMap((turn) => turn.proposals),
-    pendingProposal: last?.pendingProposal ?? false,
-    approvalCodes: Array.from(new Set(turns.flatMap((turn) => turn.approvalCodes))),
     writes: turns.flatMap((turn) => turn.writes),
   };
 }
@@ -192,8 +190,6 @@ function observationOf(turn: TurnReport): TurnObservation {
     attempts: turn.attempts,
     results: turn.results,
     proposals: turn.proposals,
-    pendingProposal: turn.pendingProposal,
-    approvalCodes: turn.approvalCodes,
     writes: turn.writes,
   };
 }

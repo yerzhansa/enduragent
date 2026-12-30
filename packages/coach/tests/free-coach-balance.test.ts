@@ -40,7 +40,6 @@ function config(llm: Partial<Config["llm"]>): Config {
     dataSource: "store",
     llm: { provider: "enduragent-free", model: "vendor/free-coach-model", apiKey: "", ...llm },
     intervals: { apiKey: "", athleteId: "synthetic" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

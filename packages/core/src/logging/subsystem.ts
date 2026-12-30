@@ -10,7 +10,7 @@ export interface SubsystemLogger {
   error(event: string, err?: unknown, fields?: Fields): void;
 }
 
-const SUBSYSTEMS = ["sync", "telegram", "agent", "compaction", "memory", "audit"] as const;
+const SUBSYSTEMS = ["sync", "agent", "compaction", "memory", "audit"] as const;
 
 export type Subsystem = (typeof SUBSYSTEMS)[number];
 
@@ -47,9 +47,6 @@ export function createSubsystemLogger(
   };
 }
 
-// The launch set of subsystem child loggers. More tags can be added cheaply by
-// calling createSubsystemLogger directly; these are the components the batch's
-// consumers tag against.
 export function createSubsystemLoggers(
   dataDir: string,
   options?: RootLoggerOptions,

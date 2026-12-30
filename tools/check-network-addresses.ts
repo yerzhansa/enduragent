@@ -237,14 +237,8 @@ export const ADDRESS_PROBES: readonly AddressProbe[] = [
     [200],
   ),
   get(
-    "https://api.telegram.org/bot1:probe/getMe",
-    "packages/coach/src/store-gate-command.ts",
-    "https://api.telegram.org/bot",
-    [401],
-  ),
-  get(
     "https://enduragent.icu/privacy.html",
-    "packages/core/src/usage-events/notices.ts",
+    "apps/desktop-renderer/src/ui/usage/copy.ts",
     "https://enduragent.icu/privacy.html",
     PAGE,
   ),

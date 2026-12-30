@@ -273,7 +273,7 @@ describe("desktop Chat eval cases (SC-008, US2.8)", () => {
     expect(systems[0]).not.toContain("No plan saved yet.");
   });
 
-  it("offers the desktop Plan change check and its text, not the stub that Telegram gets", async () => {
+  it("offers the desktop Plan change check and its text, not the stub that other chats get", async () => {
     const offered: Tool[] = [];
     const [first] = PLAN_CHANGE_CASES;
     if (first === undefined) throw new Error("no Plan change case");

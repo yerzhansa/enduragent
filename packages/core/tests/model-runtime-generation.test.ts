@@ -31,7 +31,6 @@ function config(dataDir: string, model = "gpt-6.2-sol"): Config {
       apiKey: "synthetic",
     },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

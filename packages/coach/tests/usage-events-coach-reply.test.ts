@@ -44,7 +44,6 @@ const ENV_KEYS = [
   "CONTEXT_WINDOW_TOKENS",
   "INTERVALS_API_KEY",
   "INTERVALS_ATHLETE_ID",
-  "TELEGRAM_BOT_TOKEN",
   "HISTORY_TOKEN_BUDGET_RATIO",
   "SESSION_IDLE_MINUTES",
   "SESSION_DAILY_RESET_HOUR",
@@ -182,7 +181,6 @@ function anthropicConfig(home: AthleteHome): Config {
     dataSource: "store",
     llm: { provider: "anthropic", model: "claude-sonnet-5", apiKey: "synthetic-anthropic-key" },
     intervals: { apiKey: "", athleteId: "synthetic" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

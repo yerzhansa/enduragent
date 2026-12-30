@@ -47,7 +47,6 @@ function openRouterConfig(dataDir: string, llm: Partial<Config["llm"]>): Config 
     dataSource: "platform",
     llm: { provider: "openrouter", model: OPENROUTER_FREE_ROUTER_ID, apiKey: "synthetic", ...llm },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

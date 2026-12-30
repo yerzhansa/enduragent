@@ -25,7 +25,7 @@ describe("request_plan_change outside the desktop Chat (C-008)", () => {
     const context = createTurnContext({
       language: { language: "en", source: "default", locale: "en-GB" },
       resolvedCs: null,
-      chatId: "telegram:73",
+      chatId: "cli",
       athleteText: "Make Monday easy",
       turnId: "turn-1",
     });
@@ -183,15 +183,11 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
     expect(text).toContain(CALL_AT_ONCE);
   });
 
-  it("only the review-card chat gets the check; the Telegram bot and CLI keep the tool of today (C-008)", async () => {
-    const texts = await Promise.all(
-      ["telegram:73", "cli"].map(async (chatId) => (await replyWith({ chatId })).text),
-    );
+  it("only the review-card chat gets the check; every other chat keeps the tool of today (C-008)", async () => {
+    const { text } = await replyWith({ chatId: "cli" });
 
-    for (const text of texts) {
-      expect(text).toBe(TOOL_OF_TODAY);
-      expect(text).not.toContain(CALL_AT_ONCE);
-    }
+    expect(text).toBe(TOOL_OF_TODAY);
+    expect(text).not.toContain(CALL_AT_ONCE);
   });
 
   it("the check ends with a reply that fails, so no card can come later", async () => {
@@ -224,7 +220,7 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
   });
 
   it("checks nothing for another chat", async () => {
-    const reply = await replyWith({ chatId: "telegram:73" });
+    const reply = await replyWith({ chatId: "cli" });
 
     expect(reply.outputs).toEqual([{ status: "unavailable" }]);
     expect(reply.check).not.toHaveBeenCalled();

@@ -654,8 +654,6 @@
       "text": "  {{id}}{{value1}}",
       "unknownCommand": "Unknown command: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Usage: {{binaryName}} [command]\n\nCommands:\n  {{setup}}                     Interactive wizard to create the config file\n  {{version}}                   Show current version\n  {{addSender}}       Authorize a {{telegram}} user-id to interact with the bot\n  {{removeSender}}    Revoke a previously-authorized {{telegram}} user-id\n  {{listSenders}}              Show current allowlist + known session candidates\n  (none)                    Start the coaching agent ({{telegram}} or CLI mode)\n\nOptions:\n  {{help}}                    Show this help message",
-      "usageNotice": "{{displayName}} sends anonymous usage data. Never chat text or training data. Off: {{telemetryVariable}} or {{doNotTrackVariable}}",
-      "usagePrivacy": "Usage data: anonymous, never chat text or training data. Off: {{telemetryVariable}} or {{doNotTrackVariable}}. What we send: {{url}}",
       "usageUserid": "Usage: {{binaryName}} {{command}} <userId>",
       "userId": "  User ID:      {{capturedId}}"
     },
@@ -665,18 +663,10 @@
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "Done — {{summary}}.",
-      "expired": "That proposal expired — ask me again and I'll re-propose.",
-      "failed": "That didn't go through — {{message}}",
-      "refused": "Nothing was changed — {{message}}"
-    },
     "error": {
       "freeCoachCredits": "Your free credits are used up. Open {{product}} on your computer to choose another AI.",
       "freeCoachNotEnough": "There aren’t enough free credits left for a reply. Open {{product}} on your computer to choose another AI.",
       "freeCoachOtherDevice": "Free Coach is signed in on another device. Open {{product}} on your computer to sign in again.",
-      "intervalsCredentials": "{{service}} rejected the request — check your {{service}} connection or API key.",
-      "intervalsTransient": "Couldn't reach {{service}} right now — try again shortly.",
       "keyRateLimited": "This key is being limited right now.",
       "modelUnavailable": "{{provider}} no longer serves this model. Pick another model in Settings, Coach, then send your message again.",
       "openRouterCredits": "Your {{openrouter}} account doesn't have enough credits. Add credits on {{openrouter}}, then send your message again.",
@@ -685,12 +675,6 @@
       "providerDown": "The model provider is having trouble — try again in a few minutes.",
       "providerRefused": "{{provider}} refused the request. Choose another model or AI in Settings, then send your message again.",
       "rateLimit": "Rate limited — please try again shortly.",
-      "rateLimitDefault": "Rate limited — please try again in about a minute.",
-      "rateLimitMinutes_one": "Rate limited — please try again in ~{{minutes}} minute.",
-      "rateLimitMinutes_other": "Rate limited — please try again in ~{{minutes}} minutes.",
-      "rateLimitSeconds_one": "Rate limited — please try again in ~{{seconds}} seconds.",
-      "rateLimitSeconds_other": "Rate limited — please try again in ~{{seconds}} seconds.",
-      "reauth": "Your {{provider}} sign-in is no longer valid. Sign in again to continue.",
       "reauthSetup": "Your {{provider}} sign-in is no longer valid. Open Setup and sign in again.",
       "unknown": "Sorry, something went wrong. Please try again."
     },
@@ -707,25 +691,6 @@
       "resetUnsavedStepLimit": "Started a fresh session - earlier conversation is archived, and I still have your key details in memory.\n\nI ran out of steps gathering data — ask me to continue and I'll pick up where I left off.\n\n(Heads up: my disk is full, so I couldn't save this to our history — but your message went through. Please free up some space when you can.)",
       "unsavedReply": "{{reply}}\n\n(Heads up: my disk is full, so I couldn't save this to our history — but your message went through. Please free up some space when you can.)",
       "unsavedStepLimit": "I ran out of steps gathering data — ask me to continue and I'll pick up where I left off.\n\n(Heads up: my disk is full, so I couldn't save this to our history — but your message went through. Please free up some space when you can.)"
-    },
-    "proposal": {
-      "create": "Create workout \"{{name}}\" on {{date}}",
-      "createFallback": "Create a workout",
-      "createStrength": "Create strength workout \"{{name}}\" on {{date}}",
-      "createStrengthFallback": "Create a strength workout",
-      "date": "date to {{date}}",
-      "delete": "Delete workout \"{{name}}\" on {{date}}",
-      "description": "description",
-      "duration_one": "duration to {{seconds}} seconds",
-      "duration_other": "duration to {{seconds}} seconds",
-      "name": "name to \"{{name}}\"",
-      "savePlan": "Save the training plan — replaces the current saved plan",
-      "savePlanDetail": "Save the training plan — replaces the current saved plan — {{detail}}",
-      "selectedFields": "selected fields",
-      "structure": "workout structure",
-      "trainingLoad": "training load to {{load}}",
-      "unnamed": "Unnamed workout",
-      "update": "Update workout \"{{name}}\" on {{date}} — {{detail}}"
     },
     "refusal": {
       "spendCapReached": "Today’s model spend has reached your {{cap}} daily cap, so the coach didn’t answer. To keep going today, raise the cap or switch it to Warn in Settings › Spending."
@@ -1653,20 +1618,10 @@
       "restartPc": "restart your PC"
     },
     "tray": {
-      "closeHint": "Close the window without quitting. Right-click the menu-bar icon for more options.",
-      "coach": "Cycling coach",
-      "menuBarStatus": "{{product}} menu bar status",
       "open": "Open {{product}}",
       "quit": "Quit {{product}}",
-      "ready": "Ready when you are",
-      "residency": "Residency",
-      "running": "{{product}} is running",
-      "runningInMenuBar": "Running in the menu bar",
       "settings": "Settings…",
-      "startAtLogin": "Start in background at login",
-      "tag": {
-        "active": "active"
-      }
+      "startAtLogin": "Start in background at login"
     }
   },
   "feedback": {
@@ -2288,9 +2243,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "Rest"
-      },
       "date": {
         "dayMonth": "{{day}} {{month}}",
         "shortWeekdayDate": "{{weekday}} {{date}}",
@@ -2632,7 +2584,7 @@
     "privacy": {
       "more": "What we send",
       "never": {
-        "content": "Usage data never includes what you or the coach write, your Plan, your rides, power, heart rate or other training data.",
+        "content": "Usage data never includes ride data, power, heart rate, workout steps, or what you or the coach write.",
         "identity": "It never includes API keys, sign-in tokens, passwords, your name or your email."
       },
       "sent": {
@@ -2644,7 +2596,7 @@
         "managedNoCheckIn": "Off because {{variable}} is set on this computer. The daily check-in is off too ({{checkInVariable}}). Change it outside {{product}}.",
         "off": "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
         "offNoCheckIn": "Off. The daily check-in is off too ({{variable}}).",
-        "on": "Anonymous counts that show us what to improve.",
+        "on": "Anonymous data about how you use the app, such as screens, buttons, settings and your AI model.",
         "title": "Share usage data"
       },
       "where": "It goes through our server to PostHog, in the US."
@@ -3133,171 +3085,6 @@
       "settings": "Settings"
     }
   },
-  "telegram": {
-    "capture": {
-      "code": "Capturing for {{username}}. Pairing code: {{code}}",
-      "invalidBot": "Bot token does not resolve to a valid {{service}} bot.",
-      "sendCode": "Send this code to the bot from your own account."
-    },
-    "confirmation": {
-      "cancel": "Cancel",
-      "canceled": "Canceled — nothing was changed.",
-      "confirm": "Confirm",
-      "expired": "That proposal expired — ask me again and I'll re-propose."
-    },
-    "error": {
-      "delivery": "I generated the answer, but {{service}} had trouble delivering it. Send \"{{keyword}}\" and I'll send the same answer again.",
-      "transport": "Sorry, something went wrong. Please try again."
-    },
-    "feedback": {
-      "failed": "Couldn't send that note. Try again in a moment.",
-      "sent": "Thanks — we received your note.",
-      "tooLong": "Keep your note to {{limit}} characters or fewer. Nothing was sent.",
-      "usage": "Send /feedback followed by your note. Example: /feedback the plan screen is hard to read."
-    },
-    "language": {
-      "automatic": "Automatic",
-      "choose": "Choose your language",
-      "environment": "Language is set by {{variable}} to {{language}}. Choices below are saved but stay inactive until the variable is removed.",
-      "environmentWins": "Saved. {{variable}} currently wins."
-    },
-    "menu": {
-      "feedback": "Send a note to the Enduragent authors",
-      "plan": "Generate a training plan",
-      "review": "Review your last session",
-      "start": "Start a fresh session",
-      "status": "Check current fitness, fatigue, and form",
-      "sync": "Force-refresh training data from {{service}}",
-      "update": "Check for and install updates",
-      "version": "Show current version",
-      "whatsnew": "See what changed in the latest version",
-      "workout": "Get today's workout"
-    },
-    "pairing": {
-      "askOwner": "Otherwise: ask the bot owner to authorize your user ID.",
-      "desktopApproval": "Open {{product}} → Settings → Telegram to approve it.",
-      "desktopIdentity": "Your {{service}} user ID is",
-      "identity": "Hi {{name}} — your {{service}} user ID is",
-      "owner": "If you're the bot owner:",
-      "private": "This bot is private.",
-      "run": "run",
-      "shell": "from a shell on the host where the bot runs, then send your message again.",
-      "unnamed": "there"
-    },
-    "plan": {
-      "failed": "Sorry, something went wrong generating your plan. Please try again.",
-      "working": "Analyzing your data and building a plan..."
-    },
-    "release": {
-      "desktopReleaseNotes": "Open the Desktop app to see release notes.",
-      "desktopUpdateDescription": "Check for updates in the Desktop app",
-      "desktopUpdateNotice": "Updates are installed from the Desktop app.",
-      "failed": "Sorry, couldn't fetch release notes. Please try again.",
-      "fetchUnavailable": "Couldn't fetch release notes from {{service}}. See {{url}}",
-      "fullNotes": "Full notes: {{url}}",
-      "heading": "**What's new in {{version}}**",
-      "install": "You're on {{current}}. Send {{command}} to install {{latest}}.",
-      "noSummary": "_No athlete-facing summary written for this release._",
-      "repositoryMissing": "Couldn't locate the {{service}} repository for {{binary}}.",
-      "unavailable": "Couldn't reach {{service}} to check the latest version. Try again later.",
-      "upToDate": "You're up to date.",
-      "working": "Fetching release notes..."
-    },
-    "resend": {
-      "missing": "I don't have a recent answer to resend."
-    },
-    "review": {
-      "failed": "Sorry, something went wrong reviewing your session. Please try again.",
-      "working": "Reviewing your last session...",
-      "workingWithArgs": "Reviewing your last session ({{args}})..."
-    },
-    "security": {
-      "allowlist_one": "[security] {{service}} allowlist: {{policy}} mode ({{formattedCount}} allowed senders, primary: {{primary}}). Source: {{source}}.",
-      "allowlist_other": "[security] {{service}} allowlist: {{policy}} mode ({{formattedCount}} allowed senders, primary: {{primary}}). Source: {{source}}.",
-      "authorization": "{{service}} sender authorization",
-      "commitUncertain": "{{service}} sender authorization commit is uncertain.",
-      "commitUncertainAt": "{{service}} sender authorization commit is uncertain for {{path}}.",
-      "emptyAllowlist": "[security] {{diagnostic}}: allowlist mode with no valid {{field}} entries; falling back to default-pairing.",
-      "invalidEntry": "[security] {{diagnostic}}: dropped invalid {{field}} entry {{entry}}.",
-      "invalidEntryPrivate": "[security] {{diagnostic}}: dropped invalid {{field}} entry.",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" is not a valid {{service}} user-id (must be a positive integer ≥ {{minimumDigits}} digits, no leading zero). Falling through to default.",
-      "invalidField": "[security] {{diagnostic}}: invalid {{field}}; falling back to default-pairing.",
-      "invalidJson": "[security] {{path}} is not valid {{format}} ({{error}}); falling back to default-pairing.",
-      "invalidSender": "Invalid sender id {{id}}: must be a positive integer (≥ {{minimumDigits}} digits, no leading zero).",
-      "lockFailed": "Failed to acquire {{path}} after stale-reclaim retry.",
-      "lockHeld": "{{service}} sender authorization lock is held.",
-      "lockHeldByProcess": "Another {{process}} process holds {{path}}; try again in a moment.",
-      "middlewareError": "[security] middleware error: {{error}}",
-      "mutationNotWritten": "Desktop sender mutation exited without a write.",
-      "none": "none",
-      "noSenders": "[security] No allowed senders configured. DM the bot to receive your user-ID, then run `{{command}}` to authorize yourself.",
-      "open_one": "[security] WARNING: DM policy is OPEN — this bot will answer ANY {{service}} user who finds it.\n[security] WARNING: Unset {{variable}} to restore allowlist/pairing.\n[security] Allowlist on record: {{formattedCount}} senders (primary: {{primary}}). Source: {{source}}.",
-      "open_other": "[security] WARNING: DM policy is OPEN — this bot will answer ANY {{service}} user who finds it.\n[security] WARNING: Unset {{variable}} to restore allowlist/pairing.\n[security] Allowlist on record: {{formattedCount}} senders (primary: {{primary}}). Source: {{source}}.",
-      "permissions": "[security] Tightened {{path}} permissions from {{previous}} to {{next}}.",
-      "recoveryRequired": "{{service}} sender authorization recovery is required.",
-      "recoveryRequiredAt": "{{service}} sender authorization recovery is required for {{path}}.",
-      "serving": "[security] Open DM policy: serving non-allowlisted sender {{senderId}}."
-    },
-    "session": {
-      "resetCaveat": "Note: I couldn't fully reset our previous session, so some earlier context may still apply.",
-      "resetFailed": "Something went wrong resetting your session — your history is untouched. Please try {{command}} again."
-    },
-    "snapshot": {
-      "failed": "Sorry, something went wrong rendering the snapshot.",
-      "help": "{{raw}}    — dump pre-curation {{file}} (or one section)\n{{help}}             — show this list\n\nFuture variants of {{command}} will surface metrics, activities, wellness,\nintervals, routes, history, FTP, and validation cuts. For now, only\n{{rawCommand}} is wired.",
-      "interrupted": "Snapshot interrupted at chunk {{chunk}} of {{total}}. Run {{command}} again — or {{sectionCommand}} to dump just one part.",
-      "notSynced": "Reference hasn't synced yet — try `{{command}}` first.",
-      "operatorOnly": "Raw snapshots are available only to the primary operator.",
-      "unknownSection": "Unknown section: `{{section}}`.\n\nValid sections: {{sections}}."
-    },
-    "status": {
-      "working": "Fetching your fitness data..."
-    },
-    "sync": {
-      "complete": "Sync ✅",
-      "cooldown": "Just synced — please wait {{seconds}}s before forcing another refresh.",
-      "desktopComplete": "Sync complete — your training data is up to date.",
-      "desktopReferenceFailed": "Training data synced, but coaching data could not refresh. Try {{command}} again.",
-      "desktopUnchanged": "Already up to date — no new training data was found.",
-      "elapsed": "{{timestamp}} ({{elapsed}})",
-      "failed": "Sorry, something went wrong syncing. Please try again.",
-      "future": "{{timestamp}} (in the future — check system clock)",
-      "hoursAgo": "{{hours}} h ago",
-      "lastSync": "Last sync: {{timestamp}}",
-      "minutesAgo": "{{minutes}} min ago",
-      "refreshed": "Refreshed: {{sections}}",
-      "restricted_one": "{{number}} of {{total}} activities are hidden by {{source}}, so they aren’t included. {{source}} does not allow third-party AI tools to use data from its API. For future rides, connect your recording source directly to {{service}} and keep {{source}} connected. For past rides, use {{importAction}} in {{service}} settings; it requires an {{service}} supporter subscription.",
-      "restricted_other": "{{number}} of {{total}} activities are hidden by {{source}}, so they aren’t included. {{source}} does not allow third-party AI tools to use data from its API. For future rides, connect your recording source directly to {{service}} and keep {{source}} connected. For past rides, use {{importAction}} in {{service}} settings; it requires an {{service}} supporter subscription.",
-      "running": "A sync is already running — it'll finish within about {{minutes}} minutes; your data will be fresh then.",
-      "secondsAgo": "{{seconds}}s ago",
-      "unchanged": "Already up to date — nothing changed since the last sync.",
-      "unreachable": "I can't reach {{service}} right now.",
-      "working": "Syncing training data from {{service}}..."
-    },
-    "update": {
-      "available": "Update available: {{current}} → {{latest}}\n{{updateInstruction}}\n\nDesktop app for {{platform}} is available: {{desktopUrl}}",
-      "checkFailed": "Could not check for updates. Try again later.",
-      "checking": "Checking for updates...",
-      "failed": "Update failed. Please run `{{command}}` manually.",
-      "installing": "Updating {{current}} → {{latest}}...\nThe bot will stop after installation. Run `{{command}}` to start it again.",
-      "instruction": "Send {{whatsnew}} to see what changed, {{update}} to install.",
-      "latest": "You're on the latest version ({{version}}).",
-      "managedInstruction": "Send {{whatsnew}} to see what changed. {{notice}}",
-      "operatorOnly": "Only the bot owner can install updates.",
-      "prepareFailed": "Couldn't safely prepare the update just now. Please try {{command}} again in a moment."
-    },
-    "usage": {
-      "ci": "[usage] Usage data is off on CI.",
-      "off": "[usage] Usage data is off ({{variable}}). The daily version check still runs.",
-      "offNoCheck": "[usage] Usage data is off ({{variable}}). The daily version check is off too ({{checkVariable}}).",
-      "on": "[usage] Anonymous usage data is on. No message text or training data is sent. Off: {{telemetryVariable}} or {{doNotTrackVariable}}"
-    },
-    "welcome": "Welcome to {{product}}!\n\nI'm your AI cycling coach. I can build training plans, suggest workouts, and track your fitness using {{service}} data.\n\nCommands:\n{{plan}} — Generate a training plan\n{{workout}} — Get today's workout\n{{status}} — Check current fitness, fatigue, and form\n{{review}} — Review your last session\n{{feedback}} — Send a note to the Enduragent authors\n{{sync}} — Force-refresh training data from {{service}}\n{{version}} — Show current version\n{{whatsnew}} — See what changed in the latest version\n{{update}} — {{updateDescription}}\n\nOr just chat with me about your training!",
-    "welcomeUsage": "This bot sends anonymous usage data to {{product}}, like how many messages are sent. Never what you write, your Plan or your rides. Whoever runs this bot can turn it off.",
-    "workout": {
-      "working": "Checking your form and plan..."
-    }
-  },
   "training": {
     "export": {
       "description": "Save the visible planned workouts as a ZIP. Exporting does not change your plan.",
@@ -3320,84 +3107,6 @@
         "timeout": "The export took too long. Try again.",
         "writeFailed": "The export could not be saved to that location."
       }
-    },
-    "response": {
-      "seconds": "{{value}} sec"
-    },
-    "ride": {
-      "zone": "Zone"
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "Apply all reviewed changes?",
-      "dismissPrompt": "Cancel the remaining changes?",
-      "retryPrompt": "Retry remaining changes?",
-      "retryRemaining": "Retry remaining",
-      "terminalDismissPrompt": "Type {{cancel}} to cancel, or a message for the coach.",
-      "terminalPrompt": "Type {{action}} to apply these changes, {{cancel}} to cancel, or a message to revise the proposal."
-    },
-    "outcome": {
-      "accountChanged": "The calendar account changed; this approval cannot be used.",
-      "canceled": "The remaining changes were canceled.",
-      "cannotVerify": "The calendar could not be verified.",
-      "coachOnly": "Only coach-created workouts can be changed.",
-      "complete": "All reviewed changes are complete.",
-      "incomplete": "The complete proposal could not be prepared. No approval is available. Ask the coach to prepare the entire set again.",
-      "invalidAction": "This approval is no longer active.",
-      "noAdditional": "No additional changes were applied.",
-      "noChanges": "No changes were applied.",
-      "pastProtected": "Past workouts are protected.",
-      "recoveredDeleteAbsent": "The workout {{label}} is absent from intervals.icu, but the delete response was not recorded. This is not a confirmed coach deletion. Review remaining work before retrying.",
-      "recoveredObserved": "The desired workout is present, but the original response was not recorded. Review remaining work before retrying.",
-      "recoveredStopped": "Execution stopped before the next saved attempt. Review the remaining changes.",
-      "recoveredUncertain": "A calendar response was not recorded. Retry is disabled while the result is uncertain. The saved result will be checked on restart.",
-      "refresh": "Review the updated proposal before approving again.",
-      "rejected": "The calendar rejected {{label}}. Remaining work was stopped; review it before choosing Retry remaining.",
-      "supersededApproval": "The previous approval is no longer active. Review the current proposal.",
-      "uncertain": "The result for {{label}} is uncertain. No further changes were attempted. Retry is disabled until its result can be verified. The saved result will be checked on restart.",
-      "workoutOnly": "Only scheduled workouts can be changed.",
-      "wrongAction": "Use the action offered with this review."
-    },
-    "review": {
-      "action": {
-        "add": "Add",
-        "delete": "Delete",
-        "edit": "Edit"
-      },
-      "add": "{{index}}. Add: {{details}}\n{{effort}}",
-      "alreadyCompleted": "Already completed:",
-      "changed": "{{name}} changed in intervals.icu: {{changes}}.",
-      "confirmed": "confirmed",
-      "descriptionUnavailable": "Description unavailable",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\nEstimated training load: {{load}}\n{{structure}}",
-      "durationUnavailable": "duration unavailable",
-      "edit": "{{index}}. Edit workout\nCurrent: {{current}}\nProposed: {{proposed}}",
-      "estimatedLoad": "Estimated training load: {{load}}.",
-      "field": {
-        "date": "date",
-        "description": "description",
-        "duration": "duration",
-        "effort": "effort",
-        "name": "name",
-        "structure": "effort structure",
-        "trainingLoad": "training load"
-      },
-      "fieldChanged": "{{field}} changed",
-      "kept": "Existing workouts kept:",
-      "minutes": "{{minutes}} min",
-      "observed": "desired state observed; response not received",
-      "position": "{{current}} of {{total}}",
-      "proposedRevision": "Changes to this proposal:\n{{changes}}\nAll other proposed workouts stay unchanged.",
-      "remove": "{{index}}. Remove this workout:\n{{details}}",
-      "revised": "{{name}}: {{changes}}",
-      "structureChanged": "Workout step details changed",
-      "structureDetails": "Workout steps:\n{{steps}}",
-      "structureUnavailable": "Workout steps unavailable",
-      "summary": "{{adds}} additions, {{edits}} edits, {{deletions}} deletions · {{duration}} for added or edited workouts",
-      "title": "Review all workout changes",
-      "totalUnavailable": "Total duration unavailable",
-      "unavailable": "unavailable"
     }
   }
 }

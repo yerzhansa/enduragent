@@ -15,7 +15,6 @@ import {
   type CalendarClient,
 } from "./calendar.js";
 import { WorkoutChangeError } from "./error.js";
-import { rollback } from "./execute.js";
 import { unansweredAfterClose, unansweredOn, waitLeft, waitStart } from "./late-write.js";
 import type {
   CardNote,
@@ -26,7 +25,7 @@ import type {
   Record,
   RecordInput,
 } from "./record.js";
-import { contextFor, createPreparation, dayOf } from "./service.js";
+import { contextFor, createPreparation, dayOf, rollback } from "./service.js";
 import { DESKTOP_CHAT_ID, openDesktopStore } from "./store.js";
 
 export type WorkoutPress = "send" | "retry-remaining" | "check-again" | "cancel" | "dismiss";

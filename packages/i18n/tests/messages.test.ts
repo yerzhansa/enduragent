@@ -2,19 +2,17 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { LANGUAGE_OPTIONS } from "../src/registry.js";
 import { msg, type CatalogKey } from "../src/message.js";
-import { createPhrasebook, loadCatalog, messageFromWire } from "../src/messages.js";
+import { createPhrasebook, loadCatalog } from "../src/messages.js";
 import english from "../catalogs/en.json";
 
 describe("phrasebooks", () => {
-  it("renders fixed coach, Telegram, and CLI copy from the Italian catalog", async () => {
+  it("renders fixed coach and CLI copy from the Italian catalog", async () => {
     const italian = await createPhrasebook({ tag: "it", locale: "it-IT" });
     const catalog = (await loadCatalog("it")) as {
       coach: { fallback: { stepLimit: string } };
-      telegram: { language: { choose: string } };
       cli: { language: { choose: string } };
     };
     expect(italian.say("coach.fallback.stepLimit")).toBe(catalog.coach.fallback.stepLimit);
-    expect(italian.say("telegram.language.choose")).toBe(catalog.telegram.language.choose);
     expect(italian.say("cli.language.choose")).toBe(catalog.cli.language.choose);
     expect(italian.say("coach.fallback.stepLimit")).not.toBe(english.coach.fallback.stepLimit);
   });
@@ -26,18 +24,6 @@ describe("phrasebooks", () => {
     } finally {
       log.mockRestore();
     }
-  });
-  it("accepts known wire messages and preserves the fallback for unknown keys", async () => {
-    expect(await messageFromWire({ key: "common.save" })).toEqual({ key: "common.save" });
-    expect(
-      await messageFromWire({
-        key: "setup.import.fileCount",
-        vars: { count: 2, formattedCount: "2" },
-      }),
-    ).toEqual({ key: "setup.import.fileCount", vars: { count: 2, formattedCount: "2" } });
-    expect(await messageFromWire({ key: "common" })).toBeUndefined();
-    expect(await messageFromWire({ key: "unknown.futureMessage" })).toBeUndefined();
-    expect(await messageFromWire({ key: "__proto__.toString" })).toBeUndefined();
   });
   it("translates bare keys and message values in isolated languages", async () => {
     const [italian, japanese] = await Promise.all([

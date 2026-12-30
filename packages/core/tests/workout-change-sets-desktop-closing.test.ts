@@ -250,6 +250,13 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
         },
       ],
       [
+        "a set whose first workout intervals.icu refused",
+        async () => {
+          chat.calendar.nextWrites("refuse");
+          await chat.press("send");
+        },
+      ],
+      [
         "a set with a workout that is not the Coach's any more",
         async () => {
           const { id } = sentRide();

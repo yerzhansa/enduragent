@@ -100,7 +100,6 @@ export type {
   SecretRef,
   SecretsPort,
   StoredDataFreshness,
-  ToolConfirmationPort,
   TranscriptCompletedTurnInput,
   TranscriptConversationBoundaryReason,
   TranscriptInterruptedTurnInput,
