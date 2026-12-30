@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkInstalledStoreBinding } from "./support/installed-store-binding.ts";
 import {
   createSecuritySmokeEnvironment,
   createSecuritySmokeLaunchEnvironment,
@@ -14,7 +15,7 @@ import {
 } from "./windows-store-package-plan.mjs";
 
 const APP_READY_TIMEOUT_MS = 30_000;
-const COMMAND_TIMEOUT_MS = 120_000;
+export const COMMAND_TIMEOUT_MS = 120_000;
 const CLEAN_EXIT_TIMEOUT_MS = 30_000;
 const LISTENER_TIMEOUT_MS = 500;
 const CLEANUP_GRACE_MS = 5_000;
@@ -800,6 +801,7 @@ export async function runWindowsPackagedSelfTest(input = {}) {
   };
   let running;
   let controlPipe;
+  let storePipe;
   let bodyFailure;
   let result;
   try {
@@ -878,7 +880,20 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       "self-test output exposed private data",
     );
     await waitForCleanExit(running, ready.rpcUrl);
-    result = Object.freeze({ successExit: 0, secondLaunchExit: 0, suites: terminal.suites });
+    const storePipeName = createWindowsSecurityControlPipeName(`${basename(scratch)}-store`);
+    storePipe = await createWindowsSecurityControlPipe(storePipeName);
+    const storeBinding = await checkInstalledStoreBinding({
+      executable,
+      pipeName: storePipeName,
+      connection: storePipe.connection,
+      run: capture,
+    });
+    result = Object.freeze({
+      successExit: 0,
+      secondLaunchExit: 0,
+      suites: terminal.suites,
+      storeBinding,
+    });
   } catch (error) {
     bodyFailure = error;
   }
@@ -906,6 +921,13 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       await controlPipe.close();
     } catch {
       cleanupFailures.push("control-pipe");
+    }
+  }
+  if (storePipe !== undefined) {
+    try {
+      await storePipe.close();
+    } catch {
+      cleanupFailures.push("store-pipe");
     }
   }
   try {

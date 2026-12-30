@@ -293,7 +293,7 @@
   "file-length": {
     "apps/desktop-renderer/src/onboarding/controller.ts": 1017,
     "apps/desktop/src/main/credential-vault.ts": 1036,
-    "apps/desktop/src/main/index.ts": 1459,
+    "apps/desktop/src/main/index.ts": 1457,
     "apps/desktop/src/preload/index.ts": 1029,
     "packages/coach-contract/src/athlete-state.ts": 1031,
     "packages/coach-contract/src/rpc.ts": 1485,
@@ -412,7 +412,6 @@
     "apps/desktop/tests/startup-catch.test.ts": 2
   },
   "typescript/no-non-null-assertion": {
-    "apps/desktop/scripts/build-self-test-resources.ts": 2,
     "apps/desktop/scripts/self-test-deviations.ts": 1,
     "apps/desktop/src/main/daemon-lifecycle.ts": 1,
     "apps/desktop/src/main/desktop-usage-ping-state.ts": 1,
