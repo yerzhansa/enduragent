@@ -114,10 +114,11 @@ const rpcDeadlineCases = [
   [
     "exportTrainingFile",
     {
-      kind: "activity",
-      canonicalActivityId: "a".repeat(64),
-      format: "fit",
-      destinationPath: "/synthetic/ride.fit",
+      kind: "workout-archive",
+      oldest: "1998-07-20",
+      newest: "1998-07-26",
+      format: "zwo",
+      destinationPath: "/synthetic/workouts.zip",
     },
     120_000,
   ],

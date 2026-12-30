@@ -846,10 +846,11 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         id: 6,
         method: "exportTrainingFile",
         params: {
-          kind: "activity",
-          canonicalActivityId: "a".repeat(64),
-          format: "fit",
-          destinationPath: "/tmp/synthetic-export.fit",
+          kind: "workout-archive",
+          oldest: "1998-07-20",
+          newest: "1998-07-26",
+          format: "zwo",
+          destinationPath: "/tmp/synthetic-export.zip",
         },
       },
     ];
@@ -2901,6 +2902,39 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
     }
   });
 
+  it("refuses the export of one activity: only the workout archive is left", async () => {
+    const token = "x".repeat(43);
+    const exportTrainingFile = vi.fn(operations.exportTrainingFile!);
+    const rpc = createCoachRpcServer({
+      engine: engine(),
+      operations: { ...operations, exportTrainingFile },
+      token,
+      owner: "app-supervised",
+    });
+    const client = await openSocket(rpc);
+    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
+    await client.frames.next();
+    client.ws.send(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: "one-activity",
+        method: "exportTrainingFile",
+        params: {
+          kind: "activity",
+          canonicalActivityId: "a".repeat(64),
+          format: "fit",
+          destinationPath: "/tmp/synthetic-export.fit",
+        },
+      }),
+    );
+    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
+      id: "one-activity",
+      error: { code: -32602, message: "Invalid params" },
+    });
+    expect(exportTrainingFile).not.toHaveBeenCalled();
+    await client.close();
+  });
+
   it("keeps file export outside renderer authority", async () => {
     const exportTrainingFile = vi.fn(operations.exportTrainingFile!);
     const rpc = createCoachRpcServer({
@@ -2922,10 +2956,11 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
         id: "export",
         method: "exportTrainingFile",
         params: {
-          kind: "activity",
-          canonicalActivityId: "a".repeat(64),
-          format: "fit",
-          destinationPath: "/tmp/renderer-must-not-write.fit",
+          kind: "workout-archive",
+          oldest: "1998-07-20",
+          newest: "1998-07-26",
+          format: "zwo",
+          destinationPath: "/tmp/renderer-must-not-write.zip",
         },
       }),
     );

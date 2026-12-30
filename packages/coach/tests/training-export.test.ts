@@ -12,20 +12,24 @@ import {
 } from "../src/training-export.js";
 
 const roots: string[] = [];
-const canonicalActivityId = "a".repeat(64);
-const validFitBytes = [14, 16, 0, 0, 0, 0, 0, 0, 0x2e, 0x46, 0x49, 0x54, 0, 0];
-const validGpxBytes = [...new TextEncoder().encode('<?xml version="1.0"?><gpx version="1.1"/>')];
 const validZipBytes = [0x50, 0x4b, 0x05, 0x06];
+const ARCHIVE = {
+  kind: "workout-archive",
+  oldest: "1998-07-20",
+  newest: "1998-07-26",
+  format: "zwo",
+  destinationPath: "/tmp/workouts.zip",
+} as const;
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-function availableSource(providerActivityId = "i123"): TrustedActivitySourceResolver {
+function availableSource(): TrustedActivitySourceResolver {
   return {
     resolve: vi.fn(async () => ({
       kind: "resolved" as const,
-      providerActivityId: providerActivityId as never,
+      providerActivityId: "i123" as never,
       sourceRevision: "b".repeat(64),
     })),
   };
@@ -57,29 +61,20 @@ function binary(
 }
 
 function clientFactory(input: {
-  readonly downloadFitFile?: ReturnType<typeof vi.fn>;
-  readonly downloadGpxFile?: ReturnType<typeof vi.fn>;
   readonly downloadZip?: ReturnType<typeof vi.fn>;
 }): TrainingExportClientFactory {
   return vi.fn(
     () =>
       ({
-        activities: {
-          downloadFitFile: input.downloadFitFile ?? vi.fn(),
-          downloadGpxFile: input.downloadGpxFile ?? vi.fn(),
-        },
         workouts: { downloadZip: input.downloadZip ?? vi.fn() },
       }) as never,
   );
 }
 
 describe("training export service", () => {
-  it("resolves a canonical ride privately and writes a bounded FIT export with metadata", async () => {
-    const downloadFitFile = vi.fn(async () =>
-      binary(validFitBytes, {
-        filename: "Morning Ride.fit",
-        contentType: "application/vnd.ant.fit",
-      }),
+  it("writes a workout archive with its metadata, then zeroes its copy of the bytes", async () => {
+    const downloadZip = vi.fn(async () =>
+      binary(validZipBytes, { filename: "Week 30.zip", contentType: "application/zip" }),
     );
     const retained: Uint8Array[] = [];
     const copies: Uint8Array[] = [];
@@ -90,73 +85,19 @@ describe("training export service", () => {
         return "committed" as const;
       }),
     };
-    const sources = availableSource("provider-42");
-    const service = createTrainingExportService({
-      credentials: credentials(),
-      sources,
-      writer,
-      createClient: clientFactory({ downloadFitFile }),
-    });
-
-    await expect(
-      service.export({
-        kind: "activity",
-        canonicalActivityId,
-        format: "fit",
-        destinationPath: "/tmp/ride.fit",
-      }),
-    ).resolves.toEqual({
-      status: "exported",
-      byteLength: validFitBytes.length,
-      suggestedFilename: "Morning Ride.fit",
-      contentType: "application/vnd.ant.fit",
-    });
-    expect(sources.resolve).toHaveBeenCalledWith({ canonicalActivityId });
-    expect(downloadFitFile).toHaveBeenCalledWith("provider-42", {
-      includeMetadata: true,
-      power: true,
-      hr: true,
-    });
-    expect(copies[0]).toEqual(Uint8Array.from(validFitBytes));
-    expect(retained[0]).toEqual(Uint8Array.from(validFitBytes, () => 0));
-  });
-
-  it("routes GPX and workout ZIP formats through their typed metadata methods", async () => {
-    const downloadGpxFile = vi.fn(async () =>
-      binary(validGpxBytes, { filename: "ride.gpx", contentType: "application/gpx+xml" }),
-    );
-    const downloadZip = vi.fn(async () =>
-      binary(validZipBytes, { filename: "workouts.zip", contentType: "application/zip" }),
-    );
-    const writer: TrainingExportWriter = { write: vi.fn(async () => "committed" as const) };
     const sources = availableSource();
-    const createClient = clientFactory({ downloadGpxFile, downloadZip });
     const service = createTrainingExportService({
       credentials: credentials(),
       sources,
       writer,
-      createClient,
+      createClient: clientFactory({ downloadZip }),
     });
 
-    await service.export({
-      kind: "activity",
-      canonicalActivityId,
-      format: "gpx",
-      destinationPath: "/tmp/ride.gpx",
-    });
-    await expect(
-      service.export({
-        kind: "workout-archive",
-        oldest: "1998-07-20",
-        newest: "1998-07-26",
-        format: "zwo",
-        destinationPath: "/tmp/workouts.zip",
-      }),
-    ).resolves.toMatchObject({ status: "exported", byteLength: validZipBytes.length });
-    expect(downloadGpxFile).toHaveBeenCalledWith("i123", {
-      includeMetadata: true,
-      power: true,
-      hr: true,
+    await expect(service.export(ARCHIVE)).resolves.toEqual({
+      status: "exported",
+      byteLength: validZipBytes.length,
+      suggestedFilename: "Week 30.zip",
+      contentType: "application/zip",
     });
     expect(downloadZip).toHaveBeenCalledWith({
       format: "zwo",
@@ -164,31 +105,9 @@ describe("training export service", () => {
       newest: "1998-07-26",
       includeMetadata: true,
     });
-    expect(sources.resolve).toHaveBeenCalledTimes(1);
-  });
-
-  it("refuses missing or ambiguous ride authority before reading credentials", async () => {
-    const read = vi.fn(async () => ({ apiKey: "secret", athleteId: "athlete" }));
-    for (const reason of ["not_found", "ambiguous"] as const) {
-      const service = createTrainingExportService({
-        credentials: { read },
-        sources: { resolve: vi.fn(async () => ({ kind: "unavailable" as const, reason })) },
-        writer: { write: vi.fn(async () => "committed" as const) },
-        createClient: clientFactory({}),
-      });
-      await expect(
-        service.export({
-          kind: "activity",
-          canonicalActivityId,
-          format: "fit",
-          destinationPath: "/tmp/ride.fit",
-        }),
-      ).resolves.toEqual({
-        status: "refused",
-        reason: reason === "ambiguous" ? "ambiguous-source" : "source-not-found",
-      });
-    }
-    expect(read).not.toHaveBeenCalled();
+    expect(sources.resolve).not.toHaveBeenCalled();
+    expect(copies[0]).toEqual(Uint8Array.from(validZipBytes));
+    expect(retained[0]).toEqual(Uint8Array.from(validZipBytes, () => 0));
   });
 
   it("requires configured credentials and maps provider and writer failures", async () => {
@@ -297,32 +216,15 @@ describe("training export service", () => {
     ).resolves.toMatchObject({ status: "exported", byteLength: validZipBytes.length });
   });
 
-  it("bounds stalled source, credential, and provider dependencies", async () => {
-    const request = {
-      kind: "activity" as const,
-      canonicalActivityId,
-      format: "fit" as const,
-      destinationPath: "/tmp/ride.fit",
-    };
+  it("bounds stalled credential and provider dependencies", async () => {
     const never = <T>(): Promise<T> => new Promise(() => {});
-    const stalledSource = createTrainingExportService({
-      credentials: credentials(),
-      sources: { resolve: () => never() },
-      requestTimeoutMs: 20,
-      createClient: clientFactory({}),
-    });
-    await expect(stalledSource.export(request)).resolves.toEqual({
-      status: "refused",
-      reason: "timeout",
-    });
-
     const stalledCredentials = createTrainingExportService({
       credentials: { read: () => never() },
       sources: availableSource(),
       requestTimeoutMs: 20,
       createClient: clientFactory({}),
     });
-    await expect(stalledCredentials.export(request)).resolves.toEqual({
+    await expect(stalledCredentials.export(ARCHIVE)).resolves.toEqual({
       status: "refused",
       reason: "timeout",
     });
@@ -331,9 +233,9 @@ describe("training export service", () => {
       credentials: credentials(),
       sources: availableSource(),
       requestTimeoutMs: 20,
-      createClient: clientFactory({ downloadFitFile: vi.fn(() => never()) }),
+      createClient: clientFactory({ downloadZip: vi.fn(() => never()) }),
     });
-    await expect(stalledProvider.export(request)).resolves.toEqual({
+    await expect(stalledProvider.export(ARCHIVE)).resolves.toEqual({
       status: "refused",
       reason: "timeout",
     });
@@ -362,23 +264,19 @@ describe("training export service", () => {
             return pending;
           }),
         },
-        createClient: clientFactory({ downloadFitFile: vi.fn(async () => binary(validFitBytes)) }),
+        createClient: clientFactory({ downloadZip: vi.fn(async () => binary(validZipBytes)) }),
       });
 
-      await expect(
-        service.export({
-          kind: "activity",
-          canonicalActivityId,
-          format: "fit",
-          destinationPath: "/tmp/ride.fit",
-        }),
-      ).resolves.toEqual({ status: "refused", reason: "commit-uncertain" });
+      await expect(service.export(ARCHIVE)).resolves.toEqual({
+        status: "refused",
+        reason: "commit-uncertain",
+      });
       expect(writerSignal?.aborted).toBe(true);
-      expect(Array.from(retained!)).toEqual(validFitBytes);
+      expect(Array.from(retained!)).toEqual(validZipBytes);
 
       settle();
       await vi.waitFor(() => {
-        expect(Array.from(retained!)).toEqual(validFitBytes.map(() => 0));
+        expect(Array.from(retained!)).toEqual(validZipBytes.map(() => 0));
       });
     },
   );
@@ -396,37 +294,25 @@ describe("training export service", () => {
             }),
         ),
       },
-      createClient: clientFactory({ downloadFitFile: vi.fn(async () => binary(validFitBytes)) }),
+      createClient: clientFactory({ downloadZip: vi.fn(async () => binary(validZipBytes)) }),
     });
 
-    await expect(
-      service.export({
-        kind: "activity",
-        canonicalActivityId,
-        format: "fit",
-        destinationPath: "/tmp/ride.fit",
-      }),
-    ).resolves.toEqual({ status: "refused", reason: "timeout" });
+    await expect(service.export(ARCHIVE)).resolves.toEqual({
+      status: "refused",
+      reason: "timeout",
+    });
   });
 
   it("propagates caller cancellation before writing starts", async () => {
     const controller = new AbortController();
     const cancellation = new Error("caller detached");
     const service = createTrainingExportService({
-      credentials: credentials(),
-      sources: { resolve: () => new Promise(() => {}) },
+      credentials: { read: () => new Promise(() => {}) },
+      sources: availableSource(),
       requestTimeoutMs: 1_000,
       createClient: clientFactory({}),
     });
-    const result = service.export(
-      {
-        kind: "activity",
-        canonicalActivityId,
-        format: "fit",
-        destinationPath: "/tmp/ride.fit",
-      },
-      controller.signal,
-    );
+    const result = service.export(ARCHIVE, controller.signal);
 
     controller.abort(cancellation);
     await expect(result).rejects.toBe(cancellation);
@@ -684,7 +570,7 @@ describe("durable training export writer", () => {
     await expect(
       writer.write({
         destinationPath: "/tmp/ride.fit",
-        bytes: Uint8Array.from(validFitBytes),
+        bytes: Uint8Array.from(validZipBytes),
         signal: controller.signal,
       }),
     ).resolves.toBe("failed");
