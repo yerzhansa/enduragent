@@ -90,9 +90,9 @@ describe.each([API_KEY, CODEX_API, CODEX_APP, CLAUDE_CLI])(
     it("never grows a section past 60,000 characters", async () => {
       const stored = rides(1_100);
       memory.writeSection(HISTORY, stored.join("\n"));
-      const save = [saveTo(HISTORY, rides(300, "- Copy"))];
+      const save = saveTo(HISTORY, rides(300, "- Copy"));
 
-      const { answers, turn } = await chat(route, [save, save]);
+      const { answers, turn } = await chat(route, [[save, save]]);
 
       expectRefusals(answers.slice(-1), 1);
       expect(linesStoredIn(memory, HISTORY)).toEqual(stored);

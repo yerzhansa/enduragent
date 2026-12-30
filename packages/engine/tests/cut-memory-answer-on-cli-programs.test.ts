@@ -112,86 +112,91 @@ describe("a memory answer that is too long for the program", () => {
   const LONG = [
     { ...UNKNOWN_MODEL, text: "English", lines: rides(300) },
     { ...UNKNOWN_MODEL, text: "Russian", lines: rides(200, RIDE_IN_RUSSIAN) },
-    { ...KNOWN_MODEL, text: "English", lines: rides(1_050) },
+    { ...KNOWN_MODEL, text: "English", lines: rides(1_050), sendsOnlyTheNewFact: true },
     { ...CLAUDE, text: "English", lines: rides(1_120) },
     { ...CLAUDE, text: "Russian", lines: rides(1_200, RIDE_IN_RUSSIAN) },
   ];
 
-  describe.each(LONG)("through $program, in $text", ({ lines, ...program }) => {
-    beforeEach(() => {
-      memory.writeSection(HISTORY, withTheInjuryInTheMiddle(lines));
-      expectTheInjuryIsCutOut(program);
-    });
+  describe.each(LONG)(
+    "through $program, in $text",
+    ({ lines, sendsOnlyTheNewFact, ...program }) => {
+      const newFact = { ...BACK_IS_NEW, dropsWhatItSaw: sendsOnlyTheNewFact };
 
-    it("does not lose the part that was cut out of a read", async () => {
-      await reply({ firstMessages: [[read]], saves: [BACK_IS_NEW] }, program);
-
-      expect(linesStoredIn(memory, HISTORY)).toEqual(
-        expect.arrayContaining([...lines, KNEE, BACK]),
-      );
-    });
-
-    it("does not lose the part that was cut out of a refused save", async () => {
-      await reply({ saves: [BACK_IS_NEW] }, program);
-
-      expect(linesStoredIn(memory, HISTORY)).toEqual(
-        expect.arrayContaining([...lines, KNEE, BACK]),
-      );
-    });
-
-    it("still saves a new fact to the long section", async () => {
-      await reply({ firstMessages: [[read]], saves: [BACK_IS_NEW] }, program);
-
-      expect(linesStoredIn(memory, HISTORY)).toContain(BACK);
-    });
-
-    it("does not lose a part when the same reply saves to the section twice", async () => {
-      const second = { section: HISTORY, fact: HILLS, dropsWhatItSaw: true };
-
-      await reply({ saves: [BACK_IS_NEW, second] }, program);
-
-      expect(linesStoredIn(memory, HISTORY)).toEqual(
-        expect.arrayContaining([...lines, KNEE, BACK, HILLS]),
-      );
-    });
-
-    it("keeps the source of the old lines and adds the source of the new one", async () => {
-      const garmin = { garmin: true, nonGarmin: false, unknown: false };
-      const polar = { garmin: false, nonGarmin: true, unknown: false };
-      memory.writeSection(HISTORY, lines.join("\n"), "flush", garmin);
-      const turn = createTurnContext({
-        language: { language: "en", source: "default", locale: "en-GB" },
-        resolvedCs: null,
+      beforeEach(() => {
+        memory.writeSection(HISTORY, withTheInjuryInTheMiddle(lines));
+        expectTheInjuryIsCutOut(program);
       });
-      turn.provenance.value = polar;
 
-      await reply({ saves: [BACK_IS_NEW] }, program, turn);
+      it("does not lose the part that was cut out of a read", async () => {
+        await reply({ firstMessages: [[read]], saves: [newFact] }, program);
 
-      expect(linesStoredIn(memory, HISTORY)).toContain(BACK);
-      expect(memory.provenanceForSection(HISTORY)).toEqual({ ...garmin, nonGarmin: true });
-    });
+        expect(linesStoredIn(memory, HISTORY)).toEqual(
+          expect.arrayContaining([...lines, KNEE, BACK]),
+        );
+      });
 
-    it("does not say that it saved a line that is stored already", async () => {
-      const known = { section: HISTORY, fact: BACK, dropsWhatItSaw: true };
+      it("does not lose the part that was cut out of a refused save", async () => {
+        await reply({ saves: [newFact] }, program);
 
-      const answers = await reply({ saves: [known, known], messages: 2 }, program);
+        expect(linesStoredIn(memory, HISTORY)).toEqual(
+          expect.arrayContaining([...lines, KNEE, BACK]),
+        );
+      });
 
-      expect(answers).toEqual([
-        expect.stringContaining('"saved":true'),
-        expect.stringContaining('"saved":false'),
-      ]);
-      expect(linesStoredIn(memory, HISTORY).filter((line) => line === BACK)).toHaveLength(1);
-    });
+      it("still saves a new fact to the long section", async () => {
+        await reply({ firstMessages: [[read]], saves: [newFact] }, program);
 
-    it("keeps the stored lines in one piece below what it added", async () => {
-      const before = linesStoredIn(memory, HISTORY);
+        expect(linesStoredIn(memory, HISTORY)).toContain(BACK);
+      });
 
-      await reply({ firstMessages: [[read]], saves: [BACK_IS_NEW] }, program);
+      it("does not lose a part when the same reply saves to the section twice", async () => {
+        const second = { section: HISTORY, fact: HILLS, dropsWhatItSaw: true };
 
-      const after = linesStoredIn(memory, HISTORY);
-      expect(after.slice(-before.length - 1)).toEqual([EARLIER, ...before]);
-    });
-  });
+        await reply({ saves: [newFact, second] }, program);
+
+        expect(linesStoredIn(memory, HISTORY)).toEqual(
+          expect.arrayContaining([...lines, KNEE, BACK, HILLS]),
+        );
+      });
+
+      it("keeps the source of the old lines and adds the source of the new one", async () => {
+        const garmin = { garmin: true, nonGarmin: false, unknown: false };
+        const polar = { garmin: false, nonGarmin: true, unknown: false };
+        memory.writeSection(HISTORY, lines.join("\n"), "flush", garmin);
+        const turn = createTurnContext({
+          language: { language: "en", source: "default", locale: "en-GB" },
+          resolvedCs: null,
+        });
+        turn.provenance.value = polar;
+
+        await reply({ saves: [newFact] }, program, turn);
+
+        expect(linesStoredIn(memory, HISTORY)).toContain(BACK);
+        expect(memory.provenanceForSection(HISTORY)).toEqual({ ...garmin, nonGarmin: true });
+      });
+
+      it("does not say that it saved a line that is stored already", async () => {
+        const known = { section: HISTORY, fact: BACK, dropsWhatItSaw: true };
+
+        const answers = await reply({ saves: [known, known], messages: 2 }, program);
+
+        expect(answers).toEqual([
+          expect.stringContaining('"saved":true'),
+          expect.stringContaining('"saved":false'),
+        ]);
+        expect(linesStoredIn(memory, HISTORY).filter((line) => line === BACK)).toHaveLength(1);
+      });
+
+      it("keeps the stored lines in one piece below what it added", async () => {
+        const before = linesStoredIn(memory, HISTORY);
+
+        await reply({ firstMessages: [[read]], saves: [newFact] }, program);
+
+        const after = linesStoredIn(memory, HISTORY);
+        expect(after.slice(-before.length - 1)).toEqual([EARLIER, ...before]);
+      });
+    },
+  );
 
   describe.each([
     { ...UNKNOWN_MODEL, count: 300 },
