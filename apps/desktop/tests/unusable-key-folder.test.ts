@@ -1,4 +1,4 @@
-import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readCredentialRecoveryStatus } from "../src/main/credential-recovery-status.js";
@@ -87,6 +87,22 @@ posixDescribe("a key folder that the app cannot use at the start", () => {
 
     await expect(app.saveKey()).resolves.toMatchObject(SAVED);
     await expect(app.recovery()).resolves.toEqual({ state: "ready", unverifiedEnvelopes: 0 });
+  });
+
+  it("opens the saved keys again after the old Telegram folder is renamed and the app starts again", async () => {
+    const mac = await keyFolderComputer();
+    await expect((await mac.startApp()).saveKey()).resolves.toMatchObject(SAVED);
+    await putBadFolder("a link", mac.telegramRoot);
+    const locked = await mac.startApp();
+    await expect(locked.recovery()).resolves.toMatchObject({ folder: "telegram-folder-unusable" });
+    await expect(locked.vault.readCredential("anthropic")).resolves.toBeUndefined();
+    await renameAway(mac.telegramRoot);
+
+    const app = await mac.startApp();
+
+    await expect(app.recovery()).resolves.toEqual({ state: "ready", unverifiedEnvelopes: 0 });
+    await expect(app.vault.readCredential("anthropic")).resolves.toBe("synthetic-key");
+    await expect(lstat(mac.telegramRoot)).rejects.toMatchObject({ code: "ENOENT" });
   });
 });
 

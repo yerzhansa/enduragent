@@ -27,8 +27,10 @@ const FOLDERS = [
 const PLACES = (["settings", "coach"] as const).flatMap((placement) =>
   FOLDERS.map((entry) => ({ placement, ...entry })),
 );
-const FIX =
-  "Rename that folder and restart Enduragent. It makes a new one, so add your keys again.";
+const FIX = [
+  "How to fix the key folder",
+  "Rename that folder and restart Enduragent. If keys are missing after that, add them again.",
+].join("");
 const sentence = (folder: string) => `Enduragent can’t use its key folder ${folder}.`;
 
 function noAiBridge(): TestBridge {

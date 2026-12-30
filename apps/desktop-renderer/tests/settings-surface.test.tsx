@@ -1753,7 +1753,10 @@ describe("credential deletion", () => {
         .hover(within(feedback).getByRole("button", { name: "How to fix the key folder" }));
       await waitFor(() =>
         expect(document.querySelector('[data-slot="info-tooltip-content"]')).toHaveTextContent(
-          "Rename that folder and restart Enduragent. It makes a new one, so add your keys again.",
+          [
+            "How to fix the key folder",
+            "Rename that folder and restart Enduragent. If keys are missing after that, add them again.",
+          ].join(""),
         ),
       );
       expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();

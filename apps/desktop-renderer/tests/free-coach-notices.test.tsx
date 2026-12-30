@@ -340,7 +340,10 @@ describe("signed in on another device (B4-04, B4-09, B2-08, B2-09)", () => {
       "Enduragent can’t use its key folder credentials-v1.",
     ]);
     expect((await openTip("How to fix the key folder")).textContent).toBe(
-      "Rename that folder and restart Enduragent. It makes a new one, so add your keys again.",
+      [
+        "How to fix the key folder",
+        "Rename that folder and restart Enduragent. If keys are missing after that, add them again.",
+      ].join(""),
     );
   });
 
