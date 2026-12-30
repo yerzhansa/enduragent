@@ -1,5 +1,4 @@
 import type { ToolExecutionOptions } from "ai";
-import { sanitizeUntrustedText } from "../agent/prompt-fence.js";
 import type { MemoryStorePort } from "../host-ports.js";
 import {
   keepsEveryLineInPlace,
@@ -176,9 +175,7 @@ export function dropsUnseenText(
   call: ToolCall,
 ): boolean {
   const body = memory.readSection(section)?.trim() ?? "";
-  const inChat = textForCoach(memory, section) ?? "";
-  const stored = linesIn(body, inChat, sanitizeUntrustedText(inChat));
-  if (keepsEveryLineInPlace(stored, linesOfSave(content))) return false;
+  if (keepsEveryLineInPlace(storedLines(memory, section), linesOfSave(content))) return false;
   const shown = shownTexts(memory, call).get(section);
   return shown === undefined || shown.body !== body || !modelHasAnswer(section, shown, call);
 }
