@@ -20,6 +20,7 @@ import { runReferenceCapture, type RunReferenceCaptureDependencies } from "../..
 import { createCoachOperations } from "../../src/operations.js";
 import { createPlanCalendarOperations } from "../../src/plan-calendar-operations.js";
 import { createRecentRidesSource } from "../../src/recent-rides.js";
+import type { RideFilePort } from "../../src/ride-file-icu.js";
 import type { CoachStoreWriterContext } from "../../src/runtime.js";
 import { createStoreRuntime } from "../../src/store-runtime.js";
 import { createTrainingHistorySource } from "../../src/training-history.js";
@@ -42,6 +43,8 @@ export interface FakeIntervals {
   readonly fetch: typeof globalThis.fetch;
   readonly bulkRequests: string[][];
   readonly activityRequests: string[];
+  readonly fitFiles: Map<string, Uint8Array<ArrayBuffer>>;
+  readonly rideFile?: RideFilePort;
   rides: Row[];
   activities: ActivitiesAnswer;
   activity: ActivityAnswer;
@@ -143,6 +146,7 @@ export function fakeIntervals(
 ): FakeIntervals {
   const bulkRequests: string[][] = [];
   const activityRequests: string[] = [];
+  const fitFiles = new Map<string, Uint8Array<ArrayBuffer>>();
   const state: FakeIntervals = {
     fetch: async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
@@ -159,10 +163,11 @@ export function fakeIntervals(
           )
           .map((ride): readonly [string, Uint8Array] => [
             `${String(ride.id)}_synthetic.fit`,
-            fitFile({
-              laps: [{ startS: startS(ride), elapsedS: Number(ride.elapsed_time) }],
-              recordOffsetsS: [0, 60, 120],
-            }),
+            fitFiles.get(String(ride.id)) ??
+              fitFile({
+                laps: [{ startS: startS(ride), elapsedS: Number(ride.elapsed_time) }],
+                recordOffsetsS: [0, 60, 120],
+              }),
           ]);
         return new Response(storedZip(entries), {
           status: 200,
@@ -214,6 +219,7 @@ export function fakeIntervals(
     },
     bulkRequests,
     activityRequests,
+    fitFiles,
     rides: [...rides],
     activities: "listed",
     activity: "observed",
@@ -354,7 +360,10 @@ export async function openSyncingCoach(
   let sequence = 0;
   const calendar = createPlanCalendarOperations({
     store,
-    calendar: createMemoryPlanCalendar(),
+    calendar: {
+      mirror: createMemoryPlanCalendar().mirror,
+      ...(intervals.rideFile === undefined ? {} : { rideFile: intervals.rideFile }),
+    },
     identity: {
       deviceId: async () => "intervals-sync-test-device",
       newUlid: () => String(++sequence).padStart(26, "0"),
@@ -424,6 +433,10 @@ export async function openSyncingCoach(
       const recent = await recentRides.readRecentRides({ asOf, asOfEpochSeconds });
       return {
         history: [...(history.previousWeek?.rides.items ?? []), ...history.anchorWeek.rides.items],
+        weeks: {
+          previous: (history.previousWeek?.rides.items ?? []).map((ride) => ride.id),
+          current: history.anchorWeek.rides.items.map((ride) => ride.id),
+        },
         recent: recent.kind === "computed" ? recent.items : [],
       };
     },
