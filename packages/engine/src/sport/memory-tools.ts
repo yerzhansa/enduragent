@@ -50,7 +50,7 @@ function bindMemoryToolResult(
 function buildMemoryWriteDescription(sections: readonly MemorySectionSpec[]): string {
   const sectionList = sections.map((s) => `${s.name} (${s.hint ?? s.description})`).join("; ");
   return (
-    "Write to long-term memory (replaces section content, unless your instructions name the section as only added to) or daily notes. " +
+    "Write to long-term memory or daily notes. " +
     "If saved: false, save again and keep the currentContent facts that still hold. " +
     `Sections: ${sectionList}.`
   );
