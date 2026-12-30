@@ -46,7 +46,7 @@ const CARD = {
 const OPENS_A_PLAN = { name: "start_plan_creation", input: {} };
 const CHANGES_THE_PLAN = { name: "request_plan_change", input: {} };
 const READS = { name: "memory_query", input: { from: "1998-01-01", to: "1998-03-03" } };
-const NOTE_WITH_NO_SECTION = { name: "memory_write", input: { type: "section", content: "Off" } };
+const NOTE_WITH_NO_SECTION = { name: "memory_write", input: { type: "memory", content: "Off" } };
 
 const PLAN_CARD = JSON.stringify({
   outcome: "understood",
@@ -183,8 +183,11 @@ describe("the AI says its answer beside a tool, and then ends its turn with no t
 
   it("the answer goes through the check of workout claims", async () => {
     const claim = "Your ride is in your intervals.icu calendar.";
-    await ask("deepseek", [{ text: claim, tool: NOTE }, NOTHING]);
-    expect(chat.requestsWithoutAStream.filter((body) => body.includes(claim))).toHaveLength(1);
+    const check = { text: "requires_preparation" };
+    const { reason, last } = await ask("deepseek", [{ text: claim, tool: NOTE }, NOTHING, check]);
+    expect(chat.requests[2]).toContain(claim);
+    expect(reason).toBeNull();
+    expect(last?.coach).toMatch(/^Your ride is in your intervals\.icu calendar\.\n\n\S/u);
   });
 });
 
