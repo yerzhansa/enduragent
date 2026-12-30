@@ -113,7 +113,6 @@ async function startCoach(baseFetch: typeof globalThis.fetch): Promise<LocalCoac
     dataSource: "store",
     llm: { provider: "anthropic", model: "synthetic", apiKey: "" },
     intervals: { apiKey: "", athleteId: "" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

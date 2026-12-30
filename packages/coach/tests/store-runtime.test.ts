@@ -31,7 +31,6 @@ const config: Config = {
   dataSource: "store",
   llm: { provider: "openai-codex", model: "gpt-5.4", apiKey: "" },
   intervals: { apiKey: "synthetic", athleteId: "synthetic-athlete" },
-  telegram: { botToken: "" },
   session: {
     historyTokenBudgetRatio: 0.3,
     idleMinutes: 0,
@@ -1163,6 +1162,27 @@ describe("StoreRuntime", () => {
       "read:during-curves",
       "curves:store",
     ]);
+    await runtime.close();
+  });
+
+  it("lets store work run while the work before a window waits off the store lane", async () => {
+    const { runtime } = await makeRuntime();
+    const trace: string[] = [];
+    const window = runtime.runWindowAfter(async (_signal, _fetchOffStoreLane, offStoreLane) => {
+      await offStoreLane?.(async () => {
+        await runtime.runExclusive(async () => {
+          trace.push("read:during-wait");
+        });
+      });
+      trace.push("before-window:store");
+    });
+    const outside = runtime.runOutsideWindow(async () => {
+      trace.push("outside");
+    });
+
+    await expect(window).resolves.toMatchObject({ published: true });
+    await outside;
+    expect(trace).toEqual(["read:during-wait", "before-window:store", "outside"]);
     await runtime.close();
   });
 

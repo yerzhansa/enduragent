@@ -446,11 +446,14 @@ CoachCancelsWindowForClear ==
 \* clearCredential -> credential-runtime.ts clearCredential ->
 \* configureRuntime({ intervals: { clear_credential } }) ->
 \* operations.ts configureRuntime -> runOutsideWindow, which waits for the
-\* window lane.
+\* window lane. While a reply runs, composition.ts
+\* refuseDisconnectWhileReplying answers "busy-replying" before that wait, and
+\* the window that holds the lane goes on.
 AthleteDisconnects ==
     /\ Launched /\ disc = "idle" /\ slot \in {"active", "failed-network"}
-    /\ disc' = "waiting"
-    /\ laneQueue' = Append(laneQueue, "clear")
+    /\ IF ReplyRuns /\ coachKey
+       THEN disc' = "answered-busy" /\ UNCHANGED laneQueue
+       ELSE disc' = "waiting" /\ laneQueue' = Append(laneQueue, "clear")
     /\ UNCHANGED <<connVars, syncVars, lane, windowFor, windowKey, served, orphanServed,
                    contextStale, scheduled, coachKey, callVars, signInVars, deadline>>
 

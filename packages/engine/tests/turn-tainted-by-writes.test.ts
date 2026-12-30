@@ -3,17 +3,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdtempSync, rmSync, mkdirSync, readdirSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { http, HttpResponse } from "msw";
 import { baseAgentConfig } from "./helpers/base-agent-config.js";
-import { createMockIntervalsServer } from "../../core/tests/helpers/mock-intervals.js";
-import { createEngineHostAdapter } from "../../core/src/agent/engine-host-adapter.js";
-import { bundledAcceptedCatalog } from "../../core/src/model-catalog.js";
-import { legacyStateReader } from "../../core/src/agent/legacy-athlete-state-reader.js";
 import { cyclingSport } from "@enduragent/sport-cycling";
 import type { Sport } from "../src/sport.js";
 import type { TranscriptCompletedTurnInput } from "../src/host-ports.js";
 import { TAINTED_BY_WRITES_MESSAGE as TAINTED_BY_WRITES_DESCRIPTOR } from "../src/agent/coach-agent-copy.js";
-import { COACH_EVENT_TAG } from "../src/sport/event-provenance.js";
 
 const english = await createPhrasebook({ tag: "en", locale: "en-GB" });
 const TAINTED_BY_WRITES_MESSAGE = english.say(TAINTED_BY_WRITES_DESCRIPTOR);
@@ -61,19 +55,9 @@ function mkAssistant(opts: {
   };
 }
 
-function intervalsConfig() {
-  const config = {
-    ...baseAgentConfig(dataDir),
-    intervals: { apiKey: "test-key", athleteId: "i1" },
-  };
-  const ports = createEngineHostAdapter({
-    config,
-    stateReader: legacyStateReader,
-    catalog: bundledAcceptedCatalog(),
-  }).ports;
+function agentPorts() {
   return {
-    ...ports,
-    getAccessToken: async () => "token",
+    ...baseAgentConfig(dataDir),
     transcriptWriter: {
       appendCompletedTurn: (turn: TranscriptCompletedTurnInput) => {
         transcriptTurns.push(turn);
@@ -98,16 +82,10 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>) {
   }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
-  return new CoachAgent(cyclingSport as unknown as Sport, intervalsConfig());
+  return new CoachAgent(cyclingSport as unknown as Sport, agentPorts());
 }
 
 const FLUSH_MARKER = "reviewing a conversation to extract and save important athlete";
-
-function tomorrowISODate(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
 
 function dailyMemoryText(): string {
   const memoryDir = join(dataDir, "memory");
@@ -119,124 +97,41 @@ function dailyMemoryText(): string {
 
 describe("tainted-by-writes refusal", () => {
   it("a write on a non-final step then a brownout refuses without replaying the write", async () => {
-    const { server, createdWorkouts } = createMockIntervalsServer();
-    server.listen({ onUnhandledRequest: "bypass" });
-    try {
-      let mainTurns = 0;
-      let secondMainAfterWrite = false;
-      const complete = vi.fn(async (params: { system?: string }) => {
-        const sys = params.system ?? "";
-        if (sys.includes(FLUSH_MARKER)) return mkAssistant({ text: "facts noted" });
-        if (sys.length === 0) return mkAssistant({ text: "summary" });
-        mainTurns++;
-        const ctx = params as { messages?: { role: string }[] };
-        const hasToolResult = (ctx.messages ?? []).some((m) => m.role === "tool");
-        if (mainTurns === 1 && !hasToolResult) {
-          return mkAssistant({
-            toolCall: {
-              id: "call-1",
-              name: "intervals_create_workout",
-              arguments: {
-                date: tomorrowISODate(),
-                workout: {
-                  name: "Threshold 2x20",
-                  steps: [
-                    {
-                      type: "warmup",
-                      duration: { value: 10, unit: "minutes" },
-                      power: { kind: "percent_ftp", value: 50 },
-                    },
-                    {
-                      type: "steady",
-                      duration: { value: 20, unit: "minutes" },
-                      power: { kind: "percent_ftp", value: 95 },
-                    },
-                  ],
-                },
-              },
-            },
-            stopReason: "toolUse",
-          });
-        }
-        secondMainAfterWrite = true;
-        throw new Error("You have hit your rate limit. Try again later.");
-      });
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      const agent = await setupAgent(complete);
+    let mainTurns = 0;
+    const note = "slept badly before the threshold ride";
+    const complete = vi.fn(async (params: { system?: string }) => {
+      const sys = params.system ?? "";
+      if (sys.includes(FLUSH_MARKER)) return mkAssistant({ text: "facts noted" });
+      if (sys.length === 0) return mkAssistant({ text: "summary" });
+      mainTurns++;
+      const ctx = params as { messages?: { role: string }[] };
+      const hasToolResult = (ctx.messages ?? []).some((m) => m.role === "tool");
+      if (mainTurns === 1 && !hasToolResult) {
+        return mkAssistant({
+          toolCall: {
+            id: "call-1",
+            name: "memory_write",
+            arguments: { type: "daily", content: note },
+          },
+          stopReason: "toolUse",
+        });
+      }
+      throw new Error("You have hit your rate limit. Try again later.");
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const agent = await setupAgent(complete);
 
-      const result = await agent.chat("taint", "create a threshold workout for tomorrow");
+    const result = await agent.chat("taint", "remember that I slept badly");
 
-      expect(result).toBe(TAINTED_BY_WRITES_MESSAGE);
-      expect(createdWorkouts.length).toBe(1);
-      expect(secondMainAfterWrite).toBe(true);
-      expect(transcriptTurns).toHaveLength(1);
-      expect(transcriptTurns[0]).toMatchObject({
-        chatId: "taint",
-        athleteText: "create a threshold workout for tomorrow",
-        coachText: TAINTED_BY_WRITES_MESSAGE,
-      });
-    } finally {
-      server.close();
-    }
-  });
-
-  it("a write on a non-final step then a timeout refuses without replaying the write", async () => {
-    const { server, createdWorkouts } = createMockIntervalsServer();
-    server.listen({ onUnhandledRequest: "bypass" });
-    try {
-      let mainTurns = 0;
-      let secondMainAfterWrite = false;
-      const complete = vi.fn(async (params: { system?: string }) => {
-        const sys = params.system ?? "";
-        if (sys.includes(FLUSH_MARKER)) return mkAssistant({ text: "facts noted" });
-        if (sys.length === 0) return mkAssistant({ text: "summary" });
-        mainTurns++;
-        const ctx = params as { messages?: { role: string }[] };
-        const hasToolResult = (ctx.messages ?? []).some((m) => m.role === "tool");
-        if (mainTurns === 1 && !hasToolResult) {
-          return mkAssistant({
-            toolCall: {
-              id: "call-timeout",
-              name: "intervals_create_workout",
-              arguments: {
-                date: tomorrowISODate(),
-                workout: {
-                  name: "Endurance 45",
-                  steps: [
-                    {
-                      type: "warmup",
-                      duration: { value: 10, unit: "minutes" },
-                      power: { kind: "percent_ftp", value: 50 },
-                    },
-                    {
-                      type: "steady",
-                      duration: { value: 35, unit: "minutes" },
-                      power: { kind: "percent_ftp", value: 70 },
-                    },
-                  ],
-                },
-              },
-            },
-            stopReason: "toolUse",
-          });
-        }
-        secondMainAfterWrite = true;
-        const err = new Error("deadline exceeded");
-        err.name = "TimeoutError";
-        throw err;
-      });
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      const agent = await setupAgent(complete);
-
-      const result = await agent.chat("taint-timeout", "create an endurance workout for tomorrow");
-
-      expect(result).toBe(TAINTED_BY_WRITES_MESSAGE);
-      expect(createdWorkouts.length).toBe(1);
-      expect(secondMainAfterWrite).toBe(true);
-      expect(mainTurns).toBe(2);
-    } finally {
-      server.close();
-    }
+    expect(result).toBe(TAINTED_BY_WRITES_MESSAGE);
+    expect(mainTurns).toBe(2);
+    expect((dailyMemoryText().match(new RegExp(note, "g")) ?? []).length).toBe(1);
+    expect(transcriptTurns).toHaveLength(1);
+    expect(transcriptTurns[0]).toMatchObject({
+      chatId: "taint",
+      athleteText: "remember that I slept badly",
+      coachText: TAINTED_BY_WRITES_MESSAGE,
+    });
   });
 
   it("a memory write then timeout refuses without replaying the memory append", async () => {
@@ -387,97 +282,6 @@ describe("tainted-by-writes refusal", () => {
     expect((dailyMemoryText().match(new RegExp(note, "g")) ?? []).length).toBe(1);
   });
 
-  it("a delete on a turn that then errors also taints", async () => {
-    const { server, createdWorkouts, deletedEventIds } = createMockIntervalsServer();
-    createdWorkouts.push({
-      id: 7777,
-      start_date_local: `${tomorrowISODate()}T00:00:00`,
-      category: "WORKOUT",
-      name: "To delete",
-      type: "Ride",
-      moving_time: 3600,
-      tags: [COACH_EVENT_TAG],
-    });
-    server.listen({ onUnhandledRequest: "bypass" });
-    try {
-      let mainTurns = 0;
-      const complete = vi.fn(async (params: { system?: string }) => {
-        const sys = params.system ?? "";
-        if (sys.includes(FLUSH_MARKER)) return mkAssistant({ text: "facts noted" });
-        if (sys.length === 0) return mkAssistant({ text: "summary" });
-        mainTurns++;
-        const ctx = params as { messages?: { role: string }[] };
-        const hasToolResult = (ctx.messages ?? []).some((m) => m.role === "tool");
-        if (mainTurns === 1 && !hasToolResult) {
-          return mkAssistant({
-            toolCall: {
-              id: "call-d",
-              name: "intervals_delete_workout",
-              arguments: { eventId: 7777 },
-            },
-            stopReason: "toolUse",
-          });
-        }
-        throw new Error("You have hit your rate limit. Try again later.");
-      });
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      const agent = await setupAgent(complete);
-
-      const result = await agent.chat("taint-del", "delete tomorrow's workout");
-
-      expect(result).toBe(TAINTED_BY_WRITES_MESSAGE);
-      expect(deletedEventIds).toEqual([7777]);
-    } finally {
-      server.close();
-    }
-  });
-
-  it("an update on a turn that then errors also taints without replaying", async () => {
-    const { server, createdWorkouts, updatedEventIds } = createMockIntervalsServer();
-    createdWorkouts.push({
-      id: 8888,
-      start_date_local: `${tomorrowISODate()}T00:00:00`,
-      category: "WORKOUT",
-      name: "Before update",
-      type: "Ride",
-      moving_time: 3600,
-      tags: [COACH_EVENT_TAG],
-    });
-    server.listen({ onUnhandledRequest: "bypass" });
-    try {
-      let mainTurns = 0;
-      const complete = vi.fn(async (params: { system?: string }) => {
-        const sys = params.system ?? "";
-        if (sys.includes(FLUSH_MARKER)) return mkAssistant({ text: "facts noted" });
-        if (sys.length === 0) return mkAssistant({ text: "summary" });
-        mainTurns++;
-        const ctx = params as { messages?: { role: string }[] };
-        const hasToolResult = (ctx.messages ?? []).some((m) => m.role === "tool");
-        if (mainTurns === 1 && !hasToolResult) {
-          return mkAssistant({
-            toolCall: {
-              id: "call-u",
-              name: "intervals_update_workout",
-              arguments: { eventId: 8888, changes: { name: "After update" } },
-            },
-            stopReason: "toolUse",
-          });
-        }
-        throw new Error("You have hit your rate limit. Try again later.");
-      });
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      const agent = await setupAgent(complete);
-
-      const result = await agent.chat("taint-update", "rename tomorrow's workout");
-
-      expect(result).toBe(TAINTED_BY_WRITES_MESSAGE);
-      expect(updatedEventIds).toEqual([8888]);
-      expect(createdWorkouts[0]?.name).toBe("After update");
-    } finally {
-      server.close();
-    }
-  });
-
   it("a no-write brownout still retries normally and the guard does not over-fire", async () => {
     let mainTurns = 0;
     const complete = vi.fn(async (params: { system?: string }) => {
@@ -503,61 +307,40 @@ describe("tainted-by-writes refusal", () => {
   });
 
   it("an errored (uncommitted) write does not taint and the loop still retries", async () => {
-    const { server, createdWorkouts } = createMockIntervalsServer();
-    server.use(
-      http.post("https://intervals.icu/api/v1/athlete/:id/events", () =>
-        HttpResponse.json({ error: "server_error" }, { status: 500 }),
-      ),
-    );
-    server.listen({ onUnhandledRequest: "bypass" });
-    try {
-      let mainTurns = 0;
-      const complete = vi.fn(async (params: { system?: string }) => {
-        const sys = params.system ?? "";
-        if (sys.includes(FLUSH_MARKER)) return mkAssistant({ text: "facts noted" });
-        if (sys.length === 0) return mkAssistant({ text: "summary" });
-        mainTurns++;
-        const ctx = params as { messages?: { role: string }[] };
-        const hasToolResult = (ctx.messages ?? []).some((m) => m.role === "tool");
-        if (mainTurns === 1 && !hasToolResult) {
-          return mkAssistant({
-            toolCall: {
-              id: "call-bad",
-              name: "intervals_create_workout",
-              arguments: {
-                date: tomorrowISODate(),
-                workout: {
-                  name: "Threshold",
-                  steps: [
-                    {
-                      type: "steady",
-                      duration: { value: 20, unit: "minutes" },
-                      power: { kind: "percent_ftp", value: 90 },
-                    },
-                  ],
-                },
-              },
-            },
-            stopReason: "toolUse",
-          });
-        }
-        if (mainTurns === 1) throw new Error("You have hit your rate limit. Try again later.");
-        return mkAssistant({ text: "recovered, nothing saved" });
-      });
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      vi.useFakeTimers();
-      const agent = await setupAgent(complete);
+    let mainTurns = 0;
+    let writeResult = "";
+    const complete = vi.fn(async (params: { system?: string }) => {
+      const sys = params.system ?? "";
+      if (sys.includes(FLUSH_MARKER)) return mkAssistant({ text: "facts noted" });
+      if (sys.length === 0) return mkAssistant({ text: "summary" });
+      mainTurns++;
+      if (mainTurns === 1) {
+        return mkAssistant({
+          toolCall: {
+            id: "call-bad",
+            name: "memory_write",
+            arguments: { type: "memory", content: "no section named" },
+          },
+          stopReason: "toolUse",
+        });
+      }
+      if (mainTurns === 2) {
+        writeResult = JSON.stringify(params);
+        throw new Error("You have hit your rate limit. Try again later.");
+      }
+      return mkAssistant({ text: "recovered, nothing saved" });
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+    const agent = await setupAgent(complete);
 
-      const chatPromise = agent.chat("errwrite", "create a workout");
-      await vi.advanceTimersByTimeAsync(60_000);
-      const result = await chatPromise;
-      vi.useRealTimers();
+    const chatPromise = agent.chat("errwrite", "remember this");
+    await vi.advanceTimersByTimeAsync(60_000);
+    const result = await chatPromise;
+    vi.useRealTimers();
 
-      expect(result).not.toBe(TAINTED_BY_WRITES_MESSAGE);
-      expect(result).toBe("recovered, nothing saved");
-      expect(createdWorkouts.length).toBe(0);
-    } finally {
-      server.close();
-    }
+    expect(writeResult).toContain("section_required");
+    expect(result).toBe("recovered, nothing saved");
+    expect(mainTurns).toBe(3);
   });
 });

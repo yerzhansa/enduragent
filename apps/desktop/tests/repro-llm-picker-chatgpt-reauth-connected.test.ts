@@ -26,6 +26,7 @@ import {
   chatGptUiPhase,
   createOnboardingState,
 } from "../../desktop-renderer/src/onboarding/machine.js";
+import { holdsNoStoreLane } from "../../../packages/coach/src/store-runtime.js";
 
 const ENV_KEYS = [
   "ANTHROPIC_API_KEY",
@@ -42,7 +43,6 @@ const ENV_KEYS = [
   "CONTEXT_WINDOW_TOKENS",
   "INTERVALS_API_KEY",
   "INTERVALS_ATHLETE_ID",
-  "TELEGRAM_BOT_TOKEN",
   "COACH_TZ",
   "ENDURAGENT_CLAUDE_CLI_DISABLED",
   "CLAUDE_CLI_PATH",
@@ -143,13 +143,16 @@ function storeRuntime(): LocalStoreRuntime {
     attemptLedgerForRun: () => ledger,
     runWindow,
     async runWindowAfter(work) {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return runWindow();
     },
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     async runActivityWrite(work) {
-      return { value: await runExclusive(work), activityReadAvailable: true };
+      return {
+        value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
+        activityReadAvailable: true,
+      };
     },
     abortActiveWindow: () => () => undefined,
     startScheduler() {},
@@ -193,7 +196,6 @@ function chatGptConfig(home: AthleteHome): Config {
       compactModel: "gpt-6-luna",
     },
     intervals: { apiKey: "", athleteId: "synthetic" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

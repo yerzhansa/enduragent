@@ -17,15 +17,12 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
 import {
-  ConfirmationGate,
   turnRecordingUsageLedgerPort,
   acceptModelCatalogSnapshot,
   assignPersistedLlmBackgroundModels,
   bootstrapReference,
   classifyFailure,
   createConversationStore,
-  createProposalSummarizers,
-  createToolConfirmationPort,
   createMissingPlatformCalendarMutations,
   createPlatformCalendarMutations,
   createSubsystemLogger,
@@ -35,7 +32,6 @@ import {
   isIntervalsCredentialRejected,
   loadStoredProfileSnapshot,
   persistResolvedModelProfiles,
-  readsGenericLlmApiKey,
   resolveSecretRef,
   sessionConfigEnvironmentOwnership,
   withAcceptedOpenRouterFreeRoute,
@@ -92,7 +88,11 @@ import {
   replacePrivateFile,
   restoreRuntimeConfigFile,
 } from "./runtime-config-file.js";
-import { runtimeConfigUnchanged } from "./runtime-config-unchanged.js";
+import {
+  changesRuntimeConfig,
+  clearsChatGptProfile,
+  runtimeConfigRefusal,
+} from "./runtime-config-refusal.js";
 import {
   CHAT_ATTACHMENT_LIMITS,
   type CoachEngine,
@@ -134,6 +134,7 @@ import {
 } from "./plan-creation-composition.js";
 import {
   createStoreRuntime,
+  type OffStoreLane,
   type StoreRuntime,
   type StoreRuntimeDependencies,
   type StoreRuntimeOptions,
@@ -183,7 +184,6 @@ export interface LocalCoachComposition {
   readonly operations: LocalCoachOperations;
   readonly spendMeter: SpendMeterService;
   readonly desktopChat?: ((host: DesktopChatHost) => DesktopChat) | undefined;
-  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   startInitialRefresh(): Promise<void>;
   close(): Promise<void>;
 }
@@ -252,7 +252,6 @@ function copyConfig(config: Config): Config {
     ...config,
     llm: { ...config.llm },
     intervals: { ...config.intervals },
-    telegram: { ...config.telegram },
     session: { ...config.session },
   };
 }
@@ -278,35 +277,6 @@ const SESSION_FIELDS = [
   "resetArchiveRetentionDays",
   "timezone",
 ] as const;
-
-const LLM_CREDENTIAL_ENVIRONMENT_KEYS: Partial<Record<Config["llm"]["provider"], string>> = {
-  anthropic: "ANTHROPIC_API_KEY",
-  openai: "OPENAI_API_KEY",
-  google: "GOOGLE_GENERATIVE_AI_API_KEY",
-  deepseek: "DEEPSEEK_API_KEY",
-  qwen: "ALIBABA_API_KEY",
-  minimax: "MINIMAX_API_KEY",
-  kimi: "MOONSHOT_API_KEY",
-  zai: "ZAI_API_KEY",
-  openrouter: "OPENROUTER_API_KEY",
-};
-
-function nonemptyEnvironmentValue(
-  environment: Readonly<Record<string, string | undefined>>,
-  key: string | undefined,
-): boolean {
-  return key !== undefined && environment[key] !== undefined && environment[key] !== "";
-}
-
-function llmCredentialManagedByEnvironment(
-  environment: Readonly<Record<string, string | undefined>>,
-  provider: Config["llm"]["provider"],
-): boolean {
-  return (
-    nonemptyEnvironmentValue(environment, LLM_CREDENTIAL_ENVIRONMENT_KEYS[provider]) ||
-    (readsGenericLlmApiKey(provider) && nonemptyEnvironmentValue(environment, "LLM_API_KEY"))
-  );
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -890,7 +860,7 @@ export async function createLocalCoachComposition(
       droppedActivitiesSource: () => runtime.currentDroppedActivities(),
     });
     const timeline = await openCoachTimeline({
-      withChatStore: (work) => reconfigurable.withChatStore(work),
+      withChatStore: (work) => work(reconfigurable.current().chatStore),
       planningCleanup: () => cleanupPlanningRequestSources,
       onMigrated: () => proactive.start(),
       changed: chatWiring.signals.changed,
@@ -948,7 +918,6 @@ export async function createLocalCoachComposition(
       );
       currentEngineConfig = projectedConfig;
       const legacyClient = chatClientFor(config.intervals);
-      const confirmations = new ConfirmationGate(now);
       const ports: EngineHostPorts = {
         ...chatWiring.enginePorts,
         language: { resolveFor: ({ athleteText }) => coachLanguage.resolveFor({ athleteText }) },
@@ -988,13 +957,6 @@ export async function createLocalCoachComposition(
         randomId: dependencies.randomId ?? randomUUID,
         modelTransportDecorator: dependencies.modelTransportDecorator,
         onToolsAssembled: dependencies.onToolsAssembled,
-        toolConfirmations: createToolConfirmationPort({
-          language: coachLanguage,
-          gate: confirmations,
-          summarizers: createProposalSummarizers({ intervals: legacyClient, tz: timezone }),
-          requiresConfirmation: ({ chatId }) =>
-            chatId !== "desktop" && chatId !== "cli" && !chatId.startsWith("cli:"),
-        }),
       };
       const engineInput = { sport: desktop.desktopSport, ports } satisfies CreateCoachEngineInput;
       const backend = (dependencies.createBackend ?? createCoachEngine)(engineInput);
@@ -1010,7 +972,6 @@ export async function createLocalCoachComposition(
         chatStore: conversationStore,
         timezone,
         spendMeter,
-        confirmations,
         engine: createCoachEngineAdapter({
           coachLanguage,
           backend,
@@ -1033,27 +994,25 @@ export async function createLocalCoachComposition(
       runtime.startScheduler();
       schedulerStarted = true;
     };
+    const refuseDisconnectWhileReplying = (request: ConfigureRuntimeRpcParams) => {
+      if (request.intervals?.clear_credential !== true || !reconfigurable.replying()) {
+        return undefined;
+      }
+      const refusal = runtimeConfigRefusal(request, unapprovedConfig, input.env);
+      if (refusal !== undefined) return refusal;
+      const candidate = mergedRuntimeConfig(unapprovedConfig, request);
+      return changesRuntimeConfig(request, unapprovedConfig, openRouterFreeRoute, candidate)
+        ? "busy-replying"
+        : undefined;
+    };
     const applyRuntimeConfig = async (
       request: ConfigureRuntimeRpcParams,
       signal: AbortSignal,
+      offStoreLane: OffStoreLane,
     ): Promise<ConfigureRuntimeRpcRefusalReason | void> => {
       signal.throwIfAborted();
-      if (
-        request.llm?.clear_credential === true &&
-        request.llm.provider !== unapprovedConfig.llm.provider
-      ) {
-        return "credential-required";
-      }
-      if (
-        (request.llm?.clear_credential === true &&
-          llmCredentialManagedByEnvironment(input.env, unapprovedConfig.llm.provider)) ||
-        (request.intervals?.clear_credential === true &&
-          nonemptyEnvironmentValue(input.env, "INTERVALS_API_KEY")) ||
-        (request.intervals?.athlete_id !== undefined &&
-          input.env.INTERVALS_ATHLETE_ID !== undefined)
-      ) {
-        return "managed-by-environment";
-      }
+      const refusal = runtimeConfigRefusal(request, unapprovedConfig, input.env);
+      if (refusal !== undefined) return refusal;
       if (request.session !== undefined) {
         const ownership = sessionConfigEnvironmentOwnership(input.env);
         for (const field of SESSION_FIELDS) {
@@ -1172,88 +1131,101 @@ export async function createLocalCoachComposition(
           )?.profile,
         );
       }
-      const chatGptProfileClear =
-        request.llm?.clear_credential === true && unapprovedConfig.llm.provider === "openai-codex";
+      const chatGptProfileClear = clearsChatGptProfile(request, unapprovedConfig);
       const changesNothing =
-        pinnedCatalog === undefined &&
         pendingOwnerClaim === undefined &&
-        !chatGptProfileClear &&
-        nextFreeRoute === openRouterFreeRoute &&
-        runtimeConfigUnchanged(unapprovedConfig, candidate);
+        !changesRuntimeConfig(request, unapprovedConfig, openRouterFreeRoute, candidate);
       signal.throwIfAborted();
-      const replacement = await reconfigurable.replace(
-        async () => {
-          signal.throwIfAborted();
-          if (pinnedCatalog !== undefined) {
-            catalogSession = CatalogSession.pin(pinnedCatalog);
-          }
-          const latestCandidate = mergedRuntimeConfig(unapprovedConfig, effectiveRequest);
-          if (
-            intervalsOwnerApproved &&
-            (latestCandidate.intervals.apiKey !== candidate.intervals.apiKey ||
-              latestCandidate.intervals.athleteId !== candidate.intervals.athleteId)
-          ) {
-            throw new Error("Intervals configuration changed during ownership verification.");
-          }
-          const latestIntervalsChanged =
-            latestCandidate.intervals.apiKey !== unapprovedConfig.intervals.apiKey ||
-            latestCandidate.intervals.athleteId !== unapprovedConfig.intervals.athleteId;
-          const replacementOwnerReady =
-            latestCandidate.intervals.apiKey.length === 0 ||
-            intervalsOwnerApproved ||
-            (!latestIntervalsChanged && intervalsOwnerReady);
-          return {
+      const replacement = await offStoreLane(() =>
+        reconfigurable.replace(
+          async () => {
+            signal.throwIfAborted();
+            if (pinnedCatalog !== undefined) {
+              catalogSession = CatalogSession.pin(pinnedCatalog);
+            }
+            const latestCandidate = mergedRuntimeConfig(unapprovedConfig, effectiveRequest);
+            if (
+              intervalsOwnerApproved &&
+              (latestCandidate.intervals.apiKey !== candidate.intervals.apiKey ||
+                latestCandidate.intervals.athleteId !== candidate.intervals.athleteId)
+            ) {
+              throw new Error("Intervals configuration changed during ownership verification.");
+            }
+            const latestIntervalsChanged =
+              latestCandidate.intervals.apiKey !== unapprovedConfig.intervals.apiKey ||
+              latestCandidate.intervals.athleteId !== unapprovedConfig.intervals.athleteId;
+            const replacementOwnerReady =
+              latestCandidate.intervals.apiKey.length === 0 ||
+              intervalsOwnerApproved ||
+              (!latestIntervalsChanged && intervalsOwnerReady);
+            return {
+              latestCandidate,
+              latestIntervalsChanged,
+              replacementOwnerReady,
+              replacement: await buildBundle(
+                routedRuntimeConfig(
+                  approvedRuntimeConfig(latestCandidate, replacementOwnerReady),
+                  nextFreeRoute,
+                ),
+              ),
+            };
+          },
+          async ({
             latestCandidate,
             latestIntervalsChanged,
             replacementOwnerReady,
-            replacement: await buildBundle(
-              routedRuntimeConfig(
-                approvedRuntimeConfig(latestCandidate, replacementOwnerReady),
-                nextFreeRoute,
-              ),
-            ),
-          };
-        },
-        async ({ latestCandidate, latestIntervalsChanged, replacementOwnerReady, replacement }) => {
-          signal.throwIfAborted();
-          const previousConfigFile =
-            pendingOwnerClaim === undefined && !chatGptProfileClear
-              ? undefined
-              : captureRuntimeConfigFile(input.home.configDir);
-          try {
-            persistConfig(
-              input.home.configDir,
-              latestCandidate,
-              effectiveRequest,
-              unapprovedConfig,
-            );
-            if (chatGptProfileClear) {
-              deleteStoredProfile(join(input.home.configDir, "auth-profiles.json"), "openai-codex");
-            }
-            await pendingOwnerClaim?.claim();
-          } catch (error) {
-            if (previousConfigFile !== undefined) {
-              try {
-                restoreRuntimeConfigFile(input.home.configDir, previousConfigFile);
-              } catch (rollbackError) {
-                throw new AggregateError(
-                  [error, rollbackError],
-                  "Runtime account claim failed and configuration rollback was unsuccessful.",
+            replacement,
+          }) => {
+            signal.throwIfAborted();
+            const previousConfigFile =
+              pendingOwnerClaim === undefined && !chatGptProfileClear
+                ? undefined
+                : captureRuntimeConfigFile(input.home.configDir);
+            try {
+              persistConfig(
+                input.home.configDir,
+                latestCandidate,
+                effectiveRequest,
+                unapprovedConfig,
+              );
+              if (chatGptProfileClear) {
+                deleteStoredProfile(
+                  join(input.home.configDir, "auth-profiles.json"),
+                  "openai-codex",
                 );
               }
+              if (pendingOwnerClaim !== undefined) {
+                const ownerClaim = pendingOwnerClaim;
+                await runtime.runExclusive(() => ownerClaim.claim());
+              }
+            } catch (error) {
+              if (previousConfigFile !== undefined) {
+                try {
+                  restoreRuntimeConfigFile(input.home.configDir, previousConfigFile);
+                } catch (rollbackError) {
+                  throw new AggregateError(
+                    [error, rollbackError],
+                    "Runtime account claim failed and configuration rollback was unsuccessful.",
+                  );
+                }
+              }
+              throw error;
             }
-            throw error;
-          }
-          unapprovedConfig = latestCandidate;
-          openRouterFreeRoute = nextFreeRoute;
-          if (latestIntervalsChanged) intervalsConfigRevision += 1;
-          intervalsOwnerReady = replacementOwnerReady;
-          activeTimezone = replacement.timezone;
-          return replacement;
-        },
-        changesNothing ? "wait" : "refuse",
+            unapprovedConfig = latestCandidate;
+            openRouterFreeRoute = nextFreeRoute;
+            if (latestIntervalsChanged) intervalsConfigRevision += 1;
+            intervalsOwnerReady = replacementOwnerReady;
+            activeTimezone = replacement.timezone;
+            return replacement;
+          },
+          changesNothing ? "wait" : "refuse",
+        ),
       );
-      if (replacement === "busy-replying") return "busy-replying";
+      if (replacement === "busy-replying") {
+        const endedTheRefresh = request.intervals?.clear_credential === true;
+        if (endedTheRefresh && initialRefreshStarted) scheduleInitialRefreshRetry();
+        return "busy-replying";
+      }
       if (request.llm !== undefined) chatWiring.recheck();
       if (request.intervals !== undefined && candidate.intervals.apiKey.length > 0) {
         if (initialRefreshStarted && initialRefreshConfigCaptured && intervalsOwnerReady) {
@@ -1312,38 +1284,38 @@ export async function createLocalCoachComposition(
       let ownerSucceeded = false;
       initialRefreshPromise = initialPlanCompletion
         .then(() =>
-          runtime.runWindowAfter(async (signal) => {
+          runtime.runWindowAfter(async (signal, _fetch, offStoreLane) => {
             const initializationSignal = AbortSignal.any([signal, initialRefreshController.signal]);
             initializationSignal.throwIfAborted();
             initialRefreshConfigCaptured = true;
             const initialConfig = copyConfig(unapprovedConfig);
             if (initialConfig.intervals.apiKey.length > 0 && !intervalsOwnerReady) {
-              const ownerClaim = await assertIntervalsOwner(
-                initialConfig,
-                initialConfig,
-                initializationSignal,
+              const ownerClaim = await offStoreLane(() =>
+                assertIntervalsOwner(initialConfig, initialConfig, initializationSignal),
               );
               initializationSignal.throwIfAborted();
               await ownerClaim?.claim();
               initializationSignal.throwIfAborted();
             }
-            await reconfigurable.replace(
-              () => {
-                initializationSignal.throwIfAborted();
-                return buildBundle(
-                  routedRuntimeConfig(
-                    approvedRuntimeConfig(unapprovedConfig, true),
-                    openRouterFreeRoute,
-                  ),
-                );
-              },
-              (replacement) => {
-                initializationSignal.throwIfAborted();
-                intervalsOwnerReady = true;
-                activeTimezone = replacement.timezone;
-                ownerSucceeded = true;
-                return replacement;
-              },
+            await offStoreLane(() =>
+              reconfigurable.replace(
+                () => {
+                  initializationSignal.throwIfAborted();
+                  return buildBundle(
+                    routedRuntimeConfig(
+                      approvedRuntimeConfig(unapprovedConfig, true),
+                      openRouterFreeRoute,
+                    ),
+                  );
+                },
+                (replacement) => {
+                  initializationSignal.throwIfAborted();
+                  intervalsOwnerReady = true;
+                  activeTimezone = replacement.timezone;
+                  ownerSucceeded = true;
+                  return replacement;
+                },
+              ),
             );
           }),
         )
@@ -1398,6 +1370,7 @@ export async function createLocalCoachComposition(
         intervalsCredentials: options.liveIntervals,
         historyNewestDate: () => referencePlan(approvedConfig()).window.newest,
         calendarTimeZone: () => resolveUserTimezone(approvedConfig().session.timezone),
+        refuseDisconnectWhileReplying,
         applyRuntimeConfig,
         verifyIntervalsCredential,
         intervalsVerificationPending,
@@ -1557,7 +1530,6 @@ export async function createLocalCoachComposition(
           },
           (error) => logger.warn("desktop_chat_read_failed", error),
         ),
-      confirmations: reconfigurable.confirmations,
       startInitialRefresh,
       close() {
         closePromise ??= (async () => {

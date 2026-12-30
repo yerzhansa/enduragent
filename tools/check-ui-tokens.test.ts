@@ -115,7 +115,7 @@ describe("collectUiTokenViolations", () => {
 
   it("scans renderer HTML entrypoints for off-scale classes", () => {
     write(
-      "apps/desktop-renderer/tray.html",
+      "apps/desktop-renderer/index.html",
       `<!doctype html><html><body class="rounded-[4px] text-[13px] bg-blue-500"></body></html>`,
     );
     const hits = collectUiTokenViolations(tempDir);

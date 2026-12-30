@@ -23,10 +23,6 @@ import {
 } from "./login-item.js";
 
 export const TRAY_TOOLTIP = "Enduragent" as const;
-export const TRAY_POPOVER_WIDTH = 420 as const;
-export const TRAY_POPOVER_HEIGHT = 246 as const;
-export const TRAY_POPOVER_GAP = 6 as const;
-export const TRAY_POPOVER_EDGE_INSET = 8 as const;
 
 export interface MainWindowResidencyPort {
   current(): BrowserWindow | null;

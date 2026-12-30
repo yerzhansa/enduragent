@@ -524,12 +524,12 @@
         "managedNoCheckIn": "Uit omdat {{variable}} op deze computer is ingesteld. Het dagelijkse signaal staat ook uit ({{checkInVariable}}). Wijzig dit buiten {{product}}.",
         "off": "Uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
         "offNoCheckIn": "Uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
-        "on": "Anonieme tellingen die ons laten zien wat we kunnen verbeteren.",
+        "on": "Anonieme gegevens over hoe je de app gebruikt, zoals schermen, knoppen, instellingen en je AI-model.",
         "title": "Gebruiksgegevens delen"
       },
       "where": "De gegevens gaan via onze server naar PostHog, in de VS.",
       "never": {
-        "content": "Gebruiksgegevens bevatten nooit wat jij of de coach schrijft, je trainingsschema, je ritten, vermogen, hartslag of andere trainingsgegevens.",
+        "content": "Gebruiksgegevens bevatten nooit ritgegevens, vermogen, hartslag, trainingsstappen of wat jij of de coach schrijft.",
         "identity": "Ze bevatten nooit API-sleutels, aanmeldtokens, wachtwoorden, je naam of je e-mailadres."
       }
     },
@@ -564,6 +564,7 @@
       "restartRequired": "Start {{product}} opnieuw op om updates te hervatten",
       "retry": "Update opnieuw proberen",
       "startFailed": "Updates konden niet starten. Sluit {{product}} af en open het opnieuw om het nogmaals te proberen.",
+      "storeManaged": "De Microsoft Store werkt {{product}} bij",
       "title": "Applicatie",
       "unavailable": "Updates niet beschikbaar",
       "version": "Versie {{version}}",
@@ -1310,9 +1311,8 @@
       "unknownTimestamp": "Onbekend synchronisatietijdstip"
     },
     "update": {
-      "available": "Update beschikbaar",
       "availableVersion": "Updateversie {{version}} is beschikbaar",
-      "installVersion": "Updateversie {{version}} installeren",
+      "installVersion": "Opnieuw opstarten om bij te werken naar versie {{version}}",
       "restarting": "Opnieuw opstarten…",
       "restartingVersion": "Opnieuw opstarten om updateversie {{version}} te installeren"
     },
@@ -1885,9 +1885,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "Rust"
-      },
       "date": {
         "dayMonth": "{{day}} {{month}}",
         "shortWeekdayDate": "{{weekday}} {{date}}",
@@ -1918,178 +1915,7 @@
         "timeout": "De export duurde te lang. Probeer het opnieuw.",
         "writeFailed": "De export kon niet op die locatie worden opgeslagen."
       }
-    },
-    "response": {
-      "seconds": "{{value}} sec"
-    },
-    "ride": {
-      "zone": "Zone"
     }
-  },
-  "telegram": {
-    "capture": {
-      "code": "Gegevens vastleggen voor {{username}}. Koppelcode: {{code}}",
-      "invalidBot": "Het bottoken hoort niet bij een geldige {{service}}-bot.",
-      "sendCode": "Stuur deze code vanaf je eigen account naar de bot."
-    },
-    "confirmation": {
-      "cancel": "Annuleren",
-      "canceled": "Geannuleerd. Er is niets gewijzigd.",
-      "confirm": "Bevestigen",
-      "expired": "Dat voorstel is verlopen. Vraag het me opnieuw, dan doe ik een nieuw voorstel."
-    },
-    "error": {
-      "delivery": "Ik heb het antwoord gemaakt, maar {{service}} kon het niet bezorgen. Stuur \"{{keyword}}\", dan stuur ik hetzelfde antwoord opnieuw.",
-      "transport": "Sorry, er is iets misgegaan. Probeer het opnieuw."
-    },
-    "language": {
-      "automatic": "Automatisch",
-      "choose": "Kies je taal",
-      "environment": "De taal is via {{variable}} ingesteld op {{language}}. Je keuzes hieronder worden opgeslagen, maar worden pas actief als de variabele is verwijderd.",
-      "environmentWins": "Opgeslagen. {{variable}} heeft momenteel voorrang."
-    },
-    "menu": {
-      "plan": "Een trainingsschema maken",
-      "review": "Je laatste training bekijken",
-      "start": "Een nieuwe sessie starten",
-      "status": "Je huidige conditie, vermoeidheid en vorm bekijken",
-      "sync": "Trainingsgegevens uit {{service}} geforceerd vernieuwen",
-      "update": "Controleren op updates en deze installeren",
-      "version": "Huidige versie tonen",
-      "whatsnew": "Bekijk wat er in de nieuwste versie is veranderd",
-      "workout": "De training van vandaag ophalen",
-      "feedback": "Stuur een bericht naar de auteurs van Enduragent"
-    },
-    "pairing": {
-      "askOwner": "Anders: vraag de eigenaar van de bot om je gebruikers-ID toegang te geven.",
-      "desktopApproval": "Open {{product}} → Instellingen → Telegram om dit goed te keuren.",
-      "desktopIdentity": "Je {{service}}-gebruikers-ID is",
-      "identity": "Hoi {{name}}, je {{service}}-gebruikers-ID is",
-      "owner": "Als je de eigenaar van de bot bent:",
-      "private": "Deze bot is privé.",
-      "run": "voer uit:",
-      "shell": "vanuit een shell op de host waarop de bot draait. Stuur daarna je bericht opnieuw.",
-      "unnamed": "daar"
-    },
-    "plan": {
-      "failed": "Sorry, er is iets misgegaan bij het maken van je trainingsschema. Probeer het opnieuw.",
-      "working": "Je gegevens analyseren en een trainingsschema maken..."
-    },
-    "release": {
-      "desktopReleaseNotes": "Open de desktopapp om de releaseopmerkingen te bekijken.",
-      "desktopUpdateDescription": "Controleren op updates in de desktopapp",
-      "desktopUpdateNotice": "Updates worden vanuit de desktopapp geïnstalleerd.",
-      "failed": "Sorry, de releaseopmerkingen konden niet worden opgehaald. Probeer het opnieuw.",
-      "fetchUnavailable": "De releaseopmerkingen konden niet worden opgehaald van {{service}}. Zie {{url}}",
-      "fullNotes": "Volledige releaseopmerkingen: {{url}}",
-      "heading": "**Nieuw in {{version}}**",
-      "install": "Je gebruikt {{current}}. Stuur {{command}} om {{latest}} te installeren.",
-      "noSummary": "_Voor deze versie is geen samenvatting voor atleten geschreven._",
-      "repositoryMissing": "De {{service}}-repository voor {{binary}} kon niet worden gevonden.",
-      "unavailable": "{{service}} kon niet worden bereikt om de nieuwste versie te controleren. Probeer het later opnieuw.",
-      "upToDate": "Je gebruikt de nieuwste versie.",
-      "working": "Releaseopmerkingen ophalen..."
-    },
-    "resend": {
-      "missing": "Ik heb geen recent antwoord om opnieuw te sturen."
-    },
-    "review": {
-      "failed": "Sorry, er is iets misgegaan bij het bekijken van je training. Probeer het opnieuw.",
-      "working": "Je laatste training bekijken...",
-      "workingWithArgs": "Je laatste training bekijken ({{args}})..."
-    },
-    "security": {
-      "allowlist_one": "[security] {{service}}-toegangslijst: modus {{policy}} ({{formattedCount}} toegestane afzender, primair: {{primary}}). Bron: {{source}}.",
-      "allowlist_other": "[security] {{service}}-toegangslijst: modus {{policy}} ({{formattedCount}} toegestane afzenders, primair: {{primary}}). Bron: {{source}}.",
-      "authorization": "Toegangsbeheer voor {{service}}-afzenders",
-      "commitUncertain": "Het is onzeker of de toegangsrechten voor {{service}}-afzenders zijn vastgelegd.",
-      "commitUncertainAt": "Het is onzeker of de toegangsrechten voor {{service}}-afzenders zijn vastgelegd in {{path}}.",
-      "emptyAllowlist": "[security] {{diagnostic}}: toegangslijstmodus zonder geldige {{field}}-vermeldingen; standaardkoppeling wordt gebruikt.",
-      "invalidEntry": "[security] {{diagnostic}}: ongeldige {{field}}-vermelding {{entry}} genegeerd.",
-      "invalidEntryPrivate": "[security] {{diagnostic}}: ongeldige {{field}}-vermelding genegeerd.",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" is geen geldige {{service}}-gebruikers-ID (moet een positief geheel getal zijn met ≥ {{minimumDigits}} cijfers, zonder voorloopnul). De standaardwaarde wordt gebruikt.",
-      "invalidField": "[security] {{diagnostic}}: ongeldig {{field}}; standaardkoppeling wordt gebruikt.",
-      "invalidJson": "[security] {{path}} is geen geldige {{format}} ({{error}}); standaardkoppeling wordt gebruikt.",
-      "invalidSender": "Ongeldige afzender-ID {{id}}: moet een positief geheel getal zijn (≥ {{minimumDigits}} cijfers, zonder voorloopnul).",
-      "lockFailed": "{{path}} kon niet worden vergrendeld na een nieuwe poging om de verouderde vergrendeling over te nemen.",
-      "lockHeld": "Het toegangsbeheer voor {{service}}-afzenders is vergrendeld.",
-      "lockHeldByProcess": "Een ander {{process}}-proces houdt {{path}} vergrendeld. Probeer het zo opnieuw.",
-      "middlewareError": "[security] middlewarefout: {{error}}",
-      "mutationNotWritten": "De afzenderwijziging vanuit de desktopapp is beëindigd zonder iets op te slaan.",
-      "none": "geen",
-      "noSenders": "[security] Geen toegestane afzenders ingesteld. Stuur de bot een privébericht om je gebruikers-ID te ontvangen. Voer daarna `{{command}}` uit om jezelf toegang te geven.",
-      "open_one": "[security] WAARSCHUWING: het beleid voor privéberichten is OPEN. Deze bot beantwoordt berichten van ELKE {{service}}-gebruiker die hem vindt.\n[security] WAARSCHUWING: verwijder {{variable}} om de toegangslijst/koppeling te herstellen.\n[security] Opgeslagen toegangslijst: {{formattedCount}} afzender (primair: {{primary}}). Bron: {{source}}.",
-      "open_other": "[security] WAARSCHUWING: het beleid voor privéberichten is OPEN. Deze bot beantwoordt berichten van ELKE {{service}}-gebruiker die hem vindt.\n[security] WAARSCHUWING: verwijder {{variable}} om de toegangslijst/koppeling te herstellen.\n[security] Opgeslagen toegangslijst: {{formattedCount}} afzenders (primair: {{primary}}). Bron: {{source}}.",
-      "permissions": "[security] Toegangsrechten van {{path}} aangescherpt van {{previous}} naar {{next}}.",
-      "recoveryRequired": "Het toegangsbeheer voor {{service}}-afzenders moet worden hersteld.",
-      "recoveryRequiredAt": "Het toegangsbeheer voor {{service}}-afzenders moet worden hersteld voor {{path}}.",
-      "serving": "[security] Open beleid voor privéberichten: afzender {{senderId}} krijgt antwoord zonder op de toegangslijst te staan."
-    },
-    "session": {
-      "resetCaveat": "Let op: ik kon onze vorige sessie niet volledig opnieuw instellen. Daardoor kan eerdere context nog van toepassing zijn.",
-      "resetFailed": "Er is iets misgegaan bij het opnieuw instellen van je sessie. Je geschiedenis is ongewijzigd. Probeer {{command}} opnieuw."
-    },
-    "snapshot": {
-      "failed": "Sorry, er is iets misgegaan bij het weergeven van de momentopname.",
-      "help": "{{raw}}    : toon {{file}} vóór selectie en bewerking (of één sectie)\n{{help}}             : toon deze lijst\n\nToekomstige varianten van {{command}} tonen meetwaarden, activiteiten, welzijn,\nintervallen, routes, geschiedenis, FTP en validatieselecties. Voorlopig\nis alleen {{rawCommand}} aangesloten.",
-      "interrupted": "Momentopname onderbroken bij deel {{chunk}} van {{total}}. Voer {{command}} opnieuw uit, of {{sectionCommand}} om slechts één onderdeel te tonen.",
-      "notSynced": "Reference is nog niet gesynchroniseerd. Probeer eerst `{{command}}`.",
-      "operatorOnly": "Onbewerkte momentopnamen zijn alleen beschikbaar voor de primaire beheerder.",
-      "unknownSection": "Onbekende sectie: `{{section}}`.\n\nGeldige secties: {{sections}}."
-    },
-    "status": {
-      "working": "Je conditiegegevens ophalen..."
-    },
-    "sync": {
-      "complete": "Gesynchroniseerd ✅",
-      "cooldown": "Net gesynchroniseerd. Wacht {{seconds}} s voordat je opnieuw geforceerd vernieuwt.",
-      "desktopComplete": "Synchronisatie voltooid. Je trainingsgegevens zijn bijgewerkt.",
-      "desktopReferenceFailed": "Trainingsgegevens gesynchroniseerd, maar de coachgegevens konden niet worden vernieuwd. Probeer {{command}} opnieuw.",
-      "desktopUnchanged": "Alles is al bijgewerkt. Er zijn geen nieuwe trainingsgegevens gevonden.",
-      "elapsed": "{{timestamp}} ({{elapsed}})",
-      "failed": "Sorry, er is iets misgegaan bij het synchroniseren. Probeer het opnieuw.",
-      "future": "{{timestamp}} (in de toekomst, controleer de systeemklok)",
-      "hoursAgo": "{{hours}} u geleden",
-      "lastSync": "Laatste synchronisatie: {{timestamp}}",
-      "minutesAgo": "{{minutes}} min geleden",
-      "refreshed": "Vernieuwd: {{sections}}",
-      "restricted_one": "{{number}} van {{total}} activiteiten is verborgen door {{source}} en wordt daarom niet meegenomen. {{source}} staat niet toe dat AI-tools van derden gegevens uit de API gebruiken. Koppel voor toekomstige ritten je opnamebron rechtstreeks aan {{service}} en houd {{source}} gekoppeld. Gebruik voor eerdere ritten {{importAction}} in de instellingen van {{service}}. Hiervoor is een supporterabonnement op {{service}} nodig.",
-      "restricted_other": "{{number}} van {{total}} activiteiten zijn verborgen door {{source}} en worden daarom niet meegenomen. {{source}} staat niet toe dat AI-tools van derden gegevens uit de API gebruiken. Koppel voor toekomstige ritten je opnamebron rechtstreeks aan {{service}} en houd {{source}} gekoppeld. Gebruik voor eerdere ritten {{importAction}} in de instellingen van {{service}}. Hiervoor is een supporterabonnement op {{service}} nodig.",
-      "running": "Er loopt al een synchronisatie. Die is binnen ongeveer {{minutes}} minuten klaar. Dan zijn je gegevens bijgewerkt.",
-      "secondsAgo": "{{seconds}} s geleden",
-      "unchanged": "Alles is al bijgewerkt. Er is niets veranderd sinds de laatste synchronisatie.",
-      "unreachable": "Ik kan {{service}} nu niet bereiken.",
-      "working": "Trainingsgegevens uit {{service}} synchroniseren..."
-    },
-    "update": {
-      "available": "Update beschikbaar: {{current}} → {{latest}}\n{{updateInstruction}}\n\nDe desktopapp voor {{platform}} is beschikbaar: {{desktopUrl}}",
-      "checkFailed": "Controleren op updates mislukt. Probeer het later opnieuw.",
-      "checking": "Controleren op updates...",
-      "failed": "Update mislukt. Voer `{{command}}` handmatig uit.",
-      "installing": "{{current}} → {{latest}} bijwerken...\nDe bot stopt na de installatie. Voer `{{command}}` uit om hem opnieuw te starten.",
-      "instruction": "Stuur {{whatsnew}} om de wijzigingen te bekijken, {{update}} om te installeren.",
-      "latest": "Je gebruikt de nieuwste versie ({{version}}).",
-      "managedInstruction": "Stuur {{whatsnew}} om de wijzigingen te bekijken. {{notice}}",
-      "operatorOnly": "Alleen de eigenaar van de bot kan updates installeren.",
-      "prepareFailed": "De update kon zojuist niet veilig worden voorbereid. Probeer {{command}} zo opnieuw."
-    },
-    "welcome": "Welkom bij {{product}}!\n\nIk ben je AI-fietscoach. Ik kan trainingsschema's maken, trainingen voorstellen en je conditie volgen met gegevens van {{service}}.\n\nOpdrachten:\n{{plan}} : Een trainingsschema maken\n{{workout}} : De training van vandaag ophalen\n{{status}} : Je huidige conditie, vermoeidheid en vorm bekijken\n{{review}} : Je laatste training bekijken\n{{feedback}} : Stuur een bericht naar de auteurs van Enduragent\n{{sync}} : Trainingsgegevens uit {{service}} geforceerd vernieuwen\n{{version}} : Huidige versie tonen\n{{whatsnew}} : Bekijk wat er in de nieuwste versie is veranderd\n{{update}} : {{updateDescription}}\n\nJe kunt ook gewoon met me praten over je training!",
-    "workout": {
-      "working": "Je vorm en trainingsschema controleren..."
-    },
-    "feedback": {
-      "failed": "Dat bericht kon niet worden verzonden. Probeer het zo opnieuw.",
-      "sent": "Dank je — we hebben je bericht ontvangen.",
-      "tooLong": "Houd je bericht op {{limit}} tekens of minder. Er is niets verzonden.",
-      "usage": "Stuur /feedback gevolgd door je bericht. Voorbeeld: /feedback het planscherm is lastig te lezen."
-    },
-    "usage": {
-      "on": "[usage] Anonieme gebruiksgegevens staan aan. Er worden geen berichttekst of trainingsgegevens verstuurd. Uitzetten: {{telemetryVariable}} of {{doNotTrackVariable}}",
-      "off": "[usage] Gebruiksgegevens staan uit ({{variable}}). De dagelijkse versiecontrole blijft actief.",
-      "offNoCheck": "[usage] Gebruiksgegevens staan uit ({{variable}}). De dagelijkse versiecontrole staat ook uit ({{checkVariable}}).",
-      "ci": "[usage] Gebruiksgegevens staan uit op CI."
-    },
-    "welcomeUsage": "Deze bot verstuurt anonieme gebruiksgegevens naar {{product}}, zoals hoeveel berichten er worden verstuurd. Nooit wat je schrijft, je trainingsschema of je ritten. Wie deze bot beheert, kan dit uitzetten."
   },
   "cli": {
     "language": {
@@ -2241,9 +2067,7 @@
       "unknownCommand": "Onbekende opdracht: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Gebruik: {{binaryName}} [command]\n\nOpdrachten:\n  {{setup}}                     Interactieve wizard om het configuratiebestand te maken\n  {{version}}                   Huidige versie tonen\n  {{addSender}}       Een {{telegram}}-gebruikers-ID toegang geven tot de bot\n  {{removeSender}}    Toegang voor een eerder toegestane {{telegram}}-gebruikers-ID intrekken\n  {{listSenders}}              Huidige toegangslijst en bekende mogelijke sessies tonen\n  (geen)                    De coachagent starten ({{telegram}}- of CLI-modus)\n\nOpties:\n  {{help}}                    Dit hulpbericht tonen",
       "usageUserid": "Gebruik: {{binaryName}} {{command}} <userId>",
-      "userId": "  Gebruikers-ID:      {{capturedId}}",
-      "usageNotice": "{{displayName}} verstuurt anonieme gebruiksgegevens. Nooit chattekst of trainingsgegevens. Uitzetten: {{telemetryVariable}} of {{doNotTrackVariable}}",
-      "usagePrivacy": "Gebruiksgegevens: anoniem, nooit chattekst of trainingsgegevens. Uitzetten: {{telemetryVariable}} of {{doNotTrackVariable}}. Wat we versturen: {{url}}"
+      "userId": "  Gebruikers-ID:      {{capturedId}}"
     },
     "update": {
       "installing": "{{package}} installeren...",
@@ -2251,27 +2075,13 @@
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "Klaar. {{summary}}.",
-      "expired": "Dat voorstel is verlopen. Vraag het me opnieuw, dan doe ik een nieuw voorstel.",
-      "failed": "Dat is niet gelukt. {{message}}",
-      "refused": "Er is niets gewijzigd. {{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}} heeft het verzoek geweigerd. Controleer je verbinding met {{service}} of je API-sleutel.",
-      "intervalsTransient": "Ik kon {{service}} nu niet bereiken. Probeer het zo opnieuw.",
       "modelUnavailable": "{{provider}} biedt dit model niet meer aan. Kies een ander model bij Instellingen, Coach en stuur je bericht daarna opnieuw.",
       "openRouterCredits": "Je {{openrouter}}-account heeft niet genoeg tegoed. Voeg tegoed toe bij {{openrouter}} en stuur je bericht daarna opnieuw.",
       "providerCredentials": "De modelaanbieder heeft de API-sleutel geweigerd. Controleer je toegangsgegevens voor de aanbieder.",
       "providerCredits": "Je {{provider}}-account heeft niet genoeg tegoed. Voeg tegoed toe bij {{provider}} en stuur je bericht daarna opnieuw.",
       "providerDown": "Er zijn problemen bij de modelaanbieder. Probeer het over een paar minuten opnieuw.",
       "rateLimit": "De aanvraaglimiet is bereikt. Probeer het zo opnieuw.",
-      "rateLimitDefault": "De aanvraaglimiet is bereikt. Probeer het over ongeveer een minuut opnieuw.",
-      "rateLimitMinutes_one": "De aanvraaglimiet is bereikt. Probeer het over ongeveer {{minutes}} minuut opnieuw.",
-      "rateLimitMinutes_other": "De aanvraaglimiet is bereikt. Probeer het over ongeveer {{minutes}} minuten opnieuw.",
-      "rateLimitSeconds_one": "De aanvraaglimiet is bereikt. Probeer het over ongeveer {{seconds}} seconde opnieuw.",
-      "rateLimitSeconds_other": "De aanvraaglimiet is bereikt. Probeer het over ongeveer {{seconds}} seconden opnieuw.",
-      "reauth": "Je aanmelding bij {{provider}} is niet meer geldig. Log opnieuw in om door te gaan.",
       "reauthSetup": "Je aanmelding bij {{provider}} is niet meer geldig. Open Configuratie en log opnieuw in.",
       "unknown": "Sorry, er is iets misgegaan. Probeer het opnieuw.",
       "keyRateLimited": "Deze sleutel wordt nu beperkt.",
@@ -2298,25 +2108,6 @@
       "failed": "Ik kon deze trainingsevaluatie niet voorbereiden. Er zijn geen wijzigingen toegepast.",
       "prepared": "Je trainingsevaluatie staat klaar voor goedkeuring.",
       "savedInformationFailed": "Ik heb je informatie opgeslagen, maar kon de trainingsevaluatie niet voorbereiden."
-    },
-    "proposal": {
-      "create": "Training \"{{name}}\" aanmaken op {{date}}",
-      "createFallback": "Een training aanmaken",
-      "createStrength": "Krachttraining \"{{name}}\" aanmaken op {{date}}",
-      "createStrengthFallback": "Een krachttraining aanmaken",
-      "date": "datum naar {{date}}",
-      "delete": "Training \"{{name}}\" verwijderen op {{date}}",
-      "description": "beschrijving",
-      "duration_one": "duur naar {{seconds}} seconde",
-      "duration_other": "duur naar {{seconds}} seconden",
-      "name": "naam naar \"{{name}}\"",
-      "savePlan": "Het trainingsschema opslaan. Dit vervangt het huidige opgeslagen schema",
-      "savePlanDetail": "Het trainingsschema opslaan. Dit vervangt het huidige opgeslagen schema. {{detail}}",
-      "selectedFields": "geselecteerde velden",
-      "structure": "trainingsopbouw",
-      "trainingLoad": "trainingsbelasting naar {{load}}",
-      "unnamed": "Naamloze training",
-      "update": "Training \"{{name}}\" op {{date}} bijwerken: {{detail}}"
     },
     "refusal": {
       "spendCapReached": "De uitgaven aan het taalmodel hebben vandaag je daglimiet van {{cap}} bereikt, dus de coach heeft niet geantwoord. Wil je vandaag verder, verhoog dan de limiet of zet hem op Waarschuwen in Instellingen › Uitgaven."
@@ -2366,92 +2157,10 @@
       "restartPc": "start je pc opnieuw op"
     },
     "tray": {
-      "closeHint": "Sluit het venster zonder de app af te sluiten. Klik met de rechtermuisknop op het pictogram in de menubalk voor meer opties.",
-      "coach": "Wielercoach",
-      "menuBarStatus": "Status van {{product}} in de menubalk",
       "open": "{{product}} openen",
       "quit": "{{product}} afsluiten",
-      "ready": "Klaar wanneer jij dat bent",
-      "residency": "Op de achtergrond actief",
-      "running": "{{product}} is actief",
-      "runningInMenuBar": "Actief in de menubalk",
       "settings": "Instellingen…",
-      "startAtLogin": "Op de achtergrond starten bij inloggen",
-      "tag": {
-        "active": "actief"
-      }
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "Alle gecontroleerde wijzigingen toepassen?",
-      "dismissPrompt": "Resterende wijzigingen annuleren?",
-      "retryPrompt": "Resterende wijzigingen opnieuw proberen?",
-      "retryRemaining": "Resterende opnieuw proberen",
-      "terminalDismissPrompt": "Typ {{cancel}} om te annuleren of een bericht voor de coach.",
-      "terminalPrompt": "Typ {{action}} om deze wijzigingen toe te passen, {{cancel}} om te annuleren of een bericht om het voorstel aan te passen."
-    },
-    "outcome": {
-      "accountChanged": "Het kalenderaccount is gewijzigd; deze goedkeuring kan niet worden gebruikt.",
-      "canceled": "De resterende wijzigingen zijn geannuleerd.",
-      "cannotVerify": "De kalender kon niet worden gecontroleerd.",
-      "coachOnly": "Alleen trainingen die door de coach zijn gemaakt, kunnen worden gewijzigd.",
-      "complete": "Alle gecontroleerde wijzigingen zijn voltooid.",
-      "incomplete": "Het volledige voorstel kon niet worden voorbereid. Er is geen goedkeuring beschikbaar. Vraag de coach de hele reeks opnieuw voor te bereiden.",
-      "invalidAction": "Deze goedkeuring is niet meer actief.",
-      "noAdditional": "Er zijn geen extra wijzigingen toegepast.",
-      "noChanges": "Er zijn geen wijzigingen toegepast.",
-      "pastProtected": "Trainingen uit het verleden zijn beschermd.",
-      "recoveredDeleteAbsent": "De training {{label}} ontbreekt in intervals.icu, maar het antwoord op de verwijdering is niet opgeslagen. Dit is geen bevestigde verwijdering door de coach. Controleer het resterende werk voordat je opnieuw probeert.",
-      "recoveredObserved": "De gewenste training is aanwezig, maar het oorspronkelijke antwoord is niet opgeslagen. Controleer het resterende werk voordat je opnieuw probeert.",
-      "recoveredStopped": "De uitvoering stopte vóór de volgende opgeslagen poging. Controleer de resterende wijzigingen.",
-      "recoveredUncertain": "Een antwoord van de kalender is niet opgeslagen. Opnieuw proberen is uitgeschakeld zolang het resultaat onzeker is. Het opgeslagen resultaat wordt bij het herstarten gecontroleerd.",
-      "refresh": "Controleer het bijgewerkte voorstel voordat je opnieuw goedkeurt.",
-      "rejected": "De kalender heeft {{label}} geweigerd. Het resterende werk is gestopt; controleer het voordat je opnieuw probeert.",
-      "supersededApproval": "De vorige goedkeuring is niet meer actief. Controleer het huidige voorstel.",
-      "uncertain": "Het resultaat voor {{label}} is onzeker. Er zijn geen verdere wijzigingen geprobeerd. Opnieuw proberen is uitgeschakeld totdat het resultaat kan worden gecontroleerd. Het opgeslagen resultaat wordt bij het herstarten gecontroleerd.",
-      "workoutOnly": "Alleen geplande trainingen kunnen worden gewijzigd.",
-      "wrongAction": "Gebruik de actie die bij deze controle wordt aangeboden."
-    },
-    "review": {
-      "action": {
-        "add": "Toevoegen",
-        "delete": "Verwijderen",
-        "edit": "Bewerken"
-      },
-      "add": "{{index}}. Toevoegen: {{details}}\n{{effort}}",
-      "alreadyCompleted": "Al voltooid:",
-      "changed": "{{name}} is gewijzigd in intervals.icu: {{changes}}.",
-      "confirmed": "bevestigd",
-      "descriptionUnavailable": "Beschrijving niet beschikbaar",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\nGeschatte trainingsbelasting: {{load}}\n{{structure}}",
-      "durationUnavailable": "duur niet beschikbaar",
-      "edit": "{{index}}. Training wijzigen\nHuidig: {{current}}\nVoorgesteld: {{proposed}}",
-      "estimatedLoad": "Geschatte trainingsbelasting: {{load}}.",
-      "field": {
-        "date": "datum",
-        "description": "beschrijving",
-        "duration": "duur",
-        "name": "naam",
-        "structure": "inspanningsstructuur",
-        "trainingLoad": "trainingsbelasting",
-        "effort": "inspanning"
-      },
-      "fieldChanged": "{{field}} gewijzigd",
-      "kept": "Bestaande trainingen blijven behouden:",
-      "minutes": "{{minutes}} min",
-      "observed": "gewenste toestand waargenomen; geen antwoord ontvangen",
-      "position": "{{current}} van {{total}}",
-      "remove": "{{index}}. Deze training verwijderen:\n{{details}}",
-      "summary": "{{adds}} toevoegingen, {{edits}} wijzigingen, {{deletions}} verwijderingen · {{duration}} voor toegevoegde of gewijzigde trainingen",
-      "title": "Controleer alle trainingswijzigingen",
-      "totalUnavailable": "Totale duur niet beschikbaar",
-      "unavailable": "niet beschikbaar",
-      "structureDetails": "Trainingsstappen:\n{{steps}}",
-      "structureUnavailable": "Trainingsstappen niet beschikbaar",
-      "structureChanged": "De details van de trainingsstappen zijn gewijzigd",
-      "proposedRevision": "Wijzigingen in dit voorstel:\n{{changes}}\nAlle andere voorgestelde trainingen blijven ongewijzigd.",
-      "revised": "{{name}}: {{changes}}"
+      "startAtLogin": "Op de achtergrond starten bij inloggen"
     }
   },
   "coachChat": {

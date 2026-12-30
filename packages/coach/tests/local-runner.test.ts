@@ -136,17 +136,10 @@ const spendMeter = {
   setDailySpendCap: vi.fn(),
 };
 
-const confirmations = {
-  peek: vi.fn(),
-  confirm: vi.fn(),
-  cancel: vi.fn(),
-};
-
 const config = {
   dataSource: "store",
   llm: { provider: "anthropic", model: "synthetic", apiKey: "" },
   intervals: { apiKey: "", athleteId: "synthetic" },
-  telegram: { botToken: "" },
   session: {
     historyTokenBudgetRatio: 0.3,
     idleMinutes: 0,
@@ -262,7 +255,6 @@ beforeEach(async () => {
       engine,
       operations,
       spendMeter,
-      confirmations,
       async startInitialRefresh() {},
       close: () => closeImplementation(),
     };
@@ -295,7 +287,6 @@ describe("local coach runner", () => {
           expect(lifecycle.listener).toBe(inertWriterProtocolListener);
           expect(lifecycle.operations).toBe(operations);
           expect(lifecycle.spendMeter).toBe(spendMeter);
-          expect(lifecycle.confirmations).toBe(confirmations);
           trace.push("operation");
           return "done";
         }),
@@ -334,7 +325,6 @@ describe("local coach runner", () => {
       engine,
       operations,
       spendMeter,
-      confirmations,
       startInitialRefresh,
       close: () => closeImplementation(),
     }));
@@ -580,7 +570,7 @@ describe("local coach runner", () => {
       closerCalls += 1;
       trace.push("lifecycle-close");
     };
-    mocks.composition.mockResolvedValue({ engine, operations, spendMeter, confirmations, close });
+    mocks.composition.mockResolvedValue({ engine, operations, spendMeter, close });
     await expect(
       withLocalCoach(
         input(async (lifecycle) => {

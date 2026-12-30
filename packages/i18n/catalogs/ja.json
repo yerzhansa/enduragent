@@ -519,12 +519,12 @@
         "managedNoCheckIn": "このコンピュータで{{variable}}が設定されているため、オフです。1日1回の確認信号もオフです（{{checkInVariable}}）。{{product}}の外部で変更してください。",
         "off": "オフです。アプリのバージョン、OS、ランダムなIDを含む1日1回の確認信号だけは、引き続き送信されます。",
         "offNoCheckIn": "オフです。1日1回の確認信号もオフです（{{variable}}）。",
-        "on": "改善すべき点を把握するための匿名の集計です。",
+        "on": "画面、ボタン、設定、AIモデルなど、アプリの使い方に関する匿名のデータです。",
         "title": "利用データを共有"
       },
       "where": "データは当社のサーバーを経由して、米国のPostHogに送られます。",
       "never": {
-        "content": "利用データに、あなたやコーチが書いた内容、プラン、ライド、パワー、心拍数などのトレーニングデータが含まれることはありません。",
+        "content": "利用データに、ライドのデータ、パワー、心拍数、ワークアウトのステップ、あなたやコーチが書いた内容が含まれることはありません。",
         "identity": "APIキー、サインイン用トークン、パスワード、名前、メールアドレスも含まれません。"
       }
     },
@@ -559,6 +559,7 @@
       "restartRequired": "{{product}}を再起動してアップデートを再開してください",
       "retry": "アップデートを再試行",
       "startFailed": "アップデートを開始できませんでした。{{product}}を終了して開き直し、もう一度お試しください。",
+      "storeManaged": "Microsoft Storeが{{product}}を更新します",
       "title": "アプリケーション",
       "unavailable": "アップデートを利用できません",
       "version": "バージョン{{version}}",
@@ -1298,9 +1299,8 @@
       "unknownTimestamp": "同期時刻は不明"
     },
     "update": {
-      "available": "アップデートがあります",
       "availableVersion": "バージョン{{version}}へのアップデートがあります",
-      "installVersion": "アップデートバージョン{{version}}をインストール",
+      "installVersion": "再起動して更新、バージョン{{version}}",
       "restarting": "再起動中…",
       "restartingVersion": "アップデートバージョン{{version}}をインストールするため再起動中"
     },
@@ -1831,9 +1831,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "休養"
-      },
       "date": {
         "dayMonth": "{{month}}{{day}}日",
         "shortWeekdayDate": "{{date}}（{{weekday}}）",
@@ -1864,12 +1861,6 @@
         "timeout": "エクスポートに時間がかかりすぎました。もう一度お試しください。",
         "writeFailed": "指定した場所にエクスポートデータを保存できませんでした。"
       }
-    },
-    "response": {
-      "seconds": "{{value}}秒"
-    },
-    "ride": {
-      "zone": "ゾーン"
     }
   },
   "cli": {
@@ -2016,9 +2007,7 @@
       "unknownCommand": "不明なコマンド: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "使い方: {{binaryName}} [command]\n\nコマンド:\n  {{setup}}                     対話型セットアップで設定ファイルを作成\n  {{version}}                   現在のバージョンを表示\n  {{addSender}}       {{telegram}}のユーザーIDにボットの利用を許可\n  {{removeSender}}    許可済みの{{telegram}}ユーザーIDの権限を取り消し\n  {{listSenders}}              現在の許可リストと既知のセッション候補を表示\n  （なし）                    コーチングエージェントを起動（{{telegram}}またはCLIモード）\n\nオプション:\n  {{help}}                    このヘルプを表示",
       "usageUserid": "使い方: {{binaryName}} {{command}} <userId>",
-      "userId": "  ユーザーID:      {{capturedId}}",
-      "usageNotice": "{{displayName}}は匿名の利用データを送信します。チャットの本文やトレーニングデータは送信しません。オフにする: {{telemetryVariable}} または {{doNotTrackVariable}}",
-      "usagePrivacy": "利用データ: 匿名で、チャットの本文やトレーニングデータは含みません。オフにする: {{telemetryVariable}} または {{doNotTrackVariable}}。送信する内容: {{url}}"
+      "userId": "  ユーザーID:      {{capturedId}}"
     },
     "update": {
       "installing": "{{package}}をインストール中...",
@@ -2026,25 +2015,13 @@
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "完了しました。{{summary}}。",
-      "expired": "その提案は期限切れです。もう一度頼んでもらえれば、改めて提案します。",
-      "failed": "処理できませんでした。{{message}}",
-      "refused": "何も変更していません。{{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}}がリクエストを拒否しました。{{service}}の接続またはAPIキーを確認してください。",
-      "intervalsTransient": "今は{{service}}に接続できません。少し待ってから、もう一度お試しください。",
       "modelUnavailable": "{{provider}}ではこのモデルを利用できなくなりました。「設定」の「コーチ」で別のモデルを選んでから、メッセージをもう一度送信してください。",
       "openRouterCredits": "{{openrouter}}アカウントのクレジットが不足しています。{{openrouter}}でクレジットを追加してから、メッセージをもう一度送信してください。",
       "providerCredentials": "モデルのプロバイダーがAPIキーを拒否しました。プロバイダーの認証情報を確認してください。",
       "providerCredits": "{{provider}}アカウントのクレジットが不足しています。{{provider}}でクレジットを追加してから、メッセージをもう一度送信してください。",
       "providerDown": "モデルのプロバイダーで問題が起きています。数分後に、もう一度お試しください。",
       "rateLimit": "リクエストの上限に達しました。少し待ってから、もう一度お試しください。",
-      "rateLimitDefault": "リクエストの上限に達しました。約1分後に、もう一度お試しください。",
-      "rateLimitMinutes_other": "リクエストの上限に達しました。約{{minutes}}分後に、もう一度お試しください。",
-      "rateLimitSeconds_other": "リクエストの上限に達しました。約{{seconds}}秒後に、もう一度お試しください。",
-      "reauth": "{{provider}}へのログインが無効になりました。続けるには再ログインしてください。",
       "reauthSetup": "{{provider}}へのログインが無効になりました。セットアップを開いて再ログインしてください。",
       "unknown": "すみません、問題が発生しました。もう一度お試しください。",
       "keyRateLimited": "このキーは現在制限されています。",
@@ -2072,189 +2049,9 @@
       "prepared": "ワークアウトレビューを承認できます。",
       "savedInformationFailed": "情報は保存しましたが、ワークアウトレビューを準備できませんでした。"
     },
-    "proposal": {
-      "create": "{{date}}にワークアウト「{{name}}」を作成",
-      "createFallback": "ワークアウトを作成",
-      "createStrength": "{{date}}に筋力ワークアウト「{{name}}」を作成",
-      "createStrengthFallback": "筋力ワークアウトを作成",
-      "date": "日付を{{date}}に",
-      "delete": "{{date}}のワークアウト「{{name}}」を削除",
-      "description": "説明",
-      "duration_other": "時間を{{seconds}}秒に",
-      "name": "名前を「{{name}}」に",
-      "savePlan": "トレーニングプランを保存。現在保存されているプランを置き換えます",
-      "savePlanDetail": "トレーニングプランを保存。現在保存されているプランを置き換えます。{{detail}}",
-      "selectedFields": "選択した項目",
-      "structure": "ワークアウトの構成",
-      "trainingLoad": "トレーニング負荷を{{load}}に",
-      "unnamed": "名前のないワークアウト",
-      "update": "{{date}}のワークアウト「{{name}}」を更新: {{detail}}"
-    },
     "refusal": {
       "spendCapReached": "本日の言語モデルの利用額が1日の上限{{cap}}に達したため、コーチは回答しませんでした。今日続けるには、上限を上げるか、設定 › 利用額で「警告」に切り替えてください。"
     }
-  },
-  "telegram": {
-    "capture": {
-      "code": "{{username}}のアカウントを確認中です。ペアリングコード: {{code}}",
-      "invalidBot": "トークンに対応する有効な{{service}}ボットを確認できません。",
-      "sendCode": "自分のアカウントからこのコードをボットに送ってください。"
-    },
-    "confirmation": {
-      "cancel": "キャンセル",
-      "canceled": "キャンセルしました。何も変更していません。",
-      "confirm": "確認",
-      "expired": "その提案は期限切れです。もう一度頼んでもらえれば、改めて提案します。"
-    },
-    "error": {
-      "delivery": "回答は作成できましたが、{{service}}で送信に問題が起きました。「{{keyword}}」と送ってもらえれば、同じ回答を再送します。",
-      "transport": "すみません、問題が発生しました。もう一度お試しください。"
-    },
-    "language": {
-      "automatic": "自動",
-      "choose": "言語を選んでください",
-      "environment": "{{variable}}で言語が{{language}}に設定されています。以下の選択は保存されますが、この変数を削除するまで有効になりません。",
-      "environmentWins": "保存しました。現在は{{variable}}の設定が優先されます。"
-    },
-    "menu": {
-      "plan": "トレーニングプランを作成",
-      "review": "前回のトレーニングを振り返る",
-      "start": "新しい会話を開始",
-      "status": "現在のフィットネス、ファティーグ、フォームを確認",
-      "sync": "{{service}}からトレーニングデータを強制更新",
-      "update": "更新を確認してインストール",
-      "version": "現在のバージョンを表示",
-      "whatsnew": "最新バージョンの変更内容を見る",
-      "workout": "今日のワークアウトを確認",
-      "feedback": "Enduragentの作者にメモを送る"
-    },
-    "pairing": {
-      "askOwner": "所有者でない場合は、ボットの所有者にユーザーIDの許可を依頼してください。",
-      "desktopApproval": "{{product}} → 設定 → Telegramを開いて承認してください。",
-      "desktopIdentity": "{{service}}のユーザーID:",
-      "identity": "こんにちは、{{name}}さん。{{service}}のユーザーID:",
-      "owner": "ボットの所有者の場合:",
-      "private": "このボットは非公開です。",
-      "run": "実行するコマンド:",
-      "shell": "ボットが動作するホストのシェルで実行してから、メッセージを再送してください。",
-      "unnamed": "ユーザー"
-    },
-    "plan": {
-      "failed": "すみません、プランの作成中に問題が発生しました。もう一度お試しください。",
-      "working": "データを分析してプランを作成しています..."
-    },
-    "release": {
-      "desktopReleaseNotes": "リリースノートを見るにはデスクトップアプリを開いてください。",
-      "desktopUpdateDescription": "デスクトップアプリで更新を確認",
-      "desktopUpdateNotice": "更新はデスクトップアプリからインストールします。",
-      "failed": "すみません、リリースノートを取得できませんでした。もう一度お試しください。",
-      "fetchUnavailable": "{{service}}からリリースノートを取得できませんでした。{{url}}をご覧ください。",
-      "fullNotes": "リリースノート全文: {{url}}",
-      "heading": "**{{version}}の新機能**",
-      "install": "現在のバージョンは{{current}}です。{{latest}}をインストールするには{{command}}を送ってください。",
-      "noSummary": "_このリリースにはアスリート向けの変更内容の要約がありません。_",
-      "repositoryMissing": "{{binary}}の{{service}}リポジトリを見つけられませんでした。",
-      "unavailable": "{{service}}に接続できず、最新バージョンを確認できませんでした。後でもう一度お試しください。",
-      "upToDate": "最新の状態です。",
-      "working": "リリースノートを取得しています..."
-    },
-    "resend": {
-      "missing": "再送できる最近の回答がありません。"
-    },
-    "review": {
-      "failed": "すみません、トレーニングを振り返る途中で問題が発生しました。もう一度お試しください。",
-      "working": "前回のトレーニングを振り返っています...",
-      "workingWithArgs": "前回のトレーニングを振り返っています（{{args}}）..."
-    },
-    "security": {
-      "allowlist_other": "[security] {{service}}の許可リスト: {{policy}}モード（許可された送信者{{formattedCount}}人、メイン: {{primary}}）。参照元: {{source}}。",
-      "authorization": "{{service}}の送信者の許可",
-      "commitUncertain": "{{service}}の送信者の許可が確定したか不明です。",
-      "commitUncertainAt": "{{path}}の{{service}}の送信者の許可が確定したか不明です。",
-      "emptyAllowlist": "[security] {{diagnostic}}: 許可リストモードですが、有効な{{field}}の項目がありません。default-pairingに切り替えます。",
-      "invalidEntry": "[security] {{diagnostic}}: 無効な{{field}}の項目{{entry}}を除外しました。",
-      "invalidEntryPrivate": "[security] {{diagnostic}}: 無効な{{field}}の項目を除外しました。",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\"は有効な{{service}}のユーザーIDではありません（{{minimumDigits}}桁以上の正の整数で、先頭に0は使用できません）。デフォルトを使用します。",
-      "invalidField": "[security] {{diagnostic}}: {{field}}が無効です。default-pairingに切り替えます。",
-      "invalidJson": "[security] {{path}}は有効な{{format}}ではありません（{{error}}）。default-pairingに切り替えます。",
-      "invalidSender": "送信者ID {{id}}は無効です。{{minimumDigits}}桁以上の正の整数で、先頭に0は使用できません。",
-      "lockFailed": "古いロックを回収して再試行しましたが、{{path}}のロックを取得できませんでした。",
-      "lockHeld": "{{service}}の送信者の許可を更新するロックが使用中です。",
-      "lockHeldByProcess": "別の{{process}}プロセスが{{path}}をロックしています。少し待ってから再試行してください。",
-      "middlewareError": "[security] ミドルウェアエラー: {{error}}",
-      "mutationNotWritten": "デスクトップの送信者変更処理が、書き込みを行わずに終了しました。",
-      "none": "なし",
-      "noSenders": "[security] 許可された送信者が設定されていません。ボットにDMを送ってユーザーIDを受け取り、`{{command}}` を実行して自分のアカウントを許可してください。",
-      "open_other": "[security] 警告: DMポリシーがOPENです。このボットを見つけたすべての{{service}}ユーザーに返信します。\n[security] 警告: 許可リスト/ペアリングに戻すには、{{variable}}の設定を解除してください。\n[security] 保存済みの許可リスト: 送信者{{formattedCount}}人（メイン: {{primary}}）。参照元: {{source}}。",
-      "permissions": "[security] {{path}}の権限を{{previous}}から{{next}}に制限しました。",
-      "recoveryRequired": "{{service}}の送信者の許可を復旧する必要があります。",
-      "recoveryRequiredAt": "{{path}}の{{service}}の送信者の許可を復旧する必要があります。",
-      "serving": "[security] 公開DMポリシー: 許可リストにない送信者{{senderId}}に応答しています。"
-    },
-    "session": {
-      "resetCaveat": "以前の会話を完全にはリセットできなかったため、その内容が一部引き継がれる場合があります。",
-      "resetFailed": "会話のリセット中に問題が発生しました。履歴は変更されていません。{{command}}をもう一度お試しください。"
-    },
-    "snapshot": {
-      "failed": "すみません、スナップショットの表示中に問題が発生しました。",
-      "help": "{{raw}}    — 整理前の{{file}}全体または1つのセクションを出力\n{{help}}             — この一覧を表示\n\n今後の{{command}}では、指標、アクティビティ、ウェルネス、\nインターバル、ルート、履歴、FTP、検証別のデータを表示する予定です。\n現在は{{rawCommand}}のみ利用できます。",
-      "interrupted": "スナップショットは全{{total}}パート中の{{chunk}}で中断されました。{{command}}を再実行するか、{{sectionCommand}}で1つの部分だけを出力してください。",
-      "notSynced": "Referenceはまだ同期されていません。先に `{{command}}` をお試しください。",
-      "operatorOnly": "未加工のスナップショットはメインオペレーターのみ利用できます。",
-      "unknownSection": "不明なセクション: `{{section}}`。\n\n有効なセクション: {{sections}}。"
-    },
-    "status": {
-      "working": "フィットネスデータを取得しています..."
-    },
-    "sync": {
-      "complete": "同期 ✅",
-      "cooldown": "同期したばかりです。強制更新するには{{seconds}}秒お待ちください。",
-      "desktopComplete": "同期が完了しました。トレーニングデータは最新の状態です。",
-      "desktopReferenceFailed": "トレーニングデータは同期できましたが、コーチングデータを更新できませんでした。{{command}}をもう一度お試しください。",
-      "desktopUnchanged": "すでに最新の状態です。新しいトレーニングデータはありませんでした。",
-      "elapsed": "{{timestamp}}（{{elapsed}}）",
-      "failed": "すみません、同期中に問題が発生しました。もう一度お試しください。",
-      "future": "{{timestamp}}（未来の時刻です。システムの時計を確認してください）",
-      "hoursAgo": "{{hours}}時間前",
-      "lastSync": "最終同期: {{timestamp}}",
-      "minutesAgo": "{{minutes}}分前",
-      "refreshed": "更新済み: {{sections}}",
-      "restricted_other": "全{{total}}件のアクティビティのうち{{number}}件は{{source}}によって非表示になっているため、含まれていません。{{source}}はサードパーティーのAIツールがAPIのデータを使うことを認めていません。今後のライドには、記録元を{{service}}に直接接続し、{{source}}との接続も維持してください。過去のライドには、{{service}}の設定にある{{importAction}}を使ってください。{{service}}のサポーター登録が必要です。",
-      "running": "すでに同期中です。約{{minutes}}分以内に完了し、データが最新の状態になります。",
-      "secondsAgo": "{{seconds}}秒前",
-      "unchanged": "すでに最新の状態です。前回の同期から変更はありません。",
-      "unreachable": "今は{{service}}に接続できません。",
-      "working": "{{service}}からトレーニングデータを同期しています..."
-    },
-    "update": {
-      "available": "更新があります: {{current}} → {{latest}}\n{{updateInstruction}}\n\n{{platform}}用のデスクトップアプリ: {{desktopUrl}}",
-      "checkFailed": "更新を確認できませんでした。後でもう一度お試しください。",
-      "checking": "更新を確認しています...",
-      "failed": "更新に失敗しました。`{{command}}` を手動で実行してください。",
-      "installing": "{{current}} → {{latest}}に更新中...\nインストール後にボットは停止します。再開するには `{{command}}` を実行してください。",
-      "instruction": "変更内容を見るには{{whatsnew}}、インストールするには{{update}}を送ってください。",
-      "latest": "最新バージョン（{{version}}）を使用しています。",
-      "managedInstruction": "変更内容を見るには{{whatsnew}}を送ってください。{{notice}}",
-      "operatorOnly": "更新をインストールできるのはボットの所有者だけです。",
-      "prepareFailed": "今回は更新を安全に準備できませんでした。少し待ってから{{command}}をもう一度お試しください。"
-    },
-    "welcome": "{{product}}へようこそ！\n\nAIサイクリングコーチです。{{service}}のデータを使ってトレーニングプランを作成し、ワークアウトを提案し、フィットネスの変化を確認できます。\n\nコマンド:\n{{plan}} — トレーニングプランを作成\n{{workout}} — 今日のワークアウトを確認\n{{status}} — 現在のフィットネス、ファティーグ、フォームを確認\n{{review}} — 前回のトレーニングを振り返る\n{{feedback}} — Enduragentの作者にメモを送る\n{{sync}} — {{service}}からトレーニングデータを強制更新\n{{version}} — 現在のバージョンを表示\n{{whatsnew}} — 最新バージョンの変更内容を見る\n{{update}} — {{updateDescription}}\n\nトレーニングについて、気軽に話しかけてください！",
-    "workout": {
-      "working": "フォームとプランを確認しています..."
-    },
-    "feedback": {
-      "failed": "メモを送れませんでした。しばらくしてからもう一度お試しください。",
-      "sent": "ありがとうございます。メモを受け取りました。",
-      "tooLong": "メモは{{limit}}文字以内にしてください。送信されていません。",
-      "usage": "/feedback のあとにメモを送ってください。例: /feedback プラン画面が読みにくいです。"
-    },
-    "usage": {
-      "on": "[usage] 匿名の利用データはオンです。メッセージの本文やトレーニングデータは送信されません。オフにする: {{telemetryVariable}} または {{doNotTrackVariable}}",
-      "off": "[usage] 利用データはオフです（{{variable}}）。毎日のバージョン確認は引き続き実行されます。",
-      "offNoCheck": "[usage] 利用データはオフです（{{variable}}）。毎日のバージョン確認もオフです（{{checkVariable}}）。",
-      "ci": "[usage] CI では利用データはオフです。"
-    },
-    "welcomeUsage": "このボットは、送信されたメッセージの数など、匿名の利用データを{{product}}に送信します。あなたが書いた内容、プラン、ライドは送信しません。このボットの運営者はこれをオフにできます。"
   },
   "desktop": {
     "credentials": {
@@ -2300,92 +2097,10 @@
       "restartPc": "PCを再起動して"
     },
     "tray": {
-      "closeHint": "アプリを終了せずにウインドウを閉じます。その他のオプションは、メニューバーのアイコンを右クリックすると表示されます。",
-      "coach": "サイクリングコーチ",
-      "menuBarStatus": "{{product}}のメニューバーの状態",
       "open": "{{product}}を開く",
       "quit": "{{product}}を終了",
-      "ready": "いつでも始められます",
-      "residency": "常駐",
-      "running": "{{product}}は実行中です",
-      "runningInMenuBar": "メニューバーで実行中",
       "settings": "設定…",
-      "startAtLogin": "ログイン時にバックグラウンドで起動",
-      "tag": {
-        "active": "稼働中"
-      }
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "確認したすべての変更を適用しますか？",
-      "dismissPrompt": "残りの変更をキャンセルしますか？",
-      "retryPrompt": "残りの変更を再試行しますか？",
-      "retryRemaining": "残りを再試行",
-      "terminalDismissPrompt": "キャンセルするには{{cancel}}を入力してください。コーチへのメッセージも送れます。",
-      "terminalPrompt": "変更を適用するには{{action}}、キャンセルするには{{cancel}}を入力してください。提案を修正するにはメッセージを送ってください。"
-    },
-    "outcome": {
-      "accountChanged": "カレンダーのアカウントが変更されたため、この承認は使用できません。",
-      "canceled": "残りの変更はキャンセルされました。",
-      "cannotVerify": "カレンダーを確認できませんでした。",
-      "coachOnly": "コーチが作成したワークアウトのみ変更できます。",
-      "complete": "確認したすべての変更が完了しました。",
-      "incomplete": "提案全体を準備できませんでした。承認はできません。コーチに全体を再び準備するよう依頼してください。",
-      "invalidAction": "この承認は無効です。",
-      "noAdditional": "追加の変更は適用されませんでした。",
-      "noChanges": "変更は適用されませんでした。",
-      "pastProtected": "過去のワークアウトは保護されています。",
-      "recoveredDeleteAbsent": "intervals.icuにワークアウト{{label}}はありませんが、削除の応答は記録されていません。コーチによる削除が確認されたわけではありません。再試行する前に残りの作業を確認してください。",
-      "recoveredObserved": "目的のワークアウトは存在しますが、元の応答は記録されていません。再試行する前に残りの作業を確認してください。",
-      "recoveredStopped": "次の保存済み試行の前に実行が停止しました。残りの変更を確認してください。",
-      "recoveredUncertain": "カレンダーからの応答が記録されていません。結果が不明な間は再試行できません。 保存された結果は再起動時に確認されます。",
-      "refresh": "再び承認する前に、更新された提案を確認してください。",
-      "rejected": "カレンダーが{{label}}を拒否しました。残りの作業を停止しました。再試行する前に確認してください。",
-      "supersededApproval": "以前の承認は無効です。現在の提案を確認してください。",
-      "uncertain": "{{label}}の結果は不明です。それ以降の変更は試行していません。結果を確認できるまで再試行は無効です。 保存された結果は再起動時に確認されます。",
-      "workoutOnly": "予定されたワークアウトのみ変更できます。",
-      "wrongAction": "この確認画面で提示された操作を使用してください。"
-    },
-    "review": {
-      "action": {
-        "add": "追加",
-        "delete": "削除",
-        "edit": "編集"
-      },
-      "add": "{{index}}. 追加: {{details}}\n{{effort}}",
-      "alreadyCompleted": "すでに完了:",
-      "changed": "intervals.icuで{{name}}が変更されました: {{changes}}。",
-      "confirmed": "確認済み",
-      "descriptionUnavailable": "説明を取得できません",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\n推定トレーニング負荷: {{load}}\n{{structure}}",
-      "durationUnavailable": "所要時間を取得できません",
-      "edit": "{{index}}. ワークアウトを編集\n現在: {{current}}\n提案: {{proposed}}",
-      "estimatedLoad": "推定トレーニング負荷: {{load}}。",
-      "field": {
-        "date": "日付",
-        "description": "説明",
-        "duration": "所要時間",
-        "name": "名前",
-        "structure": "強度の構成",
-        "trainingLoad": "トレーニング負荷",
-        "effort": "運動強度"
-      },
-      "fieldChanged": "{{field}}を変更",
-      "kept": "維持される既存のワークアウト:",
-      "minutes": "{{minutes}}分",
-      "observed": "目的の状態を確認済み、応答は未受信",
-      "position": "{{total}}件中{{current}}件目",
-      "remove": "{{index}}. このワークアウトを削除:\n{{details}}",
-      "summary": "追加 {{adds}}件、編集 {{edits}}件、削除 {{deletions}}件 · 追加または編集するワークアウトの時間: {{duration}}",
-      "title": "すべてのワークアウト変更を確認",
-      "totalUnavailable": "合計時間を取得できません",
-      "unavailable": "取得できません",
-      "structureDetails": "ワークアウトのステップ:\n{{steps}}",
-      "structureUnavailable": "ワークアウトのステップは利用できません",
-      "structureChanged": "ワークアウトのステップの詳細が変更されました",
-      "proposedRevision": "この提案の変更点:\n{{changes}}\n他の提案されたワークアウトはすべて変更されません。",
-      "revised": "{{name}}：{{changes}}"
+      "startAtLogin": "ログイン時にバックグラウンドで起動"
     }
   },
   "coachChat": {

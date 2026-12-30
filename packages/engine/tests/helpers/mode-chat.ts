@@ -14,11 +14,7 @@ import { baseAgentConfig } from "./base-agent-config.js";
 export const DIRECT_WRITE_TOOLS = cyclingSport.workoutPreparation?.replacesTools ?? [];
 
 export const desktopPolicy = (chatId: string): WorkoutToolMode =>
-  chatId === "desktop"
-    ? "review-card"
-    : chatId.startsWith("telegram:")
-      ? "direct-with-confirmation"
-      : "none";
+  chatId === "desktop" ? "review-card" : "none";
 
 const roots: string[] = [];
 
@@ -47,7 +43,6 @@ export interface ModeChatInput {
   readonly policy?: (chatId: string) => WorkoutToolMode;
   readonly preparation?: boolean;
   readonly connected?: boolean;
-  readonly confirmations?: boolean;
   readonly pending?: PendingWorkoutSet;
   readonly ports?: Partial<EngineHostPorts>;
   readonly onCoachCall?: (options: GenerateOptions) => Promise<void>;
@@ -64,7 +59,6 @@ export function modeChat(input: ModeChatInput = {}) {
   const checks: GenerateOptions[] = [];
   const lineages = new Map<string, ChatLineage>();
   const createEvent = vi.fn(async () => ({ id: 1 }));
-  const propose = vi.fn(async () => ({ pendingConfirmation: true }));
   const modeFor = vi.fn(input.policy ?? (() => "none" as const));
   const prepare = vi.fn<WorkoutPreparationPort["prepare"]>(async () => ({
     kind: "prepared",
@@ -111,15 +105,6 @@ export function modeChat(input: ModeChatInput = {}) {
           },
         }),
     ...(input.policy === undefined ? {} : { workoutToolPolicy: { modeFor } }),
-    ...(input.confirmations === false
-      ? {}
-      : {
-          toolConfirmations: {
-            gatedToolNames: new Set([...DIRECT_WRITE_TOOLS, "plan_save"]),
-            requiresConfirmation: ({ chatId }) => chatId !== "desktop",
-            propose,
-          },
-        }),
     onToolsAssembled: (names) => {
       assembled = names;
     },
@@ -185,7 +170,6 @@ export function modeChat(input: ModeChatInput = {}) {
     checks,
     lineages,
     createEvent,
-    propose,
     modeFor,
     prepare,
     settleTurn,

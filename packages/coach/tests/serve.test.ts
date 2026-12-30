@@ -190,12 +190,6 @@ function harness(
       getSpendSummary: vi.fn(async () => spendSummary),
       setDailySpendCap: vi.fn(async () => spendSummary),
     },
-    confirmations: {
-      peek: vi.fn(),
-      confirm: vi.fn(),
-      cancel: vi.fn(),
-      clear: vi.fn(),
-    },
     listener,
     startInitialRefresh,
     async close() {

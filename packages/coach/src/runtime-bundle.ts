@@ -1,4 +1,4 @@
-import type { ConfirmationGate, ConversationStorePort, Memory } from "@enduragent/core";
+import type { ConversationStorePort, Memory } from "@enduragent/core";
 import type { ConnectionCheck, IntentTranslationPort } from "@enduragent/engine";
 import type {
   CoachWritersPort,
@@ -18,7 +18,6 @@ export interface RuntimeBundle {
   readonly chatStore: ConversationStorePort;
   readonly spendMeter: SpendMeterService;
   readonly timezone: string;
-  readonly confirmations: ConfirmationGate;
 }
 
 export class CoachTextUnavailableError extends Error {
@@ -32,14 +31,11 @@ export type RuntimeReplacement = "replaced" | "busy-replying";
 
 export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
   readonly current: () => RuntimeBundle;
+  readonly replying: () => boolean;
   readonly intentTranslator: IntentTranslationPort;
   readonly coachText: RideVerdictModel & MorningCheckWriterPort & WeekReviewWriterPort;
   readonly engine: CoachEngine;
   readonly spendMeter: SpendMeterService;
-  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
-  readonly withChatStore: <T>(
-    operation: (store: ConversationStorePort) => Promise<T>,
-  ) => Promise<T>;
   replace<T>(
     prepare: () => T | Promise<T>,
     commit: (prepared: T) => RuntimeBundle | Promise<RuntimeBundle>,
@@ -50,7 +46,6 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
   let admission = Promise.resolve();
   let activeCalls = 0;
   let runningTurns = 0;
-  let pendingReplacements = 0;
   const drainWaiters = new Set<() => void>();
 
   const run = async <T>(operation: (bundle: RuntimeBundle) => Promise<T>): Promise<T> => {
@@ -81,6 +76,7 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
 
   return {
     current: () => active,
+    replying: () => runningTurns > 0,
     intentTranslator: {
       translateIntent: (text, schema, context) =>
         runTurn(
@@ -131,19 +127,8 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
       setDailySpendCap: (dailyCapUsd, mode) =>
         run((bundle) => bundle.spendMeter.setDailySpendCap(dailyCapUsd, mode)),
     },
-    confirmations: {
-      peek: (chatId, phrasebook) =>
-        pendingReplacements === 0 ? active.confirmations.peek(chatId, phrasebook) : undefined,
-      confirm: (chatId, nonce, phrasebook) =>
-        run((bundle) => bundle.confirmations.confirm(chatId, nonce, phrasebook)),
-      cancel: (chatId, nonce) =>
-        pendingReplacements === 0 ? active.confirmations.cancel(chatId, nonce) : "none",
-      clear: (chatId) => active.confirmations.clear(chatId),
-    },
-    withChatStore: (operation) => run((bundle) => operation(bundle.chatStore)),
     async replace(prepare, commit, whileReplying = "wait") {
       if (whileReplying === "refuse" && runningTurns > 0) return "busy-replying";
-      pendingReplacements += 1;
       const previousAdmission = admission;
       let release!: () => void;
       const barrier = new Promise<void>((resolve) => {
@@ -158,7 +143,6 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
         }
         active = await commit(prepared);
       } finally {
-        pendingReplacements -= 1;
         release();
       }
       return "replaced";

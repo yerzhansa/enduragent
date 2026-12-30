@@ -11,9 +11,7 @@ import type {
   ModelTransportDecorator,
   PlatformCalendarMutationsPort,
   ReferenceStateSnapshot,
-  WorkoutPreparationPort,
 } from "@enduragent/engine";
-import { resolveUserTimezone } from "@enduragent/engine/sport";
 import { ErrorStateSchema, LatestJsonSchema } from "@enduragent/kernel/reference/schemas";
 import type { Config } from "../config.js";
 import type { AcceptedModelCatalogRecord } from "../model-catalog.js";
@@ -37,21 +35,14 @@ import { usagePortWithCoachReplies } from "../usage-events/coach-reply.js";
 import type { UsageEvent } from "@enduragent/coach-contract";
 import { makeChatClient } from "../reference/sync/intervals-client-factory.js";
 import { createConversationStore, type ConversationStorePort } from "./conversation-store.js";
-import {
-  createProposalSummarizers,
-  createToolConfirmationPort,
-  type ConfirmationGate,
-} from "./confirmation-gate.js";
 import { classifyFailure, extractRetryAfterMs } from "./token-utils.js";
 
 export interface EngineHostAdapterOverrides {
-  readonly workoutPreparation?: WorkoutPreparationPort;
   readonly language?: CoachLanguage;
   readonly athleteData?: AthleteDataReaderPort;
   readonly calendarMutations?: PlatformCalendarMutationsPort;
   readonly modelTransportDecorator?: ModelTransportDecorator;
   readonly onToolsAssembled?: (names: readonly string[]) => void;
-  readonly confirmations?: ConfirmationGate;
   readonly onCoachReplyFinished?: (event: UsageEvent) => void;
 }
 
@@ -168,15 +159,6 @@ export function createEngineHostAdapter(
     (legacyClient === null
       ? createMissingPlatformCalendarMutations()
       : createPlatformCalendarMutations(legacyClient));
-  const tz = resolveUserTimezone(config.session.timezone);
-  const toolConfirmations =
-    overrides.confirmations === undefined
-      ? undefined
-      : createToolConfirmationPort({
-          language: coachLanguage,
-          gate: overrides.confirmations,
-          summarizers: createProposalSummarizers({ intervals: legacyClient, tz }),
-        });
   const referenceDir = join(config.dataDir, "data");
   const readReferenceState = (): ReferenceStateSnapshot => ({
     errorState: safeReadJson(join(referenceDir, "error_state.json"), ErrorStateSchema),
@@ -209,8 +191,6 @@ export function createEngineHostAdapter(
       randomId: randomUUID,
       modelTransportDecorator: overrides.modelTransportDecorator,
       onToolsAssembled: overrides.onToolsAssembled,
-      toolConfirmations,
-      workoutPreparation: overrides.workoutPreparation,
     },
   };
 }

@@ -47,7 +47,7 @@
     {
       "id": "shell.tray.native-menu",
       "surface": "shell-tray",
-      "expected": "Windows tray right-click builds a fresh native Open Enduragent, Start in background at login, and Quit Enduragent menu from current Startup Apps truth, without creating the macOS popover.",
+      "expected": "Windows tray right-click builds a fresh native Open Enduragent, Start in background at login, and Quit Enduragent menu from current Startup Apps truth.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/residency.test.ts > uses the Windows tray icon as-is and opens the main window on left click",
@@ -203,12 +203,13 @@
     {
       "id": "updater.unsigned.package-truth",
       "surface": "windows-updater",
-      "expected": "The Windows Store package is update-ineligible because the Store owns updates, leaves updater loading and scheduling off, and never shows the sidebar's Update available action while disabled.",
+      "expected": "The Windows Store package is update-ineligible because the Store owns updates, leaves updater loading and scheduling off, and never shows the sidebar's Restart to update action. Settings says that the Microsoft Store updates Enduragent, with no button.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/windows-store-package-plan.test.ts > seals the unsigned x64 AppX plan with the Partner Center identity",
-        "apps/desktop/tests/update-controller.test.ts > is silent when release eligibility is disabled",
-        "apps/desktop-renderer/tests/sidebar-surface.test.tsx > appears only when an update is ready and names its version"
+        "apps/desktop/tests/update-controller.test.ts > leaves a Store install to the Store without loading the updater",
+        "apps/desktop-renderer/tests/sidebar-surface.test.tsx > appears only when an update is ready and names its version",
+        "apps/desktop/tests/e2e/update-texts.spec.ts > Settings of a Store install says that the Microsoft Store updates the app"
       ]
     },
     {
@@ -284,7 +285,7 @@
     {
       "id": "updater.windows.unsigned-ui",
       "surface": "windows-updater",
-      "expected": "The installed unsigned package starts and remains updater-disabled with no download traffic, staged update, Update available chip, or restart-to-install prompt. This remains VM-only because the final proof spans packaged metadata, the real runtime, network observation, and rendered Windows UI.",
+      "expected": "The installed unsigned package starts and remains updater-disabled with no download traffic, staged update, or Restart to update button in the sidebar or Settings. This remains VM-only because the final proof spans packaged metadata, the real runtime, network observation, and rendered Windows UI.",
       "automation": "vm-only"
     },
     {

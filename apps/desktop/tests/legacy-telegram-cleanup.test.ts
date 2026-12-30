@@ -8,8 +8,10 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   unlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -72,6 +74,11 @@ const listPath = ({ athleteHome }: LegacyTelegramFixture) =>
   join(athleteHome, "allowed-senders.json");
 const markerPath = ({ athleteHome }: LegacyTelegramFixture) =>
   join(athleteHome, ".telegram-access-reset");
+
+function setBackOneMinute(path: string): void {
+  const aMinuteEarlier = statSync(path).mtimeMs / 1000 - 60;
+  utimesSync(path, aMinuteEarlier, aMinuteEarlier);
+}
 
 function ourFilesAtHome({ athleteHome }: LegacyTelegramFixture): string[] {
   return readdirSync(athleteHome).filter(isLegacyTelegramHomeFile);
@@ -415,6 +422,7 @@ describe("a home that is not ours", () => {
     for (let changedAfter = 1; changedAfter < deletes; changedAfter += 1) {
       const fixture = track(emptyFixture());
       writeBotFiles(fixture, PAIRED_LIST);
+      setBackOneMinute(listPath(fixture));
       let done = 0;
       let afterChange: Readonly<Record<string, string>> | undefined;
 
