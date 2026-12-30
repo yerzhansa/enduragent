@@ -99,7 +99,6 @@ async function openCoach({
       llm: { provider: "anthropic", model: "claude-sonnet-5", apiKey: "synthetic-anthropic-key" },
       intervals: { apiKey: intervalsKey, athleteId: intervalsKey === "" ? "" : "synthetic" },
     }),
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,
@@ -122,7 +121,7 @@ async function openCoach({
     bundlesBuilt += 1;
     whenBuilt();
     return {
-      async generate({ options: { signal, tools, messages = [] } }) {
+      async generate({ options: { signal, tools, messages = [], context } }) {
         modelAsked += 1;
         await Promise.race([
           modelAnswer.opened,
@@ -131,7 +130,12 @@ async function openCoach({
           }),
         ]);
         for (const { name, input } of useTools) {
-          const call = { toolCallId: name, messages, ...(signal && { abortSignal: signal }) };
+          const call = {
+            toolCallId: name,
+            messages,
+            experimental_context: context,
+            ...(signal && { abortSignal: signal }),
+          };
           toolAnswers.push(await tools?.[name]?.execute?.(input, call));
         }
         return {
@@ -326,10 +330,10 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     const app = await openCoach({
       useTools: [
         { name: "read_plan_reference", input: {} },
-        { name: "start_plan_creation", input: {} },
-        { name: "conversation_search", input: { query: "ride" } },
         { name: "request_plan_change", input: {} },
-        { name: "intervals_fetch_activities", input: { oldest: "1998-07-01" } },
+        { name: "conversation_search", input: { query: "ride" } },
+        { name: "intervals_fetch_athlete", input: {} },
+        { name: "start_plan_creation", input: {} },
       ],
     });
     await app.send("early");
@@ -339,7 +343,13 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.swapWaits();
     app.modelAnswer.open();
     await app.replyEnds();
-    expect(app.toolAnswers).toHaveLength(5);
+    expect(app.toolAnswers, "every tool gave its real answer").toMatchObject([
+      { data: { reason: "no-plan" } },
+      { status: "no-plan" },
+      { data: { status: "results" } },
+      { data: { error: "store_read_unavailable" } },
+      { status: "opened", outcome: "created" },
+    ]);
   });
 
   it("stops a reply while intervals.icu still checks the account", async () => {
