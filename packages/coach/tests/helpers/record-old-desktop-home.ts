@@ -32,6 +32,7 @@ import { openCoachTimeline } from "../../src/coach-timeline/wiring.js";
 import { createLocalCoachComposition, type LocalStoreRuntime } from "../../src/composition.js";
 import { activatePlanCreation } from "./plan-creation-v2.js";
 import { IDLE_CHAT } from "./idle-chat.js";
+import { holdsNoStoreLane } from "../../src/store-runtime.js";
 
 const FIXTURE_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -163,13 +164,13 @@ function offlineRuntime(
     attemptLedgerForRun: () => ledger,
     runWindow,
     runWindowAfter: async (work) => {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return runWindow();
     },
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     runActivityWrite: async (work) => ({
-      value: await runExclusive(work),
+      value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
       activityReadAvailable: true,
     }),
     abortActiveWindow: () => () => undefined,
