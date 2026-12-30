@@ -42,14 +42,17 @@ export const repliesOf = ({ items }: Pick<ChatState, "items">) =>
       : [],
   );
 
-export async function chatOnRoute(route: Route, answer: (request: number) => Response) {
+export async function chatOnRoute(
+  route: Route,
+  answer: (request: number, signal: AbortSignal) => Response,
+) {
   const requests: string[] = [];
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     const body = typeof init?.body === "string" ? init.body : "";
     if (!asksForAStream(url, body)) return checkAnswer(route);
     requests.push(body);
-    return answer(requests.length);
+    return answer(requests.length, init?.signal ?? new AbortController().signal);
   });
   skipBackoffs();
   const live = await liveChat("plan-check", {

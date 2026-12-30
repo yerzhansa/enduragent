@@ -274,7 +274,12 @@ function eventsOf(route: Route, reply: StreamedReply): object[] {
   return chatCompletions(model, reply, reason);
 }
 
-export function streamedReply(route: Route, reply: StreamedReply): Response {
+export interface HangsAtTheEnd {
+  readonly signal: AbortSignal;
+  readonly reached: () => void;
+}
+
+export function streamedReply(route: Route, reply: StreamedReply, hangs?: HangsAtTheEnd): Response {
   answers += 1;
   const { format } = ROUTES[route];
   const { ending } = reply;
@@ -293,6 +298,12 @@ export function streamedReply(route: Route, reply: StreamedReply): Response {
       const line = lines.shift();
       if (line !== undefined) return controller.enqueue(encoder.encode(line));
       await new Promise((resolve) => setImmediate(resolve));
+      if (hangs !== undefined) {
+        const { signal, reached } = hangs;
+        reached();
+        await new Promise((stop) => signal.addEventListener("abort", stop, { once: true }));
+        return controller.error(signal.reason);
+      }
       if (ending !== "connection-dropped") return controller.close();
       controller.error(new TypeError("terminated", { cause: { code: "UND_ERR_SOCKET" } }));
     },
