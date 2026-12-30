@@ -4,11 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bundledAcceptedCatalog, type Config } from "@enduragent/core";
-import {
-  createLegacyWriterFence,
-  createPlanCreationRepository,
-  createPlanRepository,
-} from "@enduragent/kernel/planning";
+import { createLegacyWriterFence, createPlanCreationRepository } from "@enduragent/kernel/planning";
 import { runMigrations, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { createLocalCoachComposition } from "../../coach/src/composition.js";
