@@ -158,7 +158,6 @@ describe("mounted onboarding", () => {
     expect(fireEvent.keyDown(page, { key: "Escape" })).toBe(true);
 
     expect(page).toBeInTheDocument();
-    expect(wizard.focusOpener).not.toHaveBeenCalled();
     wizard.controller.dispose();
   });
 
@@ -490,7 +489,7 @@ describe("mounted onboarding", () => {
     wizard.controller.dispose();
   });
 
-  it("does not leak a late runtime-unavailable write into a reopened visit", async () => {
+  it("does not leak a late runtime-unavailable write into a new read of the setup state", async () => {
     const user = userEvent.setup();
     const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
     const pendingWrite = deferred<CredentialWriteResult>();
@@ -509,15 +508,13 @@ describe("mounted onboarding", () => {
       expect(credentialWriteCount).toBe(1);
     });
 
-    act(() => {
-      wizard.controller.close();
+    await act(async () => {
+      const reread = wizard.controller.refresh();
+      pendingWrite.resolve({ slot: "anthropic", status: "refused", reason: "runtime-unavailable" });
+      await Promise.all([pendingWrite.promise, reread]);
     });
-    pendingWrite.resolve({ slot: "anthropic", status: "refused", reason: "runtime-unavailable" });
-    await pendingWrite.promise;
-    await wizard.open();
 
     expect(wizard.controller.state()).toMatchObject({
-      step: "coach-keys",
       busy: false,
       fixedError: null,
     });
@@ -1293,10 +1290,9 @@ describe("mounted onboarding", () => {
     expect(document.body.textContent).not.toContain("Import completed");
 
     act(() => {
-      wizard.controller.close();
+      wizard.controller.dispose();
     });
     expect(wizard.controller.ownsDroppedImportFiles()).toBe(false);
-    wizard.controller.dispose();
   });
 
   it("routes the ride file picker through the onboarding importer", async () => {
@@ -1463,27 +1459,16 @@ describe("mounted onboarding", () => {
   it("presents resident-routed import outcomes while Setup is open", async () => {
     const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
     bridge.importFiles.mockResolvedValue(importResult({ total: 2, imported: 1, quarantined: 1 }));
-    const presentationChanges = vi.fn();
     const imports = createRideImportController(bridge as OnboardingBridge);
-    const wizard = mountWizard({
-      bridge,
-      rideImports: imports,
-      onRideImportPresentationChange: presentationChanges,
-    });
+    const wizard = mountWizard({ bridge, rideImports: imports });
 
     await wizard.open();
-    expect(presentationChanges).toHaveBeenLastCalledWith(true);
     await act(async () => {
       await imports.importPaths("resident", ["/synthetic/outside-training.fit"]);
     });
     expect(document.body.textContent).toContain(
       "1 ride file imported and 1 ride file set aside. The coach can use your rides.",
     );
-
-    act(() => {
-      wizard.controller.close();
-    });
-    expect(presentationChanges).toHaveBeenLastCalledWith(false);
     wizard.controller.dispose();
   });
 });

@@ -10,8 +10,9 @@ import {
   type CoachSetupInputs,
 } from "../src/onboarding/coach-setup";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
-import { READY_ONBOARDING, nextConnectedAt } from "../src/state/onboarding-slice";
+import { nextConnectedAt } from "../src/state/onboarding-slice";
 import { coachReceiptMessage, receiptProviderName } from "../src/ui/onboarding/CoachSetupTimeline";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const BASE: CoachSetupInputs = {
   languageDone: true,
@@ -136,8 +137,6 @@ describe("the Setup card with Free Coach (T084)", () => {
       keyNotice: null,
       freeOffer: null,
       freeModelInUse: false,
-      freeModelBlocked: false,
-      waitingMessage: "no-ai",
       chooser: null,
       receipts: [
         { kind: "ai", provider: "enduragent-free", occurredAtMs: null, state: "credits-ran-out" },

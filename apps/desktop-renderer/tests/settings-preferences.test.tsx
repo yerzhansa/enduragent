@@ -9,7 +9,7 @@ import { setPrefersDark } from "./matchmedia";
 import { renderWithLanguage } from "./language-harness";
 
 function resetStore(): void {
-  useEnduragentStore.setState({ paletteId: "patrol", appearance: "system", theme: "light" });
+  useEnduragentStore.setState({ paletteId: "patrol", appearance: "system" });
 }
 
 describe("settings preferences", () => {

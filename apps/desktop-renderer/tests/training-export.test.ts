@@ -29,25 +29,6 @@ function subject(
 }
 
 describe("training export controller", () => {
-  it("sends a closed ride request and publishes a saved result", async () => {
-    const test = subject();
-    await test.controller.exportActivity({
-      canonicalActivityId: "a".repeat(64),
-      localDate: "1998-07-19",
-      format: "fit",
-    });
-    expect(test.exportTrainingFile).toHaveBeenCalledWith({
-      kind: "activity",
-      canonicalActivityId: "a".repeat(64),
-      localDate: "1998-07-19",
-      format: "fit",
-    });
-    expect(test.states).toEqual([
-      { status: "running", target: "activity" },
-      { status: "saved", target: "activity", byteLength: 64 },
-    ]);
-  });
-
   it("routes workout archives and preserves cancellations and refusal reasons", async () => {
     const cancelled = subject(vi.fn(async () => ({ status: "cancelled" as const })));
     await cancelled.controller.exportWorkoutArchive({
@@ -89,9 +70,9 @@ describe("training export controller", () => {
       release = () => resolve({ status: "saved", byteLength: 1 });
     });
     const test = subject(vi.fn(() => pending));
-    const first = test.controller.exportActivity({
-      canonicalActivityId: "a".repeat(64),
-      localDate: "1998-07-19",
+    const first = test.controller.exportWorkoutArchive({
+      oldest: "1998-07-20",
+      newest: "1998-07-26",
       format: "fit",
     });
     await test.controller.exportWorkoutArchive({
@@ -108,14 +89,14 @@ describe("training export controller", () => {
         throw new Error("private failure");
       }),
     );
-    await failed.controller.exportActivity({
-      canonicalActivityId: "a".repeat(64),
-      localDate: "1998-07-19",
-      format: "gpx",
+    await failed.controller.exportWorkoutArchive({
+      oldest: "1998-07-20",
+      newest: "1998-07-26",
+      format: "zwo",
     });
     expect(failed.states.at(-1)).toEqual({
       status: "refused",
-      target: "activity",
+      target: "workout-archive",
       reason: "write-failed",
     });
   });

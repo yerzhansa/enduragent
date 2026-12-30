@@ -10,12 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
 import type { CredentialRepair } from "../src/settings/credential-repair";
 import { rendererPlatformProjection } from "../src/platform-copy";
-import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { FlowCard } from "../src/ui/coach-chat/plan-creation/FlowCard";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
 import { HISTORY_WEEK, SECOND_CANDIDATE_ID, planCreationCard } from "./plan-creation-fixtures";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 type Card = PlanCreationCardModel;
 

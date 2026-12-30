@@ -16,7 +16,6 @@ export const settingsStyles = {
   error: "mt-1 mb-0 text-[12.5px] text-danger",
   help: "mt-1 mb-0 text-[12.5px] text-ink-2",
   note: "m-0 border-b border-line px-4 py-[13px] text-[13px] text-ink-2",
-  empty: "m-0 px-4 py-[13px] text-[13px] text-ink-2",
   runtime:
     "inline-flex h-5 shrink-0 items-center justify-center gap-1 rounded-chip bg-surface-2 px-1.5 text-xs font-medium text-ink-2 data-[state=active]:bg-[color-mix(in_srgb,var(--ok)_var(--tint),transparent)] data-[state=active]:text-ok data-[state=failed]:bg-[color-mix(in_srgb,var(--danger)_var(--tint),transparent)] data-[state=failed]:text-danger",
   bareRow: "flex w-full items-center gap-4",
@@ -35,10 +34,4 @@ export const settingsStyles = {
   capEditor: "flex flex-wrap items-center gap-2 border-t border-line px-4 py-[13px]",
   capLabel: "min-w-0 flex-1 text-sm font-semibold",
   srOnly: "sr-only",
-  dialog:
-    "new-settings-dialog m-auto w-[min(520px,calc(100vw-48px))] max-w-none max-h-[min(70vh,620px)] rounded-card border border-line-2 bg-surface p-5 text-ink shadow-elev-4 backdrop:bg-[var(--scrim)]",
-  dialogHeader: "flex items-baseline justify-between gap-3 [&_h2]:m-0 [&_h2]:text-[15px]",
-  dialogContent: "mt-3 text-[13.5px] text-ink-2 [&_ol]:m-0 [&_ol]:pl-5 [&_li]:mb-1.5",
-  dialogActions:
-    "mt-4 flex items-center justify-end gap-2.5 [&_a]:text-[13px] [&_a]:text-ink [&_a]:underline [&_a]:underline-offset-4",
 } as const;

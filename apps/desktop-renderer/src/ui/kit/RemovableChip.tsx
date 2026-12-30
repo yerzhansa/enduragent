@@ -1,13 +1,11 @@
 import { X } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
-import type { UsageControlId } from "../../usage-events/control-ids";
 
 export function RemovableChip(props: {
   readonly children: ReactNode;
   readonly removeLabel: string;
   readonly onRemove: () => void;
   readonly disabled?: boolean;
-  readonly usage?: UsageControlId;
   readonly "data-parity"?: string;
 }): ReactElement {
   return (
@@ -18,7 +16,7 @@ export function RemovableChip(props: {
     >
       <span className="min-w-0 truncate">{props.children}</span>
       <button
-        data-usage={props.usage ?? "kit.chip.remove"}
+        data-usage="kit.chip.remove"
         type="button"
         aria-label={props.removeLabel}
         disabled={props.disabled}

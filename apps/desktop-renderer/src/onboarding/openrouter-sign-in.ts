@@ -81,7 +81,6 @@ export interface OpenRouterSignIn {
   view(): OpenRouterSignInView;
   refreshCredit(): void;
   connectedByKey(): void;
-  reset(): void;
   dispose(): void;
 }
 
@@ -420,10 +419,6 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
     connectedByKey() {
       dismiss();
       refreshCredit();
-    },
-    reset() {
-      cancel();
-      if (!reading()) signIn = IDLE;
     },
     dispose() {
       cancel();

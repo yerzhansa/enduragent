@@ -489,177 +489,6 @@
     "notice": {
       "protocolFailure": "The coaching response could not be verified. Please try again.",
       "savedUnverified": "I saved your information, but couldn't verify my response. Please try again."
-    },
-    "planChange": {
-      "ftpWatts": "FTP in watts",
-      "futureChanges": "Changes affect future, uncompleted training.",
-      "option": {
-        "ftp": "Correct FTP"
-      },
-      "separateCreation": "Your separate Plan creation is still open."
-    },
-    "queued": {
-      "retry": "Retry interrupted message"
-    },
-    "view": {
-      "closeContext": "Close"
-    }
-  },
-  "cli": {
-    "language": {
-      "choose": "Choose your language"
-    },
-    "setup": {
-      "allowlistLockfileIsHeldByAnother": "Allowlist lockfile is held by another process. Run `{{addSenderCommand}}` once it releases.",
-      "apiKey": "{{provider}} API key",
-      "baseUrlEnterForDefault": "Base URL (Enter for default)",
-      "botTokenDidNotResolveTo": "Bot token did not resolve to a valid {{telegram}} bot ({{value1}}). Skipping capture; re-run `{{setupCommand}}` once the token is fixed.",
-      "cancelSetup": "Cancel setup",
-      "captureDiscardedRunAddSenderId": "Capture discarded. Run `{{addSenderCommand}}` later to authorize yourself.",
-      "capturedOperatorIdTelegramNameFor": "Captured operator id {{capturedId}} ({{telegram}}: @{{value1}}, name: {{value2}}) for bot @{{botUsername}}. Save?",
-      "claudeCodeCliSetupCheckFailed": "{{cli}} setup check failed: {{value1}}",
-      "claudeProvider": "{{provider}} subscription ({{cli}})",
-      "codexProvider": "{{provider}} ({{subscription}} subscription)",
-      "configWrittenToRunToStart": "Config written to {{CONFIG_FILE}}\n  Run `{{binaryName}}` to start.",
-      "deletedKeychainItem": "Deleted Keychain item \"{{title}}\".",
-      "deletedPasswordItem": "Deleted {{passwordManager}} item \"{{title}}\".",
-      "deleteTheOrphanItemSNow_one": "Delete the {{formattedCount}} orphan item(s) now?",
-      "deleteTheOrphanItemSNow_other": "Delete the {{formattedCount}} orphan item(s) now?",
-      "enterToKeepExisting": "{{label}} (Enter to keep existing)",
-      "enterToSkip": "{{label}} (Enter to skip)",
-      "existingCodexOauthProfileFoundRe": "Existing {{codex}} OAuth profile found. Re-login?",
-      "failedToDeleteItem": "Failed to delete {{backend}} item \"{{title}}\": {{value1}}",
-      "failedToPersistAllowlistRunAdd": "Failed to persist allowlist ({{value1}}). Run `{{addSenderCommand}}` once the underlying issue is fixed.",
-      "failedToSaveOauthProfile": "Failed to save OAuth profile: {{value1}}",
-      "intervalsIcuApiKey": "{{platform}} API key",
-      "intervalsIcuAthleteId": "{{platform}} athlete ID",
-      "isRequired": "{{label}} is required.",
-      "isRequiredWhenMigrating": "{{label}} is required when migrating.",
-      "keepExistingNoWrite": "Keep existing (no write)",
-      "keepingTheRestOfSetupContinues": "Keeping `{{prevProvider}}`; the rest of setup continues.",
-      "keepInYamlUnchanged": "Keep in {{prevBackend}} (YAML unchanged)",
-      "leftOnSubscriptionBillingSignIn": "Left on subscription billing. Sign in with your {{claude}} subscription, then re-run setup.",
-      "model": "Model",
-      "modelHints": {
-        "balanced": "balanced",
-        "cheap": "cheap",
-        "cheaper": "cheaper",
-        "cheapest": "cheapest",
-        "experimental": "experimental",
-        "fast": "fast",
-        "fastAndCheap": "fast & cheap",
-        "faster": "faster",
-        "manyModels": "one key, many models",
-        "mostCapable": "most capable"
-      },
-      "modelName": "Model name",
-      "modelNameIsRequired": "Model name is required",
-      "modelVia": "{{model}} (via {{provider}})",
-      "multiplePasswordVaultsPickOne": "Multiple {{passwordManager}} vaults — pick one:",
-      "needsSignIn": "needs sign-in",
-      "noAccountConfigured": "no account configured",
-      "noChangesWritten": "No changes written.",
-      "noPairingCodeReceivedWithinThe": "No pairing code received within the capture window. Run `{{addSenderCommand}}` once you know your {{telegram}} user-id (DM the bot to receive it).",
-      "notInstalled": "not installed",
-      "oauthSignInFailed": "OAuth sign-in failed: {{value1}}",
-      "opCliError": "op CLI error: {{detail}}",
-      "openaiCodexOauthComplete": "{{provider}} {{codex}} OAuth complete.",
-      "operatorAlreadyConfiguredIdAllowfromHas_one": "Operator already configured (id: {{operator}}; allowFrom has {{formattedCount}} entry). Re-capture? This preserves all existing entries.",
-      "operatorAlreadyConfiguredIdAllowfromHas_other": "Operator already configured (id: {{operator}}; allowFrom has {{formattedCount}} entries). Re-capture? This preserves all existing entries.",
-      "operatorRegisteredId": "Operator registered (id: {{capturedId}}).",
-      "opSigninDidNotCompleteSuccessfully": "`{{signInCommand}}` did not complete successfully. Pick another backend.",
-      "optInToAnthropicApiKey": "Opt in to {{provider}} API key billing ({{billingSetting}})? Usage is charged to your API account.",
-      "otherTypeModelName": "Other (type model name)",
-      "passwordBackendBecameUnavailableMidWizard": "{{passwordManager}} backend became unavailable mid-wizard ({{value1}}).",
-      "passwordBackendNotOffered": "{{passwordManager}} backend not offered — {{value1}}.",
-      "passwordCliSignedInAs": "{{passwordManager}} CLI (signed in as {{signedInAs}})",
-      "passwordCliSignInFirst": "{{passwordManager}} CLI — sign in first",
-      "passwordDesktopAppIntegrationUnavailableQuit": "{{passwordManager}} desktop app integration unavailable; quit and reopen the {{passwordManager}} app, then re-run setup",
-      "passwordIsLockedUnlockTheDesktop": "{{passwordManager}} is locked; unlock the desktop app and re-run setup",
-      "passwordItemAlreadyExistsInVault": "{{passwordManager}} item \"{{title}}\" already exists in vault \"{{preExistingVault}}\". Action?",
-      "passwordStillUnavailablePickAnotherBackend": "{{passwordManager}} still unavailable — {{value1}}. Pick another backend.",
-      "pasteANewValueToMigrate": "Paste a new value to migrate to {{backend}}",
-      "pasteNewValue": "{{label}} (paste new value)",
-      "plainConfigYaml": "Plain {{configFile}}",
-      "provider": "LLM provider",
-      "replaceWithAProviderFromThis": "Replace `{{prevProvider}}` with a provider from this list?",
-      "runClaudeOnceInYourTerminal": "Run `{{command}}` once in your terminal and sign in, then re-run setup.",
-      "runningOpSigninCompleteThePrompt": "Running `{{signInCommand}}` — complete the prompt in this terminal.",
-      "setup": "{{displayName}} — Setup",
-      "setupCancelled": "Setup cancelled.",
-      "setupFailed": "Setup failed: {{value1}}",
-      "setupRequiresAnInteractiveTtySee": "{{setupCommand}} requires an interactive TTY. See README 'Non-interactive setup' for hand-editing YAML directly.\n",
-      "setupWillRegisterYourTelegramAccount": "Setup will register your {{telegram}} account as the primary operator. Send your bot the pairing code shown below from your {{telegram}} app within {{seconds}} seconds.",
-      "signedInAs": "signed in as {{signedInAs}}",
-      "skippingOperatorCaptureExistingAllowlistPreserved": "Skipping operator capture; existing allowlist preserved.",
-      "startingOauthSignInChatgptPlus": "Starting OAuth sign-in. {{subscription}} or higher required.",
-      "storedInKeychain": "Stored {{field}} in {{keychain}} (service: {{keychainPrefix}}, account: {{account}}). {{configFile}} stores a {{securityCommand}} reference, not the secret.",
-      "storedInPasswordVault": "Stored {{field}} in {{passwordManager}} vault \"{{resolvedVault}}\".",
-      "storedUnencryptedOnDiskMode": "stored unencrypted on disk (mode {{permissions}})",
-      "switchBackendFromTo": "{{label}}: switch backend from {{prevBackend}} to {{backend}}?",
-      "telegramBotToken": "{{telegram}} bot token",
-      "trimmedWhitespaceFromPasted": "Trimmed whitespace from pasted {{field}}.",
-      "unknown": "unknown",
-      "unknownError": "unknown error",
-      "update": "Update {{CONFIG_FILE}}?",
-      "updatedInKeychain": "Updated {{field}} in {{keychain}} (service: {{keychainPrefix}}, account: {{account}}). {{configFile}} stores a {{securityCommand}} reference, not the secret.",
-      "updatedInPasswordVault": "Updated {{field}} in {{passwordManager}} vault \"{{resolvedVault}}\".",
-      "updateWithNewValue": "Update with new value",
-      "whereToStoreSecrets": "Where to store secrets?",
-      "wizardFailedAfterCreatingNewBackend_one": "Wizard failed after creating {{formattedCount}} new backend item(s) that are not yet in {{configFile}}.",
-      "wizardFailedAfterCreatingNewBackend_other": "Wizard failed after creating {{formattedCount}} new backend item(s) that are not yet in {{configFile}}.",
-      "wizardOrphanedBackendItemsCreatedThis": "[wizard] Orphaned backend items created this run — delete manually if desired:",
-      "yourCurrentProviderIsNotOffered": "Your current provider `{{prevProvider}}` is not offered by the wizard; re-running setup will replace it."
-    },
-    "startup": {
-      "allowedSenders_one": "Allowed senders ({{formattedCount}}):",
-      "allowedSenders_other": "Allowed senders ({{formattedCount}}):",
-      "botPollingConflict": "{{telegram}} reported a conflict ({{code}}) — another instance is already polling this bot token. Stop the other instance, then restart.",
-      "botTokenRejected": "{{telegram}} rejected the bot token ({{status}}). The token was revoked or is invalid — generate a new one with {{botFather}} and update your config, then restart.",
-      "canceled": "Canceled.",
-      "capturedOperatorIdFor": "  Captured operator ID for @{{botUsername}}",
-      "cliModeTypeYourMessage": "{{displayName}} (CLI mode). Type your message:",
-      "codexCheckFailed": "{{provider}} CLI startup check failed: {{detail}}",
-      "codexDisabled": "The {{provider}} agent provider is not enabled on this instance (set {{setting}} in {{config}}). It is experimental and off by default.",
-      "codexWindowsUnsupported": "The {{provider}} agent provider is not supported on {{windows}} yet ({{macos}} and {{linux}} only). Track the {{windows}} lane in the project backlog.",
-      "configError": "Config error: {{message}}",
-      "confirmYN": "Confirm: {{summary}}? [{{answers}}]: ",
-      "displayName": "  Display name: {{value1}}",
-      "error": "Error: {{msg}}",
-      "errorDetail": "Error detail:",
-      "hasNoAllowedSendersConfigured": "\n{{displayName}} has no allowed senders configured.\n",
-      "linesLastModified_one": "  {{chatId}}  {{formattedCount}} lines  last modified {{lastModified}}",
-      "linesLastModified_other": "  {{chatId}}  {{formattedCount}} lines  last modified {{lastModified}}",
-      "memoryFlushDidNotFinishBefore": "memory flush did not finish before shutdown:",
-      "noLlmApiKeyFoundRun": "No LLM API key found. Run `{{setupCommand}}` to configure, or set {{apiKeyVariable}}. Provider-specific env vars still work: {{anthropicVariable}}, {{openaiVariable}}, {{googleVariable}}, {{deepseekVariable}}, {{alibabaVariable}}, {{minimaxVariable}}, {{moonshotVariable}}, {{zaiVariable}}, or {{openrouterVariable}}.",
-      "operatorNotCapturedBotWillStart": "Operator not captured ({{status}}). Bot will start in pairing mode — DM it to receive your user-ID, then run `{{addSenderCommand}}`.",
-      "operatorRegisteredIdStartingBot": "Operator registered (id: {{capturedId}}). Starting bot...",
-      "policy": "Policy: {{dmPolicy}}",
-      "pressCtrlCToSkipYou": "(Press {{interruptKey}} to skip — you can run `{{addSenderCommand}}` later.)\n",
-      "primaryOperator": "Primary operator: {{value1}}",
-      "saveThisAsThePrimaryOperator": "Save this as the primary operator? [{{answers}}]: ",
-      "senderAdded": "Added sender {{id}}.",
-      "senderAddedAt": "  added {{added}}",
-      "senderRemoved": "Removed sender {{id}}.",
-      "sendYourBotThePairingCode": "Send your bot the pairing code shown below, from your own {{telegram}} account, within {{seconds}} seconds to claim ownership.\n",
-      "sessionCandidates_one": "Session candidates ({{formattedCount}}):",
-      "sessionCandidates_other": "Session candidates ({{formattedCount}}):",
-      "shutdownEncounteredAnError": "Shutdown encountered an error: {{value1}}",
-      "shuttingDownFinishingInFlightMessages": "\nShutting down — finishing in-flight messages...",
-      "startupHookFailedContinuingWithBinary": "Startup hook failed: {{value1}}. Continuing with binary startup.",
-      "syncingTrainingDataFromIntervalsIcu": "syncing training data from {{platform}}…",
-      "telegram": "  {{telegram}}:     @{{value1}}",
-      "telegramModeIsRunningOpenTelegram": "{{displayName}} ({{telegram}} mode) is running. Open {{telegram}} and message your bot — {{interruptKey}} to stop.",
-      "telegramShutdownDrainIsUnavailable": "{{telegram}} shutdown drain is unavailable",
-      "text": "  {{id}}{{value1}}",
-      "unknownCommand": "Unknown command: {{command}}\n",
-      "usageCommandCommandsSetupInteractiveWizard": "Usage: {{binaryName}} [command]\n\nCommands:\n  {{setup}}                     Interactive wizard to create the config file\n  {{version}}                   Show current version\n  {{addSender}}       Authorize a {{telegram}} user-id to interact with the bot\n  {{removeSender}}    Revoke a previously-authorized {{telegram}} user-id\n  {{listSenders}}              Show current allowlist + known session candidates\n  (none)                    Start the coaching agent ({{telegram}} or CLI mode)\n\nOptions:\n  {{help}}                    Show this help message",
-      "usageUserid": "Usage: {{binaryName}} {{command}} <userId>",
-      "userId": "  User ID:      {{capturedId}}"
-    },
-    "update": {
-      "installing": "Installing {{package}}...",
-      "managedDeployment": "This deployment updates through its container image. If {{railway}} image auto-updates are enabled, {{railway}} redeploys the latest {{registry}} image during the configured maintenance window; otherwise redeploy the service from the latest image in {{railway}}."
     }
   },
   "coach": {
@@ -2296,24 +2125,8 @@
       "versionUnknown": "unknown"
     },
     "athlete": {
-      "credentialMissing": "No training account credential is connected. Use the setup area above to connect one.",
-      "detail": "This may only identify the currently connected training account. It cannot switch accounts.",
-      "error": {
-        "credentialRequired": "Connect the training account in Setup before saving its athlete ID.",
-        "managedByEnvironment": "The athlete ID is managed outside {{product}} and wasn’t changed.",
-        "notApplied": "The athlete ID wasn’t applied. Reconnect and reload before trying again.",
-        "ownershipUnavailable": "The connected training account couldn’t be verified. Reconnect and reload before trying again.",
-        "requestFailed": "The athlete ID couldn’t be saved. Your edit is still here.",
-        "runtimeUnavailable": "The current training account couldn’t be reloaded. Your edit is still here.",
-        "trainingAccountMismatch": "That athlete ID does not identify the currently connected training account."
-      },
       "futurePrefix": "For future rides — ",
-      "help": "Use the exact identifier associated with the credential already connected in Setup.",
-      "id": "Athlete ID",
-      "loading": "Loading training account settings…",
       "pastPrefix": "For past rides — ",
-      "refreshing": "Reconnecting and checking the current training account…",
-      "reload": "Reconnect & reload",
       "restriction": {
         "cause": "{{strava}} does not allow third-party AI tools to use data from its API. Your API key is fine.",
         "future": "Connect your recording source directly to {{intervalsLower}} and keep {{strava}} connected. This is free and covers future rides.",
@@ -2321,20 +2134,7 @@
         "past": "Use Import All {{strava}} Data in {{intervalsLower}} settings. This covers past rides and requires an {{intervalsLower}} supporter subscription.",
         "title_one": "{{restricted}} of {{total}} activity is hidden by {{strava}}",
         "title_other": "{{restricted}} of {{total}} activities are hidden by {{strava}}"
-      },
-      "reviewSetup": "Review setup",
-      "save": "Save athlete ID",
-      "saved": "Athlete ID saved.",
-      "saving": "Saving athlete ID…",
-      "title": "Training account",
-      "unavailable": "Training account settings aren’t available. Reconnect and reload.",
-      "validation": {
-        "athleteControlCharacters": "Athlete IDs can’t contain control characters.",
-        "athleteRequired": "Enter the athlete ID for the connected training account.",
-        "athleteTooLong": "Athlete IDs must be 512 characters or fewer.",
-        "athleteWhitespace": "Athlete IDs cannot begin or end with whitespace."
-      },
-      "verificationPending": "Verifying the connected training account… Training data stays paused until it completes."
+      }
     },
     "calendar": {
       "approveEachWeek": "Approve each week",
@@ -2347,15 +2147,12 @@
     "coach": {
       "active": "Active",
       "activeUnavailable": "Active coach settings are unavailable or not configured.",
-      "automatic": "Automatic",
       "changeRequired": "Change required",
       "chooseModel": "Choose a model",
       "chooseProvider": "Choose a provider",
       "chooseProviderFirst": "Choose a provider first",
       "currentRoute": "Currently active: {{provider}} · {{model}}",
       "customModel": "Custom model name",
-      "endpoint": "Endpoint",
-      "endpointDetail": "{{product}} picks the provider’s endpoint for this route.",
       "error": {
         "credentialRequired": "This provider needs a saved credential before it can coach you. Use the setup area above to add one.",
         "invalidInput": "That provider or model wasn’t accepted. Check the model name and try again.",
@@ -2379,7 +2176,6 @@
       "retry": "Retry",
       "reviewSetup": "Review setup",
       "route": "Coach route",
-      "save": "Save coach route",
       "saved": "Coach settings saved.",
       "saving": "Saving coach settings…",
       "switchModel": "Switch to {{model}}",
@@ -2395,37 +2191,17 @@
     },
     "conversation": {
       "ariaLabel": "Conversation and time",
-      "detail": "Set when conversations renew and how much recent context your coach carries forward.",
       "error": {
         "notApplied": "Conversation settings weren’t applied. Reconnect and reload before trying again.",
         "requestFailed": "Conversation settings couldn’t be saved. Your edits are still here.",
         "runtimeUnavailable": "Current conversation settings couldn’t be reloaded. Your edits are still here."
       },
       "fields": {
-        "dailyResetHour": {
-          "help": "Athlete-local hour, from 0 to 23. A change may make your next message start a fresh conversation.",
-          "label": "Daily reset hour"
-        },
-        "historyTokenBudgetRatio": {
-          "help": "Share of the model context reserved for conversation history, above 0% and up to 100%.",
-          "label": "History budget"
-        },
-        "idleMinutes": {
-          "help": "Whole minutes without a message before the conversation resets. Use 0 to turn this off.",
-          "label": "Idle reset",
-          "suffix": "minutes"
-        },
-        "resetArchiveRetentionDays": {
-          "help": "Whole days to keep reset archives. Use 0 to keep them forever; changes apply only to future pruning.",
-          "label": "Archive retention",
-          "suffix": "days"
-        },
         "timezone": {
           "help": "Use an IANA timezone, such as {{timezone}}. {{product}} follows this computer’s timezone until you save one here, and keeps yours after that.",
           "label": "Timezone"
         }
       },
-      "fieldSuffix": " ({{suffix}})",
       "history": {
         "delete": "Delete history…",
         "detail_one": "Kept on this computer: {{messages}} message since {{date}}. What the coach saved to memory stays until you change it.",
@@ -2469,16 +2245,11 @@
       "loading": "Loading conversation settings…",
       "refreshing": "Reconnecting and checking current settings…",
       "reload": "Reconnect & reload",
-      "save": "Save conversation settings",
       "saved": "Conversation settings saved.",
       "saving": "Saving conversation settings…",
       "title": "Conversation & time",
       "unavailable": "Conversation settings aren’t available. Reconnect and reload.",
       "validation": {
-        "dailyResetHour": "Enter a whole hour from 0 to 23.",
-        "historyTokenBudgetRatio": "Enter a history budget above 0% and no more than 100%.",
-        "idleMinutes": "Enter a safe whole number of minutes, 0 or more.",
-        "resetArchiveRetentionDays": "Enter a safe whole number of days, 0 or more.",
         "timezone": "Enter a valid IANA timezone, such as {{timezone}}."
       }
     },
@@ -2711,7 +2482,6 @@
           "workingAreaUnavailable": "Could not start safely"
         },
         "checkAgain": "Choose Check again to verify {{claudeCode}} on this Mac.",
-        "detail": "Uses the {{claudeCode}} CLI already installed and signed in on {{computer}}. No API key needed.",
         "identity": {
           "apiKey": "Using {{anthropic}} API key billing - usage is charged to your API account.",
           "email": "Signed in as {{email}}",
@@ -2820,10 +2590,7 @@
       "signIn": "Sign in with {{chatgpt}}"
     },
     "checking": {
-      "heading": "Checking your setup",
-      "rowSubtitle": "Checking what is already connected…",
-      "status": "Checking setup…",
-      "subtitle": "Reading the connections already saved on this computer. This can take a moment right after launch."
+      "rowSubtitle": "Checking what is already connected…"
     },
     "coach": {
       "ai": {
@@ -2910,7 +2677,6 @@
       "unsafeBackend": "The app cannot safely store that key with the current storage backend."
     },
     "footerNote": "Your training data stays on {{computer}}.",
-    "heading": "Get your coach running before you can chat",
     "import": {
       "available": "{{imported}} imported and {{quarantined}} set aside. The coach can use your rides.",
       "choosing": "Waiting for ride file selection…",
@@ -2956,11 +2722,9 @@
       "signInAgainHint": "Signing in again replaces the key on {{computer}}. The old key keeps working on {{openrouter}} until you delete it there.",
       "tryAgain": "Try again"
     },
-    "requiredReady": "{{ready}} of {{total}} required ready",
     "retrySavedKeys": "Retry saved keys",
     "retryStatus": "Retry setup status",
     "settingsHeading": "Setup",
-    "startCoaching": "Start coaching",
     "statusUnavailable": "Setup status couldn’t be loaded. Check that {{product}} is running, then try again.",
     "training": {
       "cancelLabel": "Cancel {{intervals}} setup",
@@ -3076,12 +2840,9 @@
         "tooltipLabel": "Why are activities hidden?",
         "tooltipLead_one": "{{formattedCount}} activity hidden by {{source}}",
         "tooltipLead_other": "{{formattedCount}} activities hidden by {{source}}"
-      },
-      "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}}:{{second}} {{timezone}}",
-      "unknownTimestamp": "Unknown sync time"
+      }
     },
     "update": {
-      "availableVersion": "Update version {{version}} is available",
       "installVersion": "Restart to update to version {{version}}",
       "restarting": "Restarting…",
       "restartingVersion": "Restarting to install update version {{version}}"

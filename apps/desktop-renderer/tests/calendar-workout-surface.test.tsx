@@ -104,7 +104,7 @@ function show(calendar = read()) {
         cancel: () => move.cancel(),
       },
       calendarChangeActions: { open: changeOpen, keep: vi.fn(), putBack: vi.fn(), close: vi.fn() },
-      trainingExportActions: { exportActivity: vi.fn(), exportWorkoutArchive },
+      trainingExportActions: { exportWorkoutArchive },
       calendarApproveActions: {
         open: approveOpen,
         setRemoveChanges: vi.fn(),

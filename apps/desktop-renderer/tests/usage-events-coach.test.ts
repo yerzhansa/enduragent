@@ -4,13 +4,14 @@ import { EMPTY_CHAT, type ChatSurface } from "../src/coach-chat/state";
 import type { FreeCoachSignInAnswer } from "../src/free-coach/bridge";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
 import { FREE_COACH_FLOWS_START } from "../src/state/free-coach-slice";
-import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { followCoachUsageEvents } from "../src/usage-events/followers/coach";
 import { tapUsageEvents } from "../src/usage-events/rpc-tap";
 import { createCoachTap } from "../src/usage-events/taps/coach";
 import { chatState, fakeCoach, OPEN_CHAT } from "./coach-chat-harness";
 import { recordCoachUsage } from "./coach-usage-recording";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const STOPPED: ChatState["stopped"] = {
   turnId: "private-turn",

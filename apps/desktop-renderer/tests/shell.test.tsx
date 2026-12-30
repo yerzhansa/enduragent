@@ -7,7 +7,6 @@ import type { CredentialSettingsState } from "../src/settings/credential-control
 import { OPEN_CHAT } from "./coach-chat-harness";
 import {
   CLOSED_ONBOARDING,
-  READY_ONBOARDING,
   setupStatus,
   setupSurfaceOnScreen,
 } from "../src/state/onboarding-slice";
@@ -21,6 +20,7 @@ import {
   takeTrainingRestrictionFocusRequest,
 } from "../src/ui/settings/restriction-focus";
 import { renderWithLanguage, renderWithCatalog } from "./language-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const REPAIR_REQUIRED_CREDENTIALS: CredentialSettingsState = {
   status: "ready",
@@ -36,7 +36,6 @@ const REPAIR_REQUIRED_CREDENTIALS: CredentialSettingsState = {
 
 const NO_AI_ONBOARDING = Object.freeze({
   ...READY_ONBOARDING,
-  open: true,
   readiness: Object.freeze({ provider: false, trainingData: false }),
 });
 
@@ -73,7 +72,6 @@ describe("shell", () => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
     useEnduragentStore.setState({
       activeView: "chat",
-      runtimeReady: true,
       coachChat: OPEN_CHAT,
       training: EMPTY_TRAINING_SURFACE,
       sync: IDLE_MANUAL_SYNC,
@@ -363,7 +361,6 @@ describe("shell", () => {
     useEnduragentStore.setState({
       onboarding: {
         ...CLOSED_ONBOARDING,
-        open: true,
         initialized: true,
         loading: false,
         loadUnavailable: true,

@@ -2,11 +2,11 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/app/App";
 import { EMPTY_CHAT } from "../src/coach-chat/state";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { paletteCustomProperties, type ResolvedTheme } from "@enduragent/ui";
 import { paletteById } from "@enduragent/ui";
 import { matchMediaListenerCount, setPrefersDark } from "./matchmedia";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const PALETTE_ID = "patrol";
 
@@ -25,7 +25,6 @@ beforeEach(() => {
   vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
   useEnduragentStore.setState({
     activeView: "chat",
-    runtimeReady: true,
     coachChat: EMPTY_CHAT,
     onboarding: READY_ONBOARDING,
     paletteId: PALETTE_ID,
@@ -54,7 +53,6 @@ describe("app appearance", () => {
     expect(screen.getByRole("main", { name: "Coach" })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute("data-theme", "light");
     expect(background()).toBe(stamped("light"));
-    expect(useEnduragentStore.getState().theme).toBe("light");
 
     act(() => {
       setPrefersDark(true);
@@ -62,7 +60,6 @@ describe("app appearance", () => {
 
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
     expect(background()).toBe(stamped("dark"));
-    expect(useEnduragentStore.getState().theme).toBe("dark");
 
     act(() => {
       setPrefersDark(false);
