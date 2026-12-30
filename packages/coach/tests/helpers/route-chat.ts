@@ -80,6 +80,7 @@ export async function chatOnRoute(route: Route, answer: (request: number) => Res
     requests,
     notes: () => memory((name) => /^\d{4}-\d{2}-\d{2}\.md$/u.test(name)),
     ledger: () => memory((name) => name === "events.jsonl"),
+    restart: () => live.restart(llmOf(route)),
     async close() {
       await live.close();
       vi.unstubAllGlobals();

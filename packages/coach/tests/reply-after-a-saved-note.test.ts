@@ -61,7 +61,7 @@ describe("the AI fails after the coach saved something", () => {
 
   it("the notice names the note after a restart too", async () => {
     await ask([() => saves("memory_write", NOTE), breaks]);
-    await chat.live.restart();
+    await chat.restart();
     const { stopped } = await chat.live.state();
     expect(stopped).toMatchObject({ reason: "app-closed", savedNote: true });
     expect(stopped).not.toHaveProperty("partWritten");
@@ -118,7 +118,7 @@ describe("Retry after something was saved", () => {
       () => saves("memory_write", SAME_NOTE),
       () => says(WHOLE),
     ]);
-    await chat.live.restart();
+    await chat.restart();
     const { stopped } = await chat.live.state();
     expect(stopped).toMatchObject({ savedNote: true });
     await retry(stopped?.turnId);
@@ -183,7 +183,7 @@ describe("what the window knows of a reply that did not finish", () => {
   it("a part of the answer is there, also after a restart", async () => {
     const { stopped } = await ask([() => says(HALF, "closed-early")]);
     expect(stopped).toMatchObject({ reason: "reply-cut", partWritten: true });
-    await chat.live.restart();
+    await chat.restart();
     expect((await chat.live.state()).stopped).toMatchObject({
       reason: "app-closed",
       partWritten: true,
@@ -194,7 +194,7 @@ describe("what the window knows of a reply that did not finish", () => {
     const { stopped } = await ask([breaks, breaks, breaks]);
     expect(stopped).toMatchObject({ reason: "provider-down" });
     expect(stopped).not.toHaveProperty("partWritten");
-    await chat.live.restart();
+    await chat.restart();
     const after = await chat.live.state();
     expect(after.stopped).toMatchObject({ reason: "app-closed" });
     expect(after.stopped).not.toHaveProperty("partWritten");
