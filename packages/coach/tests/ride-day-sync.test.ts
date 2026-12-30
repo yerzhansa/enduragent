@@ -4,7 +4,7 @@ import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
 import { importFilesWithReport } from "@enduragent/kernel-node/ingest";
-import { activatePlan, plannedWorkoutId } from "./helpers/active-plan.js";
+import { ACTIVE_PLAN_ID, activatePlan, plannedWorkoutId } from "./helpers/active-plan.js";
 import { fitFile } from "./helpers/fit-file.js";
 import {
   fakeIntervals,
@@ -170,6 +170,97 @@ describe("the day of a ride", () => {
       expect(ride?.match).toMatchObject({
         kind: "suggested",
         planWorkoutId: plannedWorkoutId(0),
+      });
+    });
+  });
+
+  describe("when the athlete's file showed the ride on the wrong day before the sync", () => {
+    async function shownOnTheWrongDay(ride: Ride, planned: readonly number[]) {
+      const home = syncHome(roots, "ride-day-");
+      const coach = await openSyncingCoach(home, fakeIntervals([listed(ride, 0, LANDINGS[1])]));
+      open.push(coach);
+      await activatePlan(
+        coach.store,
+        19980706,
+        planned.map((dateKey) => ({ dateKey })),
+      );
+      await importOwn(home, coach, [fileOf(ride, false)]);
+      const shown = await rideShown(coach);
+      expect(shown).toMatchObject({
+        dateKey: utcDateKeyOf(ride),
+        match: { kind: "suggested", dateKey: utcDateKeyOf(ride) },
+      });
+      return { coach, activityId: shown.activityId };
+    }
+
+    async function rideShown(coach: SyncingCoach) {
+      const [ride] = await coach.rides("1998-07-06", "1998-07-18");
+      if (ride === undefined) throw new TypeError("the Calendar shows no ride");
+      return ride;
+    }
+
+    async function outcomesInWeekOf(coach: SyncingCoach, startDateKey: number) {
+      const read = await coach.calendar({
+        action: "read",
+        startDateKey,
+        endDateKey: startDateKey + 6,
+      });
+      if (read.status !== "calendar") throw new TypeError(`the Calendar answered ${read.status}`);
+      return read.plan?.workouts.map(({ dateKey, outcome }) => ({
+        dateKey,
+        outcome: outcome.kind,
+      }));
+    }
+
+    it.each([
+      ["both days", [19980714, 19980715], { kind: "suggested", dateKey: 19980714 }],
+      ["only the wrong day", [19980715], { kind: "none" }],
+    ] as const)(
+      "suggests a workout of the right day only, with a workout planned on %s",
+      async (_planned, planned, match) => {
+        const { coach } = await shownOnTheWrongDay(TUESDAY_EVENING_IN_CALIFORNIA, planned);
+
+        expect(await coach.sync()).toEqual(SYNCED);
+
+        expect(await rideShown(coach)).toMatchObject({ dateKey: 19980714, match });
+      },
+    );
+
+    it("asks nothing about the workout of the wrong day when the ride is in the week before", async () => {
+      const { coach } = await shownOnTheWrongDay(SUNDAY_EVENING_IN_CALIFORNIA, [19980713]);
+      expect(await outcomesInWeekOf(coach, 19980713)).toEqual([
+        { dateKey: 19980713, outcome: "is-this-it" },
+      ]);
+
+      expect(await coach.sync()).toEqual(SYNCED);
+
+      expect(await outcomesInWeekOf(coach, 19980713)).toEqual([
+        { dateKey: 19980713, outcome: "missed" },
+      ]);
+    });
+
+    it.each([
+      ["confirmed", "confirm", 1],
+      ["chose by hand", "rematch", 2],
+    ] as const)("keeps the workout that the athlete %s", async (_how, kind, chosen) => {
+      const planned = [19980714, 19980715, 19980716];
+      const { coach, activityId } = await shownOnTheWrongDay(
+        TUESDAY_EVENING_IN_CALIFORNIA,
+        planned,
+      );
+      await coach.calendar({
+        action: "decide-ride",
+        planId: ACTIVE_PLAN_ID,
+        activityId,
+        expected: { kind: "suggested", planWorkoutId: plannedWorkoutId(1) },
+        decision: { kind, planWorkoutId: plannedWorkoutId(chosen) },
+      });
+
+      expect(await coach.sync()).toEqual(SYNCED);
+
+      expect(await rideShown(coach)).toMatchObject({
+        dateKey: 19980714,
+        match: { kind: "confirmed", planWorkoutId: plannedWorkoutId(chosen) },
       });
     });
   });
