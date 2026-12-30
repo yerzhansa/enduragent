@@ -10,10 +10,26 @@ import type { StoreInMain, StoreQuestion } from "../fixtures/store-updates/store
 const desktopRoot = resolve(import.meta.dirname, "../..");
 const run = promisify(execFile);
 
-export async function buildStoreUpdateApp(): Promise<string> {
+export interface StoreUpdateBuild {
+  readonly root: string;
+  remove(): Promise<void>;
+}
+
+export async function buildStoreUpdateApp(): Promise<StoreUpdateBuild> {
   const results = join(desktopRoot, "test-results");
   await mkdir(results, { recursive: true });
   const root = await mkdtemp(join(results, "store-update-app-"));
+  const remove = () => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  try {
+    await fillStoreUpdateApp(root);
+  } catch (error) {
+    await remove();
+    throw error;
+  }
+  return { root, remove };
+}
+
+async function fillStoreUpdateApp(root: string): Promise<void> {
   const manifest = JSON.parse(await readFile(join(desktopRoot, "package.json"), "utf8")) as object;
   await writeFile(
     join(root, "package.json"),
@@ -35,11 +51,6 @@ export async function buildStoreUpdateApp(): Promise<string> {
       env: { ...process.env, STORE_UPDATES_FIXTURE_OUTPUT: join(root, "out/main") },
     },
   );
-  return root;
-}
-
-export async function removeStoreUpdateApp(root: string): Promise<void> {
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 
 interface MainGlobal {

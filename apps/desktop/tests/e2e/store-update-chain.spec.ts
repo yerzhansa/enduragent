@@ -2,9 +2,9 @@ import { expect, type Page } from "@playwright/test";
 import { realCoachAppTest } from "../helpers/real-coach-app.js";
 import {
   buildStoreUpdateApp,
-  removeStoreUpdateApp,
   takeStore,
   type StoreInApp,
+  type StoreUpdateBuild,
 } from "../helpers/store-update-app.js";
 import { openUpdateSettings, type UpdatePlaces } from "../helpers/synthetic-update.js";
 import {
@@ -26,13 +26,13 @@ const SECOND_LINE = "This can take a few minutes, and Windows may ask you to con
 const OPENED = ["update messages on", "controller starts"];
 const CLOSED = [...OPENED, "update messages off", "controller closes"];
 
-let appRoot = "";
+let build: StoreUpdateBuild | undefined;
 let worker: WorkerRecorder;
 
 const test = realCoachAppTest({
   timezone: "UTC",
   reply: () => "synthetic",
-  launch: () => ({ environment: usageEventsEnv(worker), nodeArguments: [], appRoot }),
+  launch: () => ({ environment: usageEventsEnv(worker), nodeArguments: [], appRoot: build?.root }),
 }).extend<{ store: StoreInApp }>({
   store: async ({ app }, use) => {
     const store = await takeStore(app.application);
@@ -48,12 +48,12 @@ test.describe.configure({ mode: "default" });
 
 test.beforeAll(async () => {
   worker = await startWorker();
-  appRoot = await buildStoreUpdateApp();
+  build = await buildStoreUpdateApp();
 });
 
 test.afterAll(async () => {
   await worker.close();
-  await removeStoreUpdateApp(appRoot);
+  await build?.remove();
 });
 
 const ended = (state: string) => ({
