@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { DesktopUpdateState } from "../src/update/controller";
 import { resetFocusLanding } from "../src/ui/focus-landing";
+import { followControlUse } from "../src/usage-events/controls";
 import { bindUsageRecorder } from "../src/usage-events/record";
 import type { RendererUsageEvent } from "../src/usage-events/types";
 import {
@@ -168,4 +169,48 @@ describe("the focus when the sidebar button goes away", () => {
     page.publish({ status: "current" });
     expect(document.body).toHaveFocus();
   });
+});
+
+describe("a press on an update button that is off and has the focus", () => {
+  const PLACES = [
+    ["sidebar", sidebarButton],
+    ["Settings", settingsButton],
+  ] as const;
+
+  async function pressAgain(button: HTMLButtonElement): Promise<void> {
+    expect(document.activeElement).toBe(button);
+    expect(isOff(button)).toBe(true);
+    const before = recorded.length;
+    const stop = followControlUse(document, { record: (event) => void recorded.push(event) });
+    const user = userEvent.setup();
+    await user.click(button);
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    stop();
+    expect(recorded.slice(before)).toEqual([]);
+  }
+
+  it.each(PLACES)("does nothing in the %s while Windows is asking", async (_place, find) => {
+    const page = await showUpdatePage({ status: "available" });
+    const button = buttonOf(find);
+    act(() => button.focus());
+    page.publish({ status: "asking-permission" });
+    await pressAgain(button);
+    expect(page.calls()).toEqual({ check: 0, download: 0, restart: 0 });
+  });
+
+  it.each(PLACES)(
+    "does not restart twice in the %s before the app answers",
+    async (_place, find) => {
+      const page = await showUpdatePage({ status: "downloaded", version });
+      page.bridge.restartToUpdate.mockReturnValue(new Promise(() => undefined));
+      const button = buttonOf(find);
+      act(() => button.focus());
+      await userEvent.setup().keyboard("{Enter}");
+      expect(page.calls()).toEqual({ check: 0, download: 0, restart: 1 });
+      expect(recorded.map((event) => event.name)).toEqual(["update_restart_pressed"]);
+      await pressAgain(button);
+      expect(page.calls()).toEqual({ check: 0, download: 0, restart: 1 });
+    },
+  );
 });
