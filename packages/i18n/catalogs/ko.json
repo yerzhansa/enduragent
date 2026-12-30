@@ -566,7 +566,7 @@
       "versionUnknown": "알 수 없음",
       "downloadAction": "업데이트 다운로드",
       "available": "사용 가능한 업데이트가 있습니다",
-      "confirmDownload": "Windows에서 다운로드할지 확인을 요청하고 있습니다",
+      "confirmDownload": "Windows에서 다운로드를 확인해 달라고 요청하고 있습니다",
       "downloadingUpdate": "다운로드 중: 업데이트",
       "downloadingUpdateMilestone": "다운로드 중: 업데이트 — {{percent}}%",
       "downloadingUpdateProgress": "다운로드 중: 업데이트 — {{percent}}% ({{transferred}} / {{total}} MB)",

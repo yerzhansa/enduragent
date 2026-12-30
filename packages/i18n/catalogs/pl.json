@@ -587,7 +587,7 @@
       "downloadingUpdateProgress": "Pobieranie aktualizacji — {{percent}}% ({{transferred}} / {{total}} MB)",
       "downloadingUpdateProgressWithSpeed": "Pobieranie aktualizacji — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
       "ready": "Aktualizacja jest gotowa do instalacji",
-      "restartingUpdate": "Ponowne uruchamianie w celu instalacji aktualizacji",
+      "restartingUpdate": "Ponowne uruchamianie w celu zainstalowania aktualizacji",
       "notInstalled": "Aktualizacja nie została zainstalowana",
       "notStarted": "Aktualizacja nie rozpoczęła się. Spróbuj ponownie",
       "installWindowDetail": "Może to potrwać kilka minut, a Windows może poprosić cię o potwierdzenie."

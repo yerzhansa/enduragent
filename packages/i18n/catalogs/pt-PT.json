@@ -526,7 +526,7 @@
       "versionUnknown": "desconhecida",
       "downloadAction": "Descarregar atualização",
       "available": "Há uma atualização disponível",
-      "confirmDownload": "O Windows está a pedir-te que confirmes a descarga da atualização",
+      "confirmDownload": "O Windows está a pedir-te que confirmes que queres descarregar a atualização",
       "downloadingUpdate": "A descarregar a atualização",
       "downloadingUpdateMilestone": "A descarregar a atualização — {{percent}}%",
       "downloadingUpdateProgress": "A descarregar a atualização — {{percent}}% ({{transferred}} / {{total}} MB)",

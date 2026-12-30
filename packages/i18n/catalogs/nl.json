@@ -577,7 +577,7 @@
       "downloadingUpdateProgress": "Downloaden van de update — {{percent}}% ({{transferred}} / {{total}} MB)",
       "downloadingUpdateProgressWithSpeed": "Downloaden van de update — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
       "ready": "Er staat een update klaar",
-      "restartingUpdate": "Opnieuw opstarten om de update te installeren",
+      "restartingUpdate": "Opnieuw opstarten: de update wordt geïnstalleerd",
       "notInstalled": "De update is niet geïnstalleerd",
       "notStarted": "De update is niet gestart. Probeer het opnieuw",
       "installWindowDetail": "Dit kan een paar minuten duren en Windows vraagt je mogelijk om een bevestiging."

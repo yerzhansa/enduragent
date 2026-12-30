@@ -573,7 +573,7 @@
       "downloadingUpdateProgressWithSpeed": "ダウンロード中: アップデート — {{percent}}%（{{transferred}} / {{total}} MB・{{speed}} MB/s）",
       "ready": "アップデートの準備ができました",
       "restartingUpdate": "再起動中、アップデートをインストールします",
-      "notInstalled": "アップデートはインストールされていません",
+      "notInstalled": "アップデートのインストールに失敗しました",
       "notStarted": "アップデートを開始できませんでした。もう一度お試しください",
       "installWindowDetail": "数分かかることがあります。また、Windowsから確認を求められる場合があります。"
     },
