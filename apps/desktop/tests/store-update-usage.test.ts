@@ -326,3 +326,39 @@ describe("a click on Restart to update", () => {
     expect(usage.take()).toEqual([]);
   });
 });
+
+describe("new content under the same status", () => {
+  const progress = { percent: 1, transferredBytes: 1, totalBytes: 100, bytesPerSecond: 1 };
+
+  it.each<[DesktopUpdateState, DesktopUpdateState]>([
+    [{ status: "downloading" }, { status: "downloading", progress }],
+    [{ status: "available" }, { status: "available", notice: "download-failed" }],
+    [{ status: "downloaded" }, { status: "downloaded", version: "0.19.0" }],
+    [{ status: "downloaded" }, { status: "downloaded", notice: "not-installed" }],
+    [
+      { status: "failed", stage: "download" },
+      { status: "failed", stage: "check" },
+    ],
+    [
+      { status: "installing", installCall: "silent" },
+      { status: "installing", installCall: "window" },
+    ],
+  ])("sends and remembers nothing: %j, then %j", (first, second) => {
+    const subject = openStoreApp({ start: false });
+    let publish: (state: DesktopUpdateState) => void = () => undefined;
+    const usage = follow({
+      ...subject,
+      controller: {
+        ...subject.controller,
+        state: () => first,
+        subscribe(listener) {
+          publish = listener;
+          return () => undefined;
+        },
+      },
+    });
+    publish(second);
+    expect(usage.take()).toEqual([]);
+    expect(usage.clicks).toEqual([]);
+  });
+});
