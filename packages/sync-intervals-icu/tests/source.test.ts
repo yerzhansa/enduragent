@@ -129,6 +129,23 @@ describe("intervals.icu full-history source", () => {
     expect(value.capabilities).toEqual(INTERVALS_ICU_CAPABILITIES);
   });
 
+  it.each(["wellness", "streams"] as const)(
+    "refuses the %s lane before any request",
+    async (lane) => {
+      const requests: string[] = [];
+      const value = source({
+        fetch: async (request) => {
+          requests.push(request.url);
+          return json([]);
+        },
+      });
+      await expect(collect(value.pull(watermark(lane), budget()))).rejects.toThrow(
+        "source lane is unsupported",
+      );
+      expect(requests).toEqual([]);
+    },
+  );
+
   it("uses inclusive 365-date windows with no limit parameter", async () => {
     const requests: string[] = [];
     const value = source(
