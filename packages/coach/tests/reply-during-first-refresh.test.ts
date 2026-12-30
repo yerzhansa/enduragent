@@ -10,7 +10,7 @@ import {
 } from "@enduragent/core";
 import type { ChatActParams } from "@enduragent/coach-contract";
 import type { ModelTransportDecorator } from "@enduragent/engine";
-import { runMigrations } from "@enduragent/kernel/store";
+import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { inertWriterProtocolListener } from "@enduragent/kernel-node/lock";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
@@ -195,10 +195,21 @@ async function openCoach({
   };
   return {
     coach,
+    store,
     close,
     configFile: join(home.configDir, "config.yaml"),
     closeStoreAtTheSwap: () => {
       whenBuilt = () => void runtime?.close();
+    },
+    holdStoreLane: () => {
+      const lane = gate();
+      if (runtime === undefined) throw new Error("the store runtime is missing");
+      void runtime.runExclusive(() => lane.opened);
+      const asks = vi.spyOn(runtime, "runExclusive");
+      return {
+        open: lane.open,
+        isWaitedFor: () => vi.waitFor(() => expect(asks).toHaveBeenCalled()),
+      };
     },
     ownerAnswer,
     modelAnswer,
@@ -212,6 +223,7 @@ async function openCoach({
       vi.waitFor(async () =>
         expect((await firstState(chat)).waiting).toEqual([expect.objectContaining({ text })]),
       ),
+    replyRuns: () => vi.waitFor(async () => expect((await firstState(chat)).reply).not.toBeNull()),
     swapWaits: () => vi.waitFor(() => expect(bundlesBuilt).toBeGreaterThan(builtAtStart)),
     refresh: () => {
       const refreshed = coach.startInitialRefresh();
@@ -380,6 +392,59 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
     await app.refresh().catch(() => undefined);
     await app.send("after");
     await app.replyEnds();
+  });
+});
+
+describe("a tried again Delete everything", { timeout: 15_000 }, () => {
+  const erasedAt = Date.parse("1998-03-02T08:00:00Z");
+  const oldTurn = {
+    id: "turn-old",
+    kind: "turn",
+    occurredAtMs: erasedAt - 1,
+    localDay: "1998-03-02",
+    displayJson: JSON.stringify({
+      version: 1,
+      kind: "turn-completed",
+      chatId: "desktop",
+      turnId: "old",
+      completedAt: new Date(erasedAt - 1).toISOString(),
+      athleteText: "Synthetic old question.",
+      coachText: "Synthetic old answer.",
+      attachments: [
+        {
+          attachmentId: "synthetic-attachment",
+          displayName: "synthetic.pdf",
+          kind: "document",
+          extension: "pdf",
+        },
+      ],
+    }),
+    modelJson: null,
+    modelTokens: 0,
+    source: "live",
+  } as const;
+
+  it("ends together with a reply and a save that started while it ran", async () => {
+    const app = await openCoach();
+    const timeline = createCoachTimelineRepository(app.store);
+    await timeline.insertEntries([oldTurn]);
+    await timeline.recordErasure({
+      beforeMs: Number.MAX_SAFE_INTEGER,
+      scope: "everything",
+      erasedAtMs: erasedAt,
+    });
+    const storeLane = app.holdStoreLane();
+    const erased = app.coach.operations.retryConversationMigration!({});
+    await storeLane.isWaitedFor();
+    await app.send("while the erase runs");
+    await app.replyRuns();
+    const saved = app.coach.operations.configureRuntime(sameTimezone);
+    await app.swapWaits();
+    app.modelAnswer.open();
+    storeLane.open();
+    await app.replyEnds();
+    await expect(erased).resolves.toMatchObject({ status: "empty" });
+    await expect(saved).resolves.toMatchObject({ status: "applied" });
   });
 });
 
