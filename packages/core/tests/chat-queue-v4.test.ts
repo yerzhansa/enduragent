@@ -167,6 +167,21 @@ describe("the queue file, version 4", () => {
     expect(opened.read(CHAT).claim).not.toHaveProperty("saved");
   });
 
+  it("a claim keeps an event for each day and type, also after a restart", () => {
+    const root = newRoot();
+    const store = new ChatQueueStore(root);
+    const rest = { kind: "event", text: "Rest", date: "1998-03-03", type: "decision" } as const;
+    const nextWeek = { ...rest, date: "1998-03-10" };
+    const illness = { ...rest, type: "illness" };
+    send(store, "submission-1", "First");
+    store.update(CHAT, (record) => claimNext(record, "turn-1"));
+    for (const event of [rest, nextWeek, illness, rest])
+      store.update(CHAT, (record) => withSavedNote(record, "turn-1", event));
+    const { claim } = new ChatQueueStore(root).read(CHAT);
+    expect(claim?.saved).toEqual([rest, nextWeek, illness]);
+    expect(saved(root).schemaVersion).toBe(4);
+  });
+
   it("a claim knows how its reply ended, until the turn goes again", () => {
     const root = newRoot();
     const store = new ChatQueueStore(root);

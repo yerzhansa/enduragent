@@ -8,7 +8,7 @@ import { classifyFailure } from "../../core/src/agent/token-utils.js";
 import { createScriptedQuery, type ScriptedQueryState } from "./claude-cli/helpers/frame-script.js";
 import { cyclingSport } from "@enduragent/sport-cycling";
 import { createClaudeWorkingArea } from "../src/index.js";
-import type { EngineHostPorts } from "../src/host-ports.js";
+import type { EngineHostPorts, SavedNote } from "../src/host-ports.js";
 import type { Sport } from "../src/sport.js";
 
 let tempHome: string;
@@ -36,7 +36,7 @@ async function setupAgent(
   scripts: readonly string[],
   configDir?: string,
 ): Promise<{
-  chat: (chatId: string, text: string) => Promise<string>;
+  chat: (chatId: string, text: string, savedBefore?: readonly SavedNote[]) => Promise<string>;
   state: ScriptedQueryState;
 }> {
   const scripted = createScriptedQuery(scripts);
@@ -80,12 +80,29 @@ async function setupAgent(
   };
   const agent = new CoachAgent(cyclingSport as unknown as Sport, ports);
   return {
-    chat: (chatId: string, text: string) => agent.chat(chatId, text),
+    chat: (chatId, text, savedBefore) =>
+      agent.chat(chatId, text, savedBefore === undefined ? undefined : { savedBefore }),
     state: scripted.state,
   };
 }
 
 describe("retry loop on the claude-cli path", () => {
+  it("the CLI reads which notes an earlier try of the reply saved", async () => {
+    const agent = await setupAgent(["happy-turn"]);
+    const text = await agent.chat("claude-saved-note", "Thursdays are off.", [
+      { kind: "daily", text: "- Thursdays are off" },
+      { kind: "event", text: "Rest", date: "1998-03-03", type: "decision" },
+    ]);
+
+    expect(text).toContain("Easy spin today.");
+    const prompt = String(agent.state.prompts[0]);
+    expect(prompt).toContain("Thursdays are off.");
+    const [, named = ""] =
+      /already saved these notes:(.*?)=== END ATHLETE DATA/su.exec(prompt) ?? [];
+    for (const part of ["- Thursdays are off", "1998-03-03", "decision", "Rest"])
+      expect.soft(named).toContain(part);
+  });
+
   it("refuses a configuration overlap before starting a Claude query", async () => {
     const workspace = createClaudeWorkingArea({
       environment: { ...process.env, HOME: tempHome },
