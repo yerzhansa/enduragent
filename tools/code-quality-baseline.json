@@ -282,8 +282,8 @@
   "file-length": {
     "apps/desktop-renderer/src/onboarding/controller.ts": 913,
     "apps/desktop/src/main/credential-vault.ts": 1034,
-    "apps/desktop/src/main/index.ts": 1456,
-    "apps/desktop/src/preload/index.ts": 1029,
+    "apps/desktop/src/main/index.ts": 1448,
+    "apps/desktop/src/preload/index.ts": 997,
     "packages/coach-contract/src/athlete-state.ts": 1031,
     "packages/coach-contract/src/rpc.ts": 1451,
     "packages/coach/src/composition.ts": 1560,
