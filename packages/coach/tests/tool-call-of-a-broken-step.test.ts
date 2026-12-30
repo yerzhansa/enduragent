@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ALL_ROUTES,
+  refusal,
   streamedReply,
   type Ending,
   type Route,
   type StreamedReply,
 } from "./helpers/reply-streams.js";
-import { chatOnRoute, type RouteChat } from "./helpers/route-chat.js";
+import { chatOnRoute, repliesOf, type RouteChat } from "./helpers/route-chat.js";
 
 const START = "I will take care of that. ";
 const WHOLE = "Done, Thursdays stay free.";
@@ -58,6 +59,12 @@ const DOES = {
     again: null,
     gives: ["Plan creation"],
   },
+  "Plan change": {
+    tool: "request_plan_change",
+    first: {},
+    again: null,
+    gives: ["Plan change"],
+  },
 } as const;
 type Does = keyof typeof DOES;
 
@@ -65,6 +72,14 @@ const BREAKS = ["connection-dropped", "error-in-stream", "closed-early"] as cons
 const SAVES = ["note", "event"] as const;
 const SHOWS = ["workout card", "Plan creation"] as const;
 const ONE_ROUTE_OF_EACH_KIND = ["openrouter", "kimi", "anthropic", "openai-codex"] as const;
+
+const PLAN_CARD = JSON.stringify({
+  outcome: "understood",
+  title: "Did I read this right?",
+  body: "No ride is longer than half an hour.",
+  value: { kind: "longest-workout", minutes: 30 },
+});
+const NO_WORKOUT_CARD = "I couldn't prepare this workout review. No changes were applied.";
 
 const afterAllWork = () => new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -80,6 +95,7 @@ async function happened(what: Does): Promise<readonly string[]> {
     event: () => lines(chat.ledger()).map((line) => (JSON.parse(line) as { text: string }).text),
     "workout card": () => workout?.workouts.map(({ after }) => after?.name ?? "") ?? [],
     "Plan creation": () => (plan?.creation == null ? [] : ["Plan creation"]),
+    "Plan change": () => plan?.pending.map(() => "Plan change") ?? [],
   }[what]();
 }
 
@@ -89,9 +105,16 @@ const callsTool = (what: Does, input: unknown, ending: Ending): StreamedReply =>
   ending,
 });
 
-async function talk(route: Route, steps: readonly StreamedReply[]) {
-  chat = await chatOnRoute(route, (request) =>
-    streamedReply(route, steps[request - 1] ?? { text: WHOLE, ending: "finished" }),
+async function talk(route: Route, steps: readonly (StreamedReply | "server error")[]) {
+  chat = await chatOnRoute(
+    route,
+    (request) => {
+      const step = steps[request - 1] ?? { text: WHOLE, ending: "finished" };
+      return step === "server error"
+        ? refusal(503, "The service is down.")
+        : streamedReply(route, step);
+    },
+    PLAN_CARD,
   );
   await chat.live.send("Thursdays are off.");
   await expect.poll(() => chat.requests.length, { timeout: 4_000 }).toBeGreaterThan(0);
@@ -106,6 +129,18 @@ async function breaks(route: Route, what: Does, ending: Ending): Promise<void> {
   ]);
   expect(await happened(what)).toEqual(stopped === null ? gives.slice(1) : []);
   expect(stopped ?? {}).not.toHaveProperty("savedNote");
+}
+
+async function actsAgain(route: Route, what: Does, broken: "connection-dropped" | "server error") {
+  const { first, again } = DOES[what];
+  const { stopped, items } = await talk(route, [
+    callsTool(what, first, "finished"),
+    broken === "server error" ? broken : { ending: broken },
+    callsTool(what, again ?? first, "finished"),
+  ]);
+  expect(chat.requests).toHaveLength(4);
+  expect(stopped).toBeNull();
+  return { reply: repliesOf({ items }).at(-1)?.coach, shown: await happened(what) };
 }
 
 async function isStopped(route: Route, what: Does): Promise<void> {
@@ -150,5 +185,31 @@ describe("a tool call whose step did not reach its end", () => {
   it.each([...onEach(ALL_ROUTES, SAVES), ...onEach(ONE_ROUTE_OF_EACH_KIND, SHOWS)])(
     "on %s Stop leaves no %s behind",
     isStopped,
+  );
+});
+
+describe("a whole step that acted, then a broken one, and the next try acts again", () => {
+  const twoRoutes = ["openrouter", "anthropic"] as const;
+  const cases = (what: Does, routes: readonly Route[] = twoRoutes) => [
+    ...routes.map((route) => [route, what, "server error"] as const),
+    ...twoRoutes.map((route) => [route, what, "connection-dropped"] as const),
+  ];
+
+  it.each([...cases("Plan creation", [...twoRoutes, "openai-codex"]), ...cases("Plan change")])(
+    "on %s there is one %s after a %s",
+    async (route, what, broken) => {
+      const { reply, shown } = await actsAgain(route, what, broken);
+      expect(shown).toEqual(DOES[what].gives);
+      expect(reply).toBe(WHOLE);
+    },
+  );
+
+  it.each(cases("workout card", [...twoRoutes, "openai-codex"]))(
+    "on %s there is no second %s after a %s, and the reply says that nothing changed",
+    async (route, what, broken) => {
+      const { reply, shown } = await actsAgain(route, what, broken);
+      expect(shown).toEqual([]);
+      expect(reply).toBe(`${WHOLE}\n\n${NO_WORKOUT_CARD}`);
+    },
   );
 });

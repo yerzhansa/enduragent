@@ -13,12 +13,14 @@ const WHOLE = "Noted, Thursdays stay free.";
 const LOOKS = "Let me look at your notes.";
 const ONE_ROUTE_OF_EACH_KIND = ["deepseek", "anthropic", "openai-codex"] as const;
 
-const NOTE = { name: "memory_write", input: { type: "daily", content: "- Thursdays are off" } };
-const OTHER_NOTE = { name: "memory_write", input: { type: "daily", content: "- Slept badly" } };
-const EVENT = {
+const note = (content: string) => ({ name: "memory_write", input: { type: "daily", content } });
+const event = (text: string) => ({
   name: "ledger_append",
-  input: { date: "1998-03-03", kind: "decision", text: "Thursdays are off" },
-};
+  input: { date: "1998-03-03", kind: "decision", text },
+});
+const NOTE = note("- Thursdays are off");
+const OTHER_NOTE = note("- Slept badly");
+const EVENT = event("Thursdays are off");
 const CARD = {
   name: "prepare_workout_changes",
   input: {
@@ -96,6 +98,13 @@ async function ask(route: Route, steps: readonly Step[], answersWithoutAStream?:
 
 const sendsTheMessage = async () => void (await chat.live.send(ASKED));
 
+async function retryAfterSaving(saved: StreamedReply["tool"], steps: readonly Step[]) {
+  const { reason } = await ask("deepseek", [{ tool: saved }, "server error"]);
+  expect(reason).toBe("provider-down");
+  const turnId = (await chat.live.state()).stopped?.turnId ?? "";
+  return next(steps, async () => void (await chat.live.act({ kind: "retry", turnId })));
+}
+
 function seen(state: Awaited<ReturnType<RouteChat["live"]["state"]>>) {
   const { stopped } = state;
   const last = repliesOf(state).at(-1);
@@ -171,15 +180,18 @@ describe("the AI says its answer beside a tool, and then ends its turn with no t
     expect(chat.ledger().trim().split("\n")).toHaveLength(1);
   });
 
-  it("a note that the try before Retry saved counts as saved", async () => {
-    const { reason } = await ask("deepseek", [{ tool: NOTE }, "server error"]);
-    expect(reason).toBe("provider-down");
-    const turnId = (await chat.live.state()).stopped?.turnId ?? "";
-    const again = { ...NOTE, input: { type: "daily", content: "- No riding on Thursday" } };
-    const retry = async () => void (await chat.live.act({ kind: "retry", turnId }));
-    expect(await next([{ text: WHOLE, tool: again }, NOTHING], retry)).toEqual(COMPLETE);
-    expect(chat.notes()).not.toContain("No riding");
-  });
+  it.each([
+    ["a note", NOTE, note("- Thursdays are off")],
+    ["a note with spaces at its ends", NOTE, note(" - Thursdays are off \n")],
+    ["an event", EVENT, event("Thursdays are off")],
+  ])(
+    "%s that the try before Retry saved in the same words counts as saved",
+    async (_what, saved, again) => {
+      const steps = [{ text: WHOLE, tool: again }, NOTHING];
+      expect(await retryAfterSaving(saved, steps)).toEqual(COMPLETE);
+      expect(`${chat.notes()}${chat.ledger()}`.split("Thursdays are off")).toHaveLength(2);
+    },
+  );
 
   it("the answer goes through the check of workout claims", async () => {
     const claim = "Your ride is in your intervals.icu calendar.";
@@ -203,6 +215,20 @@ describe("the AI looked something up and said nothing about it", () => {
     const steps = [{ text: WHOLE, tool: NOTE }, { tool: READS }, NOTHING];
     expect(await ask(route, steps)).toEqual(cut(WHOLE));
   });
+
+  it.each([
+    ["a different note", NOTE, note("- My knee hurts")],
+    ["the same note in other words", NOTE, note("- No riding on Thursday")],
+    ["a different event", EVENT, event("My knee hurts")],
+  ])(
+    "after Retry the answer beside %s, which the app did not write, is cut off",
+    async (_what, saved, again) => {
+      const steps = [{ text: WHOLE, tool: again }, NOTHING];
+      expect(await retryAfterSaving(saved, steps)).toEqual(cut(WHOLE));
+      expect((await chat.live.state()).stopped).toMatchObject({ savedNote: true });
+      expect(`${chat.notes()}${chat.ledger()}`).not.toMatch(/knee|No riding/u);
+    },
+  );
 
   it.each([
     ["a note that was not saved", NOTE_WITH_NO_SECTION, "OK"],

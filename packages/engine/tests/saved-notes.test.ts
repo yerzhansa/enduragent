@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SavedNote } from "../src/host-ports.js";
-import { answerSavedBefore, keepSavedNote } from "../src/agent/saved-notes.js";
+import { answerSavedBefore, keepSavedNote, savedInTheSameWords } from "../src/agent/saved-notes.js";
 import { createTurnContext } from "../src/agent/turn-context.js";
 import { savedOnlyNotes } from "../src/agent/turn-write-outcomes.js";
 
@@ -53,6 +53,41 @@ describe("a note that an earlier try saved", () => {
 
   it("says nothing in a first try", () => {
     expect(turn().writes("memory_write", daily("Thursdays are off"))).toBe(true);
+  });
+});
+
+describe("a note in the same words as one that an earlier try saved", () => {
+  const savedIn = (saved: SavedNote, tool: string, input: unknown) =>
+    savedInTheSameWords(turn([saved]).context, tool, input);
+
+  it.each([
+    ["the same words", "Thursdays are off", true],
+    ["spaces and lines at the ends", " Thursdays are off\n", true],
+    ["other words", "No riding on Thursday", false],
+    ["more words", "Thursdays are off and my knee hurts", false],
+  ])("%s", (_what, content, same) => {
+    expect(savedIn(DAILY, "memory_write", daily(content))).toBe(same);
+  });
+
+  it("another kind is another note", () => {
+    const text = DAILY.text;
+    expect(savedIn(DAILY, "ledger_append", { text })).toBe(false);
+    expect(savedIn({ kind: "event", text }, "ledger_append", { text })).toBe(true);
+    expect(savedIn({ kind: "event", text }, "memory_write", daily(text))).toBe(false);
+  });
+
+  it("a long note, of which only the start was kept, is not taken for the same", () => {
+    const { context, kept } = turn();
+    const long = "Heavy legs. ".repeat(100);
+    keepSavedNote(context, "memory_write", daily(long));
+    const [saved] = kept;
+    if (saved === undefined) throw new Error("the note was not kept");
+    expect(savedIn(saved, "memory_write", daily(`${long}My knee hurts.`))).toBe(false);
+  });
+
+  it("nothing was saved in a first try, or outside a turn", () => {
+    expect(savedInTheSameWords(turn().context, "memory_write", daily(DAILY.text))).toBe(false);
+    expect(savedInTheSameWords(undefined, "memory_write", daily(DAILY.text))).toBe(false);
   });
 });
 
