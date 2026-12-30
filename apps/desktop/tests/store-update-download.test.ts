@@ -156,7 +156,11 @@ describe("the memory of a silent download that failed", () => {
   }
 
   async function nextCheck(subject: StoreSubject): Promise<FakeStoreCall> {
-    await subject.advance(6 * HOUR);
+    const asked = subject.fake.count("list");
+    for (let minute = 0; minute < 360 && subject.fake.count("list") === asked; minute += 1) {
+      await subject.advance(MINUTE);
+    }
+    expect(subject.fake.count("list")).toBe(asked + 1);
     return subject.fake.call("list");
   }
 
@@ -170,6 +174,18 @@ describe("the memory of a silent download that failed", () => {
 
   it("stops the next silent download", async () => {
     await expectNoSilentDownload(await afterFailedSilentDownload());
+  });
+
+  it.each([
+    ["2 minutes without a report", 2 * MINUTE, undefined],
+    ["60 minutes in total", HOUR, { step: "deploying" }],
+  ] as const)("is made by %s too", async (_name, limit, report) => {
+    const subject = openStoreApp();
+    const download = await toSilentDownload(subject);
+    if (report !== undefined) download.report(report);
+    await subject.advance(limit);
+    expect(download.gaveUp).toEqual(["cancel"]);
+    await expectNoSilentDownload(subject);
   });
 
   it.each([

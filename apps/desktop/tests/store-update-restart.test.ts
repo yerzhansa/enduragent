@@ -252,6 +252,19 @@ describe("the 10 minutes of the second silent download", () => {
     expect(stepOne.gaveUp).toEqual(["cancel"]);
     expect(subject.controller.state()).toEqual({ status: "available", notice: "download-failed" });
   });
+
+  it("do not come back when a real download is quiet after Deploying", async () => {
+    const [subject, stepOne] = await toStepOne();
+    await subject.advance(MINUTE);
+    stepOne.report({ step: "downloading", downloadedBytes: 1, packageBytes: 300 });
+    stepOne.report({ step: "deploying", downloadedBytes: 300, packageBytes: 300 });
+    await subject.advance(59 * MINUTE - SECOND);
+    expect(stepOne.gaveUp).toEqual([]);
+    expect(subject.controller.state()).toMatchObject({ status: "downloading", afterClick: true });
+    await subject.advance(SECOND);
+    expect(stepOne.gaveUp).toEqual(["cancel"]);
+    expect(subject.controller.state()).toEqual({ status: "available", notice: "download-failed" });
+  });
 });
 
 describe("the wait before the shutdown", () => {

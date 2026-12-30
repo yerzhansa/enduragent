@@ -159,6 +159,18 @@ describe("the permission window", () => {
     expect(subject.controller.state()).toEqual({ status: "available" });
   });
 
+  it("does not get its 60 minutes again from a report that only waits", async () => {
+    const subject = openStoreApp();
+    const download = await toPermission(subject);
+    await subject.advance(50 * MINUTE);
+    download.report({ step: "waiting", state: "pending" });
+    await subject.advance(10 * MINUTE - SECOND);
+    expect(subject.controller.state()).toEqual({ status: "asking-permission" });
+    await subject.advance(SECOND);
+    expect(download.gaveUp).toEqual(["leave"]);
+    expect(subject.controller.state()).toEqual({ status: "available" });
+  });
+
   it("is not ended by the 6-hour check", async () => {
     const subject = openStoreApp();
     await subject.advance(MINUTE);

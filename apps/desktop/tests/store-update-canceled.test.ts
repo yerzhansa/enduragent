@@ -161,6 +161,29 @@ describe("a download that ends as canceled", () => {
   });
 });
 
+describe("a window call that ends as failed", () => {
+  const FAILED = { status: "failed", hresult: 0x80004005 } as const;
+
+  it.each([
+    ["before it starts", false],
+    ["while it runs", true],
+  ])("is no no for a download that ends %s", async (_name, runs) => {
+    const { windows, controller } = await openDownload(false);
+    if (runs) windows.call("download-window").report(DOWNLOADING);
+    await windows.call("download-window").end(FAILED);
+    expect(windows.canceled).toEqual([]);
+    expect(controller.state()).toEqual({ status: "available", notice: "download-failed" });
+  });
+
+  it("is no no for an install, and the app opens again", async () => {
+    const { windows, disk, reopen } = await openInstall(false);
+    await windows.call("install-window").end(FAILED);
+    expect(windows.canceled).toEqual([]);
+    expect(reopen).toHaveBeenCalledOnce();
+    expect(disk.kept()).toEqual({ downloaded: true, install: "failed" });
+  });
+});
+
 describe("an install that ends as canceled", () => {
   it.each([
     ["a no when Windows ends its window call", false, "declined"],
