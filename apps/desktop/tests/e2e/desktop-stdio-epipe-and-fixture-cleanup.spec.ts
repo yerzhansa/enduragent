@@ -6,7 +6,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
-import { connectCdp, reservePort, waitForPage } from "../../scripts/support/desktop-cdp.js";
+import {
+  connectCdp,
+  waitForOwnPort,
+  waitForPage,
+  type LaunchDiagnostics,
+} from "../../scripts/support/desktop-cdp.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { processAlive } from "../helpers/desktop-fixture.js";
 import { guardedEnvironment } from "../helpers/network-guard.js";
@@ -64,8 +69,6 @@ test.describe("desktop main stdio resilience and fixture process cleanup", () =>
     networkGuard,
   }) => {
     const scratch = await mkdtemp(join(tmpdir(), "eap-epipe-test-"));
-    const inspectPort = await reservePort();
-    const cdpPort = await reservePort();
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       ENDURAGENT_HOME: join(scratch, "h"),
@@ -79,10 +82,10 @@ test.describe("desktop main stdio resilience and fixture process cleanup", () =>
       resolveElectronBinary(),
       [
         ...networkGuard.nodeArguments,
-        `--inspect=${inspectPort}`,
+        "--inspect=0",
         desktopRoot,
         ...desktopFixtureLaunchArgs(process.platform, process.env.CI),
-        `--remote-debugging-port=${cdpPort}`,
+        "--remote-debugging-port=0",
         `--user-data-dir=${join(scratch, "u")}`,
         ...networkGuard.arguments,
       ],
@@ -92,10 +95,33 @@ test.describe("desktop main stdio resilience and fixture process cleanup", () =>
       },
     );
 
+    let stderr = "";
+    child.stderr.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+    const readLaunchDiagnostics = (): LaunchDiagnostics => ({
+      stdout: "",
+      stderr,
+      exitCode: child.exitCode,
+      signalCode: child.signalCode,
+    });
     let mainCdp: Awaited<ReturnType<typeof connectCdp>> | undefined;
     try {
-      const wsUrl = await waitForMainDebuggerUrl(inspectPort, 25_000);
-      await waitForPage(cdpPort, { timeoutMs: 25_000 });
+      const mainDeadline = Date.now() + 25_000;
+      const inspectPort = await waitForOwnPort("Debugger", {
+        timeoutMs: 25_000,
+        readLaunchDiagnostics,
+      });
+      const wsUrl = await waitForMainDebuggerUrl(
+        inspectPort,
+        Math.max(1, mainDeadline - Date.now()),
+      );
+      const pageDeadline = Date.now() + 25_000;
+      const cdpPort = await waitForOwnPort("DevTools", {
+        timeoutMs: 25_000,
+        readLaunchDiagnostics,
+      });
+      await waitForPage(cdpPort, { timeoutMs: Math.max(1, pageDeadline - Date.now()) });
       mainCdp = await connectCdp(wsUrl, () => {});
       await mainCdp.call("Runtime.enable");
       await mainCdp.call("Runtime.evaluate", {
