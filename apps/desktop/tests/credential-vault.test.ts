@@ -1890,6 +1890,49 @@ describe("desktop credential vault", () => {
     });
   });
 
+  it.each([
+    ["no sign-in", undefined],
+    ["an older sign-in", "intervals-oauth:older-token"],
+  ])(
+    "keeps a new sign-in that meets a reply and applies it later (%s before)",
+    async (_name, older) => {
+      const root = await temporaryRoot();
+      const encryptionPort = encryption();
+      let replying = false;
+      const applied: string[] = [];
+      const vault = createCredentialVault({
+        root,
+        encryption: encryptionPort,
+        applyCredential: async (_slot, value) => {
+          if (replying) throw new CredentialRuntimeRefusal("busy-replying");
+          applied.push(value);
+        },
+      });
+      if (older !== undefined) await vault.writeCredential({ slot: "intervals-icu", value: older });
+      applied.length = 0;
+      replying = true;
+
+      await expect(
+        vault.writeCredential(
+          { slot: "intervals-icu", value: "intervals-oauth:fixture-token" },
+          { rollbackOnRuntimeRefusal: true },
+        ),
+      ).resolves.toEqual({ slot: "intervals-icu", status: "configured", runtimeReady: false });
+      expect(encryptionPort.decryptString(await readFile(join(root, "intervals-icu.bin")))).toBe(
+        "intervals-oauth:fixture-token",
+      );
+
+      replying = false;
+      await vault.retryFailed();
+      expect(applied).toEqual(["intervals-oauth:fixture-token"]);
+      await expect(vault.credentialStatuses()).resolves.toContainEqual({
+        slot: "intervals-icu",
+        state: "configured",
+        runtimeState: "active",
+      });
+    },
+  );
+
   it("keeps a legacy write stored when runtime returns a structured refusal", async () => {
     const root = await temporaryRoot();
     const encryptionPort = encryption();

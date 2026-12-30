@@ -1,0 +1,179 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, type Page } from "@playwright/test";
+import { openView, settingsSetup } from "../helpers/coach-setup.js";
+import { approveIntervalsSignIn } from "../helpers/intervals-runtime-fake.js";
+import { IntervalsStandIn } from "../helpers/intervals-stand-in.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
+import { realCoachAppTest, type StubReply } from "../helpers/real-coach-app.js";
+
+const EARLIER = "Was last week too easy?";
+const EARLIER_ANSWER = "Last week was about right.";
+const QUESTION = "How should I ride tomorrow?";
+const FIRST_WORDS = "Ride easy ";
+const LAST_WORDS = "for an hour tomorrow.";
+const OLD_SIGN_IN = `intervals-oauth:${"s".repeat(43)}`;
+const REPLY_RUNS_ON_MS = 38_000;
+const CONNECTS_AFTER_REPLY_MS = 20_000;
+const STEP_REST_MS = process.env.ENDURAGENT_E2E_VIDEO === "1" ? 2_500 : 0;
+const FAILURE_TEXTS = ["not working yet", "couldn’t be activated", "couldn’t start using it"];
+
+const intervals = new IntervalsStandIn();
+let endReply = (): void => undefined;
+let replyEnds: Promise<string>;
+let savedSignIn = false;
+
+const newestQuestion = (body: string): string => {
+  const { messages } = JSON.parse(body) as {
+    messages: { readonly role: string; readonly content: unknown }[];
+  };
+  return JSON.stringify(messages.filter(({ role }) => role === "user").at(-1)?.content ?? "");
+};
+
+const test = realCoachAppTest({
+  timezone: "UTC",
+  reply: (body): StubReply => {
+    const question = newestQuestion(body);
+    if (question.includes(EARLIER)) return EARLIER_ANSWER;
+    return question.includes(QUESTION) ? { stallAfter: FIRST_WORDS, rest: replyEnds } : "OK";
+  },
+  prepareHome: async (athleteHome) => {
+    replyEnds = new Promise((done) => {
+      endReply = () => done(LAST_WORDS);
+    });
+    savedSignIn = test.info().title.includes("again");
+    intervals.refusesOldSignIn = savedSignIn;
+    await intervals.start();
+    const path = join(athleteHome, "config", "config.yaml");
+    const saved = await readFile(path, "utf8");
+    await writeFile(path, saved.replace("  api_key: ''", `  api_key: sk-${"0".repeat(32)}`), {
+      mode: 0o600,
+    });
+  },
+  launch: () => ({
+    environment: {
+      ...intervals.environment(),
+      ...(savedSignIn ? { ENDURAGENT_ACCEPTANCE_LEGACY_INTERVALS_KEY: OLD_SIGN_IN } : {}),
+      ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: test.info().outputPath("authorize.log"),
+      ENDURAGENT_ACCEPTANCE_INTERVALS_REVOKE_LOG: test.info().outputPath("revoke.log"),
+    },
+    nodeArguments: [],
+  }),
+});
+
+test.afterEach(async () => {
+  endReply();
+  await intervals.stop();
+});
+
+const rest = (page: Page) => page.waitForTimeout(STEP_REST_MS);
+
+const trainingRow = (page: Page) => settingsSetup(page).locator('[data-setup-row="training"]');
+
+const openChat = async (page: Page) => {
+  const chat = newChatPage(page);
+  await expect(chat.box).toBeEditable({ timeout: 45_000 });
+  return chat;
+};
+
+async function startLongReply(page: Page): Promise<void> {
+  const chat = await openChat(page);
+  await chat.say(QUESTION);
+  await expect(chat.coachMessages.filter({ hasText: FIRST_WORDS })).toHaveCount(1, {
+    timeout: 30_000,
+  });
+  await rest(page);
+}
+
+async function signIn(page: Page): Promise<void> {
+  await openView(page, "Settings");
+  await rest(page);
+  await settingsSetup(page).locator('[data-setup-trigger="training"]').click();
+  await rest(page);
+  await settingsSetup(page)
+    .locator('[data-setup-panel="training"]')
+    .getByRole("button", { name: "Sign in with Intervals.icu", exact: true })
+    .click();
+  await rest(page);
+  await approveIntervalsSignIn(test.info().outputPath("authorize.log"));
+}
+
+async function watchFailureTexts(page: Page): Promise<() => Promise<readonly string[]>> {
+  await page.evaluate((texts) => {
+    const seen = ((globalThis as { failuresSeen?: string[] }).failuresSeen = [] as string[]);
+    const look = (): void => {
+      const shown = document.querySelector('[data-setup-host="settings"]')?.textContent ?? "";
+      for (const text of texts) if (shown.includes(text) && !seen.includes(text)) seen.push(text);
+    };
+    new MutationObserver(look).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  }, FAILURE_TEXTS);
+  return () => page.evaluate(() => (globalThis as { failuresSeen?: string[] }).failuresSeen ?? []);
+}
+
+async function expectConnectedWithoutAClick(
+  page: Page,
+  failures: () => Promise<readonly string[]>,
+): Promise<void> {
+  await expect
+    .soft(settingsSetup(page).getByRole("button", { name: "Completing sign-in…" }))
+    .toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("while-the-reply-runs.png") });
+  await rest(page);
+  endReply();
+  await expect(trainingRow(page), "the sign-in works after the reply").toContainText(
+    "Connected as Test Athlete",
+    { timeout: CONNECTS_AFTER_REPLY_MS },
+  );
+  await expect(settingsSetup(page).locator('[data-setup-panel="training-recovery"]')).toHaveCount(
+    0,
+  );
+  await rest(page);
+  await page.screenshot({ path: test.info().outputPath("after-the-reply.png") });
+  expect(await failures(), "Settings never said that the sign-in failed").toEqual([]);
+}
+
+test("a sign-in during a long first reply connects by itself when the reply ends", async ({
+  app,
+}) => {
+  test.setTimeout(180_000);
+  await startLongReply(app.page);
+  const failures = await watchFailureTexts(app.page);
+  await signIn(app.page);
+  await app.page.waitForTimeout(REPLY_RUNS_ON_MS);
+  await expectConnectedWithoutAClick(app.page, failures);
+});
+
+test("Sign in again during a long first reply connects and shows no failure", async ({ app }) => {
+  test.setTimeout(180_000);
+  await startLongReply(app.page);
+  await openView(app.page, "Settings");
+  await expect(trainingRow(app.page)).toContainText("Sign in again");
+  const failures = await watchFailureTexts(app.page);
+  await signIn(app.page);
+  await app.page.waitForTimeout(REPLY_RUNS_ON_MS);
+  await expectConnectedWithoutAClick(app.page, failures);
+});
+
+test("a sign-in during a later reply is kept and connects when the reply ends", async ({ app }) => {
+  test.setTimeout(180_000);
+  const chat = await openChat(app.page);
+  await chat.say(EARLIER);
+  await expect(chat.coachMessages.filter({ hasText: EARLIER_ANSWER })).toHaveCount(1, {
+    timeout: 30_000,
+  });
+  await expect(chat.stop).toHaveCount(0);
+  await expect(app.page.locator("[data-sync-chip]"), "the first refresh has ended").toHaveAttribute(
+    "data-status",
+    "no-data",
+    { timeout: 30_000 },
+  );
+  await startLongReply(app.page);
+  const failures = await watchFailureTexts(app.page);
+  await signIn(app.page);
+  await app.page.waitForTimeout(8_000);
+  await expectConnectedWithoutAClick(app.page, failures);
+});

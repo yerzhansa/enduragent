@@ -171,6 +171,7 @@ function setup(
     ) => Promise<DesktopIntervalsCredentialVerificationResult>;
     readonly writeResult?: CredentialWriteResult;
     readonly vault?: Pick<CredentialVault, "credentialStatuses" | "runExclusiveMutation">;
+    readonly replyEnded?: (signal: AbortSignal) => Promise<void>;
   } = {},
 ) {
   const handlers = new Map<string, (...args: unknown[]) => unknown>();
@@ -238,6 +239,7 @@ function setup(
     signal: appController.signal,
     vault: vault as never,
     verifyCredential,
+    replyEnded: options.replyEnded ?? (async () => undefined),
   });
   const sender = options.sender ?? rendererSender().sender;
   const invoke = async (channel: string, ...args: unknown[]): Promise<unknown> => {
@@ -254,6 +256,9 @@ function setup(
     invoke,
     openExternal,
     removed,
+    setCurrent: (next: DesktopIntervalsCredentialStatus) => {
+      current = next;
+    },
     reopen: (...args: unknown[]) => invoke(DESKTOP_INTERVALS_SIGN_IN_REOPEN_CHANNEL, ...args),
     signIn: (...args: unknown[]) => invoke(DESKTOP_INTERVALS_SIGN_IN_CHANNEL, ...args),
     signInStub: signIn,
@@ -392,6 +397,91 @@ describe("Desktop Intervals.icu sign-in IPC", () => {
     expect(runtime.openExternal).not.toHaveBeenCalled();
     expectNoSecrets(result);
     expect(JSON.stringify(result)).not.toContain('"101"');
+  });
+
+  describe("a sign-in that the coach takes only after its reply", () => {
+    const savedNotActive = {
+      slot: "intervals-icu",
+      status: "configured",
+      runtimeReady: false,
+    } as const;
+
+    function signInDuringReply() {
+      const reply = deferred<void>();
+      const runtime = setup({
+        writeResult: savedNotActive,
+        replyEnded: (signal) =>
+          new Promise((resolve) => {
+            signal.addEventListener("abort", () => resolve(), { once: true });
+            void reply.promise.then(resolve);
+          }),
+      });
+      let answer: unknown;
+      const answered = runtime.signIn().then((result) => {
+        answer = result;
+        return result;
+      });
+      return { runtime, reply, answered, answer: () => answer };
+    }
+
+    it("answers when the reply has ended, with the state of that moment", async () => {
+      const { runtime, reply, answered, answer } = signInDuringReply();
+      await vi.waitFor(() => expect(runtime.writeCredential).toHaveBeenCalledOnce());
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(answer(), "the window still shows that the app works on it").toBeUndefined();
+      expect(await runtime.cancel(), "an approved sign-in cannot be cancelled").toBe(false);
+
+      runtime.setCurrent(status("configured", "active"));
+      reply.resolve();
+
+      expect(await answered).toEqual(applied());
+    });
+
+    it("holds no lock of the vault while it waits", async () => {
+      const { runtime, reply, answered } = signInDuringReply();
+      await vi.waitFor(() => expect(runtime.writeCredential).toHaveBeenCalledOnce());
+
+      const [mutation] = runtime.defaultVault.runExclusiveMutation.mock.results;
+      await expect(mutation?.value).resolves.toMatchObject({
+        mutation: { outcome: "saved-not-active" },
+      });
+      runtime.setCurrent(status("configured", "active"));
+      reply.resolve();
+      await answered;
+    });
+
+    it("says that it is saved and not active when a retry later stops for another reason", async () => {
+      const { runtime, reply, answered } = signInDuringReply();
+      await vi.waitFor(() => expect(runtime.writeCredential).toHaveBeenCalledOnce());
+      reply.resolve();
+
+      expect(await answered).toEqual({
+        outcome: "saved-not-active",
+        current: status("configured", "failed"),
+      });
+    });
+
+    it("shows no failure when the sign-in was removed in the meantime", async () => {
+      const { runtime, reply, answered } = signInDuringReply();
+      await vi.waitFor(() => expect(runtime.writeCredential).toHaveBeenCalledOnce());
+      runtime.setCurrent(status());
+      reply.resolve();
+
+      expect(await answered).toEqual({
+        outcome: "refused",
+        reason: "sign-in-cancelled",
+        current: status(),
+      });
+    });
+
+    it("does not hold up a quit", async () => {
+      const { runtime, answered } = signInDuringReply();
+      await vi.waitFor(() => expect(runtime.writeCredential).toHaveBeenCalledOnce());
+
+      await runtime.dispose();
+
+      expect(await answered).toMatchObject({ outcome: "saved-not-active" });
+    });
   });
 
   it("omits the athlete name when the grant carries none", async () => {
