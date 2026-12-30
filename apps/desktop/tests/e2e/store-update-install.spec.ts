@@ -24,9 +24,9 @@ async function expectOnlyTheInstall(page: Page, lines: readonly string[]): Promi
   const shown = await page.evaluate(() => ({
     lines: document.body.innerText.split("\n").filter((text) => text !== ""),
     controls: document.querySelectorAll("button, a, input, textarea, [role], [aria-live]").length,
-    hidden: document.activeElement?.closest('[inert], [aria-hidden="true"]') !== null,
+    outOfReach: document.activeElement?.closest('[inert], [aria-hidden="true"]') !== null,
   }));
-  expect(shown).toEqual({ lines, controls: 0, hidden: false });
+  expect(shown).toEqual({ lines, controls: 0, outOfReach: false });
 }
 
 async function watchTheWindow(page: Page): Promise<() => Promise<readonly string[]>> {
