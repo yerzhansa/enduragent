@@ -253,7 +253,9 @@ describe("a retried turn on the coach timeline", () => {
     expect((await loaded()).filter((text) => text.includes("How should I build up?"))).toHaveLength(
       1,
     );
-    expect(await loaded()).toContain("Start with an easy");
+    expect(await loaded()).toContain(
+      "Start with an easy\n\n[This reply was cut off before it was finished.]",
+    );
     expect(await searchCoach()).toEqual(["Start with an easy"]);
 
     conversation.appendTurn(
@@ -272,6 +274,7 @@ describe("a retried turn on the coach timeline", () => {
       { coachText: "", delivery: "retried" },
       { coachText: "Start with an easy hour.", delivery: "complete" },
     ]);
+    expect((await loaded()).join("\n")).not.toContain("cut off before it was finished");
     expect(await loaded()).not.toContain("Start with an easy");
     expect(await searchCoach()).toEqual(["Start with an easy hour."]);
   });

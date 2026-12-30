@@ -1,17 +1,16 @@
+import type { UnusableKeyFolder } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
 
 export interface DesktopPlatformProjection {
   readonly platform: "darwin" | "win32";
   readonly firstDayOfWeek: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  readonly keyFolders?: Readonly<Record<UnusableKeyFolder, string>>;
   readonly capabilities: {
     readonly codexAgent: boolean;
   };
   readonly copy: {
     readonly computer: "this Mac" | "this PC";
     readonly operatingSystem: "macOS" | "Windows";
-    readonly credentialEncryptionUnavailable: string;
-    readonly restartComputer: "restart your Mac" | "restart your PC";
-    readonly rideImportDescription: string;
   };
 }
 
@@ -22,11 +21,6 @@ const DARWIN_FALLBACK: DesktopPlatformProjection = Object.freeze({
   copy: Object.freeze({
     computer: "this Mac",
     operatingSystem: "macOS",
-    credentialEncryptionUnavailable:
-      "macOS encryption is unavailable. Make sure Keychain is available, then try again.",
-    restartComputer: "restart your Mac",
-    rideImportDescription:
-      "Add FIT, TCX or GPX files from this Mac. You can also drop them onto the window.",
   }),
 });
 

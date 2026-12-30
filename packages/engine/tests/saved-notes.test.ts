@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import type { SavedNote } from "../src/host-ports.js";
+import { answerSavedBefore, keepSavedNote, savedInTheSameWords } from "../src/agent/saved-notes.js";
+import { createTurnContext } from "../src/agent/turn-context.js";
+import { savedOnlyNotes } from "../src/agent/turn-write-outcomes.js";
+
+const daily = (content: string) => ({ type: "daily", content });
+const DAILY: SavedNote = { kind: "daily", text: "Thursdays are off" };
+
+function turn(savedBefore: readonly SavedNote[] = []) {
+  const kept: SavedNote[] = [];
+  const context = createTurnContext({
+    language: { language: "en", locale: "en-GB" } as never,
+    resolvedCs: null,
+    savedBefore,
+    onNoteSaved: (note) => kept.push(note),
+  });
+  const writes = (tool: string, input: unknown) => answerSavedBefore(context, tool, input) === null;
+  return { context, kept, writes };
+}
+
+describe("a note that an earlier try saved", () => {
+  it("answers once, and then the same words are written", () => {
+    const { context, writes } = turn([DAILY]);
+    const other = daily("Slept badly");
+    expect(answerSavedBefore(context, "memory_write", other)).toMatchObject({
+      alreadySaved: ["Thursdays are off"],
+    });
+    expect(writes("memory_write", other)).toBe(true);
+    expect(writes("memory_write", daily("A third fact"))).toBe(true);
+  });
+
+  it("answers two notes that come at once", () => {
+    const { writes } = turn([DAILY, { kind: "daily", text: "Heavy legs" }]);
+    expect(writes("memory_write", daily("No riding on Thursday"))).toBe(false);
+    expect(writes("memory_write", daily("Legs feel heavy"))).toBe(false);
+  });
+
+  it("does not answer for another kind", () => {
+    const { writes } = turn([DAILY]);
+    expect(writes("ledger_append", { text: "Thursdays are off" })).toBe(true);
+    expect(writes("memory_write", { type: "memory", section: "goals", content: "A race" })).toBe(
+      true,
+    );
+  });
+
+  it("a section is written again, because it replaces its text", () => {
+    const { writes } = turn([{ kind: "section", text: "A race" }]);
+    expect(writes("memory_write", { type: "memory", section: "goals", content: "A race" })).toBe(
+      true,
+    );
+  });
+
+  it("says nothing in a first try", () => {
+    expect(turn().writes("memory_write", daily("Thursdays are off"))).toBe(true);
+  });
+});
+
+describe("a note in the same words as one that an earlier try saved", () => {
+  const savedIn = (saved: SavedNote, tool: string, input: unknown) =>
+    savedInTheSameWords(turn([saved]).context, tool, input);
+
+  it.each([
+    ["the same words", "Thursdays are off", true],
+    ["spaces and lines at the ends", " Thursdays are off\n", true],
+    ["other words", "No riding on Thursday", false],
+    ["more words", "Thursdays are off and my knee hurts", false],
+  ])("%s", (_what, content, same) => {
+    expect(savedIn(DAILY, "memory_write", daily(content))).toBe(same);
+  });
+
+  it("another kind is another note", () => {
+    const text = DAILY.text;
+    expect(savedIn(DAILY, "ledger_append", { text })).toBe(false);
+    expect(savedIn({ kind: "event", text }, "ledger_append", { text })).toBe(true);
+    expect(savedIn({ kind: "event", text }, "memory_write", daily(text))).toBe(false);
+  });
+
+  it("a long note, of which only the start was kept, is not taken for the same", () => {
+    const { context, kept } = turn();
+    const long = "Heavy legs. ".repeat(100);
+    keepSavedNote(context, "memory_write", daily(long));
+    const [saved] = kept;
+    if (saved === undefined) throw new Error("the note was not kept");
+    expect(savedIn(saved, "memory_write", daily(`${long}My knee hurts.`))).toBe(false);
+  });
+
+  it("nothing was saved in a first try, or outside a turn", () => {
+    expect(savedInTheSameWords(turn().context, "memory_write", daily(DAILY.text))).toBe(false);
+    expect(savedInTheSameWords(undefined, "memory_write", daily(DAILY.text))).toBe(false);
+  });
+});
+
+describe("what a turn saved", () => {
+  it("keeps each note with its kind", () => {
+    const { context, kept } = turn();
+    keepSavedNote(context, "memory_write", daily("Thursdays are off"));
+    keepSavedNote(context, "memory_write", { type: "memory", section: "goals", content: "A race" });
+    keepSavedNote(context, "ledger_append", { date: "1998-03-03", kind: "decision", text: "Rest" });
+    keepSavedNote(context, "intervals_create_workout", { name: "Ride" });
+    expect(kept).toEqual([
+      DAILY,
+      { kind: "section", text: "A race" },
+      { kind: "event", text: "Rest" },
+    ]);
+  });
+
+  it("a change of the calendar is more than a note", () => {
+    expect(savedOnlyNotes({ writesCommitted: 0, notesSaved: 0 })).toBe(false);
+    expect(savedOnlyNotes({ writesCommitted: 2, notesSaved: 2 })).toBe(true);
+    expect(savedOnlyNotes({ writesCommitted: 2, notesSaved: 1 })).toBe(false);
+  });
+});

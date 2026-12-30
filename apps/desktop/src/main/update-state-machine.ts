@@ -14,6 +14,8 @@ export interface DesktopUpdateDownloadProgress {
   readonly bytesPerSecond: number;
 }
 
+export type DesktopUpdateNotice = "not-started" | "download-failed" | "not-installed";
+
 export type DesktopUpdateState =
   | { readonly status: "disabled" }
   | { readonly status: "store-managed" }
@@ -22,14 +24,23 @@ export type DesktopUpdateState =
   | { readonly status: "current" }
   | {
       readonly status: "downloading";
-      readonly version: string;
+      readonly version?: string;
       readonly progress?: DesktopUpdateDownloadProgress;
+      readonly afterClick?: true;
     }
   | { readonly status: "preparing"; readonly version: string }
-  | { readonly status: "downloaded"; readonly version: string }
-  | { readonly status: "installing"; readonly version: string }
+  | {
+      readonly status: "available" | "downloaded";
+      readonly version?: string;
+      readonly notice?: DesktopUpdateNotice;
+    }
+  | {
+      readonly status: "asking-store" | "asking-permission" | "asking-restart";
+      readonly version?: string;
+    }
+  | { readonly status: "installing"; readonly version?: string; readonly mayAsk?: true }
   | { readonly status: "restart-required"; readonly stage: "check" | "download" }
-  | { readonly status: "failed"; readonly stage: "check" | "download" };
+  | { readonly status: "failed"; readonly stage: "check" | "download" | "install" };
 
 export type DesktopAutoUpdater = Pick<
   AppUpdater,
@@ -59,6 +70,7 @@ export interface DesktopUpdateController {
   readonly start: () => Promise<void>;
   readonly check: () => Promise<DesktopUpdateState>;
   readonly restart: () => DesktopUpdateState;
+  readonly download?: () => DesktopUpdateState;
   readonly subscribe: (listener: (state: DesktopUpdateState) => void) => () => void;
   readonly isInstallRequested?: () => boolean;
   readonly completeInstallAfterDrain: (
@@ -198,20 +210,42 @@ export function shouldPublishProgress(
 }
 
 export function copyDesktopUpdateState(state: DesktopUpdateState): DesktopUpdateState {
-  if (state.status === "downloading") {
-    return state.progress === undefined
-      ? { status: "downloading", version: state.version }
-      : {
-          status: "downloading",
-          version: state.version,
-          progress: copyDownloadProgress(state.progress),
-        };
+  const version =
+    "version" in state && state.version !== undefined ? { version: state.version } : {};
+  switch (state.status) {
+    case "downloading":
+      return {
+        status: "downloading",
+        ...version,
+        ...(state.progress === undefined ? {} : { progress: copyDownloadProgress(state.progress) }),
+        ...(state.afterClick === true ? { afterClick: true } : {}),
+      };
+    case "preparing":
+      return { status: "preparing", version: state.version };
+    case "available":
+    case "downloaded":
+      return {
+        status: state.status,
+        ...version,
+        ...(state.notice === undefined ? {} : { notice: state.notice }),
+      };
+    case "asking-store":
+    case "asking-permission":
+    case "asking-restart":
+      return { status: state.status, ...version };
+    case "installing":
+      return {
+        status: "installing",
+        ...version,
+        ...(state.mayAsk === true ? { mayAsk: true } : {}),
+      };
+    case "failed":
+      return { status: "failed", stage: state.stage };
+    case "restart-required":
+      return { status: "restart-required", stage: state.stage };
+    default:
+      return { status: state.status };
   }
-  if ("version" in state) return { status: state.status, version: state.version };
-  if (state.status === "failed" || state.status === "restart-required") {
-    return { status: state.status, stage: state.stage };
-  }
-  return { status: state.status };
 }
 
 export function desktopUpdateAutoInstallOnAppQuit(platform: NodeJS.Platform): boolean {

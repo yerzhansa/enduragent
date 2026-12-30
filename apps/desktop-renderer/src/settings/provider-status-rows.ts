@@ -1,9 +1,5 @@
 import type { RuntimeConfigSnapshot } from "@enduragent/coach-contract";
 import type { ClaudeCliState } from "../onboarding/constants";
-import {
-  claudeCliIdentityLine,
-  claudeCliPresentation,
-} from "../onboarding/credential-presentation";
 import type { ClaudeCliStatus } from "../onboarding/machine";
 
 export const NON_CREDENTIAL_PROVIDERS = ["claude-cli", "codex-agent"] as const;
@@ -17,7 +13,6 @@ export interface ProviderStatusEntry {
   readonly label: string;
   readonly kind: NonCredentialProviderKind;
   readonly state: ClaudeCliState | null;
-  readonly identity: string | null;
 }
 
 const NON_CREDENTIAL_PROVIDER_ROWS: Readonly<
@@ -46,15 +41,7 @@ export function providerStatusesFrom(
   const provider = runtime.llm.provider;
   if (!isNonCredentialProvider(provider)) return [];
   if (provider === "codex-agent") {
-    return [{ ...NON_CREDENTIAL_PROVIDER_ROWS[provider], state: null, identity: null }];
+    return [{ ...NON_CREDENTIAL_PROVIDER_ROWS[provider], state: null }];
   }
-  const state = claudeCli?.state ?? null;
-  const identity = claudeCli === null ? null : claudeCliIdentityLine(claudeCli);
-  return [
-    {
-      ...NON_CREDENTIAL_PROVIDER_ROWS[provider],
-      state,
-      identity: identity ?? claudeCliPresentation(state).detail,
-    },
-  ];
+  return [{ ...NON_CREDENTIAL_PROVIDER_ROWS[provider], state: claudeCli?.state ?? null }];
 }

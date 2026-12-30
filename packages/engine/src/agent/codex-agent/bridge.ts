@@ -4,6 +4,7 @@ import type { FinishReason, LanguageModelUsage, ModelMessage } from "ai";
 import type { GenerateOpts, GenerateResult } from "../../llm-types.js";
 import { isProviderAuthFailure } from "../../provider-auth-failure.js";
 import type { ModelStreamActivity } from "../../sport.js";
+import { ToolCallLog } from "../tool-call-log.js";
 import {
   buildConfigOverrideArgs,
   CODEX_MCP_SERVER_NAME,
@@ -22,6 +23,7 @@ import {
   type CodexNotification,
   type CodexNotificationCollector,
 } from "./protocol.js";
+import { noteSeenAnswers } from "./seen-answers.js";
 import { startAppServer, type CodexAppServerSession } from "./session.js";
 import { verifySpawnedChild } from "./verify.js";
 
@@ -196,25 +198,25 @@ export function mapCodexUsage(last: CodexTokenUsageBreakdown | undefined): Langu
     reasoningTokens,
     cachedInputTokens: cacheReadTokens,
     inputTokenDetails: { noCacheTokens, cacheReadTokens, cacheWriteTokens },
-    outputTokenDetails: {
-      reasoningTokens,
-      acceptedPredictionTokens: undefined,
-      rejectedPredictionTokens: undefined,
-    },
-  } as unknown as LanguageModelUsage;
+    outputTokenDetails: { textTokens: undefined, reasoningTokens },
+  };
 }
 
 function notifyTextDelta(observer: GenerateOpts["onTextDelta"], delta: string): void {
   if (delta === "") return;
   try {
     observer?.(delta);
-  } catch {}
+  } catch {
+    return;
+  }
 }
 
 function notifyActivity(observer: GenerateOpts["onStreamActivity"]): void {
   try {
     observer?.({ type: "activity" } satisfies ModelStreamActivity);
-  } catch {}
+  } catch {
+    return;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -483,6 +485,7 @@ async function collectTurn(args: {
   readonly bounds: CollectorBounds;
   readonly stateless: boolean;
   readonly interrupt: () => void;
+  readonly noteNotification: (notification: CodexNotification) => void;
 }): Promise<TurnOutcome> {
   const { collector, opts, bounds, session } = args;
   const signal = opts.signal;
@@ -516,6 +519,7 @@ async function collectTurn(args: {
       throw normalizeCodexAgentError(exitError(session));
     }
 
+    args.noteNotification(step.value);
     const outcome = handleNotification(step.value, collector, opts, bounds, args.stateless);
 
     if (outcome === "terminal-error") {
@@ -570,6 +574,7 @@ interface AttemptInput {
   readonly binaryPath: string;
   readonly foreignServers: readonly string[];
   readonly endpoint: CoachMcpEndpoint | null;
+  readonly log: ToolCallLog;
   readonly stateless: boolean;
   readonly bounds: CollectorBounds;
   readonly invalidateProbeCache: () => void;
@@ -578,6 +583,16 @@ interface AttemptInput {
 type AttemptOutcome =
   | { readonly kind: "result"; readonly result: GenerateResult }
   | { readonly kind: "stale-census"; readonly servers: readonly string[] };
+
+function logFailedInterrupt(error: unknown): void {
+  console.warn(
+    JSON.stringify({
+      event: "codex_turn_interrupt_failed",
+      error: error instanceof Error ? error.name : "unknown",
+      exitCode: error instanceof CodexProcessExitError ? error.exitCode : undefined,
+    }),
+  );
+}
 
 async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
   const { opts, ports, endpoint, stateless, bounds } = input;
@@ -613,10 +628,7 @@ async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
   const interrupt = (): void => {
     if (interrupted || threadId === "" || turnId === "") return;
     interrupted = true;
-    void session.client.request("turn/interrupt", { threadId, turnId }).then(
-      () => undefined,
-      () => undefined,
-    );
+    void session.client.request("turn/interrupt", { threadId, turnId }).catch(logFailedInterrupt);
   };
 
   try {
@@ -666,6 +678,7 @@ async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
       bounds,
       stateless,
       interrupt,
+      noteNotification: noteSeenAnswers(input.log, session.userAgent),
     });
 
     const usage = collector.usage ?? mapCodexUsage(undefined);
@@ -722,6 +735,7 @@ export async function codexAgentGenerateText(
   const startEndpoint = ports.startEndpoint ?? startCoachMcpEndpoint;
   const historyMessages: ModelMessage[] =
     opts.prompt === undefined ? (opts.messages ?? []) : [{ role: "user", content: opts.prompt }];
+  const log = new ToolCallLog("codex-agent", historyMessages);
   const endpoint =
     stateless || tools === undefined || Object.keys(tools).length === 0
       ? null
@@ -729,7 +743,7 @@ export async function codexAgentGenerateText(
           tools,
           ctx: opts.context,
           abortSignal: opts.signal,
-          messages: historyMessages,
+          log,
         });
 
   try {
@@ -742,6 +756,7 @@ export async function codexAgentGenerateText(
         binaryPath: readiness.binaryPath,
         foreignServers,
         endpoint,
+        log,
         stateless,
         bounds,
         invalidateProbeCache,

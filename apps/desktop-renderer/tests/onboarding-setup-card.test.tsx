@@ -118,7 +118,6 @@ function bindCredentialPort(): CredentialSettingsPort {
     cancelDelete: vi.fn(),
     confirmDelete: vi.fn(),
     setupOpened: vi.fn(),
-    openSetup: vi.fn(),
   } satisfies CredentialSettingsPort;
   act(() => {
     useEnduragentStore.setState({ settingsPorts: { credentials: port } as never });
@@ -796,7 +795,6 @@ describe("setup card", () => {
     await wizard.open();
 
     expect(rowIds()).toEqual(["ai", "training"]);
-    expect(document.querySelector('[data-setup-row="telegram"]')).toBeNull();
     expect(document.querySelector('[data-setup-row="clinician-cleared"]')).toBeNull();
     wizard.controller.dispose();
   });

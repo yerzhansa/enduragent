@@ -1,7 +1,7 @@
 import { tool, zodSchema } from "ai";
 import { z } from "zod";
 import type { PlanChangeCheckResult, PlanChangeInReplyPort } from "../host-ports.js";
-import { getTurnContext, type TurnContext } from "./turn-context.js";
+import { getTurnContext, markActed, type TurnContext } from "./turn-context.js";
 
 export const PLAN_CHANGE_REQUEST_TOOL_NAME = "request_plan_change";
 
@@ -61,9 +61,10 @@ export function createPlanChangeCheckTool(input: { readonly inReply: PlanChangeI
             );
       checkedIn.set(context, { check, messages, attempt });
       const result = await check;
-      return result.status === "card" && !started && before?.attempt === attempt
-        ? { status: "one-at-a-time" as const, waitingTitle: result.title }
-        : result;
+      if (result.status === "card" && !started && before?.attempt === attempt)
+        return { status: "one-at-a-time" as const, waitingTitle: result.title };
+      if (result.status === "card") markActed(options);
+      return result;
     },
   });
 }

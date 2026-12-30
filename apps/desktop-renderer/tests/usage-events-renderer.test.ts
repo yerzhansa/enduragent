@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesktopCoachClient, DesktopCoachClientProvider } from "../src/coach-client";
 import { FREE_COACH_FLOWS_START } from "../src/state/free-coach-slice";
-import { READY_ONBOARDING, CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import {
   USAGE_SURFACE_START,
@@ -18,6 +18,7 @@ import type {
   UsageEventsView,
 } from "../src/usage-events/types";
 import { followUsageEvents } from "../src/usage-events/wiring";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const SHARING_ON: UsageEventsView = {
   canSend: true,

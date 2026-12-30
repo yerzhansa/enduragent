@@ -41,6 +41,7 @@ import {
 } from "./plan-calendar-verdict-facts.js";
 import type { RideFileRide } from "./ride-file-laps.js";
 import type { RideFileStreams, RideStreamsTarget } from "./ride-file-streams.js";
+import { rideInApp } from "./ride-in-app.js";
 import { settledWithin } from "./settled-within.js";
 
 export const LAPS_WAIT_MS = 30_000;
@@ -391,6 +392,7 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
         return false;
       }
       live.waiting.delete(job.activityId);
+      if (!(await rideInApp(deps.store, job.activityId))) return false;
       const record = await settled(job.activityId);
       if (record.verdict.state === "writing" || record.replies !== waiting.replies - 1)
         return false;

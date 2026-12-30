@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type {
+  AgentErrorKind,
   ChatActResult,
   RunningReply,
   StoppedReply,
@@ -10,6 +11,8 @@ import {
   claimNext,
   waitAgain,
   withoutHold,
+  withReplyEnd,
+  withSavedNote,
   type ChatQueueItem,
   type ChatQueueRecord,
 } from "@enduragent/core";
@@ -83,14 +86,26 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
     return chatQueue(ports());
   };
 
+  const keep = (change: (record: ChatQueueRecord) => ChatQueueRecord) => {
+    try {
+      update(change);
+    } catch (error) {
+      failed(error);
+    }
+  };
+  const end = (turnId: string, reason: AgentErrorKind | "stopped") => {
+    ended = { turnId, reason };
+    ports().aiCheck?.failed(reason);
+    const wrote = reason === "reply-cut" || /\S/u.test(reply?.text ?? "");
+    const kept = reason === "stopped" ? "stopped" : wrote ? "cut" : "failed";
+    keep((record) => withReplyEnd(record, turnId, kept));
+  };
+
   const onEvent = (event: TurnEvent) => {
     if (reply?.turnId !== event.turnId) return;
     const { turnId } = reply;
-    if (event.type === "error") {
-      ended = { turnId, reason: event.kind };
-      ports().aiCheck?.failed(event.kind);
-    }
-    if (event.type === "interrupted") ended = { turnId, reason: "stopped" };
+    if (event.type === "error") end(turnId, event.kind);
+    if (event.type === "interrupted") end(turnId, "stopped");
     if (event.type === "tool-start") show({ ...reply, activity: activityOf(event.toolName) });
     if (event.type === "tool-end") show({ ...reply, activity: "thinking" });
     if (event.type === "text_delta") show({ ...reply, text: reply.text + event.delta });
@@ -127,7 +142,7 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
       else if (ended === null) ports().aiCheck?.replied();
     } catch (error) {
       if (ended === null) {
-        ended = { turnId, reason: "unknown" };
+        end(turnId, "unknown");
         failed(error);
       }
     }
@@ -171,13 +186,16 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
         const record = chatQueue(ports());
         if (record.claim?.status !== "claimed") return null;
         const messages = claimedItems(record);
-        return { ...record.claim, started, messages, isOption: messages[0]?.kind === "option" };
+        const { saved: savedBefore = [], ...claim } = record.claim;
+        const isOption = messages[0]?.kind === "option";
+        return { ...claim, savedBefore, started, messages, isOption };
       },
+      noteSaved: (claimId, note) => keep((record) => withSavedNote(record, claimId, note)),
       refused: (_claimId, refusal) => save((record) => waitAgain(record, refusal)),
       turnStored: (turnId) => turnEnded(turnId, "stored"),
     },
     running: () => reply,
-    stopReason: (turnId) => (ended?.turnId === turnId ? ended.reason : "app-closed"),
+    stopReason: (turnId) => (ended?.turnId === turnId ? ended.reason : null),
     wake,
     recheck,
     hold,

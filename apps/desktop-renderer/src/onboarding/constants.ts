@@ -1,10 +1,6 @@
 import type { LlmProvider } from "@enduragent/coach-contract";
 import { FREE_COACH_NAME } from "../free-coach/terms";
 
-export const ONBOARDING_STEP_IDS = ["coach-keys", "training-data", "ready"] as const;
-
-export type OnboardingStepId = (typeof ONBOARDING_STEP_IDS)[number];
-
 export const PRIMARY_MODEL_CREDENTIAL_SLOTS = [
   { id: "anthropic", label: "Anthropic API key", hint: "Recommended" },
   { id: "openrouter", label: "OpenRouter API key", hint: "Everything else" },

@@ -131,11 +131,6 @@ export class ConversationStore implements ConversationStorePort {
     }
   }
 
-  hasSession(chatId: string): boolean {
-    this.recoverBeforeAccess(chatId);
-    return this.chatStore.hasSession(chatId);
-  }
-
   load(chatId: string): { messages: ModelMessage[]; lastMessageTime: string | null } {
     this.recoverBeforeAccess(chatId);
     return this.chatStore.load(chatId);
@@ -336,10 +331,7 @@ export class ConversationStore implements ConversationStorePort {
     return this.chatQueueStore;
   }
 
-  resetConversation(
-    input: ConversationResetInput,
-    options?: { readonly flushPending?: boolean },
-  ): void {
+  resetConversation(input: ConversationResetInput): void {
     this.recoverBeforeAccess(input.chatId);
     const intent: ResetIntentRecord = {
       version: 1,
@@ -378,7 +370,7 @@ export class ConversationStore implements ConversationStorePort {
     }
 
     try {
-      this.finishReset(intent, { flushPending: options?.flushPending === true });
+      this.finishReset(intent, { flushPending: intent.reason === "stale-reset" });
       this.blockedChats.delete(intent.chatId);
     } catch (error) {
       this.blockedChats.set(intent.chatId, error);
@@ -393,7 +385,7 @@ export class ConversationStore implements ConversationStorePort {
     archiveAndResetDurably(this.chatStore, intent.chatId, {
       resetId: intent.resetId,
       boundaryAt: intent.boundaryAt,
-      flushPending: flushPending || intent.reason === "stale-reset",
+      flushPending,
     });
     if (intent.reason === "explicit-reset") {
       this.chatQueueStore?.clear(intent.chatId);

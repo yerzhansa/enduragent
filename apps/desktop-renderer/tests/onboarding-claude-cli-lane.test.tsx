@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { OnboardingBridge, OnboardingLlmConfiguration } from "../src/onboarding/bridge";
 import type { ClaudeCliState } from "../src/onboarding/constants";
-import { claudeCliPresentation } from "../src/onboarding/credential-presentation";
 import type { ClaudeCliStatus } from "../src/onboarding/machine";
 import { useEnduragentStore } from "../src/state/store";
 import {
@@ -206,11 +205,19 @@ describe("claude-cli onboarding lane", () => {
       detail:
         "Claude Code CLI uses an API key, not a subscription. Sign in with your subscription in claude, or allow API key billing in your configuration.",
     },
-    { state: "absent-binary", detail: claudeCliPresentation("absent-binary").detail },
-    { state: "disabled", detail: claudeCliPresentation("disabled").detail },
+    {
+      state: "absent-binary",
+      detail:
+        "Claude Code CLI was not found, or the installed version is too old. Install or update it, then choose Check again.",
+    },
+    {
+      state: "disabled",
+      detail: "The Claude subscription lane is turned off on this Mac. Choose another provider.",
+    },
     {
       state: "working-area-unavailable",
-      detail: claudeCliPresentation("working-area-unavailable").detail,
+      detail:
+        "Enduragent could not prepare Claude's private working area. Restart Enduragent, then choose Check again.",
     },
   ] as const satisfies ReadonlyArray<{
     readonly state: ClaudeCliState;

@@ -50,16 +50,6 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
   }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   const ports = baseAgentConfig(dataDir);
@@ -84,7 +74,6 @@ function mkAssistant(text: string, stopReason: "stop" | "length" = "stop") {
   };
 }
 
-// A call is a flush iff the codex Context carries the memory-flush system prompt.
 function isFlushCall(call: unknown[]): boolean {
   const params = call[0] as { system?: string } | undefined;
   return typeof params?.system === "string" && params.system.includes(FLUSH_MARKER);
@@ -120,8 +109,7 @@ describe("flush dedupe — at most one memory flush per chat() turn", () => {
     const complete = vi.fn(async (params: { system?: string }) => {
       const sys = params.system ?? "";
       if (sys.includes(FLUSH_MARKER)) return mkAssistant("facts noted");
-      if (sys.includes(COMPACTION_MARKER)) return mkAssistant(FIVE_SECTION_SUMMARY); // compaction lane
-      // Main turn: throw overflow twice to drive the retry loop, then recover.
+      if (sys.includes(COMPACTION_MARKER)) return mkAssistant(FIVE_SECTION_SUMMARY);
       const mainTurns = complete.mock.calls.filter((c) => {
         const s = (c[0] as { system?: string } | undefined)?.system ?? "";
         return s.length > 0 && !s.includes(FLUSH_MARKER) && !s.includes(COMPACTION_MARKER);
@@ -150,7 +138,6 @@ describe("flush dedupe — at most one memory flush per chat() turn", () => {
     });
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const agent = await setupAgent(complete);
-    // Stale (predates the daily reset hour) AND over budget.
     seedSession("daily", overBudgetLines(STALE_TS));
 
     const text = await agent.chat("daily", "hello");
@@ -235,8 +222,6 @@ describe("compaction caller tag — the compact tag reaches llm.generate end-to-
   };
 
   function makeLlmSpy() {
-    // The compaction path reads only `.text` off the result; the rest of
-    // GenerateResult is supplied via cast so the mock stays minimal.
     const generate = vi.fn(
       async (_opts: GenerateOpts): Promise<GenerateResult> =>
         ({
@@ -254,7 +239,6 @@ describe("compaction caller tag — the compact tag reaches llm.generate end-to-
 
   it("summarizeInStages threads caller:'compact' into every llm.generate call", async () => {
     const { llm, generate } = makeLlmSpy();
-    // recentToKeep defaults to 4, so 6 messages leaves 2 to summarize.
     const messages = Array.from({ length: 6 }, (_, i) => mkText(`turn ${i}`));
 
     await summarizeInStages({

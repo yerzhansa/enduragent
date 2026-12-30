@@ -15,8 +15,8 @@ import {
 import type { SourceProvenance } from "../provenance.js";
 import { UNKNOWN_PROVENANCE, unionProvenance } from "../provenance.js";
 import {
+  dropsUnseenText,
   fitsInToolAnswer,
-  hidesUnseenText,
   recordSaved,
   recordShown,
   textForCoach,
@@ -61,7 +61,10 @@ function refuseUnseenSave(
   recordShown(memory, [section], "memory_write", call);
   const refusal = {
     saved: false,
-    reason: `Nothing was replaced: "${section}" holds facts that you had not seen in this reply.`,
+    reason:
+      `Nothing was replaced: "${section}" holds facts that you had not seen when you wrote this save. ` +
+      "Save again with the facts that still hold. " +
+      "If that is refused too, keep every line of currentContent in its order and add what changed.",
     currentContent,
   };
   return bindProvenance
@@ -338,7 +341,7 @@ export function createMemoryTools(
         }
         if (input.type === "memory" && input.section !== undefined) {
           const hidden = hiddenNames.includes(input.section);
-          if (hidden && hidesUnseenText(memory, input.section, call)) {
+          if (hidden && dropsUnseenText(memory, input.section, input.content, call)) {
             return refuseUnseenSave(memory, input.section, call, bindProvenance);
           }
           memory.writeSection(input.section, input.content, "chat-tool");

@@ -183,6 +183,7 @@ async function runAiSdk(
     called: 0,
   };
   vi.doMock("ai", () => ({
+    wrapLanguageModel: ({ model }: { model: unknown }) => model,
     generateText: vi.fn(
       async (o: {
         abortSignal?: AbortSignal;
@@ -594,6 +595,8 @@ describe("LLM generate — timeout reclassification gated on our timer + abort s
   });
 });
 
+const EMPTY_STEP = { text: "", toolCalls: [] };
+
 function streamedResult(
   parts: unknown[],
   overrides: Partial<{
@@ -620,7 +623,7 @@ function streamedResult(
     finishReason: Promise.resolve(overrides.finishReason ?? "stop"),
     usage: Promise.resolve(usage),
     totalUsage: Promise.resolve(totalUsage),
-    steps: Promise.resolve(overrides.steps ?? [{}, {}]),
+    steps: Promise.resolve(overrides.steps ?? [EMPTY_STEP, EMPTY_STEP]),
   };
 }
 
@@ -628,6 +631,7 @@ async function loadStreamingLlm(parts: unknown[]) {
   const generateText = vi.fn(async (_request: { maxRetries?: number }) => MINIMAL_RESULT);
   const streamText = vi.fn((_request: { maxRetries?: number }) => streamedResult(parts));
   vi.doMock("ai", () => ({
+    wrapLanguageModel: ({ model }: { model: unknown }) => model,
     generateText,
     streamText,
     stepCountIs: vi.fn((count: number) => ({ type: "step-count", count })),
@@ -775,6 +779,7 @@ describe("LLM dispatch — chat stream watchdog", () => {
       })(),
     }));
     vi.doMock("ai", () => ({
+      wrapLanguageModel: ({ model }: { model: unknown }) => model,
       generateText: vi.fn(),
       streamText,
       stepCountIs: vi.fn((count: number) => ({ type: "step-count", count })),

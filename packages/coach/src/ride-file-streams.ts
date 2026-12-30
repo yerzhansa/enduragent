@@ -10,6 +10,7 @@ import {
 } from "@enduragent/kernel/store";
 import { normalizeStreamLanding } from "@enduragent/sync-intervals-icu";
 import type { RideFilePort } from "./ride-file-icu.js";
+import { saveIfRideInApp } from "./ride-in-app.js";
 
 export const RIDE_FILE_WAIT_MS = 3 * 24 * 60 * 60 * 1_000;
 
@@ -63,12 +64,15 @@ export function rideFileStreams(deps: {
 
   const checkOnce = async (target: RideStreamsTarget): Promise<void> => {
     const externalId = `streams:${target.providerActivityId}`;
-    await deps.store.transaction(() => checks.waited(target.activityId, deps.now()));
+    const waits = await saveIfRideInApp(deps.store, target, () =>
+      checks.waited(target.activityId, deps.now()),
+    );
+    if (!waits) return;
     const answer = (await landed(externalId))
       ? null
       : await deps.file.streams(target.providerActivityId, target.startS);
     const landing = answer?.kind === "streams" ? landingOf(answer.payload) : null;
-    await deps.store.transaction(async () => {
+    await saveIfRideInApp(deps.store, target, async () => {
       if (answer?.kind === "streams" && landing !== null && !(await landed(externalId))) {
         const artifact = await sources.recordArtifact({
           source: "intervals-icu",

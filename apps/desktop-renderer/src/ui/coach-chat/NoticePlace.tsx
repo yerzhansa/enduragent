@@ -2,14 +2,18 @@ import type { BuyCreditsPlacement } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, buttonVariants, cn, InfoTooltip } from "@enduragent/ui";
 import { CircleAlert, ExternalLink, LoaderCircle } from "lucide-react";
-import { useEffect, useRef, type ReactElement, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactElement, type RefObject } from "react";
 import { chatNotice, type ChatNotice } from "../../coach-chat/notice";
+import { CHECK_AI } from "../../coach-chat/state";
 import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free-coach/view";
 import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { BuyCreditsMessage } from "../free-coach/BuyCreditsMessage";
 import { FREE_COACH_COPY } from "../free-coach/copy";
+import { MessageWithHelp } from "../key-folder-message";
+import { KeepFocusButton } from "../kit-next/keep-focus";
 import { useCoachProviderName } from "../onboarding/CoachSetupTimeline";
+import { messageBox } from "./message-box";
 import {
   API_CREDIT_PAGES,
   freeCoachSignInButton,
@@ -19,7 +23,7 @@ import {
   type NoticeButton,
 } from "./notice-view";
 import { useCoachSignIn } from "./useCoachSignIn";
-import { moveFocus } from "../focus-landing";
+import { landFocus, moveFocus } from "../focus-landing";
 import type { SetupLane } from "../../onboarding/lanes";
 import type { UsageControlId } from "../../usage-events/control-ids";
 import { recordUsage } from "../../usage-events/record";
@@ -79,6 +83,18 @@ function useFocusFirstButtonOnChange<Place extends HTMLElement>(
   return place;
 }
 
+function useFocusMessageBoxWhenGone(leaves: boolean): RefObject<HTMLDivElement | null> {
+  const place = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const notice = place.current;
+    if (!leaves) return;
+    return () => {
+      if (notice?.contains(document.activeElement) === true) landFocus(messageBox());
+    };
+  }, [leaves]);
+  return place;
+}
+
 function useFocusBuyCreditsAfterSignIn(shown: boolean): RefObject<HTMLSpanElement | null> {
   const place = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -115,6 +131,7 @@ function useNoticeButtons(notice: ChatNotice, activeProvider: string | null, noC
   const rechecking = useEnduragentStore(
     (state) => state.coachChat.actions["recheck-ai"] === "busy",
   );
+  const checking = useEnduragentStore((state) => state.coachChat.actions[CHECK_AI] === "busy");
   const setActiveView = useEnduragentStore((state) => state.setActiveView);
   const busy = useAnswerMarks(notice).includes("busy");
   const openSettings = (): void => setActiveView("settings");
@@ -166,10 +183,7 @@ function useNoticeButtons(notice: ChatNotice, activeProvider: string | null, noC
     fixKey: openSettings,
     changeAi: openSettings,
     changeAiLast: openSettings,
-    checkAgain:
-      rechecking || chat === null
-        ? null
-        : () => void chat.act("recheck-ai", { kind: "recheck-ai" }),
+    checkAgain: checking || chat === null ? null : () => void chat.checkAi(),
     freeCoachSignInAgain: googleOff || freeCoach === null ? null : () => freeCoach.signIn(),
     freeCoachTryAgain: googleOff || freeCoach === null ? null : () => freeCoach.signIn(),
   };
@@ -244,7 +258,10 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
   const signInResult =
     otherDevice && !signingIn ? freeCoachSignInResult(freeCoach.lastFailure) : [];
   const buttons = otherDevice ? [freeCoachSignInButton(freeCoach.lastFailure)] : view.buttons;
-  const actions = useFocusFirstButtonOnChange<HTMLSpanElement>(signingIn);
+  const isAiCheck = notice.kind === "ai-check";
+  const place = useFocusMessageBoxWhenGone(isAiCheck);
+  const checkOffered = !isAiCheck || notice.status !== "refused";
+  const actions = useFocusFirstButtonOnChange<HTMLSpanElement>(signingIn || !checkOffered);
   const noCreditsActions = useFocusBuyCreditsAfterSignIn(noCredits);
 
   const button = (id: NoticeButton): ReactElement => {
@@ -278,8 +295,9 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
       );
     }
     const press = presses[id];
+    const NoticeButton = id === "checkAgain" ? KeepFocusButton : Button;
     return (
-      <Button
+      <NoticeButton
         key={id}
         variant={variant}
         size="xs"
@@ -288,12 +306,13 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
         onClick={() => press?.()}
       >
         {content}
-      </Button>
+      </NoticeButton>
     );
   };
 
   return (
     <div
+      ref={place}
       role={danger ? "alert" : "status"}
       data-chat-notice={notice.kind}
       className={cn(
@@ -328,7 +347,7 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
         >
           {signInResult.map((line, index) => (
             <span key={line.key} className={index === 0 ? "text-danger" : "text-ink-2"}>
-              {say(line)}
+              <MessageWithHelp message={line} />
             </span>
           ))}
         </span>

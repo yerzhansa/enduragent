@@ -833,6 +833,30 @@ describe("codex-bridge", () => {
     expect(toolOptions?.abortSignal).toBe(signal);
   });
 
+  it("starts no tool when Stop comes with the end of the step", async () => {
+    const stop = new AbortController();
+    const execute = vi.fn(async () => "logged");
+    const complete = vi.fn(async () => {
+      stop.abort();
+      return asstMsg({
+        stopReason: "toolUse",
+        toolCalls: [{ id: "c1", name: "log_ride", arguments: {} }],
+      });
+    });
+    const { codexGenerateText } = await loadBridgeWithMocks({ complete });
+
+    await expect(
+      codexGenerateText({
+        messages: [{ role: "user", content: "hi" }],
+        tools: { log_ride: { inputSchema: zodSchema(z.object({})), execute } } as never,
+        modelId: "gpt-5.4",
+        profileName: "openai-codex",
+        signal: stop.signal,
+      }),
+    ).rejects.toThrow(/aborted/u);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it("does not leak fake tokens via console.warn/error", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});

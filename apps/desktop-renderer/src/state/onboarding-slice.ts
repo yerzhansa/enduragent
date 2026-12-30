@@ -20,17 +20,17 @@ import {
 } from "../onboarding/controller";
 import { createOnboardingState, toOnboardingCompletion } from "../onboarding/machine";
 import { IDLE_OPENROUTER_SIGN_IN, openRouterSignInBusy } from "../onboarding/openrouter-sign-in";
+import { IDLE_RIDE_IMPORT } from "../ride-import";
 import {
   credentialChangesBlocked,
+  pendingCredentialRepair,
   repairRequiredCredential,
 } from "../settings/credential-controller";
-import { IDLE_RIDE_IMPORT } from "./ride-import-slice";
 import { settingsMutationActive } from "./settings-slice";
 import type { EnduragentState } from "./store";
 import { usageSharingActive } from "./usage-slice";
 
 export const CLOSED_ONBOARDING: OnboardingSurfaceState = Object.freeze({
-  open: false,
   initialized: false,
   loading: true,
   loadUnavailable: false,
@@ -43,17 +43,8 @@ export const CLOSED_ONBOARDING: OnboardingSurfaceState = Object.freeze({
   focusSeq: 0,
   readiness: Object.freeze({ provider: false, trainingData: false }),
   lastCommit: null,
-  actionStatus: null,
   intervalsSignIn: Object.freeze({ phase: "idle", athleteName: null }),
   openRouter: IDLE_OPENROUTER_SIGN_IN,
-});
-
-export const READY_ONBOARDING: OnboardingSurfaceState = Object.freeze({
-  ...CLOSED_ONBOARDING,
-  initialized: true,
-  loading: false,
-  hasSuccessfulLoad: true,
-  readiness: Object.freeze({ provider: true, trainingData: true }),
 });
 
 export interface CoachSetupConnectedAt {
@@ -200,6 +191,20 @@ export function coachAiChoicesShown(state: CoachSetupState): boolean {
   return view.chooser === "setup-row" || view.aiNeededCard === "choose";
 }
 
+export type TypedWordsBlock = "choose-below" | "none-works";
+
+export function typedWordsBlock(state: CoachSetupState): TypedWordsBlock | null {
+  if (setupStatus(state) !== "loaded") return null;
+  const { credentials } = state.settings;
+  const repair = repairRequiredCredential(credentials);
+  const aiNeedsRepair = repair !== null && repair !== "intervals-icu";
+  if (state.onboarding.readiness.provider && !aiNeedsRepair) return null;
+  const choicesOff =
+    pendingCredentialRepair(credentials) !== null ||
+    coachSetupInputs(state).freeCoachSigningIn === true;
+  return coachAiChoicesShown(state) && !choicesOff ? "choose-below" : "none-works";
+}
+
 export function onboardingCredentialMutationsBlocked(
   state: Pick<EnduragentState, "settings">,
 ): boolean {
@@ -223,12 +228,6 @@ export function setupSurfaceOnScreen(
 ): boolean {
   if (state.activeView === "settings") return true;
   return state.activeView === "chat" && coachSetup(state).setupCard !== null;
-}
-
-export function rideImportStatusSuppressed(
-  state: CoachSetupState & Pick<EnduragentState, "activeView" | "rideImportSuppressed">,
-): boolean {
-  return state.rideImportSuppressed && setupSurfaceOnScreen(state);
 }
 
 export function intervalsConnectedNow(

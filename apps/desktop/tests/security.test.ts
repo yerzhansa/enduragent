@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({
-  app: { getLocaleCountryCode: () => "US" },
+  app: { getLocaleCountryCode: () => "US", getPath: () => "/synthetic/user-data" },
   systemPreferences: { getUserDefault: () => ({}) },
   BrowserWindow: class {},
   net: { fetch: vi.fn() },
@@ -43,6 +43,16 @@ import {
 
 const NAVIGATION_TOKEN = "A".repeat(43);
 const RENDERER_URL = createDesktopRendererUrl(NAVIGATION_TOKEN);
+
+function windowOptionsOn(platform: "darwin" | "win32") {
+  const own = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { ...own, value: platform });
+  try {
+    return desktopWindowOptions("/synthetic/out/preload/index.cjs", "light");
+  } finally {
+    Object.defineProperty(process, "platform", own);
+  }
+}
 
 describe("desktop security boundary", () => {
   beforeEach(() => {
@@ -284,7 +294,7 @@ describe("desktop security boundary", () => {
   });
 
   it("uses the exact hardened BrowserWindow preferences", () => {
-    expect(desktopWindowOptions("/synthetic/out/preload/index.cjs", "light")).toEqual({
+    expect(windowOptionsOn("darwin")).toEqual({
       width: 1180,
       height: 820,
       minWidth: 760,
@@ -298,9 +308,18 @@ describe("desktop security boundary", () => {
         nodeIntegration: false,
         webSecurity: true,
         allowRunningInsecureContent: false,
-        additionalArguments: ["--enduragent-first-day=7"],
+        additionalArguments: [
+          "--enduragent-first-day=7",
+          expect.stringMatching(/^--enduragent-key-folders=[!-~]+$/u),
+        ],
       },
     });
+  });
+
+  it("gives the window no key folder on Windows, where the app does not know the real path", () => {
+    expect(windowOptionsOn("win32").webPreferences?.additionalArguments).toEqual([
+      "--enduragent-first-day=7",
+    ]);
   });
 
   it("paints the window with the resolved theme background before first paint", () => {

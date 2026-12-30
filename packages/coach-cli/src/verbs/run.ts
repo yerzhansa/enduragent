@@ -49,7 +49,7 @@ export async function runCoachVerb(input: RunCoachVerbInput): Promise<ExitCode> 
       throw new TypeError("command terminal envelope invariant failed");
     }
     if ("error" in returnedTerminal) {
-      input.terminal.stderr.write("Enduragent could not complete this command.\n");
+      renderer.renderFailure();
       return EXIT_AGENT_ERROR;
     }
     renderer.renderSuccess(input.request.method, returnedTerminal);

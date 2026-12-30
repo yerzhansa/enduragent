@@ -171,7 +171,7 @@ describe("Memory.appendEvent", () => {
       resetId: "a".repeat(64),
       boundaryAt: "2026-06-11T08:00:00.000Z",
     });
-    expect(chat.hasSession("c1")).toBe(false);
+    expect(chat.load("c1").messages).toEqual([]);
     expect(readFileSync(eventsPathOf(dataDir), "utf-8")).toBe(snapshot);
   });
 });

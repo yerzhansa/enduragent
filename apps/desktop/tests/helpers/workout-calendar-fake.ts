@@ -20,6 +20,17 @@ export interface CalendarWrite {
   readonly name: string | null;
 }
 
+export class ServedAnswer {
+  constructor(
+    readonly status: number,
+    readonly body: unknown,
+  ) {}
+}
+
+export function activityNotFound(id: string): ServedAnswer {
+  return new ServedAnswer(404, { status: 404, error: `Activity ${id} not found` });
+}
+
 const PRELOAD = `
 const { pathToFileURL } = require("node:url");
 const origin = process.env.ENDURAGENT_TEST_INTERVALS_ORIGIN;
@@ -66,6 +77,7 @@ export class WorkoutCalendarFake {
   readonly writes: CalendarWrite[] = [];
   readonly loadedIn: string[] = [];
   readonly asked: string[] = [];
+  readonly delivered: string[] = [];
   authorizeLog = "";
   probes = 0;
   private readonly served: {
@@ -110,6 +122,21 @@ export class WorkoutCalendarFake {
 
   serve(path: RegExp, answer: (url: URL) => unknown): void {
     this.served.push({ path, answer });
+  }
+
+  serveActivities(listed: () => readonly { readonly start_date_local: string }[]): void {
+    this.serve(/^\/api\/v1\/athlete\/[^/]+\/activities$/u, (url) => {
+      const oldest = (url.searchParams.get("oldest") ?? "").slice(0, 10);
+      const newest = (url.searchParams.get("newest") ?? "9999").slice(0, 10);
+      return listed().filter(({ start_date_local }) => {
+        const day = start_date_local.slice(0, 10);
+        return day >= oldest && day <= newest;
+      });
+    });
+  }
+
+  requestsFor(path: RegExp): number {
+    return this.asked.filter((asked) => path.test(asked)).length;
   }
 
   nextWrites(...fates: Fate[]): void {
@@ -157,6 +184,8 @@ export class WorkoutCalendarFake {
     if (served !== undefined) {
       this.asked.push(path);
       const body = await served.answer(url);
+      response.once("finish", () => this.delivered.push(path));
+      if (body instanceof ServedAnswer) return json(response, body.status, body.body);
       if (body === undefined) return json(response, 404, { error: "not found" });
       if (!(body instanceof Uint8Array)) return json(response, 200, body);
       response.writeHead(200, { "content-type": "application/octet-stream" });
@@ -334,6 +363,20 @@ export async function signInToIntervals(page: Page, calendar: WorkoutCalendarFak
     .poll(() => calendar.probes, "the fake answered the account check")
     .toBeGreaterThan(0);
   await navigation.getByRole("button", { name: "Coach", exact: true }).click();
+}
+
+export async function syncNow(page: Page, calendar: WorkoutCalendarFake): Promise<void> {
+  const lists = /\/activities$/u;
+  const chip = page.locator("[data-sync-chip]");
+  await expect(chip).not.toHaveAttribute("data-status", /^syncing/u, { timeout: 60_000 });
+  const before = calendar.requestsFor(lists);
+  await page.locator("button.sync-chip").click();
+  await expect
+    .poll(() => calendar.requestsFor(lists), "this sync asked for the rides")
+    .toBeGreaterThan(before);
+  await expect(chip, "this sync ended").toHaveAttribute("data-status", "synced", {
+    timeout: 60_000,
+  });
 }
 
 export type ScriptStep = StubReply | ((body: string) => StubReply);

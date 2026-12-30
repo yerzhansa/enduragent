@@ -40,12 +40,6 @@ function makeFakeReader(
 }
 
 describe("intervals_fetch_activity", () => {
-  it("is exported from createPureCoreIntervalsTools", () => {
-    const reader = makeFakeReader({ ok: true, value: {} }, {});
-    const tools = createPureCoreIntervalsTools(null, "UTC", reader);
-    expect(tools.intervals_fetch_activity).toBeDefined();
-  });
-
   it("returns the activity object verbatim on success", async () => {
     const activity = {
       id: 12345,

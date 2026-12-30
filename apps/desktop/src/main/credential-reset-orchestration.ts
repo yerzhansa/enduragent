@@ -21,6 +21,7 @@ import {
 } from "./credential-vault.js";
 import type { KeychainKeyDeletion } from "./keychain-credential-encryption.js";
 import type { DesktopCredentialResetResult } from "./onboarding-ipc.js";
+import { findUnusableKeyFolder } from "./unusable-key-folder.js";
 
 export interface DesktopCredentialResetRuntimeBinding {
   readonly authority: {
@@ -47,6 +48,7 @@ export interface CreateDesktopCredentialResetOptions {
   readonly deleteChatGptProfile: (configDir: string) => void;
   readonly credentialRoot: string;
   readonly telegramRoot: string;
+  readonly platform?: NodeJS.Platform;
   readonly serializeEnvelopeMutation: SerializeCredentialEnvelopeMutation;
   readonly deleteKeyForCredentialReset: (
     proof: CredentialEnvelopeLockProof,
@@ -62,6 +64,10 @@ export function createDesktopCredentialReset(
   options: CreateDesktopCredentialResetOptions,
 ): () => Promise<DesktopCredentialResetResult> {
   const resetStorage = options.resetEncryptedCredentialStorage ?? resetEncryptedCredentialStorage;
+  const refusedStorage = async (): Promise<DesktopCredentialResetResult> => ({
+    status: "refused",
+    reason: (await findUnusableKeyFolder(options, options.platform)) ?? "storage-failed",
+  });
   return (): Promise<DesktopCredentialResetResult> =>
     options.serializeCredentialMutation(async (): Promise<DesktopCredentialResetResult> => {
       const binding = options.currentRuntimeBinding();
@@ -104,18 +110,17 @@ export function createDesktopCredentialReset(
         const reset = await resetStorage({
           credentialRoot: options.credentialRoot,
           telegramRoot: options.telegramRoot,
+          platform: options.platform,
           serializeEnvelopeMutation: options.serializeEnvelopeMutation,
           deleteKey: options.deleteKeyForCredentialReset,
         });
-        if (reset.status !== "reset") {
-          return { status: "refused", reason: "storage-failed" };
-        }
+        if (reset.status !== "reset") return await refusedStorage();
         options.credentialRuntimeState.clear();
         await options.vault.forgetStorageStateAfterReset();
         options.afterReset?.();
         return reset;
       } catch {
-        return { status: "refused", reason: "storage-failed" };
+        return await refusedStorage();
       }
     });
 }

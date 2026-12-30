@@ -11,6 +11,7 @@ import {
   type RideFileParseLimits,
   type UnreadableCause,
 } from "./ride-file-thread.js";
+import { saveIfRideInApp } from "./ride-in-app.js";
 
 export interface RideFileRide {
   readonly activityId: string;
@@ -115,7 +116,7 @@ export function rideFileLaps(deps: {
   const download = async (ride: RideFileRide): Promise<void> => {
     const answer = await deps.file.read(ride.providerActivityId);
     const read = await fileRead(answer, ride.startS);
-    await deps.store.transaction(() => repository.save(ride.activityId, read));
+    await saveIfRideInApp(deps.store, ride, () => repository.save(ride.activityId, read));
   };
 
   return {

@@ -25,7 +25,7 @@ const CODEX_RESPONSE_STATUSES = new Set([
 
 export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
-export type CodexStopReason = "stop" | "length" | "toolUse" | "error";
+export type CodexStopReason = "stop" | "length" | "toolUse" | "error" | "unfinished";
 
 export interface CodexToolCall {
   id: string;
@@ -417,7 +417,7 @@ async function accumulate(
   let currentTool: ToolCallScratch | undefined;
   let usage: CodexUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0 };
   let responseId: string | undefined;
-  let stopReason: CodexStopReason = "stop";
+  let stopReason: CodexStopReason = "unfinished";
 
   for await (const event of events) {
     const type = event.type as string;

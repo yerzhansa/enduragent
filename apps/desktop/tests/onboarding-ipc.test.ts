@@ -273,6 +273,7 @@ function harness(
     } satisfies OpenRouterFreeConsentStore,
     applyRoute: vi.fn(async () => true),
   };
+  const signIn = { waitsForReply: false };
   const progressSend = vi.fn();
   const trustedEvent = {
     sender: {
@@ -293,9 +294,11 @@ function harness(
     applyExistingLlmSelection,
     ...(chatGptActivationTimeoutMs === undefined ? {} : { chatGptActivationTimeoutMs }),
     isTrusted: (event) => event === trustedEvent,
+    signInWaitsForReply: () => signIn.waitsForReply,
     checkIntervalsCredentialOwner,
     credentialRecoveryStatus,
     retryCredentialRecovery,
+    findUnusableKeyFolder: async () => null,
     resetAllCredentials,
     revokeIntervalsAccess: (credential) => revokeIntervals(credential),
     openRouter,
@@ -313,6 +316,7 @@ function harness(
     modelCatalog,
     applyExistingLlmSelection,
     dialog,
+    signIn,
     checkIntervalsCredentialOwner,
     progressSend,
     credentialRecoveryStatus,
@@ -552,6 +556,43 @@ describe("desktop onboarding IPC", () => {
     ).resolves.toEqual([{ slot: "anthropic", state: "configured", runtimeState: "active" }]);
     expect(subject.vault.credentialStatuses).toHaveBeenCalledOnce();
     expect(subject.vault.reapplyConfigured).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["reading the saved keys", DESKTOP_CREDENTIAL_STATUS_CHANNEL],
+    ["Retry", DESKTOP_CREDENTIAL_RETRY_CHANNEL],
+  ])("reports an intervals.icu sign-in that waits for a reply after %s", async (_case, channel) => {
+    const subject = harness();
+    const failed = { state: "configured", runtimeState: "failed" } as const;
+    vi.mocked(subject.vault.credentialStatuses).mockResolvedValue([
+      { slot: "anthropic", ...failed },
+      { slot: "intervals-icu", ...failed },
+    ]);
+
+    await expect(subject.invoke(channel, subject.trustedEvent)).resolves.toEqual([
+      { slot: "anthropic", ...failed },
+      { slot: "intervals-icu", ...failed },
+    ]);
+
+    subject.signIn.waitsForReply = true;
+    await expect(subject.invoke(channel, subject.trustedEvent)).resolves.toEqual([
+      { slot: "anthropic", ...failed },
+      { slot: "intervals-icu", state: "configured", runtimeState: "waiting" },
+    ]);
+  });
+
+  it("reports a removed or working intervals.icu sign-in as it is while a reply runs", async () => {
+    const subject = harness();
+    subject.signIn.waitsForReply = true;
+    for (const status of [
+      { slot: "intervals-icu", state: "missing", runtimeState: null },
+      { slot: "intervals-icu", state: "configured", runtimeState: "active" },
+    ] as const) {
+      vi.mocked(subject.vault.credentialStatuses).mockResolvedValue([status]);
+      await expect(
+        subject.invoke(DESKTOP_CREDENTIAL_STATUS_CHANNEL, subject.trustedEvent),
+      ).resolves.toEqual([status]);
+    }
   });
 
   it("routes strict redacted credential deletion and refuses externally managed runtime state", async () => {

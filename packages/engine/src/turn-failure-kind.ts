@@ -19,6 +19,7 @@ const TURN_FAILURE_KINDS = {
   invalid_request: "other",
   unknown: "other",
   budget: "other",
+  cut: "other",
   aborted: null,
 } as const satisfies Record<TurnErrorClass, TurnFailureKind | null>;
 
@@ -42,6 +43,7 @@ const HELD_FAILURE_KINDS = {
   "free-coach-other-device": "auth",
   "free-coach-unavailable": null,
   "provider-refused": null,
+  "reply-cut": null,
 } as const satisfies Record<AgentErrorKind, HeldTurnFailureKind | null>;
 
 export function heldTurnFailureKind(kind: AgentErrorKind): HeldTurnFailureKind | null {

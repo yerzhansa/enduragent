@@ -577,19 +577,6 @@ describe("buttons and links", () => {
       ids(
         render(
           <>
-            <MonthGrid {...month} usage={{ previous: id, next: id, day: id }} />
-            <Stepper {...step} usage={{ decrease: id, increase: id }} />
-            <DayToggles {...days} usage={id} />
-            <RadioRow checked={false} label="Row" onSelect={none} usage={id} />
-            <RemovableChip removeLabel="Remove" onRemove={none} usage={id}>
-              Chip
-            </RemovableChip>
-            <SegmentedPill
-              options={[{ value: "a", label: "A" }]}
-              value="a"
-              onChange={none}
-              usage={id}
-            />
             <ActionRow actions={[{ id: "a", label: "Act", onClick: none, usage: id }]} />
             <TimelineStatus state={{ ...retry, usage: id }} />
           </>,

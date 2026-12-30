@@ -52,7 +52,9 @@ import {
   shouldReleaseInitialRefreshForWindowEvent,
 } from "./initial-refresh.js";
 import { createIntervalsSignInRetry } from "./intervals-sign-in-retry.js";
+import { createSuccessorCredentialVault } from "./successor-credential-vault.js";
 import { bindDesktopAppUserModelId, createDesktopActivationRelay } from "./desktop-lifecycle.js";
+import { createAbortableScheduler } from "./abortable-scheduler.js";
 import { installDesktopAppearanceIpc } from "./appearance-ipc.js";
 import { installDesktopExternalLinkIpc } from "./external-link-ipc.js";
 import {
@@ -70,6 +72,7 @@ import {
 } from "./renderer-navigation-load.js";
 import {
   createDesktopIntervalsCredentialVerifier,
+  announceIntervalsSignInSettled,
   installDesktopIntervalsIpc,
 } from "./intervals-ipc.js";
 import { intervalsRevokePort, intervalsSignInPorts } from "./intervals-sign-in-ports.js";
@@ -103,12 +106,11 @@ import {
   createCredentialMutationLock,
   type CredentialEnvelopeLockProof,
 } from "./credential-envelope-lock.js";
-import {
-  desktopCredentialRecoveryFailureState,
-  prepareDesktopCredentialEncryption,
-} from "./desktop-credential-encryption.js";
+import { readCredentialRecoveryStatus } from "./credential-recovery-status.js";
+import { prepareDesktopCredentialEncryption } from "./desktop-credential-encryption.js";
+import { unusableKeyFolderFinder, withNamedKeyFolder } from "./unusable-key-folder.js";
 import { createDesktopCredentialReset } from "./credential-reset-orchestration.js";
-import { runKeychainBindingProbe } from "./keychain-binding-probe.js";
+import { startRequestedPackagedProbe } from "./packaged-probe.js";
 import {
   DesktopDaemonLifecycle,
   type DesktopDaemonConnection,
@@ -138,7 +140,6 @@ import {
 import {
   registerOnboardingIpc,
   runtimeConfigurationForCredential,
-  type DesktopCredentialRecoveryStatus,
   type DesktopCredentialResetResult,
 } from "./onboarding-ipc.js";
 import { createDesktopResidency, desktopTrayIconPath, type DesktopResidency } from "./residency.js";
@@ -167,6 +168,7 @@ import {
 } from "./quit-coordinator.js";
 import { installDesktopProcessGuards } from "./process-guards.js";
 import { runDesktopRuntimeSmoke } from "./runtime-smoke.js";
+import { openStoreUpdates } from "./store-updates.js";
 import { createDesktopUpdateController } from "./update-controller.js";
 import { isDesktopUpdateReleaseEligible, isOfficialDesktopRelease } from "./update-eligibility.js";
 import { installDesktopAthleteFeedbackIpc } from "./athlete-feedback-ipc.js";
@@ -242,7 +244,6 @@ async function runDesktop(): Promise<void> {
     app.getPath("userData"),
     BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME,
   );
-  const updateVersionFloor = createDesktopUpdateVersionFloor({ root: desktopPreferencesRoot });
   const backgroundAtLoginPreference = createBackgroundAtLoginPreferenceStore({
     root: desktopPreferencesRoot,
   });
@@ -250,15 +251,7 @@ async function runDesktop(): Promise<void> {
   desktopStartedInBackground =
     !securitySmokeMode && (await shouldStartInBackgroundAtLogin(app, backgroundAtLoginPreference));
   const controller = new AbortController();
-  const scheduleInitialRefreshOperation = (delayMs: number, operation: () => void): void => {
-    if (controller.signal.aborted) return;
-    const timer = setTimeout(() => {
-      controller.signal.removeEventListener("abort", cancel);
-      operation();
-    }, delayMs);
-    const cancel = (): void => clearTimeout(timer);
-    controller.signal.addEventListener("abort", cancel, { once: true });
-  };
+  const scheduleInitialRefreshOperation = createAbortableScheduler(controller.signal);
   const environment = { ...process.env };
   const intervalsPortGate = { app, hidden: desktopAcceptanceHidden, environment };
   const rendererSource = resolveDesktopRendererSource(
@@ -332,7 +325,15 @@ async function runDesktop(): Promise<void> {
     if (!securitySmokeShutdownAccepted) return;
     await writeSecuritySmokeShutdownStage(process.stdout, stage);
   };
-  const updateController = createDesktopUpdateController({
+  let window: BrowserWindow | null = null;
+  const currentWindow = (): BrowserWindow | null =>
+    window !== null && !window.isDestroyed() && !window.webContents.isDestroyed() ? window : null;
+  const storeUpdates = openStoreUpdates(app, {
+    securitySmokeMode,
+    root: desktopPreferencesRoot,
+    mainWindow: currentWindow,
+  });
+  const feedUpdates = createDesktopUpdateController({
     releaseEligible: isDesktopUpdateReleaseEligible({
       isPackaged: app.isPackaged,
       platform: process.platform,
@@ -342,7 +343,7 @@ async function runDesktop(): Promise<void> {
     }),
     currentVersion: app.getVersion(),
     platform: process.platform,
-    versionFloor: updateVersionFloor,
+    versionFloor: createDesktopUpdateVersionFloor({ root: desktopPreferencesRoot }),
     loadUpdater: async () => {
       const { default: electronUpdater } = await import("electron-updater");
       return electronUpdater.autoUpdater;
@@ -350,6 +351,7 @@ async function runDesktop(): Promise<void> {
     nativeUpdater: autoUpdater,
     requestQuit: () => app.quit(),
   });
+  const updateController = storeUpdates ?? feedUpdates;
   const desktopRelease: DesktopRelease = {
     official:
       !desktopAcceptanceHidden &&
@@ -514,20 +516,12 @@ async function runDesktop(): Promise<void> {
     ): Promise<void> => {
       await credentialEncryption.retireKeychainKey(proof);
     };
-    const credentialRecoveryStatus = async (): Promise<DesktopCredentialRecoveryStatus> => {
-      const snapshot = await credentialEncryption.credentialRecoverySnapshot();
-      const selected = snapshot.selection;
-      if (selected.status === "keychain") {
-        return {
-          state: "ready",
-          unverifiedEnvelopes: snapshot.unverifiedEnvelopes,
-        };
-      }
-      if (selected.status === "safe-storage") {
-        return { state: "ready", unverifiedEnvelopes: 0 };
-      }
-      return { state: desktopCredentialRecoveryFailureState(selected.code) };
-    };
+    const findUnusableKeyFolder = unusableKeyFolderFinder({
+      credentialRoot,
+      telegramRoot: telegramCredentialRoot,
+    });
+    const credentialRecoveryStatus = () =>
+      readCredentialRecoveryStatus(credentialEncryption, findUnusableKeyFolder);
     if (process.platform === "darwin") {
       const selected = credentialEncryption.selection;
       process.stderr.write(
@@ -536,11 +530,8 @@ async function runDesktop(): Promise<void> {
           : `desktop-credential-backend ${selected.status}\n`,
       );
     }
-    let window: BrowserWindow | null = null;
     let windowCreation: Promise<BrowserWindow> | undefined;
     const rendererNavigationTracker = createDesktopRendererNavigationTracker<BrowserWindow>();
-    const currentWindow = (): BrowserWindow | null =>
-      window !== null && !window.isDestroyed() && !window.webContents.isDestroyed() ? window : null;
     const startRendererNavigation = (
       target: BrowserWindow,
       navigationUrl: string,
@@ -662,6 +653,10 @@ async function runDesktop(): Promise<void> {
         }
       }
     };
+    const announceSignInSettled = (): void => {
+      const visibleWindow = currentWindow();
+      if (visibleWindow !== null) announceIntervalsSignInSettled(visibleWindow.webContents);
+    };
     const lifecycle = new DesktopDaemonLifecycle(supervisor, resolution, {
       prepareReady: ({ connection, signal }) => reapplyCredentials(connection, signal),
       onTransition: publishLifecycle,
@@ -676,6 +671,7 @@ async function runDesktop(): Promise<void> {
               (credentialRuntimeRevisions.get(slot) ?? 0) === (prepared.revisions.get(slot) ?? 0),
           );
           preparedRuntimeBindings.delete(current.generation);
+          announceSignInSettled();
         }
         const visibleWindow = currentWindow();
         if (current.owner !== "app-supervised") {
@@ -750,7 +746,7 @@ async function runDesktop(): Promise<void> {
       }
       return snapshot;
     };
-    const verifyActiveIntervalsCredential = createActiveIntervalsCredentialPreflight({
+    const checkIntervalsKey = createActiveIntervalsCredentialPreflight({
       currentBinding: () => activeRuntimeBinding,
       lifecycleSnapshot: () => daemonLifecycle?.snapshot(),
     });
@@ -786,7 +782,26 @@ async function runDesktop(): Promise<void> {
       }
       return value;
     };
-    const vault = createCredentialVault({
+    const onReadyCoach = async <T>(
+      slot: DesktopCredentialSlot,
+      change: (binding: RuntimeBinding) => Promise<T>,
+    ): Promise<T> => {
+      const binding = activeRuntimeBinding;
+      const lifecycleState = daemonLifecycle?.snapshot();
+      if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
+      const result = await change(binding);
+      const currentLifecycleState = daemonLifecycle?.snapshot();
+      if (
+        activeRuntimeBinding !== binding ||
+        currentLifecycleState?.status !== "ready" ||
+        currentLifecycleState.generation !== lifecycleState.generation
+      ) {
+        if (slot !== "intervals-icu") failModelCredentialRuntimeStates();
+        throw new TypeError();
+      }
+      return result;
+    };
+    const storedVault = createCredentialVault({
       root: credentialRoot,
       encryption: credentialEncryption.encryption,
       serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
@@ -811,58 +826,32 @@ async function runDesktop(): Promise<void> {
           return canPublish;
         };
       },
-      async applyCredential(slot, value, selection, catalogSnapshot, verificationApproval) {
-        const binding = activeRuntimeBinding;
-        const lifecycleState = daemonLifecycle?.snapshot();
-        if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
-        const request = runtimeConfigurationForCredential(slot, value, selection, catalogSnapshot);
-        await applyExplicitCredentialToRuntime(binding.credentials, request, verificationApproval);
-        const currentLifecycleState = daemonLifecycle?.snapshot();
-        if (
-          activeRuntimeBinding !== binding ||
-          currentLifecycleState?.status !== "ready" ||
-          currentLifecycleState.generation !== lifecycleState.generation
-        ) {
-          if (slot !== "intervals-icu") failModelCredentialRuntimeStates();
-          throw new TypeError();
-        }
+      applyCredential(slot, value, selection, catalogSnapshot, verificationApproval) {
+        return signInRetry.observeFirstSend(slot, () =>
+          onReadyCoach(slot, ({ credentials }) =>
+            applyExplicitCredentialToRuntime(
+              credentials,
+              runtimeConfigurationForCredential(slot, value, selection, catalogSnapshot),
+              verificationApproval,
+            ),
+          ),
+        );
       },
       reapplyCredential(slot, value, stored) {
-        return signInRetry.observe(slot, async () => {
-          const binding = activeRuntimeBinding;
-          const lifecycleState = daemonLifecycle?.snapshot();
-          if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
-          const status = await binding.credentials.reapplyStoredCredential(slot, value, stored);
-          const currentLifecycleState = daemonLifecycle?.snapshot();
-          if (
-            activeRuntimeBinding !== binding ||
-            currentLifecycleState?.status !== "ready" ||
-            currentLifecycleState.generation !== lifecycleState.generation
-          ) {
-            if (slot !== "intervals-icu") failModelCredentialRuntimeStates();
-            throw new TypeError();
-          }
-          return status;
-        });
+        return signInRetry.observe(slot, value, (approval) =>
+          onReadyCoach(slot, ({ credentials }) =>
+            credentials.reapplyStoredCredential(slot, value, stored, approval),
+          ),
+        );
       },
-      async clearCredential(slot) {
-        const binding = activeRuntimeBinding;
-        const lifecycleState = daemonLifecycle?.snapshot();
-        if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
-        const result = await binding.credentials.clearCredential(slot);
-        const currentLifecycleState = daemonLifecycle?.snapshot();
-        if (
-          activeRuntimeBinding !== binding ||
-          currentLifecycleState?.status !== "ready" ||
-          currentLifecycleState.generation !== lifecycleState.generation
-        ) {
-          if (slot !== "intervals-icu") failModelCredentialRuntimeStates();
-          throw new TypeError();
-        }
-        return result;
-      },
+      clearCredential: (slot) =>
+        onReadyCoach(slot, ({ credentials }) => credentials.clearCredential(slot)),
     });
-    const signInRetry = createIntervalsSignInRetry({ vault, net, powerMonitor }, controller.signal);
+    const vault = withNamedKeyFolder(storedVault, findUnusableKeyFolder);
+    const signInRetry = createIntervalsSignInRetry(
+      { vault, net, powerMonitor, check: checkIntervalsKey, onSettled: announceSignInSettled },
+      controller.signal,
+    );
     const reapplyCredentials = async (
       connection: DesktopDaemonConnection,
       signal: AbortSignal,
@@ -870,15 +859,13 @@ async function runDesktop(): Promise<void> {
       if (signal.aborted) throw signal.reason;
       const revisions = new Map(credentialRuntimeRevisions);
       const successor = createRuntimeBinding(connection);
-      const successorVault = createCredentialVault({
+      const successorVault = createSuccessorCredentialVault({
         root: credentialRoot,
         encryption: credentialEncryption.encryption,
         serializeCredentialMutation,
         serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
-        async applyCredential(slot, value) {
-          await successor.credentials.applyExplicit(runtimeConfigurationForCredential(slot, value));
-        },
-        reapplyCredential: successor.credentials.reapplyStoredCredential,
+        credentials: successor.credentials,
+        signInRetry,
       });
       await successorVault.reapplyConfigured();
       const successorStatuses = await successorVault.credentialStatuses();
@@ -1088,9 +1075,11 @@ async function runDesktop(): Promise<void> {
             retryCredentialRecovery: () =>
               credentialEncryption.retryKeychain().then(() => credentialRecoveryStatus()),
             resetAllCredentials,
+            findUnusableKeyFolder,
             revokeIntervalsAccess: intervalsRevokePort(intervalsPortGate),
             isTrusted: (event) =>
               isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
+            signInWaitsForReply: signInRetry.waitsForReply,
             openRouter: openRouterAuthDependencies({
               ...intervalsPortGate,
               clipboard,
@@ -1257,12 +1246,13 @@ async function runDesktop(): Promise<void> {
       ipcMain,
       ...intervalsSignInPorts(intervalsPortGate),
       vault,
+      signInWaitsForReply: signInRetry.waitsForReply,
       signal: controller.signal,
       isTrusted: (event) => isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
       verifyCredential: createDesktopIntervalsCredentialVerifier({
         storePath: intervalsStorePath,
         readRuntimeConfig: readActiveRuntimeConfig,
-        verifyWithDaemon: verifyActiveIntervalsCredential,
+        verifyWithDaemon: checkIntervalsKey,
       }),
     });
     desktopUsage.installIpc(ipcMain, mainWindow.current);
@@ -1283,6 +1273,7 @@ async function runDesktop(): Promise<void> {
         process.stderr.write(`desktop-residency-failure ${operation}\n`);
       },
       onTrayItem: usageFollow.trayItem,
+      holdMainWindow: storeUpdates?.isInstallRequested,
     });
     if (process.platform === "win32") {
       traceDesktopStartupStage("bind-activation");
@@ -1433,9 +1424,7 @@ async function exitSecondaryDesktop(): Promise<void> {
   }
 }
 
-if (process.argv.includes("--desktop-keychain-binding-probe")) {
-  void runKeychainBindingProbe().catch(() => app.exit(1));
-} else {
+if (!startRequestedPackagedProbe(process.argv)) {
   traceDesktopStartupStage("single-instance-lock");
   const primaryInstance = app.requestSingleInstanceLock();
   if (!primaryInstance) {

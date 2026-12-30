@@ -29,6 +29,7 @@ import { createGoalEventCandidateSource } from "../src/goal-event-candidate-sour
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { FIXED_WEEK, setPlanCreationInputs } from "./helpers/plan-creation-v2.js";
+import { holdsNoStoreLane } from "../src/store-runtime.js";
 
 const roots: string[] = [];
 const stores: CoachStoreWriterContext["store"][] = [];
@@ -139,14 +140,17 @@ function runtime(): LocalStoreRuntime {
     attemptLedgerForRun: () => ledger,
     runWindow: window,
     async runWindowAfter(work) {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return window();
     },
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     abortActiveWindow: () => () => {},
     async runActivityWrite(work) {
-      return { value: await runExclusive(work), activityReadAvailable: true };
+      return {
+        value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
+        activityReadAvailable: true,
+      };
     },
     startScheduler() {},
     async close() {},
@@ -166,8 +170,6 @@ function backend(): CoachEngine {
     resumeCoachDecision: async () => {
       throw new Error("not implemented");
     },
-    resetSession: async () => ({ memoryFlushed: true }),
-    hasSession: async () => ({ hasSession: false }),
     getAthleteState: async () => ({}) as never,
   };
 }

@@ -130,16 +130,6 @@ describe("Plan coach authority", () => {
       },
     );
     vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-    vi.doMock("../src/agent/codex/oauth.js", () => ({
-      refreshCodexToken: vi.fn(),
-      loginCodex: vi.fn(),
-    }));
-    vi.doMock("../src/auth/profiles.js", () => ({
-      getFreshToken: vi.fn(async () => "token"),
-      loadProfile: vi.fn(),
-      saveProfile: vi.fn(),
-      RefreshTokenReusedError: class extends Error {},
-    }));
     const config = baseAgentConfig(join(root, "data"));
     const ports = createEngineHostAdapter({
       config,
@@ -224,16 +214,6 @@ describe("Plan coach authority", () => {
           });
     });
     vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-    vi.doMock("../src/agent/codex/oauth.js", () => ({
-      refreshCodexToken: vi.fn(),
-      loginCodex: vi.fn(),
-    }));
-    vi.doMock("../src/auth/profiles.js", () => ({
-      getFreshToken: vi.fn(async () => "token"),
-      loadProfile: vi.fn(),
-      saveProfile: vi.fn(),
-      RefreshTokenReusedError: class extends Error {},
-    }));
     const config = baseAgentConfig(join(root, "data"));
     const ports = createEngineHostAdapter({
       config,
@@ -297,16 +277,6 @@ describe("Plan coach authority", () => {
       },
     );
     vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-    vi.doMock("../src/agent/codex/oauth.js", () => ({
-      refreshCodexToken: vi.fn(),
-      loginCodex: vi.fn(),
-    }));
-    vi.doMock("../src/auth/profiles.js", () => ({
-      getFreshToken: vi.fn(async () => "token"),
-      loadProfile: vi.fn(),
-      saveProfile: vi.fn(),
-      RefreshTokenReusedError: class extends Error {},
-    }));
     const config = baseAgentConfig(join(root, "data"));
     const ports = createEngineHostAdapter({
       config,
@@ -338,7 +308,7 @@ describe("Plan coach authority", () => {
       ),
     ).resolves.toBe("What is your weekly availability?");
 
-    expect(ports.chatStore.hasSession(chatId)).toBe(false);
+    expect((await ports.chatStore.load(chatId)).messages).toEqual([]);
     expect(deferred).toMatchObject({
       chatId,
       turnId: "deferred-plan-turn",
@@ -395,16 +365,6 @@ describe("Plan coach authority", () => {
       },
     );
     vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-    vi.doMock("../src/agent/codex/oauth.js", () => ({
-      refreshCodexToken: vi.fn(),
-      loginCodex: vi.fn(),
-    }));
-    vi.doMock("../src/auth/profiles.js", () => ({
-      getFreshToken: vi.fn(async () => "token"),
-      loadProfile: vi.fn(),
-      saveProfile: vi.fn(),
-      RefreshTokenReusedError: class extends Error {},
-    }));
     const config = baseAgentConfig(join(root, "data"));
     const ports = createEngineHostAdapter({
       config,
@@ -500,16 +460,6 @@ describe("Plan coach authority", () => {
       return response({ text: "I will save the Plan and push workouts to your calendar." });
     });
     vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-    vi.doMock("../src/agent/codex/oauth.js", () => ({
-      refreshCodexToken: vi.fn(),
-      loginCodex: vi.fn(),
-    }));
-    vi.doMock("../src/auth/profiles.js", () => ({
-      getFreshToken: vi.fn(async () => "token"),
-      loadProfile: vi.fn(),
-      saveProfile: vi.fn(),
-      RefreshTokenReusedError: class extends Error {},
-    }));
     const config = baseAgentConfig(join(root, "data"));
     const ports = createEngineHostAdapter({
       config,

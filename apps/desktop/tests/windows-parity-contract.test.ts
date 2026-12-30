@@ -149,6 +149,7 @@ describe("Windows parity automation contract", () => {
       "requestPackagedShutdown(running.shutdownInput ?? running.child.stdin)",
     );
     expect(packagedSelfTest).toContain("await controlPipe.close()");
+    expect(packagedSelfTest).toContain("const storeBinding = await checkInstalledStoreBinding({");
     const controlConnect = desktopMain.indexOf("connectSecuritySmokeControlPipe(");
     const controlWait = desktopMain.indexOf(
       "waitForSecuritySmokeShutdown(securitySmokeControlPipe)",

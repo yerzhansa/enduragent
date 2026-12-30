@@ -21,6 +21,7 @@ import {
   type SqlReadStore,
   type SyncBudget,
 } from "@enduragent/kernel/store";
+import { correctStoredRideDays } from "@enduragent/kernel/ingest";
 import type { ReferenceCaptureManifest } from "@enduragent/kernel/reference/capture";
 import type { ProducedLocalBundle } from "@enduragent/kernel/reference/local-bundle";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
@@ -97,7 +98,9 @@ interface Lane {
   readonly waiting: Array<() => void>;
 }
 
-type OffStoreLane = <T>(wait: () => Promise<T>) => Promise<T>;
+export type OffStoreLane = <T>(wait: () => Promise<T>) => Promise<T>;
+
+export const holdsNoStoreLane: OffStoreLane = (wait) => wait();
 
 const BODILESS_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
 
@@ -256,7 +259,9 @@ export class StoreRuntime {
     if (this.activeWindow !== undefined) return this.activeWindow;
     const task = this.admit(
       [this.windowLane, this.storeLane],
-      (signal, offStoreLane) => this.runWindowInternal(signal, offStoreLane),
+      this.onCorrectedRideDays((signal, offStoreLane) =>
+        this.runWindowInternal(signal, offStoreLane),
+      ),
       "window",
     );
     this.installActiveWindow(task);
@@ -264,22 +269,42 @@ export class StoreRuntime {
   }
 
   runWindowAfter(
-    work: (signal: AbortSignal, fetchOffStoreLane: typeof globalThis.fetch) => Promise<void>,
+    work: (
+      signal: AbortSignal,
+      fetchOffStoreLane: typeof globalThis.fetch,
+      offStoreLane: OffStoreLane,
+    ) => Promise<void>,
   ): Promise<StoreWindowResult> {
     if (typeof work !== "function")
       return Promise.reject(new TypeError("Window work must be a function."));
     if (this.closed) return Promise.reject(new Error("Store runtime is closed."));
     const task = this.admit(
       [this.windowLane, this.storeLane],
-      async (signal, offStoreLane) => {
-        await work(signal, this.fetchOffStoreLane(offStoreLane));
+      this.onCorrectedRideDays(async (signal, offStoreLane) => {
+        await work(signal, this.fetchOffStoreLane(offStoreLane), offStoreLane);
         signal.throwIfAborted();
         return await this.runWindowInternal(signal, offStoreLane);
-      },
+      }),
       "window",
     );
     this.installActiveWindow(task);
     return task;
+  }
+
+  private onCorrectedRideDays<T>(
+    work: (signal: AbortSignal, offStoreLane: OffStoreLane) => Promise<T>,
+  ): typeof work {
+    const store = this.options.writerContext?.store;
+    if (store === undefined) return work;
+    return async (signal, offStoreLane) => {
+      try {
+        const count = await correctStoredRideDays(store);
+        if (count > 0) this.logger.info("stored_ride_days_corrected", { count });
+      } catch (error) {
+        this.logger.warn("stored_ride_days_not_corrected", error);
+      }
+      return work(signal, offStoreLane);
+    };
   }
 
   private fetchOffStoreLane(offStoreLane: OffStoreLane): typeof globalThis.fetch {
@@ -299,7 +324,7 @@ export class StoreRuntime {
   }
 
   runOutsideWindow<T>(
-    work: (signal: AbortSignal, offStoreLane?: OffStoreLane) => Promise<T>,
+    work: (signal: AbortSignal, offStoreLane: OffStoreLane) => Promise<T>,
   ): Promise<T> {
     if (typeof work !== "function") {
       return Promise.reject(new TypeError("Exclusive work must be a function."));
@@ -522,7 +547,7 @@ LIMIT 1`,
   }
 
   runActivityWrite<T>(
-    work: (signal: AbortSignal, offStoreLane?: OffStoreLane) => Promise<T>,
+    work: (signal: AbortSignal, offStoreLane: OffStoreLane) => Promise<T>,
     workoutKeys: (value: T) => readonly string[],
   ): Promise<StoreWriteResult<T>> {
     return this.runOutsideWindow(async (signal, offStoreLane) => {

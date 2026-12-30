@@ -16,6 +16,7 @@ import {
 import { intervalsRecords, readRideData } from "./plan-calendar-ride-data.js";
 import type { RideFilePort, RideIntervalsPort } from "./ride-file-icu.js";
 import { lapsOffThread, type RideFileParseLimits } from "./ride-file-thread.js";
+import { saveIfRideInApp } from "./ride-in-app.js";
 import {
   CALCULATED_LAP_FIELDS,
   lapNumbersFromSamples,
@@ -162,7 +163,9 @@ export function createRideRows(deps: RideRowsDeps): RideRows {
           ? { kind: "file", laps: [], readAtMs: deps.now() }
           : await parsed(answer.bytes, rideStartS);
     if (read === null) throw new Error("The answer is not a ride file.");
-    await deps.store.transaction(() => lapRepository.replace(activityId, read));
+    await saveIfRideInApp(deps.store, { activityId, providerActivityId }, () =>
+      lapRepository.replace(activityId, read),
+    );
   };
 
   const downloadIntervals = async (
@@ -172,7 +175,7 @@ export function createRideRows(deps: RideRowsDeps): RideRows {
     const answer = await deps.intervals.intervals(providerActivityId);
     const intervals = answer.kind === "none" ? [] : intervalRowsOf(answer.payload);
     if (intervals === null) throw new Error("The answer is not a list of intervals.");
-    await deps.store.transaction(() =>
+    await saveIfRideInApp(deps.store, { activityId, providerActivityId }, () =>
       intervalRepository.save(activityId, { readAtMs: deps.now(), intervals }),
     );
   };

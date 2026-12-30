@@ -1,9 +1,11 @@
+import { UnusableKeyFolderSchema } from "@enduragent/coach-contract";
 import type { IpcRenderer } from "electron";
 import {
   DESKTOP_INTERVALS_SIGN_IN_CANCEL_CHANNEL,
   DESKTOP_INTERVALS_SIGN_IN_CHANNEL,
   DESKTOP_INTERVALS_SIGN_IN_PROGRESS_CHANNEL,
   DESKTOP_INTERVALS_SIGN_IN_REOPEN_CHANNEL,
+  DESKTOP_INTERVALS_SIGN_IN_SETTLED_CHANNEL,
 } from "../main/constants.js";
 import { displayableAthleteName } from "../main/intervals-athlete-name.js";
 import { exactKeys, record, RUNTIME_STATES } from "./shape.js";
@@ -28,6 +30,7 @@ const INTERVALS_CREDENTIAL_REFUSAL_REASONS = new Set([
   "unsafe-backend",
   "storage-failed",
   "runtime-unavailable",
+  ...UnusableKeyFolderSchema.options,
 ]);
 
 function parseIntervalsCredentialCurrent(value: unknown): unknown {
@@ -116,6 +119,10 @@ export function createIntervalsSignInBridge(ipc: Pick<IpcRenderer, "invoke" | "o
     if (phase === undefined) return;
     for (const listener of listeners) queueMicrotask(() => listener(phase));
   });
+  const settledListeners = new Set<() => void>();
+  ipc.on(DESKTOP_INTERVALS_SIGN_IN_SETTLED_CHANNEL, () => {
+    for (const listener of settledListeners) listener();
+  });
   return {
     signInWithIntervals: async (...args: unknown[]) => {
       requireZeroArguments(args);
@@ -135,6 +142,14 @@ export function createIntervalsSignInBridge(ipc: Pick<IpcRenderer, "invoke" | "o
       listeners.add(typedListener);
       return (): void => {
         listeners.delete(typedListener);
+      };
+    },
+    onIntervalsSignInSettled: (listener: unknown) => {
+      if (typeof listener !== "function") throw new TypeError();
+      const typedListener = listener as () => void;
+      settledListeners.add(typedListener);
+      return (): void => {
+        settledListeners.delete(typedListener);
       };
     },
   };

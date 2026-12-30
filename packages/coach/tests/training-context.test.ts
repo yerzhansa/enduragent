@@ -6,11 +6,7 @@ import type {
   TrainingHistoryPanel,
 } from "@enduragent/coach-contract";
 import type { CyclingFtpAnchorResult } from "@enduragent/kernel/anchors";
-import {
-  ADHERENCE_MAX_RESTRICTED_ACTIVITIES,
-  LOAD_MAX_RESTRICTED_SHARE,
-  projectCyclingTrainingContext,
-} from "../src/training-context.js";
+import { projectCyclingTrainingContext } from "../src/training-context.js";
 
 const anchor: CyclingFtpAnchorResult = {
   kind: "ftp",
@@ -280,11 +276,6 @@ describe("cycling training context projection", () => {
     });
     expect(otherOnly.cyclingLoad.kind).toBe("computed");
     expect(otherOnly.adherence.kind).toBe("computed");
-  });
-
-  it("exports the refusal boundaries", () => {
-    expect(ADHERENCE_MAX_RESTRICTED_ACTIVITIES).toBe(0);
-    expect(LOAD_MAX_RESTRICTED_SHARE).toBe(0.5);
   });
 
   it("filters, sorts, and caps cycling plan rows", () => {

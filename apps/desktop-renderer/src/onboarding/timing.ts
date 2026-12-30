@@ -22,6 +22,28 @@ export async function settleWithin<T>(
   }
 }
 
+export interface CatchUpRead {
+  readonly refresh: () => void;
+  readonly catchUp: () => void;
+}
+
+export function createCatchUpRead(ports: {
+  readonly blocked: () => boolean;
+  readonly read: () => void;
+}): CatchUpRead {
+  let missed = false;
+  const refresh = (): void => {
+    missed = ports.blocked();
+    if (!missed) ports.read();
+  };
+  return {
+    refresh,
+    catchUp: () => {
+      if (missed) refresh();
+    },
+  };
+}
+
 export function afterNextPaint(callback: () => void): () => void {
   if (typeof requestAnimationFrame !== "function") {
     const timer = setTimeout(callback, 0);
