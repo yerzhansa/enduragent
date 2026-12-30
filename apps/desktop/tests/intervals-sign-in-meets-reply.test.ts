@@ -366,6 +366,15 @@ describe("an intervals.icu sign-in that meets a reply", () => {
         (coach: Coach) => (coach.checkRefuses = "malformed-athlete-response"),
       ],
       [
+        "intervals.icu was too slow to answer",
+        (coach: Coach) => (coach.checkRefuses = "validation-timeout"),
+      ],
+      [
+        "the coach could not read its saved data for",
+        (coach: Coach) => (coach.checkRefuses = "store-unavailable"),
+      ],
+      ["the coach stopped", (coach: Coach) => (coach.checkRefuses = "validation-aborted")],
+      [
         "the coach did not answer",
         (coach: Coach) => {
           coach.whenChecked = () => {
