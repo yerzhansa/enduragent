@@ -66,6 +66,8 @@ const FAULTS: Record<Model, readonly (readonly [ruleOff: string, caughtBy: strin
     ["first-answer-counts", "OneAnswer"],
     ["waiting-option-can-go", "DeleteIsNeverStuck"],
     ["one-card-per-turn", "OneCardPerTurn"],
+    ["tell-the-saved-note", "NothingIsSavedTwice"],
+    ["claim-keeps-the-note", "NothingIsSavedTwice"],
     ["delete-waits-for-messages", "NothingErasedUnanswered"],
     ["delete-waits-for-options", "NothingErasedUnanswered"],
     ["stopped-holds-the-queue", "TurnTakesItsSteps"],
@@ -126,6 +128,8 @@ const FAULTS: Record<Model, readonly (readonly [ruleOff: string, caughtBy: strin
     ["unsaved-holds-the-queue", "LaterMessagesWait"],
     ["save-again-without-a-press", "KeptReplyEnds"],
     ["saving-wakes-the-queue", "NextMessageGoes"],
+    ["part-is-no-reply", "OnlyAFinishedReplyIsSaved"],
+    ["new-try-forgets-the-end", "EndIsTrue"],
   ],
   CustomWorkoutActions: [
     ["one-action-at-a-time", "KeepOrRestoreNotBoth"],

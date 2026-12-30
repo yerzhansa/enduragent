@@ -11,6 +11,11 @@ EXTENDS Integers, FiniteSets, TLC
   saves. Discard drops the reply. A quit loses it, and after that the turn is an
   ordinary stopped reply: Retry asks the AI again.
 
+  A reply that was cut off before its end is not a finished reply. Its written part
+  goes into the history as a try that did not finish, or it is lost when the disk is
+  full. It is never kept as a reply, so Retry asks the AI again. The claim keeps how
+  the reply ended, and the window reads it after a restart.
+
   From a saved reply on, the steps are the same as in DesktopChat.tla, so cards
   and questions are not here.
 
@@ -25,7 +30,8 @@ CONSTANTS
 AllRules == {
   "keep-the-reply", "retry-only-saves", "forget-after-saving", "save-only-this-turn",
   "one-save-at-a-time", "close-saved-turns", "send-in-order", "unsaved-holds-the-queue",
-  "save-again-without-a-press", "saving-wakes-the-queue" }
+  "save-again-without-a-press", "saving-wakes-the-queue", "part-is-no-reply",
+  "new-try-forgets-the-end" }
 
 ASSUME Without \subseteq AllRules
 
@@ -43,9 +49,13 @@ VARIABLES
   saving,    \* for each saver: the turn that it writes at this moment, or {}
   saves,     \* how many replies the history has for each message
   finished,  \* messages whose reply finished after the last start of the app
+  ended,     \* how the last try ended, as the claim keeps it: none, cut, or stopped
+             \* (by the athlete, or by a failure without text)
+  truth,     \* how the last try really ended: none, cut, stopped, or quit
   events
 
-vars == <<up, full, msg, reply, again, kept, saving, saves, finished, events>>
+vars == <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, events>>
+ending == <<ended, truth>>
 
 Claim == {m \in Msgs : msg[m] = "claimed"}
 Waiting == {m \in Msgs : msg[m] = "waiting"}
@@ -68,6 +78,8 @@ Init ==
   /\ saving = Nobody
   /\ saves = [m \in Msgs |-> 0]
   /\ finished = {}
+  /\ ended = "none"
+  /\ truth = "none"
   /\ events = 0
 
 (* ---- the athlete ---- *)
@@ -77,7 +89,7 @@ Send(m) ==
   /\ msg[m] = "new"
   /\ \A k \in Msgs : k < m => msg[k] # "new"
   /\ msg' = [msg EXCEPT ![m] = "waiting"]
-  /\ UNCHANGED <<up, full, reply, again, kept, saving, saves, finished, events>>
+  /\ UNCHANGED <<up, full, reply, again, kept, saving, saves, finished, ending, events>>
 
 BeginSave(saver, turn) ==
   /\ turn # {}
@@ -91,9 +103,14 @@ Retry ==
   /\ Settled
   /\ NoSaveRuns
   /\ IF IsKept /\ On("retry-only-saves")
-       THEN BeginSave("retry", kept) /\ UNCHANGED again
-       ELSE again' = TRUE /\ UNCHANGED saving
+       THEN BeginSave("retry", kept) /\ UNCHANGED <<again, ending>>
+       ELSE /\ again' = TRUE
+            /\ truth' = "none"
+            /\ ended' = IF On("new-try-forgets-the-end") THEN "none" ELSE ended
+            /\ UNCHANGED saving
   /\ UNCHANGED <<up, full, msg, reply, kept, saves, finished, events>>
+
+NoEnding == ended' = "none" /\ truth' = "none"
 
 (* The dropped reply can stay in memory: it belongs to a turn that is over. *)
 Discard ==
@@ -101,6 +118,7 @@ Discard ==
   /\ Settled
   /\ NoSaveRuns
   /\ msg' = [m \in Msgs |-> IF m \in Claim THEN "dropped" ELSE msg[m]]
+  /\ NoEnding
   /\ UNCHANGED <<up, full, reply, again, kept, saving, saves, finished, events>>
 
 (* ---- the coach process ---- *)
@@ -119,6 +137,7 @@ StartNext ==
   /\ \E turn \in NextTurns :
        msg' = [m \in Msgs |-> IF m \in turn THEN "claimed" ELSE msg[m]]
   /\ reply' = "thinking"
+  /\ NoEnding
   /\ UNCHANGED <<up, full, again, kept, saving, saves, finished, events>>
 
 StartAgain ==
@@ -126,18 +145,25 @@ StartAgain ==
   /\ again
   /\ again' = FALSE
   /\ reply' = "thinking"
-  /\ UNCHANGED <<up, full, msg, kept, saving, saves, finished, events>>
+  /\ UNCHANGED <<up, full, msg, kept, saving, saves, finished, ending, events>>
 
 Finish ==
   /\ reply = "thinking"
   /\ reply' = "made"
   /\ finished' = finished \cup Claim
-  /\ UNCHANGED <<up, full, msg, again, kept, saving, saves, events>>
+  /\ UNCHANGED <<up, full, msg, again, kept, saving, saves, ending, events>>
 
-StopOrFail ==
+(* When the disk is full, the claim perhaps cannot keep how the reply ended. *)
+EndsEarly(how) ==
   /\ reply = "thinking"
   /\ reply' = "none"
-  /\ UNCHANGED <<up, full, msg, again, kept, saving, saves, finished, events>>
+  /\ truth' = how
+  /\ ended' \in IF full THEN {ended, how} ELSE {how}
+  /\ kept' = IF how = "cut" /\ ~On("part-is-no-reply") THEN Claim ELSE kept
+  /\ UNCHANGED <<up, full, msg, again, saving, saves, finished, events>>
+
+StopOrFail == EndsEarly("stopped")
+CutOff == EndsEarly("cut")
 
 Save(turn) == saves' = [m \in Msgs |-> IF m \in turn THEN saves[m] + 1 ELSE saves[m]]
 
@@ -148,7 +174,7 @@ FirstSave ==
        THEN /\ kept' = IF On("keep-the-reply") THEN Claim ELSE kept
             /\ UNCHANGED saves
        ELSE Save(Claim) /\ UNCHANGED kept
-  /\ UNCHANGED <<up, full, msg, again, saving, finished, events>>
+  /\ UNCHANGED <<up, full, msg, again, saving, finished, ending, events>>
 
 (* At least every 15 seconds, and at every wake-up. *)
 TickSaves ==
@@ -158,7 +184,7 @@ TickSaves ==
   /\ NoSaveRuns
   /\ IsKept \/ ~On("save-only-this-turn")
   /\ BeginSave("tick", kept)
-  /\ UNCHANGED <<up, full, msg, reply, again, kept, saves, finished, events>>
+  /\ UNCHANGED <<up, full, msg, reply, again, kept, saves, finished, ending, events>>
 
 EndSave(saver) ==
   /\ saving[saver] # {}
@@ -167,12 +193,13 @@ EndSave(saver) ==
        THEN UNCHANGED <<kept, saves>>
        ELSE /\ Save(saving[saver])
             /\ kept' = IF On("forget-after-saving") THEN {} ELSE kept
-  /\ UNCHANGED <<up, full, msg, reply, again, finished, events>>
+  /\ UNCHANGED <<up, full, msg, reply, again, finished, ending, events>>
 
 CloseTurn ==
   /\ Stopped
   /\ InHistory(Claim)
   /\ msg' = [m \in Msgs |-> IF m \in Claim THEN "saved" ELSE msg[m]]
+  /\ NoEnding
   /\ UNCHANGED <<up, full, reply, again, kept, saving, saves, finished, events>>
 
 (* ---- outside events ---- *)
@@ -182,12 +209,12 @@ Fill ==
   /\ events < MaxEvents
   /\ full' = TRUE
   /\ events' = events + 1
-  /\ UNCHANGED <<up, msg, reply, again, kept, saving, saves, finished>>
+  /\ UNCHANGED <<up, msg, reply, again, kept, saving, saves, finished, ending>>
 
 Free ==
   /\ full
   /\ full' = FALSE
-  /\ UNCHANGED <<up, msg, reply, again, kept, saving, saves, finished, events>>
+  /\ UNCHANGED <<up, msg, reply, again, kept, saving, saves, finished, ending, events>>
 
 (* A quit during a save is a quit before it or after it. *)
 Quit ==
@@ -198,18 +225,19 @@ Quit ==
   /\ kept' = {}
   /\ saving' = Nobody
   /\ finished' = {}
+  /\ truth' = IF truth = "none" /\ Claim # {} /\ ~again THEN "quit" ELSE truth
   /\ events' = events + 1
-  /\ UNCHANGED <<full, msg, again, saves>>
+  /\ UNCHANGED <<full, msg, again, saves, ended>>
 
 Start ==
   /\ ~up
   /\ up' = TRUE
-  /\ UNCHANGED <<full, msg, reply, again, kept, saving, saves, finished, events>>
+  /\ UNCHANGED <<full, msg, reply, again, kept, saving, saves, finished, ending, events>>
 
 Next ==
   \/ \E m \in Msgs : Send(m)
   \/ Retry \/ Discard
-  \/ StartNext \/ StartAgain \/ Finish \/ StopOrFail
+  \/ StartNext \/ StartAgain \/ Finish \/ StopOrFail \/ CutOff
   \/ FirstSave \/ TickSaves \/ (\E s \in Savers : EndSave(s)) \/ CloseTurn
   \/ Fill \/ Free \/ Quit \/ Start
 
@@ -226,11 +254,19 @@ Spec ==
 
 SavedAtMostOnce == \A m \in Msgs : saves[m] <= 1
 
+(* What the window says about a stopped reply after a restart is true. When the app
+   closed during the reply, the claim says nothing about its end. *)
+EndIsTrue == (Stopped /\ ~IsKept /\ ~InHistory(Claim)) => ended \in {"none", truth}
+
 DiscardedIsNeverSaved == \A m \in Msgs : msg[m] = "dropped" => saves[m] = 0
 
 (* Only a quit loses a finished reply. Before that, the AI is never asked again. *)
 FinishedIsNotAskedAgain ==
   [][reply' = "thinking" /\ reply # "thinking" => Claim' \cap finished = {}]_vars
+
+(* The written part of a cut reply never comes into the history as the answer. *)
+OnlyAFinishedReplyIsSaved ==
+  [][\A m \in Msgs : saves'[m] > saves[m] => m \in finished]_vars
 
 LaterMessagesWait ==
   [][\A m \in Msgs : msg[m] = "waiting" /\ msg'[m] = "claimed" =>

@@ -22,6 +22,7 @@ Rules == {
   "check-the-ai-again", "read-the-limit-again", "coach-process-sends", "cards-never-block",
   "only-the-answer-closes", "first-answer-counts", "waiting-option-can-go", "one-card-per-turn",
   "delete-waits-for-messages", "delete-waits-for-options",
+  "tell-the-saved-note", "claim-keeps-the-note",
   "tell-every-change", "count-the-changes" }
 
 ASSUME Without \subseteq Rules
@@ -37,6 +38,8 @@ VARIABLES
   answered,  \* how many stored replies each message has
   reply,     \* the one reply slot: none talk saved stored posted
   made,      \* the cards that this turn already made; Retry keeps it
+  noted,     \* a note that this turn saved in the memory: if the claim still has it,
+             \* and how many times the memory got it
   ai,        \* none ok bad (the provider refuses the key, credit or model)
   hold,      \* why the sender waits: refused (the last try), limit (the daily limit),
              \* lifted (the limit is over, and nobody looked)
@@ -45,13 +48,16 @@ VARIABLES
 
 talk   == <<msg, about, pending, answered>>
 access == <<ai, hold>>
-vars   == <<window, events, talk, reply, made, access, question>>
+cards  == <<made, noted>>
+vars   == <<window, events, talk, reply, cards, access, question>>
 
 Waits   == {"waiting", "again"}
 NotDone == Waits \cup {"running", "stopped"}
 OfOption == NotDone \cup {"replied", "gone", "erased"}
 Cards   == {"question", "plan", "workout"}
 Nothing == [card \in Cards |-> 0]
+NoNote  == [claim |-> FALSE, times |-> 0]
+NewTurn == made' = Nothing /\ noted' = NoNote
 
 TypeOK ==
   /\ WindowTypeOK /\ shown \in 0..MaxAsk
@@ -61,6 +67,7 @@ TypeOK ==
   /\ answered \in [Msgs -> 0..2]
   /\ reply \in TurnStates \ {"paused"}
   /\ made \in [Cards -> 0..2]
+  /\ noted \in [claim : BOOLEAN, times : 0..2]
   /\ ai \in {"none", "ok", "bad"} /\ hold \subseteq {"refused", "limit", "lifted"}
   /\ question \in [Asks -> {"none", "open", "message", "skip", "cleared"} \cup OfOption]
 
@@ -103,7 +110,7 @@ Init ==
   /\ about = [m \in Msgs |-> 0] /\ pending = [m \in Msgs |-> "no"]
   /\ answered = [m \in Msgs |-> 0]
   /\ reply = (IF msg[1] = "running" THEN "talk" ELSE "none")
-  /\ made = Nothing
+  /\ made = Nothing /\ noted = NoNote
   /\ ai \in {"none", "ok", "bad"} /\ hold = {}
   /\ \E first \in {"none", "open"} \cup (IF msg[1] = "new" THEN {"waiting"} ELSE {}) :
        question = [q \in Asks |-> IF q = 1 THEN first ELSE "none"]
@@ -118,7 +125,7 @@ Send(m) ==
   /\ \A earlier \in Msgs : earlier < m => msg[earlier] # "new"
   /\ msg' = [msg EXCEPT ![m] = "outbox"]
   /\ about' = [about EXCEPT ![m] = shown]
-  /\ UNCHANGED <<window, events, pending, answered, reply, made, access, question>>
+  /\ UNCHANGED <<window, events, pending, answered, reply, cards, access, question>>
 
 \* The coach process saves the message. The answer to the window can get lost.
 \* A send that is on its way can arrive after the athlete pressed Remove, and
@@ -136,7 +143,7 @@ Accept(m) ==
   /\ \/ UNCHANGED <<pending, events>>
      \/ pending[m] # "remove" /\ Event /\ pending' = [pending EXCEPT ![m] = "resend"]
   /\ Tell
-  /\ UNCHANGED <<answered, reply, made, access, question>>
+  /\ UNCHANGED <<answered, reply, cards, access, question>>
 
 \* The window sends it again with the same id.
 SendAgain(m) ==
@@ -144,7 +151,7 @@ SendAgain(m) ==
   /\ msg' = (IF msg[m] = "replied" /\ ~On("accept-once")
              THEN [msg EXCEPT ![m] = "waiting"] ELSE msg)
   /\ Tell
-  /\ UNCHANGED <<events, about, answered, reply, made, access, question>>
+  /\ UNCHANGED <<events, about, answered, reply, cards, access, question>>
 
 \* Takes one message out of the queue. An answer that is removed opens the question
 \* again, because the question closes only when the answer goes. A refused turn
@@ -153,14 +160,14 @@ TakeOut(m) ==
   IF msg[m] = "again"
   THEN /\ msg' = [x \in Msgs |-> IF x = m \/ (msg[x] = "again" /\ ~On("remove-takes-one"))
                                  THEN "gone" ELSE msg[x]]
-       /\ made' = (IF (\E x \in Msgs : msg'[x] = "again") /\ On("remove-keeps-the-turn")
-                   THEN made ELSE Nothing)
+       /\ IF (\E x \in Msgs : msg'[x] = "again") /\ On("remove-keeps-the-turn")
+            THEN UNCHANGED cards ELSE NewTurn
        /\ UNCHANGED about
   ELSE IF msg[m] \in {"outbox", "waiting"}
   THEN /\ msg' = [msg EXCEPT ![m] = "gone"]
        /\ about' = [about EXCEPT ![m] = 0]
-       /\ UNCHANGED made
-  ELSE UNCHANGED <<msg, about, made>>
+       /\ UNCHANGED cards
+  ELSE UNCHANGED <<msg, about, cards>>
 
 \* Remove works until the message goes. For a message that the window still
 \* holds, the window keeps the Remove until the coach process confirms it.
@@ -170,7 +177,7 @@ Remove(m) ==
      /\ UNCHANGED <<events, pending, answered, reply, access, question>>
   \/ /\ Up /\ (msg[m] = "outbox" \/ pending[m] = "resend") /\ pending[m] # "remove"
      /\ pending' = [pending EXCEPT ![m] = "remove"]
-     /\ UNCHANGED <<window, events, msg, about, answered, reply, made, access, question>>
+     /\ UNCHANGED <<window, events, msg, about, answered, reply, cards, access, question>>
 
 \* The coach process gets the Remove. When the reply already started, it says so,
 \* and the window shows the message again.
@@ -203,7 +210,7 @@ StartQueue ==
   /\ SenderMay /\ (Again \/ ~OptionWaits)
   /\ \E batch \in Batches :
        /\ msg' = [m \in Msgs |-> IF m \in batch THEN "running" ELSE msg[m]]
-       /\ made' = (IF \E m \in batch : msg[m] = "again" THEN made ELSE Nothing)
+       /\ IF \E m \in batch : msg[m] = "again" THEN UNCHANGED cards ELSE NewTurn
        /\ question' = (IF LastIsOpen
                             /\ (\E m \in batch : about[m] = Last \/ ~On("only-the-answer-closes"))
                        THEN [question EXCEPT ![Last] = "message"] ELSE question)
@@ -220,7 +227,7 @@ StartOption ==
        /\ question[q] \in Waits
        /\ On("retried-turn-goes-first") =>
             (question[q] = "again" \/ \A other \in Asks : question[other] # "again")
-       /\ made' = (IF question[q] = "again" THEN made ELSE Nothing)
+       /\ IF question[q] = "again" THEN UNCHANGED cards ELSE NewTurn
        /\ question' = [question EXCEPT ![q] = "running"]
   /\ reply' = "talk"
   /\ Tell
@@ -231,14 +238,19 @@ Become(from, to) ==
   /\ msg' = [m \in Msgs |-> IF msg[m] = from THEN to ELSE msg[m]]
   /\ question' = [q \in Asks |-> IF question[q] = from THEN to ELSE question[q]]
 
+\* The same turn tries again. The claim keeps the note that an earlier try saved.
+NextTry ==
+  /\ noted' = IF On("claim-keeps-the-note") THEN noted ELSE [noted EXCEPT !.claim = FALSE]
+  /\ UNCHANGED made
+
 \* The provider refuses the key, credit or model before any answer: the turn
 \* waits and goes by itself.
 Refused ==
   /\ Up /\ reply = "talk" /\ ai = "bad"
   /\ Become("running", "again")
   /\ hold' = hold \cup {"refused"} /\ reply' = "none"
-  /\ TellByRule
-  /\ UNCHANGED <<events, about, pending, answered, made, ai>>
+  /\ TellByRule /\ NextTry
+  /\ UNCHANGED <<events, about, pending, answered, ai>>
 
 \* Adding credit changes nothing in the app, so the app cannot see it. The coach
 \* process tries again by itself after some time, at its start, and when the
@@ -247,7 +259,7 @@ CheckAiAgain ==
   /\ Up /\ "refused" \in hold /\ Some(Waits) /\ On("check-the-ai-again")
   /\ hold' = hold \ {"refused"}
   /\ Tell
-  /\ UNCHANGED <<events, talk, reply, made, ai, question>>
+  /\ UNCHANGED <<events, talk, reply, cards, ai, question>>
 
 Answering == Up /\ reply = "talk" /\ ai = "ok"
 May(card) == On("one-card-per-turn") => made[card] = 0
@@ -258,13 +270,21 @@ Made(card) == made' = [made EXCEPT ![card] = IF @ < 2 THEN @ + 1 ELSE @]
 CoachAsks ==
   /\ Answering /\ May("question")
   /\ Last < MaxAsk /\ ~LastIsOpen /\ ~OptionWaits
-  /\ question' = [question EXCEPT ![Last + 1] = "open"] /\ Made("question")
+  /\ question' = [question EXCEPT ![Last + 1] = "open"] /\ Made("question") /\ UNCHANGED noted
   /\ Tell
   /\ UNCHANGED <<events, talk, reply, access>>
 
+\* The Coach saves a note in the memory at once, and not at the end of the reply. When
+\* an earlier try of this turn saved a note, the Coach is told so and nothing is saved.
+CoachSavesNote ==
+  /\ Answering /\ noted.times < 2
+  /\ On("tell-the-saved-note") => ~noted.claim
+  /\ noted' = [claim |-> TRUE, times |-> noted.times + 1]
+  /\ UNCHANGED <<window, events, talk, reply, made, access, question>>
+
 \* The check inside the reply ends with a card. ChatFeed.tla has the check.
 CoachChangesPlan ==
-  /\ Answering /\ May("plan") /\ Made("plan")
+  /\ Answering /\ May("plan") /\ Made("plan") /\ UNCHANGED noted
   /\ Tell
   /\ UNCHANGED <<events, talk, reply, access, question>>
 
@@ -274,6 +294,7 @@ SaveCards ==
   /\ Answering
   /\ reply' = "saved"
   /\ UNCHANGED made \/ (May("workout") /\ Made("workout"))
+  /\ UNCHANGED noted
   /\ Tell
   /\ UNCHANGED <<events, talk, access, question>>
 
@@ -282,16 +303,16 @@ StoreTurn ==
   /\ answered' = [m \in Msgs |-> IF msg[m] = "running" /\ answered[m] < 2
                                   THEN answered[m] + 1 ELSE answered[m]]
   /\ Tell
-  /\ UNCHANGED <<events, msg, about, pending, made, access, question>>
+  /\ UNCHANGED <<events, msg, about, pending, cards, access, question>>
 
 PostCard ==
   /\ Up /\ reply = "stored" /\ reply' = "posted"
   /\ Tell
-  /\ UNCHANGED <<events, talk, made, access, question>>
+  /\ UNCHANGED <<events, talk, cards, access, question>>
 
 CloseTurn ==
   /\ Up /\ reply = "posted" /\ reply' = "none"
-  /\ Become("running", "replied") /\ made' = Nothing
+  /\ Become("running", "replied") /\ NewTurn
   /\ Tell
   /\ UNCHANGED <<events, about, pending, answered, access>>
 
@@ -300,24 +321,24 @@ StopOrFail ==
   /\ Up /\ reply = "talk" /\ reply' = "none"
   /\ Become("running", "stopped")
   /\ Tell
-  /\ UNCHANGED <<events, about, pending, answered, made, access>>
+  /\ UNCHANGED <<events, about, pending, answered, cards, access>>
 
 Retry ==
   /\ Open /\ Stopped /\ ai # "none" /\ reply = "none"
-  /\ Become("stopped", "again")
+  /\ Become("stopped", "again") /\ NextTry
   /\ Tell
-  /\ UNCHANGED <<events, about, pending, answered, reply, made, access>>
+  /\ UNCHANGED <<events, about, pending, answered, reply, access>>
 
 RetryByItself ==
   /\ ~On("stopped-waits-for-retry")
   /\ Up /\ Stopped /\ AiReady /\ reply = "none"
   /\ Become("stopped", "again")
   /\ Tell
-  /\ UNCHANGED <<events, about, pending, answered, reply, made, access>>
+  /\ UNCHANGED <<events, about, pending, answered, reply, cards, access>>
 
 Discard ==
   /\ Open /\ Stopped
-  /\ Become("stopped", "gone") /\ made' = Nothing
+  /\ Become("stopped", "gone") /\ NewTurn
   /\ Tell
   /\ UNCHANGED <<events, about, pending, answered, reply, access>>
 
@@ -330,18 +351,18 @@ PressOption ==
                                   ELSE question[shown] \in {"open", "message", "skip", "cleared"}
   /\ question' = [question EXCEPT ![shown] = "waiting"]
   /\ Tell
-  /\ UNCHANGED <<events, talk, reply, made, access>>
+  /\ UNCHANGED <<events, talk, reply, cards, access>>
 
 \* Skip also takes back an option whose reply has not gone yet. Without it, an
 \* option that waits for an AI could never be removed.
 PressSkip ==
   /\ Open
   /\ \/ /\ shown # 0 /\ shown = Last /\ QuestionOpen
-        /\ question' = [question EXCEPT ![Last] = "skip"] /\ UNCHANGED made
+        /\ question' = [question EXCEPT ![Last] = "skip"] /\ UNCHANGED cards
      \/ \E q \in Asks :
           /\ On("waiting-option-can-go") /\ question[q] \in Waits
           /\ question' = [question EXCEPT ![q] = "gone"]
-          /\ made' = (IF question[q] = "again" THEN Nothing ELSE made)
+          /\ IF question[q] = "again" THEN NewTurn ELSE UNCHANGED cards
   /\ Tell
   /\ UNCHANGED <<events, talk, reply, access>>
 
@@ -361,7 +382,7 @@ DeleteHistory ==
                                  ELSE IF question[q] = "none" THEN "none" ELSE "cleared"]
   /\ about' = [m \in Msgs |-> IF msg[m] = "outbox" THEN about[m] ELSE 0]
   /\ Tell
-  /\ UNCHANGED <<pending, answered, reply, made, access>>
+  /\ UNCHANGED <<pending, answered, reply, cards, access>>
 
 -----------------------------------------------------------------------------
 (* Outside events. What only repairs something does not count as an event. *)
@@ -373,33 +394,33 @@ AiChanges ==
   /\ ai' \in {"none", "ok", "bad"} \ {ai}
   /\ hold' = hold \ {"refused"}
   /\ Tell
-  /\ UNCHANGED <<talk, reply, made, question>>
+  /\ UNCHANGED <<talk, reply, cards, question>>
 
 \* The credit runs out, or the provider takes the key or the model away. Nothing
 \* in the app changes.
 ProviderStops ==
   /\ Up /\ Event /\ reply = "none" /\ ai = "ok" /\ ai' = "bad"
-  /\ UNCHANGED <<window, talk, reply, made, hold, question>>
+  /\ UNCHANGED <<window, talk, reply, cards, hold, question>>
 
 \* The athlete adds credit on the provider's site. Nothing in the app changes.
 ProviderWorksAgain ==
   /\ Up /\ ai = "bad" /\ ai' = "ok"
-  /\ UNCHANGED <<window, events, talk, reply, made, hold, question>>
+  /\ UNCHANGED <<window, events, talk, reply, cards, hold, question>>
 
 LimitReached ==
   /\ Up /\ Event /\ hold \cap {"limit", "lifted"} = {}
   /\ hold' = hold \cup {"limit"}
   /\ Tell
-  /\ UNCHANGED <<talk, reply, made, ai, question>>
+  /\ UNCHANGED <<talk, reply, cards, ai, question>>
 
 \* The next day comes, or the athlete raises the limit or turns the stop off.
 LimitLifts ==
   /\ Up /\ "limit" \in hold
   /\ hold' = (hold \ {"limit"}) \cup (IF On("read-the-limit-again") THEN {} ELSE {"lifted"})
   /\ Tell
-  /\ UNCHANGED <<events, talk, reply, made, ai, question>>
+  /\ UNCHANGED <<events, talk, reply, cards, ai, question>>
 
-Quit == QuitApp /\ UNCHANGED <<talk, reply, made, access, question>>
+Quit == QuitApp /\ UNCHANGED <<talk, reply, cards, access, question>>
 
 \* What the coach process repairs before it answers the window.
 Start ==
@@ -413,15 +434,15 @@ Start ==
         /\ question' = [q \in Asks |-> IF question[q] = "running" THEN after
                                        ELSE IF question[q] = "waiting" /\ events = 0 THEN "stopped"
                                        ELSE question[q]]
-        /\ made' = (IF after = "replied" THEN Nothing ELSE made)
+        /\ IF after = "replied" THEN NewTurn ELSE UNCHANGED cards
   /\ reply' = "none"
   /\ hold' = (IF On("check-the-ai-again") THEN hold \ {"refused"} ELSE hold)
   /\ UNCHANGED <<about, pending, answered, ai>>
 
 -----------------------------------------------------------------------------
 
-Window == WindowMoves(Truth) /\ UNCHANGED <<talk, reply, made, access, question>>
-Reads  == WindowReads(Truth) /\ UNCHANGED <<talk, reply, made, access, question>>
+Window == WindowMoves(Truth) /\ UNCHANGED <<talk, reply, cards, access, question>>
+Reads  == WindowReads(Truth) /\ UNCHANGED <<talk, reply, cards, access, question>>
 
 SenderStarts == StartQueue \/ StartOption
 ReplyEnds    == SaveCards \/ StoreTurn \/ PostCard \/ CloseTurn \/ Refused
@@ -429,7 +450,7 @@ ReplyEnds    == SaveCards \/ StoreTurn \/ PostCard \/ CloseTurn \/ Refused
 Next ==
   \/ \E m \in Msgs : Send(m) \/ Accept(m) \/ SendAgain(m) \/ Remove(m) \/ RemoveLands(m)
   \/ SenderStarts \/ ReplyEnds \/ CheckAiAgain
-  \/ CoachAsks \/ CoachChangesPlan
+  \/ CoachAsks \/ CoachChangesPlan \/ CoachSavesNote
   \/ StopOrFail \/ Retry \/ RetryByItself \/ Discard
   \/ PressOption \/ PressSkip
   \/ DeleteHistory
@@ -472,6 +493,9 @@ OneAnswer == \A q \in Asks :
 
 \* "Retry does not make a second one".
 OneCardPerTurn == \A card \in Cards : made[card] <= 1
+
+\* Issue 519: a new try of the same turn does not save the note of an earlier try again.
+NothingIsSavedTwice == noted.times <= 1
 
 \* FR-037: nothing unanswered is erased.
 NothingErasedUnanswered == ~Some({"erased"})

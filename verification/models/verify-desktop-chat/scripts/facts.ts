@@ -48,7 +48,13 @@ const FACTS: readonly Fact[] = [
     file: `${CHAT}/sender.ts`,
     code: "createChatSender.run",
     rules: ["one-reply-at-a-time", "close-stored-turns"],
-    sha: "3687ad952be7",
+    sha: "3904e90cb9e6",
+  },
+  {
+    file: `${CHAT}/sender.ts`,
+    code: "createChatSender.end",
+    rules: ["new-try-forgets-the-end"],
+    sha: "df0e65456c96",
   },
   {
     file: `${CHAT}/sender.ts`,
@@ -213,8 +219,20 @@ const FACTS: readonly Fact[] = [
   {
     file: `${QUEUE}/chat-queue-record.ts`,
     code: "waitAgain",
-    rules: ["stopped-waits-for-retry"],
-    sha: "5ab944ed7062",
+    rules: ["stopped-waits-for-retry", "claim-keeps-the-note", "new-try-forgets-the-end"],
+    sha: "79692ab7611d",
+  },
+  {
+    file: `${QUEUE}/chat-queue-record.ts`,
+    code: "withSavedNote",
+    rules: ["claim-keeps-the-note"],
+    sha: "4fefb57f3380",
+  },
+  {
+    file: `${QUEUE}/chat-queue-record.ts`,
+    code: "withReplyEnd",
+    rules: ["new-try-forgets-the-end"],
+    sha: "f0b2a5f7dfe9",
   },
   {
     file: `${QUEUE}/chat-queue-record.ts`,
@@ -251,6 +269,24 @@ const FACTS: readonly Fact[] = [
     code: "createCoachDecisionTool",
     rules: ["one-card-per-turn"],
     sha: "3e3d22c4a141",
+  },
+  {
+    file: `${ENGINE}/agent/saved-notes.ts`,
+    code: "answerSavedBefore",
+    rules: ["tell-the-saved-note"],
+    sha: "edd0efada094",
+  },
+  {
+    file: `${ENGINE}/reply-end.ts`,
+    code: "requireWholeReply",
+    rules: ["part-is-no-reply"],
+    sha: "1c054ef996da",
+  },
+  {
+    file: `${TIMELINE}/sqlite-conversation-store.ts`,
+    code: "SqliteConversationStore.appendTurnRecord",
+    rules: ["part-is-no-reply", "keep-the-reply"],
+    sha: "5e9ef9cb9c7a",
   },
   {
     file: `${TIMELINE}/delete-history.ts`,
