@@ -36,6 +36,7 @@ export interface FitLap {
 export interface FitRide {
   readonly laps: readonly FitLap[];
   readonly recordOffsetsS: readonly number[];
+  readonly localOffsetS?: number | null;
 }
 
 function crcStep(crc: number, nibble: number): number {
@@ -97,6 +98,7 @@ export function fitFile(ride: FitRide): Uint8Array<ArrayBuffer> {
   if (first === undefined || last === undefined) throw new TypeError("A FIT ride needs a lap");
   const startS = first.startS;
   const endS = last.startS + last.elapsedS;
+  const localOffsetS = ride.localOffsetS === undefined ? 3_600 : ride.localOffsetS;
   const messages: Message[] = [
     {
       global: 0,
@@ -130,7 +132,12 @@ export function fitFile(ride: FitRide): Uint8Array<ArrayBuffer> {
       fields: [
         fitTime(endS),
         { number: 1, size: 2, baseType: UINT16, value: 1 },
-        { number: 5, size: 4, baseType: UINT32, value: endS + 3_600 - FIT_EPOCH_S },
+        ...optional(
+          5,
+          4,
+          UINT32,
+          localOffsetS === null ? undefined : endS + localOffsetS - FIT_EPOCH_S,
+        ),
       ],
     },
   ];

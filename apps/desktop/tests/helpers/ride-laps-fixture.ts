@@ -77,6 +77,7 @@ export interface IntervalStretch extends Stretch {
 export interface FixtureRide {
   readonly id: string;
   readonly start: string;
+  readonly localStart?: string;
   readonly name: string;
 }
 
@@ -104,7 +105,7 @@ export function intervalsActivity(ride: FixtureRide, laps: readonly Stretch[]) {
     file_type: "fit",
     device_name: "WAHOO ELEMNT BOLT",
     start_date: ride.start,
-    start_date_local: ride.start.replace("Z", ""),
+    start_date_local: ride.localStart ?? ride.start.replace("Z", ""),
     moving_time: total(laps, "seconds"),
     elapsed_time: total(laps, "elapsed"),
     distance: total(laps, "meters"),
@@ -225,7 +226,7 @@ export function rideFit(
   ride: FixtureRide,
   maker: number,
   laps: readonly Stretch[],
-  options: { readonly lapNumbers?: boolean } = {},
+  options: { readonly lapNumbers?: boolean; readonly localTime?: boolean } = {},
 ): Uint8Array<ArrayBuffer> {
   const startS = Date.parse(ride.start) / 1_000;
   const rideS = total(laps, "elapsed");
@@ -297,7 +298,11 @@ export function rideFit(
       fields: [
         fitTime(endS),
         { number: 1, size: 2, baseType: UINT16, value: 1 },
-        { number: 5, size: 4, baseType: UINT32, value: endS + 3_600 - FIT_EPOCH_S },
+        ...(options.localTime === false
+          ? []
+          : ([
+              { number: 5, size: 4, baseType: UINT32, value: endS + 3_600 - FIT_EPOCH_S },
+            ] as const)),
       ],
     },
   );
