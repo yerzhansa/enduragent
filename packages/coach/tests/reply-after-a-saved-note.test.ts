@@ -20,6 +20,27 @@ const says = (text: string, ending: StreamedReply["ending"] = "finished"): Respo
   streamedReply(ROUTE, { text, ending });
 const breaks = (): Response => refusal(503, "The service is down.");
 
+function savesInOneStep(...notes: readonly object[]): Response {
+  const tool_calls = notes.map((note, index) => ({
+    index,
+    id: `call_of_note_${index}`,
+    type: "function",
+    function: { name: "memory_write", arguments: JSON.stringify(note) },
+  }));
+  const chunk = (delta: object, finish_reason: string | null) =>
+    `data: ${JSON.stringify({
+      id: "answer-with-two-calls",
+      object: "chat.completion.chunk",
+      created: 1,
+      model: "deepseek-flash",
+      choices: [{ index: 0, delta, finish_reason }],
+    })}\n\n`;
+  const calls = chunk({ role: "assistant", content: null, tool_calls }, null);
+  return new Response(`${calls}${chunk({}, "tool_calls")}data: [DONE]\n\n`, {
+    headers: { "content-type": "text/event-stream" },
+  });
+}
+
 let chat: RouteChat;
 afterEach(() => chat.close());
 
@@ -241,6 +262,26 @@ describe("Retry, and then the coach saves something new", () => {
     const after = await retry(stopped?.turnId);
     expect.soft(events()).toEqual([EVENT, other]);
     expect(repliesOf(after).at(-1)).toMatchObject({ coach: WHOLE, delivery: undefined });
+  });
+});
+
+describe("Retry, and then the coach saves a new fact and the old note in one step", () => {
+  it.each([
+    ["the new fact first", [NEW_FACT, SAME_NOTE]],
+    ["the old note first", [SAME_NOTE, NEW_FACT]],
+  ])("%s: each is in the notes once", async (_what, both) => {
+    const { stopped } = await ask(
+      [
+        () => saves("memory_write", NOTE),
+        breaks,
+        () => savesInOneStep(...both),
+        () => saves("memory_write", NEW_FACT),
+      ],
+      () => says(SAYS_NEW_FACT),
+    );
+    const after = await retry(stopped?.turnId);
+    expect.soft(chat.notes().split("\n")).toEqual([NOTE.content, NEW_FACT.content]);
+    expect(repliesOf(after).at(-1)).toMatchObject({ coach: SAYS_NEW_FACT, delivery: undefined });
   });
 });
 

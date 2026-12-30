@@ -20,8 +20,8 @@ EXTENDS Integers, FiniteSets, TLC
   reply fails. The claim keeps that the note was saved, and a new try of the turn is
   told so. The note is here and not in ChatQueue.tla, which is too large for it.
 
-  After that, the first save of the new try is not written at once. It is the old note in
-  other words, or a new fact, and the words alone do not tell which. A new fact that the
+  After that, a save of the new try is not written at once. It is the old note in other
+  words, or a new fact, and the words alone do not tell which. A new fact that the
   app did not write must not be missing when the reply is finished (issue 631).
 
   When a step of the reply fails and this run saved nothing, the engine tries again by
@@ -45,7 +45,7 @@ AllRules == {
   "save-again-without-a-press", "saving-wakes-the-queue", "part-is-no-reply",
   "new-try-forgets-the-end", "tell-the-saved-note", "claim-keeps-the-note",
   "restart-keeps-the-note", "failed-step-starts-nothing", "settle-the-held-save",
-  "tell-new-from-old" }
+  "tell-new-from-old", "hold-every-save" }
 
 ASSUME Without \subseteq AllRules
 
@@ -192,7 +192,7 @@ SaveNote ==
   /\ noted' = [noted EXCEPT !.claim = TRUE, !.times = @ + 1]
   /\ UNCHANGED <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, events>>
 
-(* An earlier try saved a note, so the first save of this try is not written at once. The
+(* An earlier try saved a note, so a save of this try is not written at once. The
    app knows that it holds a save, but not what it is. An event in the same words for
    another day is a new fact too. *)
 HoldSave ==
@@ -209,8 +209,19 @@ SettleSave ==
   /\ ~full
   /\ noted.times < 2
   /\ noted' = [noted EXCEPT
-       !.save = "writes",
+       !.save = "asks",
        !.times = IF noted.save = "old" /\ ~On("tell-new-from-old") THEN @ + 1 ELSE @]
+  /\ UNCHANGED <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, events>>
+
+(* The Coach can save two notes in one step. When the app holds only the first of them, it
+   writes the second at once, and that can be the old note. *)
+SaveBesideHeld ==
+  /\ reply = "thinking"
+  /\ Holds
+  /\ ~On("hold-every-save")
+  /\ ~full
+  /\ noted.times < 2
+  /\ noted' = [noted EXCEPT !.times = @ + 1]
   /\ UNCHANGED <<up, full, msg, reply, again, kept, saving, saves, finished, ended, truth, events>>
 
 (* The AI refuses the key, the credit or the model before it does anything. The turn
@@ -328,7 +339,7 @@ Next ==
   \/ \E m \in Msgs : Send(m)
   \/ Retry \/ Discard
   \/ StartNext \/ StartAgain \/ Finish \/ StopOrFail \/ CutOff
-  \/ SaveNote \/ HoldSave \/ SettleSave \/ Refuse \/ StepFails
+  \/ SaveNote \/ HoldSave \/ SaveBesideHeld \/ SettleSave \/ Refuse \/ StepFails
   \/ FirstSave \/ TickSaves \/ (\E s \in Savers : EndSave(s)) \/ CloseTurn
   \/ Fill \/ Free \/ Quit \/ Start
 

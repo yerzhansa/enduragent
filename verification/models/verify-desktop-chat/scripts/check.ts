@@ -134,6 +134,7 @@ const FAULTS: Record<Model, readonly (readonly [ruleOff: string, caughtBy: strin
     ["failed-step-starts-nothing", "NothingIsSavedTwice"],
     ["settle-the-held-save", "NewFactIsWritten"],
     ["tell-new-from-old", "NothingIsSavedTwice"],
+    ["hold-every-save", "NothingIsSavedTwice"],
   ],
   CustomWorkoutActions: [
     ["one-action-at-a-time", "KeepOrRestoreNotBoth"],
