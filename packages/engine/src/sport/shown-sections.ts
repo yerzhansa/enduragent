@@ -27,13 +27,14 @@ export function holdsText(body: string | null): boolean {
   return body !== null && body.replace(UPDATED_STAMP_LINE, "").trim() !== "";
 }
 
-export function textForCoach(memory: MemoryStorePort, section: string): string | undefined {
+export function sectionIn(context: string, section: string): string | undefined {
   const heading = `## ${section}\n`;
-  const block = memory
-    .getContext()
-    .split(SECTION_START)
-    .find((part) => part.startsWith(heading));
+  const block = context.split(SECTION_START).find((part) => part.startsWith(heading));
   return block?.slice(heading.length).trim();
+}
+
+export function textForCoach(memory: MemoryStorePort, section: string): string | undefined {
+  return sectionIn(memory.getContext(), section);
 }
 
 function replyOf(call: ToolCall): object | undefined {
@@ -98,12 +99,27 @@ export function wordsOfLine(line: string): string {
   return line.normalize("NFC").trim().replace(/\s+/gu, " ").replace(LIST_MARK, "");
 }
 
-function linesOf(text: string): string[] {
-  return text
+export function factLinesOf(body: string): string[] {
+  return body
     .replace(UPDATED_STAMP_LINE, "")
     .split("\n")
-    .map(wordsOfLine)
-    .filter((line) => line !== "");
+    .filter((line) => wordsOfLine(line) !== "");
+}
+
+function linesOf(text: string): string[] {
+  return factLinesOf(text).map(wordsOfLine);
+}
+
+export interface StoredLine {
+  readonly text: string;
+  readonly shownText: string;
+}
+
+export function storedLines(memory: MemoryStorePort, section: string): StoredLine[] {
+  const stored = factLinesOf(memory.readSection(section) ?? "");
+  const shown = factLinesOf(textForCoach(memory, section) ?? "");
+  const isPaired = shown.length === stored.length;
+  return stored.map((text, at) => ({ text, shownText: (isPaired ? shown[at] : text) ?? text }));
 }
 
 export function keepsEveryLine(stored: string, shown: string, content: string): boolean {
