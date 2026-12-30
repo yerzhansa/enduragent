@@ -58,6 +58,24 @@ describe("a reply that did not reach its end", () => {
     expect({ reason, last }).toEqual({ reason: "reply-cut", last: CUT });
   });
 
+  it.each(ALL_ROUTES)(
+    "on %s a cut in the second question of the coach, after a limit with no text, is a cut too",
+    async (route) => {
+      const { reason, last, outcomes } = await ask(route, (request) =>
+        streamedReply(
+          route,
+          request === 1 ? { ending: "reply-limit" } : { text: HALF, ending: "closed-early" },
+        ),
+      );
+      expect(chat.requests).toHaveLength(2);
+      expect({ reason, last, outcomes }).toEqual({
+        reason: "reply-cut",
+        last: CUT,
+        outcomes: ["failed"],
+      });
+    },
+  );
+
   it.each(ALL_ROUTES)("on %s Retry gives one new reply in its place", async (route) => {
     const { state } = await ask(route, (request) =>
       streamedReply(
