@@ -30,7 +30,6 @@ import {
   type CoachDecisionReadModel,
   type CoachEngine,
   type CoachOperations,
-  type GetPlanningReadModelRpcResult,
   PlanCreationCardModelSchema,
   type PlanCreationCardModel,
   type PlanCreationOperations,
@@ -2343,12 +2342,6 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       decision: completedDecision,
       resumed: true,
     }));
-    const getPlanningReadModel = vi.fn(async (): Promise<GetPlanningReadModelRpcResult> => ({
-      schemaVersion: 1,
-      status: "no-plan",
-      asOfDateKey: 20260826,
-      plan: null,
-    }));
     const rpc = createCoachRpcServer({
       engine: engine({
         chat,
@@ -2357,7 +2350,6 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
         skipCoachDecision,
         resumeCoachDecision,
       }),
-      operations: { ...operations, getPlanningReadModel },
       token,
       owner: "app-supervised",
     });
@@ -2414,21 +2406,61 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       expect(called).not.toHaveBeenCalled();
 
     id += 1;
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id,
-        method: "getPlanningReadModel",
-        params: {},
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id,
-      result: { status: "no-plan", plan: null },
-    });
-    expect(getPlanningReadModel).toHaveBeenCalledOnce();
+    client.ws.send(JSON.stringify({ jsonrpc: "2.0", id, method: "getAthleteState", params: {} }));
+    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({ id, result: state });
     await client.close();
   });
+
+  it.each([
+    ["privileged", -32603, 1],
+    ["renderer", -32601, 0],
+  ] as const)(
+    "six requests of the main process, sent by a %s client",
+    async (authority, code, calls) => {
+      const token = "x".repeat(43);
+      const requests = {
+        getChatAttachmentComposer: { chatId: "desktop" },
+        getTimelinePage: { anchor: { kind: "latest" }, limit: 25 },
+        getConversationHistory: {},
+        deleteConversationHistory: { scope: "older-than-90-days" },
+        retryConversationMigration: {},
+        getPlanningReadModel: {},
+      };
+      const reached = vi.fn(async (): Promise<never> => {
+        throw new Error("the operation ran");
+      });
+      const rpc = createCoachRpcServer({
+        engine: engine(),
+        operations: {
+          ...operations,
+          ...Object.fromEntries(Object.keys(requests).map((method) => [method, reached])),
+        },
+        token,
+        owner: "app-supervised",
+      });
+      const client = await openSocket(rpc);
+      client.ws.send(
+        JSON.stringify(
+          createClientHandshakeFrame(
+            authority === "privileged"
+              ? token
+              : TEST_RENDERER_CAPABILITY_BYTES.toString("base64url"),
+          ),
+        ),
+      );
+      await client.frames.next();
+      for (const [method, params] of Object.entries(requests)) {
+        reached.mockClear();
+        client.ws.send(JSON.stringify({ jsonrpc: "2.0", id: method, method, params }));
+        expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
+          id: method,
+          error: { code },
+        });
+        expect(reached).toHaveBeenCalledTimes(calls);
+      }
+      await client.close();
+    },
+  );
 
   it("offers the window none of the old Chat's requests (D-015, D-016)", async () => {
     const rpc = createCoachRpcServer({
