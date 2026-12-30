@@ -243,7 +243,7 @@ describe("real SQLite dedup ordering", () => {
       await serials.store.close();
     }
   });
-  it("SQL API plus FIT with a present serial merges without confirmation", async () => {
+  it("SQL API plus FIT with a present serial merges without confirmation: the day from intervals.icu, the rest from the file", async () => {
     const apiFirst = await fresh(),
       fitFirst = await fresh();
     try {
@@ -280,8 +280,28 @@ describe("real SQLite dedup ordering", () => {
         expect(report.clusters).toHaveLength(1);
         expect(report.clusters[0]).toMatchObject({ edge_tiers: ["tier3"] });
         expect(report.clusters[0]!.members).toHaveLength(2);
-        expect(new Set(report.clusters[0]!.canonical_sources.map((source) => source.rank))).toEqual(
-          new Set([400]),
+        const sources = report.clusters[0]!.canonical_sources;
+        const fromFile = sources.filter(({ concern }) => concern !== "0:session.local_date_key");
+        expect(sources.filter((source) => !fromFile.includes(source))).toEqual([
+          {
+            concern: "0:session.local_date_key",
+            candidate_id: expect.stringMatching(/^platform_api:/u),
+            rank: 300,
+          },
+        ]);
+        expect(fromFile.map(({ concern }) => concern)).toEqual(
+          expect.arrayContaining(
+            Object.keys(platform.concerns)
+              .filter((concern) => concern !== "session.local_date_key")
+              .map((concern) => `0:${concern}`),
+          ),
+        );
+        expect(fromFile).toEqual(
+          fromFile.map(({ concern }) => ({
+            concern,
+            candidate_id: expect.stringMatching(/^fit:/u),
+            rank: 400,
+          })),
         );
         expect(await value.store.get("SELECT count(*) c FROM source_record")).toEqual({ c: 1 });
         expect(await value.store.get("SELECT count(*) c FROM workout")).toEqual({ c: 1 });
