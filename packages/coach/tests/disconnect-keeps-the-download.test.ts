@@ -265,10 +265,14 @@ describe("a disconnect that does not succeed", { timeout: 30_000 }, () => {
     const storeLane = held.app.holdStoreLane();
     const failed = cannotWriteTheSettings(held.app);
     await afterAllReadyWork();
-    void Promise.allSettled([held.app.coach.operations.sync({})]);
+    const synced = expect(
+      held.app.coach.operations.sync({}),
+      "the sync that waited is done",
+    ).resolves.toMatchObject({ backfill: "completed" });
     storeLane.open();
     await failed;
     held.provider.open();
+    await synced;
     await soon(() =>
       expect(finishedSince(held.app, 0), "the download runs again by itself").toContain(
         INTERVALS_KEY,
@@ -295,6 +299,28 @@ describe("a disconnect that does not succeed", { timeout: 30_000 }, () => {
     await cannotWriteTheSettings(app);
     await pass(SOON_MS);
     expect(app.downloads()).toBe(1);
+  });
+
+  it("starts no download when it fails while the coach closes", async () => {
+    const hostAdapters = gate();
+    let closed: Promise<void> | undefined;
+    const held = await openWithHeldDownload({
+      closeHostAdapters: () => hostAdapters.opened,
+      persistRuntimeConfig: () => {
+        closed = held.app.coach.close();
+        diskIsFull();
+      },
+    });
+    await firstDownload(held);
+    try {
+      await cannotWriteTheSettings(held.app);
+      await pass(SOON_MS);
+      expect(held.app.downloads(), "no download starts while the coach closes").toBe(1);
+    } finally {
+      hostAdapters.open();
+    }
+    await closed;
+    expect(held.app.downloads()).toBe(1);
   });
 
   it.each([0, 500, 1_000, 2_000])(
@@ -414,6 +440,26 @@ describe("a disconnect that succeeds", { timeout: 30_000 }, () => {
     await expect(held.app.coach.operations.configureRuntime(disconnect)).resolves.toMatchObject(
       applied,
     );
+    await noDownloadUsesTheOldKey(held.app);
+  });
+
+  it("waits behind one that cannot write the settings", async () => {
+    let full = true;
+    const held = await openWithHeldDownload({
+      persistRuntimeConfig: () => {
+        if (!full) return;
+        full = false;
+        diskIsFull();
+      },
+    });
+    held.downloads.holdAll = true;
+    await firstDownload(held);
+    await Promise.all([
+      cannotWriteTheSettings(held.app),
+      expect(held.app.coach.operations.configureRuntime(disconnect)).resolves.toMatchObject(
+        applied,
+      ),
+    ]);
     await noDownloadUsesTheOldKey(held.app);
   });
 

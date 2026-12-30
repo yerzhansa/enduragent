@@ -39,7 +39,7 @@ interface ToolUse {
 
 export interface Download {
   readonly apiKey: string;
-  readonly signal: AbortSignal;
+  readonly signal: AbortSignal | undefined;
   end: "runs" | "done" | "stopped";
 }
 
@@ -103,6 +103,7 @@ export async function openCoach({
   environment = {},
   persistRuntimeConfig,
   downloadHistory,
+  closeHostAdapters,
 }: {
   readonly root?: string;
   readonly sendsNothing?: boolean;
@@ -115,6 +116,7 @@ export async function openCoach({
   readonly environment?: Readonly<Record<string, string>>;
   readonly persistRuntimeConfig?: LocalCoachCompositionDependencies["persistRuntimeConfig"];
   readonly downloadHistory?: CoachOperationsDependencies["backfill"];
+  readonly closeHostAdapters?: LocalCoachCompositionDependencies["closeHostAdapters"];
 } = {}) {
   const root = givenRoot ?? (await makeRoot());
   const home = {
@@ -209,12 +211,13 @@ export async function openCoach({
     {
       bootstrap: async () => reference,
       runtimeDependencies: {
-        capture: async ({ apiKey, baseFetch, budget: { signal } }) => {
+        capture: async ({ apiKey, baseFetch, budget }) => {
+          const signal = budget?.signal;
           const started: Download = { apiKey, signal, end: "runs" };
           const address = downloadAddress(downloads.push(started) - 1);
           try {
             await baseFetch?.(address);
-            started.end = signal.aborted ? "stopped" : "done";
+            started.end = signal?.aborted === true ? "stopped" : "done";
           } catch (error) {
             started.end = "stopped";
             throw error;
@@ -229,6 +232,7 @@ export async function openCoach({
         },
       },
       ...(persistRuntimeConfig && { persistRuntimeConfig }),
+      ...(closeHostAdapters && { closeHostAdapters }),
       ...(downloadHistory && { operationsDependencies: { backfill: downloadHistory } }),
       createRuntime: (options) => (runtime = createStoreRuntime({ ...options, reference })),
       modelTransportDecorator: model,
