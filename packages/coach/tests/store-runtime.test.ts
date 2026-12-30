@@ -170,7 +170,8 @@ async function makeRuntime(
 async function expectPublished(runtime: StoreRuntime): Promise<void> {
   const athlete = await runtime.athleteData.getAthlete();
   if (!athlete.ok) throw new Error(athlete.message);
-  expect(athlete.value.sportSettings).toBe(produced.bundle.athlete?.sportSettings);
+  const { sportSettings } = athlete.value as { readonly sportSettings: unknown };
+  expect(sportSettings).toBe(produced.bundle.athlete?.sportSettings);
 }
 
 async function expectNothingPublished(runtime: StoreRuntime): Promise<void> {
