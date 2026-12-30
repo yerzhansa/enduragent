@@ -78,6 +78,7 @@ export interface DesktopUpdateController {
   readonly download?: () => DesktopUpdateState;
   readonly subscribe: (listener: (state: DesktopUpdateState) => void) => () => void;
   readonly isInstallRequested?: () => boolean;
+  readonly lastInstallDeclined?: boolean;
   readonly completeInstallAfterDrain: (
     allowFinalQuit: () => void,
     onInstallError?: () => void,
