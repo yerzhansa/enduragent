@@ -7,15 +7,14 @@ import type { FindUnusableKeyFolder } from "./unusable-key-folder.js";
 
 export async function readCredentialRecoveryStatus(
   encryption: Pick<DesktopCredentialEncryption, "credentialRecoverySnapshot">,
-  _findUnusableKeyFolder: FindUnusableKeyFolder,
+  findUnusableKeyFolder: FindUnusableKeyFolder,
 ): Promise<DesktopCredentialRecoveryStatus> {
-  const snapshot = await encryption.credentialRecoverySnapshot();
-  const selected = snapshot.selection;
-  if (selected.status === "refused") {
-    return { state: desktopCredentialRecoveryFailureState(selected.code) };
-  }
-  return {
-    state: "ready",
-    unverifiedEnvelopes: selected.status === "keychain" ? snapshot.unverifiedEnvelopes : 0,
-  };
+  const { selection, unverifiedEnvelopes } = await encryption.credentialRecoverySnapshot();
+  if (selection.status === "keychain") return { state: "ready", unverifiedEnvelopes };
+  const state =
+    selection.status === "refused" ? desktopCredentialRecoveryFailureState(selection.code) : null;
+  if (state === "locked" || state === "missing") return { state };
+  const folder = await findUnusableKeyFolder();
+  if (folder !== null) return { state: "unavailable", folder };
+  return state === null ? { state: "ready", unverifiedEnvelopes: 0 } : { state };
 }

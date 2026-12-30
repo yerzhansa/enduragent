@@ -4,9 +4,11 @@ import {
   type IntervalsCredentialVerificationRefusalReason,
 } from "@enduragent/coach/account-identity";
 import { awaitWithSignal } from "@enduragent/coach/abortable-operation";
-import type {
-  RuntimeConfigSnapshot,
-  VerifyIntervalsCredentialRpcResult,
+import {
+  UnusableKeyFolderSchema,
+  type RuntimeConfigSnapshot,
+  type UnusableKeyFolder,
+  type VerifyIntervalsCredentialRpcResult,
 } from "@enduragent/coach-contract";
 import {
   IntervalsSignInError,
@@ -39,11 +41,12 @@ const VERIFICATION_REFUSAL_REASONS = new Set<IntervalsCredentialVerificationRefu
   "owner-unresolved",
   "store-unavailable",
 ]);
-const STORAGE_REFUSAL_REASONS = new Set([
+const STORAGE_REFUSAL_REASONS = new Set<string>([
   "encryption-unavailable",
   "unsafe-backend",
   "storage-failed",
   "runtime-unavailable",
+  ...UnusableKeyFolderSchema.options,
 ]);
 const SIGN_IN_REFUSAL_REASONS = {
   "access-denied": "sign-in-denied",
@@ -77,6 +80,7 @@ type DesktopIntervalsMutationRefusalReason =
   | "encryption-unavailable"
   | "unsafe-backend"
   | "storage-failed"
+  | UnusableKeyFolder
   | "runtime-unavailable";
 
 export function createDesktopIntervalsCredentialVerifier(input: {

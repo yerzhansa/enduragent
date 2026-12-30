@@ -116,6 +116,7 @@ function onboardingIpc() {
     checkIntervalsCredentialOwner: vi.fn(),
     credentialRecoveryStatus: vi.fn(),
     retryCredentialRecovery: vi.fn(),
+    findUnusableKeyFolder: async () => null,
     resetAllCredentials: vi.fn(),
     revokeIntervalsAccess: vi.fn(),
     openRouter: {

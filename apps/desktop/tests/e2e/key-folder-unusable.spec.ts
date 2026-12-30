@@ -41,9 +41,10 @@ const test = realCoachAppTest({
   }),
 });
 
-test("a link in place of the key folder is named with how to fix it, and a key is saved after that @macos-only", async ({
+test("a link in place of the key folder is named with how to fix it, and a key is saved after that", async ({
   app,
 }) => {
+  test.skip(process.platform === "win32", "the made-up home folder is a Mac one");
   test.setTimeout(180_000);
   const rest = () => app.page.waitForTimeout(STEP_REST_MS);
   const expectNamed = async (line: Locator): Promise<void> => {

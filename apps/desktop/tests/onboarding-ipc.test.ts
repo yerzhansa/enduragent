@@ -298,6 +298,7 @@ function harness(
     checkIntervalsCredentialOwner,
     credentialRecoveryStatus,
     retryCredentialRecovery,
+    findUnusableKeyFolder: async () => null,
     resetAllCredentials,
     revokeIntervalsAccess: (credential) => revokeIntervals(credential),
     openRouter,

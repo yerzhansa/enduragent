@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({
-  app: { getLocaleCountryCode: () => "US" },
+  app: { getLocaleCountryCode: () => "US", getPath: () => "/synthetic/user-data" },
   systemPreferences: { getUserDefault: () => ({}) },
   BrowserWindow: class {},
   net: { fetch: vi.fn() },
@@ -298,7 +298,10 @@ describe("desktop security boundary", () => {
         nodeIntegration: false,
         webSecurity: true,
         allowRunningInsecureContent: false,
-        additionalArguments: ["--enduragent-first-day=7"],
+        additionalArguments: [
+          "--enduragent-first-day=7",
+          expect.stringMatching(/^--enduragent-key-folders=[!-~]+$/u),
+        ],
       },
     });
   });

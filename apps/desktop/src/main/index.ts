@@ -106,10 +106,9 @@ import {
   createCredentialMutationLock,
   type CredentialEnvelopeLockProof,
 } from "./credential-envelope-lock.js";
-import {
-  desktopCredentialRecoveryFailureState,
-  prepareDesktopCredentialEncryption,
-} from "./desktop-credential-encryption.js";
+import { readCredentialRecoveryStatus } from "./credential-recovery-status.js";
+import { prepareDesktopCredentialEncryption } from "./desktop-credential-encryption.js";
+import { unusableKeyFolderFinder, withNamedKeyFolder } from "./unusable-key-folder.js";
 import { createDesktopCredentialReset } from "./credential-reset-orchestration.js";
 import { startRequestedPackagedProbe } from "./packaged-probe.js";
 import {
@@ -141,7 +140,6 @@ import {
 import {
   registerOnboardingIpc,
   runtimeConfigurationForCredential,
-  type DesktopCredentialRecoveryStatus,
   type DesktopCredentialResetResult,
 } from "./onboarding-ipc.js";
 import { createDesktopResidency, desktopTrayIconPath, type DesktopResidency } from "./residency.js";
@@ -518,20 +516,12 @@ async function runDesktop(): Promise<void> {
     ): Promise<void> => {
       await credentialEncryption.retireKeychainKey(proof);
     };
-    const credentialRecoveryStatus = async (): Promise<DesktopCredentialRecoveryStatus> => {
-      const snapshot = await credentialEncryption.credentialRecoverySnapshot();
-      const selected = snapshot.selection;
-      if (selected.status === "keychain") {
-        return {
-          state: "ready",
-          unverifiedEnvelopes: snapshot.unverifiedEnvelopes,
-        };
-      }
-      if (selected.status === "safe-storage") {
-        return { state: "ready", unverifiedEnvelopes: 0 };
-      }
-      return { state: desktopCredentialRecoveryFailureState(selected.code) };
-    };
+    const findUnusableKeyFolder = unusableKeyFolderFinder({
+      credentialRoot,
+      telegramRoot: telegramCredentialRoot,
+    });
+    const credentialRecoveryStatus = () =>
+      readCredentialRecoveryStatus(credentialEncryption, findUnusableKeyFolder);
     if (process.platform === "darwin") {
       const selected = credentialEncryption.selection;
       process.stderr.write(
@@ -811,7 +801,7 @@ async function runDesktop(): Promise<void> {
       }
       return result;
     };
-    const vault = createCredentialVault({
+    const storedVault = createCredentialVault({
       root: credentialRoot,
       encryption: credentialEncryption.encryption,
       serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
@@ -857,6 +847,7 @@ async function runDesktop(): Promise<void> {
       clearCredential: (slot) =>
         onReadyCoach(slot, ({ credentials }) => credentials.clearCredential(slot)),
     });
+    const vault = withNamedKeyFolder(storedVault, findUnusableKeyFolder);
     const signInRetry = createIntervalsSignInRetry(
       { vault, net, powerMonitor, check: checkIntervalsKey, onSettled: announceSignInSettled },
       controller.signal,
@@ -1084,6 +1075,7 @@ async function runDesktop(): Promise<void> {
             retryCredentialRecovery: () =>
               credentialEncryption.retryKeychain().then(() => credentialRecoveryStatus()),
             resetAllCredentials,
+            findUnusableKeyFolder,
             revokeIntervalsAccess: intervalsRevokePort(intervalsPortGate),
             isTrusted: (event) =>
               isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
