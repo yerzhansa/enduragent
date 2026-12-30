@@ -18,10 +18,11 @@ export function unusableKeyFolderMessage(
 export function MessageWithHelp({ message }: { readonly message: Message }): ReactElement {
   const { say } = usePhrasebook();
   if (message.key !== "setup.error.folderUnusable") return <>{say(message)}</>;
+  const howToFix = say("setup.error.folderUnusableInfoLabel");
   return (
     <span className="flex items-center gap-1">
       <span className="min-w-0 wrap-anywhere">{say(message)}</span>
-      <InfoTooltip label={say("setup.error.folderUnusableInfoLabel")}>
+      <InfoTooltip label={howToFix} title={howToFix}>
         {say("setup.error.folderUnusableInfo", { product: "Enduragent" })}
       </InfoTooltip>
     </span>
