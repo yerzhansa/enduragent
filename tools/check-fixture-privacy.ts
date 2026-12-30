@@ -31,7 +31,8 @@ const SYNTHETIC_AREA = [
 ];
 
 const DATE = /(\d{4})-\d{2}-\d{2}/gu;
-const TIME_WITHOUT_DATE = /<(?:[\w.-]+:)?time(?=[\s/>])[^>]*>(?!\s*\d{4}-\d{2}-\d{2})/giu;
+const TIME_WITHOUT_DATE =
+  /(?:<(?:[\w.-]+:)?time(?=[\s/>])[^>]*>|\bStartTime\s*=\s*["'])(?!\s*\d{4}-\d{2}-\d{2})/giu;
 const FIRST_FORBIDDEN_YEAR = 2015;
 const GOLDEN_FOLDER = "packages/core/tests/fixtures/golden/";
 const SYNTHETIC_GOLDEN_FILES: ReadonlySet<string> = new Set([

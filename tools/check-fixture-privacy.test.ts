@@ -245,6 +245,11 @@ describe("dates", () => {
     },
   );
 
+  it("reports a listed TCX file with a lap start that is not written as YYYY-MM-DD", () => {
+    trackListedRide(TCX, '<Lap StartTime="20240509T080000Z"/>');
+    expectOneProblem(`${TCX}:1`, /time/u);
+  });
+
   it("reports a listed TCX file with a date from 2015 on", () => {
     trackListedRide(
       TCX,
