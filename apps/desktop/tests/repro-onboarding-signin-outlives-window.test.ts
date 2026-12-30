@@ -91,6 +91,7 @@ function openWindow(chatGptAuth: ReturnType<typeof createChatGptAuth>) {
     modelCatalog: { current: () => LOCAL_CATALOG },
     applyExistingLlmSelection: vi.fn(async () => false),
     isTrusted: (candidate) => candidate === event,
+    signInWaitsForReply: () => false,
     checkIntervalsCredentialOwner: vi.fn(async () => "unresolved" as const),
     credentialRecoveryStatus: vi.fn(async () => ({
       state: "ready" as const,

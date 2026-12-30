@@ -14,11 +14,8 @@ import {
   DESKTOP_CREDENTIAL_SLOTS,
   ONBOARDING_LLM_PROVIDER_LABELS,
 } from "../../onboarding/constants";
-import {
-  setupStatusKnown,
-  type OnboardingActions,
-  type OnboardingSurfaceState,
-} from "../../onboarding/controller";
+import { type OnboardingActions, type OnboardingSurfaceState } from "../../onboarding/controller";
+import { setupStatusKnown } from "../../onboarding/status-read";
 import { chatGptReady, chatGptSignedIn, chatGptUiPhase } from "../../onboarding/machine";
 import { setupOperationRunning } from "../../onboarding/setup-operation";
 import {

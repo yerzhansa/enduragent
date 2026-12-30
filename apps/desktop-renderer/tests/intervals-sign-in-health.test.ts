@@ -106,6 +106,13 @@ const NOT_IN_USE: TrainingSyncState = {
   retryable: true,
 };
 
+const SYNC_FAILED: TrainingSyncState = {
+  status: "failed",
+  operation: 1,
+  kind: "operation",
+  retryable: true,
+};
+
 describe("intervals.icu sign-in health", () => {
   it("publishes the rejected flag from every runtime configuration read", async () => {
     const test = subject(snapshot({ credential_rejected: true }));
@@ -280,6 +287,59 @@ describe("intervals.icu sign-in health", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("syncs once when a new sign-in replaces the one that intervals.icu refused", async () => {
+    const test = subject(snapshot({ credential_checked: true, credential_rejected: true }));
+    const dispose = test.health.follow(test.coordinator, test.focusTarget);
+    test.emit(SYNC_FAILED);
+    await settle();
+    test.focusTarget.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(test.coordinator.request).not.toHaveBeenCalled();
+
+    test.setRuntime(snapshot({}));
+    await test.health.refresh();
+    await settle();
+    expect(test.coordinator.request).toHaveBeenCalledOnce();
+
+    test.emit({ status: "queued", operation: 2 });
+    test.emit({ ...SYNC_FAILED, operation: 2 });
+    await settle();
+    await test.health.refresh();
+    await settle();
+    expect(test.coordinator.request).toHaveBeenCalledOnce();
+    dispose();
+  });
+
+  it("syncs after a refused sign-in was disconnected and a new one was saved", async () => {
+    const test = subject(snapshot({ credential_checked: true, credential_rejected: true }));
+    const dispose = test.health.follow(test.coordinator, test.focusTarget);
+    test.emit(SYNC_FAILED);
+    await settle();
+
+    test.setRuntime(snapshot({ credential_configured: false }));
+    await test.health.refresh();
+    await settle();
+    expect(test.coordinator.request).not.toHaveBeenCalled();
+
+    test.setRuntime(snapshot({}));
+    await test.health.refresh();
+    await settle();
+    expect(test.coordinator.request).toHaveBeenCalledOnce();
+    dispose();
+  });
+
+  it("starts no sync for a new sign-in when the window shows no failed sync", async () => {
+    const test = subject(snapshot({ credential_checked: true, credential_rejected: true }));
+    const dispose = test.health.follow(test.coordinator, test.focusTarget);
+    await settle();
+
+    test.setRuntime(snapshot({}));
+    await test.health.refresh();
+    await settle();
+    expect(test.coordinator.request).not.toHaveBeenCalled();
+    dispose();
   });
 
   it("re-reads every minute outside not-in-use, never during a sync, and stops on dispose", async () => {

@@ -207,6 +207,7 @@ async function pollCredentialStatuses(vault: CredentialVault): Promise<void> {
     resetAllCredentials: async () => ({ status: "reset", keyCleanupPending: false }),
     revokeIntervalsAccess: async () => "failed",
     isTrusted: () => true,
+    signInWaitsForReply: () => false,
     checkIntervalsCredentialOwner,
     openRouter: {
       ports: {
@@ -495,6 +496,23 @@ describe("desktop credential runtime precedence", () => {
     });
   });
 
+  it("sends an intervals credential again without reading the coach settings first", async () => {
+    const selectedLlmProvider = vi.fn(() => new Promise<never>(() => undefined));
+    const runtime = createCredentialRuntimeApplication({
+      selectedLlmProvider,
+      configureRuntime: async () => {
+        throw new CredentialRuntimeRefusal("busy-replying");
+      },
+    });
+
+    await expect(
+      runtime.reapplyStoredCredential("intervals-icu", "obviously-fake-intervals-key", [
+        "intervals-icu",
+      ]),
+    ).rejects.toMatchObject({ reason: "busy-replying" });
+    expect(selectedLlmProvider).not.toHaveBeenCalled();
+  });
+
   it("adds an approval only to its explicit Intervals activation request", async () => {
     const configureRuntime = vi.fn(async () => {});
     const runtime = createCredentialRuntimeApplication({
@@ -527,6 +545,34 @@ describe("desktop credential runtime precedence", () => {
       intervals: { api_key: "synthetic-intervals-key" },
     });
     expect(JSON.stringify(configureRuntime.mock.calls[1])).not.toContain(VERIFICATION_APPROVAL);
+  });
+
+  it("sends a stored Intervals key with the approval of a new check, and refuses a broken one", async () => {
+    const configureRuntime = vi.fn(async () => {});
+    const runtime = createCredentialRuntimeApplication({
+      selectedLlmProvider: async () => undefined,
+      configureRuntime,
+    });
+    const send = (approval: string) =>
+      runtime.reapplyStoredCredential(
+        "intervals-icu",
+        "synthetic-intervals-key",
+        ["intervals-icu"],
+        approval,
+      );
+
+    await expect(send(VERIFICATION_APPROVAL)).resolves.toBe("active");
+    await expect(send("not-an-approval")).rejects.toThrow(TypeError);
+    expect(configureRuntime.mock.calls).toEqual([
+      [
+        {
+          intervals: {
+            api_key: "synthetic-intervals-key",
+            verification_approval: VERIFICATION_APPROVAL,
+          },
+        },
+      ],
+    ]);
   });
 
   it("keeps legacy activation tokenless and forwards an approval only when present", async () => {

@@ -10,6 +10,7 @@ import type {
 import type { KeychainKeyRetirement } from "./automatic-key-retirement.js";
 import type { CredentialEnvelopeRoots } from "./credential-envelope-inventory.js";
 import { scanBoundCredentialEnvelopes } from "./credential-envelope-root-binding.js";
+import { restoreCredentialFolderModes } from "./credential-folder-mode.js";
 import type { CredentialEncryptionPort } from "./credential-vault.js";
 import type { KeyCleanupDebt } from "./key-cleanup-debt.js";
 import {
@@ -79,6 +80,9 @@ export async function prepareDesktopCredentialEncryption(
     readEnvelopeFile: options.readEnvelopeFile,
     readEnvelopeDirectory: options.readEnvelopeDirectory,
   };
+  await options.serializeEnvelopeMutation(() =>
+    restoreCredentialFolderModes(roots, options.location.platform),
+  );
   let transport: KeychainBindingTransport = { send: async () => UNAVAILABLE_BINDING_RESPONSE };
   let selection: DesktopCredentialBackendSelection;
   try {

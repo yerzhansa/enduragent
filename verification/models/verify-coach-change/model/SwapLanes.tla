@@ -15,8 +15,12 @@
 (*   save       one settings save, configureRuntime in                     *)
 (*              packages/coach/src/operations.ts                           *)
 (*   reply      a Chat reply, or a background text writer. It is a turn:   *)
-(*              a save that changes something is refused while it runs,    *)
-(*              a disconnect of intervals.icu before it asks for a lane.   *)
+(*              a save that changes something is refused while it runs. A  *)
+(*              save with an intervals.icu part gets that answer before it *)
+(*              asks for a lane (refusalWhileReplying in                   *)
+(*              runtime-config-refusal.ts), and so does a disconnect when  *)
+(*              the coach holds no key. The app sends a refused sign-in    *)
+(*              again; ../../verify-intervals-sync-model checks that.      *)
 (*   queueRead  getChatQueue: a call, but no turn                          *)
 (*   quit       close(): settle waits for the swaps, then for both lanes   *)
 (*                                                                         *)
@@ -45,7 +49,8 @@ VARIABLES
     tries,       \* failed account checks
     saveLanes,   \* the save has an intervals.icu part, so it takes both lanes
     saveRefuses, \* the save changes something, so a running turn refuses it
-    saveDisconnects, \* the save removes the intervals.icu key
+    saveDisconnects, \* the save removes the intervals.icu key; it changes nothing
+                     \* when the coach holds no key
     looseWrite   \* a claim was written without the store lane
 
 vars == <<pc, window, store, closing, waitsFor, running, tries, saveLanes,
@@ -67,7 +72,7 @@ Init ==
     /\ tries = 0
     /\ saveLanes \in BOOLEAN
     /\ saveRefuses \in BOOLEAN
-    /\ saveDisconnects \in {FALSE, saveLanes /\ saveRefuses}
+    /\ saveDisconnects \in {FALSE, saveLanes}
     /\ looseWrite = FALSE
 
 Go(a, next) == pc' = [pc EXCEPT ![a] = next]
@@ -76,6 +81,10 @@ AskToPass(a) == waitsFor' = [waitsFor EXCEPT ![a] = closing]
 LetIn(a) == waitsFor' = [waitsFor EXCEPT ![a] = {}]
 ReplyRuns == pc["reply"] \notin {"idle", "done"}
 Fixed == UNCHANGED <<saveLanes, saveRefuses, saveDisconnects>>
+
+\* operations.ts configureRuntime asks composition.ts refuseWhileReplying before the
+\* queue and the lanes. The same sign-in again changes nothing, so it still waits.
+AnsweredAtOnce == ReplyRuns /\ saveLanes /\ (saveRefuses \/ saveDisconnects)
 
 -----------------------------------------------------------------------------
 (* Both swaps *)
@@ -228,7 +237,7 @@ StoreClosed ==
 -----------------------------------------------------------------------------
 FirstStep(a) ==
     CASE a = "refresh" -> "window"
-      [] a = "save" -> IF saveDisconnects /\ ReplyRuns THEN "done"
+      [] a = "save" -> IF AnsweredAtOnce THEN "done"
                        ELSE IF saveLanes THEN "window" ELSE "close"
       [] OTHER -> "ask"
 

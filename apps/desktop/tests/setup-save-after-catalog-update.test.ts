@@ -164,6 +164,7 @@ function openSetupOverMainIpc(keySlot: DesktopCredentialSlot = "openrouter") {
     modelCatalog: { current: () => current },
     applyExistingLlmSelection: async () => false,
     isTrusted: (event) => event === trustedEvent,
+    signInWaitsForReply: () => false,
     checkIntervalsCredentialOwner: unused,
     credentialRecoveryStatus: unused,
     retryCredentialRecovery: unused,
