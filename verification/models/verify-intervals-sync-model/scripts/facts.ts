@@ -79,6 +79,7 @@ const RETIREMENT = "packages/kernel/src/ingest/upstream-retirement.ts";
 const REPLAN = "packages/kernel/src/ingest/dedup-rekey.ts";
 const IMPORT_FILES = "packages/kernel-node/src/ingest/import-files.ts";
 const SETTLED = "packages/kernel/src/ingest/settled-import.ts";
+const STORED_RIDE_DAY = "packages/kernel/src/ingest/stored-ride-day.ts";
 const CONFIRMED = "packages/coach/src/confirmed-window.ts";
 const PRESENCE = "packages/sync-intervals-icu/src/activity-presence.ts";
 const RIDE_IN_APP = "packages/coach/src/ride-in-app.ts";
@@ -1070,6 +1071,31 @@ export const COVERED: readonly Covered[] = [
   { file: STORE_RUNTIME, needle: "runWindowAfter(", kind: "block", models: "LaneGrants (sync)" },
   {
     file: STORE_RUNTIME,
+    needle: "private onCorrectedRideDays<T>(",
+    kind: "block",
+    models:
+      "LaneGrants (the ride days are corrected in the window's own turn, before its work; a failure does not stop the window)",
+  },
+  {
+    file: STORED_RIDE_DAY,
+    needle: "export async function correctStoredRideDays(",
+    kind: "block",
+    models: "LaneGrants (one store transaction with no request, so the model has no step for it)",
+  },
+  {
+    file: STORED_RIDE_DAY,
+    needle: "const RIDES_LISTED_ON_ANOTHER_DAY =",
+    kind: "statement",
+    models: "LaneGrants (which ride days are corrected; the model has no ride day)",
+  },
+  {
+    file: STORED_RIDE_DAY,
+    needle: "function dayToStore(",
+    kind: "block",
+    models: "LaneGrants (the corrected day; the model has no ride day)",
+  },
+  {
+    file: STORE_RUNTIME,
     needle: "runOutsideWindow<T>(",
     kind: "block",
     models: "LaneGrants (clear)",
@@ -1336,6 +1362,19 @@ export const COVERED: readonly Covered[] = [
     kind: "block",
     models:
       "Settled; SettlesReviews; ParksReviews; RideLeaves; RideIsBackOrStays; RowsWithoutTextHoldPlace; TextHoldsPlace",
+  },
+  {
+    file: STORED_RIDE_DAY,
+    needle: "export async function moveMatchesToRideDaysInTransaction(",
+    kind: "block",
+    models:
+      "Settled (writes only workout matches, at the end of the transaction; the model has none)",
+  },
+  {
+    file: STORED_RIDE_DAY,
+    needle: "const DAY_OF_RIDE =",
+    kind: "statement",
+    models: "Settled (the day a workout match gets; the model has none)",
   },
   {
     file: RETIREMENT,

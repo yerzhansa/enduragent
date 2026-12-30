@@ -923,12 +923,15 @@
       "discardTitle": "Discard this Plan creation?",
       "draft": {
         "answers": "Your answers",
+        "baseNote": "This base Plan ends {{end}}; {{name}} comes later, on {{date}}.",
         "builtFromIntervals": "Built from your intervals.icu race, rides and FTP.",
         "changed": "This Draft changed since you last saw it, for example after a sync. Check it, then activate again.",
         "eyebrow": "Draft Plan",
         "footer": "Weeks 1 and 2 go to intervals.icu after you approve them.",
         "notActive": "Not active yet",
         "noWorkoutsTitle": "No workouts fit this Draft",
+        "titleBase_one": "{{weeks}}-week base Plan",
+        "titleBase_other": "{{weeks}}-week base Plan",
         "titleEvent_one": "{{weeks}} week to {{name}}",
         "titleEvent_other": "{{weeks}} weeks to {{name}}",
         "titleFitness_one": "{{weeks}} week · {{name}}",
@@ -1008,11 +1011,13 @@
         "add": "Add",
         "added_one": "{{limits}} limit added.",
         "added_other": "{{limits}} limits added.",
+        "addFirst": "Add limits",
         "detail": "Type an injury, a trip or a group ride; each becomes a chip you can remove.",
         "field": "Limits to plan around",
         "kept": "Only these limits are kept, never the words you typed.",
         "list": "Limits in this Plan",
         "needsAi": "Choose an AI below to turn typed limits into chips, or skip this step.",
+        "needsWorkingAi": "Your coach needs a working AI to read these limits.",
         "notUsed": "Not used: {{text}}",
         "optional": "Optional",
         "placeholder": "Sore knee until 20 Dec, away 24 to 27 Dec, group ride Saturdays",
@@ -1067,6 +1072,7 @@
         "then": "{{first}}, then {{next}}",
         "title": "Phases"
       },
+      "pickDaily": "You pick your rides day by day in Chat.",
       "quick": {
         "longerWeekendRide": "Longer weekend ride",
         "oneLessHardDay": "One less hard day",
@@ -1090,6 +1096,7 @@
       "syncTomorrow": "Nothing changes on intervals.icu until you approve the calendar changes on the next screen.",
       "syncWait": "Calendar updates wait until {{service}} is connected.",
       "title": "Plan creation",
+      "untilApprove": "Nothing goes to intervals.icu until you approve.",
       "week": {
         "alsoUsed": "Also used: you rode in {{ridden}} of {{weeks}} weeks.",
         "alsoUsedEstimate": "Also used: you rode in {{ridden}} of {{weeks}} weeks, and your estimated FTP is {{watts}} W.",
@@ -1752,6 +1759,7 @@
       },
       "day": {
         "beforePlan": "Before the Plan",
+        "notPicked": "No ride picked",
         "rest": "Rest day",
         "today": "{{day}} · Today",
         "weekStarts": "{{day}} · Week {{week}}"

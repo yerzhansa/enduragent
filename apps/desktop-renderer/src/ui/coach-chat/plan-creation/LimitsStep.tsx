@@ -3,10 +3,11 @@ import type { CatalogKey } from "@enduragent/i18n";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import type { LimitsEditor } from "../../../coach-chat/plan-creation";
-import { coachAiChoicesShown, setupReady } from "../../../state/onboarding-slice";
+import { setupReady, typedWordsBlock } from "../../../state/onboarding-slice";
 import { useEnduragentStore } from "../../../state/store";
+import { KeepFocusButton } from "../../kit-next/keep-focus";
 import { RemovableChip } from "../../kit/RemovableChip";
-import { draftTitle, draftTotals } from "./draft-text";
+import { basePlanNote, draftTitle, draftTotals } from "./draft-text";
 import { limitText } from "./limit-text";
 import { SectionLabel, StepFooter, usePlanCreation } from "./parts";
 import type { PlanCreationText } from "./text";
@@ -28,6 +29,7 @@ export function LimitsDraftSummary(props: {
   const preview = props.editor.preview;
   if (preview === null) return null;
   const count = props.editor.rules.length;
+  const baseNote = preview.kind === "draft" ? basePlanNote(props.text, preview.draft) : null;
   return (
     <article
       aria-label={say("coachChat.planCreation.limits.summaryLabel")}
@@ -48,6 +50,11 @@ export function LimitsDraftSummary(props: {
           <div className="mt-1 text-base leading-6 font-medium">
             {draftTitle(props.text, props.model, preview.draft)}
           </div>
+          {baseNote === null ? null : (
+            <p className="mt-1 mb-0 text-xs leading-4 [overflow-wrap:anywhere] text-ink">
+              {baseNote}
+            </p>
+          )}
           <div className="mt-1 text-xs leading-4 text-ink-2">
             {draftTotals(props.text, preview.draft)}
           </div>
@@ -70,7 +77,7 @@ export function LimitsStep(props: {
   const { say, whole } = props.text;
   const flow = usePlanCreation();
   const canDrain = useEnduragentStore(setupReady);
-  const chooserBelow = useEnduragentStore(coachAiChoicesShown);
+  const block = useEnduragentStore(typedWordsBlock);
   const editor = props.editor;
   const [draftText, setDraftText] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -83,9 +90,16 @@ export function LimitsStep(props: {
   }, [reading, editor?.readFailed]);
   const rules = editor?.rules ?? [];
   const busy = props.disabled || editor === null || reading;
+  const typed = /\S/u.test(draftText);
+  const readable = canDrain && typed;
   const read = (): void => {
-    if (canDrain && /\S/u.test(draftText)) flow.readLimits(draftText);
+    if (readable) flow.readLimits(draftText);
   };
+  const failedWords = editor?.readFailed === true && draftText === editor.lastRead;
+  const starter = QUICK_ADDS.some(([, seed]) => say(seed) === draftText);
+  const wordsWait = readable && !failedWords && !starter;
+  const needsWorkingAi = block === "none-works" && typed && !starter && !reading;
+  const secondary = rules.length === 0 && !wordsWait && !reading;
   return (
     <>
       <div className="px-4 pt-1">
@@ -115,18 +129,24 @@ export function LimitsStep(props: {
             variant="outline"
             className="border-line-2 bg-surface text-ink-2"
             data-usage="plan-creation.limits.add"
-            disabled={busy || !canDrain || !/\S/u.test(draftText)}
+            disabled={busy || !readable}
             onClick={read}
           >
-            {reading
-              ? say("coachChat.planCreation.limits.reading")
-              : say("coachChat.planCreation.limits.add")}
+            {say("coachChat.planCreation.limits.add")}
           </Button>
         </div>
       </div>
-      {chooserBelow ? (
+      {block === "choose-below" ? (
         <p className="mx-4 mt-2 mb-0 text-xs leading-4 text-ink-2" data-parity="limits.needs-ai">
           {say("coachChat.planCreation.limits.needsAi")}
+        </p>
+      ) : null}
+      {needsWorkingAi ? (
+        <p
+          className="mx-4 mt-2 mb-0 text-xs leading-4 text-ink-2"
+          data-parity="limits.needs-working-ai"
+        >
+          {say("coachChat.planCreation.limits.needsWorkingAi")}
         </p>
       ) : null}
       {editor?.readFailed === true ? (
@@ -197,18 +217,27 @@ export function LimitsStep(props: {
                 })
           }
         >
-          <Button
+          <KeepFocusButton
             type="button"
-            variant={rules.length === 0 ? "outline" : "default"}
-            className={rules.length === 0 ? "border-line-2 bg-surface" : undefined}
+            variant={secondary ? "outline" : "default"}
+            className={secondary ? "border-line-2 bg-surface" : undefined}
             data-usage="plan-creation.limits.continue"
             disabled={busy}
-            onClick={() => flow.confirmLimits()}
+            onClick={(event) => {
+              const secondClickOfADoubleClick = event.detail > 1;
+              if (secondClickOfADoubleClick) return;
+              if (wordsWait) read();
+              else flow.confirmLimits();
+            }}
           >
-            {rules.length === 0
-              ? say("coachChat.planCreation.limits.skip")
-              : say("coachChat.planCreation.continue")}
-          </Button>
+            {reading
+              ? say("coachChat.planCreation.limits.reading")
+              : wordsWait
+                ? say("coachChat.planCreation.limits.addFirst")
+                : rules.length === 0
+                  ? say("coachChat.planCreation.limits.skip")
+                  : say("coachChat.planCreation.continue")}
+          </KeepFocusButton>
         </StepFooter>
       </div>
     </>

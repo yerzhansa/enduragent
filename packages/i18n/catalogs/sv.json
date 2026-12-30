@@ -1428,7 +1428,8 @@
         "beforePlan": "Före planen",
         "rest": "Vilodag",
         "today": "{{day}} · Idag",
-        "weekStarts": "{{day}} · Vecka {{week}}"
+        "weekStarts": "{{day}} · Vecka {{week}}",
+        "notPicked": "Ingen cykeltur vald"
       },
       "details": {
         "aWorkout": "Ett träningspass",
@@ -2330,7 +2331,10 @@
         "titleFocus_one": "{{weeks}} vecka med {{focus}}",
         "titleFocus_other": "{{weeks}} veckor med {{focus}}",
         "totals_one": "{{workouts}} träningspass, totalt {{hours}} h.",
-        "totals_other": "{{workouts}} träningspass, totalt {{hours}} h."
+        "totals_other": "{{workouts}} träningspass, totalt {{hours}} h.",
+        "titleBase_one": "{{weeks}} veckas basplan",
+        "titleBase_other": "{{weeks}} veckors basplan",
+        "baseNote": "Den här basplanen slutar {{end}}; först senare, {{date}}, kommer {{name}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} vecka",
@@ -2425,7 +2429,9 @@
         "summaryLabel": "Utkast till plan, uppdaterat",
         "title": "Något som planen ska ta hänsyn till?",
         "updated_one": "Uppdaterad för {{limits}} gräns",
-        "updated_other": "Uppdaterad för {{limits}} gränser"
+        "updated_other": "Uppdaterad för {{limits}} gränser",
+        "addFirst": "Lägg till gränser",
+        "needsWorkingAi": "Din tränare behöver en AI som fungerar för att läsa de här gränserna."
       },
       "newPlan": "Ny plan",
       "noWorkouts": "Inga träningspass den här veckan.",
@@ -2536,7 +2542,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} på {{target}}",
         "steady": "{{duration}} på {{target}}"
-      }
+      },
+      "pickDaily": "Du väljer dina cykelturer dag för dag i Chatten.",
+      "untilApprove": "Inget skickas till intervals.icu förrän du godkänner."
     },
     "planReference": {
       "active": "Aktiv",

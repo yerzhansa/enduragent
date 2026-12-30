@@ -1368,7 +1368,8 @@
         "beforePlan": "计划开始前",
         "rest": "休息日",
         "today": "{{day}} · 今天",
-        "weekStarts": "{{day}} · 第 {{week}} 周"
+        "weekStarts": "{{day}} · 第 {{week}} 周",
+        "notPicked": "未选择骑行"
       },
       "details": {
         "aWorkout": "一次训练课程",
@@ -2268,7 +2269,9 @@
         "titleEvent_other": "{{weeks}} 周备战 {{name}}",
         "titleFitness_other": "{{weeks}} 周 · {{name}}",
         "titleFocus_other": "{{weeks}} 周计划：{{focus}}",
-        "totals_other": "共 {{workouts}} 个训练课程，总计 {{hours}} 小时。"
+        "totals_other": "共 {{workouts}} 个训练课程，总计 {{hours}} 小时。",
+        "titleBase_other": "{{weeks}} 周基础计划",
+        "baseNote": "此基础计划于 {{end}} 结束；{{name}} 在之后的 {{date}} 举行。"
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} 周",
@@ -2356,7 +2359,9 @@
         "skip": "跳过",
         "summaryLabel": "计划草稿，已更新",
         "title": "有需要考虑的安排或限制吗？",
-        "updated_other": "已按 {{limits}} 项限制更新"
+        "updated_other": "已按 {{limits}} 项限制更新",
+        "addFirst": "添加限制",
+        "needsWorkingAi": "教练需要可用的 AI 才能识别这些限制。"
       },
       "newPlan": "新计划",
       "noWorkouts": "本周没有训练课程。",
@@ -2462,7 +2467,9 @@
       "workout": {
         "repeat": "以 {{target}} 骑 {{times}} × {{duration}}",
         "steady": "以 {{target}} 骑 {{duration}}"
-      }
+      },
+      "pickDaily": "在聊天中逐日选择骑行。",
+      "untilApprove": "批准之前，不会向 intervals.icu 发送任何内容。"
     },
     "planReference": {
       "active": "已启用",

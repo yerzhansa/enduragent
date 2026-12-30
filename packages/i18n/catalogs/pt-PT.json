@@ -1404,7 +1404,8 @@
         "beforePlan": "Antes do plano",
         "rest": "Dia de descanso",
         "today": "{{day}} · Hoje",
-        "weekStarts": "{{day}} · Semana {{week}}"
+        "weekStarts": "{{day}} · Semana {{week}}",
+        "notPicked": "Nenhuma volta escolhida"
       },
       "details": {
         "aWorkout": "Um treino",
@@ -2330,7 +2331,10 @@
         "titleFocus_one": "{{weeks}} semana · {{focus}}",
         "titleFocus_other": "{{weeks}} semanas · {{focus}}",
         "totals_one": "{{workouts}} treino, {{hours}} h no total.",
-        "totals_other": "{{workouts}} treinos, {{hours}} h no total."
+        "totals_other": "{{workouts}} treinos, {{hours}} h no total.",
+        "titleBase_one": "Plano de base de {{weeks}} semana",
+        "titleBase_other": "Plano de base de {{weeks}} semanas",
+        "baseNote": "Este plano de base termina a {{end}}; {{name}} vem mais tarde, a {{date}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} semana",
@@ -2425,7 +2429,9 @@
         "summaryLabel": "Rascunho do plano, atualizado",
         "title": "Há algo a ter em conta?",
         "updated_one": "Atualizado com {{limits}} limite",
-        "updated_other": "Atualizado com {{limits}} limites"
+        "updated_other": "Atualizado com {{limits}} limites",
+        "addFirst": "Adicionar limites",
+        "needsWorkingAi": "O teu treinador precisa de uma IA a funcionar para ler estes limites."
       },
       "newPlan": "Novo plano",
       "noWorkouts": "Sem treinos esta semana.",
@@ -2536,7 +2542,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} a {{target}}",
         "steady": "{{duration}} a {{target}}"
-      }
+      },
+      "pickDaily": "Escolhes as tuas voltas dia a dia na Conversa.",
+      "untilApprove": "Nada vai para o intervals.icu até aprovares."
     },
     "planReference": {
       "active": "Ativo",

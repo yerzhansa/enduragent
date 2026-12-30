@@ -361,6 +361,24 @@ describe("the six Plan creation timing cases (#1445)", () => {
 });
 
 describe("activating the Draft on the screen", () => {
+  it("says how rides are picked when a Plan with changing ride days replaces another", async () => {
+    const card = planCreationCard("draft");
+    if (card.draft === null) throw new TypeError("the fixture has no Draft");
+    const flexible: Card = {
+      ...card,
+      draft: { ...card.draft, mode: "flexible" },
+      calendarWindow: { startDate: "1998-12-07", endDate: "1998-12-13" },
+    };
+    renderLocalized(<FlowCard />);
+    await act(() => chat.show(chatState({ plan: plan(flexible, ACTIVE) })));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Activate Plan" }));
+    const dialog = screen.getByRole("dialog", { name: "Close and activate?" });
+    expect(dialog).toHaveTextContent(
+      "Nothing changes on intervals.icu until you approve the calendar changes on the next screen.",
+    );
+    expect(dialog).toHaveTextContent("You pick your rides day by day in Chat.");
+  });
+
   it("activates the version and Draft that the athlete saw, with the active Plan from the Chat state", async () => {
     answers["plan_creation.activate"] = () => ({
       status: "activated",

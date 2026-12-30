@@ -1404,7 +1404,8 @@
         "beforePlan": "Ennen suunnitelmaa",
         "rest": "Lepopäivä",
         "today": "{{day}} · Tänään",
-        "weekStarts": "{{day}} · Viikko {{week}}"
+        "weekStarts": "{{day}} · Viikko {{week}}",
+        "notPicked": "Lenkkiä ei valittu"
       },
       "details": {
         "aWorkout": "Harjoitus",
@@ -2330,7 +2331,10 @@
         "titleFocus_one": "{{weeks}} viikko: {{focus}}",
         "titleFocus_other": "{{weeks}} viikkoa: {{focus}}",
         "totals_one": "{{workouts}} harjoitus, yhteensä {{hours}} h.",
-        "totals_other": "{{workouts}} harjoitusta, yhteensä {{hours}} h."
+        "totals_other": "{{workouts}} harjoitusta, yhteensä {{hours}} h.",
+        "titleBase_one": "{{weeks}} viikon peruskuntosuunnitelma",
+        "titleBase_other": "{{weeks}} viikon peruskuntosuunnitelma",
+        "baseNote": "Tämä peruskuntosuunnitelma päättyy {{end}}; vasta myöhemmin, {{date}}, on {{name}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} viikko",
@@ -2425,7 +2429,9 @@
         "summaryLabel": "Suunnitelmaluonnos, päivitetty",
         "title": "Onko jotain huomioitavaa?",
         "updated_one": "Päivitetty {{limits}} rajan mukaan",
-        "updated_other": "Päivitetty {{limits}} rajasi mukaan"
+        "updated_other": "Päivitetty {{limits}} rajasi mukaan",
+        "addFirst": "Lisää rajat",
+        "needsWorkingAi": "Valmentajasi tarvitsee toimivan tekoälyn näiden rajojen lukemiseen."
       },
       "newPlan": "Uusi suunnitelma",
       "noWorkouts": "Ei harjoituksia tällä viikolla.",
@@ -2536,7 +2542,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}}, {{target}}",
         "steady": "{{duration}}, {{target}}"
-      }
+      },
+      "pickDaily": "Valitset lenkkisi päivä kerrallaan keskustelussa.",
+      "untilApprove": "Mitään ei lähetetä intervals.icu-palveluun ennen kuin hyväksyt."
     },
     "planReference": {
       "active": "Käytössä",

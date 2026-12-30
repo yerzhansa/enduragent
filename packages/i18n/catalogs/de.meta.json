@@ -9371,6 +9371,38 @@
     "activity.review.planned.missingPowerInfo": {
       "sourceHash": "0881c4d38d83cc6ec44953b8a3a7c8f517cb7f38067d43d8ef045dbd4681b9be",
       "translatedBy": "model"
+    },
+    "coachChat.planCreation.limits.addFirst": {
+      "sourceHash": "a6dd96fa24aa8c6f5686b015f76ee6b6593a8830c2ca6143edbdcd9e867ce0e4",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.limits.needsWorkingAi": {
+      "sourceHash": "9f6170fd4493e303fde5df1eb4f95c34f199a79965cbc9726919e963abd1fce0",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.draft.titleBase_one": {
+      "sourceHash": "7c895628cfeb0c32d9a11c3332f02ff4053ae034f54e6c2828ac7ae45f9e0240",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.draft.titleBase_other": {
+      "sourceHash": "7c895628cfeb0c32d9a11c3332f02ff4053ae034f54e6c2828ac7ae45f9e0240",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.draft.baseNote": {
+      "sourceHash": "c40325b00cca27ceb505edcb35f15cc71bf8cc2cc31fb1469c1d03eafb8bbd58",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.pickDaily": {
+      "sourceHash": "e524845e68b336be853961a7669301a59edfd54332ae400defc2c333cf829c07",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.untilApprove": {
+      "sourceHash": "e2140ac1380c771a9db7d890a94a02450917f6440e2fb7915d0fe9b29b93f1e6",
+      "translatedBy": "model"
+    },
+    "plan.calendar.day.notPicked": {
+      "sourceHash": "a3119b361571e1f062c962915994f62c935b7473c924b6803e0636571e960371",
+      "translatedBy": "model"
     }
   }
 }

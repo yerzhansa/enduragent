@@ -8,10 +8,38 @@ import {
   stepCard,
   type FlowScenario,
 } from "../helpers/plan-creation-flow.js";
+import type { DesktopFixtureScript } from "../helpers/desktop-fixture.js";
 import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 const TYPED =
   "No rides on Fridays, a hard group ride every Saturday for 2 hours, and I like gravel";
+
+const FREE_COACH_WITHOUT_CREDITS_OR_KEY = {
+  state: "out-of-credits",
+  selected: true,
+  credits: 0,
+  stale: false,
+  keyStored: false,
+  usedBefore: true,
+  catalog: null,
+  signIn: null,
+  erase: null,
+  modelUpdate: null,
+  lastFailure: null,
+} as const;
+
+function freeCoachWithoutKey(script: DesktopFixtureScript): DesktopFixtureScript {
+  return {
+    ...script,
+    async onRequest(value) {
+      const frames = await script.onRequest(value);
+      if ((value as { readonly method: string }).method !== "getRuntimeConfig") return frames;
+      const config = JSON.parse(frames[0] ?? "null") as { readonly llm: object };
+      const llm = { ...config.llm, provider: "enduragent-free", credential_configured: false };
+      return [JSON.stringify({ ...config, llm })];
+    },
+  };
+}
 
 function field(page: Page) {
   return stepCard(page, "limits").getByLabel("Limits to plan around");
@@ -101,6 +129,91 @@ test.describe("Plan creation's anything to plan around step", () => {
       });
       await expect(answers(page)).toContainText("Hard group ride every Sat · 2 h");
       await expect(answers(page)).not.toContainText("No rides on Fri");
+    } finally {
+      await scenario.finish();
+    }
+  });
+
+  test("words in the limits field are used when the athlete presses the button without Enter", async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
+    try {
+      const { page, backend } = scenario;
+      await reachLimits(scenario);
+      const goOn = stepCard(page, "limits").locator('[data-usage="plan-creation.limits.continue"]');
+      backend.checker.understandLimits("No rides on Fridays", {
+        rules: [{ kind: "weekday-unavailable", day: 5 }],
+        unmatched: [],
+      });
+      backend.checker.understandLimits("Away 24 to 27 January", {
+        rules: [{ kind: "time-off", start: "1998-01-24", end: "1998-01-27" }],
+        unmatched: [],
+      });
+
+      await field(page).fill("No rides on Fridays");
+      await goOn.click();
+      await expect(chips(page).or(draftCard(page)), "the press does something").toBeVisible();
+      expect(
+        await draftCard(page).count(),
+        "the athlete sees the limit before the Draft is made",
+      ).toBe(0);
+      await expect(chips(page).getByRole("listitem")).toHaveText(["No rides on Fri"]);
+      await expect(field(page)).toHaveValue("");
+
+      await field(page).fill("Away 24 to 27 January");
+      await goOn.click();
+      await expect(
+        chips(page).getByRole("listitem"),
+        "words added after the first limit are read too",
+      ).toHaveText(["No rides on Fri", "Away Sat 24 Jan to Tue 27 Jan"]);
+      await expect(field(page)).toHaveValue("");
+
+      await goOn.click();
+      await expect(draftCard(page)).toBeVisible();
+      const row = answers(page).locator('[data-parity="draft.answer.limits"]');
+      await expect(row).toContainText("No rides on Fri");
+      await expect(row).toContainText("Away Sat 24 Jan to Tue 27 Jan");
+      expect(await storedLimits(scenario)).toEqual({
+        rules: [
+          { kind: "weekday-unavailable", day: 5 },
+          { kind: "time-off", start: "1998-01-24", end: "1998-01-27" },
+        ],
+      });
+    } finally {
+      await scenario.finish();
+    }
+  });
+
+  test("typed words that no AI can read do not disappear without a message", async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const scenario = await launchNewChatFlow(playwright, testInfo, undefined, undefined, {
+      wrapScript: freeCoachWithoutKey,
+    });
+    try {
+      const { page } = scenario;
+      scenario.feed.show({ freeCoach: FREE_COACH_WITHOUT_CREDITS_OR_KEY, migration: "moving" });
+      scenario.feed.show({ migration: "ready" });
+      await reachLimits(scenario);
+      const limits = stepCard(page, "limits");
+      const needsWorkingAi = limits.getByText(
+        "Your coach needs a working AI to read these limits.",
+      );
+      await expect(limits).toBeVisible();
+      await expect(needsWorkingAi, "no words wait yet").toHaveCount(0);
+
+      await field(page).fill("Sore knee until 20 January");
+      await expect(limits.getByRole("button", { name: "Add", exact: true })).toBeDisabled();
+      await expect(needsWorkingAi, "the step says why the words are not read").toBeVisible();
+      await expect(limits).not.toContainText("Choose an AI below");
+
+      await field(page).fill("");
+      await expect(needsWorkingAi).toHaveCount(0);
+      await limits.getByRole("button", { name: "Skip", exact: true }).click();
+      await expect(draftCard(page)).toBeVisible();
     } finally {
       await scenario.finish();
     }
