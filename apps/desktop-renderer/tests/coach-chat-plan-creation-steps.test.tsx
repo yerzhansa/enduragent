@@ -7,6 +7,8 @@ import type {
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
+import type { CredentialRepair } from "../src/settings/credential-repair";
 import { rendererPlatformProjection } from "../src/platform-copy";
 import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
@@ -651,6 +653,150 @@ describe("the limits step", () => {
     expect(line !== null, "the line shows").toBe(row.shown);
     expect(within(limits).queryByRole("button", { name: "Choose AI" })).toBeNull();
     expect(within(limits).getByRole("button", { name: "Skip" })).toBeEnabled();
+  });
+
+  const CHOOSE_LINE = "Choose an AI below to turn typed limits into chips, or skip this step.";
+  const WORKING_AI_LINE = "Your coach needs a working AI to read these limits.";
+  const USED_UP_FREE_COACH = {
+    ...FREE_COACH_SIGNED_OUT,
+    state: "out-of-credits",
+    selected: true,
+    credits: 0,
+    usedBefore: true,
+  } as const;
+  const GOOGLE_SIGN_IN = {
+    ...FREE_COACH_SIGNED_OUT,
+    signIn: { phase: "waiting-for-browser" },
+  } as const;
+  const OPENROUTER_SIGN_IN = {
+    ...NO_AI,
+    openRouter: {
+      ...NO_AI.openRouter,
+      signIn: { phase: "waiting-for-browser" as const, operationId: "op-1" },
+    },
+  };
+
+  interface AiCase {
+    readonly state: string;
+    readonly onboarding: typeof READY_ONBOARDING;
+    readonly freeCoach?: ChatState["freeCoach"];
+    readonly repair?: CredentialRepair;
+  }
+
+  function useAi(row: AiCase): void {
+    const { settings } = useEnduragentStore.getState();
+    useEnduragentStore.setState({
+      onboarding: row.onboarding,
+      settings: {
+        ...settings,
+        credentials: { status: "closed", repairCredential: row.repair ?? null },
+      },
+    });
+  }
+
+  const showWithAi = (row: AiCase) => {
+    useAi(row);
+    return show(
+      planCreationCard("limits"),
+      row.freeCoach === undefined ? {} : { freeCoach: row.freeCoach },
+    );
+  };
+
+  afterEach(() => useAi({ state: "as before", onboarding: READY_ONBOARDING }));
+
+  it.each<AiCase>([
+    {
+      state: "the free coach is used up and there is no key",
+      onboarding: NO_AI,
+      freeCoach: USED_UP_FREE_COACH,
+    },
+    { state: "an OpenRouter sign-in is running", onboarding: OPENROUTER_SIGN_IN },
+    {
+      state: "a Google sign-in for the free coach is running",
+      onboarding: NO_AI,
+      freeCoach: GOOGLE_SIGN_IN,
+    },
+    {
+      state: "the saved AI needs repair and still counts as ready",
+      onboarding: READY_ONBOARDING,
+      repair: "anthropic",
+    },
+    {
+      state: "the saved AI needs repair and is not ready",
+      onboarding: NO_AI,
+      repair: "anthropic",
+    },
+    {
+      state: "the app still reconnects the saved AI",
+      onboarding: NO_AI,
+      repair: { retrying: "anthropic", failedResends: 0 },
+    },
+  ])("says that the words need a working AI while they wait: $state", async (row) => {
+    const user = await showWithAi(row);
+    const field = screen.getByLabelText("Limits to plan around");
+    expect(screen.queryByText(WORKING_AI_LINE), "no words wait yet").toBeNull();
+
+    await user.type(field, "Sore knee");
+    expect(screen.getByText(WORKING_AI_LINE)).toBeVisible();
+    expect(screen.queryByText(CHOOSE_LINE), "there is no AI to choose below").toBeNull();
+    expect(limitsButton()).toHaveTextContent("Skip");
+    expect(limitsButton()).toBeEnabled();
+
+    await user.clear(field);
+    expect(screen.queryByText(WORKING_AI_LINE)).toBeNull();
+    await user.type(field, "   ");
+    expect(screen.queryByText(WORKING_AI_LINE), "blanks are no words").toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "+ Days away" }));
+    expect(field).toHaveValue("Away from ");
+    expect(screen.queryByText(WORKING_AI_LINE), "an untouched starter").toBeNull();
+    await user.type(field, "24 to 27 Dec");
+    expect(screen.getByText(WORKING_AI_LINE)).toBeVisible();
+
+    await user.click(limitsButton());
+    await waitFor(() => expect(lastSet()).toMatchObject({ key: "limits", value: { rules: [] } }));
+    expect(sent("plan_creation.read_limits")).toEqual([]);
+  });
+
+  it.each<AiCase & { readonly choose: boolean }>([
+    { state: "a working AI", onboarding: READY_ONBOARDING, choose: false },
+    {
+      state: "a working AI while intervals.icu needs repair",
+      onboarding: READY_ONBOARDING,
+      repair: "intervals-icu",
+      choose: false,
+    },
+    { state: "no AI, with one to choose below", onboarding: NO_AI, choose: true },
+    {
+      state: "a setup status that the app could not load",
+      onboarding: {
+        ...CLOSED_ONBOARDING,
+        initialized: true,
+        loading: false,
+        loadUnavailable: true,
+      },
+      choose: false,
+    },
+    {
+      state: "a setup status that the app still loads",
+      onboarding: { ...CLOSED_ONBOARDING, loading: true },
+      choose: false,
+    },
+  ])("does not ask for a working AI with $state", async (row) => {
+    const user = await showWithAi(row);
+    await user.type(screen.getByLabelText("Limits to plan around"), "Sore knee");
+    expect(screen.queryByText(WORKING_AI_LINE)).toBeNull();
+    expect(screen.queryByText(CHOOSE_LINE) !== null).toBe(row.choose);
+  });
+
+  it("does not ask for a working AI about words that the coach reads now", async () => {
+    answers["plan_creation.read_limits"] = () => new Promise(() => undefined);
+    const user = await show(planCreationCard("limits"));
+    await user.type(screen.getByLabelText("Limits to plan around"), "Sore knee");
+    await user.click(limitsButton());
+    await waitFor(() => expect(limitsButton()).toHaveTextContent("Reading…"));
+    act(() => useAi({ state: "a sign-in started", onboarding: OPENROUTER_SIGN_IN }));
+    expect(screen.queryByText(WORKING_AI_LINE)).toBeNull();
   });
 });
 

@@ -8,10 +8,38 @@ import {
   stepCard,
   type FlowScenario,
 } from "../helpers/plan-creation-flow.js";
+import type { DesktopFixtureScript } from "../helpers/desktop-fixture.js";
 import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 const TYPED =
   "No rides on Fridays, a hard group ride every Saturday for 2 hours, and I like gravel";
+
+const FREE_COACH_WITHOUT_CREDITS_OR_KEY = {
+  state: "out-of-credits",
+  selected: true,
+  credits: 0,
+  stale: false,
+  keyStored: false,
+  usedBefore: true,
+  catalog: null,
+  signIn: null,
+  erase: null,
+  modelUpdate: null,
+  lastFailure: null,
+} as const;
+
+function freeCoachWithoutKey(script: DesktopFixtureScript): DesktopFixtureScript {
+  return {
+    ...script,
+    async onRequest(value) {
+      const frames = await script.onRequest(value);
+      if ((value as { readonly method: string }).method !== "getRuntimeConfig") return frames;
+      const config = JSON.parse(frames[0] ?? "null") as { readonly llm: object };
+      const llm = { ...config.llm, provider: "enduragent-free", credential_configured: false };
+      return [JSON.stringify({ ...config, llm })];
+    },
+  };
+}
 
 function field(page: Page) {
   return stepCard(page, "limits").getByLabel("Limits to plan around");
@@ -153,6 +181,39 @@ test.describe("Plan creation's anything to plan around step", () => {
           { kind: "time-off", start: "1998-01-24", end: "1998-01-27" },
         ],
       });
+    } finally {
+      await scenario.finish();
+    }
+  });
+
+  test("typed words that no AI can read do not disappear without a message", async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const scenario = await launchNewChatFlow(playwright, testInfo, undefined, undefined, {
+      wrapScript: freeCoachWithoutKey,
+    });
+    try {
+      const { page } = scenario;
+      scenario.feed.show({ freeCoach: FREE_COACH_WITHOUT_CREDITS_OR_KEY, migration: "moving" });
+      scenario.feed.show({ migration: "ready" });
+      await reachLimits(scenario);
+      const limits = stepCard(page, "limits");
+      const needsWorkingAi = limits.getByText(
+        "Your coach needs a working AI to read these limits.",
+      );
+      await expect(limits).toBeVisible();
+      await expect(needsWorkingAi, "no words wait yet").toHaveCount(0);
+
+      await field(page).fill("Sore knee until 20 January");
+      await expect(limits.getByRole("button", { name: "Add", exact: true })).toBeDisabled();
+      await expect(needsWorkingAi, "the step says why the words are not read").toBeVisible();
+      await expect(limits).not.toContainText("Choose an AI below");
+
+      await field(page).fill("");
+      await expect(needsWorkingAi).toHaveCount(0);
+      await limits.getByRole("button", { name: "Skip", exact: true }).click();
+      await expect(draftCard(page)).toBeVisible();
     } finally {
       await scenario.finish();
     }
