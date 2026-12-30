@@ -79,7 +79,7 @@ describe("CI cost contract", () => {
     expect(uiStatesLinux).toContain("if: needs.desktop-scope.outputs.native == 'true'");
     expect(uiStatesLinux).toContain("run: pnpm --filter @enduragent/desktop build");
     expect(uiStatesLinux).toContain(
-      'run: xvfb-run -a -s "-screen 0 1600x1600x24" pnpm check:ui-states',
+      'run: xvfb-run -a -s "-screen 0 1600x1600x24 -noreset" pnpm check:ui-states',
     );
     expect(uiStatesLinux).toContain("desktop-ui-states-linux-artifacts");
     expect(uiStatesLinux).toContain("if: failure() || cancelled()");
@@ -96,7 +96,7 @@ describe("CI cost contract", () => {
       "run: pnpm --filter @enduragent/desktop exec playwright install-deps chromium",
     );
     expect(e2eLinux).toContain(
-      'run: xvfb-run -a -s "-screen 0 1600x1600x24" pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/6',
+      'run: xvfb-run -a -s "-screen 0 1600x1600x24 -noreset" pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/6',
     );
     expect(e2eLinux).not.toContain("test:e2e -- ");
     expect(e2eLinux).toContain("desktop-e2e-linux-artifacts-shard-${{ matrix.shard }}");
@@ -107,6 +107,7 @@ describe("CI cost contract", () => {
     expect(integrationLinux).toContain("if: needs.desktop-scope.outputs.native == 'true'");
     expect(integrationLinux).toContain('ENDURAGENT_LINUX_DESKTOP_TESTS: "1"');
     expect(integrationLinux).toContain("Test Desktop integrations on Linux");
+    expect(integrationLinux).toContain('xvfb-run -a -s "-screen 0 1600x1600x24 -noreset"');
     expect(integrationLinux).toContain("--maxWorkers=3");
     expect(integrationLinux).toContain("tests/onboarding-first-run.integration.test.ts");
     expect(integrationLinux).toContain("tests/spend-meter.integration.test.ts");
