@@ -35,9 +35,6 @@ export function resolveDataSource(value: unknown): DataSource {
 
 export interface Config extends EffectiveRuntimeConfig {
   dataSource: DataSource;
-  telegram: {
-    botToken: string;
-  };
   dataDir: string;
 }
 
@@ -185,7 +182,7 @@ export function codexAgentPatchFrom(
   };
 }
 
-type SecretFieldPath = "llm.api_key" | "intervals.api_key" | "telegram.bot_token";
+type SecretFieldPath = "llm.api_key" | "intervals.api_key";
 
 const PENDING_REFS = new WeakMap<Config, Map<SecretFieldPath, SecretRef>>();
 
@@ -202,7 +199,6 @@ function readSecretField(value: unknown, path: SecretFieldPath): string | Secret
 function assignFieldByPath(cfg: Config, path: SecretFieldPath, value: string): void {
   if (path === "llm.api_key") cfg.llm.apiKey = value;
   else if (path === "intervals.api_key") cfg.intervals.apiKey = value;
-  else if (path === "telegram.bot_token") cfg.telegram.botToken = value;
 }
 
 export function readsGenericLlmApiKey(provider: string): boolean {
@@ -225,7 +221,6 @@ export function loadConfigFromYaml(
   const dataSource = resolveDataSource(yaml.data_source);
   const llmYaml = (yaml.llm as Record<string, unknown>) ?? {};
   const intervalsYaml = (yaml.intervals as Record<string, unknown>) ?? {};
-  const telegramYaml = (yaml.telegram as Record<string, unknown>) ?? {};
   const sessionYaml = (yaml.session as Record<string, unknown>) ?? {};
   const sessionEnvironment = sessionEnvironmentOverrides(process.env);
 
@@ -235,7 +230,6 @@ export function loadConfigFromYaml(
 
   const llmApiKeyRaw = readSecretField(llmYaml.api_key, "llm.api_key");
   const intervalsApiKeyRaw = readSecretField(intervalsYaml.api_key, "intervals.api_key");
-  const telegramTokenRaw = readSecretField(telegramYaml.bot_token, "telegram.bot_token");
 
   const envKeyForProvider: Record<string, string | undefined> = {
     anthropic: "ANTHROPIC_API_KEY",
@@ -292,11 +286,6 @@ export function loadConfigFromYaml(
     "INTERVALS_API_KEY",
     intervalsApiKeyRaw,
     "intervals.api_key",
-  );
-  const telegramBotToken = resolveWithPrecedence(
-    "TELEGRAM_BOT_TOKEN",
-    telegramTokenRaw,
-    "telegram.bot_token",
   );
 
   const contextWindowTokens = parseInt(env("CONTEXT_WINDOW_TOKENS") ?? "", 10);
@@ -356,9 +345,6 @@ export function loadConfigFromYaml(
   const config: Config = {
     ...runtime,
     dataSource,
-    telegram: {
-      botToken: telegramBotToken,
-    },
     dataDir: Object.hasOwn(yaml, "data_dir")
       ? ((yaml.data_dir as string) ?? configDir)
       : (options.defaultDataDir ?? configDir),
@@ -379,7 +365,6 @@ export async function resolveConfigSecrets(cfg: Config): Promise<Config> {
     ...cfg,
     llm: { ...cfg.llm },
     intervals: { ...cfg.intervals },
-    telegram: { ...cfg.telegram },
     session: { ...cfg.session },
   };
 

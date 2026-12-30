@@ -10,8 +10,6 @@ export type UsageEventsGate =
 export const USAGE_EVENTS_TELEMETRY_VARIABLE = "ENDURAGENT_TELEMETRY";
 export const USAGE_EVENTS_DO_NOT_TRACK_VARIABLE = "DO_NOT_TRACK";
 export const USAGE_EVENTS_ENDPOINT_VARIABLE = "ENDURAGENT_USAGE_EVENTS_ENDPOINT";
-export const USAGE_EVENTS_TELEMETRY_OFF = "ENDURAGENT_TELEMETRY=0";
-export const USAGE_EVENTS_DO_NOT_TRACK_ON = "DO_NOT_TRACK=1";
 
 const TELEMETRY_OFF_VALUES: ReadonlySet<string> = new Set(["0", "false", "off", "no"]);
 const DO_NOT_TRACK_VALUES: ReadonlySet<string> = new Set(["1", "true", "yes"]);

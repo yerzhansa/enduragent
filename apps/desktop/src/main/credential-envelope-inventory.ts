@@ -12,11 +12,10 @@ import {
   type CredentialEnvelopeVault,
 } from "./credential-envelope-inspection.js";
 import {
-  TELEGRAM_CREDENTIAL_FILE_MODE,
-  TELEGRAM_DESIRED_STATE_FILE_NAME,
-  TELEGRAM_PROFILE_FILE_NAME,
-} from "./telegram-credential-vault.js";
-import { TELEGRAM_POWER_STATE_FILE_NAME } from "./telegram-power.js";
+  LEGACY_TELEGRAM_FILE_MODE,
+  LEGACY_TELEGRAM_PROFILE_FILE_NAME,
+  legacyTelegramAppFile,
+} from "./legacy-telegram-files.js";
 export {
   classifyCredentialEnvelopeRemoval,
   inspectCredentialEnvelopeTarget,
@@ -61,15 +60,11 @@ export interface CredentialEnvelopeRoots {
 export async function readCredentialEnvelopeDirectory(root: string): Promise<string[]> {
   const directory = await opendir(root);
   const entries: string[] = [];
-  try {
-    for await (const entry of directory) {
-      if (entries.length >= CREDENTIAL_ENVELOPE_DIRECTORY_ENTRY_LIMIT) {
-        throw new RangeError("credential envelope directory entry limit exceeded");
-      }
-      entries.push(entry.name);
+  for await (const entry of directory) {
+    if (entries.length >= CREDENTIAL_ENVELOPE_DIRECTORY_ENTRY_LIMIT) {
+      throw new RangeError("credential envelope directory entry limit exceeded");
     }
-  } finally {
-    await directory.close().catch(() => undefined);
+    entries.push(entry.name);
   }
   return entries.sort();
 }
@@ -87,8 +82,8 @@ export function credentialEnvelopeTargets(
     {
       vault: "telegram" as const,
       root: roots.telegramRoot,
-      fileName: TELEGRAM_PROFILE_FILE_NAME,
-      mode: TELEGRAM_CREDENTIAL_FILE_MODE,
+      fileName: LEGACY_TELEGRAM_PROFILE_FILE_NAME,
+      mode: LEGACY_TELEGRAM_FILE_MODE,
     },
   ];
 }
@@ -122,39 +117,8 @@ function transientCredentialEnvelopeTarget(
     }
     return undefined;
   }
-  if (root !== roots.telegramRoot) return undefined;
-  const prefix = `.${TELEGRAM_PROFILE_FILE_NAME}.`;
-  if (!entry.startsWith(prefix)) return undefined;
-  for (const suffix of [".tmp", ".deleted"]) {
-    if (!entry.endsWith(suffix)) continue;
-    const id = entry.slice(prefix.length, -suffix.length);
-    if (/^[A-Za-z0-9-]{1,128}$/.test(id)) {
-      return {
-        vault: "telegram",
-        root,
-        fileName: entry,
-        mode: TELEGRAM_CREDENTIAL_FILE_MODE,
-      };
-    }
-  }
-  return undefined;
-}
-
-function knownNonEnvelopeTelegramEntryName(entry: string): boolean {
-  for (const [fileName, suffixes] of [
-    [TELEGRAM_DESIRED_STATE_FILE_NAME, [".tmp", ".deleted"]],
-    [TELEGRAM_POWER_STATE_FILE_NAME, [".tmp"]],
-  ] as const) {
-    if (entry === fileName) return true;
-    const prefix = `.${fileName}.`;
-    if (!entry.startsWith(prefix)) continue;
-    for (const suffix of suffixes) {
-      if (!entry.endsWith(suffix)) continue;
-      const id = entry.slice(prefix.length, -suffix.length);
-      if (/^[A-Za-z0-9-]{1,128}$/.test(id)) return true;
-    }
-  }
-  return false;
+  if (root !== roots.telegramRoot || legacyTelegramAppFile(entry) !== "token") return undefined;
+  return { vault: "telegram", root, fileName: entry, mode: LEGACY_TELEGRAM_FILE_MODE };
 }
 
 async function isVerifiedNonEnvelopeTelegramEntry(
@@ -168,7 +132,7 @@ async function isVerifiedNonEnvelopeTelegramEntry(
       vault: "telegram",
       root,
       fileName: entry,
-      mode: TELEGRAM_CREDENTIAL_FILE_MODE,
+      mode: LEGACY_TELEGRAM_FILE_MODE,
     });
   } catch {
     return false;
@@ -274,7 +238,7 @@ export async function scanCredentialEnvelopes(
       }
       if (
         root === roots.telegramRoot &&
-        knownNonEnvelopeTelegramEntryName(entry) &&
+        legacyTelegramAppFile(entry) === "state" &&
         (await isVerifiedNonEnvelopeTelegramEntry(root, entry, inspect))
       ) {
         continue;

@@ -9,13 +9,10 @@ import {
   USAGE_EVENT_SURFACE_ONLY,
   type UsageEventName,
   type UsageEventPage,
-  type UsageEventSurface,
 } from "@enduragent/coach-contract";
 import { describe, expect, it } from "vitest";
 
 const GUIDE = readFileSync(resolve(import.meta.dirname, "../../../guides/privacy.md"), "utf8");
-
-const DESKTOP_SURFACES: readonly UsageEventSurface[] = ["desktop", "telegram-desktop"];
 
 const PAGE_ROWS: Readonly<Record<UsageEventPage, string>> = {
   chat: "Coach",
@@ -113,13 +110,23 @@ function freeCoachParagraph(): string {
 }
 
 describe("privacy guide: Desktop usage events", () => {
-  it("lists every usage event Desktop or its Telegram bot can send", () => {
+  it("lists every usage event Desktop can send", () => {
     const desktopEvents = USAGE_EVENT_NAMES.filter((event) => {
       const only = USAGE_EVENT_SURFACE_ONLY[event];
-      return only === undefined || only.some((surface) => DESKTOP_SURFACES.includes(surface));
+      return only === undefined || only.includes("desktop");
     });
 
     expect(missingFrom(DESKTOP_EVENTS, desktopEvents)).toEqual([]);
+  });
+
+  it("lists no event that Desktop cannot send", () => {
+    const listed = DESKTOP_EVENTS.split("\n")
+      .filter((line) => line.startsWith("| ") && line.includes("`"))
+      .flatMap((line) => (line.split("|")[2] ?? "").trim().split("; "))
+      .flatMap((item) => /^`([a-z_]+)`/u.exec(item)?.[1] ?? []);
+
+    expect(listed).toContain("app_opened");
+    expect(listed.filter((name) => !USAGE_EVENT_NAMES.some((event) => event === name))).toEqual([]);
   });
 
   it.each(Object.entries(PAGE_ROWS) as [UsageEventPage, string][])(

@@ -4,7 +4,7 @@ import {
   ACCEPTANCE_OS_LOGIN_MARKER_VALUE,
   consumeAcceptanceStartupMarker,
   type AcceptanceLoginLaunchPort,
-} from "../scripts/support/packaged-telegram/startup-mode.js";
+} from "../scripts/support/packaged-login-check/startup-mode.js";
 
 function loginPort(wasOpenedAtLogin = false) {
   const getLoginItemSettings = vi.fn(() => ({
@@ -49,7 +49,7 @@ describe("packaged startup-mode adapter", () => {
     const { app, getLoginItemSettings } = loginPort();
 
     expect(() => consumeAcceptanceStartupMarker(environment, app)).toThrow(
-      "Telegram acceptance startup marker is invalid",
+      "login check startup marker is invalid",
     );
     expect(environment).not.toHaveProperty(ACCEPTANCE_OS_LOGIN_MARKER_ENV);
     expect(getLoginItemSettings).not.toHaveBeenCalled();

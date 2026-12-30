@@ -53,11 +53,6 @@
           },
           {
             "object": "window",
-            "property": "enduragentTray",
-            "message": "Read state through a controller or store; UI components do not call the bridge."
-          },
-          {
-            "object": "window",
             "property": "fetch",
             "message": "Read state through a controller or store; UI components do not call the network."
           },

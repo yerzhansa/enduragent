@@ -62,7 +62,6 @@ const USAGE_DISCLOSURE: AllowlistEntry = {
 };
 
 export const ALLOWLIST: Readonly<Record<string, AllowlistEntry>> = {
-  "settings.privacy.never.content": USAGE_DISCLOSURE,
   "settings.privacy.usage.managed": USAGE_DISCLOSURE,
   "settings.privacy.usage.managedNoCheckIn": USAGE_DISCLOSURE,
 };

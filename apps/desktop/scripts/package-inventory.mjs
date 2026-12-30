@@ -12,12 +12,9 @@ export { contained } from "./package-plan.mjs";
 export const KEYCHAIN_BINDING_ASAR_PATH = "native/keychain-binding.node";
 export const KEYCHAIN_BINDING_ASAR_UNPACK_PATTERN = `dist/self-test-asar/${KEYCHAIN_BINDING_ASAR_PATH}`;
 export const PDFIUM_WASM_ASAR_PATH = "node_modules/clawpdf/dist/vendor/pdfium.esm.wasm";
-export const WORKOUT_CHART_FONT_ASAR_PATH =
-  "node_modules/@enduragent/core/dist/workout-chart-font.otf";
 export const REQUIRED_ASAR_UNPACK_PATTERNS = Object.freeze([
   KEYCHAIN_BINDING_ASAR_UNPACK_PATTERN,
   PDFIUM_WASM_ASAR_PATH,
-  WORKOUT_CHART_FONT_ASAR_PATH,
 ]);
 export const KEYCHAIN_BINDING_FUSE_CONFIGURATION = Object.freeze({
   runAsNode: false,
@@ -31,15 +28,12 @@ const requiredAsarFiles = [
   "out/main/index.js",
   "out/main/daemon-utility.js",
   "out/preload/index.cjs",
-  "out/preload/tray.cjs",
   "out/renderer/index.html",
-  "out/renderer/tray.html",
   "package.json",
   "resources/self-test/matrix.json",
   "resources/self-test/matrix.sha256",
   "node_modules/@enduragent/coach/dist/ride-file-worker.js",
 ];
-const telegramRuntimeRoots = ["grammy", "@grammyjs/auto-retry"];
 const requiredFilePatterns = [
   "out/**",
   "package.json",
@@ -92,15 +86,13 @@ const knownSecretMarkers = [
   "sentinel-openrouter-api-key",
   "sentinel-llm-api-key",
   "sentinel-intervals-api-key",
-  "sentinel-telegram-bot-token",
   "sentinel-my-llm-key",
   "synthetic-secret",
 ];
 const acceptanceOnlyMarkers = [
-  "enduragent_acceptance_telegram_bot_api_origin",
   "enduragent_acceptance_os_login_launch",
-  "enduragent-desktop-telegram-acceptance",
-  "enduragentdesktoptelegramacceptance",
+  "enduragent-desktop-login-check",
+  "enduragentdesktoplogincheck",
 ];
 const MACH_O_HEADER_BYTES = 32;
 const MACH_O_64_LITTLE_ENDIAN_MAGIC = 0xfeed_facf;
@@ -245,6 +237,9 @@ export function forbiddenPathReason(path) {
     /(?:^|\/)node_modules\/@anthropic-ai\/claude-agent-sdk\/browser-sdk\.js$/u.test(lower)
   ) {
     return "browser bundle";
+  }
+  if (/(?:^|\/)node_modules\/(?:grammy|@grammyjs)(?:\/|$)/u.test(lower)) {
+    return "Telegram bot library";
   }
   if (/(?:^|\/)node_modules\/.*\.[cm]?tsx?$/u.test(lower)) return "TypeScript source";
   return undefined;
@@ -673,81 +668,11 @@ function asarRuntimeFile(asar, path) {
     : undefined;
 }
 
-function resolveRuntimePackageRoot(asar, importerRoot, packageName) {
-  let directory = importerRoot;
-  while (true) {
-    const candidate =
-      directory.length === 0
-        ? `node_modules/${packageName}`
-        : `${directory}/node_modules/${packageName}`;
-    if (asarRuntimeFile(asar, `${candidate}/package.json`) !== undefined) return candidate;
-    const separator = directory.lastIndexOf("/");
-    if (separator < 0) {
-      if (directory.length === 0) break;
-      directory = "";
-    } else {
-      directory = directory.slice(0, separator);
-    }
-  }
-  fail("Telegram runtime dependency is missing from ASAR", packageName);
-}
-
-function runtimePackageEntry(manifest, packageName) {
-  const candidate = typeof manifest.main === "string" ? manifest.main : undefined;
-  if (candidate === undefined || candidate.length === 0) {
-    fail("Telegram runtime dependency has no main entry", packageName);
-  }
-  const normalized = candidate.replace(/^\.\//u, "");
-  if (
-    normalized.length === 0 ||
-    normalized.startsWith("/") ||
-    normalized.split("/").some((segment) => segment === "" || segment === "." || segment === "..")
-  ) {
-    fail("Telegram runtime dependency has an invalid main entry", packageName);
-  }
-  return normalized;
-}
-
-function validateTelegramRuntimeClosure(asar) {
-  const coreRoot = "node_modules/@enduragent/core";
-  if (asarRuntimeFile(asar, `${coreRoot}/package.json`) === undefined) {
-    fail("Telegram runtime host is missing from ASAR", "@enduragent/core");
-  }
-  const visited = new Set();
-  const visit = (importerRoot, packageName) => {
-    const packageRoot = resolveRuntimePackageRoot(asar, importerRoot, packageName);
-    if (visited.has(packageRoot)) return;
-    visited.add(packageRoot);
-    const manifestEntry = asarRuntimeFile(asar, `${packageRoot}/package.json`);
-    let manifest;
-    try {
-      manifest = JSON.parse(manifestEntry.bytes.toString("utf8"));
-    } catch {
-      fail("Telegram runtime dependency manifest is invalid", packageName);
-    }
-    if (!exactObject(manifest) || manifest.name !== packageName) {
-      fail("Telegram runtime dependency manifest is invalid", packageName);
-    }
-    const entry = runtimePackageEntry(manifest, packageName);
-    const candidates = [entry, `${entry}.js`, `${entry}/index.js`];
-    if (!candidates.some((path) => asarRuntimeFile(asar, `${packageRoot}/${path}`) !== undefined)) {
-      fail("Telegram runtime dependency entry is missing from ASAR", packageName);
-    }
-    if (manifest.dependencies === undefined) return;
-    if (!exactObject(manifest.dependencies)) {
-      fail("Telegram runtime dependency manifest is invalid", packageName);
-    }
-    for (const dependency of Object.keys(manifest.dependencies)) visit(packageRoot, dependency);
-  };
-  for (const packageName of telegramRuntimeRoots) visit(coreRoot, packageName);
-}
-
 function validateSandboxedPreloads(asar) {
-  for (const path of ["out/preload/index.cjs", "out/preload/tray.cjs"]) {
-    const source = asarRuntimeFile(asar, path).bytes.toString("utf8");
-    if (/\b(?:require|import)\s*\(\s*["']\.\.?\//u.test(source)) {
-      fail("sandboxed preload has a relative runtime dependency", `app.asar/${path}`);
-    }
+  const path = "out/preload/index.cjs";
+  const source = asarRuntimeFile(asar, path).bytes.toString("utf8");
+  if (/\b(?:require|import)\s*\(\s*["']\.\.?\//u.test(source)) {
+    fail("sandboxed preload has a relative runtime dependency", `app.asar/${path}`);
   }
 }
 
@@ -808,6 +733,14 @@ export function validateRequiredAsarFiles(asar, sourceManifest, options = {}) {
     if (path.split("/").at(-1) === "self-test-runner.cjs") {
       fail("self-test runner must remain external", `app.asar/${path}`);
     }
+    if (
+      (path.startsWith("out/renderer/") &&
+        path.endsWith(".html") &&
+        path !== "out/renderer/index.html") ||
+      /^out\/renderer\/assets\/tray-[^/]+\.js$/u.test(path)
+    ) {
+      fail("unexpected renderer page or menu bar popup script in ASAR", `app.asar/${path}`);
+    }
   }
   const binding = asar.get(KEYCHAIN_BINDING_ASAR_PATH);
   if (options.macos === true) {
@@ -823,11 +756,9 @@ export function validateRequiredAsarFiles(asar, sourceManifest, options = {}) {
       `app.asar/${KEYCHAIN_BINDING_ASAR_PATH}`,
     );
   }
-  for (const assetPath of [PDFIUM_WASM_ASAR_PATH, WORKOUT_CHART_FONT_ASAR_PATH]) {
-    const asset = asar.get(assetPath);
-    if (asset !== undefined && (asset.type !== "file" || asset.unpacked !== true)) {
-      fail("declared unpacked binary asset is packed", `app.asar/${assetPath}`);
-    }
+  const wasm = asar.get(PDFIUM_WASM_ASAR_PATH);
+  if (wasm !== undefined && (wasm.type !== "file" || wasm.unpacked !== true)) {
+    fail("declared unpacked binary asset is packed", `app.asar/${PDFIUM_WASM_ASAR_PATH}`);
   }
   if (asar.has("node_modules/clawpdf/package.json")) {
     const pdfium = asar.get(PDFIUM_WASM_ASAR_PATH);
@@ -840,7 +771,6 @@ export function validateRequiredAsarFiles(asar, sourceManifest, options = {}) {
   }
 
   validateManifest(asar, sourceManifest, options);
-  validateTelegramRuntimeClosure(asar);
   validateSandboxedPreloads(asar);
 
   const matrix = asar.get("resources/self-test/matrix.json").bytes;

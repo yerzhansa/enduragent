@@ -16,14 +16,12 @@ function job(workflow: string, name: string): string {
 
 describe("CI cost contract", () => {
   let ci = "";
-  let image = "";
   let e2eConfig = "";
   let uiStatesConfig = "";
 
   beforeAll(async () => {
-    [ci, image, e2eConfig, uiStatesConfig] = await Promise.all([
+    [ci, e2eConfig, uiStatesConfig] = await Promise.all([
       readFile(join(repositoryRoot, ".github/workflows/ci.yml"), "utf8"),
-      readFile(join(repositoryRoot, ".github/workflows/publish-image.yml"), "utf8"),
       readFile(join(repositoryRoot, "apps/desktop/playwright.e2e.config.ts"), "utf8"),
       readFile(join(repositoryRoot, "apps/desktop/playwright.ui-states.config.ts"), "utf8"),
     ]);
@@ -35,7 +33,6 @@ describe("CI cost contract", () => {
     const testGate = job(ci, "test");
     expect(check.match(/pnpm install --frozen-lockfile/gu)).toHaveLength(1);
     expect(check).toContain("run: pnpm check");
-    expect(check).toContain("Pack and smoke cycling-coach");
     expect(check).not.toContain("Test Desktop E2E on Linux");
     expect(check).not.toContain("xvfb-run");
     expect(testLinux).toContain("shard: [1, 2, 3, 4]");
@@ -65,13 +62,12 @@ describe("CI cost contract", () => {
     expect(native).toContain("ENDURAGENT_E2E_SCOPE: macos-only");
     expect(native).toContain("run: pnpm --filter @enduragent/desktop test:e2e");
     expect(native.indexOf("package:dir")).toBeLessThan(native.indexOf("test:e2e"));
-    expect(native.indexOf("test:e2e")).toBeLessThan(
-      native.indexOf("package:telegram-acceptance:prepared"),
-    );
+    expect(native.indexOf("test:e2e")).toBeLessThan(native.indexOf("package:login-check:prepared"));
     expect(native).not.toContain("pnpm check:ui-states");
     expect(job(ci, "check")).not.toContain("pnpm check:ui-states");
-    expect(native).toContain(
-      "run: pnpm --filter @enduragent/desktop package:telegram-acceptance:prepared",
+    expect(native).toContain("run: pnpm --filter @enduragent/desktop package:login-check:prepared");
+    expect(native.indexOf("package:login-check:prepared")).toBeLessThan(
+      native.indexOf("run: pnpm --filter @enduragent/desktop test:packaged-login-check"),
     );
     expect(native).toContain("Test macOS Keychain secrets");
     expect(native).toContain("node_version=\"$(node -p 'process.version')\"");
@@ -196,11 +192,5 @@ describe("CI cost contract", () => {
     expect(store).toContain('pnpm --filter "@enduragent/coach..." build');
     expect(store).toContain("Import-Module Appx -UseWindowsPowerShell");
     expect(store).not.toContain("package:win-store");
-  });
-
-  it("caches Docker layers and cancels obsolete image builds", () => {
-    expect(image).toContain("cancel-in-progress: true");
-    expect(image).toContain("cache-from: type=gha,scope=cycling-coach");
-    expect(image).toContain("cache-to: type=gha,mode=max,scope=cycling-coach");
   });
 });

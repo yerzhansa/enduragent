@@ -121,7 +121,7 @@ describe("app state facts", () => {
     });
   });
 
-  it("reports no AI lane and the loaded Plan, units, Telegram, spend cap and update facts", () => {
+  it("reports no AI lane and the loaded Plan, units, spend cap and update facts", () => {
     useEnduragentStore.setState({
       onboarding: loaded(null, false),
       onboardingStartupSettled: true,
@@ -129,10 +129,6 @@ describe("app state facts", () => {
       settings: {
         ...START.settings,
         units: { status: "ready", value: "imperial", source: "athlete" },
-        telegram: {
-          status: "ready",
-          telegram: { channel: { desiredState: "enabled", state: "online" } },
-        } as never,
         spend: { ...START.settings.spend, summary: { capMode: "enforce" } as never },
         update: { state: { status: "disabled" }, pendingAction: "none" },
       },
@@ -141,7 +137,6 @@ describe("app state facts", () => {
       ai_lane: "none",
       intervals: "not-connected",
       has_plan: "no",
-      telegram: "on",
       language: "en",
       units: "imperial",
       appearance: START.appearance,
@@ -149,6 +144,17 @@ describe("app state facts", () => {
       spend_cap: "enforce",
       updates: "off",
     });
+  });
+
+  it("reports updates as off for a Store install", () => {
+    settle();
+    useEnduragentStore.setState({
+      settings: {
+        ...START.settings,
+        update: { state: { status: "store-managed" }, pendingAction: "none" },
+      },
+    });
+    expect(appStateOf(useEnduragentStore.getState())).toMatchObject({ updates: "off" });
   });
 });
 

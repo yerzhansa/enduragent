@@ -36,7 +36,7 @@ const THURSDAY = {
   },
 };
 
-describe("the workout tools of the desktop Chat and the desktop Telegram bot", () => {
+describe("the workout tools of the desktop Chat", () => {
   let home: Awaited<ReturnType<typeof openOldDesktopHome>> | undefined;
   let reply: (request: ModelTransportRequest) => Promise<string>;
   beforeEach(async () => {
@@ -89,30 +89,6 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
       expect(names).toContain("prepare_workout_changes");
       expect(names).toContain("get_pending_workout_changes");
       expect(names.filter((name) => DIRECT_WRITES.includes(name))).toEqual([]);
-    },
-  );
-
-  it.each(["confirm", "cancel"])(
-    "the desktop Telegram bot asks before it writes, and cancel writes nothing: %s",
-    async (answer) => {
-      reply = async (request) => {
-        await call(request, "intervals_create_workout", {
-          date: "1998-03-05",
-          workout: THURSDAY.workout,
-        });
-        return "Shall I add it?";
-      };
-      const { coach } = await open();
-      await coach.engine.chat({ chatId: "telegram:1", message: "Add an easy ride." });
-      const asked = coach.confirmations.peek("telegram:1");
-      expect(asked?.summary).toContain("Easy ride");
-      expect(calendar().tried).toEqual([]);
-      if (answer === "cancel") {
-        expect(coach.confirmations.cancel("telegram:1", asked?.nonce ?? "")).toBe("canceled");
-      } else {
-        await coach.confirmations.confirm("telegram:1", asked?.nonce ?? "");
-      }
-      expect(calendar().tried).toHaveLength(answer === "confirm" ? 1 : 0);
     },
   );
 
@@ -179,7 +155,6 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
       return "Press Send on the card when you want it in your calendar.";
     };
     await engine.chat({ chatId: "desktop", message: SAYS_SEND });
-    expect(coach.confirmations.peek("desktop")).toBeUndefined();
     expect(calendar().tried).toEqual([]);
     const { workout } = await firstState(chat);
     expect(workout).toMatchObject({

@@ -88,10 +88,10 @@ jobs:
             STATE=$(printf '%s' "$PR" | jq -r '.mergeStateStatus')
             BRANCH=$(printf '%s' "$PR" | jq -r '.headRefName')
 
-            # Inspect required check contexts: test, smoke, secrets-macos, desktop-packaged-self-test
+            # Inspect required check contexts: test, secrets-macos, desktop-packaged-self-test
             CHECK_SUMMARY=$(printf '%s' "$PR" | jq -r '
               (.statusCheckRollup // [])
-              | map(select((.name // .context) as $n | ["test","smoke","secrets-macos","desktop-packaged-self-test"] | index($n)))
+              | map(select((.name // .context) as $n | ["test","secrets-macos","desktop-packaged-self-test"] | index($n)))
               | {
                   count: length,
                   failed: (map(select((.conclusion // "" | ascii_upcase) | IN("FAILURE","TIMED_OUT","CANCELLED","ACTION_REQUIRED"))) | length),
@@ -116,7 +116,7 @@ jobs:
               continue
             fi
 
-            if [ "$STATE" = "CLEAN" ] && [ "$REQ_COUNT" -ge 4 ] && [ "$REQ_PENDING" -eq 0 ]; then
+            if [ "$STATE" = "CLEAN" ] && [ "$REQ_COUNT" -ge 3 ] && [ "$REQ_PENDING" -eq 0 ]; then
               echo "PR #$NUM is CLEAN and all required checks passed — squash-merging!"
               gh pr merge "$NUM" -R "$REPO" --squash --delete-branch
               # When using default GITHUB_TOKEN, push:main will not auto-trigger downstream workflows; dispatch them explicitly.

@@ -22,7 +22,6 @@ describe("compact context window", () => {
         apiKey: "test",
       },
       intervals: { apiKey: "", athleteId: "0" },
-      telegram: { botToken: "" },
       session: {
         historyTokenBudgetRatio: 0.3,
         idleMinutes: 0,

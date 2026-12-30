@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { EventEmitter } from "node:events";
 import {
   mkdir,
   mkdtemp,
@@ -12,7 +11,6 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AthleteHomeIdentitySchema } from "@enduragent/coach-contract";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createCredentialEnvelopeMutationLock } from "../src/main/credential-envelope-lock.js";
 import {
@@ -39,16 +37,9 @@ import {
   type KeychainBindingRequest,
   type KeychainBindingResponse,
 } from "../src/main/keychain-binding.js";
-import {
-  createTelegramCredentialVault,
-  TELEGRAM_CREDENTIAL_DIRECTORY_MODE,
-  TELEGRAM_CREDENTIAL_FILE_MODE,
-} from "../src/main/telegram-credential-vault.js";
-import {
-  createDesktopTelegramPowerLifecycle,
-  TELEGRAM_POWER_STATE_FILE_NAME,
-  type TelegramPowerMonitorPort,
-} from "../src/main/telegram-power.js";
+import { removeLegacyTelegramFiles } from "../src/main/legacy-telegram-cleanup.js";
+import { LEGACY_TELEGRAM_DIRECTORY_MODE } from "../src/main/legacy-telegram-files.js";
+import { cleanupInput, writeSealedToken } from "./helpers/legacy-telegram-home.js";
 
 let fixtureRoot = "";
 let credentialRoot = "";
@@ -149,12 +140,71 @@ function options(
   };
 }
 
+async function preparedForRace(name: string) {
+  const raceRoot = await mkdtemp(join(fixtureRoot, `${name}-race-`));
+  const roots = {
+    credentialRoot: join(raceRoot, "credentials-v1"),
+    telegramRoot: join(raceRoot, "telegram-channel-v1"),
+    athleteHome: join(raceRoot, "athlete"),
+  };
+  await mkdir(roots.athleteHome, { mode: 0o700 });
+  await mkdir(roots.credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
+  await writeFile(
+    join(roots.credentialRoot, "anthropic.bin"),
+    sealCredentialEnvelope(KEY, "synthetic-anthropic-key"),
+    { mode: CREDENTIAL_FILE_MODE },
+  );
+  const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
+  const transport = transportOf(PROBE_OK, { ok: true, op: "read-key", key: KEY });
+  let onCredentialDirectoryRead: (() => Promise<void>) | undefined;
+  const prepared = await prepareDesktopCredentialEncryption(
+    options({
+      credentialRoot: roots.credentialRoot,
+      telegramRoot: roots.telegramRoot,
+      createTransport: () => transport,
+      readEnvelopeFile: undefined,
+      readEnvelopeDirectory: async (root) => {
+        if (root === roots.credentialRoot && onCredentialDirectoryRead !== undefined) {
+          const trigger = onCredentialDirectoryRead;
+          onCredentialDirectoryRead = undefined;
+          await trigger();
+        }
+        return (await readdir(root)).sort();
+      },
+      serializeEnvelopeMutation,
+    }),
+  );
+  expect(prepared.selection.status).toBe("keychain");
+  const vault = createCredentialVault({
+    root: roots.credentialRoot,
+    encryption: prepared.encryption,
+    applyCredential: async () => undefined,
+    serializeEnvelopeMutation,
+  });
+  const scanDuring = async <Result>(start: () => Promise<Result>): Promise<Result> => {
+    let running: Promise<Result> | undefined;
+    onCredentialDirectoryRead = async () => {
+      running = start();
+      await Promise.race([running, new Promise<void>((done) => setTimeout(done, 40))]);
+    };
+    await expect(prepared.credentialRecoverySnapshot()).resolves.toMatchObject({
+      selection: { status: "keychain" },
+      unverifiedEnvelopes: 0,
+    });
+    if (running === undefined) throw new TypeError("the scan did not read the directory");
+    const result = await running;
+    expect(prepared.encryption.isEncryptionAvailable()).toBe(true);
+    return result;
+  };
+  return { roots, serializeEnvelopeMutation, vault, encryption: prepared.encryption, scanDuring };
+}
+
 beforeAll(async () => {
   fixtureRoot = await mkdtemp(join(await realpath(tmpdir()), "desktop-credential-encryption-"));
   credentialRoot = join(fixtureRoot, "credentials-v1");
   telegramRoot = join(fixtureRoot, "telegram-channel-v1");
   await mkdir(credentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-  await mkdir(telegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+  await mkdir(telegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
 });
 
 afterAll(async () => {
@@ -433,7 +483,7 @@ describe("desktop credential encryption startup", () => {
     const retryTelegramRoot = join(retryRoot, "telegram-channel-v1");
     const redirectedRoot = join(retryRoot, "redirected-credentials");
     await mkdir(retryCredentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-    await mkdir(retryTelegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
+    await mkdir(retryTelegramRoot, { mode: LEGACY_TELEGRAM_DIRECTORY_MODE });
     await mkdir(redirectedRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
     const transport = transportOf(
       PROBE_OK,
@@ -1079,265 +1129,67 @@ describe("desktop credential encryption startup", () => {
     expect(transport.requests.some((request) => request.op === "delete-key")).toBe(false);
   });
 
-  posixIt(
-    "serializes concurrent Telegram power-state writes with credential recovery scans",
-    async () => {
-      const raceRoot = await mkdtemp(join(fixtureRoot, "power-race-"));
-      const raceCredentialRoot = join(raceRoot, "credentials-v1");
-      const raceTelegramRoot = join(raceRoot, "telegram-channel-v1");
-      const athleteHome = AthleteHomeIdentitySchema.parse(join(raceRoot, "athlete"));
-      await mkdir(raceCredentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-      await writeFile(
-        join(raceCredentialRoot, "anthropic.bin"),
-        sealCredentialEnvelope(KEY, "synthetic-anthropic-key"),
-        { mode: CREDENTIAL_FILE_MODE },
-      );
+  posixIt("serializes concurrent credential writes with credential recovery scans", async () => {
+    const { roots, vault, scanDuring } = await preparedForRace("write");
 
-      const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
-      const transport = transportOf(PROBE_OK, { ok: true, op: "read-key", key: KEY });
-      let onCredentialDirectoryRead: (() => Promise<void>) | undefined;
-      const prepared = await prepareDesktopCredentialEncryption(
-        options({
-          credentialRoot: raceCredentialRoot,
-          telegramRoot: raceTelegramRoot,
-          createTransport: () => transport,
-          readEnvelopeFile: undefined,
-          readEnvelopeDirectory: async (root) => {
-            if (root === raceCredentialRoot && onCredentialDirectoryRead !== undefined) {
-              const trigger = onCredentialDirectoryRead;
-              onCredentialDirectoryRead = undefined;
-              await trigger();
-            }
-            return (await readdir(root)).sort();
-          },
-          serializeEnvelopeMutation,
-        }),
-      );
-      expect(prepared.selection.status).toBe("keychain");
-      expect(prepared.encryption.isEncryptionAvailable()).toBe(true);
+    await expect(
+      scanDuring(() =>
+        vault.writeCredential({ slot: "openai", value: "sk-openai" }, { activate: false }),
+      ),
+    ).resolves.toMatchObject({ slot: "openai", status: "configured" });
+    await expect(readdir(roots.credentialRoot)).resolves.toEqual(["anthropic.bin", "openai.bin"]);
+  });
 
-      let pollingStatus: unknown = {
-        channel: { desiredState: "disabled", state: "disabled" },
-      };
-      const power = createDesktopTelegramPowerLifecycle({
-        root: raceTelegramRoot,
-        athleteHome,
-        powerMonitor: new EventEmitter() as EventEmitter & TelegramPowerMonitorPort,
-        controller: {
-          stopPolling: async () => undefined,
-          resumePolling: async () => undefined,
-          status: async () => pollingStatus,
-        },
-        now: () => Date.parse("2026-08-01T00:00:00.000Z"),
-        serializeEnvelopeMutation,
-      });
+  posixIt("serializes the Telegram cleanup with credential recovery scans", async () => {
+    const { roots, serializeEnvelopeMutation, encryption, scanDuring } =
+      await preparedForRace("cleanup");
+    writeSealedToken(roots.telegramRoot, encryption);
 
-      let firstWarning: Promise<unknown> | undefined;
-      onCredentialDirectoryRead = async () => {
-        firstWarning = power.warning();
-        await Promise.race([
-          firstWarning,
-          new Promise<void>((resolveDelay) => setTimeout(resolveDelay, 40)),
-        ]);
-      };
-      await expect(prepared.credentialRecoverySnapshot()).resolves.toMatchObject({
-        selection: { status: "keychain" },
-        unverifiedEnvelopes: 0,
-      });
-      await expect(firstWarning).resolves.toEqual({ state: "clear" });
-      expect(prepared.encryption.isEncryptionAvailable()).toBe(true);
-
-      pollingStatus = {
-        channel: {
-          desiredState: "enabled",
-          state: "online",
-          lastSuccessfulPollAt: "2026-08-01T00:00:00.000Z",
-        },
-      };
-      let secondWarning: Promise<unknown> | undefined;
-      onCredentialDirectoryRead = async () => {
-        secondWarning = power.warning();
-        await Promise.race([
-          secondWarning,
-          new Promise<void>((resolveDelay) => setTimeout(resolveDelay, 40)),
-        ]);
-      };
-      await expect(prepared.credentialRecoverySnapshot()).resolves.toMatchObject({
-        selection: { status: "keychain" },
-        unverifiedEnvelopes: 0,
-      });
-      await expect(secondWarning).resolves.toEqual({ state: "clear" });
-      expect(prepared.encryption.isEncryptionAvailable()).toBe(true);
-      expect(
-        JSON.parse(await readFile(join(raceTelegramRoot, TELEGRAM_POWER_STATE_FILE_NAME), "utf8")),
-      ).toMatchObject({
-        athleteHome,
-        lastSuccessfulPollAt: "2026-08-01T00:00:00.000Z",
-      });
-      await power.close();
-    },
-  );
-
-  posixIt(
-    "serializes concurrent Telegram desired-state writes with credential recovery scans",
-    async () => {
-      const raceRoot = await mkdtemp(join(fixtureRoot, "desired-state-race-"));
-      const raceCredentialRoot = join(raceRoot, "credentials-v1");
-      const raceTelegramRoot = join(raceRoot, "telegram-channel-v1");
-      const athleteHome = AthleteHomeIdentitySchema.parse(join(raceRoot, "athlete"));
-      await mkdir(raceCredentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-      await writeFile(
-        join(raceCredentialRoot, "anthropic.bin"),
-        sealCredentialEnvelope(KEY, "synthetic-anthropic-key"),
-        { mode: CREDENTIAL_FILE_MODE },
-      );
-
-      const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
-      const transport = transportOf(PROBE_OK, { ok: true, op: "read-key", key: KEY });
-      let onCredentialDirectoryRead: (() => Promise<void>) | undefined;
-      const prepared = await prepareDesktopCredentialEncryption(
-        options({
-          credentialRoot: raceCredentialRoot,
-          telegramRoot: raceTelegramRoot,
-          createTransport: () => transport,
-          readEnvelopeFile: undefined,
-          readEnvelopeDirectory: async (root) => {
-            if (root === raceCredentialRoot && onCredentialDirectoryRead !== undefined) {
-              const trigger = onCredentialDirectoryRead;
-              onCredentialDirectoryRead = undefined;
-              await trigger();
-            }
-            return (await readdir(root)).sort();
-          },
-          serializeEnvelopeMutation,
-        }),
-      );
-      const telegramVault = createTelegramCredentialVault({
-        root: raceTelegramRoot,
-        athleteHome,
-        encryption: prepared.encryption,
-        serializeEnvelopeMutation,
-      });
-
-      let writePromise: Promise<unknown> | undefined;
-      onCredentialDirectoryRead = async () => {
-        writePromise = telegramVault.setDesiredState(true);
-        await Promise.race([
-          writePromise,
-          new Promise<void>((resolveDelay) => setTimeout(resolveDelay, 40)),
-        ]);
-      };
-      await expect(prepared.credentialRecoverySnapshot()).resolves.toMatchObject({
-        selection: { status: "keychain" },
-        unverifiedEnvelopes: 0,
-      });
-      await expect(writePromise).resolves.toEqual({ status: "stored", enabled: true });
-      expect(prepared.encryption.isEncryptionAvailable()).toBe(true);
-    },
-  );
+    await scanDuring(() =>
+      removeLegacyTelegramFiles(cleanupInput(roots, { serializeEnvelopeMutation })),
+    );
+    await expect(readdir(roots.telegramRoot)).rejects.toMatchObject({ code: "ENOENT" });
+  });
 
   posixIt(
     "serializes vault transient cleanup during status reads with credential recovery scans",
     async () => {
-      const raceRoot = await mkdtemp(join(fixtureRoot, "reconcile-race-"));
-      const raceCredentialRoot = join(raceRoot, "credentials-v1");
-      const raceTelegramRoot = join(raceRoot, "telegram-channel-v1");
-      const athleteHome = AthleteHomeIdentitySchema.parse(join(raceRoot, "athlete"));
-      await mkdir(raceCredentialRoot, { mode: CREDENTIAL_DIRECTORY_MODE });
-      await mkdir(raceTelegramRoot, { mode: TELEGRAM_CREDENTIAL_DIRECTORY_MODE });
-      await writeFile(
-        join(raceCredentialRoot, "anthropic.bin"),
-        sealCredentialEnvelope(KEY, "synthetic-anthropic-key"),
-        { mode: CREDENTIAL_FILE_MODE },
-      );
-
-      const serializeEnvelopeMutation = createCredentialEnvelopeMutationLock();
-      const transport = transportOf(PROBE_OK, { ok: true, op: "read-key", key: KEY });
-      let onCredentialDirectoryRead: (() => Promise<void>) | undefined;
-      const prepared = await prepareDesktopCredentialEncryption(
-        options({
-          credentialRoot: raceCredentialRoot,
-          telegramRoot: raceTelegramRoot,
-          createTransport: () => transport,
-          readEnvelopeFile: undefined,
-          readEnvelopeDirectory: async (root) => {
-            if (root === raceCredentialRoot && onCredentialDirectoryRead !== undefined) {
-              const trigger = onCredentialDirectoryRead;
-              onCredentialDirectoryRead = undefined;
-              await trigger();
-            }
-            return (await readdir(root)).sort();
-          },
-          serializeEnvelopeMutation,
-        }),
-      );
-
-      await writeFile(join(raceCredentialRoot, ".anthropic.orphan.tmp"), "stale", {
+      const { roots, vault, scanDuring } = await preparedForRace("reconcile");
+      await writeFile(join(roots.credentialRoot, ".anthropic.orphan.tmp"), "stale", {
         mode: CREDENTIAL_FILE_MODE,
       });
-      const vault = createCredentialVault({
-        root: raceCredentialRoot,
-        encryption: prepared.encryption,
-        applyCredential: async () => undefined,
-        serializeEnvelopeMutation,
-      });
 
-      let statusPromise: Promise<unknown> | undefined;
-      onCredentialDirectoryRead = async () => {
-        statusPromise = vault.credentialStatuses();
-        await Promise.race([
-          statusPromise,
-          new Promise<void>((resolveDelay) => setTimeout(resolveDelay, 40)),
-        ]);
-      };
-      await expect(prepared.credentialRecoverySnapshot()).resolves.toMatchObject({
-        selection: { status: "keychain" },
-        unverifiedEnvelopes: 0,
-      });
-      await expect(statusPromise).resolves.toContainEqual(
+      await expect(scanDuring(() => vault.credentialStatuses())).resolves.toContainEqual(
         expect.objectContaining({ slot: "anthropic", state: "configured" }),
       );
-      expect(prepared.encryption.isEncryptionAvailable()).toBe(true);
-
-      await writeFile(join(raceTelegramRoot, ".profile.bin.orphan.tmp"), "stale", {
-        mode: TELEGRAM_CREDENTIAL_FILE_MODE,
-      });
-      const telegramVault = createTelegramCredentialVault({
-        root: raceTelegramRoot,
-        athleteHome,
-        encryption: prepared.encryption,
-        serializeEnvelopeMutation,
-      });
-
-      let telegramStatusPromise: Promise<unknown> | undefined;
-      onCredentialDirectoryRead = async () => {
-        telegramStatusPromise = telegramVault.profileStatus();
-        await Promise.race([
-          telegramStatusPromise,
-          new Promise<void>((resolveDelay) => setTimeout(resolveDelay, 40)),
-        ]);
-      };
-      await expect(prepared.credentialRecoverySnapshot()).resolves.toMatchObject({
-        selection: { status: "keychain" },
-        unverifiedEnvelopes: 0,
-      });
-      await expect(telegramStatusPromise).resolves.toEqual({ state: "missing" });
-      expect(prepared.encryption.isEncryptionAvailable()).toBe(true);
     },
   );
 });
 
 describe("desktop startup wiring", () => {
-  it("selects the credential backend once, before either vault is constructed", async () => {
+  it("waits for the Telegram cleanup, under the shared lock, before it selects the backend", async () => {
+    const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
+
+    const ownHome = source.indexOf("requireDesktopDaemonHome(selectedAthleteHome,");
+    const cleanup = source.indexOf("    await removeLegacyTelegramFiles({");
+    const selection = source.indexOf("await prepareDesktopCredentialEncryption({");
+    expect(ownHome).toBeGreaterThan(0);
+    expect(cleanup).toBeGreaterThan(ownHome);
+    expect(selection).toBeGreaterThan(cleanup);
+    expect(source.split("removeLegacyTelegramFiles(")).toHaveLength(2);
+    expect(source.slice(cleanup, source.indexOf("});", cleanup))).toContain(
+      "serializeEnvelopeMutation: serializeCredentialEnvelopeMutation",
+    );
+  });
+
+  it("selects the credential backend once, before the vault is constructed", async () => {
     const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
 
     const selection = source.indexOf("await prepareDesktopCredentialEncryption({");
-    const telegramVault = source.indexOf("createTelegramCredentialVault({");
     const credentialVault = source.indexOf("createCredentialVault({");
 
     expect(selection).toBeGreaterThan(0);
     expect(source.split("prepareDesktopCredentialEncryption(")).toHaveLength(2);
-    expect(selection).toBeLessThan(telegramVault);
     expect(selection).toBeLessThan(credentialVault);
   });
 
@@ -1345,7 +1197,7 @@ describe("desktop startup wiring", () => {
     const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
 
     expect(source).not.toMatch(/encryption: safeStorage/u);
-    expect(source.split("encryption: credentialEncryption.encryption")).toHaveLength(5);
+    expect(source.split("encryption: credentialEncryption.encryption")).toHaveLength(4);
     expect(source).toMatch(/safeStorage,\n/u);
   });
 
@@ -1357,19 +1209,20 @@ describe("desktop startup wiring", () => {
     expect(source.slice(report - 400, report)).toMatch(/process\.platform === "darwin"/u);
   });
 
-  it("uses one shared lock for both envelope-deletion paths", async () => {
+  it("uses one shared lock for every envelope change", async () => {
     const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
 
     expect(source).toMatch(/credentialEncryption\.retireKeychainKey\(proof\)/u);
     expect(source.split("createCredentialEnvelopeMutationLock()")).toHaveLength(2);
     expect(
       source.split("revalidateEnvelopeRemoval: revalidateCredentialEnvelopeRemoval"),
-    ).toHaveLength(3);
-    expect(source.split("observeEnvelopeRemoved: retireCredentialEncryptionKey")).toHaveLength(3);
-    const powerStart = source.indexOf("createDesktopTelegramPowerLifecycle({");
-    const powerEnd = source.indexOf("});", powerStart);
-    expect(source.slice(powerStart, powerEnd)).toMatch(
-      /serializeEnvelopeMutation: serializeCredentialEnvelopeMutation/u,
+    ).toHaveLength(2);
+    expect(source.split("observeEnvelopeRemoved: retireCredentialEncryptionKey")).toHaveLength(2);
+    expect(source.match(/serializeEnvelopeMutation: \w+/gu)).toEqual(
+      Array.from(
+        { length: 6 },
+        () => "serializeEnvelopeMutation: serializeCredentialEnvelopeMutation",
+      ),
     );
   });
 });

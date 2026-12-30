@@ -1,5 +1,84 @@
 # @enduragent/desktop
 
+## 0.17.0
+
+### Minor Changes
+
+- 7cab624: feat(usage-events): send the version context, update steps, every button press, outcomes and a feedback link
+
+  User-facing: With "Share usage data" on, the app now also counts which buttons you press, what comes of it, which error it shows, when it updates and, once a day, your settings. It never sends button text, what you type, or your Plan and ride data.
+
+  User-facing: A note you send through Send feedback is now linked to that session's anonymous usage data while "Share usage data" is on, and the form says so behind its ⓘ.
+
+  User-facing: Settings › Privacy lists every kind of event the app sends.
+
+### Patch Changes
+
+- 479db7c: fix(coach): give Claude 5 models their full reply size instead of 4,096 tokens
+
+  User-facing: Replies from Claude Sonnet 5.5, Opus 5.5, Haiku 5.5, Fable 5.2 and Sonnet 5 are no longer cut off after about 4,000 tokens of thinking and text.
+
+- 4cd4a4b: fix(coach): give the coach power and heart rate for each lap and each interval of a ride
+
+  User-facing: The coach can now show power and heart rate for each lap and each interval of a ride synced from intervals.icu.
+
+- 9cd9390: feat(coach): remove the output caps and the tool-call limit from desktop's coach
+
+  User-facing: The Coach is no longer held to a fixed reply length or to ten tool calls per message.
+
+  User-facing: Card text and conversation summaries are no longer cut short by a token limit.
+
+- bdc2b1a: User-facing: When your Draft scrolls out of view, a line above the message box keeps Activate Plan in reach.
+- 0e94e1e: fix(core): fall back to free models that are answering when OpenRouter's free router fails
+
+  User-facing: The free OpenRouter model now fails less often, because its backup models are ones that currently answer.
+
+- a4189cb: feat(desktop): mark a lap whose missing power readings lower its average in Planned against done
+
+  User-facing: In Activity review, a lap whose average power is lowered by seconds with no power reading now has an asterisk in Planned against done, and an ⓘ under the table explains it.
+
+- faf3554: User-facing: You can now pick Claude Sonnet 5.6, Claude Opus 5.6, Gemini Helium, MiniMax M4 and GLM-5.4 in Setup and Settings, and outdated models are gone from the lists.
+  User-facing: New ChatGPT sign-ins now start on GPT-6 Luna. If you used GPT-5.6 Sol or GPT-5.6 Luna with ChatGPT, the app moves you to GPT-6 Luna, because ChatGPT no longer offers them.
+  User-facing: The model lists no longer label a model as "recommended".
+
+  Bundled model catalog seed revision 13, matching the published catalog revision 13. New defaults: Anthropic `claude-sonnet-5-6`, ChatGPT sign-in and Codex agent `gpt-6-luna`, MiniMax `MiniMax-M4`, Z.ai `glm-5.4`. Saved configs that name `gpt-5.6-sol` or `gpt-5.6-luna` on ChatGPT sign-in, or `gpt-5.6-sol` on the Codex agent, load with `gpt-6-luna`. Every other id the list dropped is still served by its provider, so a saved choice is kept and Settings offers its successor. The published `gpt-6.3-astra` entry needs a compatibility profile this app does not install, so it is not offered.
+
+- 8b3fa0c: fix(engine): average a lap's power in Planned against done over every recorded second, as the Laps table does
+
+  User-facing: In Activity review, a lap's Done power in Planned against done now counts a second with no power reading as 0 W, so it matches the Laps table when a power meter drops out.
+
+- 2e7aa31: Settings › Privacy says what usage data never includes in two short sentences instead of two long lists, and the Send feedback form has no info button, no line under its title and no label above the note box.
+
+  User-facing: Settings › Privacy is shorter: two sentences say what usage data never includes, and a link opens the full list of what is sent.
+  User-facing: The Send feedback form shows only its title, the note box and the buttons.
+
+- db7e2af: chore: remove the self-hosted npm bot, its release tools and its docs from this repository
+- 85ac769: feat(desktop): show the values intervals.icu works out for each interval on the ride page
+
+  User-facing: A ride's Intervals table now also shows max power to weight, the power zone's watt range, 5 s power variability, decoupling, strain score and its three parts, average grade, left leg balance, stride and step length.
+
+- ed6e219: feat(desktop): show a ride's laps and intervals on its page, with power and heart rate for each
+
+  User-facing: A ride's page in Activity review now lists its laps and its intervals, with power, heart rate, cadence, speed, climbing and time in each zone.
+  User-facing: A lap's left and right balance now shows whether the head unit stored it as a whole percent or in hundredths.
+
+- 23a8b28: fix(review): show the left leg's share and the grade correctly for intervals read from the synced ride file
+
+  User-facing: A ride's intervals now show the correct left leg balance and average grade when Enduragent is offline.
+
+- 57ead09: feat(usage-events): report a reply that ran out of time as `timeout`, apart from `network`
+
+  User-facing: With "Share usage data" on, a coach reply that the app stopped waiting for is now counted as a timeout, apart from a lost connection.
+
+- 0f1fe21: fix(core): skip the workout store's folder sync on Windows, which refuses it
+
+  User-facing: On Windows, the coach can finish its replies again instead of saying "The coach couldn't respond."
+
+- Updated dependencies [faf3554]
+  - @enduragent/core@0.4.6
+  - @enduragent/i18n@0.5.10
+  - @enduragent/coach@0.6.2
+
 ## 0.16.2
 
 ### Patch Changes

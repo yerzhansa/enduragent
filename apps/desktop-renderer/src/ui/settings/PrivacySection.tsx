@@ -1,6 +1,6 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { cn } from "@enduragent/ui";
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, useId, useRef, type ReactElement } from "react";
 import { useEnduragentStore } from "../../state/store";
 import { recordUsage } from "../../usage-events/record";
 import { SettingSwitch } from "../calendar/SettingSwitch";
@@ -27,6 +27,7 @@ export function PrivacySection(): ReactElement {
     (state) => state.consumePrivacyFocusRequest,
   );
   const heading = useRef<HTMLHeadingElement>(null);
+  const detailId = useId();
 
   useEffect(() => {
     if (!privacyFocusRequested) return;
@@ -74,10 +75,13 @@ export function PrivacySection(): ReactElement {
           <div className={styles.bareRow}>
             <div className={styles.label}>
               <span className={styles.rowTitle}>{say(PRIVACY_COPY.usageTitle)}</span>
-              <span className={styles.rowDetail}>{detail}</span>
+              <span id={detailId} className={styles.rowDetail}>
+                {detail}
+              </span>
             </div>
             <SettingSwitch
               label={say(PRIVACY_COPY.usageTitle)}
+              describedBy={detailId}
               usage="settings.privacy.share-usage"
               checked={sharing}
               disabled={view === null || lock !== null || busy || actions === null}
@@ -88,7 +92,7 @@ export function PrivacySection(): ReactElement {
             {say(PRIVACY_COPY.neverContent)} {say(PRIVACY_COPY.neverIdentity)}
           </p>
           <p className="m-0 text-xs leading-normal text-ink-2">
-            {say(PRIVACY_COPY.ip)} {say(PRIVACY_COPY.where)} {say(PRIVACY_COPY.bot)}{" "}
+            {say(PRIVACY_COPY.ip)} {say(PRIVACY_COPY.where)}{" "}
             <a
               data-usage="settings.privacy.learn-more"
               onClick={() =>

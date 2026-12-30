@@ -54,20 +54,14 @@ describe("desktop security boundary", () => {
     ["valid", "https://attacker.invalid/renderer"],
     ["malformed", ":///synthetic-malformed-renderer"],
   ])("uses bundled renderers when packaged and the override is %s", (_case, override) => {
-    expect(resolveDesktopRendererSource(true, override)).toEqual({
-      kind: "bundled",
-      trayPopoverUrl: "enduragent://app/tray.html",
-    });
+    expect(resolveDesktopRendererSource(true, override)).toEqual({ kind: "bundled" });
   });
 
   it("uses bundled renderers during development without an override", () => {
-    expect(resolveDesktopRendererSource(false, undefined)).toEqual({
-      kind: "bundled",
-      trayPopoverUrl: "enduragent://app/tray.html",
-    });
+    expect(resolveDesktopRendererSource(false, undefined)).toEqual({ kind: "bundled" });
   });
 
-  it("uses the development proxy and tray path when an override is present", () => {
+  it("uses the development proxy when an override is present", () => {
     expect(
       resolveDesktopRendererSource(
         false,
@@ -76,7 +70,6 @@ describe("desktop security boundary", () => {
     ).toEqual({
       kind: "development",
       developmentUrl: "http://127.0.0.1:5173/renderer/index.html?source=synthetic",
-      trayPopoverUrl: "http://127.0.0.1:5173/tray.html",
     });
   });
 
@@ -129,6 +122,42 @@ describe("desktop security boundary", () => {
     expect(rendererSource).not.toHaveProperty("developmentUrl");
     expect(net.fetch).not.toHaveBeenCalled();
     expect(response.status).toBe(404);
+  });
+
+  it.each([
+    ["bundled", undefined],
+    ["development", "http://127.0.0.1:5173/"],
+  ])("refuses every page but the main one when %s, also one that exists", async (_mode, url) => {
+    const rendererRoot = await mkdtemp(join(tmpdir(), "enduragent-renderer-"));
+    await writeFile(join(rendererRoot, "index.html"), "<!doctype html>");
+    await writeFile(join(rendererRoot, "tray.html"), "<!doctype html>");
+    let handler: ((request: Request) => Promise<Response>) | undefined;
+    const protocol = {
+      handle: vi.fn(async (_scheme: string, installed: (request: Request) => Promise<Response>) => {
+        handler = installed;
+      }),
+    };
+    vi.mocked(net.fetch).mockImplementation(async () => new Response("synthetic-renderer"));
+    try {
+      await installDesktopProtocol({
+        session: { protocol } as never,
+        currentDaemonPort: () => 45_001,
+        rendererRoot,
+        rendererSource: resolveDesktopRendererSource(false, url),
+      });
+      const status = async (address: string) => (await handler!(new Request(address))).status;
+
+      expect(await status(RENDERER_URL)).toBe(200);
+      vi.mocked(net.fetch).mockClear();
+      expect(await status("enduragent://app/tray.html")).toBe(404);
+      expect(await status(`enduragent://app/tray.html?navigationToken=${NAVIGATION_TOKEN}`)).toBe(
+        404,
+      );
+      expect(await status("enduragent://app/missing.html")).toBe(404);
+      expect(net.fetch).not.toHaveBeenCalled();
+    } finally {
+      await rm(rendererRoot, { recursive: true, force: true });
+    }
   });
 
   it("maps bundled renderer asset extensions onto their content types", async () => {

@@ -6,7 +6,7 @@ export interface DesktopUpdateDownloadProgress {
 }
 
 export type DesktopUpdateState =
-  | { readonly status: "disabled" | "idle" | "checking" | "current" }
+  | { readonly status: "disabled" | "store-managed" | "idle" | "checking" | "current" }
   | {
       readonly status: "downloading";
       readonly version: string;
@@ -52,6 +52,7 @@ type RendererUpdatePhase =
 function canActivateState(state: DesktopUpdateState): boolean {
   return (
     state.status !== "disabled" &&
+    state.status !== "store-managed" &&
     state.status !== "checking" &&
     state.status !== "downloading" &&
     state.status !== "preparing" &&

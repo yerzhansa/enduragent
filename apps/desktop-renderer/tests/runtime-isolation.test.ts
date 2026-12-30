@@ -17,10 +17,7 @@ function releaseGuard(): Plugin {
     },
     generateBundle() {
       const modules = [...this.getModuleIds()];
-      if (
-        !modules.some((id) => id.endsWith("/src/main.tsx")) ||
-        !modules.some((id) => id.endsWith("/tray.html"))
-      ) {
+      if (!modules.some((id) => id.endsWith("/src/main.tsx"))) {
         throw new Error("Release graph omitted a production renderer entry");
       }
       for (const id of modules) {

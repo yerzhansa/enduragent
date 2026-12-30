@@ -1,7 +1,7 @@
 --------------------------- MODULE SetupOperations ---------------------------
 (***************************************************************************)
 (* Setup's operations in the Enduragent desktop app and the one credential  *)
-(* mutation lock they share with the coach restart and Telegram.           *)
+(* mutation lock they share with the coach restart.                        *)
 (*                                                                         *)
 (* Each action names the code it stands for. The coverage record, the      *)
 (* sync commit and the bounds are in ../SKILL.md.                          *)
@@ -38,12 +38,11 @@ VARIABLES
     pendingCancel,  \* cancels that pagehide sent and main has not handled yet
     setup,          \* onboarding/controller.ts state for the live page
     settings,       \* the Settings page's credential and coach operations
-    telegramRow,    \* TelegramRow.tsx: idle | connecting
     steps           \* clicks so far
 
 mainVars == <<lockHolder, lockQueue, login, signIn, openRouter, coach, stored>>
 windowVars == <<page, onboardingIpc, pendingCancel>>
-rendererVars == <<setup, settings, telegramRow>>
+rendererVars == <<setup, settings>>
 vars == <<mainVars, windowVars, rendererVars, steps>>
 
 On(event) == event \in Events
@@ -90,7 +89,7 @@ WaitsForIntervals(e) ==
 \* Setup's mutation guards: setupStatusBlocksMutations(), setupOperationRunning()
 \* (setup-operation.ts: busy, a ChatGPT sign-in or activation, the OpenRouter or
 \* Intervals.icu sign-in, a ride import) and credentialMutationsBlocked(), which is
-\* credentialChangesBlocked: a non-Telegram Settings mutation or a repair credential.
+\* credentialChangesBlocked: a Settings mutation or a repair credential.
 \* Its open delete confirmation and ride imports are not modeled.
 SetupMayMutate ==
     /\ page.alive
@@ -172,7 +171,6 @@ Init ==
     /\ pendingCancel = {}
     /\ setup = FreshSetup("anthropic")
     /\ settings = FreshSettings
-    /\ telegramRow = "idle"
     /\ steps = 0
 
 -----------------------------------------------------------------------------
@@ -193,7 +191,7 @@ LockGoesToNext ==
                         ELSE setup
        ELSE /\ lockHolder' = Head(lockQueue)
             /\ UNCHANGED <<login, setup>>
-    /\ UNCHANGED <<signIn, openRouter, coach, stored, windowVars, settings, telegramRow, steps>>
+    /\ UNCHANGED <<signIn, openRouter, coach, stored, windowVars, settings, steps>>
 
 -----------------------------------------------------------------------------
 (* ChatGPT sign-in: controller.ts startChatGptLogin, chatgpt-auth.ts login *)
@@ -209,7 +207,7 @@ AthleteStartsChatGptSignIn ==
        THEN /\ login' = [phase |-> "awaiting-browser", page |-> page.id, aborted |-> FALSE]
             /\ setup' = [setup EXCEPT !.chatgpt = "signing-in", !.busy = TRUE]
        ELSE UNCHANGED <<login, setup>>
-    /\ UNCHANGED <<lockHolder, lockQueue, signIn, openRouter, coach, stored, windowVars, settings, telegramRow>>
+    /\ UNCHANGED <<lockHolder, lockQueue, signIn, openRouter, coach, stored, windowVars, settings>>
 
 \* Cancel sign-in (cancelLogin aborts the controller) or the 5-minute limit.
 ChatGptBrowserWaitEnds ==
@@ -218,7 +216,7 @@ ChatGptBrowserWaitEnds ==
     /\ setup' = IF Owns(login.page) /\ setup.chatgpt = "signing-in"
                 THEN [setup EXCEPT !.chatgpt = "idle", !.busy = FALSE]
                 ELSE setup
-    /\ UNCHANGED <<lockHolder, lockQueue, signIn, openRouter, coach, stored, windowVars, settings, telegramRow, steps>>
+    /\ UNCHANGED <<lockHolder, lockQueue, signIn, openRouter, coach, stored, windowVars, settings, steps>>
 
 \* Cancel sign-in while the login's store step still waits for the lock: cancelLogin only aborts.
 \* activeLogin and Setup's busy stay until the lock reaches the login.
@@ -254,7 +252,7 @@ ChatGptSignInIsStored ==
             ELSE /\ setup' = [setup EXCEPT !.chatgpt = "idle", !.busy = FALSE]
                  /\ UNCHANGED lockQueue
        ELSE UNCHANGED <<setup, lockQueue>>
-    /\ UNCHANGED <<signIn, openRouter, coach, windowVars, settings, telegramRow, steps>>
+    /\ UNCHANGED <<signIn, openRouter, coach, windowVars, settings, steps>>
 
 \* chatGptAuth.activate under the lock; withChatGptActivationResult sets busy
 \* false; recordActiveSelection copies the provider into Setup.
@@ -266,7 +264,7 @@ ChatGptActivationFinishes ==
                 THEN [setup EXCEPT !.chatgpt = "idle", !.busy = FALSE,
                                    !.active = IF CoachReady THEN ChatGpt ELSE @]
                 ELSE setup
-    /\ UNCHANGED <<lockQueue, login, signIn, openRouter, stored, windowVars, settings, telegramRow, steps>>
+    /\ UNCHANGED <<lockQueue, login, signIn, openRouter, stored, windowVars, settings, steps>>
 
 -----------------------------------------------------------------------------
 (* Key save in Setup: controller.ts saveModelKey, vault.writeCredential *)
@@ -277,7 +275,7 @@ AthleteSavesKeyInSetup(p) ==
     /\ AiRowIdle
     /\ setup' = [setup EXCEPT !.busy = TRUE, !.keySave = p]
     /\ lockQueue' = Append(lockQueue, Entry("key-write", p, page.id))
-    /\ UNCHANGED <<lockHolder, login, signIn, openRouter, coach, stored, windowVars, settings, telegramRow>>
+    /\ UNCHANGED <<lockHolder, login, signIn, openRouter, coach, stored, windowVars, settings>>
 
 SetupKeyWriteFinishes ==
     /\ lockHolder.op = "key-write"
@@ -289,7 +287,7 @@ SetupKeyWriteFinishes ==
                                       !.active = IF CoachReady THEN p ELSE @]
                    ELSE setup
     /\ lockHolder' = NoEntry
-    /\ UNCHANGED <<lockQueue, login, signIn, openRouter, windowVars, settings, telegramRow, steps>>
+    /\ UNCHANGED <<lockQueue, login, signIn, openRouter, windowVars, settings, steps>>
 
 -----------------------------------------------------------------------------
 (* Intervals.icu sign-in: controller.ts connectTrainingData, intervals-ipc.ts signIn *)
@@ -304,7 +302,7 @@ AthleteStartsIntervalsSignIn ==
             /\ setup' = [setup EXCEPT !.intervals = "waiting", !.busy = TRUE]
        ELSE /\ UNCHANGED signIn
             /\ setup' = [setup EXCEPT !.intervals = "idle", !.busy = FALSE]
-    /\ UNCHANGED <<lockHolder, lockQueue, login, openRouter, coach, stored, windowVars, settings, telegramRow>>
+    /\ UNCHANGED <<lockHolder, lockQueue, login, openRouter, coach, stored, windowVars, settings>>
 
 \* After approval the token exchange runs, then runCapturedCredential takes
 \* the lock through vault.runExclusiveMutation and verifies the key.
@@ -320,7 +318,7 @@ IntervalsBrowserWaitEnds ==
     /\ signIn.phase = "awaiting-browser"
     /\ signIn' = Idle
     /\ setup' = IF Owns(signIn.page) THEN [setup EXCEPT !.intervals = "idle", !.busy = FALSE] ELSE setup
-    /\ UNCHANGED <<lockHolder, lockQueue, login, openRouter, coach, stored, windowVars, settings, telegramRow, steps>>
+    /\ UNCHANGED <<lockHolder, lockQueue, login, openRouter, coach, stored, windowVars, settings, steps>>
 
 IntervalsSignInIsStored ==
     /\ lockHolder.op = "intervals-store"
@@ -328,7 +326,7 @@ IntervalsSignInIsStored ==
     /\ signIn' = Idle
     /\ lockHolder' = NoEntry
     /\ setup' = IF Owns(lockHolder.page) THEN [setup EXCEPT !.intervals = "idle", !.busy = FALSE] ELSE setup
-    /\ UNCHANGED <<lockQueue, login, openRouter, coach, windowVars, settings, telegramRow, steps>>
+    /\ UNCHANGED <<lockQueue, login, openRouter, coach, windowVars, settings, steps>>
 
 -----------------------------------------------------------------------------
 (* OpenRouter sign-in: openrouter-sign-in.ts, openrouter-ipc.ts. It runs
@@ -342,7 +340,7 @@ AthleteStartsOpenRouterSignIn ==
     /\ openRouter.phase = "idle"
     /\ openRouter' = [phase |-> "awaiting-browser", page |-> page.id]
     /\ setup' = [setup EXCEPT !.openRouter = "signing-in"]
-    /\ UNCHANGED <<lockHolder, lockQueue, login, signIn, coach, stored, windowVars, settings, telegramRow>>
+    /\ UNCHANGED <<lockHolder, lockQueue, login, signIn, coach, stored, windowVars, settings>>
 
 PersonApprovesOpenRouterInBrowser ==
     /\ openRouter.phase = "awaiting-browser"
@@ -354,7 +352,7 @@ OpenRouterBrowserWaitEnds ==
     /\ openRouter.phase = "awaiting-browser"
     /\ openRouter' = Idle
     /\ setup' = IF Owns(openRouter.page) THEN [setup EXCEPT !.openRouter = "idle"] ELSE setup
-    /\ UNCHANGED <<lockHolder, lockQueue, login, signIn, coach, stored, windowVars, settings, telegramRow, steps>>
+    /\ UNCHANGED <<lockHolder, lockQueue, login, signIn, coach, stored, windowVars, settings, steps>>
 
 \* The key is written under the lock; sync() copies the selection into Setup.
 OpenRouterSignInIsStored ==
@@ -367,7 +365,7 @@ OpenRouterSignInIsStored ==
                 THEN [setup EXCEPT !.openRouter = "idle",
                                    !.active = IF CoachReady THEN "openrouter" ELSE @]
                 ELSE setup
-    /\ UNCHANGED <<lockQueue, login, signIn, windowVars, settings, telegramRow, steps>>
+    /\ UNCHANGED <<lockQueue, login, signIn, windowVars, settings, steps>>
 
 -----------------------------------------------------------------------------
 (* Settings: Coach provider save and key delete *)
@@ -380,7 +378,6 @@ AthleteSavesCoachInSettings(p) ==
     /\ Athlete
     /\ page.alive
     /\ settings.op = "idle"
-    /\ telegramRow = "idle"
     /\ ~setup.loading
     /\ ~setup.busy
     /\ setup.keySave = NoOne
@@ -391,7 +388,7 @@ AthleteSavesCoachInSettings(p) ==
     /\ p # coach.active
     /\ settings' = [settings EXCEPT !.op = "coach-save", !.arg = p]
     /\ lockQueue' = Append(lockQueue, Entry("coach-save", p, page.id))
-    /\ UNCHANGED <<lockHolder, login, signIn, openRouter, coach, stored, windowVars, setup, telegramRow>>
+    /\ UNCHANGED <<lockHolder, login, signIn, openRouter, coach, stored, windowVars, setup>>
 
 \* boot.ts onSaved calls onboarding.refresh(false), which returns early while a
 \* load runs. The load's configuration read happens at once, so it reads main's
@@ -406,19 +403,18 @@ CoachSaveFinishes ==
                       ELSE setup
     /\ settings' = IF Owns(lockHolder.page) THEN FreshSettings ELSE settings
     /\ lockHolder' = NoEntry
-    /\ UNCHANGED <<lockQueue, login, signIn, openRouter, stored, windowVars, telegramRow, steps>>
+    /\ UNCHANGED <<lockQueue, login, signIn, openRouter, stored, windowVars, steps>>
 
 \* credential-controller.ts delete, gated on onboardingCredentialMutationActive.
 AthleteDeletesKeyInSettings(p) ==
     /\ Athlete
     /\ page.alive
     /\ settings.op = "idle"
-    /\ telegramRow = "idle"
     /\ ~OnboardingCredentialMutationActive
     /\ p \in stored \cap (KeyProviders \cup {IntervalsSlot})
     /\ settings' = [settings EXCEPT !.op = "deleting", !.arg = p]
     /\ lockQueue' = Append(lockQueue, Entry("key-delete", p, page.id))
-    /\ UNCHANGED <<lockHolder, login, signIn, openRouter, coach, stored, windowVars, setup, telegramRow>>
+    /\ UNCHANGED <<lockHolder, login, signIn, openRouter, coach, stored, windowVars, setup>>
 
 \* vault.deleteCredential, then onDeleted -> refreshOnboardingCredentials ->
 \* onboarding.refresh() -> load(false, false): one read with a 3 s budget.
@@ -433,7 +429,7 @@ KeyIsDeleted ==
                                        !.loadedActive = IF coach.active = lockHolder.arg
                                                         THEN NoOne ELSE coach.active]
        ELSE UNCHANGED <<settings, setup>>
-    /\ UNCHANGED <<lockQueue, login, signIn, openRouter, windowVars, telegramRow, steps>>
+    /\ UNCHANGED <<lockQueue, login, signIn, openRouter, windowVars, steps>>
 
 \* load(): every successful read adopts main's configuration, including `active`
 \* (the athlete's own draft is kept, which the model leaves out).
@@ -447,7 +443,7 @@ SetupReadAnswers ==
                               !.active = setup.loadedActive,
                               !.required = @ \/ ~ReadyFor(setup.loadedActive)]
     /\ settings' = IF settings.op = "refreshing-setup" THEN FreshSettings ELSE settings
-    /\ UNCHANGED <<mainVars, windowVars, telegramRow, steps>>
+    /\ UNCHANGED <<mainVars, windowVars, steps>>
 
 \* finishUnavailableLoad. After a delete, refreshOnboardingCredentials throws;
 \* the catch keeps the repair state it had (content.repairCredential), so
@@ -460,27 +456,7 @@ SetupReadTimesOut ==
             /\ settings' = [FreshSettings EXCEPT !.repair = settings.repair]
        ELSE /\ setup' = [setup EXCEPT !.loading = FALSE, !.unavailable = TRUE]
             /\ UNCHANGED settings
-    /\ UNCHANGED <<mainVars, windowVars, telegramRow, steps>>
-
------------------------------------------------------------------------------
-(* Telegram: Use copied token. The row is not gated by Setup, but
-   beginSettingsMutation lets only one Settings mutation run at a time. *)
-
-AthletePastesTelegramToken ==
-    /\ On("telegram")
-    /\ Athlete
-    /\ page.alive
-    /\ telegramRow = "idle"
-    /\ settings.op = "idle"
-    /\ telegramRow' = "connecting"
-    /\ lockQueue' = Append(lockQueue, Entry("telegram-configure", NoOne, page.id))
-    /\ UNCHANGED <<lockHolder, login, signIn, openRouter, coach, stored, windowVars, setup, settings>>
-
-TelegramConfigureFinishes ==
-    /\ lockHolder.op = "telegram-configure"
-    /\ lockHolder' = NoEntry
-    /\ telegramRow' = IF Owns(lockHolder.page) THEN "idle" ELSE telegramRow
-    /\ UNCHANGED <<lockQueue, login, signIn, openRouter, coach, stored, windowVars, setup, settings, steps>>
+    /\ UNCHANGED <<mainVars, windowVars, steps>>
 
 -----------------------------------------------------------------------------
 (* Coach restart: daemon-lifecycle.ts recover, publishSuccessor *)
@@ -501,16 +477,10 @@ SuccessorStarts ==
     /\ lockQueue' = Append(lockQueue, Entry("reapply", NoOne, 0))
     /\ UNCHANGED <<lockHolder, login, signIn, openRouter, stored, windowVars, rendererVars, steps>>
 
-\* Then, for an app-supervised coach, successorTelegramCoordinator.reconcile()
-\* takes the lock again through runMutation.
+\* reapplyCredentials returns once the keys are back, and publishSuccessor marks
+\* the coach ready.
 ReapplyFinishes ==
     /\ lockHolder.op = "reapply"
-    /\ lockHolder' = NoEntry
-    /\ lockQueue' = Append(lockQueue, Entry("telegram-reconcile", NoOne, 0))
-    /\ UNCHANGED <<coach, login, signIn, openRouter, stored, windowVars, rendererVars, steps>>
-
-ReconcileFinishes ==
-    /\ lockHolder.op = "telegram-reconcile"
     /\ lockHolder' = NoEntry
     /\ coach' = IF coach.status = "recovering"
                 THEN [coach EXCEPT !.status = "ready", !.restart = "none"]
@@ -612,7 +582,6 @@ AthleteOpensWindow ==
                 THEN [FreshSetup(coach.active) EXCEPT !.required = ~ReadyFor(coach.active)]
                 ELSE [FreshSetup(coach.active) EXCEPT !.unavailable = TRUE]
     /\ settings' = FreshSettings
-    /\ telegramRow' = "idle"
     /\ UNCHANGED <<mainVars, pendingCancel>>
 
 -----------------------------------------------------------------------------
@@ -641,12 +610,9 @@ Next ==
     \/ KeyIsDeleted
     \/ SetupReadAnswers
     \/ SetupReadTimesOut
-    \/ AthletePastesTelegramToken
-    \/ TelegramConfigureFinishes
     \/ CoachProcessExits
     \/ SuccessorStarts
     \/ ReapplyFinishes
-    \/ ReconcileFinishes
     \/ ReadinessLimitPasses
     \/ PageCrashes
     \/ AthleteClosesWindow

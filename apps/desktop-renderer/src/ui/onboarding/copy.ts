@@ -100,8 +100,6 @@ export const CHATGPT_REFUSAL_COPY: Readonly<Record<ChatGptLoginRefusalReason, Me
 export const SETUP_HEADING = msg("setup.heading");
 export const SETUP_SETTINGS_HEADING = msg("setup.settingsHeading");
 
-export const SETUP_CHAT_SUBTITLE = msg("setup.chatSubtitle", { telegram: "Telegram" });
-
 export const SETUP_CHECKING_HEADING = msg("setup.checking.heading");
 
 export const SETUP_CHECKING_SUBTITLE = msg("setup.checking.subtitle");
@@ -401,42 +399,6 @@ export const TRAINING_CANCEL_SIGN_IN_LABEL = msg("setup.training.cancelSignIn");
 export const TRAINING_REOPEN_SIGN_IN_LABEL = msg("setup.training.reopen");
 
 export const IMPORT_FILES_LABEL = msg("setup.training.importFiles");
-
-export const TELEGRAM_ROW_TITLE = "Telegram";
-
-export const TELEGRAM_OPTIONAL_LABEL = msg("setup.telegram.optional");
-
-export const TELEGRAM_AVAILABILITY_COPY = msg("setup.telegram.availability", {
-  computer: PLATFORM_COPY.computer,
-  product: "Enduragent",
-  telegram: "Telegram",
-});
-
-export const TELEGRAM_UNAVAILABLE_COPY = msg("settings.telegram.feedback.unavailable", {
-  telegram: "Telegram",
-});
-
-export const TELEGRAM_RETRY_LABEL = msg("settings.telegram.retry");
-
-export const TELEGRAM_VERIFIED_PREFIX = msg("setup.telegram.verifiedPrefix");
-
-export const TELEGRAM_CREATE_TITLE = msg("setup.telegram.createTitle", { botFather: "BotFather" });
-
-export const TELEGRAM_CREATE_COPY_AFTER_BOTFATHER = msg("setup.telegram.createAfterBotFather", {
-  product: "Enduragent",
-});
-
-export const TELEGRAM_CREATE_COPY = msg("setup.telegram.createCopy", {
-  botFather: "@BotFather",
-  product: "Enduragent",
-});
-
-export const TELEGRAM_DELETE_TITLE = msg("setup.telegram.deleteTitle", { telegram: "Telegram" });
-
-export const TELEGRAM_DELETE_COPY = msg("setup.telegram.deleteCopy", {
-  computer: PLATFORM_COPY.computer,
-  telegram: "Telegram",
-});
 
 export const RETRY_SAVED_KEYS_LABEL = msg("setup.retrySavedKeys");
 

@@ -417,7 +417,6 @@ export function CredentialSettingsFeedback(): ReactElement | null {
           copy={say("settings.credentials.reset.detail", {
             intervals: "Intervals.icu",
             chatgpt: "ChatGPT",
-            telegram: "Telegram",
             computer: PLATFORM_COPY.computer,
           })}
           confirmLabel={say("settings.credentials.reset.confirm")}

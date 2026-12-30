@@ -1,6 +1,5 @@
-// Model-checks persistent aggregate WorkoutChangeSets, crash recovery,
-// Telegram/Terminal approval handshakes, ConfirmationGate, and session reset
-// coupling against the live TypeScript code.
+// Model-checks the preparation of one workout set (staging, a second proposal in one
+// turn, and rollback) against the live TypeScript code.
 //
 //   node verification/models/verify-workout-change-sets/scripts/check.ts
 //   node verification/models/verify-workout-change-sets/scripts/check.ts --model <name>
@@ -186,16 +185,6 @@ const source: Source = {
     if (close === -1) throw new AnchorLost(file, needle);
     return text.slice(at, close + 1);
   },
-  call(file, needle) {
-    const text = source.read(file);
-    const at = text.indexOf(needle);
-    if (at === -1) throw new AnchorLost(file, needle);
-    const parenAt = text.indexOf("(", at);
-    if (parenAt === -1) throw new AnchorLost(file, needle);
-    const close = matchClose(text, parenAt, "(", ")");
-    if (close === -1) throw new AnchorLost(file, needle);
-    return text.slice(at, close + 1);
-  },
   statement(file, needle) {
     const text = source.read(file);
     const at = text.indexOf(needle);
@@ -217,7 +206,7 @@ const source: Source = {
 function extract(entry: Covered): string {
   return entry.kind === "block"
     ? source.block(entry.file, entry.needle, entry.nth)
-    : source[entry.kind](entry.file, entry.needle);
+    : source.statement(entry.file, entry.needle);
 }
 
 function fingerprint(text: string): string {

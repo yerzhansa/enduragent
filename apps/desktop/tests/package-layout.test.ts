@@ -13,8 +13,12 @@ import {
   KEYCHAIN_BINDING_FUSE_CONFIGURATION,
   PDFIUM_WASM_ASAR_PATH,
   REQUIRED_ASAR_UNPACK_PATTERNS,
-  WORKOUT_CHART_FONT_ASAR_PATH,
 } from "../scripts/package-inventory.mjs";
+import {
+  LOGIN_CHECK_MARKER,
+  LOGIN_CHECK_PACKAGE_NAME,
+} from "../scripts/support/packaged-login-check/package-plan.js";
+import { ACCEPTANCE_OS_LOGIN_MARKER_ENV } from "../scripts/support/packaged-login-check/startup-mode.js";
 import { readBuilderAuthority, verifyPackageLayout } from "../scripts/verify-package-layout.mjs";
 import { MACOS_LOCALE_LPROJ_NAMES } from "../scripts/package-locales.mjs";
 
@@ -46,88 +50,6 @@ const exclusions = [
   "!**/node_modules/mammoth/mammoth.browser*.js",
   "!**/node_modules/@anthropic-ai/claude-agent-sdk/browser-sdk.js",
 ];
-const telegramRuntimePackages = [
-  {
-    name: "@enduragent/core",
-    root: "node_modules/@enduragent/core",
-    main: "dist/index.js",
-    dependencies: { grammy: "1.42.0", "@grammyjs/auto-retry": "2.0.2" },
-  },
-  {
-    name: "grammy",
-    root: "node_modules/grammy",
-    main: "out/mod.js",
-    dependencies: {
-      "@grammyjs/types": "3.26.0",
-      "abort-controller": "3.0.0",
-      debug: "4.4.3",
-      "node-fetch": "2.7.0",
-    },
-  },
-  {
-    name: "@grammyjs/auto-retry",
-    root: "node_modules/@grammyjs/auto-retry",
-    main: "out/mod.js",
-    dependencies: { debug: "4.4.3" },
-  },
-  {
-    name: "@grammyjs/types",
-    root: "node_modules/@grammyjs/types",
-    main: "mod.js",
-    dependencies: {},
-  },
-  {
-    name: "abort-controller",
-    root: "node_modules/abort-controller",
-    main: "dist/abort-controller",
-    entry: "dist/abort-controller.js",
-    dependencies: { "event-target-shim": "5.0.1" },
-  },
-  {
-    name: "event-target-shim",
-    root: "node_modules/event-target-shim",
-    main: "dist/event-target-shim",
-    entry: "dist/event-target-shim.js",
-    dependencies: {},
-  },
-  {
-    name: "debug",
-    root: "node_modules/debug",
-    main: "src/index.js",
-    dependencies: { ms: "2.1.3" },
-  },
-  {
-    name: "ms",
-    root: "node_modules/ms",
-    main: "./index",
-    entry: "index.js",
-    dependencies: {},
-  },
-  {
-    name: "node-fetch",
-    root: "node_modules/node-fetch",
-    main: "lib/index.js",
-    dependencies: { "whatwg-url": "5.0.0" },
-  },
-  {
-    name: "whatwg-url",
-    root: "node_modules/whatwg-url",
-    main: "lib/public-api.js",
-    dependencies: { tr46: "0.0.3", "webidl-conversions": "3.0.1" },
-  },
-  {
-    name: "tr46",
-    root: "node_modules/tr46",
-    main: "index.js",
-    dependencies: {},
-  },
-  {
-    name: "webidl-conversions",
-    root: "node_modules/webidl-conversions",
-    main: "lib/index.js",
-    dependencies: {},
-  },
-] as const;
 
 afterEach(async () => {
   await Promise.all(
@@ -308,28 +230,12 @@ async function syntheticPackage(): Promise<SyntheticPackage> {
     writeArchive("out/main/index.js"),
     writeArchive("out/main/daemon-utility.js"),
     writeArchive("out/preload/index.cjs"),
-    writeArchive("out/preload/tray.cjs"),
     writeArchive("out/renderer/index.html", "<!doctype html>\n"),
-    writeArchive("out/renderer/tray.html", "<!doctype html>\n"),
     writeArchive("package.json", sourceManifestBytes),
     writeArchive(KEYCHAIN_BINDING_ASAR_PATH, machoBundle(stagedBindingUuid)),
     writeArchive("resources/self-test/matrix.json", matrix),
     writeArchive("resources/self-test/matrix.sha256", matrixChecksum),
     writeArchive("node_modules/@enduragent/coach/dist/ride-file-worker.js"),
-    ...telegramRuntimePackages.flatMap((runtimePackage) => [
-      writeArchive(
-        `${runtimePackage.root}/package.json`,
-        `${JSON.stringify({
-          name: runtimePackage.name,
-          version: "1.0.0",
-          main: runtimePackage.main,
-          dependencies: runtimePackage.dependencies,
-        })}\n`,
-      ),
-      writeArchive(
-        `${runtimePackage.root}/${"entry" in runtimePackage ? runtimePackage.entry : runtimePackage.main}`,
-      ),
-    ]),
   ]);
 
   const rebuild = async (): Promise<void> => {
@@ -364,31 +270,28 @@ describe("desktop package layout", () => {
     ).resolves.toBeUndefined();
   });
 
-  it.each(["index.cjs", "tray.cjs"])(
-    "rejects a sandboxed %s preload with a relative runtime dependency",
-    async (preload) => {
-      const fixture = await syntheticPackage();
-      await fixture.writeArchive(`out/preload/${preload}`, 'require("./chunks/shared.cjs");\n');
-      await fixture.rebuild();
+  it("rejects a sandboxed preload with a relative runtime dependency", async () => {
+    const fixture = await syntheticPackage();
+    await fixture.writeArchive("out/preload/index.cjs", 'require("./chunks/shared.cjs");\n');
+    await fixture.rebuild();
 
-      await expect(
-        verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-      ).rejects.toThrow("sandboxed preload has a relative runtime dependency");
-    },
-  );
+    await expect(
+      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+    ).rejects.toThrow("sandboxed preload has a relative runtime dependency");
+  });
 
-  it.each(telegramRuntimePackages.slice(1))(
-    "rejects a missing Telegram runtime dependency entry for $name",
-    async (runtimePackage) => {
-      const fixture = await syntheticPackage();
-      const entry = "entry" in runtimePackage ? runtimePackage.entry : runtimePackage.main;
-      await rm(join(fixture.archiveSource, runtimePackage.root, entry));
-      await fixture.rebuild();
-      await expect(
-        verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-      ).rejects.toThrow("Telegram runtime dependency entry is missing from ASAR");
-    },
-  );
+  it.each([
+    "node_modules/grammy/out/mod.js",
+    "node_modules/@grammyjs/auto-retry/package.json",
+    "node_modules/@enduragent/core/node_modules/@grammyjs/types/mod.js",
+  ])("rejects the Telegram bot library at %s", async (path) => {
+    const fixture = await syntheticPackage();
+    await fixture.writeArchive(path);
+    await fixture.rebuild();
+    await expect(
+      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+    ).rejects.toThrow("forbidden Telegram bot library");
+  });
 
   it("keeps ordinary packages byte-exact and updater-inert", async () => {
     const canonical = await syntheticPackage();
@@ -704,7 +607,7 @@ describe("desktop package layout", () => {
     },
   );
 
-  it.each([PDFIUM_WASM_ASAR_PATH, WORKOUT_CHART_FONT_ASAR_PATH])(
+  it.each([PDFIUM_WASM_ASAR_PATH])(
     "requires the large binary asset %s to remain unpacked when present",
     async (assetPath) => {
       const packed = await syntheticPackage();
@@ -721,7 +624,7 @@ describe("desktop package layout", () => {
       const archive = await createPackageWithOptions(
         unpacked.archiveSource,
         join(unpacked.resources, "app.asar"),
-        { unpack: "*.{node,wasm,otf}" },
+        { unpack: "*.{node,wasm}" },
       );
       await finished(archive);
       await expect(
@@ -899,7 +802,6 @@ describe("desktop package layout", () => {
 
   it.each([
     "sentinel-anthropic-api-key",
-    "sentinel-telegram-bot-token",
     "desktop-sentinel-model-key",
     "synthetic-secret",
     "obviously-fake-provider-key",
@@ -914,33 +816,32 @@ describe("desktop package layout", () => {
     ).rejects.toThrow("known plaintext secret marker");
   });
 
-  it.each([
-    "ENDURAGENT_ACCEPTANCE_TELEGRAM_BOT_API_ORIGIN",
-    "ENDURAGENT_ACCEPTANCE_OS_LOGIN_LAUNCH",
-  ])("rejects acceptance-only runtime marker %s from a canonical package", async (marker) => {
+  it("rejects the login check's startup marker from a canonical package", async () => {
     const fixture = await syntheticPackage();
-    await fixture.writeArchive("out/main/daemon-utility.js", marker);
+    await fixture.writeArchive("out/main/index.js", ACCEPTANCE_OS_LOGIN_MARKER_ENV);
     await fixture.rebuild();
     await expect(
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
     ).rejects.toThrow("acceptance-only package marker");
   });
 
-  it("rejects the acceptance ASAR metadata identity from a canonical package", async () => {
-    const fixture = await syntheticPackage();
-    await fixture.writeArchive(
-      "package.json",
-      `${JSON.stringify({
-        ...sourceManifest,
-        name: "enduragent-desktop-telegram-acceptance",
-        enduragentDesktopTelegramAcceptance: true,
-      })}\n`,
-    );
-    await fixture.rebuild();
-    await expect(
-      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-    ).rejects.toThrow("acceptance-only package marker");
-  });
+  it.each([{ name: LOGIN_CHECK_PACKAGE_NAME }, { [LOGIN_CHECK_MARKER]: true }])(
+    "rejects the login check metadata %o from a canonical package",
+    async (metadata) => {
+      const fixture = await syntheticPackage();
+      await fixture.writeArchive(
+        "package.json",
+        `${JSON.stringify({
+          ...sourceManifest,
+          ...metadata,
+        })}\n`,
+      );
+      await fixture.rebuild();
+      await expect(
+        verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+      ).rejects.toThrow("acceptance-only package marker");
+    },
+  );
 
   it("scans external and unpacked files for synthetic secret markers", async () => {
     const externalFixture = await syntheticPackage();
@@ -997,7 +898,6 @@ describe("desktop package layout", () => {
     "out/main/daemon-utility.js",
     "out/preload/index.cjs",
     "out/renderer/index.html",
-    "out/renderer/tray.html",
     "package.json",
     "resources/self-test/matrix.json",
     "resources/self-test/matrix.sha256",
@@ -1009,6 +909,19 @@ describe("desktop package layout", () => {
     await expect(
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
     ).rejects.toThrow("required runtime file is missing from ASAR");
+  });
+
+  it.each([
+    "out/renderer/tray.html",
+    "out/renderer/other.html",
+    "out/renderer/assets/tray-Ck5naIW_.js",
+  ])("rejects a second page or the deleted menu bar popup: %s", async (path) => {
+    const fixture = await syntheticPackage();
+    await fixture.writeArchive(path);
+    await fixture.rebuild();
+    await expect(
+      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+    ).rejects.toThrow("unexpected renderer page or menu bar popup script in ASAR");
   });
 
   it("rejects stale ASAR staging bytes", async () => {

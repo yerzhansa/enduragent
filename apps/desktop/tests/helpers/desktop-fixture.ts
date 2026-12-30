@@ -34,12 +34,16 @@ import { acquireWriteLock } from "../../../../packages/kernel-node/src/lock/inde
 import { createHealthzRequestHandler } from "../../../../packages/coach/src/daemon/healthz-server.js";
 import { createCoachRpcServer } from "../../../../packages/coach/src/daemon/rpc-server.js";
 import type { InvocationCoordinator } from "../../../../packages/coach/src/daemon/invocation-coordinator.js";
-import { connectCdp, reservePort, waitForPage } from "../../scripts/support/desktop-cdp.js";
+import {
+  connectCdp,
+  waitForOwnPort,
+  waitForPage,
+  type LaunchDiagnostics,
+} from "../../scripts/support/desktop-cdp.js";
 import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
-import { disabledTelegram } from "./disabled-telegram.js";
 import { customWorkoutsRoute } from "./fixture-custom-workouts.js";
 import { guardedEnvironment, startNetworkGuard } from "./network-guard.js";
 import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
@@ -286,7 +290,6 @@ export async function launchDesktopFixture(input: {
   readonly colorScheme: "light" | "dark";
   readonly reducedMotion: boolean;
   readonly executable?: string;
-  readonly applicationBundle?: string;
   readonly hidden?: boolean;
   readonly inspectMain?: boolean;
   readonly routeLanguagePreference?: boolean;
@@ -701,7 +704,6 @@ export async function launchDesktopFixture(input: {
         error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
       }),
     },
-    telegram: disabledTelegram,
     token: input.token,
     athleteHome,
     owner: "unmanaged-foreground",
@@ -712,16 +714,8 @@ export async function launchDesktopFixture(input: {
     request: createHealthzRequestHandler({ appVersion: "0.0.1" }),
     upgrade: rpc.handleUpgrade,
   });
-  const executable =
-    input.applicationBundle === undefined
-      ? (input.executable ?? resolveElectronBinary())
-      : "/usr/bin/open";
-  const applicationArgs =
-    input.applicationBundle === undefined
-      ? input.executable === undefined
-        ? [desktopRoot]
-        : []
-      : ["-n", "-W", input.applicationBundle, "--args"];
+  const executable = input.executable ?? resolveElectronBinary();
+  const applicationArgs = input.executable === undefined ? [desktopRoot] : [];
   let stdout = "";
   let stderr = "";
   let cdp: Awaited<ReturnType<typeof connectCdp>> | undefined;
@@ -783,10 +777,6 @@ export async function launchDesktopFixture(input: {
     }
   };
   const launchApplication = async (): Promise<void> => {
-    const debuggerPort = await reservePort();
-    remoteDebuggingUrl = `http://127.0.0.1:${debuggerPort}`;
-    const mainDebuggerPort = input.inspectMain === true ? await reservePort() : undefined;
-    const exitOnParentStdinEof = input.applicationBundle === undefined;
     const hostEnv: NodeJS.ProcessEnv = { ...process.env };
     delete hostEnv.CLAUDE_CLI_PATH;
     const env: NodeJS.ProcessEnv = {
@@ -797,26 +787,27 @@ export async function launchDesktopFixture(input: {
       ENDURAGENT_STARTUP_TRACE: "1",
       ENDURAGENT_ACCEPTANCE_CREDENTIAL_BACKEND: "memory",
       ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT: "1",
-      ...(exitOnParentStdinEof ? { ENDURAGENT_EXIT_ON_PARENT_STDIN_EOF: "1" } : {}),
+      ENDURAGENT_EXIT_ON_PARENT_STDIN_EOF: "1",
     };
     delete env.ELECTRON_RUN_AS_NODE;
     delete env.FORCE_COLOR;
     delete env.NO_COLOR;
     delete env.CLICOLOR_FORCE;
+    const stderrOfEarlierLaunches = stderr.length;
     const nextChild = spawn(
       executable,
       [
         ...networkGuard.nodeArguments,
-        ...(mainDebuggerPort === undefined ? [] : [`--inspect=${mainDebuggerPort}`]),
+        ...(input.inspectMain === true ? ["--inspect=0"] : []),
         ...applicationArgs,
         ...desktopFixtureLaunchArgs(process.platform, process.env.CI),
-        `--remote-debugging-port=${debuggerPort}`,
+        "--remote-debugging-port=0",
         `--user-data-dir=${userData}`,
         ...networkGuard.arguments,
       ],
       {
         env: guardedEnvironment(networkGuard, env),
-        stdio: [exitOnParentStdinEof ? "pipe" : "ignore", "pipe", "pipe"],
+        stdio: ["pipe", "pipe", "pipe"],
       },
     );
     nextChild.stdin?.on("error", () => {});
@@ -828,17 +819,28 @@ export async function launchDesktopFixture(input: {
     nextChild.stderr?.on("data", (chunk) => {
       stderr += String(chunk);
     });
-    const debuggerUrl = await waitForPage(debuggerPort, {
-      timeoutMs: DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS,
-      readLaunchDiagnostics: () => ({
-        stdout,
-        stderr,
-        exitCode: nextChild.exitCode,
-        signalCode: nextChild.signalCode,
-      }),
+    const launchDeadline = Date.now() + DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS;
+    const readLaunchDiagnostics = (): LaunchDiagnostics => ({
+      stdout,
+      stderr: stderr.slice(stderrOfEarlierLaunches),
+      exitCode: nextChild.exitCode,
+      signalCode: nextChild.signalCode,
     });
-    if (mainDebuggerPort !== undefined) {
+    const debuggerPort = await waitForOwnPort("DevTools", {
+      timeoutMs: DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS,
+      readLaunchDiagnostics,
+    });
+    remoteDebuggingUrl = `http://127.0.0.1:${debuggerPort}`;
+    const debuggerUrl = await waitForPage(debuggerPort, {
+      timeoutMs: Math.max(1, launchDeadline - Date.now()),
+      readLaunchDiagnostics,
+    });
+    if (input.inspectMain === true) {
       const deadline = Date.now() + DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS;
+      const mainDebuggerPort = await waitForOwnPort("Debugger", {
+        timeoutMs: DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS,
+        readLaunchDiagnostics,
+      });
       let mainDebuggerUrl: string | undefined;
       let lastProbeError: unknown;
       while (Date.now() < deadline && mainDebuggerUrl === undefined) {

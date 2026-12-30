@@ -65,7 +65,6 @@ describe("Desktop acceptance support boundary", () => {
     const productionSources = [
       ...sourceFiles(resolve(desktopRoot, "scripts")),
       resolve(desktopRoot, "electron.vite.config.ts"),
-      resolve(desktopRoot, "electron.telegram-acceptance.vite.config.ts"),
     ];
     const violations = productionSources.flatMap((path) =>
       importedSpecifiers(path)
@@ -79,7 +78,6 @@ describe("Desktop acceptance support boundary", () => {
   it("keeps release workflows independent of Desktop test paths", () => {
     const workflowPaths = [
       ".github/workflows/desktop-release.yml",
-      ".github/workflows/release.yml",
       ".github/workflows/version-pr.yml",
     ];
     const violations = workflowPaths.filter((path) =>

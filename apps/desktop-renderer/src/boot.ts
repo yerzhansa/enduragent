@@ -15,7 +15,6 @@ import {
   createCredentialSettingsAdapter,
 } from "./state/adapters/settings";
 import { createSpendSettingsAdapter } from "./state/adapters/spend";
-import { createTelegramSettingsAdapter } from "./state/adapters/telegram";
 import { createManualSyncViewAdapter } from "./state/adapters/sync";
 import { createTrainingViewAdapter } from "./state/adapters/training";
 import { createUpdateSettingsAdapter } from "./state/adapters/update";
@@ -45,11 +44,7 @@ import { createSettingsPanes } from "./settings/panes";
 import { createLanguageSettingsController } from "./settings/language-controller";
 import { createAthleteSettingsController } from "./settings/athlete-controller";
 import { createSessionSettingsController } from "./settings/session-controller";
-import { createTelegramSettingsController } from "./settings/telegram-controller";
-import {
-  credentialChangesBlocked,
-  createCredentialSettingsController,
-} from "./settings/credential-controller";
+import { createCredentialSettingsController } from "./settings/credential-controller";
 import { credentialSettingsBridge } from "./settings/credential-bridge";
 import { createRideImportController, subscribeToDroppedRideImports } from "./ride-import";
 import { createTrainingExportController } from "./training-export/controller";
@@ -57,7 +52,6 @@ import { settleInitialSetupStatus } from "./initial-setup-status";
 import { createPlanController } from "./plan/controller";
 import { subscribePlanLibraryRefresh } from "./plan/library-refresh";
 import { tapUsageEvents } from "./usage-events/rpc-tap";
-import { tapTelegramUsageEvents } from "./usage-events/telegram-tap";
 import { appStateReads, followAppState } from "./usage-events/followers/app-state";
 import { startUsageEvents } from "./usage-events/wiring";
 import { startFreeCoach } from "./free-coach/wiring";
@@ -263,9 +257,6 @@ export function bootRenderer(): Disposer {
   const conversationAdapter = createConversationSettingsAdapter({
     publish: (state) => store.getState().patchSettings({ conversation: state }),
   });
-  const telegramAdapter = createTelegramSettingsAdapter({
-    publish: (state) => store.getState().patchSettings({ telegram: state }),
-  });
   const sessionSettingsController = createSessionSettingsController({
     clients,
     beginMutation: () => store.getState().beginSettingsMutation("session"),
@@ -303,32 +294,6 @@ export function bootRenderer(): Disposer {
     codexAgentSupported: platform.capabilities.codexAgent,
     view: coachAdapter.view,
   });
-  const telegramSettingsController = createTelegramSettingsController({
-    bridge: tapTelegramUsageEvents(
-      {
-        status: () => window.enduragentAuth.telegramStatus(),
-        pasteTokenFromClipboard: () => window.enduragentAuth.pasteTelegramTokenFromClipboard(),
-        enable: () => window.enduragentAuth.enableTelegram(),
-        disable: () => window.enduragentAuth.disableTelegram(),
-        remove: () => window.enduragentAuth.removeTelegram(),
-        reconcile: () => window.enduragentAuth.reconcileTelegram(),
-        removeWebhook: () => window.enduragentAuth.removeTelegramWebhook(),
-        beginPairing: () => window.enduragentAuth.beginTelegramPairing(),
-        cancelPairing: () => window.enduragentAuth.cancelTelegramPairing(),
-        acknowledgeGapWarning: () => window.enduragentAuth.acknowledgeTelegramGapWarning(),
-        listAllowedSenders: () => window.enduragentAuth.listTelegramAllowedSenders(),
-        addAllowedSender: (senderId) =>
-          window.enduragentAuth.addTelegramAllowedSender({ senderId }),
-        removeAllowedSender: (senderId) =>
-          window.enduragentAuth.removeTelegramAllowedSender({ senderId }),
-      },
-      usageEvents.controller,
-    ),
-    beginMutation: () => store.getState().beginSettingsMutation("telegram"),
-    credentialMutationsBlocked: () =>
-      credentialChangesBlocked(store.getState().settings.credentials, false),
-    view: telegramAdapter.view,
-  });
   const settingsPanes = createSettingsPanes({
     coach: providerModelSettingsController,
     credentials: credentialSettingsController,
@@ -344,7 +309,6 @@ export function bootRenderer(): Disposer {
     credentials: credentialAdapter.port,
     athlete: athleteAdapter.port,
     conversation: conversationAdapter.port,
-    telegram: telegramAdapter.port,
     spend: spendAdapter.port,
     update: updateAdapter.port,
     language: { set: (value) => void languageSettingsController.set(value) },
@@ -368,7 +332,6 @@ export function bootRenderer(): Disposer {
   void trainingContextController.start();
   void planController.start();
   spendController.start();
-  void telegramSettingsController.activate();
   chat.start();
   settleInitialSetupStatus({
     captureGeneration: () =>
@@ -414,7 +377,6 @@ export function bootRenderer(): Disposer {
     credentialSettingsController.dispose();
     athleteSettingsController.dispose();
     sessionSettingsController.dispose();
-    telegramSettingsController.dispose();
     disposeDroppedRideImports();
     disposeDroppedChatAttachments();
     onboarding.dispose();

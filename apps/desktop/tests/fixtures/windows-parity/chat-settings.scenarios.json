@@ -119,14 +119,14 @@
     {
       "id": "settings.setup.inventory",
       "surface": "settings",
-      "expected": "Settings Setup lists the shipped coach provider and Intervals.icu rows in order, plus the Settings credential rows; Telegram setup lives in its own Settings section.",
+      "expected": "Settings Setup lists the shipped coach provider and Intervals.icu rows in order, plus the Settings credential rows.",
       "automation": "deterministic",
       "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > renders every setup row in order without an injury row"
     },
     {
       "id": "settings.setup.readiness-gate",
       "surface": "settings",
-      "expected": "First launch opens Coach with no gate; while no AI is saved the Coach Setup card offers one place to choose an AI and an optional Training data row, and Telegram is not part of setup.",
+      "expected": "First launch opens Coach with no gate; while no AI is saved the Coach Setup card offers one place to choose an AI and an optional Training data row.",
       "automation": "deterministic",
       "test": "apps/desktop-renderer/tests/coach-setup-card.test.tsx > shows the Board 1 rows with one place to choose an AI"
     },
@@ -209,13 +209,6 @@
       "expected": "A connected Intervals.icu account offers Delete rather than replacement, requires confirmation, and retains synced rides and conversation history after deleting the saved connection.",
       "automation": "deterministic",
       "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > keeps the Settings AI Change trigger quiet and gives connected Intervals only Delete"
-    },
-    {
-      "id": "settings.telegram.delete-only",
-      "surface": "settings",
-      "expected": "A connected Telegram bot exposes deletion rather than token replacement, requires explicit confirmation, and keeps the bot and chat in Telegram while deleting the local encrypted token and allowed-user access.",
-      "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/telegram-settings-surface.test.tsx > requires confirmation before deleting the encrypted bot credential"
     },
     {
       "id": "settings.training-account.identity",

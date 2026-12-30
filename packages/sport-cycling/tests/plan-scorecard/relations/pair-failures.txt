@@ -1,0 +1,26 @@
+# What today's planner breaks of the pair rules that block a release, for 120 random athletes and one example of each finding. A new line needs a better planner or a finding.
+# Athlete | input and edit | rule and place | what was measured | finding
+random 53 | week[fixed].usableWeekdays: one more day | hard-sessions-never-fall, week 20 | measured 20 sessions, expected at least 21 sessions | hard-ride-next-to-the-week-before
+random 29 | limits.rules: one limit on time less | riding-time-never-falls, week 6 | measured 3916 minutes, expected at least 3922 minutes | rides-rounded-down
+random 54 | limits.rules[max-duration].minutes: five minutes more | riding-time-never-falls, week 10 | measured 1300 minutes, expected at least 1440 minutes | left-over-time-under-half-an-hour
+example ride-becomes-a-long-ride | week.weeklyHoursLimit: twice the hours | training-load-never-falls, week 18 | measured load 952.52, expected at least load 1022.09 | ride-becomes-a-long-ride
+example left-over-time-under-half-an-hour | week.longestWorkoutHours: half an hour more | riding-time-never-falls, week 4 | measured 870 minutes, expected at least 890 minutes | left-over-time-under-half-an-hour
+example flexible-week-takes-the-lowest-day-limit | limits.rules[time-off].start: time off that starts a day later | riding-time-never-falls, week 3 | measured 414 minutes, expected at least 595 minutes | flexible-week-takes-the-lowest-day-limit
+example ride-goes-to-a-day-that-holds-less | week[fixed].usableWeekdays: one more day | riding-time-never-falls, week 8 | measured 4925 minutes, expected at least 5240 minutes | ride-goes-to-a-day-that-holds-less
+example hard-ride-takes-the-place-of-a-longer-ride | week[fixed].usableWeekdays: one more day | riding-time-never-falls, week 4 | measured 2300 minutes, expected at least 2360 minutes | hard-ride-takes-the-place-of-a-longer-ride
+example calendar-week-is-full | week[fixed].usableWeekdays: one more day | riding-time-never-falls, week 6 | measured 1205 minutes, expected at least 1250 minutes | calendar-week-is-full
+example short-group-ride-takes-the-place-of-a-ride | limits.rules[time-off].start: time off that starts a day later | riding-time-never-falls, week 3 | measured 4674 minutes, expected at least 4736 minutes | short-group-ride-takes-the-place-of-a-ride
+example rides-rounded-down | limits.rules[weekday-duration].minutes: five minutes more | riding-time-never-falls, week 4 | measured 690 minutes, expected at least 695 minutes | rides-rounded-down
+example hard-ride-next-to-the-week-before | week[fixed].usableWeekdays: one more day | hard-sessions-never-fall, week 7 | measured 8 sessions, expected at least 9 sessions | hard-ride-next-to-the-week-before
+example no-ride-left-that-may-be-hard | week[fixed].usableWeekdays: one more day | hard-sessions-never-fall, week 7 | measured 7 sessions, expected at least 8 sessions | no-ride-left-that-may-be-hard
+example hard-ride-on-a-day-too-short-for-it | week[fixed].usableWeekdays: one more day | hard-sessions-never-fall, week 2 | measured 1 session, expected at least 6 sessions | hard-ride-on-a-day-too-short-for-it
+example group-rides-share-the-hours-in-order | limits.rules: the same limits in another order | same-plan, week 1, w1-group-ride-1 | measured 94 minutes, expected exactly 135 minutes | group-rides-share-the-hours-in-order
+example group-rides-share-the-hours-in-order | limits.rules: the same limits in another order | same-plan, week 1, w1-group-ride-6 | measured 206 minutes, expected exactly 165 minutes | group-rides-share-the-hours-in-order
+example group-rides-share-the-hours-in-order | limits.rules: the same limits in another order | same-plan, week 2, w2-group-ride-1 | measured 94 minutes, expected exactly 135 minutes | group-rides-share-the-hours-in-order
+example group-rides-share-the-hours-in-order | limits.rules: the same limits in another order | same-plan, week 2, w2-group-ride-6 | measured 206 minutes, expected exactly 165 minutes | group-rides-share-the-hours-in-order
+example group-rides-share-the-hours-in-order | limits.rules: the same limits in another order | same-plan, week 3, w3-group-ride-1 | measured 94 minutes, expected exactly 135 minutes | group-rides-share-the-hours-in-order
+example group-rides-share-the-hours-in-order | limits.rules: the same limits in another order | same-plan, week 3, w3-group-ride-6 | measured 206 minutes, expected exactly 165 minutes | group-rides-share-the-hours-in-order
+example group-rides-share-the-hours-in-order | limits.rules: the same limits in another order | same-plan, week 4, w4-group-ride-1 | measured 94 minutes, expected exactly 135 minutes | group-rides-share-the-hours-in-order
+example group-rides-share-the-hours-in-order | limits.rules: the same limits in another order | same-plan, week 4, w4-group-ride-6 | measured 206 minutes, expected exactly 165 minutes | group-rides-share-the-hours-in-order
+example fitness-test-no-longer-fits | week.longestWorkoutHours: half an hour more | riding-time-never-falls, week 1 | measured 798 minutes, expected at least 840 minutes | fitness-test-no-longer-fits
+example flexible-week-becomes-a-race-week | limits.rules: one limit on time less | riding-time-never-falls, week 14 | measured 9375 minutes, expected at least 9810 minutes | flexible-week-becomes-a-race-week

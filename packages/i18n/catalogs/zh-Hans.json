@@ -509,7 +509,6 @@
     },
     "preferences": "偏好设置",
     "privacy": {
-      "bot": "此开关也适用于此应用运行的 Telegram 机器人。",
       "more": "我们发送的内容",
       "sent": {
         "ip": "所在国家/地区根据 IP 地址确定。我们的服务器读取后会删除该 IP。"
@@ -520,12 +519,12 @@
         "managedNoCheckIn": "由于此电脑上设置了 {{variable}}，此项已关闭。每日状态信号也已关闭（{{checkInVariable}}）。请在 {{product}} 外更改。",
         "off": "已关闭。仅每天发送一次状态信号，包含应用版本、OS 和一个随机 ID。",
         "offNoCheckIn": "已关闭。每日状态信号也已关闭（{{variable}}）。",
-        "on": "匿名统计，帮助我们了解需要改进的地方。",
+        "on": "关于你如何使用应用的匿名数据，例如界面、按钮、设置和你的 AI 模型。",
         "title": "共享使用数据"
       },
       "where": "数据会经由我们的服务器发送到位于美国的 PostHog。",
       "never": {
-        "content": "使用数据绝不包含你或教练写的内容、你的计划、你的骑行、功率、心率或其他训练数据。",
+        "content": "使用数据绝不包含骑行数据、功率、心率、训练步骤，也不包含你或教练写的内容。",
         "identity": "也绝不包含 API 密钥、登录令牌、密码、你的姓名或邮箱。"
       }
     },
@@ -560,6 +559,7 @@
       "restartRequired": "重启 {{product}} 以恢复更新",
       "retry": "重试更新",
       "startFailed": "无法启动更新。请退出并重新打开 {{product}} 后重试。",
+      "storeManaged": "{{product}} 由 Microsoft Store 更新",
       "title": "应用",
       "unavailable": "更新不可用",
       "version": "版本 {{version}}",
@@ -815,7 +815,7 @@
       "repairRequired": "请先重新加载已保存的凭据状态，再继续初始设置。",
       "reset": {
         "confirm": "移除所有凭据",
-        "detail": "这会从 {{computer}} 移除所有已保存的 AI 凭据、{{chatgpt}} 个人资料、{{intervals}} 密钥和 {{telegram}} 令牌。账号和已导入的数据会保留。",
+        "detail": "这会从 {{computer}} 移除所有已保存的 AI 凭据、{{chatgpt}} 个人资料和 {{intervals}} 密钥。账号和已导入的数据会保留。",
         "title": "移除所有凭据？"
       },
       "retry": "重试",
@@ -903,186 +903,6 @@
       "today": "今天",
       "todayDate": "今天 · {{date}}",
       "unavailable": "费用数据不可用。"
-    },
-    "telegram": {
-      "attention": {
-        "conflict": "其他应用已在使用此机器人。请先在那里停止，再选择“重新检查”。",
-        "credentialUnavailable": "无法读取已保存的机器人令牌。请退出并重新打开 {{product}}，然后选择“重新检查”；或者删除机器人后重新连接。",
-        "daemonUnavailable": "本地教练服务不可用。请保持 {{product}} 打开，然后选择“重新检查”。",
-        "drainRequired": "一条 {{telegram}} 回复尚未完成。请稍等后重试。",
-        "encryption": "令牌安全存储不可用。请退出并重新打开 {{product}}，{{recoveryAction}}，然后选择“重新检查”。",
-        "homeMismatch": "桌面应用连接到了另一个运动员数据目录。请重启 {{product}} 后重新检查。",
-        "identityUnknown": "无法验证已保存的 {{telegram}} 连接。请先选择“重新检查”，再尝试其他操作。",
-        "invalidToken": "{{telegram}} 拒绝了已保存的令牌。请删除此连接，再使用从 {{botFather}} 复制的令牌连接新机器人。",
-        "offline": "{{telegram}} 暂时离线。只要 {{computer}} 保持唤醒并联网，{{product}} 就会重试。",
-        "startFailed": "无法启动 {{telegram}}。请保持 {{product}} 打开，检查网络连接，然后选择“重新检查”。",
-        "storageFailed": "无法保存加密的机器人凭据。请检查本地磁盘访问权限后重试。",
-        "storageUncertain": "{{telegram}} 设置可能未完整保存。请保持 {{telegram}} 不变，先选择“重新检查”，再尝试其他操作。",
-        "transferRequired": "此机器人属于另一个 {{product}} 安装实例或托管部署。请先在该处删除连接，再使用复制的令牌在此重新连接。",
-        "unsafeBackend": "没有安全存储时，{{product}} 不会读取机器人令牌。请退出并重新打开 {{product}}，然后选择“重新检查”。"
-      },
-      "availability": "仅当 {{product}} 及其本地教练服务运行，且 {{computer}} 保持唤醒并联网时，{{telegram}} 才能使用。",
-      "channel": {
-        "conflict": "轮询冲突",
-        "connecting": "正在连接",
-        "failed": "需要处理",
-        "off": "已关闭",
-        "online": "在线",
-        "reconnecting": "正在重新连接",
-        "suspended": "休眠期间已暂停",
-        "tokenRejected": "令牌被拒绝",
-        "transferRequired": "需要转移",
-        "waitingForCredential": "需要机器人令牌"
-      },
-      "check": "重新检查",
-      "delete": {
-        "action": "删除",
-        "confirm": "删除连接",
-        "detail": "这会关闭机器人，并从 {{computer}} 删除其加密令牌及已授权用户的访问权限。{{telegram}} 机器人及其聊天会保留在 {{telegram}} 中。",
-        "title": "从 {{computer}} 删除 @{{botUsername}}？"
-      },
-      "detail": "最好使用专用机器人；它会共享你的运动员记忆、训练数据和计划。原机器人的聊天记录不会迁移。",
-      "disable": "关闭",
-      "enable": "开启",
-      "feedback": {
-        "failure": {
-          "change": "无法更改 {{telegram}} 设置。请重试。",
-          "changeStorageUnverified": "无法验证存储，因此未应用更改。请重启 {{product}} 并检查此设置后重试。",
-          "changeUncertain": "{{telegram}} 更改可能已开始，但 {{product}} 无法确认是否完成。请重启 {{product}} 并检查此设置后重试。",
-          "clipboardClearFailed": "无法清空剪贴板，因此未使用复制的令牌。当前 {{telegram}} 机器人保持不变。",
-          "clipboardUnavailable": "无法读取剪贴板。未使用任何 {{telegram}} 令牌。",
-          "connectUncertain": "{{product}} 无法确认 {{telegram}} 连接。请重启 {{product}} 并检查 {{telegram}} 后重试。",
-          "invalidToken": "{{telegram}} 拒绝了复制的令牌。当前 {{telegram}} 机器人保持不变。",
-          "invalidTokenFormat": "剪贴板中没有有效的 {{telegram}} 机器人令牌。当前 {{telegram}} 机器人保持不变。",
-          "pairing": "无法开始配对。请检查机器人连接后重试。",
-          "pairingUncertain": "主要 {{telegram}} 用户可能已保存，但 {{product}} 无法验证存储。请重启 {{product}} 并检查 {{telegram}} 后重新配对。",
-          "pasteToken": "无法验证或保存机器人令牌。请从 {{botFather}} 复制新令牌后重试。",
-          "removeStorageUnverified": "{{product}} 无法确认 {{telegram}} 连接是否已删除。请重启 {{product}} 并检查 {{telegram}} 后重试。",
-          "removeUncertain": "{{telegram}} 连接可能尚未删除完成。请重启 {{product}} 并检查机器人是否仍连接后重试。",
-          "senders": "无法更改已授权用户列表。请检查用户 ID 后重试。",
-          "storageFailed": "无法存储复制的令牌。当前 {{telegram}} 机器人保持不变。",
-          "tokenNotApplied": "复制的令牌未生效。当前 {{telegram}} 机器人保持不变。",
-          "tokenStorageUnverified": "复制的令牌未保存；你的 {{telegram}} 机器人保持不变。请重启 {{product}} 并检查 {{telegram}} 后重试。",
-          "unsafeAccess": "没有安全存储时，{{product}} 不会读取机器人令牌。请退出并重新打开 {{product}}，然后选择“重新检查”。",
-          "unsafeToken": "没有安全存储时，{{product}} 不会保存机器人令牌。请退出并重新打开 {{product}}，重新复制令牌后重试。",
-          "unsafeTokenUnchanged": "没有安全存储，令牌未保存；你的 {{telegram}} 机器人保持不变。请退出并重新打开 {{product}}，然后重新复制令牌。",
-          "validationUnavailable": "{{telegram}} 暂时无法验证复制的令牌。当前 {{telegram}} 机器人保持不变。",
-          "webhook": "无法移除 webhook。请检查网络连接后重试。",
-          "webhookRemovalRequired": "复制令牌所对应的机器人仍在使用 webhook。请先移除 webhook，再删除当前连接并连接此机器人。"
-        },
-        "health": {
-          "conflict": "其他服务正在轮询此机器人。请先停止该部署，再重新检查。",
-          "connecting": "{{telegram}} 正在连接。",
-          "failed": "{{telegram}} 需要处理。请保持应用打开，检查连接后重试。",
-          "gap": "{{telegram}} 在长时间中断后已重新连接。部分消息可能未送达。",
-          "invalidToken": "{{telegram}} 拒绝了此令牌。请删除连接，再使用从 {{botFather}} 获取的新令牌连接新机器人。",
-          "off": "{{telegram}} 已关闭。",
-          "online": "{{telegram}} 已上线。",
-          "transferRequired": "此机器人仍属于另一个桌面应用安装实例。请先在该处删除连接，再在此连接。",
-          "waitingForToken": "请从 {{botFather}} 复制机器人令牌，然后从剪贴板粘贴。"
-        },
-        "pairing": {
-          "cancelled": "已取消 {{telegram}} 配对。",
-          "connected": "{{telegram}} 已连接至 @{{username}}。还需设置配对。",
-          "expired": "配对码在使用前已过期。准备好后可创建新配对码。",
-          "paired": "{{telegram}} 已与主要用户配对。",
-          "ready": "配对码已就绪。请在 {{telegram}} 中将其发送给机器人。",
-          "refused": "此机器人已有主要用户，因此配对被拒绝。",
-          "replaced": "新的 {{telegram}} 配对码已就绪。请在 {{telegram}} 中将其发送给机器人。",
-          "storageFailed": "无法保存主要 {{telegram}} 用户。请检查本地磁盘访问权限后重新配对。",
-          "unavailable": "{{telegram}} 机器人连接成功后才能配对。"
-        },
-        "platform": {
-          "encryptionAccess": "令牌安全存储不可用。请退出并重新打开 {{product}}，{{recoveryAction}}，然后选择“重新检查”。",
-          "encryptionSave": "令牌安全存储不可用。请退出并重新打开 {{product}}，{{recoveryAction}}，重新复制机器人令牌后重试。",
-          "encryptionUnchanged": "安全存储不可用，因此你的 {{telegram}} 机器人保持不变。请退出并重新打开 {{product}}，{{recoveryAction}}，然后重新复制令牌。",
-          "offline": "{{telegram}} 已离线。只要 {{computer}} 保持唤醒并联网，{{product}} 就会继续尝试。",
-          "removed": "已从 {{computer}} 删除 {{telegram}} 连接。",
-          "suspended": "{{computer}} 休眠期间，{{telegram}} 轮询已暂停。",
-          "webhookConnect": "复制令牌所对应的机器人仍在使用 webhook。请先移除 webhook，再与 {{computer}} 配对。",
-          "webhookVerified": "机器人已验证。请先移除其 webhook，再与 {{computer}} 配对。"
-        },
-        "sender": {
-          "added": "已添加 {{telegram}} 用户。",
-          "daemonUncertain": "已授权用户列表可能已更改，但 {{product}} 无法确认。请重启 {{product}} 并检查列表。",
-          "removed": "已移除 {{telegram}} 用户。",
-          "storageUncertain": "已授权用户列表可能已更改，但 {{product}} 无法验证存储。请重启 {{product}} 并检查列表后重试。"
-        },
-        "unavailable": "{{telegram}} 设置不可用。请保持应用打开后重试。",
-        "working": {
-          "acknowledgeGap": "正在清除 {{telegram}} 消息送达警告…",
-          "addSender": "正在添加 {{telegram}} 用户…",
-          "beginPairing": "正在创建私密配对码…",
-          "cancelPairing": "正在取消配对…",
-          "disable": "正在关闭 {{telegram}}…",
-          "enable": "正在开启 {{telegram}}…",
-          "pasteToken": "正在读取并验证 {{telegram}} 令牌…",
-          "reconcile": "正在检查 {{telegram}} 连接…",
-          "remove": "正在删除 {{telegram}} 连接…",
-          "removeSender": "正在移除 {{telegram}} 用户…",
-          "removeWebhook": "正在移除机器人的 webhook…"
-        }
-      },
-      "gap": {
-        "acknowledge": "确认已知晓",
-        "detail": "机器人在长时间中断后恢复运行，中断期间发送的消息可能未送达 {{product}}。请先检查 {{telegram}} 聊天，再清除此警告。",
-        "title": "检查 {{telegram}} 中是否有遗漏的消息"
-      },
-      "paired": "已与主要 {{telegram}} 用户配对",
-      "pairing": {
-        "cancel": "取消配对",
-        "code": "{{telegram}} 配对码",
-        "detail": "有效期为一分钟的配对码可确保只有能访问 {{computer}} 的人才能认领机器人。",
-        "expired": "配对码在使用前已过期。准备好后可创建新配对码。",
-        "expires": "{{time}} 过期",
-        "instruction": "请将此配对码私信发送给 @{{username}}。第一个发送配对码的账号将成为主要用户，机器人会保持在线。",
-        "primary": "配对主要用户",
-        "refused": "此机器人已有主要用户，因此配对被拒绝。",
-        "restart": "创建新配对码并开启",
-        "start": "开始配对并开启",
-        "storageFailed": "无法保存主要 {{telegram}} 用户。请检查本地磁盘访问权限后重新配对。",
-        "storageUncertain": "主要 {{telegram}} 用户可能已保存，但 {{product}} 无法验证存储。请重启 {{product}} 并检查 {{telegram}} 后重新配对。",
-        "title": "配对 {{telegram}} 账号",
-        "unavailable": "{{telegram}} 机器人连接成功后才能配对。"
-      },
-      "reloadDetail": "请先重新加载已保存的连接状态，再尝试其他操作。",
-      "retry": "重试",
-      "sender": {
-        "add": "添加用户",
-        "additional": "其他已授权用户",
-        "addTitle": "添加 {{telegram}} 用户 ID",
-        "advanced": "高级 · 已授权用户",
-        "help": "请仅添加您信任的人，允许其使用教练和共享的运动员数据。",
-        "list": "已授权的 {{telegram}} 用户",
-        "loadFailed": "无法加载已授权用户。{{product}} 将自动重试。",
-        "loading": "正在加载已授权用户…",
-        "primary": "主要用户 · 必需",
-        "remove": "移除",
-        "removeAria": "移除 {{telegram}} 用户 {{senderId}}",
-        "removeConfirm": "移除用户",
-        "removeDetail": "在你重新添加发送者 ID {{senderId}} 之前，此用户将无法访问你的教练和运动员数据。",
-        "removeTitle": "移除 {{telegram}} 用户 {{senderId}}？",
-        "validation": "请输入至少两位数字的 {{telegram}} 用户 ID。"
-      },
-      "setup": {
-        "afterBotfather": "申请机器人，复制其令牌后返回此处。{{product}} 直接从剪贴板读取令牌，无需令牌输入框。",
-        "ask": "向",
-        "cancel": "取消",
-        "cancelAria": "取消 {{telegram}} 机器人设置",
-        "connect": "连接",
-        "detail": "使用复制的令牌连接 {{telegram}} 机器人。",
-        "paste": "从剪贴板粘贴令牌",
-        "title": "通过 {{botFather}} 创建机器人"
-      },
-      "suspended": "{{computer}} 唤醒后，{{telegram}} 轮询将恢复。",
-      "title": "渠道",
-      "unavailable": "{{telegram}} 状态不可用",
-      "verified": "机器人已验证；开始配对将开启 {{telegram}}",
-      "webhook": {
-        "detail": "{{telegram}} 无法同时向 webhook 和 {{computer}} 发送消息。此手动操作会保留待处理的更新，并让桌面应用开始轮询。",
-        "remove": "移除 webhook",
-        "title": "移除现有 webhook"
-      }
     },
     "title": "设置"
   },
@@ -1222,7 +1042,6 @@
       "retryActivation": "重试启用",
       "signIn": "使用 {{chatgpt}} 登录"
     },
-    "chatSubtitle": "连接教练所需的服务。{{telegram}} 为可选项，不会阻止使用聊天。",
     "checking": {
       "heading": "正在检查初始设置",
       "rowSubtitle": "正在检查已连接的服务…",
@@ -1365,31 +1184,6 @@
     "settingsHeading": "初始设置",
     "startCoaching": "开始指导",
     "statusUnavailable": "无法加载初始设置状态。请检查 {{product}} 是否正在运行后重试。",
-    "telegram": {
-      "announcement": "已在此行下方打开 {{telegram}} 机器人设置。",
-      "ask": "向",
-      "availability": "当 {{product}} 正在运行，且 {{computer}} 保持唤醒并联网时，{{telegram}} 可用。",
-      "cancelLabel": "取消 {{telegram}} 机器人设置",
-      "checkAgain": "重新检查",
-      "connecting": "正在连接…",
-      "create": "创建",
-      "createAfterBotFather": "申请机器人，复制其令牌后返回此处。{{product}} 直接从剪贴板读取并验证令牌，不会显示令牌。",
-      "createCopy": "向 {{botFather}} 申请机器人，复制其令牌后返回此处。{{product}} 直接从剪贴板读取并验证令牌，不会显示令牌。",
-      "createLabel": "创建 {{telegram}} 机器人",
-      "createTitle": "通过 {{botFather}} 创建机器人",
-      "delete": "删除",
-      "deleteConnection": "删除连接",
-      "deleteCopy": "这会关闭 {{telegram}}，并从 {{computer}} 删除加密令牌及已授权用户的访问权限。{{telegram}} 机器人和聊天会保留在 {{telegram}} 中。",
-      "deleteLabel": "删除 {{telegram}} 连接",
-      "deleteTitle": "删除 {{telegram}} 连接？",
-      "deleting": "正在删除…",
-      "notDeleted": "未从 {{computer}} 删除 {{telegram}} 连接。",
-      "optional": "可选",
-      "unappliedToken": "复制的令牌未生效。当前 {{telegram}} 机器人保持不变。",
-      "useToken": "使用复制的令牌",
-      "verified": "机器人已验证 · @{{username}}",
-      "verifiedPrefix": "机器人已验证"
-    },
     "training": {
       "cancelLabel": "取消 {{intervals}} 设置",
       "cancelSignIn": "取消登录",
@@ -1451,10 +1245,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "{{operatingSystem}} 加密不可用。请确保 {{keychain}} 可用后重试。",
         "windows": "{{operatingSystem}} 凭据加密（{{encryption}}）不可用。请退出并重新打开 {{product}} 后重试。"
-      },
-      "credentialRecoveryAction": {
-        "mac": "解锁登录钥匙串",
-        "windows": "确保 {{operatingSystem}} 凭据加密（{{encryption}}）可用"
       }
     }
   },
@@ -1509,9 +1299,8 @@
       "unknownTimestamp": "同步时间未知"
     },
     "update": {
-      "available": "有可用更新",
       "availableVersion": "有 {{version}} 版更新可用",
-      "installVersion": "安装 {{version}} 版更新",
+      "installVersion": "重启并更新至 {{version}} 版",
       "restarting": "正在重启…",
       "restartingVersion": "正在重启以安装 {{version}} 版更新"
     },
@@ -2042,9 +1831,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "休息"
-      },
       "date": {
         "dayMonth": "{{month}}{{day}}日",
         "shortWeekdayDate": "{{date}} {{weekday}}",
@@ -2075,12 +1861,6 @@
         "timeout": "导出耗时过长。请重试。",
         "writeFailed": "无法将导出文件保存到该位置。"
       }
-    },
-    "response": {
-      "seconds": "{{value}} 秒"
-    },
-    "ride": {
-      "zone": "区间"
     }
   },
   "cli": {
@@ -2227,9 +2007,7 @@
       "unknownCommand": "未知命令：{{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "用法：{{binaryName}} [command]\n\n命令：\n  {{setup}}                     通过交互式向导创建配置文件\n  {{version}}                   显示当前版本\n  {{addSender}}       授权 {{telegram}} 用户 ID 与机器人互动\n  {{removeSender}}    撤销之前授权的 {{telegram}} 用户 ID\n  {{listSenders}}              显示当前允许名单及已知候选对话\n  （无）                    启动教练智能体（{{telegram}} 或 CLI 模式）\n\n选项：\n  {{help}}                    显示此帮助信息",
       "usageUserid": "用法：{{binaryName}} {{command}} <userId>",
-      "userId": "  用户 ID：      {{capturedId}}",
-      "usageNotice": "{{displayName}} 会发送匿名使用数据。绝不发送聊天内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
-      "usagePrivacy": "使用数据：匿名，绝不包含聊天内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}。发送的内容：{{url}}"
+      "userId": "  用户 ID：      {{capturedId}}"
     },
     "update": {
       "installing": "正在安装 {{package}}…",
@@ -2237,25 +2015,13 @@
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "已完成：{{summary}}。",
-      "expired": "这项提议已过期。再告诉我一次，我会重新提出。",
-      "failed": "未能完成：{{message}}",
-      "refused": "未作任何更改：{{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}} 拒绝了请求。请检查 {{service}} 连接或 API 密钥。",
-      "intervalsTransient": "暂时无法连接 {{service}}，请稍后重试。",
       "modelUnavailable": "{{provider}} 已不再提供此模型。请在“设置”中的“教练”里选择其他模型，然后重新发送消息。",
       "openRouterCredits": "{{openrouter}} 账号额度不足。请在 {{openrouter}} 添加额度，然后重新发送消息。",
       "providerCredentials": "模型服务商拒绝了 API 密钥，请检查服务商凭据。",
       "providerCredits": "{{provider}} 账号额度不足。请在 {{provider}} 添加额度，然后重新发送消息。",
       "providerDown": "模型服务商遇到了问题，请过几分钟再试。",
       "rateLimit": "请求过于频繁，请稍后重试。",
-      "rateLimitDefault": "请求过于频繁，请约一分钟后重试。",
-      "rateLimitMinutes_other": "请求过于频繁，请约 {{minutes}} 分钟后重试。",
-      "rateLimitSeconds_other": "请求过于频繁，请约 {{seconds}} 秒后重试。",
-      "reauth": "{{provider}} 登录已失效，请重新登录以继续。",
       "reauthSetup": "{{provider}} 登录已失效，请打开初始设置并重新登录。",
       "unknown": "抱歉，出了点问题。请重试。",
       "keyRateLimited": "此密钥目前受到限流。",
@@ -2273,24 +2039,6 @@
       "prepared": "你的训练审核已准备好，可以批准。",
       "savedInformationFailed": "我保存了你的信息，但无法准备训练审核。"
     },
-    "proposal": {
-      "create": "在 {{date}} 创建训练课程“{{name}}”",
-      "createFallback": "创建训练课程",
-      "createStrength": "在 {{date}} 创建力量训练课程“{{name}}”",
-      "createStrengthFallback": "创建力量训练课程",
-      "date": "日期改为 {{date}}",
-      "delete": "删除 {{date}} 的训练课程“{{name}}”",
-      "description": "描述",
-      "duration_other": "时长改为 {{seconds}} 秒",
-      "name": "名称改为“{{name}}”",
-      "savePlan": "保存训练计划，将替换当前已保存的计划",
-      "savePlanDetail": "保存训练计划，将替换当前已保存的计划。{{detail}}",
-      "selectedFields": "所选字段",
-      "structure": "训练课程结构",
-      "trainingLoad": "训练负荷改为 {{load}}",
-      "unnamed": "未命名训练课程",
-      "update": "更新 {{date}} 的训练课程“{{name}}”：{{detail}}"
-    },
     "refusal": {
       "spendCapReached": "今日语言模型花费已达到每日上限 {{cap}}，因此教练没有回复。如需今天继续，请提高上限，或在设置 › 费用中切换为“提醒”。"
     },
@@ -2305,174 +2053,10 @@
       "unsavedStepLimit": "收集数据时已达到步骤上限。告诉我继续，我就会接着处理。\n\n（提醒一下：磁盘已满，无法将这次交流保存到历史记录中，但消息已收到。方便时请清理一些空间。）"
     }
   },
-  "telegram": {
-    "capture": {
-      "code": "正在为 {{username}} 获取账号信息。配对码：{{code}}",
-      "invalidBot": "机器人令牌未对应有效的 {{service}} 机器人。",
-      "sendCode": "请使用自己的账号将此配对码发送给机器人。"
-    },
-    "confirmation": {
-      "cancel": "取消",
-      "canceled": "已取消，未作任何更改。",
-      "confirm": "确认",
-      "expired": "这项提议已过期。再告诉我一次，我会重新提出。"
-    },
-    "error": {
-      "delivery": "我已生成回复，但 {{service}} 发送时遇到了问题。发送“{{keyword}}”，我会重新发送同一条回复。",
-      "transport": "抱歉，出了点问题。请重试。"
-    },
-    "language": {
-      "automatic": "自动",
-      "choose": "选择语言",
-      "environment": "{{variable}} 将语言设为 {{language}}。下方选择会被保存，但在移除此变量前不会生效。",
-      "environmentWins": "已保存。目前以 {{variable}} 为准。"
-    },
-    "menu": {
-      "plan": "生成训练计划",
-      "review": "回顾上次训练",
-      "start": "开始新对话",
-      "status": "查看当前体能、疲劳和状态",
-      "sync": "强制从 {{service}} 刷新训练数据",
-      "update": "检查并安装更新",
-      "version": "显示当前版本",
-      "whatsnew": "查看最新版本的变化",
-      "workout": "获取今日训练课程",
-      "feedback": "向 Enduragent 作者发送备注"
-    },
-    "pairing": {
-      "askOwner": "否则，请联系机器人所有者授权此用户 ID。",
-      "desktopApproval": "打开 {{product}} → 设置 → Telegram 进行批准。",
-      "desktopIdentity": "{{service}} 用户 ID 为",
-      "identity": "{{name}}，你好，{{service}} 用户 ID 为",
-      "owner": "如果是机器人所有者：",
-      "private": "此机器人仅供私人使用。",
-      "run": "运行",
-      "shell": "请在机器人所在主机的终端中执行，然后重新发送消息。",
-      "unnamed": "朋友"
-    },
-    "plan": {
-      "failed": "抱歉，生成训练计划时出了点问题。请重试。",
-      "working": "正在分析数据并制定训练计划…"
-    },
-    "release": {
-      "desktopReleaseNotes": "打开桌面应用查看版本说明。",
-      "desktopUpdateDescription": "在桌面应用中检查更新",
-      "desktopUpdateNotice": "更新需通过桌面应用安装。",
-      "failed": "抱歉，无法获取版本说明。请重试。",
-      "fetchUnavailable": "无法从 {{service}} 获取版本说明。请查看 {{url}}",
-      "fullNotes": "完整说明：{{url}}",
-      "heading": "**{{version}} 版更新内容**",
-      "install": "当前版本为 {{current}}。发送 {{command}} 安装 {{latest}}。",
-      "noSummary": "_此版本未提供面向运动员的更新摘要。_",
-      "repositoryMissing": "无法找到 {{binary}} 的 {{service}} 仓库。",
-      "unavailable": "无法连接 {{service}} 检查最新版本。请稍后重试。",
-      "upToDate": "已是最新版本。",
-      "working": "正在获取版本说明…"
-    },
-    "resend": {
-      "missing": "没有可重新发送的近期回复。"
-    },
-    "review": {
-      "failed": "抱歉，回顾训练时出了点问题。请重试。",
-      "working": "正在回顾上次训练…",
-      "workingWithArgs": "正在回顾上次训练（{{args}}）…"
-    },
-    "security": {
-      "allowlist_other": "[security] {{service}} 允许名单：{{policy}} 模式（{{formattedCount}} 个允许的发送者，主要操作员：{{primary}}）。来源：{{source}}。",
-      "authorization": "{{service}} 发送者授权",
-      "commitUncertain": "无法确定 {{service}} 发送者授权是否已提交。",
-      "commitUncertainAt": "无法确定 {{path}} 的 {{service}} 发送者授权是否已提交。",
-      "emptyAllowlist": "[security] {{diagnostic}}：允许名单模式下没有有效的 {{field}} 条目；回退至 default-pairing。",
-      "invalidEntry": "[security] {{diagnostic}}：已丢弃无效的 {{field}} 条目 {{entry}}。",
-      "invalidEntryPrivate": "[security] {{diagnostic}}：已丢弃无效的 {{field}} 条目。",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" 不是有效的 {{service}} 用户 ID（必须是至少 {{minimumDigits}} 位的正整数，不能以零开头）。改用默认值。",
-      "invalidField": "[security] {{diagnostic}}：{{field}} 无效；回退至 default-pairing。",
-      "invalidJson": "[security] {{path}} 不是有效的 {{format}}（{{error}}）；回退至 default-pairing。",
-      "invalidSender": "发送者 ID {{id}} 无效：必须是正整数（至少 {{minimumDigits}} 位，不能以零开头）。",
-      "lockFailed": "回收过期锁并重试后，仍无法获取 {{path}}。",
-      "lockHeld": "{{service}} 发送者授权锁已被占用。",
-      "lockHeldByProcess": "另一个 {{process}} 进程占用了 {{path}}，请稍后重试。",
-      "middlewareError": "[security] 中间件错误：{{error}}",
-      "mutationNotWritten": "桌面端发送者更改操作已退出，未执行写入。",
-      "none": "无",
-      "noSenders": "[security] 尚未配置允许的发送者。请私信机器人获取用户 ID，然后运行 `{{command}}` 授权自己。",
-      "open_other": "[security] 警告：私信策略为 OPEN，此机器人会回复任何找到它的 {{service}} 用户。\n[security] 警告：请取消设置 {{variable}}，恢复允许名单/配对模式。\n[security] 已记录的允许名单：{{formattedCount}} 个发送者（主要操作员：{{primary}}）。来源：{{source}}。",
-      "permissions": "[security] 已将 {{path}} 的权限从 {{previous}} 收紧为 {{next}}。",
-      "recoveryRequired": "需要恢复 {{service}} 发送者授权。",
-      "recoveryRequiredAt": "需要恢复 {{path}} 的 {{service}} 发送者授权。",
-      "serving": "[security] 开放私信策略：正在响应允许名单之外的发送者 {{senderId}}。"
-    },
-    "session": {
-      "resetCaveat": "提醒一下：未能完全重置之前的对话，部分先前内容可能仍会影响回复。",
-      "resetFailed": "重置对话时出了点问题，历史记录未作更改。请再次尝试 {{command}}。"
-    },
-    "snapshot": {
-      "failed": "抱歉，显示快照时出了点问题。",
-      "help": "{{raw}}    — 输出整理前的 {{file}}（或其中一个部分）\n{{help}}             — 显示此列表\n\n{{command}} 的后续版本将提供指标、活动、健康、\n间歇、路线、历史记录、FTP 和验证数据切片。目前仅\n{{rawCommand}} 可用。",
-      "interrupted": "快照在第 {{chunk}} / {{total}} 块中断。请重新运行 {{command}}，或运行 {{sectionCommand}} 仅输出一个部分。",
-      "notSynced": "参考数据尚未同步，请先尝试 `{{command}}`。",
-      "operatorOnly": "原始快照仅供主要操作员查看。",
-      "unknownSection": "未知部分：`{{section}}`。\n\n有效部分：{{sections}}。"
-    },
-    "status": {
-      "working": "正在获取体能数据…"
-    },
-    "sync": {
-      "complete": "同步完成 ✅",
-      "cooldown": "刚刚已同步，请等待 {{seconds}} 秒后再强制刷新。",
-      "desktopComplete": "同步完成，训练数据已是最新。",
-      "desktopReferenceFailed": "训练数据已同步，但教练数据无法刷新。请再次尝试 {{command}}。",
-      "desktopUnchanged": "已是最新，未找到新的训练数据。",
-      "elapsed": "{{timestamp}}（{{elapsed}}）",
-      "failed": "抱歉，同步时出了点问题。请重试。",
-      "future": "{{timestamp}}（未来时间，请检查系统时钟）",
-      "hoursAgo": "{{hours}} 小时前",
-      "lastSync": "上次同步：{{timestamp}}",
-      "minutesAgo": "{{minutes}} 分钟前",
-      "refreshed": "已刷新：{{sections}}",
-      "restricted_other": "{{total}} 项活动中有 {{number}} 项被 {{source}} 隐藏，因此未包含在内。{{source}} 不允许第三方 AI 工具使用其 API 数据。以后的骑行，请把记录来源直接连接到 {{service}}，并保持 {{source}} 已连接。以往的骑行，请在 {{service}} 设置中使用 {{importAction}}；这需要 {{service}} 支持者订阅。",
-      "running": "同步已在进行中，约 {{minutes}} 分钟内完成，届时数据将更新。",
-      "secondsAgo": "{{seconds}} 秒前",
-      "unchanged": "已是最新，自上次同步以来没有变化。",
-      "unreachable": "暂时无法连接 {{service}}。",
-      "working": "正在从 {{service}} 同步训练数据…"
-    },
-    "update": {
-      "available": "有可用更新：{{current}} → {{latest}}\n{{updateInstruction}}\n\n{{platform}} 桌面应用已可下载：{{desktopUrl}}",
-      "checkFailed": "无法检查更新，请稍后重试。",
-      "checking": "正在检查更新…",
-      "failed": "更新失败。请手动运行 `{{command}}`。",
-      "installing": "正在更新 {{current}} → {{latest}}…\n安装后机器人将停止。运行 `{{command}}` 重新启动。",
-      "instruction": "发送 {{whatsnew}} 查看变化，发送 {{update}} 安装更新。",
-      "latest": "当前已是最新版本（{{version}}）。",
-      "managedInstruction": "发送 {{whatsnew}} 查看变化。{{notice}}",
-      "operatorOnly": "只有机器人所有者可以安装更新。",
-      "prepareFailed": "暂时无法安全地准备更新。请稍后再次尝试 {{command}}。"
-    },
-    "welcome": "欢迎使用 {{product}}！\n\n我是 AI 骑行教练，可以使用 {{service}} 数据制定训练计划、推荐训练课程并追踪体能。\n\n命令：\n{{plan}} — 生成训练计划\n{{workout}} — 获取今日训练课程\n{{status}} — 查看当前体能、疲劳和状态\n{{review}} — 回顾上次训练\n{{feedback}} — 向 Enduragent 作者发送备注\n{{sync}} — 强制从 {{service}} 刷新训练数据\n{{version}} — 显示当前版本\n{{whatsnew}} — 查看最新版本的变化\n{{update}} — {{updateDescription}}\n\n也可以直接和我聊聊训练！",
-    "workout": {
-      "working": "正在查看状态和训练计划…"
-    },
-    "feedback": {
-      "failed": "未能发送该备注。请稍后再试。",
-      "sent": "谢谢，我们已收到你的备注。",
-      "tooLong": "请将备注控制在 {{limit}} 个字符以内。未发送任何内容。",
-      "usage": "发送 /feedback，后接你的备注。例如：/feedback 计划界面不好读。"
-    },
-    "usage": {
-      "on": "[usage] 匿名使用数据已开启。不会发送消息内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
-      "off": "[usage] 使用数据已关闭（{{variable}}）。每日版本检查仍会运行。",
-      "offNoCheck": "[usage] 使用数据已关闭（{{variable}}）。每日版本检查也已关闭（{{checkVariable}}）。",
-      "ci": "[usage] 在 CI 上使用数据已关闭。"
-    },
-    "welcomeUsage": "此机器人会向 {{product}} 发送匿名使用数据，例如发送了多少条消息。绝不发送你写的内容、你的计划或你的骑行。运行此机器人的人可以将其关闭。"
-  },
   "desktop": {
     "credentials": {
-      "macRecovery": "解锁登录钥匙串",
       "macUnavailable": "{{operatingSystem}} 加密不可用。请确认钥匙串可用后重试。",
       "windowsIdentityFailed": "{{operatingSystem}} 桌面应用身份绑定失败",
-      "windowsRecovery": "确认 {{operatingSystem}} 凭据加密（DPAPI）可用",
       "windowsUnavailable": "{{operatingSystem}} 凭据加密（DPAPI）不可用。请退出并重新打开 {{product}} 后重试。",
       "windowsUserDataFailed": "{{operatingSystem}} 用户数据绑定失败"
     },
@@ -2513,114 +2097,10 @@
       "restartPc": "重启 PC"
     },
     "tray": {
-      "checkingConnection": "正在检查连接",
-      "closeHint": "关闭窗口，应用会继续运行。右键点击菜单栏图标可查看更多选项。",
-      "coach": "骑行教练",
-      "menuBarStatus": "{{product}} 菜单栏状态",
       "open": "打开 {{product}}",
       "quit": "退出 {{product}}",
-      "ready": "随时可以开始",
-      "residency": "后台运行",
-      "running": "{{product}} 正在运行",
-      "runningInMenuBar": "正在菜单栏中运行",
       "settings": "设置…",
-      "startAtLogin": "登录时在后台启动",
-      "tag": {
-        "active": "运行中",
-        "attention": "需要处理",
-        "checking": "检查中",
-        "conflict": "冲突",
-        "off": "已关闭",
-        "online": "在线",
-        "paused": "已暂停",
-        "retrying": "重试中",
-        "starting": "启动中",
-        "warning": "警告"
-      },
-      "telegram": {
-        "conflict": "其他轮询进程正在使用此机器人",
-        "connected": "已连接到 Telegram",
-        "connecting": "正在连接 Telegram",
-        "missedMessages": "检查遗漏的消息",
-        "needsAttention": "Telegram 需要处理",
-        "off": "Telegram 已关闭",
-        "reconnecting": "Telegram 正在重新连接",
-        "suspended": "这台 Mac 休眠期间，Telegram 会暂停",
-        "tokenRejected": "Telegram 令牌被拒绝",
-        "transferRequired": "需要转移机器人"
-      }
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "应用所有已检查的更改吗？",
-      "dismissPrompt": "取消剩余更改吗？",
-      "retryPrompt": "重试剩余更改吗？",
-      "retryRemaining": "重试剩余更改",
-      "terminalDismissPrompt": "输入 {{cancel}} 取消，或给教练发送消息。",
-      "terminalPrompt": "输入 {{action}} 应用这些更改，输入 {{cancel}} 取消，或发送消息修改提议。"
-    },
-    "outcome": {
-      "accountChanged": "日历账户已更改；无法使用此批准。",
-      "canceled": "剩余更改已取消。",
-      "cannotVerify": "无法验证日历。",
-      "coachOnly": "只能更改由教练创建的训练。",
-      "complete": "所有已检查的更改均已完成。",
-      "incomplete": "无法准备完整提议。目前无法批准。请让教练重新准备整个方案。",
-      "invalidAction": "此批准已失效。",
-      "noAdditional": "未应用任何额外更改。",
-      "noChanges": "未应用任何更改。",
-      "pastProtected": "过去的训练受到保护。",
-      "recoveredDeleteAbsent": "intervals.icu 中没有训练 {{label}}，但未记录删除响应。这不是已确认的教练删除操作。重试之前请检查剩余工作。",
-      "recoveredObserved": "目标训练已存在，但未记录原始响应。重试之前请检查剩余工作。",
-      "recoveredStopped": "执行在下一个已保存的尝试之前停止。请检查剩余更改。",
-      "recoveredUncertain": "未记录日历响应。结果不确定时，重试已禁用。 重启时将检查已保存的结果。",
-      "refresh": "再次批准之前，请检查更新后的提议。",
-      "rejected": "日历拒绝了 {{label}}。剩余工作已停止；选择重试剩余更改之前请先检查。",
-      "supersededApproval": "之前的批准已失效。请检查当前提议。",
-      "uncertain": "{{label}} 的结果不确定。未尝试后续更改。在结果得到验证之前，重试已禁用。 重启时将检查已保存的结果。",
-      "workoutOnly": "只能更改已安排的训练。",
-      "wrongAction": "请使用此次检查提供的操作。"
-    },
-    "review": {
-      "action": {
-        "add": "添加",
-        "delete": "删除",
-        "edit": "编辑"
-      },
-      "add": "{{index}}. 添加：{{details}}\n{{effort}}",
-      "alreadyCompleted": "已完成：",
-      "changed": "{{name}} 已在 intervals.icu 中更改：{{changes}}。",
-      "confirmed": "已确认",
-      "descriptionUnavailable": "描述不可用",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\n预计训练负荷：{{load}}\n{{structure}}",
-      "durationUnavailable": "时长不可用",
-      "edit": "{{index}}. 编辑训练\n当前：{{current}}\n建议：{{proposed}}",
-      "estimatedLoad": "预计训练负荷：{{load}}。",
-      "field": {
-        "date": "日期",
-        "description": "描述",
-        "duration": "时长",
-        "name": "名称",
-        "structure": "强度结构",
-        "trainingLoad": "训练负荷",
-        "effort": "强度"
-      },
-      "fieldChanged": "{{field}}已更改",
-      "kept": "保留的现有训练：",
-      "minutes": "{{minutes}} 分钟",
-      "observed": "已观察到目标状态；未收到响应",
-      "position": "第 {{current}} 项，共 {{total}} 项",
-      "remove": "{{index}}. 删除此训练：\n{{details}}",
-      "summary": "添加 {{adds}} 项，编辑 {{edits}} 项，删除 {{deletions}} 项 · 添加或编辑的训练时长：{{duration}}",
-      "title": "检查所有训练更改",
-      "totalUnavailable": "总时长不可用",
-      "unavailable": "不可用",
-      "structureDetails": "训练步骤：\n{{steps}}",
-      "structureUnavailable": "训练步骤不可用",
-      "structureChanged": "训练步骤的详细信息已更改",
-      "proposedRevision": "本次方案的更改：\n{{changes}}\n其他所有建议的训练保持不变。",
-      "revised": "{{name}}：{{changes}}"
+      "startAtLogin": "登录时在后台启动"
     }
   },
   "coachChat": {

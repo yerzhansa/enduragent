@@ -40,7 +40,6 @@ export function appStateOf(state: EnduragentState): AppState | undefined {
   }
   const active = surface.readiness.provider ? (surface.configuration?.active ?? null) : null;
   const settings = state.settings;
-  const telegram = "telegram" in settings.telegram ? settings.telegram.telegram : null;
   const units = settings.units;
   return {
     ai_lane: laneForProvider(active?.provider) ?? "none",
@@ -57,9 +56,6 @@ export function appStateOf(state: EnduragentState): AppState | undefined {
     ...(state.planSurface.status === "ready"
       ? { has_plan: yesNo(state.planSurface.value.status === "ready") }
       : {}),
-    ...(telegram === null
-      ? {}
-      : { telegram: telegram.channel.desiredState === "enabled" ? "on" : "off" }),
     language: resolvedLanguageTag(state),
     ...(units.status === "ready" || units.status === "saving" ? { units: units.value } : {}),
     appearance: state.appearance,
@@ -67,7 +63,11 @@ export function appStateOf(state: EnduragentState): AppState | undefined {
     ...(settings.spend.summary === null ? {} : { spend_cap: settings.spend.summary.capMode }),
     ...(settings.update.pendingAction === "hydrating"
       ? {}
-      : { updates: settings.update.state.status === "disabled" ? "off" : "on" }),
+      : {
+          updates: ["disabled", "store-managed"].includes(settings.update.state.status)
+            ? "off"
+            : "on",
+        }),
   };
 }
 

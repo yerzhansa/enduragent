@@ -75,7 +75,6 @@ import {
 import { callConversationMethod, type ConversationRpcOperations } from "./conversation-rpc.js";
 import type { ChatWatch } from "../desktop-chat/feed.js";
 import type { DesktopChat } from "../desktop-chat/wire.js";
-import type { DesktopTelegramController } from "../desktop-telegram-controller.js";
 
 const AUTH_TIMEOUT_MS = 1_000;
 const MAX_DAEMON_TOKEN_FILE_BYTES = 44;
@@ -323,7 +322,6 @@ export interface CoachRpcServerInput {
     ConversationRpcOperations;
   readonly spend: SpendRpcHandlers;
   readonly selfTestOperations: CoachSelfTestOperations;
-  readonly telegram: DesktopTelegramController;
   readonly token: string;
   readonly owner: DaemonOwner;
   readonly athleteHome: string;
@@ -332,7 +330,6 @@ export interface CoachRpcServerInput {
   readonly timer?: MonotonicTimer;
   readonly invocations?: InvocationCoordinator;
   readonly desktopChat?: DesktopChat | undefined;
-  readonly beforeInvocationDrain?: () => Promise<void>;
   readonly afterInvocationDrainRefusal?: () => Promise<void>;
   readonly scheduleInitialRefresh?: () => void;
 }
@@ -787,12 +784,8 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
       const fence = invocations.closeAdmission();
       input.healthState?.setHealthy(false);
       const task = (async () => {
-        const drainTask = Promise.resolve().then(async () => {
-          await input.beforeInvocationDrain?.();
-          await fence.drain();
-        });
         const outcome = await awaitDrain(
-          drainTask,
+          fence.drain(),
           timer.nowMs() + UPGRADE_DRAIN_TIMEOUT_MS,
           state,
         );
@@ -848,7 +841,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
     ) {
       const chatId = (params.data as { readonly chatId: string }).chatId;
       if (
-        chatId.startsWith("telegram:") ||
         ((generic.data.method === "admitChatAttachment" ||
           generic.data.method === "admitPastedChatAttachment") &&
           chatId !== "desktop") ||
@@ -1098,113 +1090,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 throw new TypeError("Units preference operation is unavailable.");
               }
               result = await input.operations.setUnitsPreference(request);
-              break;
-            }
-            case "configureTelegram": {
-              const request = COACH_RPC_METHOD_REGISTRY.configureTelegram.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.telegram.configure(request.token);
-              break;
-            }
-            case "enableTelegram":
-              COACH_RPC_METHOD_REGISTRY.enableTelegram.requestSchema.parse(generic.data.params);
-              result = await input.telegram.enable();
-              break;
-            case "disableTelegram":
-              COACH_RPC_METHOD_REGISTRY.disableTelegram.requestSchema.parse(generic.data.params);
-              result = await input.telegram.disable();
-              break;
-            case "suspendTelegramPolling":
-              COACH_RPC_METHOD_REGISTRY.suspendTelegramPolling.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.telegram.stopPolling();
-              break;
-            case "resumeTelegramPolling":
-              COACH_RPC_METHOD_REGISTRY.resumeTelegramPolling.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.telegram.resumePolling();
-              break;
-            case "drainTelegram":
-              COACH_RPC_METHOD_REGISTRY.drainTelegram.requestSchema.parse(generic.data.params);
-              result = await input.telegram.drainPending();
-              break;
-            case "replaceTelegram": {
-              const request = COACH_RPC_METHOD_REGISTRY.replaceTelegram.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.telegram.replace(request.token);
-              break;
-            }
-            case "getTelegramStatus":
-              COACH_RPC_METHOD_REGISTRY.getTelegramStatus.requestSchema.parse(generic.data.params);
-              result = input.telegram.getStatus();
-              break;
-            case "reconcileTelegram":
-              COACH_RPC_METHOD_REGISTRY.reconcileTelegram.requestSchema.parse(generic.data.params);
-              result = await input.telegram.reconcile();
-              break;
-            case "inspectTelegramCredential": {
-              const request =
-                COACH_RPC_METHOD_REGISTRY.inspectTelegramCredential.requestSchema.parse(
-                  generic.data.params,
-                );
-              result = await input.telegram.inspectTelegramCredential(request.token);
-              break;
-            }
-            case "deleteTelegramWebhook": {
-              const request = COACH_RPC_METHOD_REGISTRY.deleteTelegramWebhook.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.telegram.deleteTelegramWebhook(request.token);
-              break;
-            }
-            case "forgetTelegramCredential":
-              COACH_RPC_METHOD_REGISTRY.forgetTelegramCredential.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.telegram.forgetTelegramCredential();
-              break;
-            case "resetTelegramAccess":
-              COACH_RPC_METHOD_REGISTRY.resetTelegramAccess.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.telegram.resetTelegramAccess();
-              break;
-            case "beginTelegramPairing":
-              COACH_RPC_METHOD_REGISTRY.beginTelegramPairing.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.telegram.beginTelegramPairing();
-              break;
-            case "cancelTelegramPairing":
-              COACH_RPC_METHOD_REGISTRY.cancelTelegramPairing.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.telegram.cancelTelegramPairing();
-              break;
-            case "listTelegramAllowedSenders":
-              COACH_RPC_METHOD_REGISTRY.listTelegramAllowedSenders.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.telegram.listTelegramAllowedSenders();
-              break;
-            case "addTelegramAllowedSender": {
-              const request =
-                COACH_RPC_METHOD_REGISTRY.addTelegramAllowedSender.requestSchema.parse(
-                  generic.data.params,
-                );
-              result = await input.telegram.addTelegramAllowedSender(request.senderId);
-              break;
-            }
-            case "removeTelegramAllowedSender": {
-              const request =
-                COACH_RPC_METHOD_REGISTRY.removeTelegramAllowedSender.requestSchema.parse(
-                  generic.data.params,
-                );
-              result = await input.telegram.removeTelegramAllowedSender(request.senderId);
               break;
             }
             case "getSpendSummary": {
@@ -1493,7 +1378,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
         const fence = invocations.closeAdmission();
         fence.seal();
         input.healthState?.setHealthy(false);
-        await input.beforeInvocationDrain?.();
         await fence.drain();
         for (const state of clients) {
           clearAuthTimer(state);

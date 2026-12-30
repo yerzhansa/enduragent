@@ -17,15 +17,12 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
 import {
-  ConfirmationGate,
   turnRecordingUsageLedgerPort,
   acceptModelCatalogSnapshot,
   assignPersistedLlmBackgroundModels,
   bootstrapReference,
   classifyFailure,
   createConversationStore,
-  createProposalSummarizers,
-  createToolConfirmationPort,
   createMissingPlatformCalendarMutations,
   createPlatformCalendarMutations,
   createSubsystemLogger,
@@ -183,7 +180,6 @@ export interface LocalCoachComposition {
   readonly operations: LocalCoachOperations;
   readonly spendMeter: SpendMeterService;
   readonly desktopChat?: ((host: DesktopChatHost) => DesktopChat) | undefined;
-  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   startInitialRefresh(): Promise<void>;
   close(): Promise<void>;
 }
@@ -252,7 +248,6 @@ function copyConfig(config: Config): Config {
     ...config,
     llm: { ...config.llm },
     intervals: { ...config.intervals },
-    telegram: { ...config.telegram },
     session: { ...config.session },
   };
 }
@@ -948,7 +943,6 @@ export async function createLocalCoachComposition(
       );
       currentEngineConfig = projectedConfig;
       const legacyClient = chatClientFor(config.intervals);
-      const confirmations = new ConfirmationGate(now);
       const ports: EngineHostPorts = {
         ...chatWiring.enginePorts,
         language: { resolveFor: ({ athleteText }) => coachLanguage.resolveFor({ athleteText }) },
@@ -988,13 +982,6 @@ export async function createLocalCoachComposition(
         randomId: dependencies.randomId ?? randomUUID,
         modelTransportDecorator: dependencies.modelTransportDecorator,
         onToolsAssembled: dependencies.onToolsAssembled,
-        toolConfirmations: createToolConfirmationPort({
-          language: coachLanguage,
-          gate: confirmations,
-          summarizers: createProposalSummarizers({ intervals: legacyClient, tz: timezone }),
-          requiresConfirmation: ({ chatId }) =>
-            chatId !== "desktop" && chatId !== "cli" && !chatId.startsWith("cli:"),
-        }),
       };
       const engineInput = { sport: desktop.desktopSport, ports } satisfies CreateCoachEngineInput;
       const backend = (dependencies.createBackend ?? createCoachEngine)(engineInput);
@@ -1010,7 +997,6 @@ export async function createLocalCoachComposition(
         chatStore: conversationStore,
         timezone,
         spendMeter,
-        confirmations,
         engine: createCoachEngineAdapter({
           coachLanguage,
           backend,
@@ -1557,7 +1543,6 @@ export async function createLocalCoachComposition(
           },
           (error) => logger.warn("desktop_chat_read_failed", error),
         ),
-      confirmations: reconfigurable.confirmations,
       startInitialRefresh,
       close() {
         closePromise ??= (async () => {

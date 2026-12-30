@@ -7,7 +7,6 @@ import {
   BundledCatalogExtractError,
   extractBundledCatalog,
   type ArtifactLocator,
-  type DockerCommandRunner,
 } from "./extract-bundled-model-catalog.js";
 import { createGitHubReleasePinStore } from "./model-catalog-release-pin-github.js";
 import {
@@ -31,9 +30,6 @@ const EXTRACT_FLAGS = [
   "--workspace",
   "--kind",
   "--path",
-  "--reference",
-  "--image",
-  "--platform",
   "--expected-release-group-id",
   "--expected-revision",
   "--expected-digest",
@@ -41,7 +37,6 @@ const EXTRACT_FLAGS = [
 const GITHUB_COMMITTER_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com";
 
 type PinVerb = "prepare" | "read" | "materialize";
-type ExtractKind = ArtifactLocator["kind"];
 
 type ReleasePinCommand =
   | {
@@ -64,7 +59,6 @@ export type ModelCatalogReleasePinCommandDependencies = {
   readonly output?: (line: string) => void;
   readonly githubOutput?: (name: string, value: string) => void;
   readonly fetch?: typeof fetch;
-  readonly docker?: DockerCommandRunner;
   readonly env?: NodeJS.Dict<string>;
   readonly createStore?: () => ReleasePinStore;
 };
@@ -154,42 +148,12 @@ function parseExpectedBinding(input: {
   return parsed.data;
 }
 
-function parseOciImage(value: string): "cycling-coach" | "enduragent" {
-  if (value === "cycling-coach" || value === "enduragent") return value;
-  throw validation("--image must be cycling-coach or enduragent");
-}
-
-function parseOciPlatform(value: string): "linux/amd64" | "linux/arm64" {
-  if (value === "linux/amd64" || value === "linux/arm64") return value;
-  throw validation("--platform must be linux/amd64 or linux/arm64");
-}
-
 function parseExtractArtifact(flags: Map<string, string[]>): ArtifactLocator {
-  const kind = requireFlag(flags, "--kind") as ExtractKind | string;
-  const path = once(flags, "--path");
-  const reference = once(flags, "--reference");
-  const image = once(flags, "--image");
-  const platform = once(flags, "--platform");
-  if (kind === "npm-tarball" || kind === "macos-zip" || kind === "windows-unpacked") {
-    if (reference !== undefined || image !== undefined || platform !== undefined) {
-      throw validation(`${kind} uses --path`);
-    }
-    if (path === undefined) throw validation("--path is required");
-    return { kind, path };
+  const kind = requireFlag(flags, "--kind");
+  if (kind !== "macos-zip" && kind !== "windows-unpacked") {
+    throw validation("--kind must be macos-zip or windows-unpacked");
   }
-  if (kind === "oci-image") {
-    if (path !== undefined) throw validation("oci-image uses --reference, --image, and --platform");
-    if (reference === undefined || image === undefined || platform === undefined) {
-      throw validation("oci-image requires --reference, --image, and --platform");
-    }
-    return {
-      kind,
-      reference,
-      image: parseOciImage(image),
-      platform: parseOciPlatform(platform),
-    };
-  }
-  throw validation("--kind must be npm-tarball, macos-zip, windows-unpacked, or oci-image");
+  return { kind, path: requireFlag(flags, "--path") };
 }
 
 function parseCommand(argv: readonly string[]): ReleasePinCommand {
@@ -306,7 +270,7 @@ export async function runModelCatalogReleasePinCommand(
   const output = deps.output ?? ((line) => process.stdout.write(`${line}\n`));
   const githubOutput = resolveGithubOutput(deps, env);
   if (command.verb === "extract") {
-    const extracted = await extractBundledCatalog(command.artifact, { docker: deps.docker });
+    const extracted = await extractBundledCatalog(command.artifact);
     if (command.expected !== undefined) {
       assertArtifactMatchesGroup(extracted, command.expected);
     }

@@ -514,7 +514,6 @@
     },
     "preferences": "Preferenze",
     "privacy": {
-      "bot": "L’interruttore vale anche per il bot Telegram gestito da questa app.",
       "more": "Cosa inviamo",
       "sent": {
         "ip": "Il tuo paese viene ricavato dal tuo indirizzo IP. Il nostro server lo legge, poi elimina l’IP."
@@ -525,12 +524,12 @@
         "managedNoCheckIn": "Disattivato perché su questo computer è impostata {{variable}}. Anche il segnale giornaliero è disattivato ({{checkInVariable}}). Modificalo al di fuori di {{product}}.",
         "off": "Disattivato. Viene ancora inviato solo un segnale giornaliero: la versione dell’app, il tuo OS e un ID casuale.",
         "offNoCheckIn": "Disattivato. Anche il segnale giornaliero è disattivato ({{variable}}).",
-        "on": "Conteggi anonimi che ci mostrano cosa migliorare.",
+        "on": "Dati anonimi su come usi l’app, ad esempio schermate, pulsanti, impostazioni e il tuo modello di IA.",
         "title": "Condividi dati di utilizzo"
       },
       "where": "I dati passano dal nostro server a PostHog, negli Stati Uniti.",
       "never": {
-        "content": "I dati di utilizzo non includono mai quello che scrivete tu o il coach, il tuo piano, le tue uscite, la potenza, la frequenza cardiaca o altri dati di allenamento.",
+        "content": "I dati di utilizzo non includono mai dati delle uscite, potenza, frequenza cardiaca, fasi dell’allenamento o quello che scrivete tu o il coach.",
         "identity": "Non includono mai chiavi API, token di accesso, password, il tuo nome o la tua email."
       }
     },
@@ -565,6 +564,7 @@
       "restartRequired": "Riavvia {{product}} per riprendere gli aggiornamenti",
       "retry": "Riprova l’aggiornamento",
       "startFailed": "Impossibile avviare gli aggiornamenti. Chiudi e riapri {{product}} per riprovare.",
+      "storeManaged": "Microsoft Store aggiorna {{product}}",
       "title": "Applicazione",
       "unavailable": "Aggiornamenti non disponibili",
       "version": "Versione {{version}}",
@@ -822,7 +822,7 @@
       "repairRequired": "È necessario ricaricare lo stato delle credenziali salvate prima di continuare la configurazione.",
       "reset": {
         "confirm": "Rimuovi tutte le credenziali",
-        "detail": "Questa azione rimuove da {{computer}} tutte le credenziali IA salvate, i profili {{chatgpt}}, le chiavi {{intervals}} e i token {{telegram}}. Gli account e i dati importati restano.",
+        "detail": "Questa azione rimuove da {{computer}} tutte le credenziali IA salvate, i profili {{chatgpt}} e le chiavi {{intervals}}. Gli account e i dati importati restano.",
         "title": "Rimuovere tutte le credenziali?"
       },
       "retry": "Riprova",
@@ -910,186 +910,6 @@
       "today": "Oggi",
       "todayDate": "Oggi · {{date}}",
       "unavailable": "Dati di spesa non disponibili."
-    },
-    "telegram": {
-      "attention": {
-        "conflict": "Un’altra app sta già usando questo bot. Interrompila lì, poi scegli Controlla di nuovo.",
-        "credentialUnavailable": "Impossibile leggere il token del bot salvato. Chiudi e riapri {{product}} e scegli Controlla di nuovo, oppure elimina e ricollega il bot.",
-        "daemonUnavailable": "Il servizio di coaching locale non è disponibile. Tieni aperto {{product}}, poi scegli Controlla di nuovo.",
-        "drainRequired": "Una risposta di {{telegram}} è ancora in fase di completamento. Attendi un momento, poi riprova.",
-        "encryption": "L’archivio sicuro dei token non è disponibile. Chiudi e riapri {{product}}, {{recoveryAction}}, poi scegli Controlla di nuovo.",
-        "homeMismatch": "L’app desktop è collegata a una cartella atleta diversa. Riavvia {{product}}, poi controlla di nuovo.",
-        "identityUnknown": "Impossibile verificare la connessione {{telegram}} salvata. Scegli Controlla di nuovo prima di provare un’altra azione.",
-        "invalidToken": "{{telegram}} ha rifiutato il token salvato. Elimina questa connessione, poi collega un nuovo bot con un token copiato da {{botFather}}.",
-        "offline": "{{telegram}} è temporaneamente offline. {{product}} riproverà mentre {{computer}} è attivo e online.",
-        "startFailed": "Impossibile avviare {{telegram}}. Tieni aperto {{product}}, controlla la connessione Internet, poi scegli Controlla di nuovo.",
-        "storageFailed": "Impossibile salvare la credenziale crittografata del bot. Controlla l’accesso al disco locale e riprova.",
-        "storageUncertain": "Le impostazioni di {{telegram}} potrebbero non essere state salvate completamente. Non modificare {{telegram}} e scegli Controlla di nuovo prima di provare un’altra azione.",
-        "transferRequired": "Questo bot appartiene a un’altra installazione di {{product}} o a un’istanza su server. Elimina la connessione lì, poi ricollegala qui con un token copiato.",
-        "unsafeBackend": "{{product}} non legge il token del bot senza un archivio sicuro. Chiudi e riapri {{product}}, poi scegli Controlla di nuovo."
-      },
-      "availability": "{{telegram}} funziona solo mentre {{product}} e il servizio di coaching locale sono in esecuzione e {{computer}} è attivo e online.",
-      "channel": {
-        "conflict": "Conflitto di polling",
-        "connecting": "Connessione",
-        "failed": "Richiede attenzione",
-        "off": "Disattivato",
-        "online": "Online",
-        "reconnecting": "Riconnessione",
-        "suspended": "In pausa durante la sospensione",
-        "tokenRejected": "Token rifiutato",
-        "transferRequired": "Trasferimento necessario",
-        "waitingForCredential": "Token del bot necessario"
-      },
-      "check": "Controlla di nuovo",
-      "delete": {
-        "action": "Elimina",
-        "confirm": "Elimina connessione",
-        "detail": "Questa azione disattiva il bot ed elimina da {{computer}} il suo token crittografato e l’accesso degli utenti autorizzati. Il bot {{telegram}} e la sua chat rimangono in {{telegram}}.",
-        "title": "Eliminare @{{botUsername}} da {{computer}}?"
-      },
-      "detail": "È meglio un bot dedicato; condivide la tua memoria di atleta, i dati di allenamento e i piani. La cronologia chat di un bot precedente non viene trasferita.",
-      "disable": "Disattiva",
-      "enable": "Attiva",
-      "feedback": {
-        "failure": {
-          "change": "Impossibile modificare le impostazioni di {{telegram}}. Riprova.",
-          "changeStorageUnverified": "La modifica non è stata applicata perché non è stato possibile verificare l’archiviazione. Riavvia {{product}} e controlla questa impostazione prima di riprovare.",
-          "changeUncertain": "La modifica a {{telegram}} potrebbe essere iniziata, ma {{product}} non ha potuto confermarne il completamento. Riavvia {{product}} e controlla questa impostazione prima di riprovare.",
-          "clipboardClearFailed": "Impossibile svuotare gli appunti, quindi il token copiato non è stato usato. Il bot {{telegram}} attuale rimane invariato.",
-          "clipboardUnavailable": "Impossibile leggere gli appunti. Nessun token {{telegram}} è stato usato.",
-          "connectUncertain": "{{product}} non è riuscito a confermare la connessione a {{telegram}}. Riavvia {{product}} e controlla {{telegram}} prima di riprovare.",
-          "invalidToken": "{{telegram}} ha rifiutato il token copiato. Il bot {{telegram}} attuale rimane invariato.",
-          "invalidTokenFormat": "Gli appunti non contengono un token valido per un bot {{telegram}}. Il bot {{telegram}} attuale rimane invariato.",
-          "pairing": "Impossibile avviare l’abbinamento. Controlla la connessione del bot e riprova.",
-          "pairingUncertain": "L’utente {{telegram}} principale potrebbe essere stato salvato, ma {{product}} non ha potuto verificare l’archiviazione. Riavvia {{product}} e controlla {{telegram}} prima di ripetere l’abbinamento.",
-          "pasteToken": "Impossibile verificare o salvare il token del bot. Copia un nuovo token da {{botFather}} e riprova.",
-          "removeStorageUnverified": "{{product}} non è riuscito a confermare l’eliminazione della connessione a {{telegram}}. Riavvia {{product}} e controlla {{telegram}} prima di riprovare.",
-          "removeUncertain": "L’eliminazione della connessione a {{telegram}} potrebbe non essere stata completata. Riavvia {{product}} e controlla se il bot è ancora collegato prima di riprovare.",
-          "senders": "Impossibile modificare l’elenco degli utenti autorizzati. Controlla l’ID utente e riprova.",
-          "storageFailed": "Impossibile memorizzare il token copiato. Il bot {{telegram}} attuale rimane invariato.",
-          "tokenNotApplied": "Il token copiato non è stato applicato. Il bot {{telegram}} attuale rimane invariato.",
-          "tokenStorageUnverified": "Il token copiato non è stato salvato; il tuo bot {{telegram}} rimane invariato. Riavvia {{product}} e controlla {{telegram}} prima di riprovare.",
-          "unsafeAccess": "{{product}} non legge il token del bot senza un archivio sicuro. Chiudi e riapri {{product}}, poi scegli Controlla di nuovo.",
-          "unsafeToken": "{{product}} non salva il token del bot senza un archivio sicuro. Chiudi e riapri {{product}}, copia di nuovo il token, poi riprova.",
-          "unsafeTokenUnchanged": "Senza un archivio sicuro il token non è stato salvato; il tuo bot {{telegram}} rimane invariato. Chiudi e riapri {{product}}, poi copialo di nuovo.",
-          "validationUnavailable": "{{telegram}} non ha potuto verificare il token copiato al momento. Il bot {{telegram}} attuale rimane invariato.",
-          "webhook": "Impossibile rimuovere il webhook. Controlla la connessione Internet e riprova.",
-          "webhookRemovalRequired": "Il bot di cui hai copiato il token usa ancora un webhook. Rimuovi il webhook, poi elimina la connessione attuale e collega questo bot."
-        },
-        "health": {
-          "conflict": "Un altro servizio sta interrogando questo bot. Arresta quell’istanza, poi controlla di nuovo.",
-          "connecting": "{{telegram}} si sta connettendo.",
-          "failed": "{{telegram}} richiede attenzione. Tieni aperta l’app, controlla la connessione e riprova.",
-          "gap": "{{telegram}} si è riconnesso dopo una lunga interruzione. Alcuni messaggi potrebbero non essere arrivati.",
-          "invalidToken": "{{telegram}} ha rifiutato questo token. Elimina la connessione, poi collega un nuovo bot con un nuovo token da {{botFather}}.",
-          "off": "{{telegram}} è disattivato.",
-          "online": "{{telegram}} è online.",
-          "transferRequired": "Questo bot appartiene ancora a un’altra installazione dell’app desktop. Elimina la connessione lì prima di collegarlo qui.",
-          "waitingForToken": "Copia un token del bot da {{botFather}}, poi incollalo dagli appunti."
-        },
-        "pairing": {
-          "cancelled": "Abbinamento a {{telegram}} annullato.",
-          "connected": "{{telegram}} collegato a @{{username}}. È necessario configurare l’abbinamento.",
-          "expired": "Il codice di abbinamento è scaduto prima dell’uso. Crea un nuovo codice quando vuoi.",
-          "paired": "{{telegram}} è abbinato al suo utente principale.",
-          "ready": "Codice di abbinamento pronto. Invialo al bot in {{telegram}}.",
-          "refused": "L’abbinamento è stato rifiutato perché questo bot ha già un utente principale.",
-          "replaced": "Un nuovo codice di abbinamento a {{telegram}} è pronto. Invialo al bot in {{telegram}}.",
-          "storageFailed": "Impossibile salvare l’utente {{telegram}} principale. Controlla l’accesso al disco locale e riprova l’abbinamento.",
-          "unavailable": "L’abbinamento non è disponibile finché il bot {{telegram}} non riesce a connettersi."
-        },
-        "platform": {
-          "encryptionAccess": "L’archivio sicuro dei token non è disponibile. Chiudi e riapri {{product}}, {{recoveryAction}}, poi scegli Controlla di nuovo.",
-          "encryptionSave": "L’archivio sicuro dei token non è disponibile. Chiudi e riapri {{product}}, {{recoveryAction}}, copia di nuovo il token del bot, poi riprova.",
-          "encryptionUnchanged": "L’archivio sicuro non è disponibile, quindi il tuo bot {{telegram}} rimane invariato. Chiudi e riapri {{product}}, {{recoveryAction}}, poi copia di nuovo il token.",
-          "offline": "{{telegram}} è offline. {{product}} continuerà a riprovare mentre {{computer}} è attivo e online.",
-          "removed": "Connessione a {{telegram}} eliminata da {{computer}}.",
-          "suspended": "Il polling di {{telegram}} è in pausa mentre {{computer}} è in sospensione.",
-          "webhookConnect": "Il bot di cui hai copiato il token usa ancora un webhook. Rimuovi il webhook prima di abbinarlo a {{computer}}.",
-          "webhookVerified": "Bot verificato. Rimuovi il suo webhook prima di abbinarlo a {{computer}}."
-        },
-        "sender": {
-          "added": "Utente {{telegram}} aggiunto.",
-          "daemonUncertain": "L’elenco degli utenti autorizzati potrebbe essere cambiato, ma {{product}} non è riuscito a confermarlo. Riavvia {{product}} e controlla l’elenco.",
-          "removed": "Utente {{telegram}} rimosso.",
-          "storageUncertain": "L’elenco degli utenti autorizzati potrebbe essere cambiato, ma {{product}} non ha potuto verificare l’archiviazione. Riavvia {{product}} e controlla l’elenco prima di riprovare."
-        },
-        "unavailable": "Le impostazioni di {{telegram}} non sono disponibili. Tieni aperta l’app e riprova.",
-        "working": {
-          "acknowledgeGap": "Rimozione dell’avviso di consegna di {{telegram}}…",
-          "addSender": "Aggiunta di un utente {{telegram}}…",
-          "beginPairing": "Creazione di un codice di abbinamento privato…",
-          "cancelPairing": "Annullamento dell’abbinamento…",
-          "disable": "Disattivazione di {{telegram}}…",
-          "enable": "Attivazione di {{telegram}}…",
-          "pasteToken": "Lettura e verifica del token {{telegram}}…",
-          "reconcile": "Verifica della connessione a {{telegram}}…",
-          "remove": "Eliminazione della connessione a {{telegram}}…",
-          "removeSender": "Rimozione dell’utente {{telegram}}…",
-          "removeWebhook": "Rimozione del webhook del bot…"
-        }
-      },
-      "gap": {
-        "acknowledge": "Conferma lettura",
-        "detail": "Il bot ha ripreso a funzionare dopo una lunga interruzione, quindi i messaggi inviati in quel periodo potrebbero non essere arrivati a {{product}}. Controlla la chat {{telegram}} prima di rimuovere questo avviso.",
-        "title": "Controlla {{telegram}} per eventuali messaggi persi"
-      },
-      "paired": "Abbinato a un utente {{telegram}} principale",
-      "pairing": {
-        "cancel": "Annulla abbinamento",
-        "code": "Codice di abbinamento a {{telegram}}",
-        "detail": "Un codice valido per un minuto garantisce che solo chi ha accesso a {{computer}} possa diventare titolare del bot.",
-        "expired": "Il codice di abbinamento è scaduto prima dell’uso. Crea un nuovo codice quando vuoi.",
-        "expires": "Scade {{time}}",
-        "instruction": "Invia questo codice come messaggio privato a @{{username}}. Il primo account a inviarlo diventa l’utente principale e il bot rimane online.",
-        "primary": "Abbina l’utente principale",
-        "refused": "L’abbinamento è stato rifiutato perché questo bot ha già un utente principale.",
-        "restart": "Crea nuovo codice e attiva",
-        "start": "Avvia abbinamento e attiva",
-        "storageFailed": "Impossibile salvare l’utente {{telegram}} principale. Controlla l’accesso al disco locale e riprova l’abbinamento.",
-        "storageUncertain": "L’utente {{telegram}} principale potrebbe essere stato salvato, ma {{product}} non ha potuto verificare l’archiviazione. Riavvia {{product}} e controlla {{telegram}} prima di ripetere l’abbinamento.",
-        "title": "Abbina il tuo account {{telegram}}",
-        "unavailable": "L’abbinamento non è disponibile finché il bot {{telegram}} non riesce a connettersi."
-      },
-      "reloadDetail": "Ricarica lo stato della connessione salvata prima di provare un’altra azione.",
-      "retry": "Riprova",
-      "sender": {
-        "add": "Aggiungi utente",
-        "additional": "Utente autorizzato aggiuntivo",
-        "addTitle": "Aggiungi un ID utente {{telegram}}",
-        "advanced": "Avanzate · utenti autorizzati",
-        "help": "Aggiungi solo persone a cui affideresti l’uso del tuo coach e dei dati condivisi dell’atleta.",
-        "list": "Utenti {{telegram}} autorizzati",
-        "loadFailed": "Impossibile caricare gli utenti autorizzati. {{product}} riproverà automaticamente.",
-        "loading": "Caricamento degli utenti autorizzati…",
-        "primary": "Utente principale · obbligatorio",
-        "remove": "Rimuovi",
-        "removeAria": "Rimuovi l’utente {{telegram}} {{senderId}}",
-        "removeConfirm": "Rimuovi utente",
-        "removeDetail": "Questo utente perde l’accesso al tuo coach e ai dati dell’atleta finché non aggiungi di nuovo l’ID mittente {{senderId}}.",
-        "removeTitle": "Rimuovere l’utente {{telegram}} {{senderId}}?",
-        "validation": "Inserisci un ID utente {{telegram}} numerico di almeno due cifre."
-      },
-      "setup": {
-        "afterBotfather": "un bot, copia il suo token, poi torna qui. {{product}} legge il token direttamente dagli appunti; non c’è un campo per il token.",
-        "ask": "Chiedi a",
-        "cancel": "Annulla",
-        "cancelAria": "Annulla configurazione del bot {{telegram}}",
-        "connect": "Collega",
-        "detail": "Collega un bot {{telegram}} con un token copiato.",
-        "paste": "Incolla token dagli appunti",
-        "title": "Crea un bot con {{botFather}}"
-      },
-      "suspended": "Il polling di {{telegram}} riprende quando {{computer}} esce dalla sospensione.",
-      "title": "Canali",
-      "unavailable": "Stato di {{telegram}} non disponibile",
-      "verified": "Bot verificato; avviare l’abbinamento attiva {{telegram}}",
-      "webhook": {
-        "detail": "{{telegram}} non può inviare a un webhook e a {{computer}} contemporaneamente. Questa azione esplicita conserva gli aggiornamenti in attesa e consente all’app desktop di iniziare il polling.",
-        "remove": "Rimuovi webhook",
-        "title": "Rimuovi il webhook esistente"
-      }
     },
     "title": "Impostazioni"
   },
@@ -1229,7 +1049,6 @@
       "retryActivation": "Riprova attivazione",
       "signIn": "Accedi con {{chatgpt}}"
     },
-    "chatSubtitle": "Collega ciò che serve al tuo coach. {{telegram}} è facoltativo e non blocca mai la Chat.",
     "checking": {
       "heading": "Verifica della configurazione",
       "rowSubtitle": "Verifica delle connessioni già presenti…",
@@ -1373,31 +1192,6 @@
     "settingsHeading": "Configurazione",
     "startCoaching": "Avvia coaching",
     "statusUnavailable": "Impossibile caricare lo stato della configurazione. Verifica che {{product}} sia in esecuzione, poi riprova.",
-    "telegram": {
-      "announcement": "Configurazione del bot {{telegram}} aperta sotto questa riga.",
-      "ask": "Chiedi a",
-      "availability": "{{telegram}} funziona mentre {{product}} è in esecuzione e {{computer}} è attivo e online.",
-      "cancelLabel": "Annulla configurazione del bot {{telegram}}",
-      "checkAgain": "Controlla di nuovo",
-      "connecting": "Connessione…",
-      "create": "Crea",
-      "createAfterBotFather": "un bot, copia il suo token, poi torna qui. {{product}} legge e verifica il token direttamente dagli appunti; il token non viene mai mostrato.",
-      "createCopy": "Chiedi a {{botFather}} un bot, copia il suo token, poi torna qui. {{product}} legge e verifica il token direttamente dagli appunti; il token non viene mai mostrato.",
-      "createLabel": "Crea bot {{telegram}}",
-      "createTitle": "Crea un bot con {{botFather}}",
-      "delete": "Elimina",
-      "deleteConnection": "Elimina connessione",
-      "deleteCopy": "Questa azione disattiva {{telegram}} ed elimina da {{computer}} il token crittografato e l’accesso degli utenti autorizzati. Il bot {{telegram}} e la chat rimangono in {{telegram}}.",
-      "deleteLabel": "Elimina la connessione a {{telegram}}",
-      "deleteTitle": "Eliminare la connessione a {{telegram}}?",
-      "deleting": "Eliminazione…",
-      "notDeleted": "La connessione a {{telegram}} non è stata eliminata da {{computer}}.",
-      "optional": "Facoltativo",
-      "unappliedToken": "Il token copiato non è stato applicato. Il bot {{telegram}} attuale rimane invariato.",
-      "useToken": "Usa token copiato",
-      "verified": "Bot verificato · @{{username}}",
-      "verifiedPrefix": "Bot verificato"
-    },
     "training": {
       "cancelLabel": "Annulla configurazione di {{intervals}}",
       "cancelSignIn": "Annulla accesso",
@@ -1459,10 +1253,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "La crittografia di {{operatingSystem}} non è disponibile. Verifica che {{keychain}} sia disponibile, poi riprova.",
         "windows": "La crittografia delle credenziali di {{operatingSystem}} ({{encryption}}) non è disponibile. Chiudi e riapri {{product}}, poi riprova."
-      },
-      "credentialRecoveryAction": {
-        "mac": "sblocca il portachiavi di login",
-        "windows": "verifica che la crittografia delle credenziali di {{operatingSystem}} ({{encryption}}) sia disponibile"
       }
     }
   },
@@ -1521,9 +1311,8 @@
       "unknownTimestamp": "Ora di sincronizzazione sconosciuta"
     },
     "update": {
-      "available": "Aggiornamento disponibile",
       "availableVersion": "È disponibile l’aggiornamento alla versione {{version}}",
-      "installVersion": "Installa l’aggiornamento alla versione {{version}}",
+      "installVersion": "Riavvia per aggiornare alla versione {{version}}",
       "restarting": "Riavvio…",
       "restartingVersion": "Riavvio per installare l’aggiornamento alla versione {{version}}"
     },
@@ -2096,9 +1885,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "Riposo"
-      },
       "date": {
         "dayMonth": "{{day}} {{month}}",
         "shortWeekdayDate": "{{weekday}} {{date}}",
@@ -2129,12 +1915,6 @@
         "timeout": "L’esportazione ha impiegato troppo tempo. Riprova.",
         "writeFailed": "Impossibile salvare l’esportazione in quella posizione."
       }
-    },
-    "response": {
-      "seconds": "{{value}} s"
-    },
-    "ride": {
-      "zone": "Zona"
     }
   },
   "cli": {
@@ -2287,9 +2067,7 @@
       "unknownCommand": "Comando sconosciuto: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Uso: {{binaryName}} [command]\n\nComandi:\n  {{setup}}                     Configurazione guidata interattiva per creare il file di configurazione\n  {{version}}                   Mostra la versione attuale\n  {{addSender}}       Autorizza un ID utente {{telegram}} a interagire con il bot\n  {{removeSender}}    Revoca un ID utente {{telegram}} precedentemente autorizzato\n  {{listSenders}}              Mostra l’elenco autorizzati e le sessioni candidate note\n  (nessuno)                 Avvia l’agente di coaching (modalità {{telegram}} o CLI)\n\nOpzioni:\n  {{help}}                    Mostra questo messaggio di aiuto",
       "usageUserid": "Uso: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID utente:   {{capturedId}}",
-      "usageNotice": "{{displayName}} invia dati di utilizzo anonimi. Mai il testo della chat né i dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}",
-      "usagePrivacy": "Dati di utilizzo: anonimi, mai il testo della chat né i dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}. Cosa inviamo: {{url}}"
+      "userId": "  ID utente:   {{capturedId}}"
     },
     "update": {
       "installing": "Installazione di {{package}}...",
@@ -2297,27 +2075,13 @@
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "Fatto: {{summary}}.",
-      "expired": "La proposta è scaduta. Chiedimelo di nuovo e la riproporrò.",
-      "failed": "Non è riuscito: {{message}}",
-      "refused": "Non è cambiato nulla: {{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}} ha rifiutato la richiesta. Controlla la connessione a {{service}} o la chiave API.",
-      "intervalsTransient": "Non riesco a raggiungere {{service}} in questo momento. Riprova tra poco.",
       "modelUnavailable": "{{provider}} non offre più questo modello. Scegli un altro modello in Impostazioni, Coach, poi invia di nuovo il tuo messaggio.",
       "openRouterCredits": "Il tuo account {{openrouter}} non ha crediti sufficienti. Aggiungi crediti su {{openrouter}}, poi invia di nuovo il tuo messaggio.",
       "providerCredentials": "Il fornitore del modello ha rifiutato la chiave API. Controlla le credenziali del fornitore.",
       "providerCredits": "Il tuo account {{provider}} non ha crediti sufficienti. Aggiungi crediti con {{provider}}, poi invia di nuovo il tuo messaggio.",
       "providerDown": "Il fornitore del modello sta avendo problemi. Riprova tra qualche minuto.",
       "rateLimit": "Limite di richieste raggiunto. Riprova tra poco.",
-      "rateLimitDefault": "Limite di richieste raggiunto. Riprova tra circa un minuto.",
-      "rateLimitMinutes_one": "Limite di richieste raggiunto. Riprova tra circa {{minutes}} minuto.",
-      "rateLimitMinutes_other": "Limite di richieste raggiunto. Riprova tra circa {{minutes}} minuti.",
-      "rateLimitSeconds_one": "Limite di richieste raggiunto. Riprova tra circa {{seconds}} secondo.",
-      "rateLimitSeconds_other": "Limite di richieste raggiunto. Riprova tra circa {{seconds}} secondi.",
-      "reauth": "Il tuo accesso a {{provider}} non è più valido. Accedi di nuovo per continuare.",
       "reauthSetup": "Il tuo accesso a {{provider}} non è più valido. Apri la configurazione e accedi di nuovo.",
       "unknown": "Mi dispiace, qualcosa è andato storto. Riprova.",
       "keyRateLimited": "Questa chiave è limitata in questo momento.",
@@ -2345,200 +2109,14 @@
       "prepared": "La revisione dei tuoi allenamenti è pronta per l'approvazione.",
       "savedInformationFailed": "Ho salvato le tue informazioni, ma non sono riuscito a preparare la revisione degli allenamenti."
     },
-    "proposal": {
-      "create": "Crea l’allenamento \"{{name}}\" il {{date}}",
-      "createFallback": "Crea un allenamento",
-      "createStrength": "Crea l’allenamento di forza \"{{name}}\" il {{date}}",
-      "createStrengthFallback": "Crea un allenamento di forza",
-      "date": "data al {{date}}",
-      "delete": "Elimina l’allenamento \"{{name}}\" del {{date}}",
-      "description": "descrizione",
-      "duration_one": "durata a {{seconds}} secondo",
-      "duration_other": "durata a {{seconds}} secondi",
-      "name": "nome in \"{{name}}\"",
-      "savePlan": "Salva il piano di allenamento. Sostituisce il piano attualmente salvato",
-      "savePlanDetail": "Salva il piano di allenamento. Sostituisce il piano attualmente salvato. {{detail}}",
-      "selectedFields": "campi selezionati",
-      "structure": "struttura dell’allenamento",
-      "trainingLoad": "carico di allenamento a {{load}}",
-      "unnamed": "Allenamento senza nome",
-      "update": "Aggiorna l’allenamento \"{{name}}\" del {{date}}: {{detail}}"
-    },
     "refusal": {
       "spendCapReached": "La spesa di oggi per il modello linguistico ha raggiunto il tuo limite giornaliero di {{cap}}, quindi il coach non ha risposto. Per continuare oggi, alza il limite o passa ad Avvisa in Impostazioni › Spesa."
     }
   },
-  "telegram": {
-    "capture": {
-      "code": "Acquisizione per {{username}}. Codice di abbinamento: {{code}}",
-      "invalidBot": "Il token non corrisponde a un bot {{service}} valido.",
-      "sendCode": "Invia questo codice al bot dal tuo account."
-    },
-    "confirmation": {
-      "cancel": "Annulla",
-      "canceled": "Annullato. Non è cambiato nulla.",
-      "confirm": "Conferma",
-      "expired": "La proposta è scaduta. Chiedimelo di nuovo e la riproporrò."
-    },
-    "error": {
-      "delivery": "Ho generato la risposta, ma {{service}} ha avuto problemi a consegnarla. Invia \"{{keyword}}\" e ti rimanderò la stessa risposta.",
-      "transport": "Mi dispiace, qualcosa è andato storto. Riprova."
-    },
-    "language": {
-      "automatic": "Automatico",
-      "choose": "Scegli la tua lingua",
-      "environment": "{{variable}} imposta la lingua su {{language}}. Le scelte qui sotto vengono salvate, ma restano inattive finché la variabile non viene rimossa.",
-      "environmentWins": "Salvato. Al momento {{variable}} ha la precedenza."
-    },
-    "menu": {
-      "plan": "Genera un piano di allenamento",
-      "review": "Rivedi la tua ultima sessione",
-      "start": "Inizia una nuova sessione",
-      "status": "Controlla fitness, fatica e forma attuali",
-      "sync": "Forza l’aggiornamento dei dati di allenamento da {{service}}",
-      "update": "Cerca e installa aggiornamenti",
-      "version": "Mostra la versione attuale",
-      "whatsnew": "Scopri le novità dell’ultima versione",
-      "workout": "Mostra l’allenamento di oggi",
-      "feedback": "Invia una nota alle autrici e agli autori di Enduragent"
-    },
-    "pairing": {
-      "askOwner": "Altrimenti, chiedi al proprietario del bot di autorizzare il tuo ID utente.",
-      "desktopApproval": "Apri {{product}} → Impostazioni → Telegram per approvarlo.",
-      "desktopIdentity": "Il tuo ID utente {{service}} è",
-      "identity": "Ciao {{name}}, il tuo ID utente {{service}} è",
-      "owner": "Se sei il proprietario del bot:",
-      "private": "Questo bot è privato.",
-      "run": "esegui",
-      "shell": "da una shell sul computer che esegue il bot, poi invia di nuovo il messaggio.",
-      "unnamed": "atleta"
-    },
-    "plan": {
-      "failed": "Mi dispiace, qualcosa è andato storto nella creazione del tuo piano. Riprova.",
-      "working": "Sto analizzando i tuoi dati e creando un piano..."
-    },
-    "release": {
-      "desktopReleaseNotes": "Apri l’app desktop per leggere le note di rilascio.",
-      "desktopUpdateDescription": "Cerca aggiornamenti nell’app desktop",
-      "desktopUpdateNotice": "Gli aggiornamenti si installano dall’app desktop.",
-      "failed": "Mi dispiace, non ho potuto recuperare le note di rilascio. Riprova.",
-      "fetchUnavailable": "Impossibile recuperare le note di rilascio da {{service}}. Vedi {{url}}",
-      "fullNotes": "Note complete: {{url}}",
-      "heading": "**Novità della versione {{version}}**",
-      "install": "Stai usando {{current}}. Invia {{command}} per installare {{latest}}.",
-      "noSummary": "_Nessun riepilogo per gli atleti disponibile per questa versione._",
-      "repositoryMissing": "Impossibile trovare il repository {{service}} per {{binary}}.",
-      "unavailable": "Impossibile raggiungere {{service}} per controllare l’ultima versione. Riprova più tardi.",
-      "upToDate": "Hai la versione più recente.",
-      "working": "Recupero delle note di rilascio..."
-    },
-    "resend": {
-      "missing": "Non ho una risposta recente da inviare di nuovo."
-    },
-    "review": {
-      "failed": "Mi dispiace, qualcosa è andato storto nell’analisi della tua sessione. Riprova.",
-      "working": "Sto analizzando la tua ultima sessione...",
-      "workingWithArgs": "Sto analizzando la tua ultima sessione ({{args}})..."
-    },
-    "security": {
-      "allowlist_one": "[security] Elenco autorizzati {{service}}: modalità {{policy}} ({{formattedCount}} mittente autorizzato, principale: {{primary}}). Fonte: {{source}}.",
-      "allowlist_other": "[security] Elenco autorizzati {{service}}: modalità {{policy}} ({{formattedCount}} mittenti autorizzati, principale: {{primary}}). Fonte: {{source}}.",
-      "authorization": "Autorizzazione dei mittenti {{service}}",
-      "commitUncertain": "Salvataggio dell’autorizzazione dei mittenti {{service}} incerto.",
-      "commitUncertainAt": "Salvataggio dell’autorizzazione dei mittenti {{service}} incerto per {{path}}.",
-      "emptyAllowlist": "[security] {{diagnostic}}: modalità elenco autorizzati senza voci {{field}} valide; ripristino di default-pairing.",
-      "invalidEntry": "[security] {{diagnostic}}: voce {{field}} non valida {{entry}} scartata.",
-      "invalidEntryPrivate": "[security] {{diagnostic}}: voce {{field}} non valida scartata.",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" non è un ID utente {{service}} valido (deve essere un intero positivo di almeno {{minimumDigits}} cifre, senza zero iniziale). Uso del valore predefinito.",
-      "invalidField": "[security] {{diagnostic}}: {{field}} non valido; ripristino di default-pairing.",
-      "invalidJson": "[security] {{path}} non è in formato {{format}} valido ({{error}}); ripristino di default-pairing.",
-      "invalidSender": "ID mittente {{id}} non valido: deve essere un intero positivo (almeno {{minimumDigits}} cifre, senza zero iniziale).",
-      "lockFailed": "Impossibile acquisire {{path}} dopo il tentativo di recupero del blocco scaduto.",
-      "lockHeld": "Il blocco dell’autorizzazione dei mittenti {{service}} è occupato.",
-      "lockHeldByProcess": "Un altro processo {{process}} detiene {{path}}; riprova tra poco.",
-      "middlewareError": "[security] Errore del middleware: {{error}}",
-      "mutationNotWritten": "La modifica dei mittenti nell’app desktop è terminata senza salvare.",
-      "none": "nessuno",
-      "noSenders": "[security] Nessun mittente autorizzato configurato. Scrivi al bot in privato per ricevere il tuo ID utente, poi esegui `{{command}}` per autorizzarti.",
-      "open_one": "[security] ATTENZIONE: il criterio per i messaggi privati è OPEN. Questo bot risponderà a QUALSIASI utente {{service}} che lo trovi.\n[security] ATTENZIONE: rimuovi {{variable}} per ripristinare l’elenco autorizzati/l’abbinamento.\n[security] Elenco autorizzati salvato: {{formattedCount}} mittente (principale: {{primary}}). Fonte: {{source}}.",
-      "open_other": "[security] ATTENZIONE: il criterio per i messaggi privati è OPEN. Questo bot risponderà a QUALSIASI utente {{service}} che lo trovi.\n[security] ATTENZIONE: rimuovi {{variable}} per ripristinare l’elenco autorizzati/l’abbinamento.\n[security] Elenco autorizzati salvato: {{formattedCount}} mittenti (principale: {{primary}}). Fonte: {{source}}.",
-      "permissions": "[security] Permessi di {{path}} limitati da {{previous}} a {{next}}.",
-      "recoveryRequired": "È necessario ripristinare l’autorizzazione dei mittenti {{service}}.",
-      "recoveryRequiredAt": "È necessario ripristinare l’autorizzazione dei mittenti {{service}} per {{path}}.",
-      "serving": "[security] Criterio aperto per i messaggi privati: risposta al mittente {{senderId}}, non presente nell’elenco autorizzati."
-    },
-    "session": {
-      "resetCaveat": "Nota: non ho potuto azzerare del tutto la sessione precedente, quindi parte del contesto passato potrebbe ancora essere usata.",
-      "resetFailed": "Qualcosa è andato storto nel reimpostare la sessione. La cronologia è intatta. Riprova con {{command}}."
-    },
-    "snapshot": {
-      "failed": "Mi dispiace, qualcosa è andato storto nel visualizzare l’istantanea.",
-      "help": "{{raw}}    — mostra {{file}} prima della selezione dei dati (o una sua sezione)\n{{help}}             — mostra questo elenco\n\nLe future varianti di {{command}} mostreranno metriche, attività, benessere,\nintervalli, percorsi, cronologia, FTP e filtri di validazione. Per ora è\nimplementato solo {{rawCommand}}.",
-      "interrupted": "Istantanea interrotta al blocco {{chunk}} di {{total}}. Esegui di nuovo {{command}} oppure {{sectionCommand}} per mostrare solo una parte.",
-      "notSynced": "Reference non è ancora sincronizzato. Prova prima `{{command}}`.",
-      "operatorOnly": "Le istantanee dei dati grezzi sono disponibili solo all’operatore principale.",
-      "unknownSection": "Sezione sconosciuta: `{{section}}`.\n\nSezioni valide: {{sections}}."
-    },
-    "status": {
-      "working": "Sto recuperando i tuoi dati di fitness..."
-    },
-    "sync": {
-      "complete": "Sincronizzazione ✅",
-      "cooldown": "Sincronizzazione appena completata. Attendi {{seconds}} s prima di forzare un altro aggiornamento.",
-      "desktopComplete": "Sincronizzazione completata. I tuoi dati di allenamento sono aggiornati.",
-      "desktopReferenceFailed": "Dati di allenamento sincronizzati, ma non è stato possibile aggiornare i dati per il coaching. Riprova con {{command}}.",
-      "desktopUnchanged": "Tutto già aggiornato. Nessun nuovo dato di allenamento trovato.",
-      "elapsed": "{{timestamp}} ({{elapsed}})",
-      "failed": "Mi dispiace, qualcosa è andato storto nella sincronizzazione. Riprova.",
-      "future": "{{timestamp}} (nel futuro, controlla l’orologio di sistema)",
-      "hoursAgo": "{{hours}} h fa",
-      "lastSync": "Ultima sincronizzazione: {{timestamp}}",
-      "minutesAgo": "{{minutes}} min fa",
-      "refreshed": "Aggiornato: {{sections}}",
-      "restricted_one": "{{number}} attività su {{total}} è nascosta da {{source}}, quindi non è inclusa. {{source}} non consente agli strumenti di IA di terze parti di usare i dati della sua API. Per le prossime uscite, collega la fonte di registrazione direttamente a {{service}} e mantieni {{source}} collegato. Per le uscite passate, usa {{importAction}} nelle impostazioni di {{service}}; richiede un abbonamento sostenitore di {{service}}.",
-      "restricted_other": "{{number}} attività su {{total}} sono nascoste da {{source}}, quindi non sono incluse. {{source}} non consente agli strumenti di IA di terze parti di usare i dati della sua API. Per le prossime uscite, collega la fonte di registrazione direttamente a {{service}} e mantieni {{source}} collegato. Per le uscite passate, usa {{importAction}} nelle impostazioni di {{service}}; richiede un abbonamento sostenitore di {{service}}.",
-      "running": "Una sincronizzazione è già in corso. Finirà entro circa {{minutes}} minuti e i tuoi dati saranno aggiornati.",
-      "secondsAgo": "{{seconds}} s fa",
-      "unchanged": "Tutto già aggiornato. Nessuna modifica dall’ultima sincronizzazione.",
-      "unreachable": "Non riesco a raggiungere {{service}} in questo momento.",
-      "working": "Sincronizzazione dei dati di allenamento da {{service}}..."
-    },
-    "update": {
-      "available": "Aggiornamento disponibile: {{current}} → {{latest}}\n{{updateInstruction}}\n\nApp desktop per {{platform}} disponibile: {{desktopUrl}}",
-      "checkFailed": "Impossibile cercare aggiornamenti. Riprova più tardi.",
-      "checking": "Ricerca di aggiornamenti...",
-      "failed": "Aggiornamento non riuscito. Esegui `{{command}}` manualmente.",
-      "installing": "Aggiornamento {{current}} → {{latest}}...\nIl bot si fermerà dopo l’installazione. Esegui `{{command}}` per riavviarlo.",
-      "instruction": "Invia {{whatsnew}} per vedere le novità, {{update}} per installare.",
-      "latest": "Stai usando l’ultima versione ({{version}}).",
-      "managedInstruction": "Invia {{whatsnew}} per vedere le novità. {{notice}}",
-      "operatorOnly": "Solo il proprietario del bot può installare gli aggiornamenti.",
-      "prepareFailed": "Non è stato possibile preparare l’aggiornamento in sicurezza. Riprova con {{command}} tra poco."
-    },
-    "welcome": "Ti do il benvenuto su {{product}}!\n\nSono il tuo coach di ciclismo con IA. Posso creare piani di allenamento, suggerire allenamenti e seguire il tuo fitness con i dati di {{service}}.\n\nComandi:\n{{plan}} — Genera un piano di allenamento\n{{workout}} — Mostra l’allenamento di oggi\n{{status}} — Controlla fitness, fatica e forma attuali\n{{review}} — Rivedi la tua ultima sessione\n{{feedback}} — Invia una nota alle autrici e agli autori di Enduragent\n{{sync}} — Forza l’aggiornamento dei dati di allenamento da {{service}}\n{{version}} — Mostra la versione attuale\n{{whatsnew}} — Scopri le novità dell’ultima versione\n{{update}} — {{updateDescription}}\n\nOppure parlami del tuo allenamento!",
-    "workout": {
-      "working": "Sto controllando la tua forma e il piano..."
-    },
-    "feedback": {
-      "failed": "Impossibile inviare quella nota. Riprova tra un momento.",
-      "sent": "Grazie: abbiamo ricevuto la tua nota.",
-      "tooLong": "Tieni la nota entro {{limit}} caratteri. Non è stato inviato nulla.",
-      "usage": "Invia /feedback seguito dalla tua nota. Esempio: /feedback la schermata del piano è difficile da leggere."
-    },
-    "usage": {
-      "on": "[usage] I dati di utilizzo anonimi sono attivi. Non vengono inviati testo dei messaggi né dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}",
-      "off": "[usage] I dati di utilizzo sono disattivati ({{variable}}). Il controllo giornaliero della versione resta attivo.",
-      "offNoCheck": "[usage] I dati di utilizzo sono disattivati ({{variable}}). Anche il controllo giornaliero della versione è disattivato ({{checkVariable}}).",
-      "ci": "[usage] I dati di utilizzo sono disattivati sulla CI."
-    },
-    "welcomeUsage": "Questo bot invia dati di utilizzo anonimi a {{product}}, ad esempio quanti messaggi vengono inviati. Mai quello che scrivi, il tuo piano o le tue uscite. Chi gestisce questo bot può disattivarli."
-  },
   "desktop": {
     "credentials": {
-      "macRecovery": "sblocca il tuo portachiavi di login",
       "macUnavailable": "La crittografia di {{operatingSystem}} non è disponibile. Assicurati che il portachiavi sia accessibile, poi riprova.",
       "windowsIdentityFailed": "Associazione dell'identità dell'app desktop non riuscita su {{operatingSystem}}",
-      "windowsRecovery": "assicurati che la crittografia delle credenziali di {{operatingSystem}} (DPAPI) sia disponibile",
       "windowsUnavailable": "La crittografia delle credenziali di {{operatingSystem}} (DPAPI) non è disponibile. Chiudi e riapri {{product}}, poi riprova.",
       "windowsUserDataFailed": "Associazione dei dati utente non riuscita su {{operatingSystem}}"
     },
@@ -2579,114 +2157,10 @@
       "restartPc": "riavvia il tuo PC"
     },
     "tray": {
-      "checkingConnection": "Verifica della connessione",
-      "closeHint": "Chiudi la finestra senza uscire dall'app. Fai clic destro sull'icona nella barra dei menu per altre opzioni.",
-      "coach": "Coach di ciclismo",
-      "menuBarStatus": "Stato di {{product}} nella barra dei menu",
       "open": "Apri {{product}}",
       "quit": "Esci da {{product}}",
-      "ready": "Pronto quando vuoi",
-      "residency": "Esecuzione in background",
-      "running": "{{product}} è in esecuzione",
-      "runningInMenuBar": "In esecuzione nella barra dei menu",
       "settings": "Preferenze…",
-      "startAtLogin": "Avvia in background all'accesso",
-      "tag": {
-        "active": "attivo",
-        "attention": "attenzione",
-        "checking": "verifica",
-        "conflict": "conflitto",
-        "off": "disattivato",
-        "online": "online",
-        "paused": "in pausa",
-        "retrying": "nuovo tentativo",
-        "starting": "avvio",
-        "warning": "avviso"
-      },
-      "telegram": {
-        "conflict": "Un altro processo controlla il bot",
-        "connected": "Connesso a Telegram",
-        "connecting": "Connessione a Telegram",
-        "missedMessages": "Controlla se ci sono messaggi non ricevuti",
-        "needsAttention": "Telegram richiede attenzione",
-        "off": "Telegram è disattivato",
-        "reconnecting": "Telegram si sta riconnettendo",
-        "suspended": "Telegram è in pausa mentre questo Mac è in stop",
-        "tokenRejected": "Token di Telegram rifiutato",
-        "transferRequired": "È necessario trasferire il bot"
-      }
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "Applicare tutte le modifiche controllate?",
-      "dismissPrompt": "Annullare le modifiche rimanenti?",
-      "retryPrompt": "Riprovare le modifiche rimanenti?",
-      "retryRemaining": "Riprova i rimanenti",
-      "terminalDismissPrompt": "Digita {{cancel}} per annullare o un messaggio per il coach.",
-      "terminalPrompt": "Digita {{action}} per applicare queste modifiche, {{cancel}} per annullare o un messaggio per modificare la proposta."
-    },
-    "outcome": {
-      "accountChanged": "L’account del calendario è cambiato; questa approvazione non può essere usata.",
-      "canceled": "Le modifiche rimanenti sono state annullate.",
-      "cannotVerify": "Non è stato possibile verificare il calendario.",
-      "coachOnly": "Si possono modificare solo gli allenamenti creati dal coach.",
-      "complete": "Tutte le modifiche controllate sono complete.",
-      "incomplete": "Non è stato possibile preparare la proposta completa. Non è disponibile alcuna approvazione. Chiedi al coach di preparare di nuovo l’intero insieme.",
-      "invalidAction": "Questa approvazione non è più attiva.",
-      "noAdditional": "Non è stata applicata alcuna modifica aggiuntiva.",
-      "noChanges": "Non è stata applicata alcuna modifica.",
-      "pastProtected": "Gli allenamenti passati sono protetti.",
-      "recoveredDeleteAbsent": "L’allenamento {{label}} è assente da intervals.icu, ma la risposta alla cancellazione non è stata registrata. Non è una cancellazione confermata del coach. Controlla il lavoro rimanente prima di riprovare.",
-      "recoveredObserved": "L’allenamento desiderato è presente, ma la risposta originale non è stata registrata. Controlla il lavoro rimanente prima di riprovare.",
-      "recoveredStopped": "L’esecuzione si è fermata prima del prossimo tentativo salvato. Controlla le modifiche rimanenti.",
-      "recoveredUncertain": "Una risposta del calendario non è stata registrata. Un nuovo tentativo è disabilitato finché il risultato è incerto. Il risultato salvato verrà controllato al riavvio.",
-      "refresh": "Controlla la proposta aggiornata prima di approvarla di nuovo.",
-      "rejected": "Il calendario ha rifiutato {{label}}. Il lavoro rimanente è stato interrotto; controllalo prima di scegliere Riprova i rimanenti.",
-      "supersededApproval": "La precedente approvazione non è più attiva. Controlla la proposta attuale.",
-      "uncertain": "Il risultato per {{label}} è incerto. Non sono state tentate altre modifiche. Un nuovo tentativo è disabilitato finché il risultato non può essere verificato. Il risultato salvato verrà controllato al riavvio.",
-      "workoutOnly": "Si possono modificare solo gli allenamenti programmati.",
-      "wrongAction": "Usa l’azione offerta con questa revisione."
-    },
-    "review": {
-      "action": {
-        "add": "Aggiungi",
-        "delete": "Elimina",
-        "edit": "Modifica"
-      },
-      "add": "{{index}}. Aggiungi: {{details}}\n{{effort}}",
-      "alreadyCompleted": "Già completato:",
-      "changed": "{{name}} è cambiato su intervals.icu: {{changes}}.",
-      "confirmed": "confermato",
-      "descriptionUnavailable": "Descrizione non disponibile",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\nCarico di allenamento stimato: {{load}}\n{{structure}}",
-      "durationUnavailable": "durata non disponibile",
-      "edit": "{{index}}. Modifica allenamento\nAttuale: {{current}}\nProposto: {{proposed}}",
-      "estimatedLoad": "Carico di allenamento stimato: {{load}}.",
-      "field": {
-        "date": "data",
-        "description": "descrizione",
-        "duration": "durata",
-        "name": "nome",
-        "structure": "struttura dello sforzo",
-        "trainingLoad": "carico di allenamento",
-        "effort": "sforzo"
-      },
-      "fieldChanged": "{{field}} modificato",
-      "kept": "Allenamenti esistenti mantenuti:",
-      "minutes": "{{minutes}} min",
-      "observed": "stato desiderato osservato; risposta non ricevuta",
-      "position": "{{current}} di {{total}}",
-      "remove": "{{index}}. Rimuovi questo allenamento:\n{{details}}",
-      "summary": "{{adds}} aggiunte, {{edits}} modifiche, {{deletions}} eliminazioni · {{duration}} per gli allenamenti aggiunti o modificati",
-      "title": "Controlla tutte le modifiche agli allenamenti",
-      "totalUnavailable": "Durata totale non disponibile",
-      "unavailable": "non disponibile",
-      "structureDetails": "Fasi dell’allenamento:\n{{steps}}",
-      "structureUnavailable": "Fasi dell’allenamento non disponibili",
-      "structureChanged": "I dettagli delle fasi dell’allenamento sono cambiati",
-      "proposedRevision": "Modifiche a questa proposta:\n{{changes}}\nTutti gli altri allenamenti proposti restano invariati.",
-      "revised": "{{name}}: {{changes}}"
+      "startAtLogin": "Avvia in background all'accesso"
     }
   },
   "coachChat": {

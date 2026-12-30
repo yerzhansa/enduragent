@@ -165,10 +165,7 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
   return {
     enginePorts: {
       workoutToolPolicy: {
-        modeFor: (chatId) => {
-          if (chatId === TIMELINE_CHAT_ID) return "review-card";
-          return chatId.startsWith("telegram:") ? "direct-with-confirmation" : "none";
-        },
+        modeFor: (chatId) => (chatId === TIMELINE_CHAT_ID ? "review-card" : "none"),
       },
       workoutPreparation: preparation,
     },

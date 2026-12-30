@@ -1,5 +1,3 @@
-import { createServer } from "node:net";
-
 interface CdpResponse {
   readonly id?: number;
   readonly method?: string;
@@ -43,20 +41,32 @@ function launchFailure(
   );
 }
 
-export function reservePort(): Promise<number> {
-  return new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen({ host: "127.0.0.1", port: 0 }, () => {
-      const address = server.address();
-      if (address === null || typeof address === "string") {
-        server.close();
-        reject(new TypeError("loopback port was not assigned"));
-        return;
-      }
-      server.close((error) => (error === undefined ? resolvePort(address.port) : reject(error)));
-    });
-  });
+export async function waitForOwnPort(
+  server: "DevTools" | "Debugger",
+  options: {
+    readonly timeoutMs: number;
+    readonly readLaunchDiagnostics: () => LaunchDiagnostics;
+  },
+): Promise<number> {
+  const announcement = new RegExp(`${server} listening on ws://127\\.0\\.0\\.1:(\\d+)/`, "u");
+  const deadline = Date.now() + options.timeoutMs;
+  while (true) {
+    const launch = options.readLaunchDiagnostics();
+    const port = announcement.exec(launch.stderr)?.[1];
+    if (port !== undefined) return Number(port);
+    if (launch.exitCode !== null || launch.signalCode !== null) {
+      await new Promise((resolveDrain) => setTimeout(resolveDrain, LATE_OUTPUT_AFTER_EXIT_MS));
+      throw launchFailure(
+        `Electron exited before it opened its ${server} port`,
+        options.readLaunchDiagnostics(),
+        undefined,
+      );
+    }
+    if (Date.now() >= deadline) {
+      throw launchFailure(`Electron did not open its ${server} port in time`, launch, undefined);
+    }
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 25));
+  }
 }
 
 export async function waitForPage(port: number, options: WaitForPageOptions = {}): Promise<string> {

@@ -1,5 +1,5 @@
 import type { CoachLanguage } from "@enduragent/i18n";
-import { engineConfigFromConfig, openModelCatalog, type ConfirmationGate } from "@enduragent/core";
+import { engineConfigFromConfig, openModelCatalog } from "@enduragent/core";
 import type {
   CoachEngine,
   CoachOperations,
@@ -29,7 +29,6 @@ export interface LocalCoachLifecycle {
     PlanChangeRpcOperations;
   readonly spendMeter: SpendMeterService;
   readonly desktopChat?: LocalCoachComposition["desktopChat"];
-  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   readonly listener: WriterProtocolListener;
   startInitialRefresh(): Promise<void>;
   close(): Promise<void>;
@@ -123,7 +122,6 @@ export async function withLocalCoach<T>(
                 operations: publishedLifecycle.operations,
                 spendMeter: publishedLifecycle.spendMeter,
                 desktopChat: publishedLifecycle.desktopChat,
-                confirmations: publishedLifecycle.confirmations,
                 listener: context.listener,
                 startInitialRefresh: () => publishedLifecycle.startInitialRefresh(),
                 close: () => publishedLifecycle.close(),

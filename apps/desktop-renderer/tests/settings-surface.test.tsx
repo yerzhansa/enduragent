@@ -48,10 +48,6 @@ import type { LanguagePreferenceViewState } from "../src/settings/language-contr
 import { createSettingsPanes } from "../src/settings/panes";
 import { createProviderModelSettingsController } from "../src/settings/provider-model-controller";
 import { createSessionSettingsController } from "../src/settings/session-controller";
-import {
-  createTelegramSettingsController,
-  type TelegramControlStatus,
-} from "../src/settings/telegram-controller";
 import { createSpendMeterController } from "../src/spend-meter/controller";
 import { createOnboardingViewAdapter } from "../src/state/adapters/onboarding";
 import {
@@ -61,7 +57,6 @@ import {
   createCredentialSettingsAdapter,
 } from "../src/state/adapters/settings";
 import { createSpendSettingsAdapter } from "../src/state/adapters/spend";
-import { createTelegramSettingsAdapter } from "../src/state/adapters/telegram";
 import { createUpdateSettingsAdapter } from "../src/state/adapters/update";
 import { credentialDrafts } from "../src/state/credential-drafts";
 import { CLOSED_PANE, EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
@@ -251,17 +246,6 @@ function stravaDroppedActivities(): TrainingSyncDroppedActivities {
   };
 }
 
-function telegramStatus(overrides: Partial<TelegramControlStatus> = {}): TelegramControlStatus {
-  return {
-    channel: { desiredState: "disabled", state: "disabled" },
-    bot: { state: "unconfigured" },
-    pairing: { state: "unpaired" },
-    credentialConfigured: false,
-    gapWarning: { state: "clear" },
-    ...overrides,
-  };
-}
-
 interface HarnessOptions {
   readonly runtime?: () => RuntimeConfigSnapshot;
   readonly configureRuntime?: (params: unknown) => Promise<unknown>;
@@ -282,7 +266,6 @@ interface HarnessOptions {
   readonly updateState?: DesktopUpdateState;
   readonly spend?: () => Promise<SpendSummary>;
   readonly setSpendCap?: (value: number) => Promise<SpendSummary>;
-  readonly telegram?: TelegramControlStatus;
   readonly codexAgentSupported?: boolean;
   readonly wrapClients?: (clients: DesktopCoachClientProvider) => DesktopCoachClientProvider;
 }
@@ -398,9 +381,6 @@ function createHarness(options: HarnessOptions = {}) {
   const conversationAdapter = createConversationSettingsAdapter({
     publish: (state) => store.getState().patchSettings({ conversation: state }),
   });
-  const telegramAdapter = createTelegramSettingsAdapter({
-    publish: (state) => store.getState().patchSettings({ telegram: state }),
-  });
   const spendAdapter = createSpendSettingsAdapter({
     publish: (next) => store.getState().patchSettings({ spend: next }),
   });
@@ -460,48 +440,6 @@ function createHarness(options: HarnessOptions = {}) {
       : { codexAgentSupported: options.codexAgentSupported }),
     view: coachAdapter.view,
   });
-  const appliedTelegram = (current: TelegramControlStatus) =>
-    ({ outcome: "applied", current }) as const;
-  const loadTelegramStatus = vi.fn(async () => options.telegram ?? telegramStatus());
-  const pasteTelegramToken = vi.fn(async () =>
-    appliedTelegram(
-      telegramStatus({
-        bot: { state: "ready", username: "synthetic_bot" },
-        credentialConfigured: true,
-      }),
-    ),
-  );
-  const scheduleTelegramPoll = vi.fn(() => 1);
-  const cancelTelegramPoll = vi.fn();
-  const telegramController = createTelegramSettingsController({
-    bridge: {
-      status: loadTelegramStatus,
-      pasteTokenFromClipboard: pasteTelegramToken,
-      enable: async () =>
-        appliedTelegram(
-          telegramStatus({
-            channel: { desiredState: "enabled", state: "starting" },
-            bot: { state: "ready", username: "synthetic_bot" },
-            pairing: { state: "paired" },
-            credentialConfigured: true,
-          }),
-        ),
-      disable: async () => appliedTelegram(telegramStatus()),
-      remove: async () => appliedTelegram(telegramStatus()),
-      reconcile: async () => appliedTelegram(telegramStatus()),
-      removeWebhook: async () => appliedTelegram(telegramStatus()),
-      beginPairing: async () => appliedTelegram(telegramStatus()),
-      cancelPairing: async () => appliedTelegram(telegramStatus()),
-      acknowledgeGapWarning: async () => appliedTelegram(telegramStatus()),
-      listAllowedSenders: async () => ({ senders: [] }),
-      addAllowedSender: async () => ({ outcome: "applied", current: { senders: [] } }),
-      removeAllowedSender: async () => ({ outcome: "applied", current: { senders: [] } }),
-    },
-    beginMutation: () => store.getState().beginSettingsMutation("telegram"),
-    view: telegramAdapter.view,
-    setInterval: scheduleTelegramPoll as unknown as typeof globalThis.setInterval,
-    clearInterval: cancelTelegramPoll as unknown as typeof globalThis.clearInterval,
-  });
   const spendController = createSpendMeterController({
     clients,
     view: spendAdapter.view,
@@ -534,14 +472,12 @@ function createHarness(options: HarnessOptions = {}) {
     credentials: credentialAdapter.port,
     athlete: athleteAdapter.port,
     conversation: conversationAdapter.port,
-    telegram: telegramAdapter.port,
     spend: spendAdapter.port,
     update: updateAdapter.port,
     units: { set: vi.fn() },
     language: { set: vi.fn() },
     openSetup,
   });
-  void telegramController.activate();
 
   return {
     calls,
@@ -554,12 +490,7 @@ function createHarness(options: HarnessOptions = {}) {
     openSetup,
     onDeleted,
     onReconciled,
-    pasteTelegramToken,
-    loadTelegramStatus,
-    scheduleTelegramPoll,
-    cancelTelegramPoll,
     credentialController,
-    telegramController,
     spendController,
     panes,
     startUpdate: () => updateController.start(),
@@ -569,7 +500,6 @@ function createHarness(options: HarnessOptions = {}) {
       credentialController.dispose();
       athleteController.dispose();
       conversationController.dispose();
-      telegramController.dispose();
       spendController.dispose();
       updateController.dispose();
       store.getState().bindSettingsPorts(null);
@@ -813,7 +743,7 @@ describe("settings setup inventory", () => {
     expect(within(setup as HTMLElement).getByRole("heading", { level: 2 })).toHaveTextContent(
       "Setup",
     );
-    expect(setup?.nextElementSibling?.textContent).toBe("Channels");
+    expect(setup?.nextElementSibling?.textContent).toBe("Coach");
     const aiRow = setup?.querySelector<HTMLElement>('[data-setup-row="ai"]');
     const trainingRow = setup?.querySelector<HTMLElement>('[data-setup-row="training"]');
     expect(aiRow).not.toBeNull();
@@ -1027,24 +957,6 @@ describe("settings setup inventory", () => {
       kind: "listed",
     });
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
-  });
-});
-
-describe("Telegram settings surface", () => {
-  it("warns that an uncertain primary claim may become visible after restart", async () => {
-    await renderSettings({
-      telegram: telegramStatus({
-        bot: { state: "ready", username: "synthetic_bot" },
-        pairing: { state: "failed", errorCode: "telegram-pairing-storage-uncertain" },
-        credentialConfigured: true,
-      }),
-    });
-
-    expect(
-      await screen.findByText(
-        "The primary Telegram user may have been saved, but Enduragent could not verify storage. Restart Enduragent and check Telegram before pairing again.",
-      ),
-    ).toBeInTheDocument();
   });
 });
 
@@ -1517,7 +1429,7 @@ describe("settings lifecycle", () => {
     }
   });
 
-  it("keeps the resident Telegram controller active when Settings unmounts and remounts", async () => {
+  it("closes every pane when Settings unmounts and loads again when it remounts", async () => {
     harness = createHarness();
     const view = await render(<SettingsView />);
     await screen.findByRole("combobox", { name: /Provider/ });
@@ -1526,13 +1438,9 @@ describe("settings lifecycle", () => {
       expect(useEnduragentStore.getState().settings.coach.status).toBe("ready");
       expect(useEnduragentStore.getState().settings.athlete.status).toBe("ready");
       expect(useEnduragentStore.getState().settings.credentials.status).toBe("ready");
-      expect(useEnduragentStore.getState().settings.telegram.status).toBe("ready");
     });
     const loads = harness.calls.filter((call) => call.method === "getRuntimeConfig").length;
-    const telegram = useEnduragentStore.getState().settings.telegram;
     expect(loads).toBeGreaterThan(0);
-    expect(harness.loadTelegramStatus).toHaveBeenCalledOnce();
-    expect(harness.scheduleTelegramPoll).toHaveBeenCalledOnce();
 
     view.unmount();
 
@@ -1541,9 +1449,6 @@ describe("settings lifecycle", () => {
     expect(settings.credentials).toEqual(CLOSED_PANE);
     expect(settings.athlete).toEqual(CLOSED_PANE);
     expect(settings.conversation).toEqual(CLOSED_PANE);
-    expect(settings.telegram).toBe(telegram);
-    expect(harness.telegramController.state()).toBe(telegram);
-    expect(harness.cancelTelegramPoll).not.toHaveBeenCalled();
 
     await render(<SettingsView />);
     await waitFor(() => {
@@ -1552,14 +1457,6 @@ describe("settings lifecycle", () => {
     expect(
       harness.calls.filter((call) => call.method === "getRuntimeConfig").length,
     ).toBeGreaterThan(loads);
-    expect(useEnduragentStore.getState().settings.telegram).toBe(telegram);
-    expect(harness.loadTelegramStatus).toHaveBeenCalledOnce();
-    expect(harness.scheduleTelegramPoll).toHaveBeenCalledOnce();
-    expect(harness.cancelTelegramPoll).not.toHaveBeenCalled();
-
-    harness.dispose();
-    expect(harness.cancelTelegramPoll).toHaveBeenCalledWith(1);
-    harness = undefined;
   });
 });
 
@@ -3214,6 +3111,22 @@ describe("application section", () => {
       expect(subject.restartToUpdate).toHaveBeenCalledTimes(1);
     });
     expect(subject.checkForUpdates).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["store-managed", "The Microsoft Store updates Enduragent"],
+    ["disabled", "Updates unavailable"],
+  ] as const)("explains a %s app without an update button", async (status, text) => {
+    const subject = await renderSettings({ updateState: { status } });
+    await act(async () => {
+      await subject.startUpdate();
+    });
+
+    const application = within(screen.getByRole("region", { name: "Application" }));
+    expect(application.getByRole("status")).toHaveTextContent(text);
+    expect(application.getAllByText(text)).toHaveLength(2);
+    expect(application.queryByRole("button")).toBeNull();
+    expect(application.queryByRole("progressbar")).toBeNull();
   });
 
   it.each([

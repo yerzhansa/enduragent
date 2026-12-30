@@ -12,14 +12,11 @@ const requiredAutomation = [
   "settings.providers.chatgpt-refusals",
   "training.import.progress-results",
   "training.export.cancellation-failures",
-  "telegram.lifecycle.conflict-rejection",
-  "telegram.power.sleep-wake",
-  "telegram.power.delivery-gap",
   "updater.unsigned.package-truth",
   "shell.single-instance.activation",
   "shell.tray.window-residency",
   "daemon.shutdown.quit-drain",
-  "telegram.storage.encrypted-profile",
+  "storage.windows.telegram-cleanup",
 ] as const;
 
 const requiredVmProofs = [
@@ -189,17 +186,9 @@ describe("Windows parity automation contract", () => {
       'reportSecuritySmokeShutdownStage("ipc-closed")',
       residencyClosed,
     );
-    const telegramPowerClosed = desktopMain.indexOf(
-      'reportSecuritySmokeShutdownStage("telegram-power-closed")',
-      ipcClosed,
-    );
-    const telegramCoordinatorClosed = desktopMain.indexOf(
-      'reportSecuritySmokeShutdownStage("telegram-coordinator-closed")',
-      telegramPowerClosed,
-    );
     const daemonClosed = desktopMain.indexOf(
       'reportSecuritySmokeShutdownStage("daemon-closed")',
-      telegramCoordinatorClosed,
+      ipcClosed,
     );
     const shutdownAccepted = desktopMain.indexOf(
       'reportSecuritySmokeShutdownStage("stdin-accepted")',
@@ -213,9 +202,7 @@ describe("Windows parity automation contract", () => {
     expect(shutdownStart).toBeGreaterThanOrEqual(0);
     expect(residencyClosed).toBeGreaterThan(shutdownStart);
     expect(ipcClosed).toBeGreaterThan(residencyClosed);
-    expect(telegramPowerClosed).toBeGreaterThan(ipcClosed);
-    expect(telegramCoordinatorClosed).toBeGreaterThan(telegramPowerClosed);
-    expect(daemonClosed).toBeGreaterThan(telegramCoordinatorClosed);
+    expect(daemonClosed).toBeGreaterThan(ipcClosed);
     expect(shutdownAccepted).toBeGreaterThan(daemonClosed);
     expect(shutdownAwaited).toBeGreaterThan(shutdownAccepted);
     expect(exitRequested).toBeGreaterThan(shutdownAwaited);

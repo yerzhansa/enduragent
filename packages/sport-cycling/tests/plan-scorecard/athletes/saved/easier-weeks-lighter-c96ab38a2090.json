@@ -1,0 +1,25 @@
+{
+  "overrides": {},
+  "today": "1999-01-02",
+  "ftp": 250,
+  "firstDay": 1,
+  "fingerprintSource": null,
+  "goal": {
+    "kind": "focus",
+    "focus": "general",
+    "weeks": 8
+  },
+  "week": {
+    "mode": "fixed",
+    "weeklyHoursLimit": 6,
+    "longestWorkoutHours": 3,
+    "usableWeekdays": [
+      2,
+      6
+    ],
+    "baseline": "regular"
+  },
+  "limits": {
+    "rules": []
+  }
+}

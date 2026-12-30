@@ -1,5 +1,12 @@
 # @enduragent/desktop-renderer
 
+## 0.12.2
+
+### Patch Changes
+
+- Updated dependencies [faf3554]
+  - @enduragent/i18n@0.5.10
+
 ## 0.12.1
 
 ### Patch Changes

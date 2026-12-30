@@ -509,7 +509,6 @@
     },
     "preferences": "偏好設定",
     "privacy": {
-      "bot": "此開關也適用於此應用程式執行的 Telegram 機器人。",
       "more": "我們傳送的內容",
       "sent": {
         "ip": "所在國家/地區是根據 IP 位址判斷。我們的伺服器讀取後會刪除該 IP。"
@@ -520,12 +519,12 @@
         "managedNoCheckIn": "由於此電腦上設定了 {{variable}}，此項已關閉。每日狀態訊號也已關閉（{{checkInVariable}}）。請在 {{product}} 之外變更。",
         "off": "已關閉。僅每天傳送一次狀態訊號，包含應用程式版本、OS 和一組隨機 ID。",
         "offNoCheckIn": "已關閉。每日狀態訊號也已關閉（{{variable}}）。",
-        "on": "匿名統計，幫助我們了解需要改進的地方。",
+        "on": "關於你如何使用應用程式的匿名資料，例如畫面、按鈕、設定和你的 AI 模型。",
         "title": "分享使用資料"
       },
       "where": "資料會經由我們的伺服器傳送到位於美國的 PostHog。",
       "never": {
-        "content": "使用資料絕不包含你或教練寫的內容、你的計畫、你的騎乘、功率、心率或其他訓練資料。",
+        "content": "使用資料絕不包含騎乘資料、功率、心率、訓練步驟，也不包含你或教練寫的內容。",
         "identity": "也絕不包含 API 金鑰、登入權杖、密碼、你的姓名或電子郵件。"
       }
     },
@@ -560,6 +559,7 @@
       "restartRequired": "重新啟動 {{product}} 以恢復更新",
       "retry": "重試更新",
       "startFailed": "無法開始更新。請結束並重新開啟 {{product}} 後重試。",
+      "storeManaged": "{{product}} 由 Microsoft Store 更新",
       "title": "應用程式",
       "unavailable": "無法使用更新",
       "version": "版本 {{version}}",
@@ -815,7 +815,7 @@
       "repairRequired": "必須重新載入已儲存憑證的狀態，才能繼續初始設定。",
       "reset": {
         "confirm": "移除所有憑證",
-        "detail": "這會從 {{computer}} 移除所有已儲存的 AI 憑證、{{chatgpt}} 個人檔案、{{intervals}} 金鑰與 {{telegram}} 權杖。帳號與已匯入的資料會保留。",
+        "detail": "這會從 {{computer}} 移除所有已儲存的 AI 憑證、{{chatgpt}} 個人檔案與 {{intervals}} 金鑰。帳號與已匯入的資料會保留。",
         "title": "要移除所有憑證嗎？"
       },
       "retry": "重試",
@@ -904,187 +904,7 @@
       "todayDate": "今天 · {{date}}",
       "unavailable": "無法取得支出資料。"
     },
-    "title": "設定",
-    "telegram": {
-      "attention": {
-        "conflict": "另一個應用程式已在使用此機器人。請先在那裡停止，再選擇「再次檢查」。",
-        "credentialUnavailable": "無法讀取已儲存的機器人權杖。請結束並重新開啟 {{product}}，再選擇「再次檢查」；或刪除機器人後重新連結。",
-        "daemonUnavailable": "無法使用本機教練服務。請保持 {{product}} 開啟，再選擇「再次檢查」。",
-        "drainRequired": "一則 {{telegram}} 回覆尚未完成。請稍候再試。",
-        "encryption": "無法使用權杖安全儲存空間。請結束並重新開啟 {{product}}，{{recoveryAction}}，再選擇「再次檢查」。",
-        "homeMismatch": "桌面應用程式已連結至另一個運動員主目錄。請重新啟動 {{product}} 後再次檢查。",
-        "identityUnknown": "無法驗證已儲存的 {{telegram}} 連線。請先選擇「再次檢查」，再嘗試其他操作。",
-        "invalidToken": "{{telegram}} 拒絕了已儲存的權杖。請刪除此連線，再使用從 {{botFather}} 複製的權杖連結新的機器人。",
-        "offline": "{{telegram}} 暫時離線。只要 {{computer}} 保持喚醒並連上網路，{{product}} 就會重試。",
-        "startFailed": "無法啟動 {{telegram}}。請保持 {{product}} 開啟、檢查網路連線，再選擇「再次檢查」。",
-        "storageFailed": "無法儲存加密的機器人憑證。請檢查本機磁碟存取權限後重試。",
-        "storageUncertain": "{{telegram}} 設定可能未完整儲存。請保持 {{telegram}} 不變，先選擇「再次檢查」，再嘗試其他操作。",
-        "transferRequired": "此機器人屬於另一個 {{product}} 安裝或代管部署。請先在該處刪除連線，再使用複製的權杖在此重新連結。",
-        "unsafeBackend": "沒有安全儲存空間時，{{product}} 不會讀取機器人權杖。請結束並重新開啟 {{product}}，再選擇「再次檢查」。"
-      },
-      "availability": "{{telegram}} 只有在 {{product}} 與其本機教練服務執行中，且 {{computer}} 保持喚醒並連上網路時才能運作。",
-      "channel": {
-        "conflict": "輪詢衝突",
-        "connecting": "正在連線",
-        "failed": "需要處理",
-        "off": "已關閉",
-        "online": "線上",
-        "reconnecting": "正在重新連線",
-        "suspended": "睡眠期間暫停",
-        "tokenRejected": "權杖遭拒",
-        "transferRequired": "需要移轉",
-        "waitingForCredential": "需要機器人權杖"
-      },
-      "check": "再次檢查",
-      "delete": {
-        "action": "刪除",
-        "confirm": "刪除連線",
-        "detail": "這會關閉機器人，並從 {{computer}} 刪除其加密權杖與允許使用者的存取權限。{{telegram}} 機器人及其聊天仍會保留在 {{telegram}}。",
-        "title": "要從 {{computer}} 刪除 @{{botUsername}} 嗎？"
-      },
-      "detail": "最好使用專用機器人；它會共用你的運動員記憶、訓練資料與計畫。先前機器人的聊天記錄不會移轉。",
-      "disable": "關閉",
-      "enable": "開啟",
-      "feedback": {
-        "failure": {
-          "change": "無法變更 {{telegram}} 設定。請重試。",
-          "changeStorageUnverified": "無法驗證儲存狀態，因此未套用變更。請重新啟動 {{product}} 並檢查此設定後再試。",
-          "changeUncertain": "{{telegram}} 變更可能已開始，但 {{product}} 無法確認是否完成。請重新啟動 {{product}} 並檢查此設定後再試。",
-          "clipboardClearFailed": "無法清除剪貼簿，因此未使用複製的權杖。目前的 {{telegram}} 機器人未變更。",
-          "clipboardUnavailable": "無法讀取剪貼簿。未使用任何 {{telegram}} 權杖。",
-          "connectUncertain": "{{product}} 無法確認 {{telegram}} 連線。請重新啟動 {{product}} 並檢查 {{telegram}} 後再試。",
-          "invalidToken": "{{telegram}} 拒絕了複製的權杖。目前的 {{telegram}} 機器人未變更。",
-          "invalidTokenFormat": "剪貼簿中沒有有效的 {{telegram}} 機器人權杖。目前的 {{telegram}} 機器人未變更。",
-          "pairing": "無法開始配對。請檢查機器人連線後重試。",
-          "pairingUncertain": "主要 {{telegram}} 使用者可能已儲存，但 {{product}} 無法驗證儲存狀態。請重新啟動 {{product}} 並檢查 {{telegram}} 後再配對。",
-          "pasteToken": "無法驗證或儲存機器人權杖。請從 {{botFather}} 複製新的權杖後重試。",
-          "removeStorageUnverified": "{{product}} 無法確認 {{telegram}} 連線是否已刪除。請重新啟動 {{product}} 並檢查 {{telegram}} 後再試。",
-          "removeUncertain": "{{telegram}} 連線可能尚未刪除完成。請重新啟動 {{product}} 並檢查機器人是否仍連線，再重試。",
-          "senders": "無法變更允許使用者清單。請檢查使用者 ID 後重試。",
-          "storageFailed": "無法儲存複製的權杖。目前的 {{telegram}} 機器人未變更。",
-          "tokenNotApplied": "未套用複製的權杖。目前的 {{telegram}} 機器人未變更。",
-          "tokenStorageUnverified": "複製的權杖未儲存；你的 {{telegram}} 機器人未變更。請重新啟動 {{product}} 並檢查 {{telegram}} 後再試。",
-          "unsafeAccess": "沒有安全儲存空間時，{{product}} 不會讀取機器人權杖。請結束並重新開啟 {{product}}，再選擇「再次檢查」。",
-          "unsafeToken": "沒有安全儲存空間時，{{product}} 不會儲存機器人權杖。請結束並重新開啟 {{product}}，再次複製權杖後重試。",
-          "unsafeTokenUnchanged": "沒有安全儲存空間，權杖未儲存；你的 {{telegram}} 機器人未變更。請結束並重新開啟 {{product}}，再重新複製權杖。",
-          "validationUnavailable": "{{telegram}} 目前無法驗證複製的權杖。目前的 {{telegram}} 機器人未變更。",
-          "webhook": "無法移除 webhook。請檢查網路連線後重試。",
-          "webhookRemovalRequired": "複製權杖所屬的機器人仍在使用 webhook。請移除 webhook，再刪除目前的連線並連結此機器人。"
-        },
-        "health": {
-          "conflict": "另一個服務正在輪詢此機器人。請停止該部署後再次檢查。",
-          "connecting": "{{telegram}} 正在連線。",
-          "failed": "{{telegram}} 需要處理。請保持應用程式開啟、檢查連線後重試。",
-          "gap": "{{telegram}} 在長時間中斷後重新連線。部分訊息可能未送達。",
-          "invalidToken": "{{telegram}} 拒絕了此權杖。請刪除連線，再使用從 {{botFather}} 取得的新權杖連結新的機器人。",
-          "off": "{{telegram}} 已關閉。",
-          "online": "{{telegram}} 已上線。",
-          "transferRequired": "此機器人仍屬於另一個桌面應用程式安裝。請先在該處刪除連線，再於此處連結。",
-          "waitingForToken": "請從 {{botFather}} 複製機器人權杖，再從剪貼簿貼上。"
-        },
-        "pairing": {
-          "cancelled": "已取消 {{telegram}} 配對。",
-          "connected": "{{telegram}} 已連結至 @{{username}}。需要設定配對。",
-          "expired": "配對碼尚未使用就已過期。準備好後請建立新配對碼。",
-          "paired": "{{telegram}} 已與主要使用者配對。",
-          "ready": "配對碼已就緒。請在 {{telegram}} 中傳送給機器人。",
-          "refused": "此機器人已有主要使用者，因此已拒絕配對。",
-          "replaced": "新的 {{telegram}} 配對碼已就緒。請在 {{telegram}} 中傳送給機器人。",
-          "storageFailed": "無法儲存主要 {{telegram}} 使用者。請檢查本機磁碟存取權限後再次配對。",
-          "unavailable": "必須等 {{telegram}} 機器人能夠連線後，才能配對。"
-        },
-        "platform": {
-          "encryptionAccess": "無法使用權杖安全儲存空間。請結束並重新開啟 {{product}}，{{recoveryAction}}，再選擇「再次檢查」。",
-          "encryptionSave": "無法使用權杖安全儲存空間。請結束並重新開啟 {{product}}，{{recoveryAction}}，再次複製機器人權杖後重試。",
-          "encryptionUnchanged": "無法使用安全儲存空間，因此你的 {{telegram}} 機器人未變更。請結束並重新開啟 {{product}}，{{recoveryAction}}，再重新複製權杖。",
-          "offline": "{{telegram}} 已離線。只要 {{computer}} 保持喚醒並連上網路，{{product}} 就會持續重試。",
-          "removed": "已從 {{computer}} 刪除 {{telegram}} 連線。",
-          "suspended": "{{computer}} 睡眠期間，{{telegram}} 輪詢會暫停。",
-          "webhookConnect": "複製權杖所屬的機器人仍在使用 webhook。請先移除 webhook，再與 {{computer}} 配對。",
-          "webhookVerified": "機器人已驗證。請先移除其 webhook，再與 {{computer}} 配對。"
-        },
-        "sender": {
-          "added": "已新增 {{telegram}} 使用者。",
-          "daemonUncertain": "允許使用者清單可能已變更，但 {{product}} 無法確認。請重新啟動 {{product}} 並檢查清單。",
-          "removed": "已移除 {{telegram}} 使用者。",
-          "storageUncertain": "允許使用者清單可能已變更，但 {{product}} 無法驗證儲存狀態。請重新啟動 {{product}} 並檢查清單後再試。"
-        },
-        "unavailable": "無法使用 {{telegram}} 設定。請保持應用程式開啟後重試。",
-        "working": {
-          "acknowledgeGap": "正在清除 {{telegram}} 傳送警告…",
-          "addSender": "正在新增 {{telegram}} 使用者…",
-          "beginPairing": "正在建立私人配對碼…",
-          "cancelPairing": "正在取消配對…",
-          "disable": "正在關閉 {{telegram}}…",
-          "enable": "正在開啟 {{telegram}}…",
-          "pasteToken": "正在讀取並驗證 {{telegram}} 權杖…",
-          "reconcile": "正在檢查 {{telegram}} 連線…",
-          "remove": "正在刪除 {{telegram}} 連線…",
-          "removeSender": "正在移除 {{telegram}} 使用者…",
-          "removeWebhook": "正在移除機器人的 webhook…"
-        }
-      },
-      "gap": {
-        "acknowledge": "已知悉",
-        "detail": "機器人在長時間中斷後恢復，因此該段期間傳送的訊息可能未送達 {{product}}。清除此警告前，請先檢查 {{telegram}} 聊天。",
-        "title": "檢查 {{telegram}} 是否有遺漏的訊息"
-      },
-      "paired": "已與主要 {{telegram}} 使用者配對",
-      "pairing": {
-        "cancel": "取消配對",
-        "code": "{{telegram}} 配對碼",
-        "detail": "配對碼有效期限為一分鐘，確保只有能存取 {{computer}} 的人可以取得機器人的使用權。",
-        "expired": "配對碼尚未使用就已過期。準備好後請建立新配對碼。",
-        "expires": "於 {{time}} 到期",
-        "instruction": "請以私人訊息將此配對碼傳送給 @{{username}}。第一個傳送的帳號會成為主要使用者，機器人也會保持上線。",
-        "primary": "配對主要使用者",
-        "refused": "此機器人已有主要使用者，因此已拒絕配對。",
-        "restart": "建立新配對碼並開啟",
-        "start": "開始配對並開啟",
-        "storageFailed": "無法儲存主要 {{telegram}} 使用者。請檢查本機磁碟存取權限後再次配對。",
-        "storageUncertain": "主要 {{telegram}} 使用者可能已儲存，但 {{product}} 無法驗證儲存狀態。請重新啟動 {{product}} 並檢查 {{telegram}} 後再配對。",
-        "title": "配對 {{telegram}} 帳號",
-        "unavailable": "必須等 {{telegram}} 機器人能夠連線後，才能配對。"
-      },
-      "reloadDetail": "請先重新載入已儲存的連線狀態，再嘗試其他操作。",
-      "retry": "重試",
-      "sender": {
-        "add": "新增使用者",
-        "additional": "其他允許的使用者",
-        "addTitle": "新增 {{telegram}} 使用者 ID",
-        "advanced": "進階 · 允許的使用者",
-        "help": "僅新增您信任的人，讓他們使用教練與共用的運動員資料。",
-        "list": "允許的 {{telegram}} 使用者",
-        "loadFailed": "無法載入允許的使用者。{{product}} 將自動重試。",
-        "loading": "正在載入允許的使用者…",
-        "primary": "主要使用者 · 必填",
-        "remove": "移除",
-        "removeAria": "移除 {{telegram}} 使用者 {{senderId}}",
-        "removeConfirm": "移除使用者",
-        "removeDetail": "在你重新新增傳送者 ID {{senderId}} 之前，此使用者將無法使用你的教練與運動員資料。",
-        "removeTitle": "要移除 {{telegram}} 使用者 {{senderId}} 嗎？",
-        "validation": "請輸入至少兩位數字的 {{telegram}} 使用者 ID。"
-      },
-      "setup": {
-        "afterBotfather": "建立機器人，複製其權杖後返回這裡。{{product}} 會直接從剪貼簿讀取權杖；此處沒有權杖輸入欄位。",
-        "ask": "請",
-        "cancel": "取消",
-        "cancelAria": "取消 {{telegram}} 機器人設定",
-        "connect": "連結",
-        "detail": "使用複製的權杖連結 {{telegram}} 機器人。",
-        "paste": "從剪貼簿貼上權杖",
-        "title": "透過 {{botFather}} 建立機器人"
-      },
-      "suspended": "{{computer}} 喚醒後，{{telegram}} 輪詢將恢復。",
-      "title": "通訊管道",
-      "unavailable": "無法取得 {{telegram}} 狀態",
-      "verified": "機器人已驗證；開始配對將開啟 {{telegram}}",
-      "webhook": {
-        "detail": "{{telegram}} 無法同時傳送至 webhook 與 {{computer}}。此操作會保留待處理的更新，並讓桌面應用程式開始輪詢。",
-        "remove": "移除 webhook",
-        "title": "移除現有的 webhook"
-      }
-    }
+    "title": "設定"
   },
   "setup": {
     "ai": {
@@ -1222,7 +1042,6 @@
       "retryActivation": "重試啟用",
       "signIn": "使用 {{chatgpt}} 登入"
     },
-    "chatSubtitle": "連結教練需要的服務。{{telegram}} 為選用項目，不會影響聊天功能。",
     "checking": {
       "heading": "正在檢查初始設定",
       "rowSubtitle": "正在檢查已連結的項目…",
@@ -1365,31 +1184,6 @@
     "settingsHeading": "初始設定",
     "startCoaching": "開始接受指導",
     "statusUnavailable": "無法載入初始設定狀態。請確認 {{product}} 正在執行後重試。",
-    "telegram": {
-      "announcement": "{{telegram}} 機器人設定已在此列下方開啟。",
-      "ask": "請",
-      "availability": "{{product}} 執行中，且 {{computer}} 保持喚醒並連上網路時，{{telegram}} 才能運作。",
-      "cancelLabel": "取消 {{telegram}} 機器人設定",
-      "checkAgain": "再次檢查",
-      "connecting": "正在連線…",
-      "create": "建立",
-      "createAfterBotFather": "建立機器人，複製其權杖後返回這裡。{{product}} 會直接從剪貼簿讀取並驗證權杖，全程不會顯示權杖。",
-      "createCopy": "請 {{botFather}} 建立機器人，複製其權杖後返回這裡。{{product}} 會直接從剪貼簿讀取並驗證權杖，全程不會顯示權杖。",
-      "createLabel": "建立 {{telegram}} 機器人",
-      "createTitle": "透過 {{botFather}} 建立機器人",
-      "delete": "刪除",
-      "deleteConnection": "刪除連線",
-      "deleteCopy": "這會關閉 {{telegram}}，並從 {{computer}} 刪除加密權杖與允許使用者的存取權限。{{telegram}} 機器人與聊天會保留在 {{telegram}}。",
-      "deleteLabel": "刪除 {{telegram}} 連線",
-      "deleteTitle": "要刪除 {{telegram}} 連線嗎？",
-      "deleting": "正在刪除…",
-      "notDeleted": "未從 {{computer}} 刪除 {{telegram}} 連線。",
-      "optional": "選用",
-      "unappliedToken": "未套用複製的權杖。目前的 {{telegram}} 機器人未變更。",
-      "useToken": "使用複製的權杖",
-      "verified": "機器人已驗證 · @{{username}}",
-      "verifiedPrefix": "機器人已驗證"
-    },
     "training": {
       "cancelLabel": "取消 {{intervals}} 設定",
       "cancelSignIn": "取消登入",
@@ -1451,10 +1245,6 @@
       "credentialEncryptionUnavailable": {
         "mac": "無法使用 {{operatingSystem}} 加密。請確認 {{keychain}} 可用後重試。",
         "windows": "無法使用 {{operatingSystem}} 憑證加密（{{encryption}}）。請結束並重新開啟 {{product}} 後重試。"
-      },
-      "credentialRecoveryAction": {
-        "mac": "解鎖登入鑰匙圈",
-        "windows": "確認 {{operatingSystem}} 憑證加密（{{encryption}}）可用"
       }
     }
   },
@@ -1509,9 +1299,8 @@
       "unknownTimestamp": "同步時間未知"
     },
     "update": {
-      "available": "有可用更新",
       "availableVersion": "有 {{version}} 版更新可用",
-      "installVersion": "安裝 {{version}} 版更新",
+      "installVersion": "重新啟動並更新至 {{version}} 版",
       "restarting": "正在重新啟動…",
       "restartingVersion": "正在重新啟動以安裝 {{version}} 版更新"
     },
@@ -2042,9 +1831,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "休息"
-      },
       "date": {
         "dayMonth": "{{month}}{{day}} 日",
         "shortWeekdayDate": "{{weekday}} {{date}}",
@@ -2075,12 +1861,6 @@
         "timeout": "匯出耗時過久。請重試。",
         "writeFailed": "無法將匯出檔案儲存至該位置。"
       }
-    },
-    "response": {
-      "seconds": "{{value}} 秒"
-    },
-    "ride": {
-      "zone": "區間"
     }
   },
   "cli": {
@@ -2227,9 +2007,7 @@
       "unknownCommand": "未知指令：{{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "用法：{{binaryName}} [command]\n\n指令：\n  {{setup}}                     透過互動式精靈建立設定檔\n  {{version}}                   顯示目前版本\n  {{addSender}}       授權 {{telegram}} 使用者 ID 與機器人互動\n  {{removeSender}}    撤銷先前授權的 {{telegram}} 使用者 ID\n  {{listSenders}}              顯示目前允許清單及已知候選對話\n  （無）                    啟動教練代理程式（{{telegram}} 或 CLI 模式）\n\n選項：\n  {{help}}                    顯示此說明訊息",
       "usageUserid": "用法：{{binaryName}} {{command}} <userId>",
-      "userId": "  使用者 ID：      {{capturedId}}",
-      "usageNotice": "{{displayName}} 會傳送匿名使用資料。絕不傳送聊天內容或訓練資料。關閉：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
-      "usagePrivacy": "使用資料：匿名，絕不包含聊天內容或訓練資料。關閉：{{telemetryVariable}} 或 {{doNotTrackVariable}}。傳送的內容：{{url}}"
+      "userId": "  使用者 ID：      {{capturedId}}"
     },
     "update": {
       "installing": "正在安裝 {{package}}…",
@@ -2237,25 +2015,13 @@
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "已完成：{{summary}}。",
-      "expired": "這項提議已過期。再告訴我一次，我會重新提出。",
-      "failed": "未能完成：{{message}}",
-      "refused": "未做任何變更：{{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}} 拒絕了請求。請檢查 {{service}} 連線或 API 金鑰。",
-      "intervalsTransient": "暫時無法連線至 {{service}}，請稍後重試。",
       "modelUnavailable": "{{provider}} 已不再提供此模型。請在「設定」中的「教練」選擇其他模型，然後重新傳送訊息。",
       "openRouterCredits": "{{openrouter}} 帳號額度不足。請在 {{openrouter}} 新增額度，然後重新傳送訊息。",
       "providerCredentials": "模型服務供應商拒絕了 API 金鑰，請檢查服務供應商憑證。",
       "providerCredits": "{{provider}} 帳號額度不足。請在 {{provider}} 新增額度，然後重新傳送訊息。",
       "providerDown": "模型服務供應商遇到了問題，請過幾分鐘再試。",
       "rateLimit": "請求過於頻繁，請稍後重試。",
-      "rateLimitDefault": "請求過於頻繁，請約一分鐘後重試。",
-      "rateLimitMinutes_other": "請求過於頻繁，請約 {{minutes}} 分鐘後重試。",
-      "rateLimitSeconds_other": "請求過於頻繁，請約 {{seconds}} 秒後重試。",
-      "reauth": "{{provider}} 登入已失效，請重新登入以繼續。",
       "reauthSetup": "{{provider}} 登入已失效，請開啟初始設定並重新登入。",
       "unknown": "抱歉，出了點問題。請重試。",
       "keyRateLimited": "此金鑰目前受到速率限制。",
@@ -2273,24 +2039,6 @@
       "prepared": "你的訓練審核已準備好，可以核准。",
       "savedInformationFailed": "我已儲存你的資訊，但無法準備訓練審核。"
     },
-    "proposal": {
-      "create": "在 {{date}} 建立訓練課表「{{name}}」",
-      "createFallback": "建立訓練課表",
-      "createStrength": "在 {{date}} 建立肌力訓練課表「{{name}}」",
-      "createStrengthFallback": "建立肌力訓練課表",
-      "date": "日期改為 {{date}}",
-      "delete": "刪除 {{date}} 的訓練課表「{{name}}」",
-      "description": "描述",
-      "duration_other": "時長改為 {{seconds}} 秒",
-      "name": "名稱改為「{{name}}」",
-      "savePlan": "儲存訓練計畫，將取代目前已儲存的計畫",
-      "savePlanDetail": "儲存訓練計畫，將取代目前已儲存的計畫。{{detail}}",
-      "selectedFields": "所選欄位",
-      "structure": "訓練課表結構",
-      "trainingLoad": "訓練負荷改為 {{load}}",
-      "unnamed": "未命名訓練課表",
-      "update": "更新 {{date}} 的訓練課表「{{name}}」：{{detail}}"
-    },
     "refusal": {
       "spendCapReached": "今日語言模型花費已達到每日上限 {{cap}}，因此教練沒有回覆。如需今天繼續，請提高上限，或在設定 › 支出中切換為「提醒」。"
     },
@@ -2305,174 +2053,10 @@
       "unsavedStepLimit": "收集資料時已達到步驟上限。告訴我繼續，我就會接著處理。\n\n（提醒一下：磁碟已滿，無法將這次交流儲存到歷史記錄中，但訊息已收到。方便時請清出一些空間。）"
     }
   },
-  "telegram": {
-    "capture": {
-      "code": "正在為 {{username}} 擷取帳號資訊。配對碼：{{code}}",
-      "invalidBot": "機器人權杖未對應有效的 {{service}} 機器人。",
-      "sendCode": "請使用自己的帳號將此配對碼傳送給機器人。"
-    },
-    "confirmation": {
-      "cancel": "取消",
-      "canceled": "已取消，未做任何變更。",
-      "confirm": "確認",
-      "expired": "這項提議已過期。再告訴我一次，我會重新提出。"
-    },
-    "error": {
-      "delivery": "我已產生回覆，但 {{service}} 傳送時遇到了問題。傳送「{{keyword}}」，我會重新傳送同一則回覆。",
-      "transport": "抱歉，出了點問題。請重試。"
-    },
-    "language": {
-      "automatic": "自動",
-      "choose": "選擇語言",
-      "environment": "{{variable}} 將語言設為 {{language}}。下方選擇會被儲存，但在移除此變數前不會生效。",
-      "environmentWins": "已儲存。目前以 {{variable}} 為準。"
-    },
-    "menu": {
-      "plan": "產生訓練計畫",
-      "review": "回顧上次訓練",
-      "start": "開始新對話",
-      "status": "查看目前體能、疲勞和狀態",
-      "sync": "強制從 {{service}} 重新整理訓練資料",
-      "update": "檢查並安裝更新",
-      "version": "顯示目前版本",
-      "whatsnew": "查看最新版本的變更",
-      "workout": "取得今日訓練課表",
-      "feedback": "向 Enduragent 作者傳送備註"
-    },
-    "pairing": {
-      "askOwner": "否則，請聯絡機器人擁有者授權此使用者 ID。",
-      "desktopApproval": "開啟 {{product}} → 設定 → Telegram 進行核准。",
-      "desktopIdentity": "{{service}} 使用者 ID 為",
-      "identity": "{{name}}，你好，{{service}} 使用者 ID 為",
-      "owner": "如果是機器人擁有者：",
-      "private": "此機器人僅供私人使用。",
-      "run": "執行",
-      "shell": "請在機器人所在主機的終端機中執行，然後重新傳送訊息。",
-      "unnamed": "朋友"
-    },
-    "plan": {
-      "failed": "抱歉，產生訓練計畫時出了點問題。請重試。",
-      "working": "正在分析資料並制定訓練計畫…"
-    },
-    "release": {
-      "desktopReleaseNotes": "開啟桌面應用程式查看版本說明。",
-      "desktopUpdateDescription": "在桌面應用程式中檢查更新",
-      "desktopUpdateNotice": "更新需透過桌面應用程式安裝。",
-      "failed": "抱歉，無法取得版本說明。請重試。",
-      "fetchUnavailable": "無法從 {{service}} 取得版本說明。請查看 {{url}}",
-      "fullNotes": "完整說明：{{url}}",
-      "heading": "**{{version}} 版更新內容**",
-      "install": "目前版本為 {{current}}。傳送 {{command}} 安裝 {{latest}}。",
-      "noSummary": "_此版本未提供面向運動員的更新摘要。_",
-      "repositoryMissing": "找不到 {{binary}} 的 {{service}} 儲存庫。",
-      "unavailable": "無法連線至 {{service}} 檢查最新版本。請稍後重試。",
-      "upToDate": "已是最新版本。",
-      "working": "正在取得版本說明…"
-    },
-    "resend": {
-      "missing": "沒有可重新傳送的近期回覆。"
-    },
-    "review": {
-      "failed": "抱歉，回顧訓練時出了點問題。請重試。",
-      "working": "正在回顧上次訓練…",
-      "workingWithArgs": "正在回顧上次訓練（{{args}}）…"
-    },
-    "security": {
-      "allowlist_other": "[security] {{service}} 允許清單：{{policy}} 模式（{{formattedCount}} 個允許的傳送者，主要操作員：{{primary}}）。來源：{{source}}。",
-      "authorization": "{{service}} 傳送者授權",
-      "commitUncertain": "無法確定 {{service}} 傳送者授權是否已提交。",
-      "commitUncertainAt": "無法確定 {{path}} 的 {{service}} 傳送者授權是否已提交。",
-      "emptyAllowlist": "[security] {{diagnostic}}：允許清單模式下沒有有效的 {{field}} 項目；退回至 default-pairing。",
-      "invalidEntry": "[security] {{diagnostic}}：已捨棄無效的 {{field}} 項目 {{entry}}。",
-      "invalidEntryPrivate": "[security] {{diagnostic}}：已捨棄無效的 {{field}} 項目。",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" 不是有效的 {{service}} 使用者 ID（必須是至少 {{minimumDigits}} 位的正整數，不能以零開頭）。改用預設值。",
-      "invalidField": "[security] {{diagnostic}}：{{field}} 無效；退回至 default-pairing。",
-      "invalidJson": "[security] {{path}} 不是有效的 {{format}}（{{error}}）；退回至 default-pairing。",
-      "invalidSender": "傳送者 ID {{id}} 無效：必須是正整數（至少 {{minimumDigits}} 位，不能以零開頭）。",
-      "lockFailed": "回收過期鎖定並重試後，仍無法取得 {{path}}。",
-      "lockHeld": "{{service}} 傳送者授權鎖定已被占用。",
-      "lockHeldByProcess": "另一個 {{process}} 處理程序占用了 {{path}}，請稍後重試。",
-      "middlewareError": "[security] 中介軟體錯誤：{{error}}",
-      "mutationNotWritten": "桌面端傳送者變更操作已結束，未執行寫入。",
-      "none": "無",
-      "noSenders": "[security] 尚未設定允許的傳送者。請私訊機器人取得使用者 ID，然後執行 `{{command}}` 授權自己。",
-      "open_other": "[security] 警告：私訊政策為 OPEN，此機器人會回覆任何找到它的 {{service}} 使用者。\n[security] 警告：請取消設定 {{variable}}，恢復允許清單/配對模式。\n[security] 已記錄的允許清單：{{formattedCount}} 個傳送者（主要操作員：{{primary}}）。來源：{{source}}。",
-      "permissions": "[security] 已將 {{path}} 的權限從 {{previous}} 縮限為 {{next}}。",
-      "recoveryRequired": "需要復原 {{service}} 傳送者授權。",
-      "recoveryRequiredAt": "需要復原 {{path}} 的 {{service}} 傳送者授權。",
-      "serving": "[security] 開放私訊政策：正在回應允許清單之外的傳送者 {{senderId}}。"
-    },
-    "session": {
-      "resetCaveat": "提醒一下：未能完全重設先前的對話，部分先前內容可能仍會影響回覆。",
-      "resetFailed": "重設對話時出了點問題，歷史記錄未做變更。請再次嘗試 {{command}}。"
-    },
-    "snapshot": {
-      "failed": "抱歉，顯示快照時出了點問題。",
-      "help": "{{raw}}    — 輸出整理前的 {{file}}（或其中一個部分）\n{{help}}             — 顯示此清單\n\n{{command}} 的後續版本將提供指標、活動、健康、\n間歇、路線、歷史記錄、FTP 和驗證資料切片。目前僅\n{{rawCommand}} 可用。",
-      "interrupted": "快照在第 {{chunk}} / {{total}} 塊中斷。請重新執行 {{command}}，或執行 {{sectionCommand}} 僅輸出一個部分。",
-      "notSynced": "參考資料尚未同步，請先嘗試 `{{command}}`。",
-      "operatorOnly": "原始快照僅供主要操作員查看。",
-      "unknownSection": "未知部分：`{{section}}`。\n\n有效部分：{{sections}}。"
-    },
-    "status": {
-      "working": "正在取得體能資料…"
-    },
-    "sync": {
-      "complete": "同步完成 ✅",
-      "cooldown": "剛剛已同步，請等待 {{seconds}} 秒後再強制重新整理。",
-      "desktopComplete": "同步完成，訓練資料已是最新。",
-      "desktopReferenceFailed": "訓練資料已同步，但教練資料無法重新整理。請再次嘗試 {{command}}。",
-      "desktopUnchanged": "已是最新，找不到新的訓練資料。",
-      "elapsed": "{{timestamp}}（{{elapsed}}）",
-      "failed": "抱歉，同步時出了點問題。請重試。",
-      "future": "{{timestamp}}（未來時間，請檢查系統時鐘）",
-      "hoursAgo": "{{hours}} 小時前",
-      "lastSync": "上次同步：{{timestamp}}",
-      "minutesAgo": "{{minutes}} 分鐘前",
-      "refreshed": "已重新整理：{{sections}}",
-      "restricted_other": "{{total}} 筆活動中有 {{number}} 筆被 {{source}} 隱藏，因此未納入。{{source}} 不允許第三方 AI 工具使用其 API 資料。往後的騎乘，請把記錄來源直接連到 {{service}}，並保持 {{source}} 已連線。過去的騎乘，請在 {{service}} 設定中使用 {{importAction}}；這需要 {{service}} 支持者訂閱。",
-      "running": "同步已在進行中，約 {{minutes}} 分鐘內完成，屆時資料將更新。",
-      "secondsAgo": "{{seconds}} 秒前",
-      "unchanged": "已是最新，自上次同步以來沒有變更。",
-      "unreachable": "暫時無法連線至 {{service}}。",
-      "working": "正在從 {{service}} 同步訓練資料…"
-    },
-    "update": {
-      "available": "有可用更新：{{current}} → {{latest}}\n{{updateInstruction}}\n\n{{platform}} 桌面應用程式已可下載：{{desktopUrl}}",
-      "checkFailed": "無法檢查更新，請稍後重試。",
-      "checking": "正在檢查更新…",
-      "failed": "更新失敗。請手動執行 `{{command}}`。",
-      "installing": "正在更新 {{current}} → {{latest}}…\n安裝後機器人將停止。執行 `{{command}}` 重新啟動。",
-      "instruction": "傳送 {{whatsnew}} 查看變更，傳送 {{update}} 安裝更新。",
-      "latest": "目前已是最新版本（{{version}}）。",
-      "managedInstruction": "傳送 {{whatsnew}} 查看變更。{{notice}}",
-      "operatorOnly": "只有機器人擁有者可以安裝更新。",
-      "prepareFailed": "暫時無法安全地準備更新。請稍後再次嘗試 {{command}}。"
-    },
-    "welcome": "歡迎使用 {{product}}！\n\n我是 AI 自行車教練，可以使用 {{service}} 資料制定訓練計畫、推薦訓練課表並追蹤體能。\n\n指令：\n{{plan}} — 產生訓練計畫\n{{workout}} — 取得今日訓練課表\n{{status}} — 查看目前體能、疲勞和狀態\n{{review}} — 回顧上次訓練\n{{feedback}} — 向 Enduragent 作者傳送備註\n{{sync}} — 強制從 {{service}} 重新整理訓練資料\n{{version}} — 顯示目前版本\n{{whatsnew}} — 查看最新版本的變更\n{{update}} — {{updateDescription}}\n\n也可以直接和我聊聊訓練！",
-    "workout": {
-      "working": "正在查看狀態和訓練計畫…"
-    },
-    "feedback": {
-      "failed": "未能傳送該備註。請稍後再試。",
-      "sent": "謝謝，我們已收到你的備註。",
-      "tooLong": "請將備註控制在 {{limit}} 個字元以內。未傳送任何內容。",
-      "usage": "傳送 /feedback，後接你的備註。例如：/feedback 計畫畫面不好讀。"
-    },
-    "usage": {
-      "on": "[usage] 匿名使用資料已開啟。不會傳送訊息內容或訓練資料。關閉：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
-      "off": "[usage] 使用資料已關閉（{{variable}}）。每日版本檢查仍會執行。",
-      "offNoCheck": "[usage] 使用資料已關閉（{{variable}}）。每日版本檢查也已關閉（{{checkVariable}}）。",
-      "ci": "[usage] 在 CI 上使用資料已關閉。"
-    },
-    "welcomeUsage": "此機器人會向 {{product}} 傳送匿名使用資料，例如傳送了多少則訊息。絕不傳送你寫的內容、你的計畫或你的騎乘。執行此機器人的人可以將其關閉。"
-  },
   "desktop": {
     "credentials": {
-      "macRecovery": "解鎖登入鑰匙圈",
       "macUnavailable": "無法使用 {{operatingSystem}} 加密。請確認鑰匙圈可用後再試。",
       "windowsIdentityFailed": "{{operatingSystem}} 桌面應用程式身分繫結失敗",
-      "windowsRecovery": "確認 {{operatingSystem}} 憑證加密（DPAPI）可用",
       "windowsUnavailable": "無法使用 {{operatingSystem}} 憑證加密（DPAPI）。請結束並重新開啟 {{product}} 後再試。",
       "windowsUserDataFailed": "{{operatingSystem}} 使用者資料繫結失敗"
     },
@@ -2513,114 +2097,10 @@
       "restartPc": "重新啟動 PC"
     },
     "tray": {
-      "checkingConnection": "正在檢查連線",
-      "closeHint": "關閉視窗，應用程式會繼續執行。以滑鼠右鍵按一下選單列圖示可查看更多選項。",
-      "coach": "自行車教練",
-      "menuBarStatus": "{{product}} 選單列狀態",
       "open": "開啟 {{product}}",
       "quit": "結束 {{product}}",
-      "ready": "隨時可以開始",
-      "residency": "背景執行",
-      "running": "{{product}} 正在執行",
-      "runningInMenuBar": "正在選單列中執行",
       "settings": "設定…",
-      "startAtLogin": "登入時在背景啟動",
-      "tag": {
-        "active": "執行中",
-        "attention": "需要處理",
-        "checking": "檢查中",
-        "conflict": "衝突",
-        "off": "已關閉",
-        "online": "線上",
-        "paused": "已暫停",
-        "retrying": "重試中",
-        "starting": "啟動中",
-        "warning": "警告"
-      },
-      "telegram": {
-        "conflict": "另一個輪詢程序正在使用此機器人",
-        "connected": "已連線至 Telegram",
-        "connecting": "正在連線至 Telegram",
-        "missedMessages": "檢查遺漏的訊息",
-        "needsAttention": "Telegram 需要處理",
-        "off": "Telegram 已關閉",
-        "reconnecting": "Telegram 正在重新連線",
-        "suspended": "這台 Mac 睡眠期間，Telegram 會暫停",
-        "tokenRejected": "Telegram 權杖遭拒",
-        "transferRequired": "需要移轉機器人"
-      }
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "套用所有已檢查的變更嗎？",
-      "dismissPrompt": "取消剩餘變更嗎？",
-      "retryPrompt": "重試剩餘變更嗎？",
-      "retryRemaining": "重試剩餘變更",
-      "terminalDismissPrompt": "輸入 {{cancel}} 取消，或傳送訊息給教練。",
-      "terminalPrompt": "輸入 {{action}} 套用這些變更，輸入 {{cancel}} 取消，或傳送訊息修改提案。"
-    },
-    "outcome": {
-      "accountChanged": "日曆帳號已變更；無法使用此核准。",
-      "canceled": "剩餘變更已取消。",
-      "cannotVerify": "無法驗證日曆。",
-      "coachOnly": "只能變更由教練建立的訓練。",
-      "complete": "所有已檢查的變更均已完成。",
-      "incomplete": "無法準備完整提案。目前無法核准。請讓教練重新準備整個方案。",
-      "invalidAction": "此核准已失效。",
-      "noAdditional": "未套用任何額外變更。",
-      "noChanges": "未套用任何變更。",
-      "pastProtected": "過去的訓練受到保護。",
-      "recoveredDeleteAbsent": "intervals.icu 中沒有訓練 {{label}}，但未記錄刪除回應。這不是已確認的教練刪除操作。重試之前請檢查剩餘工作。",
-      "recoveredObserved": "目標訓練已存在，但未記錄原始回應。重試之前請檢查剩餘工作。",
-      "recoveredStopped": "執行在下一個已儲存的嘗試之前停止。請檢查剩餘變更。",
-      "recoveredUncertain": "未記錄日曆回應。結果不確定時，重試已停用。 重新啟動時將檢查已儲存的結果。",
-      "refresh": "再次核准之前，請檢查更新後的提案。",
-      "rejected": "日曆拒絕了 {{label}}。剩餘工作已停止；選擇重試剩餘變更之前請先檢查。",
-      "supersededApproval": "先前的核准已失效。請檢查目前的提案。",
-      "uncertain": "{{label}} 的結果不確定。未嘗試後續變更。在結果得到驗證之前，重試已停用。 重新啟動時將檢查已儲存的結果。",
-      "workoutOnly": "只能變更已安排的訓練。",
-      "wrongAction": "請使用此次檢查提供的操作。"
-    },
-    "review": {
-      "action": {
-        "add": "新增",
-        "delete": "刪除",
-        "edit": "編輯"
-      },
-      "add": "{{index}}. 新增：{{details}}\n{{effort}}",
-      "alreadyCompleted": "已完成：",
-      "changed": "{{name}} 已在 intervals.icu 中變更：{{changes}}。",
-      "confirmed": "已確認",
-      "descriptionUnavailable": "描述無法取得",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\n預估訓練負荷：{{load}}\n{{structure}}",
-      "durationUnavailable": "時長無法取得",
-      "edit": "{{index}}. 編輯訓練\n目前：{{current}}\n建議：{{proposed}}",
-      "estimatedLoad": "預估訓練負荷：{{load}}。",
-      "field": {
-        "date": "日期",
-        "description": "描述",
-        "duration": "時長",
-        "name": "名稱",
-        "structure": "強度結構",
-        "trainingLoad": "訓練負荷",
-        "effort": "強度"
-      },
-      "fieldChanged": "{{field}}已變更",
-      "kept": "保留的現有訓練：",
-      "minutes": "{{minutes}} 分鐘",
-      "observed": "已觀察到目標狀態；未收到回應",
-      "position": "第 {{current}} 項，共 {{total}} 項",
-      "remove": "{{index}}. 刪除此訓練：\n{{details}}",
-      "summary": "新增 {{adds}} 項，編輯 {{edits}} 項，刪除 {{deletions}} 項 · 新增或編輯的訓練時長：{{duration}}",
-      "title": "檢查所有訓練變更",
-      "totalUnavailable": "總時長無法取得",
-      "unavailable": "無法取得",
-      "structureDetails": "訓練步驟：\n{{steps}}",
-      "structureUnavailable": "訓練步驟無法使用",
-      "structureChanged": "訓練步驟的詳細資訊已變更",
-      "proposedRevision": "本次方案的變更：\n{{changes}}\n其他所有建議的訓練保持不變。",
-      "revised": "{{name}}：{{changes}}"
+      "startAtLogin": "登入時在背景啟動"
     }
   },
   "coachChat": {

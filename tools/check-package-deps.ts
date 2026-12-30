@@ -1,39 +1,3 @@
-/**
- * Package-dependency lint — `pnpm check:package-deps`.
- *
- * Enforces the layered workspace graph: which package may import which. The
- * layering (per ADR-0032) reads bottom-up:
- *
- *   - the pure compute kernel imports nothing from the workspace and no host
- *     builtins (`node:*` / bare Node builtins);
- *   - the Node host adapter imports the kernel only;
- *   - the engine imports the contract, the kernel, and sport packages;
- *   - sport packages import the kernel and the engine's sport subpath;
- *   - sync packages import the kernel;
- *   - the CLI and the desktop renderer import the contract;
- *   - the composition roots (the coach app and the desktop shell) are the only
- *     places the host adapter, the engine, and sync packages meet;
- *   - the legacy shipped binaries import core and sport packages, and nothing
- *     from the new graph.
- *
- * A RULES row governs each package dir. A row whose dir is absent is skipped
- * with a `(not present yet)` note so the full end-state table ships now and
- * every future package is born governed. Some edges are allowed transitionally
- * during the pivot: they PASS but surface a `WARN` line per unique package→
- * package edge so the burn-down stays visible in CI logs.
- *
- * Mechanism, per governed row: (1) an AST import walk over the row's `.ts`
- * files collecting every module specifier (`import … from`, `export … from`,
- * dynamic `import()`, `require()`) and (2) a manifest check over the row's
- * `dependencies` + `peerDependencies`. A global R7 pass requires every
- * `@enduragent/*`-named package manifest to be `"private": true`.
- *
- * The AST import walk is strictly stronger than a text grep of `node:*`. Files
- * that legitimately need to opt out place `package-deps-lint:skip-file` in the
- * first 1 KB. `packages/coach-contract` is deliberately ungoverned here — its
- * own gate (`check:contract-deps`) owns it.
- */
-
 import * as ts from "typescript";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, dirname, basename, resolve, relative, sep } from "node:path";
@@ -75,13 +39,6 @@ const DESKTOP_APP_ALLOWED: readonly string[] = [
   "@enduragent/i18n",
 ];
 
-const LEGACY_BINARY_ALLOWED: readonly string[] = ["@enduragent/core", "@enduragent/sport-*"];
-
-/**
- * The end-state package graph. Absent rows ship dormant (skipped with a note);
- * `srcOnly: true` scans `<dir>/src` only so sibling test trees can carry
- * dev-only and transitional edges that are not part of the runtime graph.
- */
 export const RULES: readonly PackageDepRule[] = [
   {
     ruleId: "R1",
@@ -195,30 +152,6 @@ export const RULES: readonly PackageDepRule[] = [
     transitionalWorkspace: [],
     forbidNode: false,
   },
-  {
-    ruleId: "R-BIN",
-    dir: "packages/cycling-coach",
-    srcOnly: true,
-    allowedWorkspace: LEGACY_BINARY_ALLOWED,
-    transitionalWorkspace: [],
-    forbidNode: false,
-  },
-  {
-    ruleId: "R-BIN",
-    dir: "packages/running-coach",
-    srcOnly: true,
-    allowedWorkspace: LEGACY_BINARY_ALLOWED,
-    transitionalWorkspace: [],
-    forbidNode: false,
-  },
-  {
-    ruleId: "R-BIN",
-    dir: "packages/duathlon-coach",
-    srcOnly: true,
-    allowedWorkspace: LEGACY_BINARY_ALLOWED,
-    transitionalWorkspace: [],
-    forbidNode: false,
-  },
 ];
 
 const WORKSPACE_SCOPE = "@enduragent/";
@@ -257,17 +190,10 @@ function isNodeSpecifier(spec: string): boolean {
   return spec.startsWith("node:") || isBuiltin(spec);
 }
 
-/** Root package name for an `@enduragent/*` specifier (drops any subpath). */
 export function packageRoot(spec: string): string {
   return spec.split("/").slice(0, 2).join("/");
 }
 
-/**
- * Does `spec` match an allowlist entry? A plain root entry `@enduragent/x`
- * allows the root and any subpath; a subpath entry `@enduragent/x/y` allows
- * exactly that subpath and deeper (never the root); a `*`-suffixed glob entry
- * `@enduragent/sport-*` matches `@enduragent/sport-<anything>` and its subpaths.
- */
 export function matchesEntry(spec: string, entry: string): boolean {
   if (entry.endsWith("*")) {
     const base = entry.slice(0, -1);
@@ -298,7 +224,7 @@ function classifyManifestWorkspace(
 function collectSpecifiers(file: string, honorSkipDirective = true): SpecifierRef[] {
   const source = readFileSync(file, "utf-8");
   if (honorSkipDirective && isSkippedFile(source)) return [];
-  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext, /*setParentNodes*/ true);
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext, true);
   const refs: SpecifierRef[] = [];
 
   function record(
@@ -597,7 +523,6 @@ function expandRuleDirs(root: string, rule: PackageDepRule): ConcreteDir[] {
   return existsSync(fsDir) ? [{ dir: rule.dir, fsDir }] : [];
 }
 
-/** Run the RULES table against a repo root (real repo or an injected fixture tree). */
 export function runRulesAgainst(root: string, rules: readonly PackageDepRule[]): RunResult {
   const violations: PackageDepViolation[] = [];
   const warnSet = new Map<string, TransitionalEdge>();
@@ -619,8 +544,6 @@ export function runRulesAgainst(root: string, rules: readonly PackageDepRule[]):
     }
     for (const { dir, fsDir } of concrete) {
       const { deps, packageName, packageExports } = readManifestDeps(fsDir, rule.ruleId);
-
-      // (1) AST import walk over the scan root.
       const scanRoot = rule.srcOnly ? join(fsDir, "src") : fsDir;
       const files: string[] = [];
       collectFiles(scanRoot, files);
@@ -710,8 +633,6 @@ export function runRulesAgainst(root: string, rules: readonly PackageDepRule[]):
           });
         }
       }
-
-      // (2) Manifest check over declared runtime dependency edges.
       const manifestFile = join(dir, "package.json");
       for (const { name } of deps) {
         if (rule.allowedPublished?.includes(name)) {
@@ -772,7 +693,6 @@ export interface PrivateViolation {
   readonly name: string;
 }
 
-/** R7: every `@enduragent/*`-named workspace manifest must be `"private": true`. */
 export function checkPrivatePackages(root: string): PrivateViolation[] {
   const out: PrivateViolation[] = [];
   for (const group of ["packages", "apps"]) {

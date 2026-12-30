@@ -295,7 +295,6 @@ async function executeScenario() {
     await mkdir(resources, { recursive: true });
     await Promise.all([
       copyFile(join(fixtureRoot, "package.json"), join(stage, "package.json")),
-      copyFile(join(fixtureRoot, "tray-preload.cjs"), join(stage, "tray-preload.cjs")),
       copyFile(
         join(desktopRoot, "resources", "trayTemplate.png"),
         join(resources, "trayTemplate.png"),

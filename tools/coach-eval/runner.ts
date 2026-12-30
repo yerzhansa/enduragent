@@ -62,7 +62,7 @@ async function runTurns(
         for (const turn of evalCase.turns) {
           recorder.startTurn();
           const response = await engine.chat({ chatId, message: turn.message });
-          const observation = recorder.finishTurn(response.text, harness.gate.peek(chatId));
+          const observation = recorder.finishTurn(response.text);
           turns.push({ message: turn.message, ...observation, checks: evaluateTurn(turn.expect, observation) });
         }
       } finally {

@@ -234,6 +234,7 @@ export class PlanCreationBackend {
       return this.verdictReplies.shift() ?? "Steady from start to finish, as planned.";
     },
   };
+  timelineGrew: () => void = () => undefined;
   private store: (SqlStore & MigratorStore) | undefined;
   private timeline:
     | {
@@ -577,6 +578,9 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       }),
       timezone: () => "UTC",
       now: () => this.instant,
+      changed: ({ kind }) => {
+        if (kind === "items") this.timelineGrew();
+      },
     });
     this.timeline = {
       repository: timelineRepository,

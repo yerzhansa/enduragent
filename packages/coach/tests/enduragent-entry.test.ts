@@ -129,13 +129,6 @@ const spendMeter: SpendMeterService = {
   },
 };
 
-const confirmations: LocalCoachLifecycle["confirmations"] = {
-  peek: () => undefined,
-  confirm: async () => ({ status: "none" }),
-  cancel: () => "none",
-  clear: () => {},
-};
-
 interface Deferred<T> {
   readonly promise: Promise<T>;
   resolve(value: T): void;
@@ -292,7 +285,7 @@ afterEach(async () => {
 
 describe("enduragent executable composition", () => {
   it("starts initial refresh through one authenticated control socket and closes it", async () => {
-    expect(PROTOCOL_VERSION).toBe(42);
+    expect(PROTOCOL_VERSION).toBe(43);
     const startInitialRefresh = vi.fn(async () => ({ status: "accepted" as const }));
     const close = vi.fn(async () => {});
     const openControl = vi.fn(async () => ({ startInitialRefresh, close }));
@@ -659,7 +652,6 @@ describe("enduragent executable composition", () => {
       language: createTestCoachLanguage(),
       operations,
       spendMeter,
-      confirmations,
       listener: inertWriterProtocolListener,
       async startInitialRefresh() {},
       close: async () => {
@@ -746,7 +738,6 @@ describe("enduragent executable composition", () => {
               language: createTestCoachLanguage(),
               operations,
               spendMeter,
-              confirmations,
               listener: inertWriterProtocolListener,
               async startInitialRefresh() {},
               async close() {},
@@ -991,7 +982,6 @@ describe("enduragent executable composition", () => {
         language: createTestCoachLanguage(),
         operations,
         spendMeter,
-        confirmations,
         listener: inertWriterProtocolListener,
         async startInitialRefresh() {},
         close: async () => {
@@ -1105,7 +1095,6 @@ describe("enduragent executable composition", () => {
                 language: createTestCoachLanguage(),
                 operations,
                 spendMeter,
-                confirmations,
                 listener: inertWriterProtocolListener,
                 async startInitialRefresh() {},
                 async close() {},

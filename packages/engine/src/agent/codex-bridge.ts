@@ -25,10 +25,6 @@ const MAX_AUTH_REFRESH_ATTEMPTS = 1;
 
 const SERVER_ERROR_HTTP_STATUSES = new Set([500, 502, 503, 504]);
 
-// ============================================================================
-// ERROR NORMALIZATION
-// ============================================================================
-
 const CODEX_RESPONSES_URL = "https://chatgpt.com/backend-api/codex/responses";
 
 const MODEL_NOT_FOUND_CODE = "model_not_found";
@@ -104,10 +100,6 @@ function rewriteForClassifier(
   const status = err.httpStatus;
   const code = err.errorCode;
 
-  // A thrown fetch (no Response) is a network failure — the errno lives on the
-  // cause chain. Classify it first so an ETIMEDOUT connection error routes as
-  // network (matching how it classified before the provider library was owned),
-  // and so the outer loop's NetworkError guard still recognizes it.
   if (classifyFailure(err) === "network") {
     const out = new Error(msg) as Error & { cause?: unknown };
     out.name = "NetworkError";
@@ -127,8 +119,6 @@ function rewriteForClassifier(
   if (status === 401 || status === 403) {
     return markProviderAuthFailure(err);
   }
-  // A transient 5xx must take the short server-error backoff, not the rate-limit
-  // ramp — split it out before the rate-limit pattern.
   if (status !== undefined && SERVER_ERROR_HTTP_STATUSES.has(status)) {
     const out = new Error(`Server error: ${msg}`) as Error & { retryAfterMs?: number };
     out.name = "ServerError";
@@ -136,8 +126,6 @@ function rewriteForClassifier(
     return out;
   }
 
-  // 429 / usage limit → rate limit. The httpStatus check covers an opaque-body
-  // 429; the regex covers the ChatGPT usage-limit friendly message.
   if (status === 429 || /usage.?limit|rate.?limit|too many requests|429/i.test(msg)) {
     const out = new Error(`Rate limit exceeded: ${msg}`) as Error & { retryAfterMs?: number };
     out.name = "RateLimitError";
@@ -168,13 +156,6 @@ function rewriteForClassifier(
   return err;
 }
 
-/**
- * The codex path throws plain Errors with human messages (plus an httpStatus /
- * retryAfterMs carrier on HTTP failures, and an errno cause chain on network
- * throws). Our retry loop in agent/coach-agent.ts relies on the token-utils
- * predicates, which key off err.name and message substrings. Rewrite the error
- * so those predicates trigger without teaching them about the codex surface.
- */
 export function normalizeError(
   err: unknown,
   classifyFailure: (error: unknown) => FailureReason,
@@ -187,10 +168,6 @@ export function normalizeError(
   };
   return Object.assign(rewriteForClassifier(carried, classifyFailure), { codexFailure: details });
 }
-
-// ============================================================================
-// RESULT MAPPING
-// ============================================================================
 
 function mapStopReason(reason: CodexStopReason): FinishReason {
   switch (reason) {
@@ -258,25 +235,17 @@ function mapUsage(u: CodexUsage): LanguageModelUsage {
       cacheWriteTokens: validToken(u.cacheWrite) ? u.cacheWrite : undefined,
     },
     outputTokenDetails: {
+      textTokens: undefined,
       reasoningTokens: undefined,
-      acceptedPredictionTokens: undefined,
-      rejectedPredictionTokens: undefined,
     },
-  } as unknown as LanguageModelUsage;
+  };
 }
 
-// Codex accepts model ids (e.g. "pro") that are not in the price catalog;
-// upstream falls back to its default-model template for those, so price unknown
-// codex ids at gpt-6.2-sol rates rather than dropping to undefined.
 function resolveCodexPriceId(modelId: string): string {
   if (isAstraModelId(modelId)) return modelId;
   if (PRICE_TABLE["openai-codex"]?.[modelId]) return modelId;
   return modelId.includes("luna") ? "gpt-6-luna" : "gpt-6.2-sol";
 }
-
-// ============================================================================
-// TOOL EXECUTION
-// ============================================================================
 
 interface ToolResultPart {
   type: "tool-result";
@@ -340,10 +309,6 @@ function errorResult(call: CodexToolCall, message: string): ToolResultPart {
     output: { type: "error-text", value: message },
   };
 }
-
-// ============================================================================
-// MAIN ENTRYPOINT
-// ============================================================================
 
 const replacementModels = new Map<string, string>();
 
@@ -508,9 +473,7 @@ export async function codexGenerateText(
     if (!tools) break;
 
     const results = isAdmissibleCoachDecisionBatch(calls)
-      ? await Promise.all(
-          calls.map((call) => executeToolCall(call, tools, initialMessages, signal, context)),
-        )
+      ? await Promise.all(calls.map((call) => executeToolCall(call, tools, convo, signal, context)))
       : calls.map((call) =>
           errorResult(call, "request_user_decision must be the only tool call in its batch"),
         );

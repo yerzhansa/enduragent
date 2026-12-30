@@ -1,6 +1,6 @@
 {
   "name": "@enduragent/sport-cycling",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "private": true,
   "description": "Cycling sport package — soul, skills, tools, schemas, must-preserve tokens. Implements the Sport contract from @enduragent/core.",
   "type": "module",
@@ -8,9 +8,9 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": "./dist/index.js",
-    "./migrate": "./dist/migrate.js",
     "./workout-import": "./dist/workout-import/index.js",
-    "./trainer": "./dist/trainer/index.js"
+    "./trainer": "./dist/trainer/index.js",
+    "./plan-scorecard": "./dist/plan-scorecard/index.js"
   },
   "files": [
     "dist"
@@ -20,6 +20,12 @@
     "build": "npm run codegen && tsup",
     "check": "tsc --noEmit",
     "test": "vitest run",
+    "plan-scorecard:baseline": "tsx tests/plan-scorecard/baseline/baseline-command.ts",
+    "plan-scorecard:merge-list": "tsx tests/plan-scorecard/athletes/merge-list-command.ts",
+    "plan-scorecard:page": "tsx tests/plan-scorecard/plan-page/plan-page-command.ts",
+    "plan-scorecard:pair-list": "tsx tests/plan-scorecard/relations/pair-list-command.ts",
+    "plan-scorecard:show-pair": "tsx tests/plan-scorecard/relations/show-pair-command.ts",
+    "plan-scorecard:random": "tsx tests/plan-scorecard/athletes/random-athletes-command.ts",
     "codegen": "node --import tsx ../../tools/generate-sport-skills.ts"
   },
   "dependencies": {
@@ -31,6 +37,7 @@
   },
   "devDependencies": {
     "@types/node": "^25.6.0",
+    "fast-check": "^4.11.0",
     "tsup": "^8.4.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.2",

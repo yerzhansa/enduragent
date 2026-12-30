@@ -4,6 +4,7 @@ import type { UsageControlId } from "../../usage-events/control-ids";
 
 export function SettingSwitch(props: {
   readonly label: string;
+  readonly describedBy?: string;
   readonly checked: boolean;
   readonly disabled: boolean;
   readonly usage?: UsageControlId;
@@ -14,6 +15,7 @@ export function SettingSwitch(props: {
       type="button"
       role="switch"
       aria-label={props.label}
+      aria-describedby={props.describedBy}
       aria-checked={props.checked}
       disabled={props.disabled}
       data-usage={props.usage}

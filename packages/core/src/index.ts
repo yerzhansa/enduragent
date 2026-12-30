@@ -1,11 +1,4 @@
-export type { BinaryConfig } from "./binary.js";
 export { getCoachHome } from "./coach-home.js";
-
-export { runSetup } from "./setup.js";
-
-export { runBinary } from "./run-binary.js";
-export type { PreparedCoachComposition, RunBinaryHooks } from "./run-binary.js";
-export { reportFatal } from "./process-guard.js";
 
 export type {
   CoreDeps,
@@ -114,48 +107,12 @@ export type { MemoryJournalEntry } from "./memory/journal.js";
 export type { EnvSecretRef, ExecSecretRef, SecretRef, SecretsResolver } from "./secrets/types.js";
 export { SecretResolutionError, isSecretRef } from "./secrets/types.js";
 export { resolveSecretRef, _resolveSecretRefWithOverrides } from "./secrets/resolve.js";
-export {
-  detectBackends,
-  _detectBackendsWithOverrides,
-  findInPath,
-} from "./secrets/backends/detect.js";
-export type { BackendAvailability, KeychainState, OpState } from "./secrets/backends/detect.js";
-export {
-  KeychainUnsafeValueError,
-  KeychainUnsupportedPlatformError,
-  assertKeychainSafeValue,
-  keychainItemDelete,
-  keychainItemExists,
-  keychainItemUpsert,
-  keychainLoginPath,
-  keychainSecretRef,
-} from "./secrets/backends/keychain.js";
-export type { KeychainOverrides } from "./secrets/backends/keychain.js";
-export {
-  OpVaultAmbiguousError,
-  SecretTooLargeError,
-  opItemCreate,
-  opItemDelete,
-  opItemGet,
-  opItemUpdate,
-  opSecretRef,
-  opVaultList,
-  redactTemplateForLog,
-} from "./secrets/backends/op.js";
 
 export type { IntervalsClient } from "./intervals.js";
 
 export { CoachAgent } from "./agent/coach-agent.js";
 export { createCoachEngine } from "./agent/coach-engine.js";
 export type { LegacyEngineOverrides, LocalCoachEngine } from "./agent/coach-engine.js";
-export {
-  ConfirmationGate,
-  GATED_TOOL_NAMES,
-  PROPOSAL_TTL_MS,
-  createProposalSummarizers,
-  createToolConfirmationPort,
-} from "./agent/confirmation-gate.js";
-export type { ConfirmOutcome, ProposalSummarizer, Summarized } from "./agent/confirmation-gate.js";
 export { ChatStore } from "./agent/chat-store.js";
 export {
   ConversationRecoveryError,
@@ -252,7 +209,6 @@ export {
 } from "./auth/sign-in-rejection.js";
 export { TokenRefreshError } from "./auth/refresh-failure.js";
 export type { RefreshFailure, RefreshFailureReason } from "./auth/refresh-failure.js";
-export { runCodexLogin } from "./auth/openai-codex-login.js";
 export { CodexLoginError, loginCodex, refreshCodexToken } from "./agent/codex/oauth.js";
 export type {
   CodexCredentials,
@@ -339,38 +295,6 @@ export {
   isIntervalsCredentialRejected,
   recordIntervalsCredentialResponse,
 } from "./intervals-credential-health.js";
-
-export { createTelegramBot } from "./channels/telegram.js";
-export type {
-  CreateTelegramChannelInput,
-  TelegramChannelRuntime,
-  TelegramDrainSnapshot,
-} from "./channels/telegram.js";
-export { deleteTelegramWebhook, inspectTelegramCredential } from "./channels/telegram-setup.js";
-export type {
-  TelegramCredentialInspectionResult,
-  TelegramSetupApi,
-  TelegramSetupDependencies,
-} from "./channels/telegram-setup.js";
-export { createNpmTelegramHost, notifyNpmTelegramUpdate } from "./channels/npm-telegram-host.js";
-export type {
-  CreateNpmTelegramHostInput,
-  TelegramUpdateMessageSender,
-} from "./channels/npm-telegram-host.js";
-export type {
-  TelegramAccessCapabilities,
-  TelegramAuthorizationCapabilities,
-  TelegramConfirmationCapabilities,
-  TelegramDiagnosticsCapabilities,
-  TelegramHostCapabilities,
-  TelegramInvocationCapabilities,
-  TelegramInvocationReservation,
-  TelegramOperationsCapabilities,
-  TelegramReleaseBase,
-  TelegramReleaseCapabilities,
-  TelegramUsageCapabilities,
-} from "./channels/telegram-host.js";
-export { senderIsAllowed } from "./channels/telegram-host.js";
 
 export {
   CONFIG_DIR,
@@ -465,54 +389,6 @@ export type {
   PlatformCalendarMutations,
   StoredDataFreshness,
 } from "./athlete-data.js";
-export {
-  addSecondarySender,
-  AllowedSendersCommitUncertainError,
-  claimPrimaryOperator,
-  listDesktopAllowedSenders,
-  loadAllowedSendersFromFile,
-  loadAllowedSendersWithSource,
-  MAX_ALLOWED_SENDERS_FILE_BYTES,
-  removeSecondarySender,
-  resetDesktopAllowedSenders,
-  bindDesktopTelegramAccess,
-  SENDER_ID_RE,
-} from "./channels/allowed-senders.js";
-export type {
-  AddSecondarySenderResult,
-  AllowedSendersStorageOptions,
-  ClaimPrimaryOperatorResult,
-  DesktopAllowedSender,
-  RemoveSecondarySenderResult,
-} from "./channels/allowed-senders.js";
-export { createAuthMiddleware } from "./channels/telegram-access.js";
-export { escapeHtmlText } from "./channels/html-escape.js";
-export type { CreateAuthMiddlewareOpts } from "./channels/telegram-access.js";
-
-export {
-  buildCheckUrl,
-  checkForUpdate,
-  getCurrentVersion,
-  getInstanceId,
-  getKnownTelegramChatIds,
-  isManagedDeploy,
-  isStableCalVer,
-  isUpdateAvailable,
-  MANAGED_DEPLOY_UPDATE_NOTICE,
-  readUpdateNotice,
-  recordUpdateNotice,
-  selfUpdate,
-} from "./updater.js";
-export type { UpdateInfo, UpdateNotice } from "./updater.js";
-
-export { fetchLatestReleaseNotes } from "./release-notes.js";
-export type {
-  FetchLatestReleaseNotesOptions,
-  ReleaseNotesFetch,
-  ReleaseNotesResult,
-  RepoInfo,
-} from "./release-notes.js";
-
 export * from "./usage-events/index.js";
 
 export { openDesktopWorkoutSet } from "./workout-change-sets/desktop.js";

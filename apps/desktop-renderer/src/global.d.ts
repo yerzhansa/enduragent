@@ -69,23 +69,6 @@ interface EnduragentAuth {
   onChatgptLoginProgress(listener: (progress: ChatGptLoginProgress) => void): () => void;
   claudeCliStatus(): Promise<ClaudeCliStatus>;
   claudeCliRecheck(): Promise<ClaudeCliStatus>;
-  telegramStatus(): Promise<DesktopTelegramStatus>;
-  pasteTelegramTokenFromClipboard(): Promise<DesktopTelegramMutationResult>;
-  enableTelegram(): Promise<DesktopTelegramMutationResult>;
-  disableTelegram(): Promise<DesktopTelegramMutationResult>;
-  removeTelegram(): Promise<DesktopTelegramMutationResult>;
-  reconcileTelegram(): Promise<DesktopTelegramMutationResult>;
-  removeTelegramWebhook(): Promise<DesktopTelegramMutationResult>;
-  beginTelegramPairing(): Promise<DesktopTelegramMutationResult>;
-  cancelTelegramPairing(): Promise<DesktopTelegramMutationResult>;
-  listTelegramAllowedSenders(): Promise<DesktopTelegramAllowedSenders>;
-  addTelegramAllowedSender(input: {
-    readonly senderId: number;
-  }): Promise<DesktopTelegramAllowedSendersMutationResult>;
-  removeTelegramAllowedSender(input: {
-    readonly senderId: number;
-  }): Promise<DesktopTelegramAllowedSendersMutationResult>;
-  acknowledgeTelegramGapWarning(): Promise<DesktopTelegramMutationResult>;
   setAppearance(appearance: "system" | "light" | "dark"): void;
   chooseImportFiles(): Promise<readonly string[]>;
   chooseChatAttachments(): Promise<readonly DesktopAttachmentAdmission[]>;
@@ -170,25 +153,6 @@ type DesktopTrainingExportResult =
   | { readonly status: "saved"; readonly byteLength: number }
   | { readonly status: "refused"; readonly reason: DesktopTrainingExportRefusalReason };
 
-interface EnduragentTrayStatus {
-  readonly channelState:
-    | "disabled"
-    | "waiting-for-credential"
-    | "starting"
-    | "suspended"
-    | "online"
-    | "offline-retrying"
-    | "conflict"
-    | "invalid-token"
-    | "transfer-required"
-    | "failed";
-  readonly gapWarning: boolean;
-}
-
-interface EnduragentTray {
-  onTelegramStatus(listener: (status: EnduragentTrayStatus) => void): () => void;
-}
-
 interface DesktopUpdateDownloadProgress {
   readonly percent: number;
   readonly transferredBytes: number;
@@ -197,7 +161,7 @@ interface DesktopUpdateDownloadProgress {
 }
 
 type DesktopUpdateState =
-  | { readonly status: "disabled" | "idle" | "checking" | "current" }
+  | { readonly status: "disabled" | "store-managed" | "idle" | "checking" | "current" }
   | {
       readonly status: "downloading";
       readonly version: string;
@@ -209,123 +173,6 @@ type DesktopUpdateState =
     }
   | { readonly status: "restart-required"; readonly stage: "check" | "download" }
   | { readonly status: "failed"; readonly stage: "check" | "download" };
-
-type DesktopTelegramControlErrorCode =
-  | "telegram-start-failed"
-  | "telegram-credential-storage-failed"
-  | "telegram-credential-encryption-unavailable"
-  | "telegram-credential-unsafe-backend"
-  | "telegram-credential-unavailable"
-  | "telegram-settings-storage-uncertain"
-  | "telegram-daemon-unavailable"
-  | "telegram-home-mismatch"
-  | "telegram-stale-operation"
-  | "telegram-control-failed"
-  | "telegram-drain-required";
-
-type DesktopTelegramChannel =
-  | { readonly desiredState: "disabled"; readonly state: "disabled" }
-  | {
-      readonly desiredState: "enabled";
-      readonly state:
-        | "waiting-for-credential"
-        | "starting"
-        | "suspended"
-        | "online"
-        | "offline-retrying"
-        | "transfer-required";
-    }
-  | {
-      readonly desiredState: "enabled";
-      readonly state: "invalid-token";
-      readonly errorCode: "telegram-invalid-token";
-    }
-  | {
-      readonly desiredState: "enabled";
-      readonly state: "conflict";
-      readonly errorCode: "telegram-polling-conflict";
-    }
-  | {
-      readonly desiredState: "disabled" | "enabled";
-      readonly state: "failed";
-      readonly errorCode: DesktopTelegramControlErrorCode;
-    };
-
-type DesktopTelegramBot =
-  | { readonly state: "unconfigured" }
-  | {
-      readonly state: "ready" | "webhook-removal-required";
-      readonly username: string;
-    };
-
-type DesktopTelegramPairing =
-  | { readonly state: "unpaired" | "paired" | "expired" }
-  | { readonly state: "awaiting-code"; readonly code: string; readonly expiresAt: string }
-  | {
-      readonly state: "failed";
-      readonly errorCode:
-        | "telegram-pairing-unavailable"
-        | "telegram-pairing-refused"
-        | "telegram-pairing-storage-failed"
-        | "telegram-pairing-storage-uncertain";
-    };
-
-interface DesktopTelegramStatus {
-  readonly channel: DesktopTelegramChannel;
-  readonly bot: DesktopTelegramBot;
-  readonly pairing: DesktopTelegramPairing;
-  readonly credentialConfigured: boolean;
-  readonly gapWarning:
-    | { readonly state: "clear" }
-    | { readonly state: "possible-message-loss"; readonly detectedAt: string };
-}
-
-type DesktopTelegramMutationRefusalReason =
-  | "clipboard-unavailable"
-  | "clipboard-clear-failed"
-  | "invalid-token-format"
-  | "invalid-token"
-  | "validation-unavailable"
-  | "webhook-removal-required"
-  | "encryption-unavailable"
-  | "unsafe-backend"
-  | "storage-failed"
-  | "stale-operation"
-  | "transfer-required"
-  | "polling-conflict"
-  | "control-unavailable"
-  | "invalid-state";
-
-type DesktopTelegramMutationResult =
-  | { readonly outcome: "applied"; readonly current: DesktopTelegramStatus }
-  | {
-      readonly outcome: "refused";
-      readonly reason: DesktopTelegramMutationRefusalReason;
-      readonly current: DesktopTelegramStatus;
-    }
-  | {
-      readonly outcome: "uncertain";
-      readonly reason: "storage-uncertain" | "control-uncertain";
-      readonly current: DesktopTelegramStatus;
-    };
-
-interface DesktopTelegramAllowedSender {
-  readonly senderId: number;
-  readonly role: "primary" | "additional";
-  readonly addedAt?: string;
-}
-
-interface DesktopTelegramAllowedSenders {
-  readonly senders: readonly DesktopTelegramAllowedSender[];
-}
-
-type DesktopTelegramAllowedSendersMutationResult =
-  | { readonly outcome: "applied"; readonly current: DesktopTelegramAllowedSenders }
-  | { readonly outcome: "refused"; readonly reason: "invalid-state" | "control-unavailable" }
-  | {
-      readonly outcome: "uncertain";
-      readonly reason: "storage-uncertain" | "control-uncertain";
-    };
 
 type DesktopCredentialSlot =
   | "anthropic"
@@ -574,7 +421,6 @@ type DesktopIntervalsCredentialMutationResult =
 
 interface Window {
   readonly enduragentAuth: EnduragentAuth;
-  readonly enduragentTray: EnduragentTray;
 }
 
 interface WindowEventMap {
