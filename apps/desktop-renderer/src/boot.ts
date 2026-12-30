@@ -230,6 +230,9 @@ export function bootRenderer(): Disposer {
     if (!intervalsConnectedNow(previousState.onboarding, state.onboarding)) return;
     onboardingCompletion.complete(toOnboardingCompletion(state.onboarding.wizard));
   });
+  const disposeSignInSettled = window.enduragentAuth.onIntervalsSignInSettled(() => {
+    void signInHealth.refresh().then(onboarding.refreshSignInStatus);
+  });
   const openSetupFromSettings = (): void => {
     const heading = document.querySelector<HTMLElement>("#setup-panel-title-settings");
     heading?.scrollIntoView({ block: "start" });
@@ -340,6 +343,7 @@ export function bootRenderer(): Disposer {
     usageEvents.dispose();
     disposeFreeCoach();
     disposeFirstSyncStart();
+    disposeSignInSettled();
     disposeHistoryRefresh();
     store.getState().bindConversationHistoryActions(null);
     conversationHistory.dispose();

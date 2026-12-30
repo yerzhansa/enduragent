@@ -6,12 +6,18 @@ import {
   type ChatGptLoginRefusalReason,
 } from "./constants";
 import { claudeCliIdentityLine } from "./credential-presentation";
+import { errorAfterStatusRead } from "./intervals-sign-in";
 
 const CHATGPT_SUBSCRIPTION_PROVIDER = KEYLESS_LLM_PROVIDERS[0];
 const CLAUDE_CLI_PROVIDER = KEYLESS_LLM_PROVIDERS[1];
 
 export type CredentialState = "missing" | "configured" | "re-prompt";
-export type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
+export type CredentialRuntimeState =
+  | "active"
+  | "waiting"
+  | "stored-inactive"
+  | "failed"
+  | "retired";
 
 export interface CredentialSlotStatus {
   readonly slot: DesktopCredentialSlot;
@@ -317,7 +323,11 @@ export function withCredentialStatuses(
     credentialStatus[status.slot] = status.state;
     credentialRuntimeStatus[status.slot] = status.runtimeState;
   }
-  return { ...state, credentialStatus, credentialRuntimeStatus };
+  const fixedError = errorAfterStatusRead(
+    state.fixedError,
+    credentialRuntimeStatus["intervals-icu"],
+  );
+  return { ...state, credentialStatus, credentialRuntimeStatus, fixedError };
 }
 
 export function selectedProviderReady(

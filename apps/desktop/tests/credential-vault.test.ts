@@ -1890,6 +1890,90 @@ describe("desktop credential vault", () => {
     });
   });
 
+  it.each([
+    ["no sign-in", undefined],
+    ["an older sign-in", "intervals-oauth:older-token"],
+  ])(
+    "keeps a new sign-in that meets a reply and applies it later (%s before)",
+    async (_name, older) => {
+      const root = await temporaryRoot();
+      const encryptionPort = encryption();
+      let replying = false;
+      const applied: string[] = [];
+      const vault = createCredentialVault({
+        root,
+        encryption: encryptionPort,
+        applyCredential: async (_slot, value) => {
+          if (replying) throw new CredentialRuntimeRefusal("busy-replying");
+          applied.push(value);
+        },
+      });
+      if (older !== undefined) await vault.writeCredential({ slot: "intervals-icu", value: older });
+      applied.length = 0;
+      replying = true;
+
+      await expect(
+        vault.writeCredential(
+          { slot: "intervals-icu", value: "intervals-oauth:fixture-token" },
+          { rollbackOnRuntimeRefusal: true },
+        ),
+      ).resolves.toEqual({ slot: "intervals-icu", status: "configured", runtimeReady: false });
+      expect(encryptionPort.decryptString(await readFile(join(root, "intervals-icu.bin")))).toBe(
+        "intervals-oauth:fixture-token",
+      );
+
+      replying = false;
+      await vault.retryFailed();
+      expect(applied).toEqual(["intervals-oauth:fixture-token"]);
+      await expect(vault.credentialStatuses()).resolves.toContainEqual({
+        slot: "intervals-icu",
+        state: "configured",
+        runtimeState: "active",
+      });
+    },
+  );
+
+  it("takes back a new AI key that meets a reply, because nothing sends it again", async () => {
+    const root = await temporaryRoot();
+    const vault = createCredentialVault({
+      root,
+      encryption: encryption(),
+      applyCredential: async () => {
+        throw new CredentialRuntimeRefusal("busy-replying");
+      },
+    });
+
+    await expect(
+      vault.writeCredential(
+        { slot: "anthropic", value: "synthetic-anthropic-key" },
+        { rollbackOnRuntimeRefusal: true },
+      ),
+    ).resolves.toEqual({ slot: "anthropic", status: "refused", reason: "runtime-unavailable" });
+    await expect(readFile(join(root, "anthropic.bin"))).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("sends only the asked slot again when a retry names one", async () => {
+    const root = await temporaryRoot();
+    const sent: string[] = [];
+    let working = false;
+    const vault = createCredentialVault({
+      root,
+      encryption: encryption(),
+      applyCredential: async (slot) => {
+        if (!working) throw new TypeError();
+        sent.push(slot);
+      },
+    });
+    await vault.writeCredential({ slot: "anthropic", value: "synthetic-anthropic-key" });
+    await vault.writeCredential({ slot: "intervals-icu", value: "intervals-oauth:fixture-token" });
+
+    working = true;
+    await vault.retryFailed("intervals-icu");
+    expect(sent).toEqual(["intervals-icu"]);
+    await vault.retryFailed();
+    expect(sent).toEqual(["intervals-icu", "anthropic"]);
+  });
+
   it("keeps a legacy write stored when runtime returns a structured refusal", async () => {
     const root = await temporaryRoot();
     const encryptionPort = encryption();

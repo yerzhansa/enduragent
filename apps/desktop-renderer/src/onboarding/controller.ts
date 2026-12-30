@@ -17,7 +17,11 @@ import {
   handoffCredential,
   type CredentialDraftPort,
 } from "./credentials";
-import { intervalsMutationError, type IntervalsSignInSurface } from "./intervals-sign-in";
+import {
+  intervalsMutationError,
+  surfaceAfterSignIn,
+  type IntervalsSignInSurface,
+} from "./intervals-sign-in";
 import {
   createOpenRouterSignIn,
   type OpenRouterSignInActions,
@@ -51,7 +55,7 @@ import {
 } from "./machine";
 import { llmSelectionFromDraft, parseEndpointMode, type LlmSelectionDraft } from "./selection";
 import { ONBOARDING_STATUS_REFRESH_TIMEOUT_MS, readSetupStatus } from "./status-read";
-import { afterNextPaint, settleWithin } from "./timing";
+import { afterNextPaint, createCatchUpRead, settleWithin } from "./timing";
 
 export interface OnboardingReadiness {
   readonly provider: boolean;
@@ -127,12 +131,6 @@ export interface OnboardingControllerOptions {
 }
 
 export const CHATGPT_ACTIVATION_TRANSPORT_TIMEOUT_MS = 12_000;
-
-export function setupStatusKnown(
-  surface: Pick<OnboardingSurfaceState, "initialized" | "loadUnavailable">,
-): boolean {
-  return surface.initialized && !surface.loadUnavailable;
-}
 
 export function createOnboardingController(
   options: OnboardingControllerOptions,
@@ -214,6 +212,7 @@ export function createOnboardingController(
       intervalsSignIn,
       openRouter: openRouter.view(),
     });
+    signInStatus.catchUp();
     if (!setupLocked("ride-import") && !credentialMutationsBlocked()) void rideImports.importHeld();
   };
 
@@ -306,6 +305,11 @@ export function createOnboardingController(
     }
     return statuses.status === "fulfilled";
   };
+
+  const signInStatus = createCatchUpRead({
+    blocked: () => disposed || opening || state.busy || chatGptOperationActive(state),
+    read: () => void refreshStatuses(visit).then(publish),
+  });
 
   const invalidateCredentialRuntimeStatus = (
     slot: OnboardingCredentialWriteInput["slot"],
@@ -496,11 +500,7 @@ export function createOnboardingController(
       publish();
       return;
     }
-    intervalsSignIn = {
-      phase: "idle",
-      athleteName:
-        result.outcome === "applied" ? (result.athleteName ?? null) : intervalsSignIn.athleteName,
-    };
+    intervalsSignIn = surfaceAfterSignIn(intervalsSignIn, result);
     if (disposed) return;
     credentialStatuses = [
       ...credentialStatuses.filter((entry) => entry.slot !== "intervals-icu"),
@@ -680,6 +680,7 @@ export function createOnboardingController(
     publish();
     openRouter.refreshCredit();
     opening = false;
+    signInStatus.catchUp();
   };
 
   return {
@@ -691,10 +692,7 @@ export function createOnboardingController(
       if (disposed || opening) return Promise.resolve();
       return load(false, moveFocus);
     },
-    refreshSignInStatus(): void {
-      if (disposed || opening || state.busy || chatGptOperationActive(state)) return;
-      void refreshStatuses(visit).then(publish);
-    },
+    refreshSignInStatus: signInStatus.refresh,
     dispose(): void {
       cancelActiveChatGptLogin();
       cancelActiveIntervalsSignIn();

@@ -35,6 +35,23 @@ interface ToolUse {
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
+const completed = (text: string) => ({
+  text,
+  toolCalls: [],
+  finishReason: "stop" as const,
+  usage,
+  totalUsage: usage,
+  steps: 1,
+});
+
+const refusedReply = () =>
+  Object.assign(new Error("Invalid schema for a tool."), {
+    [Symbol.for("vercel.ai.error")]: true,
+    [Symbol.for("vercel.ai.error.AI_APICallError")]: true,
+    name: "AI_APICallError",
+    statusCode: 400,
+  });
+
 function gate() {
   let open = (): void => undefined;
   const opened = new Promise<void>((resolve) => {
@@ -70,6 +87,7 @@ async function openCoach({
   claim,
   download = async () => undefined,
   useTools = [],
+  refusesReplies = false,
 }: {
   readonly root?: string;
   readonly sendsNothing?: boolean;
@@ -78,6 +96,7 @@ async function openCoach({
   readonly claim?: () => Promise<void>;
   readonly download?: () => Promise<void>;
   readonly useTools?: readonly ToolUse[];
+  readonly refusesReplies?: boolean;
 } = {}) {
   const root = givenRoot ?? (await makeRoot());
   const home = {
@@ -129,6 +148,7 @@ async function openCoach({
     whenBuilt();
     return {
       async generate({ options: { signal, tools, messages = [], context } }) {
+        if (Object.keys(tools ?? {}).length === 0) return completed("OK");
         modelAsked += 1;
         await Promise.race([
           modelAnswer.opened,
@@ -136,6 +156,7 @@ async function openCoach({
             signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
           }),
         ]);
+        if (refusesReplies) throw refusedReply();
         for (const { name, input } of useTools) {
           const call = {
             toolCallId: name,
@@ -145,14 +166,7 @@ async function openCoach({
           };
           toolAnswers.push(await tools?.[name]?.execute?.(input, call));
         }
-        return {
-          text: "Synthetic reply.",
-          toolCalls: [],
-          finishReason: "stop" as const,
-          usage,
-          totalUsage: usage,
-          steps: 1,
-        };
+        return completed("Synthetic reply.");
       },
     };
   };
@@ -213,6 +227,7 @@ async function openCoach({
     expect({ reply, waiting }, "the reply has ended").toEqual({ reply: null, waiting: [] });
   };
   return {
+    root,
     coach,
     store,
     close,
@@ -280,6 +295,15 @@ async function openCoach({
       return act("stop", { kind: "stop", turnId: reply?.turnId ?? "" });
     },
     replyEnds: () => vi.waitFor(answered, { timeout: REPLY_MUST_END_MS, interval: 50 }),
+    stoppedFor: (reason: string) =>
+      vi.waitFor(async () => expect((await firstState(chat)).stopped).toMatchObject({ reason }), {
+        timeout: REPLY_MUST_END_MS,
+      }),
+    checkTheAi: () => act("check-the-ai", { kind: "recheck-ai" }),
+    aiCheckSays: (status: string) =>
+      vi.waitFor(async () => expect((await firstState(chat)).aiCheck).toMatchObject({ status }), {
+        timeout: REPLY_MUST_END_MS,
+      }),
   };
 }
 
@@ -447,9 +471,40 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
   });
 });
 
+describe(
+  "a reply that is refused while a change of the settings waits",
+  { timeout: 15_000 },
+  () => {
+    it.each([
+      ["the first refresh", undefined],
+      ["a save of the same intervals.icu key", sameKey],
+      ["a save of the same time zone", sameTimezone],
+    ])("is remembered after %s and after a new start", async (_name, save) => {
+      const app = await openCoach({ refusesReplies: true });
+      await app.send("early");
+      await app.modelAsked();
+      app.ownerAnswer.open();
+      const change =
+        save === undefined ? app.refresh() : app.coach.operations.configureRuntime(save);
+      await app.swapWaits();
+      await app.replyRuns();
+      app.modelAnswer.open();
+      await app.stoppedFor("provider-refused");
+      await change;
+
+      await app.checkTheAi();
+      await app.aiCheckSays("not-answering");
+      await app.close();
+
+      const again = await openCoach({ root: app.root });
+      await again.aiCheckSays("not-answering");
+    });
+  },
+);
+
 describe("a save while the first refresh waits for a reply", { timeout: 15_000 }, () => {
-  async function openWithWaitingSwap() {
-    const app = await openCoach();
+  async function openWithWaitingSwap(options: { readonly intervalsKey?: string } = {}) {
+    const app = await openCoach(options);
     await app.send("early");
     await app.modelAsked();
     const refreshed = app.refresh();
@@ -458,9 +513,13 @@ describe("a save while the first refresh waits for a reply", { timeout: 15_000 }
     return { app, refreshed };
   }
 
-  it("refuses a disconnect at once, and the refresh still finishes", async () => {
+  it.each([
+    ["a disconnect", disconnect],
+    ["a new key", { intervals: { api_key: "synthetic-other-key" } }],
+    ["another athlete", { intervals: { athlete_id: "synthetic-other" } }],
+  ])("refuses %s at once, and the refresh still finishes", async (_name, change) => {
     const { app, refreshed } = await openWithWaitingSwap();
-    const save = app.save(disconnect);
+    const save = app.save(change);
     await vi.waitFor(() => expect(save.answer()).toEqual(busyReplying));
     const settings = await app.coach.operations.getRuntimeConfig({});
     expect(settings.intervals).toMatchObject({
@@ -475,13 +534,9 @@ describe("a save while the first refresh waits for a reply", { timeout: 15_000 }
     expect(app.downloads()).toBe(1);
   });
 
-  it.each([
-    ["a new key", { intervals: { api_key: "synthetic-other-key" } }, "synthetic"],
-    ["another athlete", { intervals: { athlete_id: "synthetic-other" } }, "synthetic-other"],
-    ["the same key", sameKey, "synthetic"],
-  ])("applies %s after the reply, and the refresh finishes", async (_name, change, athleteId) => {
+  it("applies the same key after the reply, and the refresh finishes", async () => {
     const { app, refreshed } = await openWithWaitingSwap();
-    const save = app.save(change);
+    const save = app.save(sameKey);
     await afterAllReadyWork();
     expect(save.answer()).toBeUndefined();
     app.modelAnswer.open();
@@ -489,8 +544,55 @@ describe("a save while the first refresh waits for a reply", { timeout: 15_000 }
     await expect(refreshed).resolves.toBeUndefined();
     await vi.waitFor(() => expect(save.answer()).toMatchObject({ status: "applied" }));
     await app.swapIsDone();
-    const settings = await app.coach.operations.getRuntimeConfig({});
-    expect(settings.intervals.athlete_id).toBe(athleteId);
+  });
+
+  it("answers a disconnect at once when there is no key to clear", async () => {
+    const { app, refreshed } = await openWithWaitingSwap({ intervalsKey: "" });
+    const newKey = app.save(firstKey);
+    await vi.waitFor(() => expect(newKey.answer()).toEqual(busyReplying));
+    const save = app.save(disconnect);
+    await vi.waitFor(() =>
+      expect(save.answer()).toEqual({
+        schemaVersion: 3,
+        status: "refused",
+        reason: "credential-required",
+      }),
+    );
+    app.modelAnswer.open();
+    await app.replyEnds();
+    await expect(refreshed).resolves.toBeUndefined();
+    expect((await app.coach.operations.getRuntimeConfig({})).intervals).toMatchObject({
+      credential_configured: false,
+    });
+  });
+
+  it("downloads the training data by itself when a refused first key is sent again", async () => {
+    const { app, refreshed } = await openWithWaitingSwap({ intervalsKey: "" });
+    const refused = app.save(firstKey);
+    await vi.waitFor(() => expect(refused.answer()).toEqual(busyReplying));
+    app.modelAnswer.open();
+    await app.replyEnds();
+    await expect(refreshed).resolves.toBeUndefined();
+    const downloadsBefore = app.downloads();
+
+    const again = app.save(firstKey);
+    await vi.waitFor(() => expect(again.answer()).toMatchObject({ status: "applied" }));
+    await vi.waitFor(() => expect(app.downloads()).toBe(downloadsBefore + 1));
+    await app.swapIsDone();
+  });
+
+  it("does not do a refused disconnect after the reply", async () => {
+    const app = await openCoach();
+    app.ownerAnswer.open();
+    await app.refresh();
+    await app.send("early");
+    await app.modelAsked();
+    const save = app.save(disconnect);
+    await vi.waitFor(() => expect(save.answer()).toEqual(busyReplying));
+    app.modelAnswer.open();
+    await app.replyEnds();
+    await afterAllReadyWork();
+    await app.swapIsDone();
   });
 
   it("starts the refresh again when a disconnect ended it and is then refused", async () => {
