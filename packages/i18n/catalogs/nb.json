@@ -1486,7 +1486,8 @@
         "beforePlan": "Før planen",
         "rest": "Hviledag",
         "today": "{{day}} · I dag",
-        "weekStarts": "{{day}} · Uke {{week}}"
+        "weekStarts": "{{day}} · Uke {{week}}",
+        "notPicked": "Ingen tur valgt"
       },
       "details": {
         "aWorkout": "En treningsøkt",
@@ -2569,7 +2570,10 @@
         "titleFocus_one": "{{focus}} i {{weeks}} uke",
         "titleFocus_other": "{{focus}} i {{weeks}} uker",
         "totals_one": "{{workouts}} treningsøkt, {{hours}} t totalt.",
-        "totals_other": "{{workouts}} treningsøkter, {{hours}} t totalt."
+        "totals_other": "{{workouts}} treningsøkter, {{hours}} t totalt.",
+        "titleBase_one": "{{weeks}} ukes baseplan",
+        "titleBase_other": "{{weeks}} ukers baseplan",
+        "baseNote": "Denne baseplanen slutter {{end}}; først senere, {{date}}, kommer {{name}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} uke",
@@ -2664,7 +2668,9 @@
         "summaryLabel": "Utkast til plan, oppdatert",
         "title": "Noe planen må ta hensyn til?",
         "updated_one": "Oppdatert for {{limits}} grense",
-        "updated_other": "Oppdatert for de {{limits}} grensene dine"
+        "updated_other": "Oppdatert for de {{limits}} grensene dine",
+        "addFirst": "Legg til grenser",
+        "needsWorkingAi": "Treneren din trenger en KI som virker for å lese disse grensene."
       },
       "newPlan": "Ny plan",
       "noWorkouts": "Ingen treningsøkter denne uken.",
@@ -2775,7 +2781,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} på {{target}}",
         "steady": "{{duration}} på {{target}}"
-      }
+      },
+      "pickDaily": "Du velger turene dine dag for dag i chatten.",
+      "untilApprove": "Ingenting sendes til intervals.icu før du godkjenner."
     },
     "planReference": {
       "active": "Aktiv",

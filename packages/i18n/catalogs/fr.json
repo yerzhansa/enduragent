@@ -1486,7 +1486,8 @@
         "beforePlan": "Avant le plan",
         "rest": "Jour de repos",
         "today": "{{day}} · Aujourd’hui",
-        "weekStarts": "{{day}} · Semaine {{week}}"
+        "weekStarts": "{{day}} · Semaine {{week}}",
+        "notPicked": "Aucune sortie choisie"
       },
       "details": {
         "aWorkout": "Un entraînement",
@@ -2569,7 +2570,10 @@
         "titleFocus_one": "{{focus}} sur {{weeks}} semaine",
         "titleFocus_other": "{{focus}} sur {{weeks}} semaines",
         "totals_one": "{{workouts}} entraînement, {{hours}} h au total.",
-        "totals_other": "{{workouts}} entraînements, {{hours}} h au total."
+        "totals_other": "{{workouts}} entraînements, {{hours}} h au total.",
+        "titleBase_one": "Plan de base sur {{weeks}} semaine",
+        "titleBase_other": "Plan de base sur {{weeks}} semaines",
+        "baseNote": "Ce plan de base se termine le {{end}} ; {{name}} vient plus tard, le {{date}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} semaine",
@@ -2664,7 +2668,9 @@
         "summaryLabel": "Brouillon de plan, mis à jour",
         "title": "Quelque chose à prendre en compte ?",
         "updated_one": "Mis à jour selon {{limits}} limite",
-        "updated_other": "Mis à jour selon tes {{limits}} limites"
+        "updated_other": "Mis à jour selon tes {{limits}} limites",
+        "addFirst": "Ajouter les limites",
+        "needsWorkingAi": "Ton coach a besoin d’une IA qui fonctionne pour lire ces limites."
       },
       "newPlan": "Nouveau plan",
       "noWorkouts": "Aucun entraînement cette semaine.",
@@ -2775,7 +2781,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} à {{target}}",
         "steady": "{{duration}} à {{target}}"
-      }
+      },
+      "pickDaily": "Tu choisis tes sorties jour par jour dans la conversation.",
+      "untilApprove": "Rien n’est envoyé à intervals.icu avant ton approbation."
     },
     "planReference": {
       "active": "Actif",

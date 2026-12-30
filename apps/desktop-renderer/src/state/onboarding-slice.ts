@@ -22,6 +22,7 @@ import { createOnboardingState, toOnboardingCompletion } from "../onboarding/mac
 import { IDLE_OPENROUTER_SIGN_IN, openRouterSignInBusy } from "../onboarding/openrouter-sign-in";
 import {
   credentialChangesBlocked,
+  pendingCredentialRepair,
   repairRequiredCredential,
 } from "../settings/credential-controller";
 import { IDLE_RIDE_IMPORT } from "./ride-import-slice";
@@ -198,6 +199,20 @@ export function coachSetup(state: CoachSetupState): CoachSetupView {
 export function coachAiChoicesShown(state: CoachSetupState): boolean {
   const view = coachSetup(state);
   return view.chooser === "setup-row" || view.aiNeededCard === "choose";
+}
+
+export type TypedWordsBlock = "choose-below" | "none-works";
+
+export function typedWordsBlock(state: CoachSetupState): TypedWordsBlock | null {
+  if (setupStatus(state) !== "loaded") return null;
+  const { credentials } = state.settings;
+  const repair = repairRequiredCredential(credentials);
+  const aiNeedsRepair = repair !== null && repair !== "intervals-icu";
+  if (state.onboarding.readiness.provider && !aiNeedsRepair) return null;
+  const choicesOff =
+    pendingCredentialRepair(credentials) !== null ||
+    coachSetupInputs(state).freeCoachSigningIn === true;
+  return coachAiChoicesShown(state) && !choicesOff ? "choose-below" : "none-works";
 }
 
 export function onboardingCredentialMutationsBlocked(

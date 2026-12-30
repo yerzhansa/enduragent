@@ -1450,7 +1450,8 @@
         "beforePlan": "計畫開始前",
         "rest": "休息日",
         "today": "{{day}} · 今天",
-        "weekStarts": "{{day}} · 第 {{week}} 週"
+        "weekStarts": "{{day}} · 第 {{week}} 週",
+        "notPicked": "未選擇騎乘"
       },
       "details": {
         "aWorkout": "一次訓練課表",
@@ -2501,7 +2502,9 @@
         "titleEvent_other": "{{weeks}} 週備戰 {{name}}",
         "titleFitness_other": "{{weeks}} 週 · {{name}}",
         "titleFocus_other": "{{weeks}} 週計畫：{{focus}}",
-        "totals_other": "共 {{workouts}} 個訓練課表，總計 {{hours}} 小時。"
+        "totals_other": "共 {{workouts}} 個訓練課表，總計 {{hours}} 小時。",
+        "titleBase_other": "{{weeks}} 週基礎計畫",
+        "baseNote": "此基礎計畫於 {{end}} 結束；{{name}} 在之後的 {{date}} 舉行。"
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} 週",
@@ -2589,7 +2592,9 @@
         "skip": "略過",
         "summaryLabel": "計畫草稿，已更新",
         "title": "有需要考量的安排或限制嗎？",
-        "updated_other": "已依 {{limits}} 項限制更新"
+        "updated_other": "已依 {{limits}} 項限制更新",
+        "addFirst": "新增限制",
+        "needsWorkingAi": "教練需要可用的 AI 才能辨識這些限制。"
       },
       "newPlan": "新計畫",
       "noWorkouts": "本週沒有訓練課表。",
@@ -2695,7 +2700,9 @@
       "workout": {
         "repeat": "以 {{target}} 騎 {{times}} × {{duration}}",
         "steady": "以 {{target}} 騎 {{duration}}"
-      }
+      },
+      "pickDaily": "在聊天中逐日選擇騎乘。",
+      "untilApprove": "核准前，不會傳送任何內容到 intervals.icu。"
     },
     "planReference": {
       "active": "已啟用",
