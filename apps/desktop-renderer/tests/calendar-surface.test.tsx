@@ -196,6 +196,40 @@ describe("the Calendar page", () => {
     expect(labels).toEqual(["Week 15–11 Jan2h 30m", "Week 212–18 Jan"]);
   });
 
+  it("keeps the intervals.icu state of a coming week that holds only the race", () => {
+    const race = workout(1, 19980125, {
+      name: "Valley Gran Fondo",
+      race: "goal",
+      copy: { kind: "plan-only" },
+    });
+    const picks = Object.assign(
+      plan(
+        MONDAY,
+        [
+          week(1, MONDAY, { plannedS: 0, status: { kind: "passed" } }),
+          week(2, 19980112, { plannedS: 0 }),
+          week(3, 19980119, { plannedS: 0, status: { kind: "waiting-for-first-approve" } }),
+        ],
+        [race],
+        { currentWeek: 2 },
+      ),
+      { mode: "flexible" as const },
+    );
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, picks),
+      range: { firstRowStart: MONDAY, rowCount: 3 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const labels = screen.getAllByRole("rowheader").map((label) => label.textContent);
+    expect(labels).toEqual([
+      "Week 15–11 Jan",
+      "Week 212–18 Jan",
+      "Week 319–25 JanWaiting for Approve",
+    ]);
+  });
+
   it("moves through weeks and jumps to a season week", async () => {
     const user = userEvent.setup();
     const bound = show({
