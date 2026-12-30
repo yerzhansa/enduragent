@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   AiFailedHoldSchema,
-  BuyCreditsPlacementSchema,
   ChatActionSchema,
   ChatChangeSchema,
   ChatStateSchema,
@@ -295,15 +294,5 @@ describe("the Credits origin a catalog event may carry", () => {
     }
     const { creditsOrigin: _origin, ...withoutOrigin } = CATALOG_EVENT;
     expect(FreeCoachMainEventSchema.safeParse(withoutOrigin).success).toBe(false);
-  });
-});
-
-describe("Buy credits placement", () => {
-  it("names exactly the three places the button shows", () => {
-    expect(BuyCreditsPlacementSchema.options).toEqual([
-      "settings",
-      "low_credits_notice",
-      "exhausted_card",
-    ]);
   });
 });

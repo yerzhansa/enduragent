@@ -106,10 +106,6 @@ function activityAndPlanSport(
 
 function mockRuntimeModules(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
   vi.doMock("../../core/src/auth/profiles.js", () => ({
     getFreshToken: vi.fn(async () => "synthetic-token"),
     loadProfile: vi.fn(),

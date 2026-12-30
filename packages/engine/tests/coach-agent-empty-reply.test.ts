@@ -49,16 +49,6 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
   }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   const agent = new CoachAgent(cyclingSport as unknown as Sport, baseAgentConfig(dataDir));
@@ -78,8 +68,6 @@ function assistantLines(chatId: string): Array<{ role: string; content: string }
     .filter((l) => l.role === "assistant");
 }
 
-// recoveryResult: how the no-tools recovery call (params.tools === undefined)
-// behaves — returns the given result, or throws when it is the THROW sentinel.
 const THROW = Symbol("throw");
 
 function makeComplete(recoveryResult: ReturnType<typeof mkAssistant> | typeof THROW) {
@@ -144,7 +132,6 @@ describe("coach-agent empty-reply guards", () => {
       if (sys.length === 0) return mkAssistant("summary");
       mainCalls++;
       if (mainCalls === 1) {
-        // A successful "length" finish whose input already filled the 272k window.
         return {
           ...mkAssistant("truncated partial answer", "toolUse"),
           toolCalls: [] as Array<{ id: string; name: string; arguments: Record<string, unknown> }>,
@@ -160,7 +147,7 @@ describe("coach-agent empty-reply guards", () => {
     const reply = await agent.chat("window-exceeded-chat", "deep review please");
 
     expect(reply).toBe("Full recovered answer after compaction.");
-    expect(mainCalls).toBe(2); // window-exceeded finish forced a retry
+    expect(mainCalls).toBe(2);
     const assistants = assistantLines("window-exceeded-chat");
     expect(assistants).toHaveLength(1);
     expect(assistants[0].content).toBe("Full recovered answer after compaction.");
