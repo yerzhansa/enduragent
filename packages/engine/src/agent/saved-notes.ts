@@ -34,6 +34,19 @@ export function answerSavedBefore(
   };
 }
 
+export function savedInTheSameWords(
+  context: TurnContext | undefined,
+  tool: string,
+  input: unknown,
+): boolean {
+  const note = noteIn(tool, input);
+  if (context === undefined || note === null) return false;
+  const words = note.text.trim();
+  return context.savedNotes.before.some(
+    ({ kind, text }) => kind === note.kind && text.trim() === words,
+  );
+}
+
 export function keepSavedNote(
   context: TurnContext | undefined,
   tool: string,

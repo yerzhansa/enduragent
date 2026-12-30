@@ -14,7 +14,7 @@ import { createPendingWorkoutTool } from "./pending-workout-tool.js";
 import { isUntrustedEnvelope, markUntrustedResult } from "./prompt-fence.js";
 import type { WorkoutRuleOptions } from "./system-prompt.js";
 import { evictMemoryReadEntries, memoizeReadTool } from "./read-memoizer.js";
-import { answerSavedBefore, keepSavedNote } from "./saved-notes.js";
+import { answerSavedBefore, keepSavedNote, savedInTheSameWords } from "./saved-notes.js";
 import { provenanceFromToolResult } from "./tool-provenance.js";
 import { capToolResult, TOOL_RESULT_MAX_TOKENS } from "./tool-result-cap.js";
 import { getTurnContext, markActed, type TurnContext } from "./turn-context.js";
@@ -89,7 +89,7 @@ function wrapWriteTool(memory: MemoryStorePort, name: string, tool: Tool): Tool 
       const ctx = getTurnContext(options);
       const savedBefore = answerSavedBefore(ctx, name, input);
       if (savedBefore !== null) {
-        markActed(options);
+        if (savedInTheSameWords(ctx, name, input)) markActed(options);
         return savedBefore;
       }
       const result = await runWithWriteProvenance(
