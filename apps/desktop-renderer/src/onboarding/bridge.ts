@@ -5,6 +5,7 @@ import {
   type CoachOperationProgressNotificationEnvelope,
   type ImportFilesRpcResult,
   type LlmProvider,
+  type UnusableKeyFolder,
 } from "@enduragent/coach-contract";
 import { SUPPORTED_IMPORT_EXTENSIONS, type DesktopCredentialSlot } from "./constants";
 import type {
@@ -38,6 +39,7 @@ export type CredentialWriteResult =
         | "encryption-unavailable"
         | "unsafe-backend"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "training-account-mismatch";
     }
@@ -51,11 +53,15 @@ export type DesktopCredentialId = DesktopCredentialSlot | "openai-codex";
 
 export type CredentialRecoveryStatus =
   | Readonly<{ state: "ready"; unverifiedEnvelopes: number }>
-  | Readonly<{ state: "locked" | "missing" | "unavailable" }>;
+  | Readonly<{ state: "locked" | "missing" }>
+  | Readonly<{ state: "unavailable"; folder?: UnusableKeyFolder }>;
 
 export type CredentialResetResult =
   | Readonly<{ status: "reset"; keyCleanupPending: boolean }>
-  | Readonly<{ status: "refused"; reason: "runtime-unavailable" | "storage-failed" }>;
+  | Readonly<{
+      status: "refused";
+      reason: "runtime-unavailable" | "storage-failed" | UnusableKeyFolder;
+    }>;
 
 export type CredentialDeleteResult =
   | {
@@ -77,6 +83,7 @@ export type CredentialDeleteResult =
         | "managed-by-environment"
         | "encryption-unavailable"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "runtime-state-diverged";
     }
@@ -109,6 +116,7 @@ export type IntervalsCredentialMutationRefusalReason =
   | "encryption-unavailable"
   | "unsafe-backend"
   | "storage-failed"
+  | UnusableKeyFolder
   | "runtime-unavailable";
 
 export type IntervalsSignInPhase = "waiting-for-browser" | "completing-sign-in";
@@ -213,6 +221,7 @@ export type OpenRouterSignInRefusal =
   | "not-finished"
   | "unreachable"
   | "not-saved"
+  | UnusableKeyFolder
   | "saved-not-active"
   | "clipboard-no-code"
   | "clipboard-unavailable"

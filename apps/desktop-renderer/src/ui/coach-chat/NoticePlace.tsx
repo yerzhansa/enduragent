@@ -10,6 +10,7 @@ import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { BuyCreditsMessage } from "../free-coach/BuyCreditsMessage";
 import { FREE_COACH_COPY } from "../free-coach/copy";
+import { MessageWithHelp } from "../key-folder-message";
 import { KeepFocusButton } from "../kit-next/keep-focus";
 import { useCoachProviderName } from "../onboarding/CoachSetupTimeline";
 import { messageBox } from "./message-box";
@@ -346,7 +347,7 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
         >
           {signInResult.map((line, index) => (
             <span key={line.key} className={index === 0 ? "text-danger" : "text-ink-2"}>
-              {say(line)}
+              <MessageWithHelp message={line} />
             </span>
           ))}
         </span>

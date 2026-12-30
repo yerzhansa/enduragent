@@ -1388,6 +1388,18 @@
       "sourceHash": "4ff35219de041cfb4e0bde37862c4a7344281d2038e2040e255ecd502f7156ae",
       "translatedBy": "model"
     },
+    "setup.error.folderUnusable": {
+      "sourceHash": "64eaa53f69b63e1b20385b83a4f1397c98ffb978c475958fb41b86c20da0b610",
+      "translatedBy": "model"
+    },
+    "setup.error.folderUnusableInfo": {
+      "sourceHash": "11ebd0e7d81cd9eee33fe074a5757ada3b280477046fd531eb8a75df13b3c4a6",
+      "translatedBy": "model"
+    },
+    "setup.error.folderUnusableInfoLabel": {
+      "sourceHash": "714c2a5f56b8fb63e7ac0043e86b1dc674b8967437eab81b7852ec98e7ba35fe",
+      "translatedBy": "model"
+    },
     "setup.error.intervalsOwnerUnavailable": {
       "sourceHash": "4d2c4a67c154e181bf1449df9516051180b1a503a5d7f657b31fb1cab6d2c5c7",
       "translatedBy": "model"

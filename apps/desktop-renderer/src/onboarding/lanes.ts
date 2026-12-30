@@ -94,6 +94,8 @@ const ERROR_SECTIONS: Readonly<Record<OnboardingErrorCode, SectionRule>> = {
   "encryption-unavailable": "commit",
   "unsafe-backend": "commit",
   "storage-failed": "commit",
+  "key-folder-unusable": "commit",
+  "telegram-folder-unusable": "commit",
   "storage-uncertain": "commit",
   "runtime-unavailable": "commit",
   "credential-status-unavailable": "commit",

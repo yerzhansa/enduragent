@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const LEGACY_TELEGRAM_DIRECTORY_NAME = "telegram-channel-v1";
+export { LEGACY_TELEGRAM_DIRECTORY_NAME } from "./key-folder-names.js";
 export const LEGACY_TELEGRAM_DIRECTORY_MODE = 0o700;
 export const LEGACY_TELEGRAM_FILE_MODE = 0o600;
 export const LEGACY_TELEGRAM_PROFILE_FILE_NAME = "profile.bin";

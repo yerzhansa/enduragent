@@ -6,6 +6,7 @@ import type {
   LlmProvider,
   ModelCatalogSnapshot,
   RuntimeConfigSnapshot,
+  UnusableKeyFolder,
 } from "@enduragent/coach-contract";
 import {
   intervalsCredentialKind,
@@ -53,6 +54,7 @@ import {
 import { installDesktopOpenRouterIpc, openRouterStoreOutcome } from "./openrouter-ipc.js";
 import { freeCoachKeyRequest } from "./free-coach/runtime-request.js";
 import * as freeCoachGuard from "./free-coach/ipc-guard.js";
+import { deleteResultWithKeyFolder, type FindUnusableKeyFolder } from "./unusable-key-folder.js";
 
 export const DESKTOP_CREDENTIAL_STATUS_CHANNEL = "enduragent:onboarding:credential-status" as const;
 export const DESKTOP_CREDENTIAL_RETRY_CHANNEL = "enduragent:onboarding:credential-retry" as const;
@@ -108,6 +110,7 @@ interface RegisterOnboardingIpcOptions {
   readonly credentialRecoveryStatus: () => Promise<DesktopCredentialRecoveryStatus>;
   readonly retryCredentialRecovery: () => Promise<DesktopCredentialRecoveryStatus>;
   readonly resetAllCredentials: () => Promise<DesktopCredentialResetResult>;
+  readonly findUnusableKeyFolder: FindUnusableKeyFolder;
   readonly revokeIntervalsAccess: (credential: string) => Promise<IntervalsRevokeResult>;
   readonly openRouter: OpenRouterAuthDependencies;
   readonly openRouterFreeRoute: Pick<OpenRouterFreeRouteDependencies, "store" | "applyRoute">;
@@ -115,11 +118,15 @@ interface RegisterOnboardingIpcOptions {
 
 export type DesktopCredentialRecoveryStatus =
   | Readonly<{ state: "ready"; unverifiedEnvelopes: number }>
-  | Readonly<{ state: "locked" | "missing" | "unavailable" }>;
+  | Readonly<{ state: "locked" | "missing" }>
+  | Readonly<{ state: "unavailable"; folder?: UnusableKeyFolder }>;
 
 export type DesktopCredentialResetResult =
   | Readonly<{ status: "reset"; keyCleanupPending: boolean }>
-  | Readonly<{ status: "refused"; reason: "runtime-unavailable" | "storage-failed" }>;
+  | Readonly<{
+      status: "refused";
+      reason: "runtime-unavailable" | "storage-failed" | UnusableKeyFolder;
+    }>;
 
 const SUPPORTED_EXTENSIONS = new Set([".fit", ".tcx", ".gpx"]);
 
@@ -249,6 +256,7 @@ export type DesktopCredentialDeleteResult =
         | "managed-by-environment"
         | "encryption-unavailable"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "runtime-state-diverged";
     }
@@ -521,15 +529,9 @@ export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): ()
       return { slot: input.slot, status: "refused", reason: "storage-failed" };
     }
   });
-  options.ipcMain.handle(DESKTOP_CREDENTIAL_DELETE_CHANNEL, async (event, ...args) => {
-    requireTrusted(event);
-    if (args.length !== 1) throw new TypeError();
-    const credential = parseDeleteInput(args[0]);
-    if (freeCoachGuard.isFreeCoachSlot(credential))
-      return freeCoachGuard.freeCoachDeleteRefusal(credential);
-    if (credential === CHATGPT_PROFILE_NAME) {
-      return minimizeDelete(credential, await options.chatGptAuth.deleteCredential());
-    }
+  const deleteStoredCredential = async (
+    credential: DesktopCredentialSlot,
+  ): Promise<DesktopCredentialDeleteResult> => {
     const statuses = await options.vault.credentialStatuses();
     const local = statuses.find((status) => status.slot === credential);
     if (local?.state === "missing") {
@@ -566,6 +568,21 @@ export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): ()
       },
     });
     return minimizeDelete(credential, deleted, disconnect.revoke);
+  };
+  options.ipcMain.handle(DESKTOP_CREDENTIAL_DELETE_CHANNEL, async (event, ...args) => {
+    requireTrusted(event);
+    if (args.length !== 1) throw new TypeError();
+    const credential = parseDeleteInput(args[0]);
+    if (freeCoachGuard.isFreeCoachSlot(credential))
+      return freeCoachGuard.freeCoachDeleteRefusal(credential);
+    if (credential === CHATGPT_PROFILE_NAME) {
+      return minimizeDelete(credential, await options.chatGptAuth.deleteCredential());
+    }
+    return deleteResultWithKeyFolder(
+      credential,
+      await deleteStoredCredential(credential),
+      options.findUnusableKeyFolder,
+    );
   });
   options.ipcMain.handle(DESKTOP_CREDENTIAL_RECOVERY_STATUS_CHANNEL, async (event, ...args) => {
     requireTrusted(event);

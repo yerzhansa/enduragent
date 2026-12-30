@@ -168,6 +168,7 @@ function openSetupOverMainIpc(keySlot: DesktopCredentialSlot = "openrouter") {
     checkIntervalsCredentialOwner: unused,
     credentialRecoveryStatus: unused,
     retryCredentialRecovery: unused,
+    findUnusableKeyFolder: async () => null,
     resetAllCredentials: unused,
     revokeIntervalsAccess: unused,
     openRouter: {} as never,
