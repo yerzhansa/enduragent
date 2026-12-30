@@ -1179,6 +1179,7 @@
         "add": "Add",
         "added_one": "{{limits}} limit added.",
         "added_other": "{{limits}} limits added.",
+        "addFirst": "Add limits",
         "detail": "Type an injury, a trip or a group ride; each becomes a chip you can remove.",
         "field": "Limits to plan around",
         "kept": "Only these limits are kept, never the words you typed.",

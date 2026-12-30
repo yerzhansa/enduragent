@@ -5,6 +5,7 @@ import { Button } from "@enduragent/ui";
 import type { LimitsEditor } from "../../../coach-chat/plan-creation";
 import { coachAiChoicesShown, setupReady } from "../../../state/onboarding-slice";
 import { useEnduragentStore } from "../../../state/store";
+import { KeepFocusButton } from "../../kit-next/keep-focus";
 import { RemovableChip } from "../../kit/RemovableChip";
 import { draftTitle, draftTotals } from "./draft-text";
 import { limitText } from "./limit-text";
@@ -83,9 +84,14 @@ export function LimitsStep(props: {
   }, [reading, editor?.readFailed]);
   const rules = editor?.rules ?? [];
   const busy = props.disabled || editor === null || reading;
+  const readable = canDrain && /\S/u.test(draftText);
   const read = (): void => {
-    if (canDrain && /\S/u.test(draftText)) flow.readLimits(draftText);
+    if (readable) flow.readLimits(draftText);
   };
+  const failedWords = editor?.readFailed === true && draftText === editor.lastRead;
+  const starter = QUICK_ADDS.some(([, seed]) => say(seed) === draftText);
+  const wordsWait = readable && !failedWords && !starter;
+  const secondary = rules.length === 0 && !wordsWait && !reading;
   return (
     <>
       <div className="px-4 pt-1">
@@ -115,12 +121,10 @@ export function LimitsStep(props: {
             variant="outline"
             className="border-line-2 bg-surface text-ink-2"
             data-usage="plan-creation.limits.add"
-            disabled={busy || !canDrain || !/\S/u.test(draftText)}
+            disabled={busy || !readable}
             onClick={read}
           >
-            {reading
-              ? say("coachChat.planCreation.limits.reading")
-              : say("coachChat.planCreation.limits.add")}
+            {say("coachChat.planCreation.limits.add")}
           </Button>
         </div>
       </div>
@@ -197,18 +201,27 @@ export function LimitsStep(props: {
                 })
           }
         >
-          <Button
+          <KeepFocusButton
             type="button"
-            variant={rules.length === 0 ? "outline" : "default"}
-            className={rules.length === 0 ? "border-line-2 bg-surface" : undefined}
+            variant={secondary ? "outline" : "default"}
+            className={secondary ? "border-line-2 bg-surface" : undefined}
             data-usage="plan-creation.limits.continue"
             disabled={busy}
-            onClick={() => flow.confirmLimits()}
+            onClick={(event) => {
+              const secondClickOfADoubleClick = event.detail > 1;
+              if (secondClickOfADoubleClick) return;
+              if (wordsWait) read();
+              else flow.confirmLimits();
+            }}
           >
-            {rules.length === 0
-              ? say("coachChat.planCreation.limits.skip")
-              : say("coachChat.planCreation.continue")}
-          </Button>
+            {reading
+              ? say("coachChat.planCreation.limits.reading")
+              : wordsWait
+                ? say("coachChat.planCreation.limits.addFirst")
+                : rules.length === 0
+                  ? say("coachChat.planCreation.limits.skip")
+                  : say("coachChat.planCreation.continue")}
+          </KeepFocusButton>
         </StepFooter>
       </div>
     </>

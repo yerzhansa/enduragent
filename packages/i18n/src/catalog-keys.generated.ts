@@ -1026,6 +1026,7 @@ export type CatalogKey =
   | "coachChat.planCreation.limit.weekdayDuration"
   | "coachChat.planCreation.limit.weekdayUnavailable"
   | "coachChat.planCreation.limits.add"
+  | "coachChat.planCreation.limits.addFirst"
   | "coachChat.planCreation.limits.added"
   | "coachChat.planCreation.limits.added_one"
   | "coachChat.planCreation.limits.added_other"
