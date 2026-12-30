@@ -5,6 +5,7 @@ import {
   DESKTOP_UPDATE_SUPPORTED_PLATFORMS,
   isDesktopUpdateReleaseEligible,
   isOfficialDesktopRelease,
+  isStoreInstall,
   type DesktopUpdatePlatform,
 } from "../src/main/update-eligibility.js";
 
@@ -122,6 +123,16 @@ describe("desktop update release eligibility", () => {
         readPackageJson: () => JSON.stringify({ version: "0.1.0", enduragentDesktopRelease: true }),
       }),
     ).toBe(true);
+  });
+
+  it("knows a Store install only from the package the app runs in", () => {
+    expect(isStoreInstall()).toBe(false);
+    Object.defineProperty(process, "windowsStore", { value: true, configurable: true });
+    try {
+      expect(isStoreInstall()).toBe(true);
+    } finally {
+      Reflect.deleteProperty(process, "windowsStore");
+    }
   });
 
   it("rejects an unsupported platform even when activation claims it", () => {

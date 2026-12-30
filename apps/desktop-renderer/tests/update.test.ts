@@ -100,6 +100,20 @@ describe("desktop update renderer controller", () => {
     expect(subject.bridge.checkForUpdates).not.toHaveBeenCalled();
   });
 
+  it.each(["disabled", "store-managed"] as const)(
+    "never checks or restarts while the app is %s",
+    async (status) => {
+      const subject = setupController({ status });
+      await subject.controller.start();
+
+      subject.action();
+
+      expect(subject.bridge.checkForUpdates).not.toHaveBeenCalled();
+      expect(subject.bridge.restartToUpdate).not.toHaveBeenCalled();
+      expect(subject.view.render).toHaveBeenLastCalledWith({ status });
+    },
+  );
+
   it("does not offer an inert retry when the updater requires an app restart", async () => {
     const subject = setupController({ status: "restart-required", stage: "check" });
     await subject.controller.start();

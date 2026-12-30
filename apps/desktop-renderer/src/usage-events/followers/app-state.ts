@@ -63,7 +63,11 @@ export function appStateOf(state: EnduragentState): AppState | undefined {
     ...(settings.spend.summary === null ? {} : { spend_cap: settings.spend.summary.capMode }),
     ...(settings.update.pendingAction === "hydrating"
       ? {}
-      : { updates: settings.update.state.status === "disabled" ? "off" : "on" }),
+      : {
+          updates: ["disabled", "store-managed"].includes(settings.update.state.status)
+            ? "off"
+            : "on",
+        }),
   };
 }
 

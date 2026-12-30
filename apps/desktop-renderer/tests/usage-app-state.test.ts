@@ -145,6 +145,17 @@ describe("app state facts", () => {
       updates: "off",
     });
   });
+
+  it("reports updates as off for a Store install", () => {
+    settle();
+    useEnduragentStore.setState({
+      settings: {
+        ...START.settings,
+        update: { state: { status: "store-managed" }, pendingAction: "none" },
+      },
+    });
+    expect(appStateOf(useEnduragentStore.getState())).toMatchObject({ updates: "off" });
+  });
 });
 
 describe("app state follower", () => {

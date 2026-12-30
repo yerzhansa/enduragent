@@ -13,6 +13,7 @@ import {
   KEYCHAIN_BINDING_FUSE_CONFIGURATION,
   PDFIUM_WASM_ASAR_PATH,
   REQUIRED_ASAR_UNPACK_PATTERNS,
+  WINDOWS_STORE_BINDING_ASAR_PATH,
 } from "../scripts/package-inventory.mjs";
 import {
   LOGIN_CHECK_MARKER,
@@ -1082,6 +1083,18 @@ describe("desktop package layout", () => {
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
     ).rejects.toThrow("declared keychain binding is missing or packed");
   });
+
+  it.each([WINDOWS_STORE_BINDING_ASAR_PATH, "out/main/windows-store-binding.node"])(
+    "rejects a Mac package that contains the Windows Store module at %s",
+    async (path) => {
+      const fixture = await syntheticPackage();
+      await fixture.writeArchive(path);
+      await fixture.rebuild();
+      await expect(
+        verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+      ).rejects.toThrow("Windows Store binding is forbidden on macOS");
+    },
+  );
 
   it("rejects the retired external keychain helper", async () => {
     const fixture = await syntheticPackage();
