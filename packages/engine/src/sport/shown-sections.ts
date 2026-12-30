@@ -18,6 +18,7 @@ const SECTION_START = /(?=^## )/mu;
 const LIST_MARK = /^[-*•] /u;
 
 const shownInReply = new WeakMap<object, Map<string, ShownText>>();
+const cutInInstructions = new WeakMap<object, ReadonlySet<string>>();
 
 export function fitsInToolAnswer(text: string): boolean {
   return JSON.stringify(text).length <= SHOWN_TEXT_MAX_SERIALIZED_CHARS;
@@ -49,6 +50,15 @@ function shownTexts(memory: MemoryStorePort, call: ToolCall): Map<string, ShownT
   const texts = new Map<string, ShownText>();
   shownInReply.set(scope, texts);
   return texts;
+}
+
+export function recordCutSections(reply: object, sections: ReadonlySet<string>): void {
+  cutInInstructions.set(reply, sections);
+}
+
+export function isCutInInstructions(section: string, call: ToolCall): boolean {
+  const reply = replyOf(call);
+  return reply !== undefined && cutInInstructions.get(reply)?.has(section) === true;
 }
 
 function savesTo(section: string, input: unknown): boolean {

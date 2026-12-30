@@ -3,18 +3,26 @@ import type { SportPersona } from "../sport.js";
 import type { MemoryStorePort } from "../host-ports.js";
 import { LAYER_3_PROMPT_RULES } from "@enduragent/kernel/reference/validation";
 import { describeLanguage, type LanguageResolution } from "@enduragent/i18n";
-import { holdsText } from "../sport/shown-sections.js";
-import { wrapAthleteContextFence } from "./prompt-fence.js";
+import { holdsText, sectionIn } from "../sport/shown-sections.js";
+import { sanitizeUntrustedText, wrapAthleteContextFence } from "./prompt-fence.js";
 
 export const ATHLETE_CONTEXT_MAX_CHARS = 20_000;
 
 const SECTION_SEPARATOR = "\n\n---\n\n";
+const SECTION_HEADING = /^## (.+)$/gmu;
 
 export const NO_PLAN_CONTEXT = "## Current Plan\nNo plan saved yet.";
 
 function withPlanState(context: string, planNone: boolean | undefined): string {
   if (planNone !== true) return context;
   return context ? `${context}\n\n${NO_PLAN_CONTEXT}` : NO_PLAN_CONTEXT;
+}
+
+export function sectionsCutInInstructions(context: string): ReadonlySet<string> {
+  const whole = sanitizeUntrustedText(context);
+  const shown = whole.slice(0, ATHLETE_CONTEXT_MAX_CHARS);
+  const names = [...whole.matchAll(SECTION_HEADING)].map(([, name = ""]) => name);
+  return new Set(names.filter((name) => sectionIn(shown, name) !== sectionIn(whole, name)));
 }
 
 function hiddenSectionNote(

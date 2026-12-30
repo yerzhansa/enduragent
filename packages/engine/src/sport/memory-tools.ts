@@ -17,6 +17,7 @@ import { UNKNOWN_PROVENANCE, unionProvenance } from "../provenance.js";
 import {
   dropsUnseenText,
   fitsInToolAnswer,
+  isCutInInstructions,
   recordSaved,
   recordShown,
   textForCoach,
@@ -340,7 +341,8 @@ export function createMemoryTools(
           };
         }
         if (input.type === "memory" && input.section !== undefined) {
-          const hidden = hiddenNames.includes(input.section);
+          const hidden =
+            hiddenNames.includes(input.section) || isCutInInstructions(input.section, call);
           if (hidden && dropsUnseenText(memory, input.section, input.content, call)) {
             return refuseUnseenSave(memory, input.section, call, bindProvenance);
           }
