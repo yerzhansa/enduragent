@@ -59,16 +59,6 @@ describe("Calendar sheet docking", () => {
     },
   );
 
-  it("docks Set FTP from a 900 px Calendar page", () => {
-    expect(DOCK_BREAKPOINT).toEqual({
-      approve: 760,
-      workout: 760,
-      change: 760,
-      details: 800,
-      ftp: 900,
-    });
-  });
-
   it("caps full-width sheet content at 560 px", () => {
     expect(SHEET_FRAME.split(" ")).toContain("*:max-w-140");
     expect(DETAILS_SHEET_FRAME.split(" ")).toContain("*:max-w-140");

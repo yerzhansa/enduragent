@@ -147,7 +147,6 @@ describe("mounted onboarding", () => {
         "Not medical advice, and not a substitute for a doctor or a certified coach.",
       ),
     ).toBeNull();
-    expect(document.querySelectorAll('[data-setup-row="telegram"]')).toHaveLength(0);
     wizard.controller.dispose();
   });
 

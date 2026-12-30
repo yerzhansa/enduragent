@@ -1486,7 +1486,8 @@
         "beforePlan": "Prima del piano",
         "rest": "Giorno di riposo",
         "today": "{{day}} · Oggi",
-        "weekStarts": "{{day}} · Settimana {{week}}"
+        "weekStarts": "{{day}} · Settimana {{week}}",
+        "notPicked": "Nessuna uscita scelta"
       },
       "details": {
         "aWorkout": "Un allenamento",
@@ -2569,7 +2570,10 @@
         "titleFocus_one": "{{weeks}} settimana · {{focus}}",
         "titleFocus_other": "{{weeks}} settimane · {{focus}}",
         "totals_one": "{{workouts}} allenamento, {{hours}} h in totale.",
-        "totals_other": "{{workouts}} allenamenti, {{hours}} h in totale."
+        "totals_other": "{{workouts}} allenamenti, {{hours}} h in totale.",
+        "titleBase_one": "Piano di base di {{weeks}} settimana",
+        "titleBase_other": "Piano di base di {{weeks}} settimane",
+        "baseNote": "Questo piano di base finisce {{end}}; {{name}} arriva più tardi, {{date}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} settimana",
@@ -2664,7 +2668,9 @@
         "summaryLabel": "Bozza del piano, aggiornata",
         "title": "C’è qualcosa di cui tenere conto?",
         "updated_one": "Aggiornata con {{limits}} limite",
-        "updated_other": "Aggiornata con {{limits}} limiti"
+        "updated_other": "Aggiornata con {{limits}} limiti",
+        "addFirst": "Aggiungi limiti",
+        "needsWorkingAi": "Il tuo coach ha bisogno di un’IA funzionante per leggere questi limiti."
       },
       "newPlan": "Nuovo piano",
       "noWorkouts": "Nessun allenamento questa settimana.",
@@ -2775,7 +2781,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} a {{target}}",
         "steady": "{{duration}} a {{target}}"
-      }
+      },
+      "pickDaily": "Scegli le tue uscite giorno per giorno in chat.",
+      "untilApprove": "Non viene inviato nulla a intervals.icu finché non approvi."
     },
     "planReference": {
       "active": "Attivo",
