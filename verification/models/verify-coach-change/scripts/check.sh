@@ -99,6 +99,7 @@ swap_lanes() {
 }
 lane_rules="TypeOK StoreLaneIsTheLastLock NoCallRunsAtTheSwap ClaimIsWrittenOnTheStoreLane NoDeadlock EverythingEnds"
 for rule in $lane_rules; do swap_lanes code SwapOffStoreLane TRUE "$rule"; done
+swap_lanes check-on-the-store-lane CheckOffStoreLane FALSE StoreLaneIsTheLastLock
 swap_lanes swap-on-the-store-lane SwapOffStoreLane FALSE StoreLaneIsTheLastLock
 swap_lanes swap-on-the-store-lane SwapOffStoreLane FALSE NoDeadlock
 swap_lanes claim-without-the-store-lane ClaimTakesStoreLane FALSE ClaimIsWrittenOnTheStoreLane

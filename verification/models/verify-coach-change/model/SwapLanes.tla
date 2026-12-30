@@ -15,7 +15,8 @@
 (*   save       one settings save, configureRuntime in                     *)
 (*              packages/coach/src/operations.ts                           *)
 (*   reply      a Chat reply, or a background text writer. It is a turn:   *)
-(*              a save that changes something is refused while it runs.    *)
+(*              a save that changes something is refused while it runs,    *)
+(*              a disconnect of intervals.icu before it asks for a lane.   *)
 (*   queueRead  getChatQueue: a call, but no turn                          *)
 (*   quit       close(): settle waits for the swaps, then for both lanes   *)
 (*                                                                         *)
@@ -44,10 +45,11 @@ VARIABLES
     tries,       \* failed account checks
     saveLanes,   \* the save has an intervals.icu part, so it takes both lanes
     saveRefuses, \* the save changes something, so a running turn refuses it
+    saveDisconnects, \* the save removes the intervals.icu key
     looseWrite   \* a claim was written without the store lane
 
 vars == <<pc, window, store, closing, waitsFor, running, tries, saveLanes,
-          saveRefuses, looseWrite>>
+          saveRefuses, saveDisconnects, looseWrite>>
 
 Swaps == {"refresh", "save"}
 Calls == {"reply", "queueRead"}
@@ -65,6 +67,7 @@ Init ==
     /\ tries = 0
     /\ saveLanes \in BOOLEAN
     /\ saveRefuses \in BOOLEAN
+    /\ saveDisconnects \in {FALSE, saveLanes /\ saveRefuses}
     /\ looseWrite = FALSE
 
 Go(a, next) == pc' = [pc EXCEPT ![a] = next]
@@ -72,7 +75,7 @@ Passed(a) == waitsFor[a] \cap closing = {}
 AskToPass(a) == waitsFor' = [waitsFor EXCEPT ![a] = closing]
 LetIn(a) == waitsFor' = [waitsFor EXCEPT ![a] = {}]
 ReplyRuns == pc["reply"] \notin {"idle", "done"}
-Fixed == UNCHANGED <<saveLanes, saveRefuses>>
+Fixed == UNCHANGED <<saveLanes, saveRefuses, saveDisconnects>>
 
 -----------------------------------------------------------------------------
 (* Both swaps *)
@@ -110,9 +113,10 @@ Drained(s) ==
     /\ UNCHANGED <<window, store, closing, waitsFor, running, tries, looseWrite>> /\ Fixed
 
 \* The save writes the owner claim inside the swap; the refresh wrote it before.
+\* A disconnect has no owner to claim.
 Commit(s) ==
     /\ pc[s] = "commit"
-    /\ IF s = "save" /\ saveLanes
+    /\ IF s = "save" /\ saveLanes /\ ~saveDisconnects
          THEN /\ (ClaimTakesStoreLane /\ store # s) => store = "free"
               /\ looseWrite' = (looseWrite \/ (store # s /\ ~ClaimTakesStoreLane))
          ELSE UNCHANGED looseWrite
@@ -224,7 +228,8 @@ StoreClosed ==
 -----------------------------------------------------------------------------
 FirstStep(a) ==
     CASE a = "refresh" -> "window"
-      [] a = "save" -> IF saveLanes THEN "window" ELSE "close"
+      [] a = "save" -> IF saveDisconnects /\ ReplyRuns THEN "done"
+                       ELSE IF saveLanes THEN "window" ELSE "close"
       [] OTHER -> "ask"
 
 Start(a) ==
@@ -262,9 +267,11 @@ TypeOK ==
     /\ running \subseteq Calls
     /\ tries \in 0..MaxFailedChecks
 
-\* The store lane is the last lock: nobody holds it while it waits for calls.
+\* The store lane is the last lock: nobody holds it while it waits for calls, and
+\* the first refresh does not hold it while it asks for the account. The save asks
+\* on the store lane; that wait has its own time limit and is one step here.
 StoreLaneIsTheLastLock ==
-    \A s \in Swaps : store = s => pc[s] \notin {"earlier-swap", "drain"}
+    \A s \in Swaps : store = s => pc[s] \notin {"check", "earlier-swap", "drain"}
 
 NoCallRunsAtTheSwap == \A s \in Swaps : pc[s] = "commit" => running = {}
 
