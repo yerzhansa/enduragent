@@ -886,7 +886,7 @@ export async function createLocalCoachComposition(
       droppedActivitiesSource: () => runtime.currentDroppedActivities(),
     });
     const timeline = await openCoachTimeline({
-      withChatStore: (work) => reconfigurable.withChatStore(work),
+      withChatStore: (work) => work(reconfigurable.current().chatStore),
       planningCleanup: () => cleanupPlanningRequestSources,
       onMigrated: () => proactive.start(),
       changed: chatWiring.signals.changed,

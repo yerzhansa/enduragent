@@ -35,9 +35,6 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
   readonly coachText: RideVerdictModel & MorningCheckWriterPort & WeekReviewWriterPort;
   readonly engine: CoachEngine;
   readonly spendMeter: SpendMeterService;
-  readonly withChatStore: <T>(
-    operation: (store: ConversationStorePort) => Promise<T>,
-  ) => Promise<T>;
   replace<T>(
     prepare: () => T | Promise<T>,
     commit: (prepared: T) => RuntimeBundle | Promise<RuntimeBundle>,
@@ -128,7 +125,6 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
       setDailySpendCap: (dailyCapUsd, mode) =>
         run((bundle) => bundle.spendMeter.setDailySpendCap(dailyCapUsd, mode)),
     },
-    withChatStore: (operation) => run((bundle) => operation(bundle.chatStore)),
     async replace(prepare, commit, whileReplying = "wait") {
       if (whileReplying === "refuse" && runningTurns > 0) return "busy-replying";
       const previousAdmission = admission;
