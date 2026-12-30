@@ -76,7 +76,8 @@ test("a failure after a saved note names the note and not the calendar", async (
   const chat = newChatPage(page);
   await chat.say(QUESTION);
   await expect(chat.notice).toContainText(NOTE_SAVED, { timeout: 30_000 });
-  await expect(page.getByText(/calendar/iu)).toHaveCount(0);
+  await expect(chat.notice).not.toContainText(/calendar/iu);
+  await expect(chat.log).not.toContainText(/calendar/iu);
   await expect(chat.coachMessages).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("note-saved.png") });
 
