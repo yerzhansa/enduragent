@@ -148,7 +148,6 @@ const AttachmentAdmissionBaseSchema = z
 
 export const AttachmentAdmissionReadModelSchema = z.discriminatedUnion("status", [
   AttachmentAdmissionBaseSchema.extend({ status: z.literal("selected") }).strict(),
-  AttachmentAdmissionBaseSchema.extend({ status: z.literal("admitting") }).strict(),
   AttachmentAdmissionBaseSchema.extend({
     status: z.literal("rejected"),
     reason: z.enum([

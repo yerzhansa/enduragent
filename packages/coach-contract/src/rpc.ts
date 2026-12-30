@@ -1032,7 +1032,6 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   requestEnvelope("plan_change.preview", PlanChangePreviewRpcParamsSchema),
   requestEnvelope("plan_change.apply", PlanChangeApplyRpcParamsSchema),
 ]);
-export type CoachRpcRequestEnvelope = z.infer<typeof CoachRpcRequestEnvelopeSchema>;
 
 export const CoachTurnEventNotificationEnvelopeSchema = z
   .object({
