@@ -568,7 +568,19 @@
       "title": "Applicazione",
       "unavailable": "Aggiornamenti non disponibili",
       "version": "Versione {{version}}",
-      "versionUnknown": "sconosciuta"
+      "versionUnknown": "sconosciuta",
+      "downloadAction": "Scarica l’aggiornamento",
+      "available": "È disponibile un aggiornamento",
+      "confirmDownload": "Windows ti chiede di confermare il download",
+      "downloadingUpdate": "Download dell’aggiornamento",
+      "downloadingUpdateMilestone": "Download dell’aggiornamento — {{percent}}%",
+      "downloadingUpdateProgress": "Download dell’aggiornamento — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Download dell’aggiornamento — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "ready": "È pronto un aggiornamento",
+      "restartingUpdate": "Riavvio per installare l’aggiornamento",
+      "notInstalled": "L’aggiornamento non è stato installato",
+      "notStarted": "L’aggiornamento non è iniziato. Riprova",
+      "installWindowDetail": "Può richiedere qualche minuto e Windows potrebbe chiederti conferma."
     },
     "athlete": {
       "credentialMissing": "Nessuna credenziale di un account di allenamento è collegata. Usa l’area di configurazione qui sopra per collegarne una.",
@@ -1314,7 +1326,8 @@
       "availableVersion": "È disponibile l’aggiornamento alla versione {{version}}",
       "installVersion": "Riavvia per aggiornare alla versione {{version}}",
       "restarting": "Riavvio…",
-      "restartingVersion": "Riavvio per installare l’aggiornamento alla versione {{version}}"
+      "restartingVersion": "Riavvio per installare l’aggiornamento alla versione {{version}}",
+      "downloadVersion": "Scarica l’aggiornamento {{version}}"
     },
     "views": {
       "activityReview": "Revisione attività",

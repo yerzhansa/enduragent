@@ -568,7 +568,19 @@
       "title": "App",
       "unavailable": "Oppdateringer er utilgjengelige",
       "version": "Versjon {{version}}",
-      "versionUnknown": "ukjent"
+      "versionUnknown": "ukjent",
+      "downloadAction": "Last ned oppdatering",
+      "available": "En oppdatering er tilgjengelig",
+      "confirmDownload": "Windows ber deg bekrefte nedlastingen",
+      "downloadingUpdate": "Laster ned oppdatering",
+      "downloadingUpdateMilestone": "Laster ned oppdatering — {{percent}}%",
+      "downloadingUpdateProgress": "Laster ned oppdatering — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Laster ned oppdatering — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "ready": "En oppdatering er klar",
+      "restartingUpdate": "Starter på nytt for å installere oppdateringen",
+      "notInstalled": "Oppdateringen ble ikke installert",
+      "notStarted": "Oppdateringen startet ikke. Prøv igjen",
+      "installWindowDetail": "Dette kan ta noen minutter, og Windows kan be deg om å bekrefte."
     },
     "athlete": {
       "credentialMissing": "Ingen tilgangsopplysninger for en treningskonto er tilkoblet. Bruk oppsettområdet ovenfor for å koble til.",
@@ -1314,7 +1326,8 @@
       "availableVersion": "Oppdatering til versjon {{version}} er tilgjengelig",
       "installVersion": "Start på nytt for å oppdatere til versjon {{version}}",
       "restarting": "Starter på nytt…",
-      "restartingVersion": "Starter på nytt for å installere oppdatering til versjon {{version}}"
+      "restartingVersion": "Starter på nytt for å installere oppdatering til versjon {{version}}",
+      "downloadVersion": "Last ned oppdatering {{version}}"
     },
     "views": {
       "activityReview": "Aktivitetsgjennomgang",

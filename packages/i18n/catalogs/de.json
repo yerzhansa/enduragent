@@ -568,7 +568,19 @@
       "title": "Anwendung",
       "unavailable": "Updates nicht verfügbar",
       "version": "Version {{version}}",
-      "versionUnknown": "unbekannt"
+      "versionUnknown": "unbekannt",
+      "downloadAction": "Update herunterladen",
+      "available": "Ein Update ist verfügbar",
+      "confirmDownload": "Windows bittet dich, den Download zu bestätigen",
+      "downloadingUpdate": "Wird heruntergeladen: Update",
+      "downloadingUpdateMilestone": "Wird heruntergeladen: Update — {{percent}}%",
+      "downloadingUpdateProgress": "Wird heruntergeladen: Update — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Wird heruntergeladen: Update — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "ready": "Ein Update ist bereit",
+      "restartingUpdate": "Wird neu gestartet, um das Update zu installieren",
+      "notInstalled": "Das Update wurde nicht installiert",
+      "notStarted": "Das Update wurde nicht gestartet. Versuche es erneut",
+      "installWindowDetail": "Das kann ein paar Minuten dauern, und Windows bittet dich eventuell um eine Bestätigung."
     },
     "athlete": {
       "credentialMissing": "Es sind keine Zugangsdaten für ein Trainingskonto verbunden. Verbinde ein Konto im Einrichtungsbereich oben.",
@@ -1314,7 +1326,8 @@
       "availableVersion": "Update auf Version {{version}} verfügbar",
       "installVersion": "Zum Aktualisieren neu starten, Version {{version}}",
       "restarting": "Wird neu gestartet…",
-      "restartingVersion": "Neustart zur Installation von Update-Version {{version}}"
+      "restartingVersion": "Neustart zur Installation von Update-Version {{version}}",
+      "downloadVersion": "Update herunterladen, Version {{version}}"
     },
     "views": {
       "activityReview": "Aktivitätsprüfung",

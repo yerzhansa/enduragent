@@ -568,7 +568,19 @@
       "title": "Applicatie",
       "unavailable": "Updates niet beschikbaar",
       "version": "Versie {{version}}",
-      "versionUnknown": "onbekend"
+      "versionUnknown": "onbekend",
+      "downloadAction": "Update downloaden",
+      "available": "Er is een update beschikbaar",
+      "confirmDownload": "Windows vraagt je de download te bevestigen",
+      "downloadingUpdate": "Downloaden van de update",
+      "downloadingUpdateMilestone": "Downloaden van de update — {{percent}}%",
+      "downloadingUpdateProgress": "Downloaden van de update — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Downloaden van de update — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "ready": "Er staat een update klaar",
+      "restartingUpdate": "Opnieuw opstarten om de update te installeren",
+      "notInstalled": "De update is niet geïnstalleerd",
+      "notStarted": "De update is niet gestart. Probeer het opnieuw",
+      "installWindowDetail": "Dit kan een paar minuten duren en Windows vraagt je mogelijk om een bevestiging."
     },
     "athlete": {
       "credentialMissing": "Er zijn geen toegangsgegevens voor een trainingsaccount gekoppeld. Gebruik het configuratiegedeelte hierboven om ze te koppelen.",
@@ -1314,7 +1326,8 @@
       "availableVersion": "Updateversie {{version}} is beschikbaar",
       "installVersion": "Opnieuw opstarten om bij te werken naar versie {{version}}",
       "restarting": "Opnieuw opstarten…",
-      "restartingVersion": "Opnieuw opstarten om updateversie {{version}} te installeren"
+      "restartingVersion": "Opnieuw opstarten om updateversie {{version}} te installeren",
+      "downloadVersion": "Update downloaden, versie {{version}}"
     },
     "views": {
       "activityReview": "Activiteitencontrole",

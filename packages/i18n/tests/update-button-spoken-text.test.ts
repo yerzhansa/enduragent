@@ -10,13 +10,13 @@ const CatalogSchema = z.object({
       restartAction: text,
       restartingAction: text,
       downloadingAction: text,
-      downloadAction: text.optional(),
-      downloadingUpdate: text.optional(),
-      restartingUpdate: text.optional(),
+      downloadAction: text,
+      downloadingUpdate: text,
+      restartingUpdate: text,
     }),
   }),
   sidebar: z.object({
-    update: z.object({ installVersion: text, restarting: text, downloadVersion: text.optional() }),
+    update: z.object({ installVersion: text, restarting: text, downloadVersion: text }),
   }),
 });
 
@@ -69,20 +69,10 @@ const NEW_TEXTS = [
 ] as const;
 
 describe.each(NEW_TEXTS)("the spoken text of $button", ({ pair }) => {
-  it("exists in English", () => {
-    const { shown, spoken } = pair("en");
-    expect(shown).toBeDefined();
-    expect(spoken).toBeDefined();
+  it.each(LanguageTagSchema.options)("starts with the words on the button in %s", (tag) => {
+    const { shown, spoken, versions } = pair(tag);
+    const words = shown.replace(/…$/u, "");
+    expect(spoken.startsWith(words), `"${spoken}" starts with "${words}"`).toBe(true);
+    expect(spoken.split("{{version}}")).toHaveLength(versions + 1);
   });
-
-  it.for(LanguageTagSchema.options)(
-    "starts with the words on the button in %s",
-    (tag, { skip }) => {
-      const { shown, spoken, versions } = pair(tag);
-      if (shown === undefined || spoken === undefined) return skip("waits for its translation");
-      const words = shown.replace(/…$/u, "");
-      expect(spoken.startsWith(words), `"${spoken}" starts with "${words}"`).toBe(true);
-      expect(spoken.split("{{version}}")).toHaveLength(versions + 1);
-    },
-  );
 });

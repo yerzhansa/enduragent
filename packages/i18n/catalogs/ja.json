@@ -563,7 +563,19 @@
       "title": "アプリケーション",
       "unavailable": "アップデートを利用できません",
       "version": "バージョン{{version}}",
-      "versionUnknown": "不明"
+      "versionUnknown": "不明",
+      "downloadAction": "アップデートをダウンロード",
+      "available": "アップデートがあります",
+      "confirmDownload": "Windowsがダウンロードの確認を求めています",
+      "downloadingUpdate": "ダウンロード中: アップデート",
+      "downloadingUpdateMilestone": "ダウンロード中: アップデート — {{percent}}%",
+      "downloadingUpdateProgress": "ダウンロード中: アップデート — {{percent}}%（{{transferred}} / {{total}} MB）",
+      "downloadingUpdateProgressWithSpeed": "ダウンロード中: アップデート — {{percent}}%（{{transferred}} / {{total}} MB・{{speed}} MB/s）",
+      "ready": "アップデートの準備ができました",
+      "restartingUpdate": "再起動中、アップデートをインストールします",
+      "notInstalled": "アップデートはインストールされていません",
+      "notStarted": "アップデートを開始できませんでした。もう一度お試しください",
+      "installWindowDetail": "数分かかることがあります。また、Windowsから確認を求められる場合があります。"
     },
     "athlete": {
       "credentialMissing": "トレーニングアカウントの認証情報が接続されていません。上のセットアップ欄で接続してください。",
@@ -1302,7 +1314,8 @@
       "availableVersion": "バージョン{{version}}へのアップデートがあります",
       "installVersion": "再起動して更新、バージョン{{version}}",
       "restarting": "再起動中…",
-      "restartingVersion": "アップデートバージョン{{version}}をインストールするため再起動中"
+      "restartingVersion": "アップデートバージョン{{version}}をインストールするため再起動中",
+      "downloadVersion": "アップデートをダウンロード、バージョン{{version}}"
     },
     "views": {
       "activityReview": "アクティビティの確認",

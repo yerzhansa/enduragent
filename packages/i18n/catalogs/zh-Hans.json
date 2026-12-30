@@ -563,7 +563,19 @@
       "title": "应用",
       "unavailable": "更新不可用",
       "version": "版本 {{version}}",
-      "versionUnknown": "未知"
+      "versionUnknown": "未知",
+      "downloadAction": "下载更新",
+      "available": "有更新可用",
+      "confirmDownload": "Windows 正在请你确认是否下载",
+      "downloadingUpdate": "正在下载更新",
+      "downloadingUpdateMilestone": "正在下载更新 — {{percent}}%",
+      "downloadingUpdateProgress": "正在下载更新 — {{percent}}%（{{transferred}} / {{total}} MB）",
+      "downloadingUpdateProgressWithSpeed": "正在下载更新 — {{percent}}%（{{transferred}} / {{total}} MB · {{speed}} MB/s）",
+      "ready": "更新已就绪",
+      "restartingUpdate": "正在重启以安装更新",
+      "notInstalled": "更新未安装",
+      "notStarted": "更新未开始。请重试",
+      "installWindowDetail": "这可能需要几分钟，Windows 可能会要求确认。"
     },
     "athlete": {
       "credentialMissing": "尚未连接训练账号凭据。请在上方的设置区域连接。",
@@ -1302,7 +1314,8 @@
       "availableVersion": "有 {{version}} 版更新可用",
       "installVersion": "重启并更新至 {{version}} 版",
       "restarting": "正在重启…",
-      "restartingVersion": "正在重启以安装 {{version}} 版更新"
+      "restartingVersion": "正在重启以安装 {{version}} 版更新",
+      "downloadVersion": "下载更新 {{version}}"
     },
     "views": {
       "activityReview": "活动回顾",

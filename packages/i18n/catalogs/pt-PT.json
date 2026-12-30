@@ -523,7 +523,19 @@
       "title": "Aplicação",
       "unavailable": "Atualizações indisponíveis",
       "version": "Versão {{version}}",
-      "versionUnknown": "desconhecida"
+      "versionUnknown": "desconhecida",
+      "downloadAction": "Descarregar atualização",
+      "available": "Há uma atualização disponível",
+      "confirmDownload": "O Windows está a pedir-te que confirmes a descarga da atualização",
+      "downloadingUpdate": "A descarregar a atualização",
+      "downloadingUpdateMilestone": "A descarregar a atualização — {{percent}}%",
+      "downloadingUpdateProgress": "A descarregar a atualização — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "A descarregar a atualização — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "ready": "Há uma atualização pronta a instalar",
+      "restartingUpdate": "A reiniciar para instalar a atualização",
+      "notInstalled": "A atualização não foi instalada",
+      "notStarted": "A atualização não foi iniciada. Tenta novamente",
+      "installWindowDetail": "Isto pode demorar alguns minutos, e o Windows pode pedir-te que confirmes."
     },
     "athlete": {
       "credentialMissing": "Não há nenhuma credencial de conta de treino ligada. Usa a área de configuração acima para ligares uma.",
@@ -1314,7 +1326,8 @@
       "availableVersion": "Está disponível a atualização para a versão {{version}}",
       "installVersion": "Reiniciar para atualizar para a versão {{version}}",
       "restarting": "A reiniciar…",
-      "restartingVersion": "A reiniciar para instalar a atualização para a versão {{version}}"
+      "restartingVersion": "A reiniciar para instalar a atualização para a versão {{version}}",
+      "downloadVersion": "Descarregar atualização {{version}}"
     },
     "views": {
       "activityReview": "Revisão de atividades",

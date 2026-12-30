@@ -568,7 +568,19 @@
       "title": "Application",
       "unavailable": "Mises à jour indisponibles",
       "version": "Version {{version}}",
-      "versionUnknown": "inconnue"
+      "versionUnknown": "inconnue",
+      "downloadAction": "Télécharger la mise à jour",
+      "available": "Une mise à jour est disponible",
+      "confirmDownload": "Windows te demande de confirmer le téléchargement",
+      "downloadingUpdate": "Téléchargement de la mise à jour",
+      "downloadingUpdateMilestone": "Téléchargement de la mise à jour — {{percent}} %",
+      "downloadingUpdateProgress": "Téléchargement de la mise à jour — {{percent}} % ({{transferred}} / {{total}} Mo)",
+      "downloadingUpdateProgressWithSpeed": "Téléchargement de la mise à jour — {{percent}} % ({{transferred}} / {{total}} Mo · {{speed}} Mo/s)",
+      "ready": "Une mise à jour est prête",
+      "restartingUpdate": "Redémarrage pour installer la mise à jour",
+      "notInstalled": "La mise à jour n’a pas été installée",
+      "notStarted": "La mise à jour n’a pas démarré. Réessaie",
+      "installWindowDetail": "Cela peut prendre quelques minutes, et Windows te demandera peut-être de confirmer."
     },
     "athlete": {
       "credentialMissing": "Aucune donnée d’authentification de compte d’entraînement n’est connectée. Utilise la zone de configuration ci-dessus pour en connecter une.",
@@ -1314,7 +1326,8 @@
       "availableVersion": "La mise à jour {{version}} est disponible",
       "installVersion": "Redémarrer pour mettre à jour vers la version {{version}}",
       "restarting": "Redémarrage…",
-      "restartingVersion": "Redémarrage pour installer la mise à jour {{version}}"
+      "restartingVersion": "Redémarrage pour installer la mise à jour {{version}}",
+      "downloadVersion": "Télécharger la mise à jour {{version}}"
     },
     "views": {
       "activityReview": "Revue des activités",
