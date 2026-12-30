@@ -96,6 +96,29 @@ async function saved(): Promise<void> {
   );
 }
 
+const limitsButton = () => {
+  const button = document.querySelector<HTMLButtonElement>(
+    '[data-usage="plan-creation.limits.continue"]',
+  );
+  if (button === null) throw new TypeError("the limits step has no button to go on");
+  return button;
+};
+
+const PICK_LINE = "You pick your rides day by day in Chat.";
+
+function draftOf(overrides: Partial<NonNullable<Card["draft"]>>): NonNullable<Card["draft"]> {
+  const { draft } = planCreationCard("draft");
+  if (draft === null) throw new TypeError("the fixture has no Draft");
+  return { ...draft, ...overrides };
+}
+
+const basePlan = () =>
+  draftOf({
+    goal: { kind: "event", name: "Valley Gran Fondo", date: "1999-07-04" },
+    spanKind: "Base Plan",
+    computedWeeks: 30,
+  });
+
 const step = (name: string) => document.querySelector<HTMLElement>(`[data-parity="step.${name}"]`);
 
 async function withFirstDay<T>(day: 1 | 7, run: () => Promise<T>): Promise<T> {
@@ -424,6 +447,102 @@ describe("the limits step", () => {
     );
   });
 
+  it("reads the words left in the field before it goes on, and shows the limit first", async () => {
+    answers["plan_creation.read_limits"] = () => ({
+      status: "read",
+      rules: [TIME_OFF],
+      unmatched: [],
+    });
+    const user = await show(planCreationCard("limits"));
+    const field = screen.getByLabelText("Limits to plan around");
+    await user.type(field, "Away 24 to 27 Dec");
+    await user.click(limitsButton());
+    await waitFor(() =>
+      expect(sent("plan_creation.read_limits")).toEqual([{ text: "Away 24 to 27 Dec" }]),
+    );
+    const list = await screen.findByRole("list", { name: "Limits in this Plan" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(field).toHaveValue("");
+    expect(sent("plan_creation.set"), "nothing is confirmed before it is shown").toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() =>
+      expect(lastSet()).toMatchObject({ key: "limits", value: { rules: [TIME_OFF] } }),
+    );
+  });
+
+  it("reads words added after the first limit before it goes on", async () => {
+    let rules: PlanCreationLimitRule[] = [TIME_OFF];
+    answers["plan_creation.read_limits"] = () => ({ status: "read", rules, unmatched: [] });
+    const user = await show(planCreationCard("limits"));
+    const field = screen.getByLabelText("Limits to plan around");
+    await user.type(field, "Away 24 to 27 Dec{Enter}");
+    const list = await screen.findByRole("list", { name: "Limits in this Plan" });
+    rules = [HARD_SATURDAY];
+    await user.type(field, "No hard Saturdays");
+    await user.click(limitsButton());
+    await waitFor(() =>
+      expect(sent("plan_creation.read_limits").at(-1)).toEqual({ text: "No hard Saturdays" }),
+    );
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
+    expect(sent("plan_creation.set"), "nothing is confirmed before it is shown").toEqual([]);
+  });
+
+  it("names the button for the words that wait, and only for them", async () => {
+    const user = await show(planCreationCard("limits"));
+    const field = screen.getByLabelText("Limits to plan around");
+    expect(limitsButton()).toHaveTextContent("Skip");
+    await user.type(field, "   ");
+    expect(limitsButton()).toHaveTextContent("Skip");
+    await user.click(screen.getByRole("button", { name: "+ Days away" }));
+    expect(limitsButton(), "an untouched starter says nothing yet").toHaveTextContent("Skip");
+    await user.type(field, "24 to 27 Dec");
+    expect(limitsButton()).toHaveTextContent("Add limits");
+    await user.clear(field);
+    expect(limitsButton()).toHaveTextContent("Skip");
+  });
+
+  it("keeps the words after a failed read, says why, and then lets the athlete go on", async () => {
+    answers["plan_creation.read_limits"] = () => {
+      throw new Error("could not read");
+    };
+    const user = await show(planCreationCard("limits"));
+    const field = screen.getByLabelText("Limits to plan around");
+    await user.type(field, "Sore knee");
+    await user.click(limitsButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Those limits could not be read.");
+    expect(field).toHaveValue("Sore knee");
+    expect(sent("plan_creation.set")).toEqual([]);
+    expect(limitsButton()).toHaveTextContent("Skip");
+    await user.click(limitsButton());
+    await waitFor(() => expect(lastSet()).toMatchObject({ key: "limits", value: { rules: [] } }));
+  });
+
+  it("keeps words that hold no limit and says so", async () => {
+    answers["plan_creation.read_limits"] = () => ({
+      status: "read",
+      rules: [],
+      unmatched: ["I like gravel"],
+    });
+    const user = await show(planCreationCard("limits"));
+    const field = screen.getByLabelText("Limits to plan around");
+    await user.type(field, "I like gravel{Enter}");
+    await waitFor(() => expect(sent("plan_creation.read_limits")).toHaveLength(1));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Those limits could not be read.");
+    expect(field).toHaveValue("I like gravel");
+  });
+
+  it("calls the Draft below the limits a base Plan when the race comes after it", async () => {
+    answers["plan_creation.preview"] = () => ({ status: "previewed", draft: basePlan() });
+    await show(planCreationCard("limits"));
+    const summary = await screen.findByRole("article", { name: "Draft Plan, updated" });
+    expect(summary).not.toHaveTextContent("weeks to Valley Gran Fondo");
+    expect(summary).toHaveTextContent("3-week base Plan");
+    expect(summary).toHaveTextContent(
+      "This base Plan ends Sun 27 Dec; Valley Gran Fondo comes later, on Sun 4 Jul.",
+    );
+  });
+
   it("returns to the goal or week from their answered rows", async () => {
     const user = await show(planCreationCard("limits"));
     await user.click(screen.getByRole("button", { name: "Change week" }));
@@ -514,6 +633,28 @@ describe("the Draft", () => {
     const draft = screen.getByRole("article", { name: "3 weeks to Valley Gran Fondo" });
     expect(draft).toHaveTextContent("Weeks 1 and 2 go to intervals.icu after you approve them.");
     expect(draft).not.toHaveTextContent("Calendar updates wait");
+  });
+
+  it("calls a Draft that ends before the race a base Plan and says when each comes", async () => {
+    await show(planCreationCard("draft", { draft: basePlan() }));
+    const title = screen.getByRole("heading", { level: 3 });
+    expect(title).not.toHaveTextContent("weeks to Valley Gran Fondo");
+    expect(title).toHaveTextContent("3-week base Plan");
+    expect(screen.getByRole("article", { name: "3-week base Plan" })).toHaveTextContent(
+      "This base Plan ends Sun 27 Dec; Valley Gran Fondo comes later, on Sun 4 Jul.",
+    );
+  });
+
+  it("does not promise Weeks 1 and 2 to intervals.icu when the ride days change", async () => {
+    await show(
+      planCreationCard("draft", {
+        draft: draftOf({ mode: "flexible" }),
+        calendarWindow: CONNECTED_WINDOW,
+      }),
+    );
+    const draft = screen.getByRole("article", { name: "3 weeks to Valley Gran Fondo" });
+    expect(draft).not.toHaveTextContent("Weeks 1 and 2 go to intervals.icu");
+    expect(draft).toHaveTextContent("Nothing goes to intervals.icu until you approve.");
   });
 
   it("names a limit under an hour in minutes in its answers", async () => {
@@ -723,6 +864,41 @@ describe("Activate and Discard", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(trigger).toHaveFocus());
     expect(sent("plan_creation.activate")).toEqual([]);
+  });
+
+  it.each([
+    {
+      state: "a first Plan",
+      window: CONNECTED_WINDOW,
+      note: "Nothing goes to intervals.icu until you approve.",
+    },
+    {
+      state: "intervals.icu not connected",
+      window: null,
+      note: "Calendar updates wait until intervals.icu is connected.",
+    },
+  ])("says how rides are picked when the ride days change: $state", async (row) => {
+    const user = await show(
+      planCreationCard("draft", {
+        draft: draftOf({ mode: "flexible" }),
+        calendarWindow: row.window,
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Activate Plan" }));
+    const dialog = await screen.findByRole("dialog", { name: "Activate Plan?" });
+    expect(dialog).not.toHaveTextContent("your first two Training Weeks");
+    expect(dialog).toHaveTextContent(PICK_LINE);
+    expect(dialog).toHaveTextContent(row.note);
+  });
+
+  it("promises the first two Training Weeks when the ride days are fixed", async () => {
+    const user = await show(planCreationCard("draft", { calendarWindow: CONNECTED_WINDOW }));
+    await user.click(screen.getByRole("button", { name: "Activate Plan" }));
+    const dialog = await screen.findByRole("dialog", { name: "Activate Plan?" });
+    expect(dialog).toHaveTextContent(
+      "Nothing goes to intervals.icu until you approve. The Calendar opens next with your first two Training Weeks.",
+    );
+    expect(dialog).not.toHaveTextContent(PICK_LINE);
   });
 
   it("Escape closes the Discard dialog, puts focus back on Discard and discards nothing", async () => {

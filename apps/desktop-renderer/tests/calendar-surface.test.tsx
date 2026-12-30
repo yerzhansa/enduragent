@@ -113,6 +113,89 @@ describe("the Calendar page", () => {
     expect(screen.getByText("Race 1 Feb")).toBeInTheDocument();
   });
 
+  it("does not call an open day a rest day when the athlete picks each ride", () => {
+    const weeks = [week(1, MONDAY), week(2, 19980112)];
+    const picks = Object.assign(
+      plan(MONDAY, weeks, [workout(1, 19980117), workout(2, 19980118)], { currentWeek: 2 }),
+      { mode: "flexible" as const },
+    );
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, picks),
+      range: { firstRowStart: MONDAY, rowCount: 2 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const cell = (dateKey: number) => document.querySelector(`[data-date-key="${dateKey}"]`);
+    expect(cell(19980117)).toHaveTextContent("Endurance 1");
+    expect(cell(19980118)).toHaveTextContent("Endurance 2");
+    expect(screen.queryAllByText("Rest day")).toEqual([]);
+    for (const dateKey of [MONDAY, TODAY, 19980116])
+      expect(cell(dateKey)).toHaveTextContent("No ride picked");
+    expect(screen.getByText("You pick your rides day by day in Chat.")).toBeInTheDocument();
+  });
+
+  it("says no planned time and no intervals.icu state for a week with no picked ride", () => {
+    const picks = Object.assign(
+      plan(
+        MONDAY,
+        [
+          week(1, MONDAY, { plannedS: 0 }),
+          week(2, 19980112, { plannedS: 0, status: { kind: "on-intervals" } }),
+          week(3, 19980119, { plannedS: 0, status: { kind: "on-intervals" } }),
+          week(4, 19980126, { plannedS: 0, status: { kind: "goes-out", onDateKey: 19980119 } }),
+        ],
+        [],
+        { currentWeek: 2 },
+      ),
+      { mode: "flexible" as const },
+    );
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, picks),
+      range: { firstRowStart: MONDAY, rowCount: 4 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const labels = screen.getAllByRole("rowheader").map((label) => label.textContent);
+    expect(labels).toEqual([
+      "Week 15–11 Jan",
+      "Week 212–18 Jan",
+      "Week 319–25 Jan",
+      "Week 426 Jan–1 Feb",
+    ]);
+  });
+
+  it("keeps the finished time of a week with no picked ride", () => {
+    const race = workout(1, 19980111, {
+      name: "Valley Gran Fondo",
+      race: "goal",
+      outcome: { kind: "race", activityId: "r".repeat(64), actualDurationS: 9_000 },
+      doneS: 9_000,
+    });
+    const picks = Object.assign(
+      plan(
+        MONDAY,
+        [
+          week(1, MONDAY, { plannedS: 0, doneS: 9_000, status: { kind: "passed" } }),
+          week(2, 19980112, { plannedS: 0 }),
+        ],
+        [race],
+        { currentWeek: 2 },
+      ),
+      { mode: "flexible" as const },
+    );
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, picks),
+      range: { firstRowStart: MONDAY, rowCount: 2 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const labels = screen.getAllByRole("rowheader").map((label) => label.textContent);
+    expect(labels).toEqual(["Week 15–11 Jan2h 30m", "Week 212–18 Jan"]);
+  });
+
   it("moves through weeks and jumps to a season week", async () => {
     const user = userEvent.setup();
     const bound = show({

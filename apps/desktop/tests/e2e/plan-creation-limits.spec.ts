@@ -106,6 +106,58 @@ test.describe("Plan creation's anything to plan around step", () => {
     }
   });
 
+  test("words in the limits field are used when the athlete presses the button without Enter", async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
+    try {
+      const { page, backend } = scenario;
+      await reachLimits(scenario);
+      const goOn = stepCard(page, "limits").locator('[data-usage="plan-creation.limits.continue"]');
+      backend.checker.understandLimits("No rides on Fridays", {
+        rules: [{ kind: "weekday-unavailable", day: 5 }],
+        unmatched: [],
+      });
+      backend.checker.understandLimits("Away 24 to 27 January", {
+        rules: [{ kind: "time-off", start: "1998-01-24", end: "1998-01-27" }],
+        unmatched: [],
+      });
+
+      await field(page).fill("No rides on Fridays");
+      await goOn.click();
+      await expect(chips(page).or(draftCard(page)), "the press does something").toBeVisible();
+      expect(
+        await draftCard(page).count(),
+        "the athlete sees the limit before the Draft is made",
+      ).toBe(0);
+      await expect(chips(page).getByRole("listitem")).toHaveText(["No rides on Fri"]);
+      await expect(field(page)).toHaveValue("");
+
+      await field(page).fill("Away 24 to 27 January");
+      await goOn.click();
+      await expect(
+        chips(page).getByRole("listitem"),
+        "words added after the first limit are read too",
+      ).toHaveText(["No rides on Fri", "Away Sat 24 Jan to Tue 27 Jan"]);
+      await expect(field(page)).toHaveValue("");
+
+      await goOn.click();
+      await expect(draftCard(page)).toBeVisible();
+      const row = answers(page).locator('[data-parity="draft.answer.limits"]');
+      await expect(row).toContainText("No rides on Fri");
+      await expect(row).toContainText("Away Sat 24 Jan to Tue 27 Jan");
+      expect(await storedLimits(scenario)).toEqual({
+        rules: [
+          { kind: "weekday-unavailable", day: 5 },
+          { kind: "time-off", start: "1998-01-24", end: "1998-01-27" },
+        ],
+      });
+    } finally {
+      await scenario.finish();
+    }
+  });
+
   test("seeds the field from each quick-add chip and reads the finished words", async ({
     playwright,
   }, testInfo) => {
