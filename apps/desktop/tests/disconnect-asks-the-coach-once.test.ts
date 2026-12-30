@@ -10,11 +10,19 @@ import { CredentialRuntimeRefusal } from "../src/main/credential-vault.js";
 const QUESTION_LIMIT_MS = 10_000;
 const LATE = new CoachClientCallTimeoutError("configureRuntime", 30_000);
 
-function answer(intervals: Record<string, unknown>) {
+type Slot = "intervals-icu" | "anthropic";
+
+function answer(slot: Slot, said: Record<string, unknown>) {
+  const [llm, intervals] = slot === "intervals-icu" ? [{}, said] : [said, {}];
   return {
     schemaVersion: 3,
-    llm: { provider: "anthropic", model: "synthetic-model", credential_configured: true },
-    intervals: { athlete_id: "0", credential_verification_pending: false, ...intervals },
+    llm: { provider: "anthropic", model: "synthetic-model", credential_configured: true, ...llm },
+    intervals: {
+      athlete_id: "0",
+      credential_configured: true,
+      credential_verification_pending: false,
+      ...intervals,
+    },
     session: {},
   };
 }
@@ -44,81 +52,99 @@ function coachThat(removal: () => Promise<unknown>, question: () => Promise<unkn
 
 const isLate = () => Promise.reject(LATE);
 
-describe("a Disconnect of intervals.icu that ended with an error", () => {
-  beforeEach(() => void vi.useFakeTimers());
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-
-  it("worked when the coach says that it has no key", async () => {
-    const { authority, asked } = coachThat(isLate, async () =>
-      answer({ credential_configured: false }),
-    );
-    await expect(authority.clearCredential("intervals-icu")).resolves.toBe("cleared");
-    expect(asked).toEqual(["configureRuntime", "getRuntimeConfig"]);
-  });
-
-  it.each([
-    ["still has a key", async () => answer({ credential_configured: true })],
-    [
-      "has a key that it did not check yet",
-      async () => answer({ credential_configured: false, credential_verification_pending: true }),
-    ],
-    ["does not say if it has a key", async () => answer({})],
-    ["gives an empty answer", async () => ({})],
-    ["gives no answer at all", async () => undefined],
-    ["answers with an error", async () => Promise.reject(new CoachRpcRemoteError(-32603, "x"))],
-  ])("did not work when the coach %s", async (_name, question) => {
-    const { authority, asked } = coachThat(isLate, question);
-    await expect(authority.clearCredential("intervals-icu")).rejects.toBe(LATE);
-    expect(asked).toEqual(["configureRuntime", "getRuntimeConfig"]);
-  });
-
-  it("did not work when the coach does not answer in time", async () => {
-    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-      const limit = new AbortController();
-      setTimeout(() => limit.abort(new DOMException("timed out", "TimeoutError")), ms);
-      return limit.signal;
+describe.each(["intervals-icu", "anthropic"] as const)(
+  "a removal of the %s key that ended with an error",
+  (slot) => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
     });
-    const { authority } = coachThat(isLate, () => new Promise(() => undefined));
-    const end = vi.fn();
-    void authority.clearCredential("intervals-icu").catch(end);
-    await vi.advanceTimersByTimeAsync(QUESTION_LIMIT_MS - 1);
-    expect(end).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(end).toHaveBeenCalledExactlyOnceWith(LATE);
+
+    it("worked when the coach says that it has no key", async () => {
+      const { authority, asked } = coachThat(isLate, async () =>
+        answer(slot, { credential_configured: false }),
+      );
+      await expect(authority.clearCredential(slot)).resolves.toBe("cleared");
+      expect(asked).toEqual(["configureRuntime", "getRuntimeConfig"]);
+    });
+
+    it.each([
+      ["still has a key", async () => answer(slot, { credential_configured: true })],
+      [
+        "does not say if it has a key",
+        async () => answer(slot, { credential_configured: undefined }),
+      ],
+      ["gives an empty answer", async () => ({})],
+      ["gives no answer at all", async () => undefined],
+      ["answers with an error", async () => Promise.reject(new CoachRpcRemoteError(-32603, "x"))],
+    ])("did not work when the coach %s", async (_name, question) => {
+      const { authority, asked } = coachThat(isLate, question);
+      await expect(authority.clearCredential(slot)).rejects.toBe(LATE);
+      expect(asked).toEqual(["configureRuntime", "getRuntimeConfig"]);
+    });
+
+    it("did not work when the coach does not answer in time", async () => {
+      vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+        const limit = new AbortController();
+        setTimeout(() => limit.abort(new DOMException("timed out", "TimeoutError")), ms);
+        return limit.signal;
+      });
+      const { authority } = coachThat(isLate, () => new Promise(() => undefined));
+      const end = vi.fn();
+      void authority.clearCredential(slot).catch(end);
+      await vi.advanceTimersByTimeAsync(QUESTION_LIMIT_MS - 1);
+      expect(end).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(end).toHaveBeenCalledExactlyOnceWith(LATE);
+    });
+
+    it.each([
+      ["because a reply runs", "busy-replying"],
+      ["because the environment manages the key", "managed-by-environment"],
+    ])("is not asked about when the coach refused it %s", async (_name, reason) => {
+      const { authority, asked } = coachThat(
+        async () => ({ schemaVersion: 3, status: "refused", reason }),
+        async () => answer(slot, { credential_configured: false }),
+      );
+      const end = authority.clearCredential(slot);
+      if (reason === "managed-by-environment") await expect(end).resolves.toBe(reason);
+      else await expect(end).rejects.toBeInstanceOf(CredentialRuntimeRefusal);
+      expect(asked).toEqual(["configureRuntime"]);
+    });
+  },
+);
+
+describe("an answer that is no proof", () => {
+  it("an intervals.icu key that the coach did not check yet", async () => {
+    const { authority } = coachThat(isLate, async () =>
+      answer("intervals-icu", {
+        credential_configured: false,
+        credential_verification_pending: true,
+      }),
+    );
+    await expect(authority.clearCredential("intervals-icu")).rejects.toBe(LATE);
+  });
+
+  it("another AI provider is active and has no key", async () => {
+    const { authority } = coachThat(isLate, async () =>
+      answer("anthropic", { provider: "openai", credential_configured: false }),
+    );
+    await expect(authority.clearCredential("anthropic")).rejects.toBe(LATE);
+  });
+
+  it("an AI provider has no key, but intervals.icu still has one", async () => {
+    const { authority } = coachThat(isLate, async () =>
+      answer("anthropic", { credential_configured: false }),
+    );
+    await expect(authority.clearCredential("intervals-icu")).rejects.toBe(LATE);
   });
 });
 
-describe("the coach is not asked", () => {
-  it("after it refused the Disconnect because a reply runs", async () => {
-    const { authority, asked } = coachThat(
-      async () => ({ schemaVersion: 3, status: "refused", reason: "busy-replying" }),
-      async () => answer({ credential_configured: false }),
-    );
-    await expect(authority.clearCredential("intervals-icu")).rejects.toBeInstanceOf(
-      CredentialRuntimeRefusal,
-    );
-    expect(asked).toEqual(["configureRuntime"]);
-  });
-
-  it("about a key that the environment manages", async () => {
-    const { authority, asked } = coachThat(
-      async () => ({ schemaVersion: 3, status: "refused", reason: "managed-by-environment" }),
-      async () => answer({ credential_configured: false }),
-    );
-    await expect(authority.clearCredential("intervals-icu")).resolves.toBe(
-      "managed-by-environment",
-    );
-    expect(asked).toEqual(["configureRuntime"]);
-  });
-
-  it("about the key of an AI provider", async () => {
-    const { authority, asked } = coachThat(isLate, async () =>
-      answer({ credential_configured: false }),
-    );
-    await expect(authority.clearCredential("anthropic")).rejects.toBe(LATE);
-    expect(asked).toEqual(["configureRuntime"]);
-  });
+it("the coach is not asked about the ChatGPT sign-in", async () => {
+  const { authority, asked } = coachThat(isLate, async () =>
+    answer("anthropic", { provider: "openai-codex", credential_configured: false }),
+  );
+  await expect(authority.clearCredential("openai-codex")).rejects.toBe(LATE);
+  expect(asked).toEqual(["configureRuntime"]);
 });
