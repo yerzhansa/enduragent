@@ -73,12 +73,6 @@ export const cyclingSport = {
     const tokens: string[] = [...CYCLING_VOCABULARY];
     const profile = memory.read("cycling-profile");
     if (profile) {
-      // \bFTP\b prevents matching "SoftPlate" etc. Separator class accepts FTP 247,
-      // FTP: 247, FTP, 247, FTP - 247. Unit optional. Digit range 2-3 (50-999W)
-      // rejects 4-digit year collisions like "FTP test 2024-06: 240W" → matches 240,
-      // not 2024. Trailing \b ensures we don't capture "FTP 247abc". First match
-      // only — historical FTPs aren't identity-defining and would balloon
-      // false-positive surface.
       const match = profile.match(/\bFTP\b[\s:,-]*(\d{2,3})\s*[wW]?\b/);
       if (match) {
         tokens.push(`FTP ${match[1]}W`);
@@ -91,9 +85,6 @@ export const cyclingSport = {
   athleteProfileSchema,
   tools: (deps: CoreDeps): readonly ToolRegistration[] => {
     const sections = getEffectiveSections(cyclingSport);
-    // Per ADR-0004: compose four tool buckets — memory (Pure-Core),
-    // intervals Pure-Core, intervals Core-with-sport-config, and the
-    // sport-specific cycling tools.
     const toolset = {
       ...createMemoryTools(deps.memory, sections, {
         bindProvenance: deps.bindMemoryToolProvenance,
@@ -115,14 +106,10 @@ export const cyclingSport = {
     return Object.entries(toolset).map(([name, t]) => ({
       name,
       description: (t as { description?: string }).description ?? "",
-      // Vercel AI SDK wraps the Zod schema into a FlexibleSchema that
-      // doesn't expose the raw ZodTypeAny; introspection lives on `tool`.
       inputSchema: z.unknown(),
       tool: t,
     }));
   },
-  // Fresh array per call so composing sports can spread it without sharing a
-  // mutable reference.
   referenceAdapters: (): readonly ReferenceSportAdapter[] => [cyclingReferenceAdapter],
 } satisfies Sport & {
   readonly prescriptionCapability: typeof CYCLING_PRESCRIPTION_CAPABILITY;

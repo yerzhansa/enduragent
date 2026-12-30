@@ -198,7 +198,6 @@
     "packages/sport-cycling/src/reference/dfa-a1.ts": 4,
     "packages/sport-cycling/src/reference/power-curve-delta.ts": 3,
     "packages/sport-cycling/src/schemas.ts": 15,
-    "packages/sport-cycling/src/sport.ts": 13,
     "packages/sport-cycling/src/templates.ts": 21,
     "packages/sport-cycling/tests/cycling-must-preserve.test.ts": 3,
     "packages/sport-cycling/tests/intervals-serializer.test.ts": 1,
