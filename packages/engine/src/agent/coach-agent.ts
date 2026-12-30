@@ -349,6 +349,7 @@ export class CoachAgent {
       : await loadAthleteSnapshotBlock(read);
     const context = this.memory.getContext({ excludeSections: this.excludedSectionNames });
     if (reply !== undefined) recordCutSections(reply, sectionsCutInInstructions(context));
+
     const systemPrompt = buildSystemPrompt(
       this.sport,
       this.memory,
