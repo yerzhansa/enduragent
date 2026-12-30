@@ -11,6 +11,12 @@ const CoverageSchema = z.object({
 
 const SOURCE_PATH_RE = /\b(?:packages|apps)\/[A-Za-z0-9_./-]+\.tsx?\b/gu;
 
+const SHARED_RUNNER_IMPORT_RE = /from "[./]+\/run-model\.ts"/u;
+const SHARED_RUNNER_PREFIXES: readonly string[] = [
+  "verification/run-model.ts",
+  "verification/run-model/",
+];
+
 const FALLBACK_PREFIXES: Readonly<Record<string, readonly string[]>> = {
   "verify-desktop-chat": [
     "packages/coach/src/desktop-chat/",
@@ -39,6 +45,7 @@ export interface ModelSuite {
   readonly tlaCount: number;
   readonly coveredFiles: readonly string[];
   readonly coveredPrefixes: readonly string[];
+  readonly runnerPrefixes: readonly string[];
 }
 
 export interface AffectedSuite {
@@ -115,6 +122,9 @@ export function discoverModelSuites(repoRoot: string): ModelSuite[] {
       tlaCount,
       coveredFiles: [...covered].sort(),
       coveredPrefixes: prefixes,
+      runnerPrefixes: SHARED_RUNNER_IMPORT_RE.test(readFileSync(runnerAbs, "utf8"))
+        ? SHARED_RUNNER_PREFIXES
+        : [],
     });
   }
 
@@ -132,9 +142,10 @@ export function selectAffectedSuites(
 
   for (const suite of suites) {
     const coveredSet = new Set(suite.coveredFiles);
+    const prefixes = [...suite.coveredPrefixes, ...suite.runnerPrefixes];
     const reasons: string[] = [];
     for (const file of normalizedChanged) {
-      if (coveredSet.has(file) || suite.coveredPrefixes.some((prefix) => file.startsWith(prefix))) {
+      if (coveredSet.has(file) || prefixes.some((prefix) => file.startsWith(prefix))) {
         reasons.push(file);
       }
     }
