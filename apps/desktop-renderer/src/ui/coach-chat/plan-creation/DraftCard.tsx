@@ -10,7 +10,7 @@ import { hasWorkouts, type EditableStep } from "../../../coach-chat/plan-creatio
 import { shownDraft } from "../../../coach-chat/shown-draft";
 import { DraftChips } from "./DraftChips";
 import { DraftWeeks } from "./DraftWeeks";
-import { builtFromIntervals, draftTitle, draftTotals } from "./draft-text";
+import { basePlanNote, builtFromIntervals, draftTitle, draftTotals } from "./draft-text";
 import { limitText } from "./limit-text";
 import {
   ActivateOpenerContext,
@@ -144,6 +144,7 @@ export function DraftCard(props: {
   const flow = usePlanCreation();
   const draftChanged = useScreen((screen) => screen.draftChanged);
   const draft = props.model.draft;
+  const baseNote = draft === null ? null : basePlanNote(props.text, draft);
   const problem = props.model.draftProblem;
   const titleId = `plan-creation-draft-${props.model.creationId}`;
   return (
@@ -169,6 +170,11 @@ export function DraftCard(props: {
             ? say("coachChat.planCreation.draft.noWorkoutsTitle")
             : draftTitle(props.text, props.model, draft)}
         </h3>
+        {baseNote === null ? null : (
+          <p className="mt-1 mb-1 text-sm leading-5 [overflow-wrap:anywhere] text-ink">
+            {baseNote}
+          </p>
+        )}
         <p className="mt-0.5 mb-0 text-xs leading-4 text-ink-2">
           {draft === null
             ? problem === null

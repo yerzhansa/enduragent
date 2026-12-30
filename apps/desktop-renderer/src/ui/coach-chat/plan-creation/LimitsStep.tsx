@@ -7,7 +7,7 @@ import { coachAiChoicesShown, setupReady } from "../../../state/onboarding-slice
 import { useEnduragentStore } from "../../../state/store";
 import { KeepFocusButton } from "../../kit-next/keep-focus";
 import { RemovableChip } from "../../kit/RemovableChip";
-import { draftTitle, draftTotals } from "./draft-text";
+import { basePlanNote, draftTitle, draftTotals } from "./draft-text";
 import { limitText } from "./limit-text";
 import { SectionLabel, StepFooter, usePlanCreation } from "./parts";
 import type { PlanCreationText } from "./text";
@@ -29,6 +29,7 @@ export function LimitsDraftSummary(props: {
   const preview = props.editor.preview;
   if (preview === null) return null;
   const count = props.editor.rules.length;
+  const baseNote = preview.kind === "draft" ? basePlanNote(props.text, preview.draft) : null;
   return (
     <article
       aria-label={say("coachChat.planCreation.limits.summaryLabel")}
@@ -49,6 +50,11 @@ export function LimitsDraftSummary(props: {
           <div className="mt-1 text-base leading-6 font-medium">
             {draftTitle(props.text, props.model, preview.draft)}
           </div>
+          {baseNote === null ? null : (
+            <p className="mt-1 mb-0 text-xs leading-4 [overflow-wrap:anywhere] text-ink">
+              {baseNote}
+            </p>
+          )}
           <div className="mt-1 text-xs leading-4 text-ink-2">
             {draftTotals(props.text, preview.draft)}
           </div>
