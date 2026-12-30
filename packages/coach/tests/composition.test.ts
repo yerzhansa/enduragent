@@ -61,6 +61,7 @@ import {
 import { INTERVALS_CREDENTIAL_APPROVAL_TTL_MS } from "../src/intervals-credential-approval.js";
 import { checkHomeReadiness } from "../src/readiness.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
+import { holdsNoStoreLane } from "../src/store-runtime.js";
 import { seedReviewRide } from "./helpers/review-ride.js";
 import type { PlanCreationInputValue } from "../src/plan-creation-input.js";
 import { activatePlanCreation, FITNESS_GOAL } from "./helpers/plan-creation-v2.js";
@@ -297,16 +298,20 @@ function runtime(
       trace.push("run-window");
       return { published: true, counts: ledger.snapshot(), legacySucceeded: true };
     });
-  let admission = Promise.resolve();
-  const runExclusive: LocalStoreRuntime["runExclusive"] = (work) => {
-    const run = () => work(new AbortController().signal);
-    const task = admission.then(run, run);
-    admission = task.then(
-      () => undefined,
-      () => undefined,
-    );
-    return task;
+  const lane = (): LocalStoreRuntime["runExclusive"] => {
+    let admission = Promise.resolve();
+    return (work) => {
+      const run = () => work(new AbortController().signal);
+      const task = admission.then(run, run);
+      admission = task.then(
+        () => undefined,
+        () => undefined,
+      );
+      return task;
+    };
   };
+  const runExclusive = lane();
+  const onWindowLane = lane();
   return {
     athleteData: athleteData(),
     currentDroppedActivities: () => EMPTY_DROPPED_ACTIVITIES,
@@ -316,15 +321,15 @@ function runtime(
       droppedActivities: EMPTY_DROPPED_ACTIVITIES,
     }),
     async runWindowAfter(work) {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return { ...(await runWindow()), droppedActivities: EMPTY_DROPPED_ACTIVITIES };
     },
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => onWindowLane((signal) => work(signal, holdsNoStoreLane)),
     abortActiveWindow: () => () => {},
     async runActivityWrite(work) {
       return {
-        value: await runExclusive(work),
+        value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
         activityReadAvailable: true,
       };
     },
@@ -2138,7 +2143,7 @@ describe("local coach composition", () => {
     }).snapshot();
     const selectedRuntime = runtime(trace);
     const runWindowAfter = vi.fn<LocalStoreRuntime["runWindowAfter"]>(async (work) => {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       const current = runtimeOptions?.readConfig?.();
       if (current === undefined) throw new Error("Expected live runtime configuration.");
       windows.push({ ...current.intervals });
@@ -2357,7 +2362,7 @@ describe("local coach composition", () => {
       let runtimeOptions: LocalStoreRuntimeOptions | undefined;
       const selectedRuntime = runtime();
       const runWindowAfter = vi.fn<LocalStoreRuntime["runWindowAfter"]>(async (work) => {
-        await work(new AbortController().signal, globalThis.fetch);
+        await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
         windows.push(runtimeOptions?.readConfig?.().intervals.apiKey ?? "");
         return selectedRuntime.runWindow();
       });
@@ -2696,7 +2701,7 @@ describe("local coach composition", () => {
     const selectedRuntime = runtime(trace);
     const runWindowAfter = vi.fn<LocalStoreRuntime["runWindowAfter"]>((work) =>
       selectedRuntime.runExclusive(async (signal) => {
-        await work(signal, globalThis.fetch);
+        await work(signal, globalThis.fetch, holdsNoStoreLane);
         const current = runtimeOptions?.readConfig?.();
         if (current === undefined) throw new Error("Expected live runtime configuration.");
         windows.push({ ...current.intervals });
@@ -2790,7 +2795,7 @@ describe("local coach composition", () => {
     const runWindowAfter = vi.fn<LocalStoreRuntime["runWindowAfter"]>((work) => {
       windowController = new AbortController();
       activeWindow = (async () => {
-        await work(windowController!.signal, globalThis.fetch);
+        await work(windowController!.signal, globalThis.fetch, holdsNoStoreLane);
         return {
           published: true,
           counts,
@@ -5865,7 +5870,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     const runWindowAfter = vi.fn<LocalStoreRuntime["runWindowAfter"]>(async (work) => {
       const previous = active;
       if (previous !== undefined) await Promise.allSettled([previous]);
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return launchWindow();
     });
     const baseRuntime = runtime();

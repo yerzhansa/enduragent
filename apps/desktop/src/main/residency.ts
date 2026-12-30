@@ -60,6 +60,7 @@ export interface DesktopResidencyInput {
   ) => void;
   readonly observe?: (event: DesktopResidencyEvent) => void;
   readonly onTrayItem?: (item: DesktopTrayItem) => void;
+  readonly holdMainWindow?: () => boolean;
 }
 
 export type DesktopTrayItem = "open" | "settings" | "start-at-login" | "quit";
@@ -102,6 +103,7 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
     if (platform !== "win32" || managedWindows.has(window)) return;
     managedWindows.add(window);
     window.on("close", (event) => {
+      if (input.holdMainWindow?.() === true) return event.preventDefault();
       if (closed || quitRequested) return;
       event.preventDefault();
       window.hide();

@@ -33,6 +33,7 @@ import { createInvocationCoordinator } from "../../src/daemon/invocation-coordin
 import type { DesktopChat } from "../../src/desktop-chat/wire.js";
 import type { CoachStoreWriterContext } from "../../src/runtime.js";
 import { TEST_CREDITS_PER_USD, TEST_STARTER_CREDITS, usdFor } from "./free-coach-service.js";
+import { holdsNoStoreLane } from "../../src/store-runtime.js";
 
 export const FREE_COACH_KEY = `sk-or-v1-${"0".repeat(64)}`;
 export const MODEL_A = "vendor/free-coach-model-a";
@@ -255,13 +256,16 @@ function storeRuntime(): LocalStoreRuntime {
     attemptLedgerForRun: () => ledger,
     runWindow,
     async runWindowAfter(work) {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return runWindow();
     },
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     async runActivityWrite(work) {
-      return { value: await runExclusive(work), activityReadAvailable: true };
+      return {
+        value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
+        activityReadAvailable: true,
+      };
     },
     abortActiveWindow: () => () => {},
     startScheduler() {},

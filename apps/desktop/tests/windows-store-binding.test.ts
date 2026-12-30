@@ -189,14 +189,14 @@ describe("Windows Store calls", () => {
 
   it.each([
     [
-      "a failed package under a completed call",
+      "a failed and a canceled package under a completed call",
       [
         { ...nativeStatus, state: 5 },
-        { ...nativeStatus, state: 3 },
+        { ...nativeStatus, state: 4 },
       ],
       [
         { ...nativeStatus, state: "other-error" },
-        { ...nativeStatus, state: "completed" },
+        { ...nativeStatus, state: "canceled" },
       ],
     ],
     ["no package", [], []],
