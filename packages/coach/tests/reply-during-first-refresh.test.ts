@@ -477,6 +477,24 @@ describe("a save while the first refresh waits for a reply", { timeout: 15_000 }
     const settings = await app.coach.operations.getRuntimeConfig({});
     expect(settings.intervals.athlete_id).toBe(athleteId);
   });
+
+  it("starts the refresh again when a disconnect ended it and is then refused", async () => {
+    const held = gate();
+    const app = await openCoach({ download: () => held.opened });
+    app.ownerAnswer.open();
+    const refreshed = app.refresh();
+    await vi.waitFor(() => expect(app.downloads()).toBe(1));
+    const save = app.save(disconnect);
+    await app.send("after the disconnect");
+    await app.replyRuns();
+    held.open();
+    await expect(refreshed).rejects.toThrow("intervals.icu credential cleared");
+    await vi.waitFor(() => expect(save.answer()).toEqual(busyReplying));
+    app.modelAnswer.open();
+    await app.replyEnds();
+    await vi.waitFor(() => expect(app.downloads()).toBe(2), { timeout: REPLY_MUST_END_MS });
+    await app.swapIsDone();
+  });
 });
 
 describe("a tried again Delete everything", { timeout: 15_000 }, () => {
