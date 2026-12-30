@@ -1242,6 +1242,7 @@
         "then": "{{first}}, then {{next}}",
         "title": "Phases"
       },
+      "pickDaily": "You pick your rides day by day in Chat.",
       "quick": {
         "longerWeekendRide": "Longer weekend ride",
         "oneLessHardDay": "One less hard day",
@@ -1265,6 +1266,7 @@
       "syncTomorrow": "Nothing changes on intervals.icu until you approve the calendar changes on the next screen.",
       "syncWait": "Calendar updates wait until {{service}} is connected.",
       "title": "Plan creation",
+      "untilApprove": "Nothing goes to intervals.icu until you approve.",
       "week": {
         "alsoUsed": "Also used: you rode in {{ridden}} of {{weeks}} weeks.",
         "alsoUsedEstimate": "Also used: you rode in {{ridden}} of {{weeks}} weeks, and your estimated FTP is {{watts}} W.",
@@ -1927,6 +1929,7 @@
       },
       "day": {
         "beforePlan": "Before the Plan",
+        "notPicked": "No ride picked",
         "rest": "Rest day",
         "today": "{{day}} · Today",
         "weekStarts": "{{day}} · Week {{week}}"

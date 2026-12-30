@@ -556,7 +556,13 @@ function DayCell(props: {
         />
       ))}
       {empty && day.place === "in-plan" ? (
-        <span className="p-0.5 text-xs text-ink-2">{say("plan.calendar.day.rest")}</span>
+        <span className="p-0.5 text-xs text-ink-2">
+          {say(
+            read.plan?.mode === "flexible"
+              ? "plan.calendar.day.notPicked"
+              : "plan.calendar.day.rest",
+          )}
+        </span>
       ) : null}
       {empty && day.place === "before-plan" ? (
         <span className="p-0.5 text-xs text-ink-2">{say("plan.calendar.day.beforePlan")}</span>
@@ -698,6 +704,7 @@ export function CalendarGrid(props: {
             <RowLabelCell
               label={rowLabel(row, props.read.todayDateKey)}
               row={row}
+              plan={props.read.plan}
               today={props.read.todayDateKey}
               connected={props.read.calendarConnected}
               text={text}

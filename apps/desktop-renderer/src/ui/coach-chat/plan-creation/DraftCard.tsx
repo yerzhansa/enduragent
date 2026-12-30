@@ -110,7 +110,11 @@ function DraftFooter(props: {
           ? null
           : props.model.calendarWindow === null
             ? say("coachChat.planCreation.syncWait", { service: "intervals.icu" })
-            : say("coachChat.planCreation.draft.footer")
+            : say(
+                props.draft.mode === "flexible"
+                  ? "coachChat.planCreation.untilApprove"
+                  : "coachChat.planCreation.draft.footer",
+              )
       }
     >
       {props.draft === null ? null : (
