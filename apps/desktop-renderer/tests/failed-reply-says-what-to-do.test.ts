@@ -5,6 +5,7 @@ import { EMPTY_CHAT } from "../src/coach-chat/state";
 import { coachSetupView, type CoachSetupInputs } from "../src/onboarding/coach-setup";
 import { noticeView, type NoticeNames } from "../src/ui/coach-chat/notice-view";
 import { aiCheckRow } from "../src/ui/onboarding/ai-check-row";
+import { coachReceiptMessage } from "../src/ui/onboarding/CoachSetupTimeline";
 import { chatState } from "./coach-chat-harness";
 
 const NAMES: NoticeNames = {
@@ -86,6 +87,15 @@ describe("the check after connecting an AI", () => {
     expect(unreachable.buttons).toEqual(["changeAi", "checkAgain"]);
   });
 
+  it("after a refused message, asks for another one and offers no check, which could not clear it", () => {
+    const notice = checked("refused");
+    expect(noticeView(notice!, NAMES)).toEqual({
+      text: { key: "coachChat.notice.check.refused", vars: { provider: "<zai>" } },
+      danger: false,
+      buttons: ["changeAi"],
+    });
+  });
+
   it("says nothing while checking or when the AI works", () => {
     expect(checked("checking")).toBeNull();
     expect(checked("works")).toBeNull();
@@ -122,6 +132,12 @@ describe("the check after connecting an AI", () => {
     expect(receipt("checking")).toMatchObject({ state: "checking" });
     expect(receipt("not-answering")).toMatchObject({ state: "not-answering" });
     expect(receipt("unreachable")).toMatchObject({ state: "unreachable" });
+    const refused = receipt("refused");
+    expect(refused).toMatchObject({ state: "refused" });
+    expect(coachReceiptMessage(refused!, "Z.AI")).toEqual({
+      key: "setup.coach.receipt.aiRefused",
+      vars: { provider: "Z.AI" },
+    });
   });
 
   it("shows a refused key as a key problem as soon as the check ends", () => {
@@ -146,6 +162,10 @@ describe("the check after connecting an AI", () => {
       subtitle: { key: "coachChat.notice.check.notAnswering", vars: { provider: "<zai>" } },
     });
     expect(row("unreachable")?.status).toBe("attention");
+    expect(row("refused")).toEqual({
+      status: "attention",
+      subtitle: { key: "coachChat.notice.check.refused", vars: { provider: "<zai>" } },
+    });
   });
 
   it("names the key, credit or model problem on the Settings row", () => {

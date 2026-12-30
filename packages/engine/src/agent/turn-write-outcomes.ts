@@ -1,3 +1,5 @@
+import type { TurnWriteRecord } from "./turn-context.js";
+
 export function transcriptWriteFailureReason(
   error: unknown,
 ): "record-too-large" | "storage-full" | "permission-denied" | "unsafe-target" | "write-failed" {
@@ -34,4 +36,23 @@ export function committedWriteSummary(name: string, result: unknown): string | u
   if (out.recorded === true && name === "ledger_append") return "recorded an athlete event";
   if (out.saved === true && name === "plan_save") return "saved the training plan";
   return undefined;
+}
+
+export function wasSavedBefore(result: unknown): boolean {
+  return (result as { duplicate?: unknown } | null | undefined)?.duplicate === true;
+}
+
+export function savedOnlyNotes({ writesCommitted, notesSaved }: TurnWriteRecord): boolean {
+  return writesCommitted > 0 && notesSaved === writesCommitted;
+}
+
+export function warnFailedAfterWrite(writes: TurnWriteRecord, error: unknown): void {
+  console.warn(
+    JSON.stringify({
+      event: "turn_failed_after_write",
+      writesCommitted: writes.writesCommitted,
+      lastWriteSummary: writes.lastWriteSummary,
+      error: (error instanceof Error ? error.message : String(error)).slice(0, 200),
+    }),
+  );
 }

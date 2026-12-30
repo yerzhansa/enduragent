@@ -16,10 +16,12 @@ import {
   waitingItems,
   type ChatQueueItem,
   type ChatQueueRecord,
+  type ReplyEnd,
 } from "@enduragent/core";
 import { addCivilDays, dayStartInTZ, todayInTZ } from "@enduragent/engine/sport";
 import {
   decisionEntryId,
+  hasCoachText,
   retriedTurnSeqs,
   TIMELINE_CHAT_ID,
   turnAttempts,
@@ -92,6 +94,15 @@ export async function sendingState(
   return { kind: "spend-cap", capUsd: capReachedUsd, opensAt: new Date(opensAt).toISOString() };
 }
 
+const REASON_AFTER_RESTART = {
+  stopped: "stopped",
+  cut: "reply-cut",
+  failed: "unknown",
+} as const satisfies Record<ReplyEnd, StoppedReply["reason"]>;
+
+const reasonAfterRestart = (ended: ReplyEnd | undefined): StoppedReply["reason"] =>
+  ended === undefined ? "app-closed" : REASON_AFTER_RESTART[ended];
+
 export type ChatStateReader = ReturnType<typeof createChatStateReader>;
 
 export function createChatStateReader(
@@ -127,9 +138,20 @@ export function createChatStateReader(
     if (isSaved || turnId === replies.running()?.turnId) return null;
     const messages = await messagesOfReply(ports, claimedItems(record));
     const unsaved = conversation.unsavedReply(turnId);
-    return unsaved === null
-      ? { turnId, messages, text: "", reason: replies.stopReason(turnId) }
-      : { turnId, messages, text: unsaved, reason: "not-saved" };
+    if (unsaved !== null) return { turnId, messages, text: unsaved, reason: "not-saved" };
+    const { ended, saved } = claim;
+    const partWritten =
+      ended === undefined
+        ? (await turnAttempts(timeline, turnId)).some(hasCoachText)
+        : ended === "cut";
+    return {
+      turnId,
+      messages,
+      text: "",
+      reason: replies.stopReason(turnId) ?? reasonAfterRestart(ended),
+      ...(partWritten ? { partWritten } : {}),
+      ...(saved === undefined ? {} : { savedNote: true }),
+    };
   };
 
   const parts = {

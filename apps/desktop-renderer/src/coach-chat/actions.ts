@@ -18,7 +18,7 @@ import { createDraft } from "./draft";
 import { createChatFeed } from "./feed";
 import { createOlderMessages } from "./older";
 import { createOutbox } from "./outbox";
-import type { ChatSurface } from "./state";
+import { CHECK_AI, type ChatSurface } from "./state";
 
 type AddedFiles = readonly AttachmentAdmissionReadModel[];
 type DroppedFiles =
@@ -91,6 +91,21 @@ export function createCoachChat(input: {
     mark(key, result.status === "accepted" ? null : result.reason);
     return result.status === "accepted";
   };
+  let checkAnswered = false;
+  const endCheck = (): void => {
+    if (!checkAnswered || readState()?.aiCheck?.status === "checking") return;
+    checkAnswered = false;
+    mark(CHECK_AI, null);
+  };
+  const checkAi = async (): Promise<void> => {
+    mark(CHECK_AI, "busy");
+    const result = await request({ kind: "recheck-ai" }).catch(
+      () => ({ status: "refused", reason: "failed" }) as const,
+    );
+    if (result.status !== "accepted") return mark(CHECK_AI, result.reason);
+    checkAnswered = true;
+    endCheck();
+  };
   const addedFiles = (how: "choose" | "paste" | "drop", results: AddedFiles | null): void => {
     mark("files", results === null ? "failed" : null);
     const notAdded = results?.filter(({ status }) => status !== "accepted" && status !== "removed");
@@ -112,6 +127,7 @@ export function createCoachChat(input: {
     const kind = event.kind === "change" ? event.change.kind : event.kind;
     const state = readState();
     if (state === null) return;
+    endCheck();
     const everything = kind === "state" || kind === "erased";
     if (state.composer !== null && (everything || kind === "composer" || kind === "tick")) {
       draft.saved(state.composer.draft?.text ?? "");
@@ -167,6 +183,7 @@ export function createCoachChat(input: {
         outbox.remove(submissionId);
       },
       act,
+      checkAi,
       ask,
       readPlanChange: (changeId) =>
         ask(`plan-change:${changeId}`, (client) => client.call("plan_change.read", { changeId })),

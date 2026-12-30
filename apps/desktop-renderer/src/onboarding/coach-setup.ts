@@ -71,6 +71,7 @@ export type CoachAiReceiptState =
   | "checking"
   | "not-answering"
   | "unreachable"
+  | "refused"
   | "other-device"
   | "key-failed"
   | "no-credits-yet"
@@ -102,8 +103,6 @@ export interface CoachSetupView {
   readonly keyNotice: AiFailedHold | null;
   readonly freeOffer: FreeModelOfferReason | null;
   readonly freeModelInUse: boolean;
-  readonly freeModelBlocked: boolean;
-  readonly waitingMessage: "no-ai" | "ai-failed" | "free-offer" | null;
   readonly chooser: "setup-row" | "ai-needed-card" | "key-notice" | "free-model-card" | null;
   readonly receipts: readonly CoachReceipt[];
   readonly starters: CoachStarters | null;
@@ -121,9 +120,15 @@ function freeCoachHoldReceipt(hold: AiFailedHold, credits: number | null): Coach
 }
 
 function checkedReceipt(check: CoachSetupInputs["aiCheck"]): CoachAiReceiptState {
-  return check === "checking" || check === "not-answering" || check === "unreachable"
-    ? check
-    : "connected";
+  switch (check) {
+    case "checking":
+    case "not-answering":
+    case "unreachable":
+    case "refused":
+      return check;
+    default:
+      return "connected";
+  }
 }
 
 export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
@@ -135,8 +140,6 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       keyNotice: null,
       freeOffer: null,
       freeModelInUse: false,
-      freeModelBlocked: false,
-      waitingMessage: null,
       chooser: null,
       receipts: NO_RECEIPTS,
       starters: null,
@@ -241,8 +244,6 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
     keyNotice,
     freeOffer,
     freeModelInUse,
-    freeModelBlocked,
-    waitingMessage,
     chooser:
       aiNeededCard !== null
         ? "ai-needed-card"

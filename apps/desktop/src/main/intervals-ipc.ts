@@ -4,9 +4,11 @@ import {
   type IntervalsCredentialVerificationRefusalReason,
 } from "@enduragent/coach/account-identity";
 import { awaitWithSignal } from "@enduragent/coach/abortable-operation";
-import type {
-  RuntimeConfigSnapshot,
-  VerifyIntervalsCredentialRpcResult,
+import {
+  UnusableKeyFolderSchema,
+  type RuntimeConfigSnapshot,
+  type UnusableKeyFolder,
+  type VerifyIntervalsCredentialRpcResult,
 } from "@enduragent/coach-contract";
 import {
   IntervalsSignInError,
@@ -15,20 +17,18 @@ import {
   type IntervalsSignInOptions,
   type IntervalsSignInPhase,
 } from "@enduragent/core";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
+import type { IpcMain, IpcMainInvokeEvent, WebContents } from "electron";
 import {
   DESKTOP_INTERVALS_SIGN_IN_CANCEL_CHANNEL,
   DESKTOP_INTERVALS_SIGN_IN_CHANNEL,
   DESKTOP_INTERVALS_SIGN_IN_PROGRESS_CHANNEL,
   DESKTOP_INTERVALS_SIGN_IN_REOPEN_CHANNEL,
+  DESKTOP_INTERVALS_SIGN_IN_SETTLED_CHANNEL,
 } from "./constants.js";
 import { intervalsAthleteIdForOwnership } from "./credential-runtime.js";
-import type {
-  CredentialRuntimeState,
-  CredentialState,
-  CredentialVault,
-} from "./credential-vault.js";
+import type { CredentialState, CredentialVault } from "./credential-vault.js";
 import { displayableAthleteName } from "./intervals-athlete-name.js";
+import { shownRuntimeState, type ShownRuntimeState } from "./intervals-waiting-status.js";
 import { isDesktopRendererUrl } from "./renderer-navigation.js";
 
 const VERIFICATION_REFUSAL_REASONS = new Set<IntervalsCredentialVerificationRefusalReason>([
@@ -41,11 +41,12 @@ const VERIFICATION_REFUSAL_REASONS = new Set<IntervalsCredentialVerificationRefu
   "owner-unresolved",
   "store-unavailable",
 ]);
-const STORAGE_REFUSAL_REASONS = new Set([
+const STORAGE_REFUSAL_REASONS = new Set<string>([
   "encryption-unavailable",
   "unsafe-backend",
   "storage-failed",
   "runtime-unavailable",
+  ...UnusableKeyFolderSchema.options,
 ]);
 const SIGN_IN_REFUSAL_REASONS = {
   "access-denied": "sign-in-denied",
@@ -68,7 +69,7 @@ export type DesktopIntervalsCredentialVerificationResult =
 export interface DesktopIntervalsCredentialStatus {
   readonly slot: "intervals-icu";
   readonly state: CredentialState;
-  readonly runtimeState: CredentialRuntimeState | null;
+  readonly runtimeState: ShownRuntimeState | null;
 }
 
 type DesktopIntervalsSignInRefusalReason = (typeof SIGN_IN_REFUSAL_REASONS)[IntervalsSignInFailure];
@@ -79,6 +80,7 @@ type DesktopIntervalsMutationRefusalReason =
   | "encryption-unavailable"
   | "unsafe-backend"
   | "storage-failed"
+  | UnusableKeyFolder
   | "runtime-unavailable";
 
 export function createDesktopIntervalsCredentialVerifier(input: {
@@ -162,7 +164,10 @@ function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boo
   return actual.length === expected.length && actual.every((key, index) => key === expected[index]);
 }
 
-function copyStatus(value: unknown): DesktopIntervalsCredentialStatus | undefined {
+function copyStatus(
+  value: unknown,
+  signInWaitsForReply: boolean,
+): DesktopIntervalsCredentialStatus | undefined {
   if (
     !record(value) ||
     !exactKeys(value, ["runtimeState", "slot", "state"]) ||
@@ -180,7 +185,11 @@ function copyStatus(value: unknown): DesktopIntervalsCredentialStatus | undefine
     ) {
       return undefined;
     }
-    return { slot: "intervals-icu", state: value.state, runtimeState: value.runtimeState };
+    const runtimeState = shownRuntimeState(
+      { slot: "intervals-icu", runtimeState: value.runtimeState },
+      signInWaitsForReply,
+    );
+    return { slot: "intervals-icu", state: value.state, runtimeState };
   }
   if (value.runtimeState !== null) return undefined;
   return { slot: "intervals-icu", state: value.state, runtimeState: null };
@@ -286,6 +295,20 @@ function signInRefusal(error: unknown): DesktopIntervalsSignInRefusalReason {
     : "sign-in-failed";
 }
 
+type RendererContents = Pick<WebContents, "isDestroyed" | "mainFrame" | "send">;
+
+function sendToRenderer(
+  contents: RendererContents,
+  ...message: Parameters<RendererContents["send"]>
+): void {
+  if (contents.isDestroyed() || !isDesktopRendererUrl(contents.mainFrame.url)) return;
+  contents.send(...message);
+}
+
+export function announceIntervalsSignInSettled(contents: RendererContents): void {
+  sendToRenderer(contents, DESKTOP_INTERVALS_SIGN_IN_SETTLED_CHANNEL);
+}
+
 export function installDesktopIntervalsIpc(input: {
   readonly ipcMain: Pick<IpcMain, "handle" | "removeHandler">;
   readonly openExternal: (url: string) => Promise<void>;
@@ -293,6 +316,7 @@ export function installDesktopIntervalsIpc(input: {
   readonly isTrusted: (event: Pick<IpcMainInvokeEvent, "sender" | "senderFrame">) => boolean;
   readonly signal: AbortSignal;
   readonly vault: Pick<CredentialVault, "credentialStatuses" | "runExclusiveMutation">;
+  readonly signInWaitsForReply: () => boolean;
   readonly verifyCredential: (
     apiKey: string,
     signal: AbortSignal,
@@ -329,7 +353,7 @@ export function installDesktopIntervalsIpc(input: {
     try {
       const statuses = await input.vault.credentialStatuses();
       const intervals = statuses.find((status) => status.slot === "intervals-icu");
-      return copyStatus(intervals) ?? closedStatus();
+      return copyStatus(intervals, input.signInWaitsForReply()) ?? closedStatus();
     } catch {
       return closedStatus();
     }
@@ -409,7 +433,7 @@ export function installDesktopIntervalsIpc(input: {
         if (!record(transaction) || !exactKeys(transaction, ["current", "mutation"])) {
           throw new TypeError();
         }
-        const current = copyStatus(transaction.current);
+        const current = copyStatus(transaction.current, input.signInWaitsForReply());
         if (current === undefined) throw new TypeError();
         return { ...copyMutation(transaction.mutation), current };
       } catch {
@@ -428,8 +452,7 @@ export function installDesktopIntervalsIpc(input: {
     sender: IpcMainInvokeEvent["sender"],
     phase: IntervalsSignInPhase,
   ): void => {
-    if (!accepting || sender.isDestroyed() || !isDesktopRendererUrl(sender.mainFrame.url)) return;
-    sender.send(DESKTOP_INTERVALS_SIGN_IN_PROGRESS_CHANNEL, { phase });
+    if (accepting) sendToRenderer(sender, DESKTOP_INTERVALS_SIGN_IN_PROGRESS_CHANNEL, { phase });
   };
   const signIn = async (
     sender: IpcMainInvokeEvent["sender"],

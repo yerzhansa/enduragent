@@ -39,7 +39,6 @@ import {
   onboardingCredentialMutationActive,
   type OnboardingController,
 } from "../src/onboarding/controller";
-import { createAthleteSettingsController } from "../src/settings/athlete-controller";
 import {
   credentialChangesBlocked,
   createCredentialSettingsController,
@@ -51,7 +50,6 @@ import { createSessionSettingsController } from "../src/settings/session-control
 import { createSpendMeterController } from "../src/spend-meter/controller";
 import { createOnboardingViewAdapter } from "../src/state/adapters/onboarding";
 import {
-  createAthleteSettingsAdapter,
   createCoachSettingsAdapter,
   createConversationSettingsAdapter,
   createCredentialSettingsAdapter,
@@ -60,7 +58,7 @@ import { createSpendSettingsAdapter } from "../src/state/adapters/spend";
 import { createUpdateSettingsAdapter } from "../src/state/adapters/update";
 import { credentialDrafts } from "../src/state/credential-drafts";
 import { CLOSED_PANE, EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
-import { CLOSED_ONBOARDING, READY_ONBOARDING, setupReady } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING, setupReady } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { IDLE_MANUAL_SYNC } from "../src/state/sync-slice";
 import type { TrainingSyncDroppedActivities } from "../src/training-sync";
@@ -75,6 +73,7 @@ import {
 } from "../src/ui/settings/restriction-focus";
 import { OPEN_CHAT } from "./coach-chat-harness";
 import { testBridge } from "./onboarding-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 interface Deferred<T> {
   readonly promise: Promise<T>;
@@ -375,9 +374,6 @@ function createHarness(options: HarnessOptions = {}) {
   const credentialAdapter = createCredentialSettingsAdapter({
     publish: (state) => store.getState().patchSettings({ credentials: state }),
   });
-  const athleteAdapter = createAthleteSettingsAdapter({
-    publish: (state) => store.getState().patchSettings({ athlete: state }),
-  });
   const conversationAdapter = createConversationSettingsAdapter({
     publish: (state) => store.getState().patchSettings({ conversation: state }),
   });
@@ -416,19 +412,12 @@ function createHarness(options: HarnessOptions = {}) {
       ? {}
       : { loadClaudeCliStatus: options.claudeCliStatus }),
     deleteCredential,
-    openSetup,
     onDeleted,
     onReconciled,
     credentialMutationsBlocked: () =>
       onboardingCredentialMutationActive(store.getState().onboarding),
     beginMutation: () => store.getState().beginSettingsMutation("credential"),
     view: credentialAdapter.view,
-  });
-  const athleteController = createAthleteSettingsController({
-    clients,
-    openSetup,
-    beginMutation: () => store.getState().beginSettingsMutation("athlete"),
-    view: athleteAdapter.view,
   });
   const coachController = createProviderModelSettingsController({
     load: async () => (options.llm ?? llmConfiguration)(),
@@ -464,19 +453,17 @@ function createHarness(options: HarnessOptions = {}) {
   const panes = createSettingsPanes({
     coach: coachController,
     credentials: credentialController,
-    others: [athleteController, conversationController],
+    others: [conversationController],
   });
   store.getState().bindSettingsPorts({
     panes,
     coach: coachAdapter.port,
     credentials: credentialAdapter.port,
-    athlete: athleteAdapter.port,
     conversation: conversationAdapter.port,
     spend: spendAdapter.port,
     update: updateAdapter.port,
     units: { set: vi.fn() },
     language: { set: vi.fn() },
-    openSetup,
   });
 
   return {
@@ -498,7 +485,6 @@ function createHarness(options: HarnessOptions = {}) {
     dispose() {
       coachController.dispose();
       credentialController.dispose();
-      athleteController.dispose();
       conversationController.dispose();
       spendController.dispose();
       updateController.dispose();
@@ -682,7 +668,6 @@ describe("settings setup inventory", () => {
       bridge,
       credentials: credentialDrafts,
       view: onboardingView.view,
-      focusOpener: vi.fn(),
     });
     useEnduragentStore.getState().bindOnboardingActions(onboarding);
 
@@ -1221,36 +1206,6 @@ describe("conversation settings", () => {
     ).not.toHaveLength(0);
   });
 
-  it("hides the training account form while preserving pending account verification", async () => {
-    await renderSettings({
-      runtime: () =>
-        snapshot({
-          intervals: {
-            athlete_id: "i1",
-            credential_configured: true,
-            credential_verification_pending: true,
-            managedByEnvironment: { athleteId: false },
-          },
-        }),
-    });
-
-    await waitFor(() => {
-      expect(useEnduragentStore.getState().settings.athlete).toMatchObject({
-        status: "ready",
-        effective: {
-          athlete_id: "i1",
-          credential_configured: true,
-          credential_verification_pending: true,
-        },
-      });
-    });
-    expect(screen.queryByRole("heading", { name: "Training account" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Training account" })).toBeNull();
-    expect(screen.queryByLabelText("Athlete ID")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Save athlete ID" })).toBeNull();
-    expect(screen.queryByText(/Verifying the connected training account/u)).toBeNull();
-  });
-
   it("keeps hidden runtime values in authority without rendering their labels or help", async () => {
     await renderSettings();
 
@@ -1303,7 +1258,6 @@ describe("settings lifecycle", () => {
       bridge,
       credentials: credentialDrafts,
       view: onboardingView.view,
-      focusOpener: vi.fn(),
       credentialMutationsBlocked: () =>
         credentialChangesBlocked(useEnduragentStore.getState().settings.credentials, false),
     });
@@ -1436,7 +1390,6 @@ describe("settings lifecycle", () => {
     await waitFor(() => {
       expect(useEnduragentStore.getState().settings.conversation.status).toBe("ready");
       expect(useEnduragentStore.getState().settings.coach.status).toBe("ready");
-      expect(useEnduragentStore.getState().settings.athlete.status).toBe("ready");
       expect(useEnduragentStore.getState().settings.credentials.status).toBe("ready");
     });
     const loads = harness.calls.filter((call) => call.method === "getRuntimeConfig").length;
@@ -1447,7 +1400,6 @@ describe("settings lifecycle", () => {
     const settings = useEnduragentStore.getState().settings;
     expect(settings.coach).toEqual(CLOSED_PANE);
     expect(settings.credentials).toEqual(CLOSED_PANE);
-    expect(settings.athlete).toEqual(CLOSED_PANE);
     expect(settings.conversation).toEqual(CLOSED_PANE);
 
     await render(<SettingsView />);
@@ -1603,7 +1555,7 @@ describe("settings after a setup change", () => {
     expect(coach.getByText("OpenRouter → Vendor synthetic")).toBeInTheDocument();
   });
 
-  it("reloads the credential rows that Set up again left once Setup connects a provider", async () => {
+  it("reloads the credential rows a full removal emptied once Setup connects a provider", async () => {
     const user = userEvent.setup();
     let statuses: readonly CredentialSlotStatus[] = [
       { slot: "anthropic", state: "configured", runtimeState: "active" },
@@ -1620,10 +1572,8 @@ describe("settings after a setup change", () => {
     const confirmation = screen.getByRole("group", { name: "Remove all credentials?" });
     await user.click(within(confirmation).getByRole("button", { name: "Remove all credentials" }));
     await waitFor(() => {
-      useEnduragentStore.getState().settingsPorts?.credentials.openSetup();
-      expect(subject.credentialController.state().status).toBe("closed");
+      expect(subject.credentialController.state().status).toBe("deleted");
     });
-    expect(subject.openSetup).toHaveBeenCalledOnce();
 
     statuses = [{ slot: "openrouter", state: "configured", runtimeState: "active" }];
     act(() => subject.panes.reloadAfterSetup());
@@ -1782,6 +1732,76 @@ describe("credential deletion", () => {
       reason: "encryption-unavailable",
       recovery: { state: "unavailable" },
       repairCredential: null,
+    });
+  });
+
+  describe.each([
+    ["key-folder-unusable", "credentials-v1"],
+    ["telegram-folder-unusable", "telegram-channel-v1"],
+  ] as const)("a folder that the app cannot use: %s", (folder, name) => {
+    const unavailable: CredentialRecoveryStatus = { state: "unavailable", folder };
+    const expectNamed = async (): Promise<void> => {
+      const feedback = await waitFor(() => {
+        const status = document.querySelector<HTMLElement>(
+          '[data-credential-feedback] [role="status"]',
+        );
+        expect(status).toHaveTextContent(`Enduragent can’t use its key folder ${name}.`);
+        return status as HTMLElement;
+      });
+      await userEvent
+        .setup()
+        .hover(within(feedback).getByRole("button", { name: "How to fix the key folder" }));
+      await waitFor(() =>
+        expect(document.querySelector('[data-slot="info-tooltip-content"]')).toHaveTextContent(
+          [
+            "How to fix the key folder",
+            "Rename that folder and restart Enduragent. If keys are missing after that, add them again.",
+          ].join(""),
+        ),
+      );
+      expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Remove all credentials" })).toBeEnabled();
+    };
+
+    it("is named when Settings opens", async () => {
+      await renderSettings({ credentialRecoveryStatus: async () => unavailable });
+      await expectNamed();
+    });
+
+    it("is named when a credential was not deleted", async () => {
+      const user = userEvent.setup();
+      let recovery: CredentialRecoveryStatus = { state: "ready", unverifiedEnvelopes: 0 };
+      await renderSettings({
+        credentialRecoveryStatus: async () => recovery,
+        deleteCredential: async () => {
+          recovery = unavailable;
+          return { credential: "openrouter", status: "refused", reason: folder };
+        },
+      });
+      await user.click(screen.getByRole("button", { name: "Delete the OpenRouter credential" }));
+      await user.click(
+        screen.getByRole("button", { name: "Confirm deletion of the OpenRouter credential" }),
+      );
+      await expectNamed();
+    });
+
+    it("is named when Remove all could not finish, but not beside a cancel", async () => {
+      const user = userEvent.setup();
+      await renderSettings({
+        credentialRecoveryStatus: async () => unavailable,
+        resetAllCredentials: async () => ({ status: "refused", reason: folder }),
+      });
+      const confirmation = async () => {
+        await user.click(await screen.findByRole("button", { name: "Remove all credentials" }));
+        return within(screen.getByRole("group", { name: "Remove all credentials?" }));
+      };
+      await user.click((await confirmation()).getByRole("button", { name: "Cancel" }));
+      expect(await screen.findByText("Credential removal cancelled.")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "How to fix the key folder" })).toBeNull();
+      await user.click(
+        (await confirmation()).getByRole("button", { name: "Remove all credentials" }),
+      );
+      await expectNamed();
     });
   });
 
@@ -2701,7 +2721,6 @@ describe("disconnecting a sign-in Intervals.icu stopped accepting", () => {
       bridge,
       credentials: credentialDrafts,
       view: onboardingView.view,
-      focusOpener: vi.fn(),
     });
     useEnduragentStore.getState().bindOnboardingActions(onboarding);
 
@@ -3295,7 +3314,7 @@ describe("spending", () => {
     ]);
   });
 
-  it("publishes the Stop banner when an enforced cap is reached", async () => {
+  it("shows Stop as the choice when an enforced cap is reached", async () => {
     const subject = await renderSettings({
       spend: async () => spendSummary({ capMode: "enforce" }),
     });
@@ -3303,19 +3322,16 @@ describe("spending", () => {
       subject.spendController.start();
     });
     await waitFor(() => {
-      expect(useEnduragentStore.getState().settings.spend.warning).toBe(
-        "You’ve reached today’s $0.50 spend cap. New messages wait until tomorrow, or raise the cap or switch to Warn in Settings › Spending.",
-      );
+      expect(
+        within(screen.getByRole("group", { name: "When today’s cap is reached" })).getByRole(
+          "button",
+          { name: "Stop" },
+        ),
+      ).toHaveAttribute("aria-pressed", "true");
     });
-    expect(
-      within(screen.getByRole("group", { name: "When today’s cap is reached" })).getByRole(
-        "button",
-        { name: "Stop" },
-      ),
-    ).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("publishes the cap warning and saves a valid cap when the input loses focus", async () => {
+  it("saves a valid cap when the input loses focus", async () => {
     const user = userEvent.setup();
     const subject = await renderSettings();
     act(() => {
@@ -3325,9 +3341,6 @@ describe("spending", () => {
       expect(useEnduragentStore.getState().settings.spend.summary).not.toBeNull();
     });
 
-    expect(useEnduragentStore.getState().settings.spend.warning).toBe(
-      "You’ve reached today’s $0.50 spend cap. You can keep chatting; this is a warning, not a block.",
-    );
     expect(screen.getByText("$0.60+ / $0.50")).toBeInTheDocument();
     expect(screen.getByText("Today · Jul 6")).toBeInTheDocument();
 
@@ -3344,7 +3357,7 @@ describe("spending", () => {
       ]);
     });
     await waitFor(() => {
-      expect(useEnduragentStore.getState().settings.spend.warning).toBeNull();
+      expect(useEnduragentStore.getState().settings.spend.summary?.capStatus).not.toBe("reached");
     });
   });
 
@@ -3539,7 +3552,6 @@ describe("catalog preferences", () => {
 describe("first launch language", () => {
   const NO_AI_ONBOARDING = {
     ...READY_ONBOARDING,
-    open: true,
     readiness: { provider: false, trainingData: false },
   };
   const ready = (value: LanguageTag | null): LanguagePreferenceViewState => ({

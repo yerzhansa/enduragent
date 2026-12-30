@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { OnboardingSurfaceState } from "../../onboarding/controller";
-import { credentialPresentation } from "../../onboarding/credential-presentation";
+import { credentialRetryable } from "../../onboarding/credential-presentation";
 import type { OnboardingErrorCode } from "../../onboarding/machine";
 import { useEnduragentStore } from "../../state/store";
 import { intervalsSignInNeedsRenewal } from "../../state/sync-slice";
 
 export interface IntervalsRecovery {
   readonly connected: boolean;
+  readonly waiting: boolean;
   readonly rejected: boolean;
   readonly retrySavedKeysShown: boolean;
 }
@@ -22,11 +23,12 @@ export function useIntervalsRecovery(surface: OnboardingSurfaceState): Intervals
   const deleting = useEnduragentStore((state) => state.settings.credentials.status === "deleting");
   const signInRejected = useHeldWhile(useEnduragentStore(intervalsSignInNeedsRenewal), deleting);
   const connected = surface.wizard.credentialStatus["intervals-icu"] === "configured";
-  const rejected = connected && signInRejected;
+  const waiting = surface.wizard.credentialRuntimeStatus["intervals-icu"] === "waiting";
+  const rejected = connected && signInRejected && !waiting;
   const retryableStatus = surface.statuses.some(
-    (entry) => entry.slot === "intervals-icu" && credentialPresentation(entry).retryable,
+    (entry) => entry.slot === "intervals-icu" && credentialRetryable(entry),
   );
-  return { connected, rejected, retrySavedKeysShown: retryableStatus && !rejected };
+  return { connected, waiting, rejected, retrySavedKeysShown: retryableStatus && !rejected };
 }
 
 export function shownSetupError(

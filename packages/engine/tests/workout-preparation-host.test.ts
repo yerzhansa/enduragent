@@ -428,23 +428,38 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(stored).not.toContain("definitely ready");
   });
 
-  it.each(["length", "tool-calls"] satisfies GenerateResult["finishReason"][])(
-    "keeps partial advice from a %s finish without workout failure copy",
-    async (finishReason) => {
-      const reply = "Keep the effort conversational and steady.";
-      const value = fixture({
-        responses: [reply, "no_preparation_required"],
-        finishReasons: [finishReason, "stop"],
-      });
+  it("keeps advice from a tool-calls finish without workout failure copy", async () => {
+    const reply = "Keep the effort conversational and steady.";
+    const value = fixture({
+      responses: [reply, "no_preparation_required"],
+      finishReasons: ["tool-calls", "stop"],
+    });
 
-      await expect(value.agent.chat("chat-1", "How hard should this ride feel?")).resolves.toBe(
-        reply,
-      );
-      expect(value.chatCalls).toHaveLength(2);
-      expect(value.chatCalls[1]?.tools).toBeUndefined();
-      expect(value.prepare).not.toHaveBeenCalled();
-    },
-  );
+    await expect(value.agent.chat("chat-1", "How hard should this ride feel?")).resolves.toBe(
+      reply,
+    );
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.chatCalls[1]?.tools).toBeUndefined();
+    expect(value.prepare).not.toHaveBeenCalled();
+  });
+
+  it("does not show or keep an unchecked draft that was cut off", async () => {
+    const events: TurnEvent[] = [];
+    const value = fixture({
+      streamText: true,
+      responses: ["Your workout review is ready, and"],
+      finishReason: "length",
+    });
+
+    await expect(
+      value.agent.chat("chat-1", "Add an easy ride tomorrow", undefined, (event) =>
+        events.push(event),
+      ),
+    ).rejects.toThrow("ended before it was finished");
+    expect(events.at(-1)).toMatchObject({ type: "error", kind: "reply-cut" });
+    expect(JSON.stringify(events)).not.toContain("workout review is ready");
+    expect((await value.chatStore.load("chat-1")).messages).toEqual([]);
+  });
 
   it.each([
     {
@@ -935,7 +950,9 @@ describe("workout preparation at the Engine host boundary", () => {
         await call(options);
       },
     });
-    await value.agent.chat("chat-1", "Prepare");
+    await expect(value.agent.chat("chat-1", "Prepare")).rejects.toThrow(
+      "ended before it was finished",
+    );
     expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
   });
 

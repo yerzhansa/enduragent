@@ -106,10 +106,6 @@ function activityAndPlanSport(
 
 function mockRuntimeModules(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
   vi.doMock("../../core/src/auth/profiles.js", () => ({
     getFreshToken: vi.fn(async () => "synthetic-token"),
     loadProfile: vi.fn(),
@@ -164,7 +160,6 @@ async function setupAgentWithStore(
   const appended: ChatLineage[] = [];
   const chatStore: FakeChatStore = {
     appended,
-    hasSession: () => messages.length > 0,
     load: () => ({
       messages: [...messages],
       lastMessageTime: messages.length === 0 ? null : new Date().toISOString(),
@@ -262,16 +257,13 @@ describe("CoachAgent selective Garmin attribution", () => {
     expect(await agent.chat("strip", "Hello")).toBe("General guidance.");
   });
 
-  it("delivers and persists a fallback when the model returns only the footer", async () => {
+  it("fails as an empty reply when the model returns only the footer", async () => {
     const agent = await setupAgent(
       vi.fn(async () => assistant(` \n${GARMIN_DATA_ATTRIBUTION}\n `)),
     );
 
-    const reply = await agent.chat("footer-only", "Hello");
-
-    expect(reply).toContain("ran out of steps");
-    expect(reply.trim()).not.toBe("");
-    expect(assistantHistory("footer-only")[0]?.content).toBe(reply);
+    await expect(agent.chat("footer-only", "Hello")).rejects.toThrow("without a text");
+    expect(assistantHistory("footer-only")).toEqual([]);
   });
 
   it("observes a memoized Garmin result on every delivery", async () => {

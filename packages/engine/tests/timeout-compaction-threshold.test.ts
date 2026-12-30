@@ -57,13 +57,6 @@ function timeoutError(): Error {
 
 async function setupAgent(complete: ReturnType<typeof vi.fn>, summarize: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({ refreshCodexToken: vi.fn(), loginCodex: vi.fn() }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
   vi.doMock("../src/agent/compaction.js", async () => {
     const actual = await vi.importActual<typeof import("../src/agent/compaction.js")>(
       "../src/agent/compaction.js",

@@ -7,6 +7,7 @@ import {
   rendererPlatformProjection,
   type DesktopPlatformProjection,
 } from "../../platform-copy";
+import { unusableKeyFolderMessage } from "../key-folder-message";
 
 const PRODUCT = { product: "Enduragent" } as const;
 const COMPUTER = { computer: PLATFORM_COPY.computer } as const;
@@ -95,6 +96,9 @@ export function freeCoachNotSavedReason(
   refusal: FreeCoachKeySaveRefusal,
   projection: DesktopPlatformProjection = rendererPlatformProjection(),
 ): Message | null {
+  if (refusal === "key-folder-unusable" || refusal === "telegram-folder-unusable") {
+    return unusableKeyFolderMessage(refusal, projection);
+  }
   return refusal === "encryption-unavailable"
     ? platformCredentialEncryptionUnavailable(projection)
     : null;

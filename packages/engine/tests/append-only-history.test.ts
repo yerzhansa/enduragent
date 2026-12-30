@@ -98,29 +98,18 @@ function desktopContext(): ConversationContextPort {
 
 async function setupAgent(complete: ReturnType<typeof vi.fn>, continuousChatId: string) {
   vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   const ports = baseAgentConfig(dataDir);
   const inner = ports.chatStore;
   const overwriteHistory = vi.fn(inner.overwriteHistory.bind(inner));
   const archivePreCompact = vi.fn(inner.archivePreCompact.bind(inner));
   const chatStore: ChatStorePort = {
-    hasSession: (chatId) => inner.hasSession(chatId),
     ...(continuousChatId === "desktop" ? { conversationContext: desktopContext() } : {}),
     load: (chatId) => inner.load(chatId),
     appendTurn: (...args) => inner.appendTurn(...args),
     persistDecisionContext: (input) => inner.persistDecisionContext(input),
     overwriteHistory,
-    resetConversation: (input, options) => inner.resetConversation(input, options),
+    resetConversation: (input) => inner.resetConversation(input),
     loadUnflushedResetArchive: (chatId) => inner.loadUnflushedResetArchive(chatId),
     markResetArchiveFlushed: (chatId, ref) => inner.markResetArchiveFlushed(chatId, ref),
     archivePreCompact,

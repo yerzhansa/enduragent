@@ -6,7 +6,6 @@ import type { FreeCoachBridge } from "../src/free-coach/bridge";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
 import { startFreeCoach } from "../src/free-coach/wiring";
 import { FREE_COACH_FLOWS_START } from "../src/state/free-coach-slice";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { USAGE_SURFACE_START } from "../src/state/usage-slice";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
@@ -20,6 +19,7 @@ import {
   testBridge,
   TEST_LLM_CONFIGURATION,
 } from "./onboarding-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const FREE = "enduragent-free";
 const USED_UP = "Your free credits are used up.";
@@ -324,6 +324,28 @@ describe("signed in on another device (B4-04, B4-09, B2-08, B2-09)", () => {
       expect(bridge.freeCoachSignIn).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("after a sign-in that the key folder stopped, names the folder and how to fix it", async () => {
+    await showNotice({
+      ...otherDevice,
+      freeCoach: feed({
+        state: "other-device",
+        credits: 32,
+        lastFailure: { kind: "sign-in", reason: "not-saved", refusal: "key-folder-unusable" },
+      }),
+    });
+    const result = notice()?.querySelector("[data-sign-in-result]");
+    expect([...(result?.children ?? [])].map((line) => line.textContent)).toEqual([
+      "Google sign-in worked, but this Mac couldn’t save your Free Coach sign-in.",
+      "Enduragent can’t use its key folder credentials-v1.",
+    ]);
+    expect((await openTip("How to fix the key folder")).textContent).toBe(
+      [
+        "How to fix the key folder",
+        "Rename that folder and restart Enduragent. If keys are missing after that, add them again.",
+      ].join(""),
+    );
+  });
 
   it("after a sign-in with no credits, keeps Sign in again and puts the line with Buy credits (focused) and Choose another AI under it (B2-25)", async () => {
     const line = "This Google account doesn’t have enough free credits for a reply.";

@@ -35,16 +35,6 @@ async function setupAgent(
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
   }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   return new CoachAgent(cyclingSport as unknown as Sport, {
@@ -101,18 +91,65 @@ describe("retry loop on Codex path", () => {
       return mkAssistant("recovered");
     });
 
-    // Short-circuit backoff so the test doesn't wait 5s.
     vi.useFakeTimers();
     const agent = await setupAgent(complete);
 
     const chatPromise = agent.chat("test-chat", "hello");
-    // Advance all timers until the promise resolves.
     await vi.advanceTimersByTimeAsync(10_000);
     const text = await chatPromise;
 
     expect(text).toBe("recovered");
     expect(complete).toHaveBeenCalledTimes(2);
 
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["a rate limit", "rate_limit_exceeded: too many requests"],
+    ["a request that is too large", "context_length_exceeded: maximum context length"],
+  ])("%s in the middle of a reply tries again and shows only the whole one", async (_what, why) => {
+    let calls = 0;
+    const complete = vi.fn(async (params: { onTextDelta?: (delta: string) => void }) => {
+      calls++;
+      if (calls > 1) return mkAssistant("Ride easy tomorrow.");
+      params.onTextDelta?.("Ride ea");
+      throw new Error(why);
+    });
+    vi.useFakeTimers();
+    const agent = await setupAgent(complete);
+    const shown: string[] = [];
+
+    const reply = agent.chat("mid-reply", "How should I ride?", undefined, (event) => {
+      if (event.type === "text_delta") shown.push(event.delta);
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await expect(reply).resolves.toBe("Ride easy tomorrow.");
+    expect(shown).toEqual(["Ride easy tomorrow."]);
+    vi.useRealTimers();
+  });
+
+  it("a dropped connection in the middle of a reply keeps the text", async () => {
+    const complete = vi.fn(async (params: { onTextDelta?: (delta: string) => void }) => {
+      params.onTextDelta?.("Ride ea");
+      throw new TypeError("terminated", { cause: { code: "UND_ERR_SOCKET" } });
+    });
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const agent = await setupAgent(complete);
+    const shown: string[] = [];
+    const failures: string[] = [];
+
+    const reply = agent.chat("dropped", "How should I ride?", undefined, (event) => {
+      if (event.type === "text_delta") shown.push(event.delta);
+      if (event.type === "error") failures.push(event.kind);
+    });
+    const settled = expect(reply).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settled;
+
+    expect(shown.at(-1)).toBe("Ride ea");
+    expect(failures).toEqual(["reply-cut"]);
     vi.useRealTimers();
   });
 
@@ -123,8 +160,6 @@ describe("retry loop on Codex path", () => {
     vi.useFakeTimers();
     const agent = await setupAgent(complete);
 
-    // Attach a catch handler immediately so Node doesn't report an unhandled rejection
-    // when backoff sleeps drain before the assertion runs.
     const chatPromise = agent.chat("test-chat-2", "hello");
     const settled = chatPromise.then(
       (v) => ({ ok: true as const, value: v }),
@@ -178,7 +213,6 @@ describe("retry loop on Codex path", () => {
     const text = await agent.chat("test-chat-overflow", "hello");
 
     expect(text).toBe("recovered-after-compaction");
-    // 1 overflow + 1 memory flush during compaction + 1 retry success = 3
     expect(complete).toHaveBeenCalledTimes(3);
   });
 });
@@ -189,8 +223,6 @@ describe("rate-limit backoff clamp", () => {
     const complete = vi.fn(async () => {
       n++;
       if (n === 1) {
-        // Message must not match codex-bridge normalizeError patterns, or the
-        // headers are stripped before reaching the retry loop.
         throw new APICallError({
           message: "quota exhausted",
           url: "https://chatgpt.com/backend-api",
@@ -226,8 +258,6 @@ describe("rate-limit backoff clamp", () => {
     const complete = vi.fn(async () => {
       n++;
       if (n === 1) {
-        // The bridge's marker error for a 5xx: message carries the marker, but
-        // the machine-readable status splits it into ServerError, not RateLimit.
         const e = new Error("usage limit blocked client retry (status=502)") as Error & {
           httpStatus?: number;
         };
@@ -242,7 +272,6 @@ describe("rate-limit backoff clamp", () => {
     const agent = await setupAgent(complete);
 
     const chatPromise = agent.chat("test-chat-5xx", "hello");
-    // A short advance (well under RATE_LIMIT_FALLBACK_BASE_MS=5000) recovers it.
     await vi.advanceTimersByTimeAsync(5_000);
     const text = await chatPromise;
 

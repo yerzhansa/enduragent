@@ -3,7 +3,8 @@
 (* How a coach change reaches the running coach.                           *)
 (*                                                                         *)
 (* One streaming chat reply, one Stop, one coach change (a model change    *)
-(* from Settings, a key delete, or a ChatGPT activation), one runtime-     *)
+(* from Settings, a key delete, a ChatGPT activation or a Disconnect of    *)
+(* intervals.icu, which stands for every change of that part), one runtime- *)
 (* config read and one decision read, on one coach process.                *)
 (*                                                                         *)
 (* Granularity follows the JavaScript event loop. A step is one run of     *)
@@ -30,7 +31,8 @@
 EXTENDS Naturals, TLC
 
 CONSTANTS
-    ChangeKinds,               \* subset of {"model-change", "key-delete", "chatgpt-activation"}
+    ChangeKinds,               \* subset of {"model-change", "key-delete", "chatgpt-activation",
+                               \*   "intervals-disconnect"}
     StopBypassesAdmission,     \* stopChat runs on the active bundle without awaiting admission
     ReadsBypassAdmission,      \* getCoachDecision runs on the active bundle without awaiting admission
     RuntimeConfigReadOffLane,  \* getRuntimeConfig does not wait on the serialized lane
@@ -114,6 +116,18 @@ ChangeReady == \/ change \in {"queued", "committing"}
 MicrotaskReady == ReplyReady \/ StopReady \/ PageReady \/ QueueReady \/ CfgReady \/ ChangeReady
 Settled == ~MicrotaskReady
 
+\* The delete of an AI key and the Disconnect of intervals.icu take the same way
+\* through credential-vault.ts deleteCredential.
+Deletes == {"key-delete", "intervals-disconnect"}
+
+\* runtime-bundle.ts runTurn counts a turn from its call, before admission.
+ReplyInProgress == reply \in {"admitting", "streaming", "stopping"}
+
+\* operations.ts configureRuntime asks composition.ts refuseWhileReplying before the
+\* change joins the lane. That covers every change with an intervals.icu part, here the
+\* Disconnect. A change of the AI part is refused later, in ChangeStarts.
+RefusedOnArrival(k) == k = "intervals-disconnect" /\ RefuseWhileReplying /\ ReplyInProgress
+
 -----------------------------------------------------------------------------
 (* What the desktop does with the answer to a change *)
 
@@ -126,7 +140,7 @@ Settled == ~MicrotaskReady
 \* neither changes the window parts modelled here.
 DesktopSeesError ==
     /\ desktop' = "failed"
-    /\ IF kind = "key-delete"
+    /\ IF kind \in Deletes
          THEN slot' = "failed" /\ screen' = "setup-gate"
          ELSE UNCHANGED <<slot, screen>>
     /\ UNCHANGED storedKey
@@ -136,15 +150,15 @@ DesktopSeesError ==
 \* vault records a divergence. "not-active" (the mapping credential-required
 \* gets) makes the vault delete the key file and report it deleted while the
 \* coach keeps the key.
-DesktopSeesRefusal ==
-    \/ /\ kind # "key-delete" \/ ClearBusyRefusal = "refusal"
+DesktopSeesRefusal(k) ==
+    \/ /\ k \notin Deletes \/ ClearBusyRefusal = "refusal"
        /\ desktop' = "refused"
        /\ UNCHANGED <<slot, screen, storedKey>>
-    \/ /\ kind = "key-delete" /\ ClearBusyRefusal = "throws"
+    \/ /\ k \in Deletes /\ ClearBusyRefusal = "throws"
        /\ desktop' = "refused"
        /\ slot' = "failed" /\ screen' = "setup-gate"
        /\ UNCHANGED storedKey
-    \/ /\ kind = "key-delete" /\ ClearBusyRefusal = "not-active"
+    \/ /\ k \in Deletes /\ ClearBusyRefusal = "not-active"
        /\ desktop' = "applied"
        /\ slot' = "deleted" /\ storedKey' = "removed"
        /\ UNCHANGED screen
@@ -152,7 +166,7 @@ DesktopSeesRefusal ==
 \* credential-vault.ts:994-1009: the runtime cleared, then the key file goes.
 DesktopSeesSuccess ==
     /\ desktop' = "applied"
-    /\ IF kind = "key-delete"
+    /\ IF kind \in Deletes
          THEN slot' = "deleted" /\ storedKey' = "removed"
          ELSE UNCHANGED <<slot, storedKey>>
     /\ UNCHANGED screen
@@ -202,12 +216,15 @@ StopTimesOut ==   \* 10 s client timeout; the window never resends Stop by itsel
                    deadlineFired, clientGaveUp, barrier, readParts, coachParts,
                    desktop, windowParts>>
 
-ChangeArrives(k) == \* configureRuntime reaches operations.ts:343 and joins the lane
+ChangeArrives(k) == \* configureRuntime reaches operations.ts and joins the lane, or is refused
     /\ Settled /\ change = "absent"
-    /\ change' = "queued" /\ kind' = k /\ desktop' = "waiting"
+    /\ kind' = k
+    /\ IF RefusedOnArrival(k)
+         THEN change' = "refused" /\ DesktopSeesRefusal(k)
+         ELSE /\ change' = "queued" /\ desktop' = "waiting"
+              /\ UNCHANGED <<slot, storedKey, screen>>
     /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, aborted,
-                   deadlineFired, clientGaveUp, barrier, readParts, coachParts,
-                   slot, storedKey, screen>>
+                   deadlineFired, clientGaveUp, barrier, readParts, coachParts>>
 
 BuildIoDone ==    \* buildBundle's awaited I/O returns (composition.ts:1247), the rest of prepare runs
     /\ Settled /\ change = "building"
@@ -332,10 +349,9 @@ PinnedBeforeReplace == ChangesModel /\ ~PinMovedIntoPrepare
 
 ChangeStarts ==
     /\ change = "queued"
-    \* runtime-bundle.ts runTurn counts a turn from its call, before admission.
-    /\ IF RefuseWhileReplying /\ reply \in {"admitting", "streaming", "stopping"}
+    /\ IF RefuseWhileReplying /\ ReplyInProgress
          THEN /\ change' = "refused"
-              /\ DesktopSeesRefusal
+              /\ DesktopSeesRefusal(kind)
               /\ catalogSession' = IF PinnedBeforeReplace THEN "new" ELSE catalogSession
               /\ UNCHANGED barrier
          ELSE /\ change' = "building"
@@ -356,7 +372,7 @@ ChangeFinishes ==
     /\ IF aborted
          \* composition.ts:1624 throwIfAborted: the commit is dropped
          THEN /\ IF DeadlineRefusesBusy /\ deadlineFired /\ ~clientGaveUp
-                   THEN change' = "refused" /\ DesktopSeesRefusal
+                   THEN change' = "refused" /\ DesktopSeesRefusal(kind)
                    ELSE /\ change' = "failed"
                         /\ IF clientGaveUp THEN UNCHANGED <<desktop, windowParts>> ELSE DesktopSeesError
               /\ UNCHANGED coachParts

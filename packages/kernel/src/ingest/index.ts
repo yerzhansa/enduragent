@@ -17,6 +17,7 @@ export * from "./import-report.js";
 export * from "./dedup-rekey.js";
 export * from "./incremental-rekey.js";
 export * from "./settled-import.js";
+export { correctStoredRideDays } from "./stored-ride-day.js";
 export {
   childElements,
   parseXmlDocument,

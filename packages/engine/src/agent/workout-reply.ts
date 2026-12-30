@@ -54,6 +54,7 @@ export interface ResolvedTurnReply {
   readonly tools: ToolSet;
   readonly finishReason: FinishReason;
   readonly recovered: RecoveredText;
+  readonly answeredBy: GenerateResult;
 }
 
 const REPLY_CHECK_LIMIT_MS = 20_000;
@@ -333,7 +334,7 @@ export async function resolveTurnReply(input: {
   };
   if (workoutReply?.kind === "verified") {
     const recovered = await deliver(input.text, workoutReply.reply);
-    return { result, messages, tools, finishReason, recovered };
+    return { result, messages, tools, finishReason, recovered, answeredBy: result };
   }
   const stepRecovery = await input.recoverStepExhausted(input.text, finishReason, messages);
   let recovered = stepRecovery.reply;
@@ -366,5 +367,6 @@ export async function resolveTurnReply(input: {
       recovered = await deliver(stepRecovery.result.text, workoutReply.reply);
     }
   }
-  return { result, messages, tools, finishReason, recovered };
+  const answeredBy = stepRecovery.kind === "generated" ? stepRecovery.result : result;
+  return { result, messages, tools, finishReason, recovered, answeredBy };
 }

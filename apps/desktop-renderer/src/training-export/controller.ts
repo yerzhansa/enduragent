@@ -1,6 +1,5 @@
 import { msg, type Message } from "@enduragent/i18n";
 import type {
-  ActivityExportFormat,
   DesktopTrainingExportRequest,
   DesktopTrainingExportResult,
   TrainingExportRefusalReason,
@@ -8,7 +7,7 @@ import type {
 } from "@enduragent/coach-contract";
 import { recordUsage } from "../usage-events/record";
 
-export type TrainingExportTarget = "activity" | "workout-archive";
+export type TrainingExportTarget = "workout-archive";
 
 export type TrainingExportState =
   | { readonly status: "idle" }
@@ -36,11 +35,6 @@ export interface TrainingExportView {
 }
 
 export interface TrainingExportController {
-  exportActivity(input: {
-    readonly canonicalActivityId: string;
-    readonly localDate: string;
-    readonly format: ActivityExportFormat;
-  }): Promise<void>;
   exportWorkoutArchive(input: {
     readonly oldest: string;
     readonly newest: string;
@@ -87,9 +81,6 @@ export function createTrainingExportController(input: {
   };
 
   return Object.freeze({
-    exportActivity(request: Parameters<TrainingExportController["exportActivity"]>[0]) {
-      return run("activity", { kind: "activity", ...request });
-    },
     exportWorkoutArchive(request: Parameters<TrainingExportController["exportWorkoutArchive"]>[0]) {
       return run("workout-archive", { kind: "workout-archive", ...request });
     },

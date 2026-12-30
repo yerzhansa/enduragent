@@ -137,14 +137,36 @@ describe("the check that runs when an AI is connected", () => {
       const again = open();
       await again.run("at-open");
       expect(world.calls).toBe(1);
-      expect(again.view()).toEqual({ provider: "deepseek", status: "not-answering" });
+      expect(again.view()).toEqual({ provider: "deepseek", status: "refused" });
       expect(again.blockedHold(), "the athlete can still send").toBeNull();
       await again.run("again");
       expect(world.calls).toBe(2);
-      expect(again.view()?.status).toBe("not-answering");
+      expect(again.view()?.status).toBe("refused");
       const third = open();
       await third.run("at-open");
-      expect(third.view()?.status).toBe("not-answering");
+      expect(third.view()?.status).toBe("refused");
+    },
+  );
+
+  it.each([
+    "rate_limit",
+    "provider-down",
+    "reply-cut",
+    "unknown",
+    "provider-auth",
+    "stopped",
+  ] as const)(
+    "the next reply ends the warning about the refused one, also when it ends with: %s",
+    async (kind) => {
+      const { check, open } = opened("works");
+      check.failed("provider-refused");
+      await check.run("again");
+      expect(check.view()?.status).toBe("refused");
+      check.failed(kind);
+      expect(check.view()).toBeNull();
+      const again = open();
+      await again.run("at-open");
+      expect(again.view()?.status).toBe("works");
     },
   );
 
@@ -154,14 +176,14 @@ describe("the check that runs when an AI is connected", () => {
     check.failed("provider-refused");
     await check.run("if-unchecked");
     expect(world.calls).toBe(2);
-    expect(check.view()?.status).toBe("not-answering");
+    expect(check.view()?.status).toBe("refused");
   });
 
   it("clears the warning after a real reply, also for the next start", async () => {
     const { check, world, open } = opened("works");
     check.failed("provider-refused");
     await check.run("again");
-    expect(check.view()?.status).toBe("not-answering");
+    expect(check.view()?.status).toBe("refused");
     check.replied();
     expect(check.view()?.status).toBe("works");
     const again = open();
@@ -177,10 +199,10 @@ describe("the check that runs when an AI is connected", () => {
     const running = check.run("again");
     check.failed("provider-refused");
     await running;
-    expect(check.view()?.status).toBe("not-answering");
+    expect(check.view()?.status).toBe("refused");
     const again = open();
     await again.run("at-open");
-    expect(again.view()?.status).toBe("not-answering");
+    expect(again.view()?.status).toBe("refused");
   });
 
   it.each([
@@ -197,7 +219,7 @@ describe("the check that runs when an AI is connected", () => {
       expect(check.view()?.status).toBe(status);
       world.result = "works";
       await check.run("again");
-      expect(check.view()?.status, "the refused reply still counts").toBe("not-answering");
+      expect(check.view()?.status, "the refused reply still counts").toBe("refused");
     },
   );
 
@@ -338,7 +360,7 @@ describe("the check after OpenRouter answers a reply with HTTP 404", () => {
 
     await act({ kind: "recheck-ai" });
     expect(server).toMatchObject({ replies: [404], checks: [200] });
-    expect(await state()).toMatchObject({ ...status("not-answering"), ...ready });
+    expect(await state()).toMatchObject({ ...status("refused"), ...ready });
 
     server.refuses = "nothing";
     await send("answered");

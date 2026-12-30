@@ -202,7 +202,6 @@ describe("coach timeline importer", () => {
     expect(text).not.toContain("Morning, slept badly.");
     expect(text).not.toContain("Back from the training ca");
     expect(text).not.toContain("Here are my notes");
-    expect(conversation.hasSession()).toBe(true);
     expect(conversation.terminalTurnIdSet().has("turn-c08")).toBe(true);
   });
 

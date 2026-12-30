@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { markActed } from "../src/agent/turn-context.js";
 import { createCoachEngine } from "../src/index.js";
 import type { CoachDecisionReadModel, TurnEvent } from "@enduragent/coach-contract";
 import type { GenerateResult, Sport } from "../src/sport.js";
@@ -51,7 +52,8 @@ function setup(language?: EngineHostPorts["language"]) {
     athleteText: string;
     coachText: string;
   }> = [];
-  const generate = vi.fn(async (_request: unknown): Promise<GenerateResult> => ({
+  type Request = { readonly options?: { readonly context?: unknown } };
+  const generate = vi.fn(async (_request: Request): Promise<GenerateResult> => ({
     text: "Keep tomorrow easy, then reassess.",
     toolCalls: [],
     finishReason: "stop",
@@ -169,6 +171,77 @@ describe("coach decision lifecycle", () => {
       chatId: "chat-custom-language",
       athleteText: "Vorrei riposare domani.",
     });
+  });
+
+  it("an answer that was cut off is not kept as the coach's word, and the next try gives a whole one", async () => {
+    const { engine, generate, store } = setup();
+    const chatId = "chat-cut";
+    store.appendDecisionRequested({
+      turnId: "turn-decision",
+      decision: makeDecision(chatId),
+      toolCallId: "tool-1",
+      athleteText: "What should I do tomorrow?",
+      requestedAt: "1998-08-24T00:00:00.000Z",
+    });
+    const whole = await generate({});
+    generate.mockResolvedValueOnce({
+      ...whole,
+      text: "Keep tomorrow easy, then",
+      finishReason: "other",
+      endMark: false,
+    });
+    await expect(
+      engine.answerCoachDecision({
+        chatId,
+        decisionId: "decision-1",
+        answer: { kind: "option", optionId: "recovery" },
+      }),
+    ).rejects.toThrow("ended before it was finished");
+    expect(await engine.getCoachDecision({ chatId })).toMatchObject({
+      decision: { status: "answered", continuation: { status: "pending" } },
+    });
+    const { decision } = await engine.resumeCoachDecision({ chatId, decisionId: "decision-1" });
+    expect(decision).toMatchObject({
+      continuation: { status: "completed", coachText: whole.text },
+    });
+  });
+
+  it.each([
+    ["is the answer when the tool saved", true],
+    ["is not the answer when the tool read", false],
+  ])("a text beside a tool, with nothing after it, %s", async (_what, saved) => {
+    const { engine, generate, store } = setup();
+    const chatId = "chat-beside";
+    const said = "Tomorrow is a rest day, and I saved that.";
+    store.appendDecisionRequested({
+      turnId: "turn-decision",
+      decision: makeDecision(chatId),
+      toolCallId: "tool-1",
+      athleteText: "What should I do tomorrow?",
+      requestedAt: "1998-08-24T00:00:00.000Z",
+    });
+    const whole = await generate({});
+    generate.mockImplementationOnce(async ({ options }) => {
+      if (saved) markActed({ toolCallId: "call-1", experimental_context: options?.context });
+      const replySteps = [
+        { text: said, toolCallIds: ["call-1"] },
+        { text: "", toolCallIds: [] },
+      ];
+      return { ...whole, text: "", finishReason: "stop", replySteps };
+    });
+    const answered = engine
+      .answerCoachDecision({
+        chatId,
+        decisionId: "decision-1",
+        answer: { kind: "option", optionId: "recovery" },
+      })
+      .then(
+        ({ decision }) => decision,
+        () => "failed",
+      );
+    const kept = { continuation: { status: "completed", coachText: said } };
+    if (saved) expect(await answered).toMatchObject(kept);
+    else expect(await answered).toBe("failed");
   });
 
   it("persists one continuation and returns it on an identical duplicate answer", async () => {
@@ -449,8 +522,13 @@ describe("coach decision lifecycle", () => {
     ).resolves.toMatchObject({ text: "Next chat response." });
   });
 
-  it("rejects a Conversation reset while an answer continuation is pending", async () => {
-    const { engine, store } = setup();
+  it("does not reset a stale Conversation while an answer continuation is pending", async () => {
+    const { engine, generate, store, chatStore } = setup();
+    vi.spyOn(chatStore, "load").mockReturnValue({
+      messages: [],
+      lastMessageTime: "1998-08-20T00:00:00.000Z",
+    });
+    const resetConversation = vi.spyOn(chatStore, "resetConversation");
     store.appendDecisionRequested({
       turnId: "turn-decision",
       decision: makeDecision("chat-reset"),
@@ -467,9 +545,11 @@ describe("coach decision lifecycle", () => {
       answeredAt: "2026-08-24T00:01:00.000Z",
     });
 
-    await expect(engine.resetSession({ chatId: "chat-reset" })).rejects.toThrow(
+    await expect(engine.chat({ chatId: "chat-reset", message: "Good morning" })).rejects.toThrow(
       "Resume the active Coach decision",
     );
+    expect(resetConversation).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
     expect(store.getDecision("chat-reset")).toMatchObject({
       status: "answered",
       continuation: { status: "pending" },

@@ -443,8 +443,6 @@ describe("local projection and auto-start", () => {
         throw new Error("Coach decisions are not used in this test.");
       },
       getAthleteState,
-      resetSession: vi.fn(async () => ({ memoryFlushed: true })),
-      hasSession: vi.fn(async () => ({ hasSession: false })),
     };
     const chatIo = terminal();
     await expect(
@@ -492,8 +490,6 @@ describe("local projection and auto-start", () => {
         throw new Error("Coach decisions are not used in this test.");
       },
       getAthleteState: async () => state,
-      resetSession: async () => ({ memoryFlushed: true }),
-      hasSession: async () => ({ hasSession: false }),
     };
     const controller = new AbortController();
     const io = terminal();

@@ -44,3 +44,4 @@ export * from "./plan-workout-content.js";
 export * from "./usage-events.js";
 export * from "./openrouter-free-model.js";
 export * from "./free-coach.js";
+export * from "./key-folder.js";

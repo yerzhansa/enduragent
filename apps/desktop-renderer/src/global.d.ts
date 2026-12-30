@@ -39,6 +39,7 @@ interface EnduragentAuth {
   onIntervalsSignInProgress(
     listener: (phase: "waiting-for-browser" | "completing-sign-in") => void,
   ): () => void;
+  onIntervalsSignInSettled(listener: () => void): () => void;
   openRouterSignIn(input: OpenRouterSignInInput): Promise<OpenRouterSignInResult>;
   startOpenRouterCodeSignIn(input: OpenRouterSignInInput): Promise<OpenRouterSignInResult>;
   useCopiedOpenRouterCode(operationId: string): Promise<OpenRouterSignInResult>;
@@ -100,6 +101,7 @@ interface EnduragentAuth {
 }
 
 type DesktopPlatformProjection = import("./platform-copy").DesktopPlatformProjection;
+type UnusableKeyFolder = import("@enduragent/coach-contract").UnusableKeyFolder;
 type DesktopAttachmentAdmission = import("@enduragent/coach-contract").AttachmentAdmissionReadModel;
 type DesktopDroppedChatAttachmentEvent =
   | { readonly phase: "started"; readonly operationId: string }
@@ -120,19 +122,12 @@ type FreeCoachSignInAnswer = import("./free-coach/bridge").FreeCoachSignInAnswer
 type FreeCoachSignOutAnswer = import("./free-coach/bridge").FreeCoachSignOutAnswer;
 type FreeCoachDeleteAnswer = import("./free-coach/bridge").FreeCoachDeleteAnswer;
 
-type DesktopTrainingExportRequest =
-  | {
-      readonly kind: "activity";
-      readonly canonicalActivityId: string;
-      readonly localDate: string;
-      readonly format: "fit" | "gpx";
-    }
-  | {
-      readonly kind: "workout-archive";
-      readonly oldest: string;
-      readonly newest: string;
-      readonly format: "zwo" | "mrc" | "erg" | "fit";
-    };
+type DesktopTrainingExportRequest = {
+  readonly kind: "workout-archive";
+  readonly oldest: string;
+  readonly newest: string;
+  readonly format: "zwo" | "mrc" | "erg" | "fit";
+};
 
 type DesktopTrainingExportRefusalReason =
   | "not-configured"
@@ -252,7 +247,7 @@ type OnboardingLlmSelectionResult =
     };
 
 type CredentialState = "missing" | "configured" | "re-prompt";
-type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
+type CredentialRuntimeState = "active" | "waiting" | "stored-inactive" | "failed" | "retired";
 
 interface CredentialSlotStatus {
   readonly slot: DesktopCredentialSlot;
@@ -335,6 +330,7 @@ type CredentialWriteResult =
         | "encryption-unavailable"
         | "unsafe-backend"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "training-account-mismatch";
     }
@@ -364,6 +360,7 @@ type CredentialDeleteResult =
         | "managed-by-environment"
         | "encryption-unavailable"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "runtime-state-diverged";
     }
@@ -396,6 +393,7 @@ type DesktopIntervalsCredentialMutationRefusalReason =
   | "encryption-unavailable"
   | "unsafe-backend"
   | "storage-failed"
+  | UnusableKeyFolder
   | "runtime-unavailable";
 
 type DesktopIntervalsCredentialMutationResult =

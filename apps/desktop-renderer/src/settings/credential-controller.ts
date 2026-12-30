@@ -1,3 +1,4 @@
+import { UnusableKeyFolderSchema, type UnusableKeyFolder } from "@enduragent/coach-contract";
 import type { DesktopCoachClientProvider } from "../coach-client";
 import type {
   CredentialDeleteResult,
@@ -48,7 +49,16 @@ export type CredentialSettingsFocus =
   | { readonly target: "delete"; readonly credential: DesktopCredentialId }
   | null;
 
-interface CredentialSettingsContent {
+interface NamedFolder {
+  readonly unusableFolder?: UnusableKeyFolder;
+}
+
+function namedFolder(cause: string | undefined): NamedFolder {
+  const folder = UnusableKeyFolderSchema.safeParse(cause);
+  return folder.success ? { unusableFolder: folder.data } : {};
+}
+
+interface CredentialSettingsContent extends NamedFolder {
   readonly entries: readonly CredentialSettingsEntry[];
   readonly providerStatuses: readonly ProviderStatusEntry[];
   readonly confirmation: DesktopCredentialId | "all" | null;
@@ -141,7 +151,6 @@ export interface CredentialSettingsView {
     readonly onCancelDelete: () => void;
     readonly onConfirmDelete: () => void;
     readonly onSetupOpened: () => void;
-    readonly onOpenSetup: () => void;
   }): void;
   render(state: CredentialSettingsState): void;
   dispose(): void;
@@ -167,7 +176,6 @@ export function createCredentialSettingsController(input: {
   readonly deleteCredential: (input: {
     readonly credential: DesktopCredentialId;
   }) => Promise<CredentialDeleteResult>;
-  readonly openSetup: () => void;
   readonly onDeleted?: () => Promise<void> | void;
   readonly onReconciled?: (moveFocus: boolean) => Promise<void> | void;
   readonly credentialMutationsBlocked?: () => boolean;
@@ -270,6 +278,7 @@ export function createCredentialSettingsController(input: {
                   retrying && repaired !== undefined
                     ? refusalCopy("runtime-unavailable")
                     : recoveryCopy(loaded.recovery),
+                ...namedFolder("folder" in loaded.recovery ? loaded.recovery.folder : undefined),
                 recovery: loaded.recovery,
                 repairCredential: null,
                 recoveryAvailable: false,
@@ -506,6 +515,7 @@ export function createCredentialSettingsController(input: {
             result.reason === "runtime-unavailable"
               ? "Enduragent could not stop every active credential. Retry to finish removing credentials."
               : "Enduragent could not remove every stored credential. Retry.",
+          ...namedFolder(result.reason),
           recovery: loaded.recovery,
           repairCredential: null,
           recoveryAvailable: false,
@@ -646,6 +656,7 @@ export function createCredentialSettingsController(input: {
           providerStatuses,
           confirmation: null,
           announcement: retrying ? RECONNECTING_ANNOUNCEMENT : refusalCopy(result.reason),
+          ...namedFolder(result.reason),
           recovery,
           repairCredential: retrying
             ? retryingRepair(credential)
@@ -702,20 +713,6 @@ export function createCredentialSettingsController(input: {
     return pending;
   };
 
-  const openSetup = (): void => {
-    const content = contentState();
-    if (
-      disposed ||
-      operation !== undefined ||
-      currentState.resetUncertain === true ||
-      content?.recoveryAvailable !== true
-    ) {
-      return;
-    }
-    currentState = { status: "closed" };
-    input.openSetup();
-  };
-
   const setupOpened = (): void => {
     const content = contentState();
     if (content === null || content.focus?.target !== "setup-open") return;
@@ -745,7 +742,6 @@ export function createCredentialSettingsController(input: {
     onCancelDelete: cancelDelete,
     onConfirmDelete: () => void confirmDelete(),
     onSetupOpened: setupOpened,
-    onOpenSetup: openSetup,
   });
 
   return {

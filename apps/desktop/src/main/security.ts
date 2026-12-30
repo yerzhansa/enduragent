@@ -11,6 +11,7 @@ import {
 } from "electron";
 import { desktopWindowBackgroundColor, type DesktopResolvedTheme } from "./appearance.js";
 import { systemFirstDayArgument } from "./system-first-day.js";
+import { systemKeyFoldersArguments } from "./system-key-folders.js";
 import {
   DESKTOP_HOST,
   DESKTOP_SCHEME,
@@ -143,7 +144,7 @@ export function desktopWindowOptions(
       nodeIntegration: false,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      additionalArguments: [systemFirstDayArgument()],
+      additionalArguments: [systemFirstDayArgument(), ...systemKeyFoldersArguments()],
     },
   };
 }

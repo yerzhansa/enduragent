@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { asSchema, type ToolSet } from "ai";
 import { cyclingSport } from "@enduragent/sport-cycling";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildCoachToolDefinitions } from "../src/agent/claude-cli/bridge.js";
+import { buildCoachToolDefinitions } from "../src/agent/claude-cli/coach-tools.js";
 import { buildCoachMcpToolDefinitions } from "../src/agent/codex-agent/mcp-endpoint.js";
 import { assembleCoachTools } from "../src/agent/coach-tool-assembly.js";
 import { runMemoryFlush } from "../src/agent/memory-flush.js";

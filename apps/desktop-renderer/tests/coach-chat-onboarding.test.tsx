@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chatRows, rowSource } from "../src/coach-chat/rows";
 import { EMPTY_CHAT } from "../src/coach-chat/state";
 import type { CoachReceipt } from "../src/onboarding/coach-setup";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
 import { chatState, startChatOnScreen, turnItem } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
 import { TEST_LLM_CONFIGURATION } from "./onboarding-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const MONDAY = 1;
 const AT_8 = Date.parse("2031-05-14T08:00:00.000Z");

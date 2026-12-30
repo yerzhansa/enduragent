@@ -4,7 +4,7 @@ import type {
   IntervalsCredentialStatus,
   IntervalsSignInPhase,
 } from "./bridge";
-import type { OnboardingErrorCode } from "./machine";
+import type { CredentialRuntimeState, OnboardingErrorCode } from "./machine";
 
 export interface IntervalsSignInSurface {
   readonly phase: IntervalsSignInPhase | "idle";
@@ -28,17 +28,46 @@ const INTERVALS_REFUSAL_ERRORS = {
   "encryption-unavailable": "encryption-unavailable",
   "unsafe-backend": "unsafe-backend",
   "storage-failed": "storage-failed",
+  "key-folder-unusable": "key-folder-unusable",
+  "telegram-folder-unusable": "telegram-folder-unusable",
   "runtime-unavailable": "intervals-runtime-unavailable",
 } as const satisfies Readonly<
   Record<IntervalsCredentialMutationRefusalReason, OnboardingErrorCode | null>
 >;
 
+const SAVED_SIGN_IN_ERRORS: ReadonlySet<OnboardingErrorCode> = new Set([
+  "intervals-saved-not-active",
+  "intervals-runtime-unavailable",
+]);
+
+function signInGoesOn(runtimeState: CredentialRuntimeState | null): boolean {
+  return runtimeState === "active" || runtimeState === "waiting";
+}
+
 function savedSignInError(current: IntervalsCredentialStatus): OnboardingErrorCode | null {
   if (current.state !== "configured") return "intervals-runtime-unavailable";
-  if (current.runtimeState === "active") return null;
+  if (signInGoesOn(current.runtimeState)) return null;
   return current.runtimeState === "failed"
     ? "intervals-saved-not-active"
     : "intervals-runtime-unavailable";
+}
+
+export function errorAfterStatusRead(
+  error: OnboardingErrorCode | null,
+  runtimeState: CredentialRuntimeState | null,
+): OnboardingErrorCode | null {
+  const outdated = error !== null && SAVED_SIGN_IN_ERRORS.has(error) && signInGoesOn(runtimeState);
+  return outdated ? null : error;
+}
+
+export function surfaceAfterSignIn(
+  before: IntervalsSignInSurface,
+  result: IntervalsCredentialMutationResult,
+): IntervalsSignInSurface {
+  return {
+    phase: "idle",
+    athleteName: result.outcome === "applied" ? (result.athleteName ?? null) : before.athleteName,
+  };
 }
 
 export function intervalsMutationError(

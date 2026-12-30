@@ -13,6 +13,7 @@ import { FREE_COACH_COPY, freeCoachNoCreditsKept, freeCoachNotSavedReason } from
 import { focusFirstOwnLane } from "./FreeCoachChoice";
 import { GoogleWaitStatus } from "./GoogleWaitStatus";
 import { moveFocus } from "../focus-landing";
+import { MessageWithHelp } from "../key-folder-message";
 
 export type SignInStatusPlacement = "settings" | "reply" | "picker";
 
@@ -263,9 +264,7 @@ export function SignInStatus(props: {
   } else {
     const reason = "reason" in result ? result.reason : null;
     const line = FAILED_LINES[result.kind] ?? notFinishedLine(reason);
-    lines = (
-      <Line id={lineId} text={say(line)} danger reason={reason === null ? null : say(reason)} />
-    );
+    lines = <Line id={lineId} text={say(line)} danger reason={reason} />;
     const told = reason === null ? `${lineId}-text` : `${lineId}-text ${lineId}-reason`;
     const signIn = (): void => actions?.signIn();
     buttons = picker
@@ -333,7 +332,7 @@ function Line(props: {
   readonly id: string;
   readonly text: string;
   readonly danger?: boolean;
-  readonly reason?: string | null;
+  readonly reason?: Message | null;
   readonly info?: ReactNode;
 }): ReactElement {
   return (
@@ -347,7 +346,7 @@ function Line(props: {
       </p>
       {props.reason == null ? null : (
         <p id={`${props.id}-reason`} className="mt-0.5 mb-0">
-          {props.reason}
+          <MessageWithHelp message={props.reason} />
         </p>
       )}
     </div>

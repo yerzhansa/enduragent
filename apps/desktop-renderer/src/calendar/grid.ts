@@ -237,7 +237,35 @@ export interface SeasonWeek {
   readonly current: boolean;
 }
 
+function weekWorkouts(
+  plan: PlanCalendarPlan,
+  week: PlanCalendarWeek,
+): readonly PlanCalendarWorkout[] {
+  return plan.workouts.filter(
+    (workout) =>
+      workout.dateKey >= week.startDateKey &&
+      workout.dateKey <= week.endDateKey &&
+      workout.outcome.kind !== "removed-by-you" &&
+      shownWorkout(workout),
+  );
+}
+
+export interface WeekFacts {
+  readonly plannedTime: boolean;
+  readonly intervalsState: boolean;
+}
+
+export function weekFacts(plan: PlanCalendarPlan | null, week: PlanCalendarWeek): WeekFacts {
+  if (plan?.mode !== "flexible") return { plannedTime: true, intervalsState: true };
+  const workouts = weekWorkouts(plan, week);
+  return {
+    plannedTime: workouts.some((workout) => workout.race === undefined),
+    intervalsState: workouts.length > 0,
+  };
+}
+
 function weekSent(plan: PlanCalendarPlan, week: PlanCalendarWeek): SeasonWeek["sent"] {
+  if (!weekFacts(plan, week).intervalsState) return "plan-only";
   if (week.status.kind === "on-intervals") return "on-intervals";
   if (
     week.status.kind === "waiting-for-first-approve" ||
@@ -259,14 +287,7 @@ function weekSent(plan: PlanCalendarPlan, week: PlanCalendarWeek): SeasonWeek["s
 export function seasonWeeks(plan: PlanCalendarPlan): readonly SeasonWeek[] {
   return plan.weeks.map((week) => ({
     week,
-    bars: plan.workouts
-      .filter(
-        (workout) =>
-          workout.dateKey >= week.startDateKey &&
-          workout.dateKey <= week.endDateKey &&
-          workout.outcome.kind !== "removed-by-you" &&
-          shownWorkout(workout),
-      )
+    bars: [...weekWorkouts(plan, week)]
       .sort((left, right) => left.dateKey - right.dateKey)
       .map((workout) => ({
         workoutId: workout.id,

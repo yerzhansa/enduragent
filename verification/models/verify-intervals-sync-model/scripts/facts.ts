@@ -27,7 +27,16 @@ export type FlagName =
   | "VerdictChecksRide"
   | "RowsWithoutTextHoldPlace"
   | "TextHoldsPlace"
-  | "LandsNewest";
+  | "LandsNewest"
+  | "WatchesSavedSend"
+  | "WatchesNewSend"
+  | "WatchesRestartSend"
+  | "TriesAfterReply"
+  | "WaitHasLimit"
+  | "ChecksAgain"
+  | "TellsWindow"
+  | "TellsOfAnySend"
+  | "TriesDisconnectAgain";
 
 export type Flags = Record<FlagName, boolean>;
 
@@ -69,6 +78,14 @@ const VAULT = "apps/desktop/src/main/credential-vault.ts";
 const FREE_COACH_WIRING = "apps/desktop/src/main/free-coach/wiring.ts";
 const STARTUP = "apps/desktop/src/main/free-coach/erase-pending.ts";
 const RETRY = "apps/desktop/src/main/intervals-sign-in-retry.ts";
+const FREE_COACH_FLOWS = "apps/desktop/src/main/free-coach/flows.ts";
+const SUCCESSOR = "apps/desktop/src/main/successor-credential-vault.ts";
+const SLOT_RULES = "apps/desktop/src/main/intervals-slot-rules.ts";
+const WAITING_STATUS = "apps/desktop/src/main/intervals-waiting-status.ts";
+const LIFECYCLE = "apps/desktop/src/main/daemon-lifecycle.ts";
+const TRAINING_ROW = "apps/desktop-renderer/src/ui/onboarding/TrainingRow.tsx";
+const CATCH_UP = "apps/desktop-renderer/src/onboarding/timing.ts";
+const REFUSAL = "packages/coach/src/runtime-config-refusal.ts";
 const BUNDLE = "packages/coach/src/runtime-bundle.ts";
 const REVIEW_WIRING = "apps/desktop-renderer/src/activity-review/wiring.ts";
 const RIDE_DETAIL = "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts";
@@ -79,6 +96,7 @@ const RETIREMENT = "packages/kernel/src/ingest/upstream-retirement.ts";
 const REPLAN = "packages/kernel/src/ingest/dedup-rekey.ts";
 const IMPORT_FILES = "packages/kernel-node/src/ingest/import-files.ts";
 const SETTLED = "packages/kernel/src/ingest/settled-import.ts";
+const STORED_RIDE_DAY = "packages/kernel/src/ingest/stored-ride-day.ts";
 const CONFIRMED = "packages/coach/src/confirmed-window.ts";
 const PRESENCE = "packages/sync-intervals-icu/src/activity-presence.ts";
 const RIDE_IN_APP = "packages/coach/src/ride-in-app.ts";
@@ -149,6 +167,117 @@ export const FLAGS: readonly FlagFact[] = [
         /begin\(\s*true,\s*quietRun\.status\s*===\s*"interrupted"\s*\)/.test(coordinator)
       );
     },
+  },
+];
+
+const tellsAtTheEnd = (s: Source): boolean =>
+  /if\s*\(\s*waitEnded\s*\|\|\s*\(plan\s*!==\s*undefined\s*&&\s*outcome\s*===\s*"works"\)\s*\)\s*input\.onSettled\?\.\(\)/.test(
+    s.code(s.block(RETRY, "const settle = (")),
+  );
+
+// SignInDuringReply.tla: a sign-in or a Disconnect that meets a coach reply.
+export const DURING_REPLY_FLAGS: readonly FlagFact[] = [
+  {
+    name: "WatchesSavedSend",
+    says: "main hands the saved sign-in to the coach through the retry",
+    read: (s) =>
+      /\bsignInRetry\.observe\(/.test(s.code(s.block(MAIN, "reapplyCredential(slot, value, "))),
+  },
+  {
+    name: "WatchesNewSend",
+    says: "main hands a new sign-in of the athlete to the coach through the retry",
+    read: (s) =>
+      /\bsignInRetry\.observeFirstSend\(/.test(
+        s.code(s.block(MAIN, "applyCredential(slot, value, selection")),
+      ),
+  },
+  {
+    name: "WatchesRestartSend",
+    says: "main hands the saved sign-in to a restarted coach process through the retry",
+    read: (s) =>
+      /\breapplyCredential:[^;]*?\bsignInRetry\.observeFirstSend\(/.test(
+        s.code(s.block(SUCCESSOR, "export function createSuccessorCredentialVault(")),
+      ) &&
+      /\bcreateSuccessorCredentialVault\(\{[^}]*\bsignInRetry\b/.test(
+        s.code(s.block(MAIN, "const reapplyCredentials = async (")),
+      ),
+  },
+  {
+    name: "TriesAfterReply",
+    says: "a sign-in that the coach refused because a reply runs is tried again",
+    read: (s) =>
+      /error\.reason\s*===\s*"busy-replying"\s*\)\s*return\s*"met-reply"/.test(
+        s.code(s.block(RETRY, "function failureOutcome(")),
+      ) &&
+      /outcome\s*===\s*"met-reply"\s*\)\s*return\s*\{\s*kind:\s*"after-reply"/.test(
+        s.code(s.block(RETRY, "function firstPlan(")),
+      ) &&
+      /return\s+waitsOn\s*\?\s*plan\s*:/.test(s.code(s.block(RETRY, "function nextPlan("))),
+  },
+  {
+    name: "WaitHasLimit",
+    says: "the tries after a reply end after a fixed time, and the slow schedule takes over",
+    read: (s) =>
+      /Date\.now\(\)\s*-\s*plan\.since\s*<\s*INTERVALS_SIGN_IN_REPLY_WAIT_LIMIT_MS/.test(
+        s.code(s.block(RETRY, "function nextPlan(")),
+      ),
+  },
+  {
+    name: "ChecksAgain",
+    says: "a sign-in that lost its approval to a reply and is refused afterwards is checked again and sent with the new approval",
+    read: (s) => {
+      const again = s.code(s.block(RETRY, "const withNewApproval = async <T>("));
+      return (
+        /outcome\s*===\s*"met-reply"\s*\)\s*approvalLost\s*=\s*true/.test(
+          s.code(s.block(RETRY, "const watch = async <T>(")),
+        ) &&
+        /if\s*\(\s*!approvalLost\s*\|\|\s*!refused\s*\)\s*throw\s+error/.test(again) &&
+        /\bawait\s+input\.check\(value\b[\s\S]*\breturn\s+await\s+reapply\(checked\.approval\)/.test(
+          again,
+        ) &&
+        /\bwithNewApproval\(value,\s*reapply\)/.test(
+          s.code(s.block(RETRY, "return {\n    observe:")),
+        ) &&
+        /\breapplyStoredCredential\([^)]*\bapproval\)/.test(
+          s.code(s.block(MAIN, "reapplyCredential(slot, value, ")),
+        ) &&
+        /\bcheck:\s*checkIntervalsKey\b/.test(
+          s.code(s.statement(MAIN, "const signInRetry = createIntervalsSignInRetry(")),
+        )
+      );
+    },
+  },
+  {
+    name: "TellsWindow",
+    says: "main tells the window when a try ends the wait or works and after a coach restart, and the window reads the state again",
+    read: (s) =>
+      tellsAtTheEnd(s) &&
+      /\bsettle\(nextPlan\(plan,\s*outcome\),\s*outcome\)/.test(
+        s.code(s.block(RETRY, "const fire = async (")),
+      ) &&
+      /\bonSettled:\s*announceSignInSettled\b/.test(
+        s.code(s.statement(MAIN, "const signInRetry = createIntervalsSignInRetry(")),
+      ) &&
+      /\bannounceSignInSettled\(\)/.test(
+        s.code(s.block(MAIN, "onReady({ previous, current }) {")),
+      ) &&
+      /\bonIntervalsSignInSettled\([\s\S]*\brefreshSignInStatus\b/.test(
+        s.code(s.statement(BOOT, "const disposeSignInSettled =")),
+      ),
+  },
+  {
+    name: "TellsOfAnySend",
+    says: "main tells the window also when another part of the app sends the sign-in and ends the wait",
+    read: (s) =>
+      tellsAtTheEnd(s) &&
+      /\belse\s+settle\(firstPlan\(outcome\),\s*outcome\)/.test(
+        s.code(s.block(RETRY, "return {\n    observe:")),
+      ),
+  },
+  {
+    name: "TriesDisconnectAgain",
+    says: "main hands a Disconnect to the retry",
+    read: (s) => /\bsignInRetry\b/.test(s.code(s.statement(MAIN, "clearCredential: (slot) =>"))),
   },
 ];
 
@@ -583,6 +712,84 @@ export const RULES: readonly RuleFact[] = [
   },
 ];
 
+export const DURING_REPLY_RULES: readonly RuleFact[] = [
+  {
+    name: "RefusedSignInIsTriedUntilShown",
+    says: 'A sign-in that the coach refused while it replied is sent again until it works, or the wait ends and Settings says "Signed in, but not working yet" with Retry.',
+    harm: 'Training data stays off after a sign-in or a coach restart during a reply, or Settings says "Completing sign-in…" for ever.',
+    breaksWhen: [
+      {
+        when: (f) => !f.WatchesSavedSend,
+        fixedWith: { WatchesSavedSend: true },
+        because: "nobody tries the saved sign-in again after the app start",
+      },
+      {
+        when: (f) => !f.WatchesNewSend,
+        fixedWith: { WatchesNewSend: true },
+        issue: "589",
+        because: "nobody tries a new sign-in again",
+      },
+      {
+        when: (f) => !f.WatchesRestartSend,
+        fixedWith: { WatchesRestartSend: true },
+        issue: "589",
+        because: "nobody tries the saved sign-in again after a coach restart",
+      },
+      {
+        when: (f) => !f.TriesAfterReply,
+        fixedWith: { TriesAfterReply: true },
+        because: "a refusal during a reply counts as final",
+      },
+      {
+        when: (f) => !f.WaitHasLimit,
+        fixedWith: { WaitHasLimit: true },
+        because: "a reply that never ends keeps Settings on Completing sign-in",
+      },
+      {
+        when: (f) => !f.ChecksAgain,
+        fixedWith: { ChecksAgain: true },
+        because: "with a refused athlete ID no try after the reply can work without an approval",
+      },
+      {
+        when: (f) => !f.TellsWindow,
+        fixedWith: { TellsWindow: true },
+        issue: "589",
+        because: "Settings keeps the state it read before the retry",
+      },
+      {
+        when: (f) => !f.TellsOfAnySend,
+        fixedWith: { TellsOfAnySend: true },
+        because: "Settings stays on Completing sign-in after another part of the app sent it",
+      },
+    ],
+    breakWith: [
+      { WatchesSavedSend: false },
+      { WatchesNewSend: false },
+      { WatchesRestartSend: false },
+      { TriesAfterReply: false },
+      { WaitHasLimit: false },
+      { ChecksAgain: false },
+      { TellsWindow: false },
+      { TellsOfAnySend: false },
+    ],
+    witness: "WitnessSignInWaitsForReply",
+  },
+  {
+    name: "RefusedDisconnectNeverHappensLater",
+    says: "A Disconnect that the coach refused while it replied never happens later by itself: the sign-in stays saved and in use.",
+    harm: "The athlete reads that nothing was deleted, and after the reply the connection is gone.",
+    breaksWhen: [
+      {
+        when: (f) => f.TriesDisconnectAgain,
+        fixedWith: { TriesDisconnectAgain: false },
+        because: "the retry sends the refused Disconnect again after the reply",
+      },
+    ],
+    breakWith: [{ TriesDisconnectAgain: true }],
+    witness: "WitnessRefusedDisconnectAfterReply",
+  },
+];
+
 export const RETIREMENT_RULES: readonly RuleFact[] = [
   {
     name: "DeletedRideLeavesAfterFullSync",
@@ -822,7 +1029,8 @@ export const STEPS: Record<string, string> = {
   RetryFires: "main's scheduled retry re-applies the stored sign-in",
   AthleteRetriesSavedKeys: "the athlete presses Retry saved keys",
   NetworkChanges: "the network goes up or down",
-  AthletePressesSync: "the athlete presses Sync now or Try again (training-sync.ts request)",
+  AthletePressesSync:
+    "the athlete presses Sync now or Try again, or the window syncs once after a new sign-in replaced a refused one (training-sync.ts request)",
   AthleteConfirmsFtp:
     "the athlete confirms an FTP on Activity review; the window starts a quiet sync (request({ quiet: true }))",
   WindowRereadsSyncState: "the window asks the coach again, or refreshes Training, by itself",
@@ -860,6 +1068,30 @@ export const STEPS: Record<string, string> = {
   ChatDetectsProtocolFault:
     "the client sees a bad chat.watch event and closes the connection (protocol fault)",
   SocketCloses: "the window's socket to the coach closes",
+  AllSettled: "nothing is left to do",
+};
+
+export const DURING_REPLY_STEPS: Record<string, string> = {
+  Initial: "the app starts, with or without a saved intervals.icu sign-in",
+  AppStarts: "main hands the saved sign-in to the coach, and the window opens",
+  ReplyStarts: "the coach starts a reply, also to a message that waited in the queue",
+  ReplyEnds: "the reply ends",
+  NetworkChanges: "the network goes up or down",
+  AthleteSignsIn: "the athlete signs in to intervals.icu in Settings (writeCredential)",
+  CoachRestarts: "the coach process ends and a new one starts with no key",
+  SavedSignInMeetsNewCoach:
+    "main hands the saved sign-in to the new coach process (reapplyCredentials)",
+  MainTakesOverResult: "the new coach process is ready, and main takes over the result (onReady)",
+  TryAfterReply: "the reply has ended, and the retry sends the sign-in again (5 s)",
+  WaitLimitPasses: "10 minutes of busy-replying pass, and the slow schedule takes over",
+  SlowTryWorks: "a try of the slow schedule works",
+  TryDuringRestart: "a try fires before the new coach process is ready and fails",
+  TryFindsNothing: "a try fires after the sign-in was removed and sends nothing",
+  AthleteRetries: "the athlete presses Retry saved keys",
+  AnotherPartSends: "a free coach sign-in sends every failed key again (repairVaultState)",
+  WindowReadsAgain: "the window gets main's message and reads the state again",
+  AthleteDisconnects: "the athlete confirms Disconnect in Settings",
+  RefusedDisconnectIsSentAgain: "the retry sends the refused Disconnect again",
   AllSettled: "nothing is left to do",
 };
 
@@ -910,6 +1142,12 @@ export interface ModelFacts {
 
 export const MODELS: readonly ModelFacts[] = [
   { module: "CoachConnection", flags: FLAGS, rules: RULES, steps: STEPS },
+  {
+    module: "SignInDuringReply",
+    flags: DURING_REPLY_FLAGS,
+    rules: DURING_REPLY_RULES,
+    steps: DURING_REPLY_STEPS,
+  },
   {
     module: "RideRetirement",
     flags: RETIREMENT_FLAGS,
@@ -1023,7 +1261,7 @@ export const COVERED: readonly Covered[] = [
     needle: "follow(coordinator, focusTarget) {",
     kind: "block",
     models:
-      "ProviderReconnects (a refresh after every sync result, on focus, and on the sign-in recheck timer)",
+      "ProviderReconnects (a refresh after every sync result, on focus, and on the sign-in recheck timer); AthletePressesSync (the one sync that the window starts when a new sign-in replaced a refused one)",
   },
   {
     file: HEALTH,
@@ -1070,6 +1308,31 @@ export const COVERED: readonly Covered[] = [
   { file: STORE_RUNTIME, needle: "runWindowAfter(", kind: "block", models: "LaneGrants (sync)" },
   {
     file: STORE_RUNTIME,
+    needle: "private onCorrectedRideDays<T>(",
+    kind: "block",
+    models:
+      "LaneGrants (the ride days are corrected in the window's own turn, before its work; a failure does not stop the window)",
+  },
+  {
+    file: STORED_RIDE_DAY,
+    needle: "export async function correctStoredRideDays(",
+    kind: "block",
+    models: "LaneGrants (one store transaction with no request, so the model has no step for it)",
+  },
+  {
+    file: STORED_RIDE_DAY,
+    needle: "const RIDES_LISTED_ON_ANOTHER_DAY =",
+    kind: "statement",
+    models: "LaneGrants (which ride days are corrected; the model has no ride day)",
+  },
+  {
+    file: STORED_RIDE_DAY,
+    needle: "function dayToStore(",
+    kind: "block",
+    models: "LaneGrants (the corrected day; the model has no ride day)",
+  },
+  {
+    file: STORE_RUNTIME,
     needle: "runOutsideWindow<T>(",
     kind: "block",
     models: "LaneGrants (clear)",
@@ -1114,15 +1377,23 @@ export const COVERED: readonly Covered[] = [
   },
   {
     file: COMPOSITION,
-    needle: "const refuseDisconnectWhileReplying =",
+    needle: "const refuseWhileReplying =",
+    kind: "statement",
+    models:
+      "AthleteDisconnects; AthleteRetriesSavedKeys; SignInDuringReply Answer (asked only while a reply runs, before the lane)",
+  },
+  {
+    file: REFUSAL,
+    needle: "export function refusalWhileReplying(",
     kind: "block",
-    models: "AthleteDisconnects (a clear is refused before the lane while a reply runs)",
+    models:
+      "AthleteDisconnects; SignInDuringReply Answer (a change is refused, a clear with no key has nothing to clear, the same key goes on)",
   },
   {
     file: COMPOSITION,
     needle: "const changesNothing =",
     kind: "statement",
-    models: "ReplyRuns (a clear with no key changes nothing and waits)",
+    models: "CoachAppliesClear (a clear that queued before the reply and finds no key waits)",
   },
   {
     file: COMPOSITION,
@@ -1138,15 +1409,118 @@ export const COVERED: readonly Covered[] = [
   },
   {
     file: RETRY,
-    needle: "async observe(slot, reapply) {",
+    needle: "function failureOutcome(",
     kind: "block",
-    models: "ApplyStoredSignIn; RetryFires (an offline or busy-replying refusal schedules a retry)",
+    models: "ApplyStoredSignIn; RetryFires; SignInDuringReply Answer, TriesAfterReply",
+  },
+  {
+    file: RETRY,
+    needle: "function firstPlan(",
+    kind: "block",
+    models: "ApplyStoredSignIn; SignInDuringReply FirstPlan",
+  },
+  {
+    file: RETRY,
+    needle: "function nextPlan(",
+    kind: "block",
+    models: "RetryFires; SignInDuringReply TryAfterReply, WaitLimitPasses, SlowTryWorks",
+  },
+  {
+    file: RETRY,
+    needle: "const fire = async (",
+    kind: "block",
+    models: "RetryFires; SignInDuringReply Try, TryFindsNothing; TellsWindow",
+  },
+  {
+    file: RETRY,
+    needle: "const follow = (",
+    kind: "block",
+    models: "SignInDuringReply ApprovalAfter, TryFindsNothing (no plan forgets the lost approval)",
+  },
+  {
+    file: RETRY,
+    needle: "const settle = (",
+    kind: "block",
+    models: "SignInDuringReply Try, AnotherPartSends; TellsWindow, TellsOfAnySend",
+  },
+  {
+    file: RETRY,
+    needle: "const withNewApproval = async <T>(",
+    kind: "block",
+    models: "SignInDuringReply CheckedAnswer; ChecksAgain",
+  },
+  {
+    file: COMPOSITION,
+    needle: "const verifyIntervalsCredential = async (",
+    kind: "block",
+    models: "SignInDuringReply CheckedAnswer (no approval for a key of another account)",
+  },
+  {
+    file: FREE_COACH_FLOWS,
+    needle: "const repairVaultState = async (",
+    kind: "block",
+    models: "SignInDuringReply AnotherPartSends",
+  },
+  {
+    file: RETRY,
+    needle: "const watch = async <T>(",
+    kind: "block",
+    models: "ApplyStoredSignIn; SignInDuringReply FirstPlan, ApprovalAfter (only intervals-icu)",
+  },
+  {
+    file: RETRY,
+    needle: "return {\n    observe:",
+    kind: "block",
+    models: "ApplyStoredSignIn; SignInDuringReply FirstPlan, Shown (waitsForReply)",
+  },
+  {
+    file: SUCCESSOR,
+    needle: "export function createSuccessorCredentialVault(",
+    kind: "block",
+    models: "SignInDuringReply SavedSignInMeetsNewCoach; WatchesRestartSend",
+  },
+  {
+    file: SLOT_RULES,
+    needle: "export function isSentAgainAfterReply(",
+    kind: "block",
+    models: "SignInDuringReply AthleteSignsIn (a refused sign-in stays saved)",
+  },
+  {
+    file: WAITING_STATUS,
+    needle: "export function shownRuntimeState(",
+    kind: "block",
+    models: "SignInDuringReply Shown",
+  },
+  {
+    file: TRAINING_ROW,
+    needle: "function trainingRowState(",
+    kind: "block",
+    models: "SignInDuringReply Shown",
+  },
+  {
+    file: CATCH_UP,
+    needle: "export function createCatchUpRead(",
+    kind: "block",
+    models: "SignInDuringReply WindowReadsAgain (a read at a busy moment is caught up)",
+  },
+  {
+    file: BOOT,
+    needle: "const disposeSignInSettled =",
+    kind: "statement",
+    models: "SignInDuringReply WindowReadsAgain; TellsWindow",
+  },
+  {
+    file: LIFECYCLE,
+    needle: "private async publishSuccessor(",
+    kind: "block",
+    models:
+      "SignInDuringReply MainTakesOverResult, TryDuringRestart (ready and onReady in one step)",
   },
   {
     file: RUNTIME,
-    needle: "reapplyStoredCredential(slot, value, storedCredentialSlots) {",
+    needle: "reapplyStoredCredential(slot, value, storedCredentialSlots, verificationApproval) {",
     kind: "block",
-    models: "ApplyStoredSignIn",
+    models: "ApplyStoredSignIn; SignInDuringReply CheckedAnswer",
   },
   {
     file: RUNTIME,
@@ -1177,7 +1551,7 @@ export const COVERED: readonly Covered[] = [
     file: VAULT,
     needle: "if (shouldClearRuntime) {",
     kind: "block",
-    models: "MainClientTimesOut; MainFinishesDisconnect",
+    models: "MainClientTimesOut; MainFinishesDisconnect; SignInDuringReply AthleteDisconnects",
   },
   {
     file: VAULT,
@@ -1207,7 +1581,37 @@ export const COVERED: readonly Covered[] = [
     file: MAIN,
     needle: "reapplyCredential(slot, value, ",
     kind: "block",
-    models: "ApplyStoredSignIn; TransientRetry",
+    models: "ApplyStoredSignIn; TransientRetry; SignInDuringReply AppStarts, Try",
+  },
+  {
+    file: MAIN,
+    needle: "applyCredential(slot, value, selection",
+    kind: "block",
+    models: "SignInDuringReply AthleteSignsIn; WatchesNewSend",
+  },
+  {
+    file: MAIN,
+    needle: "clearCredential: (slot) =>",
+    kind: "statement",
+    models: "AthleteDisconnects; TriesDisconnectAgain",
+  },
+  {
+    file: MAIN,
+    needle: "const onReadyCoach = async <T>(",
+    kind: "block",
+    models: "ApplyStoredSignIn; SignInDuringReply TryDuringRestart (throws unless ready)",
+  },
+  {
+    file: MAIN,
+    needle: "const reapplyCredentials = async (",
+    kind: "block",
+    models: "SignInDuringReply SavedSignInMeetsNewCoach",
+  },
+  {
+    file: MAIN,
+    needle: "onReady({ previous, current }) {",
+    kind: "block",
+    models: "SignInDuringReply MainTakesOverResult; TellsWindow",
   },
   {
     file: CAPTURE_SOURCE,
@@ -1336,6 +1740,19 @@ export const COVERED: readonly Covered[] = [
     kind: "block",
     models:
       "Settled; SettlesReviews; ParksReviews; RideLeaves; RideIsBackOrStays; RowsWithoutTextHoldPlace; TextHoldsPlace",
+  },
+  {
+    file: STORED_RIDE_DAY,
+    needle: "export async function moveMatchesToRideDaysInTransaction(",
+    kind: "block",
+    models:
+      "Settled (writes only workout matches, at the end of the transaction; the model has none)",
+  },
+  {
+    file: STORED_RIDE_DAY,
+    needle: "const DAY_OF_RIDE =",
+    kind: "statement",
+    models: "Settled (the day a workout match gets; the model has none)",
   },
   {
     file: RETIREMENT,

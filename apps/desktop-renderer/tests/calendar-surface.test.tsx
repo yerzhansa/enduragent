@@ -1,4 +1,5 @@
 import { renderLocalized as render } from "./language-harness";
+import type { CustomWorkout } from "@enduragent/coach-contract";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +13,21 @@ import { activity, calendarRead, plan, week, workout } from "./calendar-fixture"
 
 const MONDAY = 19980105;
 const TODAY = 19980114;
+const CUSTOM_RIDE: CustomWorkout = {
+  eventId: 9_001,
+  sport: "cycling",
+  facts: {
+    name: "Easy spin",
+    date: "1998-01-21",
+    durationSeconds: 3_600,
+    trainingLoad: null,
+    description: null,
+    power: null,
+    steps: [],
+  },
+  changed: null,
+  replaces: null,
+};
 
 function actions(): CalendarActions {
   return {
@@ -25,6 +41,12 @@ function actions(): CalendarActions {
     openWorkout: vi.fn(),
     openThisWeek: vi.fn(),
   };
+}
+
+function weekLabels(): readonly (string | undefined)[] {
+  return screen
+    .getAllByRole("rowheader")
+    .map((label) => label.textContent?.replaceAll("\u00a0", " "));
 }
 
 function show(state: CalendarViewState, bound = actions()): CalendarActions {
@@ -111,6 +133,174 @@ describe("the Calendar page", () => {
     expect(cell(19980108)).toHaveTextContent("Rest day");
     expect(cell(19980121)?.querySelector('[data-copy="plan-only"]')).not.toBeNull();
     expect(screen.getByText("Race 1 Feb")).toBeInTheDocument();
+  });
+
+  it("does not call an open day a rest day when the athlete picks each ride", () => {
+    const weeks = [week(1, MONDAY), week(2, 19980112)];
+    const picks = Object.assign(
+      plan(MONDAY, weeks, [workout(1, 19980117), workout(2, 19980118)], { currentWeek: 2 }),
+      { mode: "flexible" as const },
+    );
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, picks),
+      range: { firstRowStart: MONDAY, rowCount: 2 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const cell = (dateKey: number) => document.querySelector(`[data-date-key="${dateKey}"]`);
+    expect(cell(19980117)).toHaveTextContent("Endurance 1");
+    expect(cell(19980118)).toHaveTextContent("Endurance 2");
+    expect(screen.queryAllByText("Rest day")).toEqual([]);
+    for (const dateKey of [MONDAY, TODAY, 19980116])
+      expect(cell(dateKey)).toHaveTextContent("No ride picked");
+    expect(screen.getByText("You pick your rides day by day in Chat.")).toBeInTheDocument();
+  });
+
+  it("says no planned time and no intervals.icu state for a week with no picked ride", () => {
+    const picks = Object.assign(
+      plan(
+        MONDAY,
+        [
+          week(1, MONDAY, { plannedS: 0 }),
+          week(2, 19980112, { plannedS: 0, status: { kind: "on-intervals" } }),
+          week(3, 19980119, { plannedS: 0, status: { kind: "on-intervals" } }),
+          week(4, 19980126, { plannedS: 0, status: { kind: "goes-out", onDateKey: 19980119 } }),
+        ],
+        [],
+        { currentWeek: 2 },
+      ),
+      { mode: "flexible" as const },
+    );
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, picks),
+      range: { firstRowStart: MONDAY, rowCount: 4 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const labels = screen.getAllByRole("rowheader").map((label) => label.textContent);
+    expect(labels).toEqual([
+      "Week 15–11 Jan",
+      "Week 212–18 Jan",
+      "Week 319–25 Jan",
+      "Week 426 Jan–1 Feb",
+    ]);
+  });
+
+  it("keeps the finished time of a week with no picked ride", () => {
+    const race = workout(1, 19980111, {
+      name: "Valley Gran Fondo",
+      race: "goal",
+      outcome: { kind: "race", activityId: "r".repeat(64), actualDurationS: 9_000 },
+      doneS: 9_000,
+    });
+    const picks = Object.assign(
+      plan(
+        MONDAY,
+        [
+          week(1, MONDAY, { plannedS: 0, doneS: 9_000, status: { kind: "passed" } }),
+          week(2, 19980112, { plannedS: 0 }),
+        ],
+        [race],
+        { currentWeek: 2 },
+      ),
+      { mode: "flexible" as const },
+    );
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, picks),
+      range: { firstRowStart: MONDAY, rowCount: 2 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const labels = weekLabels();
+    expect(labels).toEqual(["Week 15–11 Jan2h 30m", "Week 212–18 Jan"]);
+  });
+
+  it("keeps the intervals.icu state of a coming week that holds only the race", () => {
+    const race = workout(1, 19980125, {
+      name: "Valley Gran Fondo",
+      race: "goal",
+      copy: { kind: "plan-only" },
+    });
+    const picks = Object.assign(
+      plan(
+        MONDAY,
+        [
+          week(1, MONDAY, { plannedS: 0, status: { kind: "passed" } }),
+          week(2, 19980112, { plannedS: 0 }),
+          week(3, 19980119, { plannedS: 0, status: { kind: "waiting-for-first-approve" } }),
+        ],
+        [race],
+        { currentWeek: 2 },
+      ),
+      { mode: "flexible" as const },
+    );
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, picks),
+      range: { firstRowStart: MONDAY, rowCount: 3 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const labels = screen.getAllByRole("rowheader").map((label) => label.textContent);
+    expect(labels).toEqual([
+      "Week 15–11 Jan",
+      "Week 212–18 Jan",
+      "Week 319–25 JanWaiting for Approve",
+    ]);
+  });
+
+  it("leaves the empty times out of rows that start in the middle of a Training Week", () => {
+    const weeks = [
+      week(1, MONDAY, { plannedS: 0, doneS: 3_600, status: { kind: "passed" } }),
+      week(2, 19980112, { plannedS: 0 }),
+      week(3, 19980119, { plannedS: 0 }),
+    ];
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, plan(MONDAY, weeks, [], { currentWeek: 2, mode: "flexible" })),
+      range: { firstRowStart: 19980104, rowCount: 3 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const labels = weekLabels();
+    expect(labels).toEqual([
+      "Week 1starts Mon 5 Jan1h 0m",
+      "Week 1 → 2Week 2 starts Mon 12 Jan",
+      "Week 2 → 3Week 3 starts Mon 19 Jan",
+    ]);
+  });
+
+  it("shows custom time before the intervals.icu state of a week that holds only the race", () => {
+    const race = workout(1, 19980125, { race: "goal", copy: { kind: "plan-only" } });
+    const weeks = [
+      week(1, 19980119, { plannedS: 0, status: { kind: "waiting-for-first-approve" } }),
+    ];
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, plan(19980119, weeks, [race], { mode: "flexible" })),
+      range: { firstRowStart: 19980119, rowCount: 1 },
+      refresh: "idle",
+      custom: { kind: "read", workouts: [CUSTOM_RIDE] },
+    });
+    render(<CalendarView />);
+    const labels = weekLabels();
+    expect(labels).toEqual(["Week 119–25 JanCustom 1h 0mWaiting for Approve"]);
+  });
+
+  it("keeps the texts of a week without a workout when the ride days are fixed", () => {
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, plan(19980112, [week(1, 19980112, { plannedS: 0 })], [])),
+      range: { firstRowStart: 19980112, rowCount: 1 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    expect(screen.getByRole("rowheader")).toHaveTextContent("Week 112–18 Jan0m of 0m");
+    expect(screen.getAllByText("Rest day")).toHaveLength(7);
+    expect(screen.queryByText("You pick your rides day by day in Chat.")).toBeNull();
   });
 
   it("moves through weeks and jumps to a season week", async () => {

@@ -1,10 +1,10 @@
-import { usePhrasebook } from "@enduragent/i18n/react";
 import { Check } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import type { OnboardingSurfaceState } from "../../onboarding/controller";
 import { errorSection, type SetupErrorSection } from "../../onboarding/lanes";
 import { ERROR_COPY } from "./copy";
 import { shownSetupError, useIntervalsRecovery } from "./intervals-recovery";
+import { MessageWithHelp } from "../key-folder-message";
 import { placementId, type SetupPlacement } from "./SetupCard";
 
 export type SetupRowStatus = "ready" | "attention" | "pending" | "none";
@@ -178,13 +178,12 @@ export function SetupError(props: {
   readonly section: SetupErrorSection;
   readonly placement: SetupPlacement;
 }): ReactElement | null {
-  const { say } = usePhrasebook();
   const wizard = props.surface.wizard;
   const shown = shownSetupError(wizard.fixedError, useIntervalsRecovery(props.surface));
   if (errorSection(wizard.fixedError, props.surface.lastCommit) !== props.section) return null;
   return (
     <p id={setupErrorId(props.placement)} className="mt-2 text-sm text-danger">
-      {shown === null ? "" : say(ERROR_COPY[shown])}
+      {shown === null ? null : <MessageWithHelp message={ERROR_COPY[shown]} />}
     </p>
   );
 }
