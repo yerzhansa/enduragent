@@ -676,6 +676,7 @@
       "providerRefused": "{{provider}} refused the request. Choose another model or AI in Settings, then send your message again.",
       "rateLimit": "Rate limited — please try again shortly.",
       "reauthSetup": "Your {{provider}} sign-in is no longer valid. Open Setup and sign in again.",
+      "replyCut": "The reply was cut off before its end.",
       "unknown": "Sorry, something went wrong. Please try again."
     },
     "fallback": {

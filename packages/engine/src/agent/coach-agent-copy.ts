@@ -32,7 +32,7 @@ export function coachReplyMessage(input: {
   return input.message;
 }
 
-export type TurnFailure = FailureReason | "budget";
+export type TurnFailure = FailureReason | "budget" | "cut";
 
 export interface TurnFailureRoute {
   readonly provider: EngineLlmProvider;
@@ -160,6 +160,8 @@ export function presentTurnFailure(
         kind: "provider-refused",
         message: msg("coach.error.providerRefused", { provider }),
       };
+    case "cut":
+      return { kind: "reply-cut", message: msg("coach.error.replyCut") };
     case "budget":
     case "overflow":
     case "unknown":

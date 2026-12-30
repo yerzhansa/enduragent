@@ -20,6 +20,7 @@ import {
 import { addCivilDays, dayStartInTZ, todayInTZ } from "@enduragent/engine/sport";
 import {
   decisionEntryId,
+  hasCoachText,
   retriedTurnSeqs,
   TIMELINE_CHAT_ID,
   turnAttempts,
@@ -127,9 +128,15 @@ export function createChatStateReader(
     if (isSaved || turnId === replies.running()?.turnId) return null;
     const messages = await messagesOfReply(ports, claimedItems(record));
     const unsaved = conversation.unsavedReply(turnId);
-    return unsaved === null
-      ? { turnId, messages, text: "", reason: replies.stopReason(turnId) }
-      : { turnId, messages, text: unsaved, reason: "not-saved" };
+    if (unsaved !== null) return { turnId, messages, text: unsaved, reason: "not-saved" };
+    const attempts = await turnAttempts(timeline, turnId);
+    return {
+      turnId,
+      messages,
+      text: "",
+      reason: replies.stopReason(turnId),
+      ...(attempts.some(hasCoachText) ? { partWritten: true } : {}),
+    };
   };
 
   const parts = {

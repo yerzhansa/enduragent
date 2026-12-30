@@ -2,7 +2,7 @@ import { markTurnToolFailure } from "./agent/turn-context.js";
 import { startModelCallSpan } from "./agent/turn-trace.js";
 import { buildAiSdkModel, fallbackAnswer, openRouterFallbackModels } from "./ai-sdk-model.js";
 import { generateText, streamText } from "ai";
-import type { LanguageModel, LanguageModelUsage, ModelMessage } from "ai";
+import type { FinishReason, LanguageModel, LanguageModelUsage, ModelMessage } from "ai";
 import {
   isKeylessProvider,
   isOpenRouterFreeModelId,
@@ -45,7 +45,9 @@ import type { GenerateOpts, GenerateResult, UsageFieldsSource } from "./llm-type
 import { cacheTokenDetails, usageFieldsFromResult } from "./llm-types.js";
 import type { FinishedStepUsage, ModelStreamActivity } from "./sport.js";
 import { reportsProviderCost } from "./provider-cost.js";
-import { withProviderByteListener } from "./stream-liveness.js";
+import { streamBroke } from "./reply-end.js";
+import { providerStreamWatch, withProviderStreamWatch } from "./stream-liveness.js";
+import { runsOnlyWholeSteps } from "./whole-steps.js";
 import {
   DEFAULT_CHAT_STREAM_TIMEOUTS,
   createChatStreamWatchdog,
@@ -150,8 +152,8 @@ export class LLM {
     };
     let result: GenerateResult;
     try {
-      const generated = await withProviderByteListener(
-        () => watchdog?.alive(),
+      const generated = await withProviderStreamWatch(
+        { alive: () => watchdog?.alive(), endMark: false },
         () =>
           this.transport.generate({
             provider: this.profile.provider,
@@ -323,10 +325,11 @@ export class LLM {
         notifyStepUsage(opts.onStepUsage, this.finishedStepUsage(step)),
     };
     if (opts.caller === "chat") {
+      const chat = { ...base, model: runsOnlyWholeSteps(this.aiSdkModel, provider) };
       const result =
         opts.prompt !== undefined
-          ? streamText({ ...base, prompt: opts.prompt })
-          : streamText({ ...base, messages });
+          ? streamText({ ...chat, prompt: opts.prompt })
+          : streamText({ ...chat, messages });
       for await (const part of result.fullStream) {
         switch (part.type) {
           case "text-delta":
@@ -365,7 +368,8 @@ export class LLM {
             });
             break;
           case "finish":
-            if (astra && part.finishReason === "error") throw new Error("OpenAI response failed.");
+            if (part.finishReason === "error" && !streamBroke(streamEnd(part)))
+              throw new Error("The AI reported that its response failed.");
             break;
           case "error":
             throw part.error;
@@ -375,18 +379,22 @@ export class LLM {
             notifyStreamActivity(opts.onStreamActivity, { type: "activity" });
         }
       }
-      const [text, toolCalls, finishReason, usage, totalUsage, steps] = await Promise.all([
-        result.text,
-        result.toolCalls,
-        result.finishReason,
-        result.usage,
-        result.totalUsage,
-        result.steps,
-      ]);
+      const [text, toolCalls, finishReason, rawFinishReason, usage, totalUsage, steps] =
+        await Promise.all([
+          result.text,
+          result.toolCalls,
+          result.finishReason,
+          result.rawFinishReason,
+          result.usage,
+          result.totalUsage,
+          result.steps,
+        ]);
       return {
         text,
         toolCalls: toolCalls as GenerateResult["toolCalls"],
         finishReason,
+        rawFinishReason,
+        endMark: providerStreamWatch()?.endMark ?? false,
         usage,
         totalUsage,
         steps: steps.length,
@@ -495,6 +503,17 @@ export class LLM {
       ...(opts.chatId === undefined ? {} : { chatId: opts.chatId }),
     };
   }
+}
+
+function streamEnd(part: {
+  readonly finishReason: FinishReason;
+  readonly rawFinishReason?: string;
+}) {
+  return {
+    reason: part.finishReason,
+    rawReason: part.rawFinishReason,
+    endMark: providerStreamWatch()?.endMark,
+  };
 }
 
 interface FinishedAiSdkStep {

@@ -1,6 +1,7 @@
 import type { WorkoutPreparationSession } from "./workout-preparation.js";
 import { resolveTurnReply } from "./workout-reply.js";
 import { transcriptWriteFailureReason } from "./turn-write-outcomes.js";
+import { EmptyReplyError, reachedStepLimit, requireWholeReply } from "../reply-end.js";
 import { recoverStepExhaustedText } from "./step-limit-recovery.js";
 import type { ModelMessage, Tool, ToolSet } from "ai";
 import { retryWithBackoff } from "@enduragent/kernel/concurrency";
@@ -96,12 +97,17 @@ import { ATHLETE_SNAPSHOT_FALLBACK, loadAthleteSnapshotBlock } from "./athlete-s
 import { createTurnBudget, TurnBudgetExceededError, type TurnBudget } from "./turn-budget.js";
 import {
   TAINTED_BY_WRITES_MESSAGE,
-  STEP_LIMIT_TRUNCATION_MESSAGE,
   coachReplyMessage,
   DISK_FULL_NOTE,
   type TurnFailure,
 } from "./coach-agent-copy.js";
-import { createTurnErrorEvent, reportFreeCoachReply, turnFailureOf } from "./coach-turn-failure.js";
+import {
+  createTurnErrorEvent,
+  keptReply,
+  reportFreeCoachReply,
+  turnFailureOf,
+  type KeptReply,
+} from "./coach-turn-failure.js";
 import { WINDOW_EXCEEDED_FINISH_MESSAGE, recoveryAfterFailedAttempt } from "./attempt-recovery.js";
 import { decisionRequestInput } from "./coach-decision-tool.js";
 import { CoachDecisions, type ActiveChatTurn } from "./coach-decisions.js";
@@ -715,12 +721,52 @@ export class CoachAgent {
           if (status.ok) reportFreeCoachReply(this.failureInput, costUsd);
         };
 
-        const failTurn = async (failure: TurnFailure): Promise<void> => {
+        const lineageOf = (templateHash: string, sent: ModelMessage[]): ChatLineage => ({
+          templateHash,
+          assembledHash: computeAssembledHash(systemPrompt, sent),
+          provider: this.config.models.chat.provider,
+          model: this.config.models.chat.model,
+          lineageVersion: promptLineageSchemaVersion(sent),
+          provenance: ctx.provenance.value,
+        });
+
+        const keepInterrupted = async (coachText: string): Promise<string> => {
+          const sent = attachNativeMediaToCurrentUserMessage(
+            messages,
+            providerUserMessage,
+            turn?.nativeMedia ?? [],
+          );
+          const templateHash = this.templateHashForChat(chatId, turnTools, chatTools.rules);
+          try {
+            await this.chatStore.appendTurn(
+              chatId,
+              userMessageWithTime,
+              coachText,
+              lineageOf(templateHash, sent),
+              turnId,
+            );
+            this.flusher.markTurnPersisted(chatId, turnId);
+          } catch (persistErr) {
+            console.warn("Interrupted session persistence failed", persistErr);
+          }
+          await this.recordTurn("turn-interrupted", {
+            chatId,
+            turnId,
+            completedAt: new Date(this.ports.now()).toISOString(),
+            athleteText,
+            coachText,
+            ...(turn?.attachments === undefined ? {} : { attachments: turn.attachments }),
+          });
+          return templateHash;
+        };
+
+        const failTurn = async (failure: TurnFailure, kept?: KeptReply): Promise<void> => {
           const request = () => ({ messages, systemPrompt, tools: turnTools });
           const event = await createTurnErrorEvent(this.failureInput, failure, {
             turnId,
             chatId,
             request,
+            ...kept,
           });
           const toldBefore = turn?.refusedBefore && heldTurnFailureKind(event.kind) !== null;
           if (!toldBefore) finishTurn({ ok: false, error_class: failure });
@@ -866,6 +912,7 @@ export class CoachAgent {
                 throw overflow;
               }
 
+              requireWholeReply({ ...result, finishReason }, text, streamedText);
               const resolved = await resolveTurnReply({
                 holdsText: chatTools.holdsText,
                 onTextDelta: onAttemptTextDelta,
@@ -891,6 +938,7 @@ export class CoachAgent {
                     system: systemPrompt,
                     text: recoveryText,
                     finishReason: recoveryFinish,
+                    stepLimitReached: reachedStepLimit(result, turnBudget.toolLoop.maxSteps),
                     messages: recoveryMessages,
                     cacheKey,
                     turnId,
@@ -913,12 +961,10 @@ export class CoachAgent {
                 ctx.provenance.value = EMPTY_PROVENANCE;
               }
               let responseMessage = recovered.message;
-              let effectiveText = renderGarminAttribution(recovered.text, ctx.provenance.value);
-              if (effectiveText.trim() === "") {
-                effectiveText = book.say(STEP_LIMIT_TRUNCATION_MESSAGE);
-                responseMessage = STEP_LIMIT_TRUNCATION_MESSAGE;
-                ctx.provenance.value = EMPTY_PROVENANCE;
-              }
+              const effectiveText = renderGarminAttribution(recovered.text, ctx.provenance.value);
+              if (effectiveText.trim() === "") throw new EmptyReplyError();
+              if (responseMessage === undefined)
+                requireWholeReply(resolved.answeredBy, recovered.text, streamedText);
               if (chatId.startsWith("plan:")) assertPlanCoachReplyAuthority(effectiveText);
               workoutSession?.complete({ finishReason, budget: turnBudget });
               await workoutSession?.close();
@@ -928,16 +974,7 @@ export class CoachAgent {
                 generationTools,
                 chatTools.rules,
               );
-              const assembledHash = computeAssembledHash(systemPrompt, providerMessages);
-
-              const lineage: ChatLineage = {
-                templateHash,
-                assembledHash,
-                provider: this.config.models.chat.provider,
-                model: this.config.models.chat.model,
-                lineageVersion: promptLineageSchemaVersion(providerMessages),
-                provenance: ctx.provenance.value,
-              };
+              const lineage = lineageOf(templateHash, providerMessages);
               const completedAt = new Date(this.ports.now()).toISOString();
               const deferPlanTurn = chatId.startsWith("plan:") && onDeferredPlanTurn !== undefined;
               let persistenceNote = "";
@@ -1011,8 +1048,8 @@ export class CoachAgent {
               if (err instanceof TurnBudgetExceededError || abortController.signal.aborted)
                 throw err;
               workoutSession?.failAttempt();
+              const failure = this.classifyTurnFailure(err);
               if (ctx.turnWrites.writesCommitted > 0) {
-                const failure = this.classifyTurnFailure(err);
                 console.warn(
                   JSON.stringify({
                     event: "turn_failed_after_write",
@@ -1038,7 +1075,6 @@ export class CoachAgent {
                 });
                 return book.say(TAINTED_BY_WRITES_MESSAGE);
               }
-              const failure = this.classifyTurnFailure(err);
               if (recoveryAfterFailedAttempt(err, failure, attemptObservedText) === "stop")
                 throw err;
               if (failure === "overflow" && overflowAttempts < MAX_OVERFLOW_ATTEMPTS) {
@@ -1155,45 +1191,15 @@ export class CoachAgent {
           }
         } catch (terminalErr) {
           if (abortController.signal.aborted) {
-            const providerMessages = attachNativeMediaToCurrentUserMessage(
-              messages,
-              providerUserMessage,
-              turn?.nativeMedia ?? [],
-            );
-            const templateHash = this.templateHashForChat(chatId, turnTools, chatTools.rules);
-            try {
-              await this.chatStore.appendTurn(
-                chatId,
-                userMessageWithTime,
-                streamedText,
-                {
-                  templateHash,
-                  assembledHash: computeAssembledHash(systemPrompt, providerMessages),
-                  provider: this.config.models.chat.provider,
-                  model: this.config.models.chat.model,
-                  lineageVersion: promptLineageSchemaVersion(providerMessages),
-                  provenance: ctx.provenance.value,
-                },
-                turnId,
-              );
-              this.flusher.markTurnPersisted(chatId, turnId);
-            } catch (persistErr) {
-              console.warn("Interrupted session persistence failed", persistErr);
-            }
-            await this.recordTurn("turn-interrupted", {
-              chatId,
-              turnId,
-              completedAt: new Date(this.ports.now()).toISOString(),
-              athleteText,
-              coachText: streamedText,
-              ...(turn?.attachments === undefined ? {} : { attachments: turn.attachments }),
-            });
+            const templateHash = await keepInterrupted(streamedText);
             finishTurn({ ok: false, error_class: "interrupted" }, templateHash);
             emitEvent({ type: "interrupted", turnId, chatId, text: streamedText });
             return streamedText;
           }
           const failure = classifiedTerminalFailure ?? this.classifyTurnFailure(terminalErr);
-          await failTurn(failure);
+          const kept = keptReply(terminalErr, streamedText);
+          if (kept !== undefined && !chatId.startsWith("plan:")) await keepInterrupted(kept.text);
+          await failTurn(failure, kept);
           throw terminalErr;
         }
       } finally {

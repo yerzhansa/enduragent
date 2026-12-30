@@ -141,6 +141,8 @@ export interface GenerateResult {
     input: unknown;
   }>;
   finishReason: FinishReason;
+  rawFinishReason?: string;
+  endMark?: boolean;
   usage: LanguageModelUsage;
   totalUsage?: LanguageModelUsage;
   steps?: number;

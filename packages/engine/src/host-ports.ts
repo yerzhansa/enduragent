@@ -470,7 +470,7 @@ export type UsageCallOutcome = "ok" | "error";
 
 export type UsageErrorClass = FailureReason | "aborted";
 
-export type TurnErrorClass = UsageErrorClass | "budget";
+export type TurnErrorClass = UsageErrorClass | "budget" | "cut";
 
 export interface UsageLedgerLine {
   readonly ts: number;

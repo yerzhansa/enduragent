@@ -309,6 +309,8 @@ function errorResult(call: CodexToolCall, message: string): ToolResultPart {
   };
 }
 
+const RECOVERS_ONLY_WITHOUT_TEXT: ReadonlySet<FailureReason> = new Set(["overflow", "rate_limit"]);
+
 const DISABLED_MODEL = "gpt-6-astra";
 const replacementModels = new Map<string, string>();
 
@@ -440,7 +442,10 @@ export async function codexGenerateText(
             continue;
           }
         }
-        throw failed(err);
+        const failure = failed(err);
+        if (!RECOVERS_ONLY_WITHOUT_TEXT.has(classifyFailure(failure)))
+          for (const delta of stepDeltas) onTextDelta?.(delta);
+        throw failure;
       }
     }
 
@@ -503,6 +508,7 @@ export async function codexGenerateText(
     text: lastResult.text,
     toolCalls: toolCalls as GenerateResult["toolCalls"],
     finishReason: mapStopReason(lastResult.stopReason),
+    endMark: lastResult.stopReason !== "unfinished",
     usage: mapUsage(lastResult.usage),
     totalUsage: accumulated === null ? undefined : mapUsage(accumulated),
     steps: stepCount,

@@ -10,12 +10,19 @@ import {
   type TurnFailure,
   type TurnFailurePresentation,
 } from "./coach-agent-copy.js";
+import { ReplyCutError } from "../reply-end.js";
 import { estimatePromptTokens, estimateTokens } from "./token-utils.js";
 
 export interface TurnRequestSize {
   readonly messages: ModelMessage[];
   readonly systemPrompt: string;
   readonly tools: ToolSet;
+}
+
+export function keptReply(error: unknown, streamedText: string): KeptReply | undefined {
+  const cutText = error instanceof ReplyCutError ? error.text : "";
+  const text = streamedText.trim() === "" ? cutText : streamedText;
+  return text.trim() === "" ? undefined : { text };
 }
 
 export interface TurnFailureInput {
@@ -30,6 +37,10 @@ export interface FailedTurn {
   readonly request: () => TurnRequestSize;
 }
 
+export interface KeptReply {
+  readonly text: string;
+}
+
 const FREE_COACH = "enduragent-free";
 
 export function turnFailureOf(
@@ -38,6 +49,7 @@ export function turnFailureOf(
   provider: EngineConfig["models"]["chat"]["provider"],
 ): TurnFailure {
   if (err instanceof Error && err.name === "TurnBudgetExceededError") return "budget";
+  if (err instanceof ReplyCutError) return "cut";
   return classify(err, provider);
 }
 
@@ -95,7 +107,7 @@ async function freeCoachPresentation(
 export async function createTurnErrorEvent(
   input: TurnFailureInput,
   failure: TurnFailure,
-  turn: FailedTurn,
+  turn: FailedTurn & Partial<KeptReply>,
 ) {
   const errorClass: Extract<TurnEvent, { type: "error" }>["error_class"] =
     failure === "budget" ||
@@ -108,16 +120,19 @@ export async function createTurnErrorEvent(
     provider: input.config.models.chat.provider,
     claudeCliBilling: input.config.llm.claudeCli?.billing,
   };
+  const hasText = /\S/u.test(turn.text ?? "");
+  const shown = failure === "network" && hasText ? "cut" : failure;
   const freeCoach =
-    route.provider === FREE_COACH ? await freeCoachPresentation(input, failure, turn) : undefined;
-  const presentation = freeCoach ?? presentTurnFailure(failure, route);
+    route.provider === FREE_COACH ? await freeCoachPresentation(input, shown, turn) : undefined;
+  const { kind, message } = freeCoach ?? presentTurnFailure(shown, route);
   return {
     type: "error" as const,
     turnId: turn.turnId,
     chatId: turn.chatId,
     error_class: errorClass,
-    ...presentation,
-    athleteMessage: (await input.english).say(presentation.message),
+    kind,
+    message,
+    athleteMessage: (await input.english).say(message),
   };
 }
 

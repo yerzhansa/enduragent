@@ -585,6 +585,7 @@ export type CatalogKey =
   | "coach.error.providerRefused"
   | "coach.error.rateLimit"
   | "coach.error.reauthSetup"
+  | "coach.error.replyCut"
   | "coach.error.unknown"
   | "coach.fallback.stepLimit"
   | "coach.fallback.writesSaved"
