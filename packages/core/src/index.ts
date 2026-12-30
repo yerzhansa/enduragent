@@ -133,6 +133,7 @@ export {
   withoutClaim,
   withoutHold,
   withoutItem,
+  withSavedNote,
   type ChatQueueItem,
   type ChatQueueRecord,
 } from "./agent/chat-queue-record.js";

@@ -153,6 +153,11 @@ export function createChatQueueRunner(
         languageDetectionText: messages.at(-1)?.text ?? "",
         resumesTurn: turn.started !== "new",
         refusedBefore: turn.started === "after-refusal",
+        ...(turn.savedBefore === undefined ? {} : { savedBefore: turn.savedBefore }),
+        onNoteSaved: (note) => {
+          run.accepted = true;
+          if (sender?.chatId === chatId) sender.noteSaved(turn.claimId, note);
+        },
         ...(turn.isOption ? { athleteText: "" } : {}),
         ...(attachmentContext.length === 0 ? {} : { attachmentContext }),
         ...(prepared?.nativeMedia === undefined ? {} : { nativeMedia: prepared.nativeMedia }),

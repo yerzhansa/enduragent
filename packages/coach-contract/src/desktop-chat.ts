@@ -77,6 +77,7 @@ export const StoppedReplySchema = z
     text: z.string(),
     reason: z.enum(["stopped", "app-closed", "not-saved", ...AgentErrorKindSchema.options]),
     partWritten: z.literal(true).optional(),
+    savedNote: z.literal(true).optional(),
   })
   .strict();
 export type StoppedReply = z.infer<typeof StoppedReplySchema>;

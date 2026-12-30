@@ -669,6 +669,8 @@
       "freeCoachOtherDevice": "Free Coach is signed in on another device. Open {{product}} on your computer to sign in again.",
       "keyRateLimited": "This key is being limited right now.",
       "modelUnavailable": "{{provider}} no longer serves this model. Pick another model in Settings, Coach, then send your message again.",
+      "noteSaved": "The coach saved a note, but your message got no answer.",
+      "noteSavedReplyCut": "The coach saved a note, but the reply was cut off.",
       "openRouterCredits": "Your {{openrouter}} account doesn't have enough credits. Add credits on {{openrouter}}, then send your message again.",
       "providerCredentials": "The model provider rejected the API key — check your provider credentials.",
       "providerCredits": "Your {{provider}} account doesn’t have enough credits. Add credits with {{provider}}, then send your message again.",

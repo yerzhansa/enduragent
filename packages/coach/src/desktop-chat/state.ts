@@ -136,6 +136,7 @@ export function createChatStateReader(
       text: "",
       reason: replies.stopReason(turnId),
       ...(attempts.some(hasCoachText) ? { partWritten: true } : {}),
+      ...(claim.saved === undefined ? {} : { savedNote: true }),
     };
   };
 

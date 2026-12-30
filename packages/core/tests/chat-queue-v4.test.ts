@@ -10,7 +10,9 @@ import {
   removeMessage,
   waitAgain,
   withoutClaim,
+  withSavedNote,
   type ChatQueueRecord,
+  type SavedNote,
 } from "../src/agent/chat-queue-record.js";
 import { ChatQueueStore } from "../src/agent/chat-queue-store.js";
 
@@ -134,6 +136,34 @@ describe("the queue file, version 4", () => {
     store.update(CHAT, (record) => removeMessage(record, "submission-2") ?? record);
     expect(store.read(CHAT)).not.toHaveProperty("claim");
     expect(store.read(CHAT)).not.toHaveProperty("hold");
+  });
+
+  it("a claim knows what its reply saved, also after a restart and a Retry, and the next claim does not", () => {
+    const root = newRoot();
+    const store = new ChatQueueStore(root);
+    const note = { kind: "daily", text: "Thursdays are off" } as const;
+    const event = { kind: "event", text: "Rest" } as const;
+    const keep = (claimId: string, kept: SavedNote) =>
+      store.update(CHAT, (record) => withSavedNote(record, claimId, kept));
+    send(store, "submission-1", "First");
+    store.update(CHAT, (record) => claimNext(record, "turn-1"));
+    expect(saved(root).claim).not.toHaveProperty("saved");
+    keep("turn-1", note);
+    keep("turn-1", note);
+    keep("another-turn", event);
+    expect(saved(root)).toMatchObject({ schemaVersion: 4, claim: { saved: [note] } });
+
+    const opened = new ChatQueueStore(root);
+    const { retryRequired } = opened.requireRetry(CHAT, "turn-1");
+    expect(retryRequired).toMatchObject({ claimId: "turn-1" });
+    expect(retryRequired).not.toHaveProperty("saved");
+    opened.retry(CHAT, "turn-1", "turn-1");
+    keep("turn-1", event);
+    expect(opened.read(CHAT).claim?.saved).toEqual([note, event]);
+    opened.complete(CHAT, "turn-1");
+    send(opened, "submission-2", "Second");
+    opened.update(CHAT, (record) => claimNext(record, "turn-2"));
+    expect(opened.read(CHAT).claim).not.toHaveProperty("saved");
   });
 
   it("a claim takes the leading messages with at most 5 files, and a first message that is too large alone", () => {

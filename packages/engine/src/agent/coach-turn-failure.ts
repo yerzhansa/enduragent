@@ -6,12 +6,16 @@ import type { FreeCoachPort } from "../free-coach-port.js";
 import type { EngineConfig, EngineHostPorts } from "../host-ports.js";
 import {
   presentFreeCoachFailure,
+  NOTE_SAVED_MESSAGE,
+  NOTE_SAVED_REPLY_CUT_MESSAGE,
   presentTurnFailure,
   type TurnFailure,
   type TurnFailurePresentation,
 } from "./coach-agent-copy.js";
 import { ReplyCutError } from "../reply-end.js";
 import { estimatePromptTokens, estimateTokens } from "./token-utils.js";
+import type { TurnWriteRecord } from "./turn-context.js";
+import { savedOnlyNotes } from "./turn-write-outcomes.js";
 
 export interface TurnRequestSize {
   readonly messages: ModelMessage[];
@@ -19,10 +23,15 @@ export interface TurnRequestSize {
   readonly tools: ToolSet;
 }
 
-export function keptReply(error: unknown, streamedText: string): KeptReply | undefined {
+export function keptReply(
+  error: unknown,
+  streamedText: string,
+  writes: TurnWriteRecord,
+): KeptReply | undefined {
   const cutText = error instanceof ReplyCutError ? error.text : "";
   const text = streamedText.trim() === "" ? cutText : streamedText;
-  return text.trim() === "" ? undefined : { text };
+  const noteSaved = savedOnlyNotes(writes);
+  return text.trim() === "" && !noteSaved ? undefined : { text, noteSaved };
 }
 
 export interface TurnFailureInput {
@@ -39,6 +48,7 @@ export interface FailedTurn {
 
 export interface KeptReply {
   readonly text: string;
+  readonly noteSaved: boolean;
 }
 
 const FREE_COACH = "enduragent-free";
@@ -124,7 +134,9 @@ export async function createTurnErrorEvent(
   const shown = failure === "network" && hasText ? "cut" : failure;
   const freeCoach =
     route.provider === FREE_COACH ? await freeCoachPresentation(input, shown, turn) : undefined;
-  const { kind, message } = freeCoach ?? presentTurnFailure(shown, route);
+  const { kind, message: cause } = freeCoach ?? presentTurnFailure(shown, route);
+  const saved = hasText ? NOTE_SAVED_REPLY_CUT_MESSAGE : NOTE_SAVED_MESSAGE;
+  const message = turn.noteSaved === true ? saved : cause;
   return {
     type: "error" as const,
     turnId: turn.turnId,

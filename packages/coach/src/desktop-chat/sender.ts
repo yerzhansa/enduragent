@@ -10,6 +10,7 @@ import {
   claimNext,
   waitAgain,
   withoutHold,
+  withSavedNote,
   type ChatQueueItem,
   type ChatQueueRecord,
 } from "@enduragent/core";
@@ -171,7 +172,16 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
         const record = chatQueue(ports());
         if (record.claim?.status !== "claimed") return null;
         const messages = claimedItems(record);
-        return { ...record.claim, started, messages, isOption: messages[0]?.kind === "option" };
+        const { saved: savedBefore = [], ...claim } = record.claim;
+        const isOption = messages[0]?.kind === "option";
+        return { ...claim, savedBefore, started, messages, isOption };
+      },
+      noteSaved(claimId, note) {
+        try {
+          update((record) => withSavedNote(record, claimId, note));
+        } catch (error) {
+          failed(error);
+        }
       },
       refused: (_claimId, refusal) => save((record) => waitAgain(record, refusal)),
       turnStored: (turnId) => turnEnded(turnId, "stored"),

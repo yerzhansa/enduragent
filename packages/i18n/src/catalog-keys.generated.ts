@@ -578,6 +578,8 @@ export type CatalogKey =
   | "coach.error.freeCoachOtherDevice"
   | "coach.error.keyRateLimited"
   | "coach.error.modelUnavailable"
+  | "coach.error.noteSaved"
+  | "coach.error.noteSavedReplyCut"
   | "coach.error.openRouterCredits"
   | "coach.error.providerCredentials"
   | "coach.error.providerCredits"

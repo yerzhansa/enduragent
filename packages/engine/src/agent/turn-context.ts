@@ -1,5 +1,6 @@
 import type { ResolvedCs } from "@enduragent/kernel/reference/cs-resolution";
 import type { LanguageResolution } from "@enduragent/i18n";
+import type { SavedNote } from "../host-ports.js";
 import type { TurnBudget } from "./turn-budget.js";
 import { EMPTY_PROVENANCE, type SourceProvenance } from "../provenance.js";
 import type {
@@ -11,6 +12,7 @@ import type {
 
 export interface TurnWriteRecord {
   writesCommitted: number;
+  notesSaved: number;
   lastWriteSummary?: string;
 }
 
@@ -39,6 +41,12 @@ export interface TurnReplyRecord {
   limits: { readonly signal: AbortSignal; readonly budget: TurnBudget } | null;
 }
 
+export interface TurnSavedNotes {
+  readonly before: readonly SavedNote[];
+  readonly told: Set<string>;
+  readonly keep: (note: SavedNote) => void;
+}
+
 export interface TurnContext {
   readonly language: LanguageResolution;
   readonly resolvedCs: ResolvedCs | null;
@@ -47,6 +55,7 @@ export interface TurnContext {
   readonly athleteText: string;
   readonly readToolCache: Map<string, unknown>;
   readonly turnWrites: TurnWriteRecord;
+  readonly savedNotes: TurnSavedNotes;
   readonly toolExecution: {
     failureCount: number;
     readonly failedTools: Set<string>;
@@ -73,6 +82,8 @@ export function createTurnContext({
   referenceProvenance = EMPTY_PROVENANCE,
   athleteText = "",
   turnId = "",
+  savedBefore = [],
+  onNoteSaved = () => undefined,
 }: {
   language: LanguageResolution;
   resolvedCs: ResolvedCs | null;
@@ -80,6 +91,8 @@ export function createTurnContext({
   referenceProvenance?: SourceProvenance;
   athleteText?: string;
   turnId?: string;
+  savedBefore?: readonly SavedNote[];
+  onNoteSaved?: (note: SavedNote) => void;
 }): TurnContext {
   const ctx: BrandedTurnContext = {
     [TURN_CONTEXT_BRAND]: true,
@@ -89,7 +102,8 @@ export function createTurnContext({
     turnId,
     athleteText,
     readToolCache: new Map<string, unknown>(),
-    turnWrites: { writesCommitted: 0 },
+    turnWrites: { writesCommitted: 0, notesSaved: 0 },
+    savedNotes: { before: savedBefore, told: new Set(), keep: onNoteSaved },
     toolExecution: { failureCount: 0, failedTools: new Set() },
     provenance: { value: EMPTY_PROVENANCE },
     referenceProvenance,

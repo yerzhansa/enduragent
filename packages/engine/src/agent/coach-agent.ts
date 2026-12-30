@@ -1,6 +1,10 @@
 import type { WorkoutPreparationSession } from "./workout-preparation.js";
 import { resolveTurnReply } from "./workout-reply.js";
-import { transcriptWriteFailureReason } from "./turn-write-outcomes.js";
+import {
+  savedOnlyNotes,
+  transcriptWriteFailureReason,
+  warnFailedAfterWrite,
+} from "./turn-write-outcomes.js";
 import { EmptyReplyError, reachedStepLimit, requireWholeReply } from "../reply-end.js";
 import { recoverStepExhaustedText } from "./step-limit-recovery.js";
 import type { ModelMessage, Tool, ToolSet } from "ai";
@@ -19,6 +23,7 @@ import type {
   ChatLineage,
   ChatStorePort,
   ChatNativeMediaInput,
+  SavedNote,
   EngineConfig,
   EngineHostPorts,
   LoggerPort,
@@ -488,6 +493,8 @@ export class CoachAgent {
       attachments?: readonly ChatAttachmentReference[];
       resumesTurn?: boolean;
       refusedBefore?: boolean;
+      savedBefore?: readonly SavedNote[];
+      onNoteSaved?: (note: SavedNote) => void;
     },
     onEvent?: TurnEventHandler,
     onDecision?: (decision: CoachDecisionReadModel) => void,
@@ -517,6 +524,8 @@ export class CoachAgent {
           referenceProvenance: turn?.referenceProvenance,
           athleteText,
           turnId,
+          savedBefore: turn?.savedBefore,
+          onNoteSaved: turn?.onNoteSaved,
         });
         const chatTools = toolsForChat(this.toolSets, chatId);
         workoutSession = chatTools.preparation?.begin(ctx, abortController.signal);
@@ -837,6 +846,7 @@ export class CoachAgent {
             }
 
             let attemptObservedText = false;
+            ctx.savedNotes.told.clear();
             classifiedTerminalFailure = undefined;
             const onAttemptTextDelta = (delta: string): void => {
               if (!attemptObservedText && streamedText !== "") {
@@ -1050,14 +1060,9 @@ export class CoachAgent {
               workoutSession?.failAttempt();
               const failure = this.classifyTurnFailure(err);
               if (ctx.turnWrites.writesCommitted > 0) {
-                console.warn(
-                  JSON.stringify({
-                    event: "turn_failed_after_write",
-                    writesCommitted: ctx.turnWrites.writesCommitted,
-                    lastWriteSummary: ctx.turnWrites.lastWriteSummary,
-                    error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
-                  }),
-                );
+                warnFailedAfterWrite(ctx.turnWrites, err);
+                classifiedTerminalFailure = failure;
+                if (savedOnlyNotes(ctx.turnWrites)) throw err;
                 await failTurn(failure);
                 await this.recordTurn("turn-completed", {
                   chatId,
@@ -1197,7 +1202,7 @@ export class CoachAgent {
             return streamedText;
           }
           const failure = classifiedTerminalFailure ?? this.classifyTurnFailure(terminalErr);
-          const kept = keptReply(terminalErr, streamedText);
+          const kept = keptReply(terminalErr, streamedText, ctx.turnWrites);
           if (kept !== undefined && !chatId.startsWith("plan:")) await keepInterrupted(kept.text);
           await failTurn(failure, kept);
           throw terminalErr;
