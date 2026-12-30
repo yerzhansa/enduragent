@@ -116,6 +116,66 @@ describe.each(PROGRAMS)("a save to a section that is too long for $program", (pr
     );
   });
 
+  describe.each([
+    { size: "short", copied: [] as readonly string[] },
+    { size: "long", copied: ["### Rides", ...rides(30)] },
+  ])("in a $size text", ({ copied }) => {
+    it.each([
+      {
+        note: "three names above it",
+        stored: ["Left knee", "", "2026-11-02", "", "Climbs", "", "hurts"],
+        sent: ["Right knee", "", "2026-11-02", "", "Climbs", "", "hurts"],
+      },
+      {
+        note: "a sentence above it",
+        stored: ["Left knee.", "", "Hurts on climbs"],
+        sent: ["Right knee.", "", "Hurts on climbs"],
+      },
+      {
+        note: "a list between it and the label",
+        stored: ["Left knee:", "- hurts", "", "Worse since June"],
+        sent: ["Right knee:", "- swollen", "", "Worse since June"],
+      },
+    ])("does not leave out a known note with $note", async ({ stored, sent }) => {
+      const withWords = (lines: readonly string[]): string[] => lines.filter((line) => line !== "");
+
+      const after = await save(stored, [...sent, ...copied]);
+
+      expect(after).toEqual([
+        expect.stringMatching(/^### Added /u),
+        ...withWords(sent),
+        "### Earlier notes",
+        ...withWords(stored),
+        "### Rides",
+      ]);
+    });
+  });
+
+  it.each([
+    {
+      what: "a pain that is back",
+      stored: ["- Left knee hurts", "- Sleeps well"],
+      sent: ["- Left knee hurts"],
+    },
+    {
+      what: "two known sentences that stood apart",
+      stored: ["Left knee.", "", "Fine.", "", "Right knee.", "", "Hurts on climbs."],
+      sent: ["Left knee.", "", "Hurts on climbs."],
+    },
+    {
+      what: "a known sentence under a label of its own list",
+      stored: ["Right knee.", "", "Now:", "- hurts", "", "Left knee."],
+      sent: ["Left knee.", "", "Now:", "- hurts"],
+    },
+  ])("stores $what under the day of today", async ({ stored, sent }) => {
+    const after = await save(stored, sent);
+
+    expect(after.slice(0, after.indexOf("### Earlier notes"))).toEqual([
+      expect.stringMatching(/^### Added /u),
+      ...sent.filter((line) => line !== ""),
+    ]);
+  });
+
   it("does not put a new line of the left knee under the right knee", async () => {
     await save(
       ["### Left knee", "- hurts", "### Right knee", "- fine"],

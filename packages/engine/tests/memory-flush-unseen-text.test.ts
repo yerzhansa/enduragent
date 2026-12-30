@@ -385,6 +385,28 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
     });
   });
 
+  it.each([
+    { shown: "nothing of the section", at: `## ${HISTORY}` },
+    { shown: "only the name of the section", at: HILLS },
+  ])("adds two saves that hold only new facts when it showed $shown", async ({ at }) => {
+    store([
+      [FILLER, ""],
+      [HISTORY, `${HILLS}\n${KNEE}`],
+    ]);
+    fillMemoryUntilTheCutIsAt(at);
+    const onlyNew = { section: HISTORY, dropsWhatItSaw: true };
+
+    await flush({
+      saves: [
+        { ...onlyNew, fact: `## Back\n${BACK}` },
+        { ...onlyNew, fact: SADDLE },
+      ],
+    });
+
+    const added = expect.stringMatching(/^### Added \d{4}-\d{2}-\d{2}$/u) as string;
+    expectStoredLines(added, SADDLE, added, "### Back", BACK, EARLIER, HILLS, KNEE);
+  });
+
   it("keeps the line that it did not show when a later save drops an equal line with details", async () => {
     store([
       [FILLER, ""],
