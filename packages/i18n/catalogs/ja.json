@@ -1450,7 +1450,8 @@
         "beforePlan": "プラン開始前",
         "rest": "休養日",
         "today": "{{day}} · 今日",
-        "weekStarts": "{{day}} · 第{{week}}週"
+        "weekStarts": "{{day}} · 第{{week}}週",
+        "notPicked": "ライド未選択"
       },
       "details": {
         "aWorkout": "ワークアウト",
@@ -2501,7 +2502,9 @@
         "titleEvent_other": "{{name}}まで{{weeks}}週間",
         "titleFitness_other": "{{weeks}}週間 · {{name}}",
         "titleFocus_other": "{{focus}}の{{weeks}}週間",
-        "totals_other": "ワークアウト{{workouts}}件、合計{{hours}}時間です。"
+        "totals_other": "ワークアウト{{workouts}}件、合計{{hours}}時間です。",
+        "titleBase_other": "{{weeks}}週間のベースプラン",
+        "baseNote": "このベースプランは{{end}}に終わり、{{name}}はその後の{{date}}です。"
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}}週間",
@@ -2589,7 +2592,9 @@
         "skip": "スキップ",
         "summaryLabel": "プランの下書き（更新済み）",
         "title": "考慮すべき予定や制限はありますか？",
-        "updated_other": "{{limits}}件の制限を反映して更新"
+        "updated_other": "{{limits}}件の制限を反映して更新",
+        "addFirst": "制限を追加",
+        "needsWorkingAi": "これらの制限を読み取るには、コーチに使えるAIが必要です。"
       },
       "newPlan": "新しいプラン",
       "noWorkouts": "今週のワークアウトはありません。",
@@ -2695,7 +2700,9 @@
       "workout": {
         "repeat": "{{target}}で{{times}} × {{duration}}",
         "steady": "{{target}}で{{duration}}"
-      }
+      },
+      "pickDaily": "ライドはチャットで1日ずつ選びます。",
+      "untilApprove": "承認するまで、intervals.icuには何も送信されません。"
     },
     "planReference": {
       "active": "有効",

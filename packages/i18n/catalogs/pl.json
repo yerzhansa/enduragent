@@ -1558,7 +1558,8 @@
         "beforePlan": "Przed planem",
         "rest": "Dzień odpoczynku",
         "today": "{{day}} · Dzisiaj",
-        "weekStarts": "{{day}} · Tydzień {{week}}"
+        "weekStarts": "{{day}} · Tydzień {{week}}",
+        "notPicked": "Nie wybrano przejazdu"
       },
       "details": {
         "aWorkout": "Trening",
@@ -2705,7 +2706,12 @@
         "totals_one": "{{workouts}} trening, łącznie {{hours}} godz.",
         "totals_other": "{{workouts}} treningu, łącznie {{hours}} godz.",
         "totals_few": "{{workouts}} treningi, łącznie {{hours}} godz.",
-        "totals_many": "{{workouts}} treningów, łącznie {{hours}} godz."
+        "totals_many": "{{workouts}} treningów, łącznie {{hours}} godz.",
+        "titleBase_one": "{{weeks}}-tygodniowy plan bazowy",
+        "titleBase_few": "{{weeks}}-tygodniowy plan bazowy",
+        "titleBase_many": "{{weeks}}-tygodniowy plan bazowy",
+        "titleBase_other": "{{weeks}}-tygodniowy plan bazowy",
+        "baseNote": "Ten plan bazowy kończy się {{end}}; {{name}} jest później, {{date}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} tydzień",
@@ -2814,7 +2820,9 @@
         "updated_one": "Uwzględniono {{limits}} limit",
         "updated_other": "Uwzględniono {{limits}} limitu",
         "updated_few": "Uwzględniono {{limits}} limity",
-        "updated_many": "Uwzględniono {{limits}} limitów"
+        "updated_many": "Uwzględniono {{limits}} limitów",
+        "addFirst": "Dodaj limity",
+        "needsWorkingAi": "Twój trener potrzebuje działającej AI, aby odczytać te limity."
       },
       "newPlan": "Nowy plan",
       "noWorkouts": "Brak treningów w tym tygodniu.",
@@ -2935,7 +2943,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}}, {{target}}",
         "steady": "{{duration}}, {{target}}"
-      }
+      },
+      "pickDaily": "Przejazdy wybierasz dzień po dniu na czacie.",
+      "untilApprove": "Nic nie trafi do intervals.icu, dopóki nie zatwierdzisz."
     },
     "planReference": {
       "active": "Aktywne",

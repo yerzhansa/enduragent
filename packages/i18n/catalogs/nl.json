@@ -1486,7 +1486,8 @@
         "beforePlan": "Voor het trainingsschema",
         "rest": "Rustdag",
         "today": "{{day}} · Vandaag",
-        "weekStarts": "{{day}} · Week {{week}}"
+        "weekStarts": "{{day}} · Week {{week}}",
+        "notPicked": "Geen rit gekozen"
       },
       "details": {
         "aWorkout": "Een training",
@@ -2569,7 +2570,10 @@
         "titleFocus_one": "{{weeks}} week {{focus}}",
         "titleFocus_other": "{{weeks}} weken {{focus}}",
         "totals_one": "{{workouts}} training, in totaal {{hours}} u.",
-        "totals_other": "{{workouts}} trainingen, in totaal {{hours}} u."
+        "totals_other": "{{workouts}} trainingen, in totaal {{hours}} u.",
+        "titleBase_one": "Basisschema van {{weeks}} week",
+        "titleBase_other": "Basisschema van {{weeks}} weken",
+        "baseNote": "Dit basisschema eindigt op {{end}}; {{name}} komt later, op {{date}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} week",
@@ -2664,7 +2668,9 @@
         "summaryLabel": "Concept-trainingsschema, bijgewerkt",
         "title": "Waar moet het trainingsschema rekening mee houden?",
         "updated_one": "Bijgewerkt voor {{limits}} limiet",
-        "updated_other": "Bijgewerkt voor {{limits}} limieten"
+        "updated_other": "Bijgewerkt voor {{limits}} limieten",
+        "addFirst": "Limieten toevoegen",
+        "needsWorkingAi": "Je coach heeft een werkende AI nodig om deze limieten te lezen."
       },
       "newPlan": "Nieuw trainingsschema",
       "noWorkouts": "Geen trainingen deze week.",
@@ -2775,7 +2781,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} op {{target}}",
         "steady": "{{duration}} op {{target}}"
-      }
+      },
+      "pickDaily": "Je kiest je ritten dag voor dag in Chat.",
+      "untilApprove": "Er gaat niets naar intervals.icu totdat je goedkeurt."
     },
     "planReference": {
       "active": "Actief",
