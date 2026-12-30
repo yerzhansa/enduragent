@@ -83,6 +83,7 @@ const STEP: Record<string, string | null> = {
   CoachAsks: "the Coach asks a question",
   CoachChangesPlan: "the Coach proposes a Plan Change",
   SaveNote: "the Coach saves a note in the memory",
+  SaveNewFact: "an earlier try saved a note, and the Coach saves a new fact",
   Refuse: "the AI refuses, and the turn waits to go again",
   StartCheck: "the Coach checks a Plan change",
   CheckEnds: "the check ends",

@@ -1,10 +1,5 @@
-export {
-  calculateCyclingZones,
-  cyclingPowerZoneBounds,
-  cyclingPowerZoneForWatts,
-  ZONE_DESCRIPTIONS,
-} from "./zones.js";
-export type { CyclingPowerZone, CyclingPowerZoneBounds, CyclingZoneDisplay } from "./zones.js";
+export { calculateCyclingZones, ZONE_DESCRIPTIONS } from "./zones.js";
+export type { CyclingPowerZone, CyclingZoneDisplay } from "./zones.js";
 
 export {
   selectPeriodizationModel,

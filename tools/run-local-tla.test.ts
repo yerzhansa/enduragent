@@ -34,6 +34,23 @@ describe("tools/run-local-tla", () => {
     expect(selfHit.map((item) => item.suite.name)).toEqual(["verify-update-download"]);
   });
 
+  it("selects the six suites of the shared runner when a file of that runner changes", () => {
+    const suites = discoverModelSuites(REPO_ROOT);
+    const sharedRunnerSuites = [
+      "verify-calendar-life-happened",
+      "verify-calendar-wiring",
+      "verify-coach-runtime",
+      "verify-desktop-coach-timeline",
+      "verify-workout-change-sets",
+      "verify-workout-preparation-turns",
+    ];
+    for (const file of ["verification/run-model.ts", "verification/run-model/tlc.ts"]) {
+      const hit = selectAffectedSuites(suites, [file]);
+      expect(hit.map((item) => item.suite.name)).toEqual(sharedRunnerSuites);
+    }
+    expect(selectAffectedSuites(suites, ["verification/run-model.test.ts"])).toEqual([]);
+  });
+
   it("maps fallback suites without coverage.json to their covered subsystems", () => {
     const suites = discoverModelSuites(REPO_ROOT);
     const coachChangeHit = selectAffectedSuites(suites, ["packages/core/src/runtime-config.ts"]);

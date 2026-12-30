@@ -47,6 +47,7 @@ import { computeTemplateHash, sha256_16 } from "./prompt-lineage.js";
 import { keepInterruptedTurn, turnLineage } from "./interrupted-turn.js";
 import { drainSessionLocks, withSessionLock } from "./session-lock.js";
 import { createTurnContext } from "./turn-context.js";
+import { nameSavedNotes } from "./saved-notes.js";
 import {
   ATTACHMENT_TEXT_MAX_CHARS,
   ATTACHMENT_TEXT_TRUNCATION_NOTICE,
@@ -728,7 +729,7 @@ export class CoachAgent {
         const withNativeMedia = (): ModelMessage[] =>
           attachNativeMediaToCurrentUserMessage(
             messages,
-            providerUserMessage,
+            nameSavedNotes(providerUserMessage, ctx.savedNotes.before),
             turn?.nativeMedia ?? [],
           );
 
@@ -830,7 +831,6 @@ export class CoachAgent {
             }
 
             let attemptObservedText = false;
-            ctx.savedNotes.told.clear();
             ctx.acted.clear();
             classifiedTerminalFailure = undefined;
             const onAttemptTextDelta = (delta: string): void => {

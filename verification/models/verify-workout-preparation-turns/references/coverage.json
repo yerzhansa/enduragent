@@ -1,8 +1,8 @@
 {
-  "syncCommit": "ba49122e4",
+  "syncCommit": "52fca1622",
   "fingerprints": {
     "packages/engine/src/agent/coach-agent.ts :: workoutSession = chatTools.preparation?.begin(": "8b43c71b3f4e",
-    "packages/engine/src/agent/coach-agent.ts :: while (true) {": "2a2080c15094",
+    "packages/engine/src/agent/coach-agent.ts :: while (true) {": "00463471ebf0",
     "packages/engine/src/agent/coach-agent.ts :: } catch (terminalErr) {": "a2d217221f1b",
     "packages/engine/src/agent/workout-preparation.ts :: function attemptForPhase(": "deada6ed873f",
     "packages/engine/src/agent/workout-preparation.ts :: function isPreparationClosed(": "da5c9513f0a0",

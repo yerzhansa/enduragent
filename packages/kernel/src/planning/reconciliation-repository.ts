@@ -101,15 +101,6 @@ export interface PlanReconciliationRepository {
     cleanupTries: number;
     cleanupRetryMs: number;
   }): Promise<number | undefined>;
-  claim(
-    id: string,
-    nowMs: number,
-    leaseMs: number,
-  ): Promise<PlanReconciliationJobRecord | undefined>;
-  readLatestJobByWindow(
-    planId: string,
-    kind: PlanReconciliationKind,
-  ): Promise<PlanReconciliationJobRecord | undefined>;
   readLatestJobsForLibrary(): Promise<readonly PlanReconciliationJobRecord[]>;
   readCleanupBarrier(): Promise<PlanReconciliationJobRecord | undefined>;
   reopenFailedCleanups(updatedAtMs: number): Promise<void>;
@@ -129,7 +120,6 @@ export interface PlanReconciliationRepository {
   prepareItem(record: NewPlanReconciliationItem): Promise<PlanReconciliationItemRecord>;
   readItems(jobId: string): Promise<readonly PlanReconciliationItemRecord[]>;
   startItem(id: string, updatedAtMs: number): Promise<PlanReconciliationItemRecord>;
-  markItemCreated(id: string, updatedAtMs: number): Promise<PlanReconciliationItemRecord>;
   failItem(
     id: string,
     errorCode: Exclude<PlanReconciliationErrorCode, "calendar-list-failed">,
@@ -500,35 +490,6 @@ export function createPlanReconciliationRepository(
       const tryAtMs = row?.try_at_ms;
       return validTimestamp(tryAtMs) ? tryAtMs : undefined;
     },
-    async claim(id, nowMs, leaseMs) {
-      if (!ULID.test(id) || !validTimestamp(nowMs) || !validTimestamp(leaseMs)) {
-        throw new PlanReconciliationValidationError("invalid-job");
-      }
-      return store.transaction(async () => {
-        const current = await requireJob(id);
-        if (
-          current.status === "verified" ||
-          ((current.status === "running" || current.status === "retrying") &&
-            current.updatedAtMs + leaseMs > nowMs)
-        ) {
-          return undefined;
-        }
-        await persistAttempt(current, nowMs);
-        return requireJob(id);
-      });
-    },
-    async readLatestJobByWindow(planId, kind) {
-      if (!ULID.test(planId) || !JOB_KIND.has(kind)) {
-        throw new PlanReconciliationValidationError("invalid-job");
-      }
-      const row = await store.get(
-        `SELECT ${JOB_COLUMNS} FROM plan_reconciliation_job
-         WHERE plan_id=? AND kind=?
-         ORDER BY window_start_date_key DESC,window_end_date_key DESC,id DESC LIMIT 1`,
-        [planId, kind],
-      );
-      return row === undefined ? undefined : jobFromRow(row);
-    },
     async readLatestJobsForLibrary() {
       const rows = await store.all(
         `SELECT ${JOB_COLUMNS} FROM (
@@ -726,26 +687,6 @@ export function createPlanReconciliationRepository(
         `UPDATE plan_reconciliation_item SET
            status='running',attempt_count=attempt_count+1,last_error_code=NULL,
            provider_event_id=NULL,updated_at_ms=?,completed_at_ms=NULL WHERE id=?`,
-        [updatedAtMs, id],
-      );
-      return requireItem(id);
-    },
-    async markItemCreated(id, updatedAtMs) {
-      if (!ULID.test(id) || !validTimestamp(updatedAtMs)) {
-        throw new PlanReconciliationValidationError("invalid-item");
-      }
-      const current = await requireItem(id);
-      if (
-        current.operation !== "create" ||
-        current.status !== "running" ||
-        updatedAtMs < current.updatedAtMs
-      ) {
-        throw new PlanReconciliationValidationError("invalid-item");
-      }
-      await store.run(
-        `UPDATE plan_reconciliation_item SET
-           status='created',provider_event_id=NULL,last_error_code=NULL,
-           updated_at_ms=?,completed_at_ms=NULL WHERE id=?`,
         [updatedAtMs, id],
       );
       return requireItem(id);
