@@ -62,6 +62,11 @@ interface UnseenSave {
   readonly call: ToolCall;
 }
 
+const refusalOfATooLongSection = (section: string) => ({
+  saved: false,
+  reason: `Nothing was saved to "${section}": with this text it cannot be shown here in full. Save the new fact with type='daily'.`,
+});
+
 function addOnTop({ memory, section, content, call }: UnseenSave, today: string): unknown {
   forgetTextWithoutItsAnswer(memory, section, call);
   const stored = memory.readSection(section) ?? "";
@@ -78,6 +83,7 @@ function addOnTop({ memory, section, content, call }: UnseenSave, today: string)
       reason: `Every line of this save is stored already, so nothing was written. ${unchanged} ${howToCorrect}`,
     };
   }
+  if (!fitsInToolAnswer(text)) return refusalOfATooLongSection(section);
   const provenance = unionProvenance(
     memory.provenanceForSection?.(section),
     getTurnContext(call)?.provenance.value ?? UNKNOWN_PROVENANCE,
@@ -106,10 +112,7 @@ function refuseOrAddOnTop(
   const refusal = refusalToReplace(section, currentContent);
   if (call.answerFits?.(refusal) === false) return addOnTop(save, today);
   if (currentContent === undefined || !fitsInToolAnswer(currentContent)) {
-    return {
-      saved: false,
-      reason: `Nothing was replaced: "${section}" cannot be shown here in full. Save the new fact with type='daily'.`,
-    };
+    return refusalOfATooLongSection(section);
   }
   if (wasRefusedInReply(section, call)) return addOnTop(save, today);
   recordRefused(section, call);

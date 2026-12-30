@@ -9,6 +9,7 @@ import {
   WHICH_NOTE_COUNTS,
 } from "../sport/memory-parts.js";
 import {
+  fitsInToolAnswer,
   holdsText,
   refusalToReplace,
   sectionIn,
@@ -46,9 +47,11 @@ export function sectionsNotShown(
 ): SectionsNotShown {
   const cut = sectionsCutInInstructions(context);
   const names = [...hidden.filter((name) => holdsText(memory.readSection(name))), ...cut];
-  const cannotBeShown = (name: string): boolean =>
-    !answerFitsThrough(provider, refusalToReplace(name, textForCoach(memory, name)));
-  return { cut, onlyAddedTo: new Set(names.filter(cannotBeShown)) };
+  const isOnlyAddedTo = (name: string): boolean => {
+    const text = textForCoach(memory, name) ?? "";
+    return fitsInToolAnswer(text) && !answerFitsThrough(provider, refusalToReplace(name, text));
+  };
+  return { cut, onlyAddedTo: new Set(names.filter(isOnlyAddedTo)) };
 }
 
 function hiddenSectionNote(
