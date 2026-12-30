@@ -34,6 +34,8 @@ export interface ScriptedReply {
   readonly tools: ToolSet;
   readonly messages: ModelMessage[];
   readonly context: object;
+  readonly system?: string;
+  readonly readInstructions?: (instructions: string) => void;
 }
 
 export type ClaudeHooks = "work" | "answer-is-lost" | "fail" | "are-off";
@@ -123,13 +125,15 @@ async function* claudeSession(
 }
 
 export async function replyThroughClaudeCli(
-  { model, tools, messages, context }: ScriptedReply,
+  { model, tools, messages, context, system, readInstructions }: ScriptedReply,
   hooks: ClaudeHooks = "work",
 ): Promise<string> {
-  const query = ({ prompt, options }: { prompt: unknown; options: Options }) =>
-    claudeSession(prompt, options, model, hooks);
+  const query = ({ prompt, options }: { prompt: unknown; options: Options }) => {
+    readInstructions?.(String(options.systemPrompt));
+    return claudeSession(prompt, options, model, hooks);
+  };
   const { text } = await claudeCliGenerateText(
-    { modelId: "haiku", caller: "chat", messages, tools, context },
+    { modelId: "haiku", caller: "chat", system, messages, tools, context },
     {
       runtime: { binaryPath: "/scripted/claude", billing: "subscription" },
       workingArea: fixedClaudeWorkingArea("/scripted"),
@@ -220,7 +224,7 @@ async function codexTurn(
 }
 
 export async function replyThroughCodexApp(
-  { model, tools, messages, context }: ScriptedReply,
+  { model, tools, messages, context, system, readInstructions }: ScriptedReply,
   version = "0.146.0",
   answerMaxBytes = Number.POSITIVE_INFINITY,
 ): Promise<string> {
@@ -241,6 +245,9 @@ export async function replyThroughCodexApp(
     createInterface({ input: requests }).on("line", (line) => {
       const { id, method, params } = JSON.parse(line) as Record<string, unknown>;
       toApp({ id, result: answers[String(method)] ?? {} });
+      if (method === "thread/start") {
+        readInstructions?.((params as { developerInstructions: string }).developerInstructions);
+      }
       if (method !== "turn/start") return;
       const transport = new StreamableHTTPClientTransport(
         new URL(endpoint[CODEX_MCP_SERVER_NAME]?.url ?? ""),
@@ -270,7 +277,7 @@ export async function replyThroughCodexApp(
     } as unknown as Awaited<ReturnType<typeof startAppServer>>;
   };
   const { text } = await codexAgentGenerateText(
-    { modelId: "gpt-6.2-sol", caller: "chat", messages, tools, context },
+    { modelId: "gpt-6.2-sol", caller: "chat", system, messages, tools, context },
     {
       runtime: { enabled: true, binaryPath: "/scripted/codex" },
       platform: "darwin",
