@@ -3,6 +3,9 @@ import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { BrowserContext, Page, TestInfo } from "@playwright/test";
+import { bounded } from "./bounded.js";
+
+const STOP_LIMIT_MS = 5_000;
 
 interface Frame {
   readonly data: Buffer;
@@ -115,20 +118,6 @@ async function startClip(
   };
 }
 
-async function bounded(work: Promise<unknown>, timeoutMs: number): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      work.catch(() => undefined),
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
-
 export async function recordScreencast(
   context: BrowserContext,
   page: Page,
@@ -139,7 +128,7 @@ export async function recordScreencast(
   }
   const clip = await startClip(context, page, "video");
   return async (path) => {
-    await clip.stop();
+    await bounded(clip.stop(), STOP_LIMIT_MS);
     if (!shouldEncodeScreencast(options?.testInfo)) return;
     await encodeClips([clip.frames], path);
   };
@@ -161,7 +150,7 @@ export function createScreencastRecorder(
       clips.push(await startClip(context, page, name));
     },
     async stopAndWrite(outputPath, stopOptions) {
-      const timeoutMs = stopOptions?.timeoutMs ?? 5_000;
+      const timeoutMs = stopOptions?.timeoutMs ?? STOP_LIMIT_MS;
       await bounded(Promise.all(clips.map((clip) => clip.stop())), timeoutMs);
       if (!shouldEncodeScreencast(options?.testInfo)) return;
       for (const clip of clips) {

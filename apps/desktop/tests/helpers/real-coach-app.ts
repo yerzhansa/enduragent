@@ -1,3 +1,4 @@
+import type { ChildProcess } from "node:child_process";
 import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -6,12 +7,15 @@ import { join, resolve } from "node:path";
 import { type ElectronApplication, type Page } from "@playwright/test";
 import { guardedLaunchOptions } from "./network-guard.js";
 import { test as base } from "./network-guarded-test.js";
+import { bounded } from "./bounded.js";
 import { connectApiKeyForNewChat, type ApiKeyEntry } from "./coach-setup.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
 import { recordScreencast } from "./screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 const desktopRoot = resolve(import.meta.dirname, "../..");
+const CLOSE_LIMIT_MS = 20_000;
+const KILL_LIMIT_MS = 5_000;
 const DEEPSEEK_KEY = `sk-${"0".repeat(32)}`;
 
 export interface ModelRequest {
@@ -240,6 +244,15 @@ export async function sendToCoach(page: Page, text: string): Promise<void> {
   await box.press("Enter");
 }
 
+function killWithHelpers(app: ChildProcess): void {
+  if (app.pid === undefined) return;
+  try {
+    process.kill(process.platform === "win32" ? app.pid : -app.pid, "SIGKILL");
+  } catch {
+    app.kill("SIGKILL");
+  }
+}
+
 export function realCoachAppTest(options: RealCoachAppOptions) {
   return base.extend<{ app: RealCoachApp }>({
     app: async ({ playwright, networkGuard }, use, testInfo) => {
@@ -275,7 +288,8 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       let launches = 0;
       let page: Page | undefined;
       let application: ElectronApplication | undefined;
-      let applicationProcess: ReturnType<ElectronApplication["process"]> | undefined;
+      let applicationProcess: ChildProcess | undefined;
+      let ended: Promise<void> | undefined;
       let stopScreencast: ((path: string) => Promise<void>) | undefined;
       const videoPath = () =>
         testInfo.outputPath(launches === 1 ? "video.webm" : `video-${launches}.webm`);
@@ -301,8 +315,10 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
             timeout: 45_000,
           }),
         );
-        applicationProcess = application.process();
-        applicationProcess.stderr?.on("data", (chunk: Buffer) => messages.push(chunk.toString()));
+        const child = application.process();
+        applicationProcess = child;
+        ended = new Promise((resolve) => child.once("close", () => resolve()));
+        child.stderr?.on("data", (chunk: Buffer) => messages.push(chunk.toString()));
         const window = await application.firstWindow({ timeout: 45_000 });
         window.on("console", (message) =>
           messages.push(`renderer ${message.type()}: ${message.text()}\n`),
@@ -317,12 +333,18 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       const close = async (): Promise<void> => {
         await stopScreencast?.(videoPath()).catch(() => undefined);
         stopScreencast = undefined;
-        await application?.close().catch(() => undefined);
-        if (applicationProcess !== undefined && applicationProcess.exitCode === null) {
-          applicationProcess.kill("SIGKILL");
+        const quit = application?.close().catch(() => undefined);
+        const closed = await bounded(Promise.all([quit, ended]), CLOSE_LIMIT_MS);
+        if (!closed && applicationProcess !== undefined && ended !== undefined) {
+          process.stderr.write(`the app did not close in ${CLOSE_LIMIT_MS} ms and is killed\n`);
+          killWithHelpers(applicationProcess);
+          if (!(await bounded(ended, KILL_LIMIT_MS))) {
+            process.stderr.write("a program that the app started is still running\n");
+          }
         }
         application = undefined;
         applicationProcess = undefined;
+        ended = undefined;
       };
       try {
         const first = await launch();

@@ -9,6 +9,7 @@ import type { StoreInMain, StoreQuestion } from "../fixtures/store-updates/store
 
 const desktopRoot = resolve(import.meta.dirname, "../..");
 const run = promisify(execFile);
+const CLOSE_LIMIT_MS = 10_000;
 
 export interface StoreUpdateBuild {
   readonly root: string;
@@ -131,8 +132,10 @@ export async function takeStore(application: ElectronApplication): Promise<Store
         DESKTOP_SCHEME,
       ),
     async end() {
-      const closed = application.waitForEvent("close");
-      await application
+      const closed = application
+        .waitForEvent("close", { timeout: CLOSE_LIMIT_MS })
+        .catch(() => undefined);
+      void application
         .evaluate(() => (globalThis as unknown as MainGlobal).ends?.exit(0))
         .catch(() => undefined);
       await closed;
