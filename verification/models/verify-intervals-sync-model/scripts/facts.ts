@@ -33,7 +33,9 @@ export type FlagName =
   | "WatchesRestartSend"
   | "TriesAfterReply"
   | "WaitHasLimit"
+  | "ChecksAgain"
   | "TellsWindow"
+  | "TellsOfAnySend"
   | "TriesDisconnectAgain";
 
 export type Flags = Record<FlagName, boolean>;
