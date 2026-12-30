@@ -111,9 +111,9 @@ bills you. If you already pay for ChatGPT or Claude, sign in with it and add no 
 | ✨ | **ChatGPT subscription** *(experimental)* | OAuth sign-in, Plus or higher |
 | ✨ | **Claude subscription** *(experimental)* | Via the Claude Code CLI you signed into |
 
-Neither subscription lane brokers a login — you sign in yourself with the CLI, and the app never
-reads or stores your tokens. Both are macOS/Linux only.
-Details and kill switches: [docs/providers.md](./guides/providers.md).
+For ChatGPT, you sign in through your browser, and the app keeps the sign-in on your computer.
+For Claude, you sign in yourself with the Claude Code CLI, and the app never reads or stores your
+tokens. Details and kill switches: [guides/providers.md](./guides/providers.md).
 
 A spend meter with a daily cap you set shows what the day cost before the invoice does. When the
 day reaches the cap, the coach either warns you and keeps answering (Warn, the default) or stops
@@ -202,10 +202,6 @@ not an instruction.
 The data substrate that grounds coaching in verified athlete numerics is a port of
 [section-11](https://github.com/CrankAddict/section-11) (CrankAddict, MIT). Full attribution in
 [`NOTICE.md`](./NOTICE.md).
-
-The project-local verification meta-skills adapt Lauren Tan's
-[Cursor pstack verification skills](https://github.com/cursor/plugins/tree/main/pstack/skills)
-(MIT). Full attribution is in [`NOTICE.md`](./NOTICE.md).
 
 Follow [@yerzhansa](https://x.com/yerzhansa) for updates.
 

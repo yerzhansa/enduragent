@@ -623,6 +623,8 @@ export interface LanguageResolverPort {
 export interface SavedNote {
   readonly kind: "daily" | "event" | "section";
   readonly text: string;
+  readonly date?: string;
+  readonly type?: string;
 }
 
 export interface ClaimedTurn {

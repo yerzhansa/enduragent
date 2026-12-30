@@ -43,7 +43,6 @@ export interface TurnReplyRecord {
 
 export interface TurnSavedNotes {
   readonly before: readonly SavedNote[];
-  readonly told: Set<string>;
   readonly keep: (note: SavedNote) => void;
 }
 
@@ -104,7 +103,7 @@ export function createTurnContext({
     athleteText,
     readToolCache: new Map<string, unknown>(),
     turnWrites: { writesCommitted: 0, notesSaved: 0 },
-    savedNotes: { before: savedBefore, told: new Set(), keep: onNoteSaved },
+    savedNotes: { before: savedBefore, keep: onNoteSaved },
     acted: new Set(),
     toolExecution: { failureCount: 0, failedTools: new Set() },
     provenance: { value: EMPTY_PROVENANCE },
