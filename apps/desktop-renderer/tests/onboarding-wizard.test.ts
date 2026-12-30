@@ -1,16 +1,14 @@
 import { loadCatalog, type Catalog } from "@enduragent/i18n/messages";
+import { CoachClientDisconnectedError } from "@enduragent/coach-client";
 import { readFile } from "node:fs/promises";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ADVANCED_MODEL_CREDENTIAL_SLOTS,
-  ONBOARDING_STEP_IDS,
   PRIMARY_MODEL_CREDENTIAL_SLOTS,
 } from "../src/onboarding/constants";
-import {
-  createOnboardingBridge,
-  validateImportPaths,
-  type DesktopOnboardingAuth,
-} from "../src/onboarding/bridge";
+import type { DesktopCoachClient, DesktopCoachClientProvider } from "../src/coach-client";
+import { validateImportPaths } from "../src/onboarding/bridge";
+import { createClientOnboardingBridge } from "../src/onboarding/client-bridge";
 
 const SETUP_SOURCES = [
   "SettingsSetupPanel.tsx",
@@ -41,8 +39,11 @@ const PROVIDER_WORD_ALLOWLIST = [
 ] as const;
 
 describe("desktop onboarding wizard", () => {
-  it("pins the ratified steps and provider catalogue", () => {
-    expect(ONBOARDING_STEP_IDS).toEqual(["coach-keys", "training-data", "ready"]);
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("pins the ratified provider catalogue", () => {
     expect(PRIMARY_MODEL_CREDENTIAL_SLOTS).toEqual([
       { id: "anthropic", label: "Anthropic API key", hint: "Recommended" },
       { id: "openrouter", label: "OpenRouter API key", hint: "Everything else" },
@@ -80,163 +81,48 @@ describe("desktop onboarding wizard", () => {
     expect(() => validateImportPaths([`/synthetic/${"a".repeat(4_090)}.fit`])).toThrow();
   });
 
-  it("uses the authenticated client for exact import methods", async () => {
-    const calls: Array<{ readonly method: string; readonly request: unknown }> = [];
-    const client = {
-      handshake: {},
-      async call(
-        method: string,
-        request: unknown,
-        options?: { onNotificationEnvelope?: (value: unknown) => void },
-      ) {
-        calls.push({ method, request });
-        if (method === "importFiles") {
-          options?.onNotificationEnvelope?.({
-            jsonrpc: "2.0",
-            method: "coach.operationProgress",
-            params: {
-              requestId: 1,
-              requestMethod: "importFiles",
-              event: { phase: "started", completed: 0, total: 1 },
-            },
-          });
-          return {
-            schemaVersion: 2,
-            files: { total: 1, imported: 1, quarantined: 0 },
-            changes: {
-              rawFilesInserted: 1,
-              sourceRecordsInserted: 1,
-              sourceRecordsUpdated: 0,
-              relinkedSourceRecords: 0,
-            },
-            publication: { scope: "activities-and-streams", status: "available" },
-          };
-        }
-        throw new TypeError(`unexpected method ${method}`);
-      },
-      close: vi.fn(),
-    };
-    const auth = {
-      getDaemonConnection: vi.fn(async () => ({
-        url: "ws://127.0.0.1:45001/rpc" as const,
-        rendererCapability: "s".repeat(43),
-        generation: 1,
-      })),
-      credentialStatuses: vi.fn(async () => []),
-      retryFailedCredentials: vi.fn(async () => [
-        {
-          slot: "anthropic" as const,
-          state: "configured" as const,
-          runtimeState: "active" as const,
-        },
-      ]),
-      writeCredential: vi.fn(),
-      chooseImportFiles: vi.fn(async () => []),
-      onDroppedImportFiles: vi.fn(() => vi.fn()),
-    } as unknown as DesktopOnboardingAuth;
-    const connect = vi.fn(async () => client as never);
-    const bridge = createOnboardingBridge(auth, connect);
+  it("asks the coach to import exactly the chosen ride files", async () => {
+    vi.stubGlobal("window", { enduragentAuth: {} });
+    const call = vi.fn(async () => ({ files: { imported: 1 } }));
+    const client = { call } as unknown as DesktopCoachClient;
+    const bridge = createClientOnboardingBridge(
+      { getClient: async () => client } as DesktopCoachClientProvider,
+      { signedIn: (pending) => pending },
+    );
     const progress = vi.fn();
     await bridge.importFiles(["/synthetic/ride.fit"], progress);
-    expect(calls).toEqual([{ method: "importFiles", request: { paths: ["/synthetic/ride.fit"] } }]);
-    expect(progress).toHaveBeenCalledTimes(1);
-    expect(connect).toHaveBeenCalledWith({
-      url: "ws://127.0.0.1:45001/rpc",
-      token: "s".repeat(43),
-    });
-  });
-
-  it("passes ChatGPT status and login through without connecting the daemon", async () => {
-    const auth = {
-      getDaemonConnection: vi.fn(),
-      credentialStatuses: vi.fn(async () => []),
-      retryFailedCredentials: vi.fn(async () => [
-        {
-          slot: "anthropic" as const,
-          state: "configured" as const,
-          runtimeState: "active" as const,
-        },
-      ]),
-      writeCredential: vi.fn(),
-      chatgptStatus: vi.fn(async () => ({ state: "configured" as const, runtimeReady: false })),
-      chatgptLogin: vi.fn(async ({ operationId }: { operationId: string }) => ({
-        status: "stored" as const,
-        operationId,
-      })),
-      cancelChatgptLogin: vi.fn(async (operationId: string) => ({
-        status: "not-active" as const,
-        operationId,
-      })),
-      onChatgptLoginProgress: vi.fn(() => vi.fn()),
-      chooseImportFiles: vi.fn(async () => []),
-      onDroppedImportFiles: vi.fn(() => vi.fn()),
-    } as unknown as DesktopOnboardingAuth;
-    const connect = vi.fn();
-    const bridge = createOnboardingBridge(auth, connect);
-    const selection = {
-      catalogRevision: 7,
-      provider: "openai-codex" as const,
-      model: "gpt-5.5",
-      endpoint: { mode: "automatic" as const },
-    };
-    await expect(bridge.chatGptStatus()).resolves.toEqual({
-      state: "configured",
-      runtimeReady: false,
-    });
-    const login = { operationId: "synthetic-operation", selection };
-    await expect(bridge.chatGptLogin(login)).resolves.toEqual({
-      status: "stored",
-      operationId: "synthetic-operation",
-    });
-    expect(auth.chatgptLogin).toHaveBeenCalledWith(login);
-    await expect(bridge.retryFailedCredentials()).resolves.toEqual([
-      { slot: "anthropic", state: "configured", runtimeState: "active" },
-    ]);
-    expect(connect).not.toHaveBeenCalled();
-  });
-
-  it("retries connection resolution after a transient connection failure", async () => {
-    const connection = {
-      url: "ws://127.0.0.1:45001/rpc" as const,
-      rendererCapability: "s".repeat(43),
-      generation: 1,
-    };
-    const getDaemonConnection = vi
-      .fn<DesktopOnboardingAuth["getDaemonConnection"]>()
-      .mockRejectedValueOnce(new TypeError())
-      .mockResolvedValue(connection);
-    const auth = {
-      getDaemonConnection,
-      credentialStatuses: vi.fn(async () => []),
-      writeCredential: vi.fn(),
-      chooseImportFiles: vi.fn(async () => []),
-      onDroppedImportFiles: vi.fn(() => vi.fn()),
-    } as unknown as DesktopOnboardingAuth;
-    const client = {
-      handshake: {},
-      call: vi.fn(async () => ({
-        schemaVersion: 2,
-        files: { total: 1, imported: 1, quarantined: 0 },
-        changes: {
-          rawFilesInserted: 1,
-          sourceRecordsInserted: 1,
-          sourceRecordsUpdated: 0,
-          relinkedSourceRecords: 0,
-        },
-        publication: { scope: "activities-and-streams", status: "available" },
-      })),
-      close: vi.fn(),
-    };
-    const connect = vi.fn(async () => client as never);
-    const bridge = createOnboardingBridge(auth, connect);
-    await expect(bridge.importFiles(["/synthetic/ride.fit"], vi.fn())).rejects.toBeInstanceOf(
-      TypeError,
+    expect(call).toHaveBeenCalledExactlyOnceWith(
+      "importFiles",
+      { paths: ["/synthetic/ride.fit"] },
+      { onNotificationEnvelope: progress },
     );
+    await expect(bridge.importFiles(["relative.fit"], progress)).rejects.toThrow(TypeError);
+    expect(call).toHaveBeenCalledOnce();
+  });
+
+  it("replaces a coach connection that dropped during an import", async () => {
+    vi.stubGlobal("window", { enduragentAuth: {} });
+    const dropped = {
+      call: vi.fn(async () => {
+        throw new CoachClientDisconnectedError(1006, "synthetic drop");
+      }),
+    } as unknown as DesktopCoachClient;
+    const fresh = {
+      call: vi.fn(async () => ({ files: { imported: 1 } })),
+    } as unknown as DesktopCoachClient;
+    const reconnect = vi.fn(async () => fresh);
+    const bridge = createClientOnboardingBridge(
+      { getClient: async () => dropped, reconnect } as unknown as DesktopCoachClientProvider,
+      { signedIn: (pending) => pending },
+    );
+    await expect(bridge.importFiles(["/synthetic/ride.fit"], vi.fn())).rejects.toBeInstanceOf(
+      CoachClientDisconnectedError,
+    );
+    expect(reconnect).not.toHaveBeenCalled();
     await expect(bridge.importFiles(["/synthetic/ride.fit"], vi.fn())).resolves.toMatchObject({
       files: { imported: 1 },
     });
-    expect(getDaemonConnection).toHaveBeenCalledTimes(2);
-    expect(connect).toHaveBeenCalledTimes(1);
+    expect(reconnect).toHaveBeenCalledExactlyOnceWith(dropped);
   });
 
   it("pairs every transition utility with a reduced-motion escape", async () => {
@@ -257,7 +143,7 @@ describe("desktop onboarding wizard", () => {
 
   it("keeps athlete-facing setup copy free of internal vocabulary and trademarked terms", async () => {
     const copy = await readFile(new URL("../src/ui/onboarding/copy.ts", import.meta.url), "utf8");
-    const start = copy.indexOf("export const SETUP_HEADING");
+    const start = copy.indexOf("export const SETUP_SETTINGS_HEADING");
     expect(start).toBeGreaterThan(0);
     const constants = copy.slice(start, copy.indexOf("export function setupLaneMessage"));
     const catalog = await loadCatalog("en");

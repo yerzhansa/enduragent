@@ -11,7 +11,6 @@ export interface ViewDefinition {
   readonly label: Message;
   readonly loading: Message;
   readonly icon: LucideIcon;
-  readonly title: Message;
   readonly page: LazyExoticComponent<ComponentType> | typeof REACT_CHAT_REGION;
 }
 
@@ -28,7 +27,6 @@ export const VIEWS: readonly ViewDefinition[] = Object.freeze([
     label: msg("sidebar.views.chat"),
     loading: msg("shell.loading.chat"),
     icon: MessageSquare,
-    title: msg("sidebar.views.chat"),
     page: REACT_CHAT_REGION,
   },
   {
@@ -36,7 +34,6 @@ export const VIEWS: readonly ViewDefinition[] = Object.freeze([
     label: msg("sidebar.views.calendar"),
     loading: msg("shell.loading.calendar"),
     icon: Calendar,
-    title: msg("sidebar.views.calendar"),
     page: lazy(async () => ({
       default: (await import("../ui/calendar/CalendarView")).CalendarView,
     })),
@@ -46,7 +43,6 @@ export const VIEWS: readonly ViewDefinition[] = Object.freeze([
     label: msg("sidebar.views.activityReview"),
     loading: msg("shell.loading.activityReview"),
     icon: Activity,
-    title: msg("sidebar.views.activityReview"),
     page: lazy(async () => ({
       default: (await import("../ui/activity-review/ActivityReviewView")).ActivityReviewView,
     })),
@@ -56,7 +52,6 @@ export const VIEWS: readonly ViewDefinition[] = Object.freeze([
     label: msg("sidebar.views.settings"),
     loading: msg("shell.loading.settings"),
     icon: Settings,
-    title: msg("sidebar.views.settings"),
     page: lazy(async () => ({
       default: (await loadSettingsView()).SettingsView,
     })),

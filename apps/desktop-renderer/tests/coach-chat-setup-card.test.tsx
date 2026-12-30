@@ -2,7 +2,6 @@ import type { ChatState } from "@enduragent/coach-contract";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { SetupCard } from "../src/ui/coach-chat/SetupCard";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
@@ -15,6 +14,7 @@ import {
   type TestBridge,
 } from "./onboarding-harness";
 import { freeRouteView } from "./openrouter-test-bridge";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const NO_AI_YET = {
   ...READY_ONBOARDING,

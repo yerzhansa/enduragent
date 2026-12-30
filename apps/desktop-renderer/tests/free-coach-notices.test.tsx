@@ -6,7 +6,6 @@ import type { FreeCoachBridge } from "../src/free-coach/bridge";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
 import { startFreeCoach } from "../src/free-coach/wiring";
 import { FREE_COACH_FLOWS_START } from "../src/state/free-coach-slice";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { USAGE_SURFACE_START } from "../src/state/usage-slice";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
@@ -20,6 +19,7 @@ import {
   testBridge,
   TEST_LLM_CONFIGURATION,
 } from "./onboarding-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const FREE = "enduragent-free";
 const USED_UP = "Your free credits are used up.";

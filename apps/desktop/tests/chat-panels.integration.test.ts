@@ -1392,7 +1392,6 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
     const english = await createPhrasebook({ tag: "en", locale: "en-US" });
     const settingsLoadingCopy = (
       [
-        "settings.athlete.loading",
         "settings.coach.loading",
         "settings.conversation.loading",
         "settings.conversation.refreshing",

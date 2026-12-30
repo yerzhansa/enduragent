@@ -1,5 +1,5 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { claudeCliBadgeMessage, claudeCliIdentityMessage } from "../onboarding/copy";
+import { claudeCliBadgeMessage } from "../onboarding/copy";
 import { Fragment, useEffect, useRef, type ReactElement, type RefObject } from "react";
 import { Button } from "@enduragent/ui";
 import type { DesktopCredentialId } from "../../onboarding/bridge";
@@ -264,7 +264,6 @@ export function AdditionalCredentialRows(props: {
       ))}
       {providerStatuses.map((entry) => {
         const badge = say(claudeCliBadgeMessage(entry.state));
-        const identity = entry.identity === null ? null : claudeCliIdentityMessage(entry.identity);
         return (
           <SetupRow
             key={entry.provider}
@@ -279,15 +278,6 @@ export function AdditionalCredentialRows(props: {
             subtitle={
               <>
                 {entry.kind} · {badge}
-                {entry.identity === null ? null : (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <span data-provider-identity="">
-                      {identity === null ? entry.identity : say(identity)}
-                    </span>
-                  </>
-                )}
               </>
             }
           />

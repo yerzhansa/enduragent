@@ -118,7 +118,6 @@ function bindCredentialPort(): CredentialSettingsPort {
     cancelDelete: vi.fn(),
     confirmDelete: vi.fn(),
     setupOpened: vi.fn(),
-    openSetup: vi.fn(),
   } satisfies CredentialSettingsPort;
   act(() => {
     useEnduragentStore.setState({ settingsPorts: { credentials: port } as never });

@@ -4,17 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Shell } from "../src/app/Shell";
 import { createLanguageSettingsController } from "../src/settings/language-controller";
-import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { OPEN_CHAT } from "./coach-chat-harness";
 import { renderWithLanguage } from "./language-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const german = await createPhrasebook({ tag: "de", locale: "de-DE" });
 
 const NO_AI_ONBOARDING = Object.freeze({
   ...READY_ONBOARDING,
-  open: true,
   readiness: Object.freeze({ provider: false, trainingData: false }),
 });
 

@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import type { ActivityReviewRead } from "../src/activity-review/rides";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { IDLE_MANUAL_SYNC, type SyncActions } from "../src/state/sync-slice";
 import {
@@ -13,6 +12,7 @@ import {
 } from "../src/training-context/manual-sync";
 import { ActivityReviewView } from "../src/ui/activity-review/ActivityReviewView";
 import { TODAY, ride, rides } from "./activity-review-fixture";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const FAILED_AT = new Date(1998, 7, 20, 13, 12).getTime();
 const FAILED = {

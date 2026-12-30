@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
 import type { FreeCoachBridge } from "../src/free-coach/bridge";
 import { startFreeCoach } from "../src/free-coach/wiring";
-import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { USAGE_SURFACE_START } from "../src/state/usage-slice";
 import type { RendererUsageEvent, UsageEventsView } from "../src/usage-events/types";
 import { followUsageEvents } from "../src/usage-events/wiring";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const SHARING_ON: UsageEventsView = {
   canSend: true,
