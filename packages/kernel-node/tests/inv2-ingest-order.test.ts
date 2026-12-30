@@ -276,6 +276,31 @@ describe("real SQLite dedup ordering", () => {
       await serials.store.close();
     }
   });
+  it("imports the next ride into a store where an old version merged two rides by a saved verdict", async () => {
+    const value = await fresh();
+    try {
+      const twoDevices = differentSerialFitPaths(value.root);
+      const options = { archiveDir: value.archiveDir, store: value.store };
+      await importFilesWithReport({ ...options, inputPaths: twoDevices });
+      const mergedByVerdict = () =>
+        value.store.all("SELECT 1 FROM ingest_dedup_pair_state WHERE edge_tier='confirmation'");
+      await value.store.run(
+        "UPDATE ingest_dedup_pair_state SET edge_tier='confirmation', confirm_queue_json=NULL WHERE confirm_queue_json IS NOT NULL",
+      );
+      expect(await mergedByVerdict()).toHaveLength(1);
+
+      const next = await importFilesWithReport({
+        ...options,
+        inputPaths: [path("brick-running.fit")],
+      });
+
+      expect(next.clusters).toHaveLength(3);
+      expect(await savedQuestions(value.store)).toBe(1);
+      expect(await mergedByVerdict()).toEqual([]);
+    } finally {
+      await value.store.close();
+    }
+  });
   it("SQL API plus FIT with a present serial merges without confirmation: the day from intervals.icu, the rest from the file", async () => {
     const apiFirst = await fresh(),
       fitFirst = await fresh();

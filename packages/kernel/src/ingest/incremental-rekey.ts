@@ -165,6 +165,8 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
     if (counts.some((row) => row === undefined || typeof row.n !== "number")) throw new Error("input count invariant mismatch");
     if (counts.some((row) => row!.n !== 0)) return importArtifactsWithReport(batch, deps);
   }
+  const mergedByOldVerdict = await deps.store.get("SELECT 1 AS found FROM ingest_dedup_pair_state WHERE edge_tier='confirmation' LIMIT 1");
+  if (mergedByOldVerdict !== undefined) return importArtifactsWithReport(batch, deps);
 
   const inputPaths = new Set<string>();
   const incomingAddresses = new Map<string, PreparedAddress>();
