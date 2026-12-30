@@ -503,8 +503,8 @@ describe(
 );
 
 describe("a save while the first refresh waits for a reply", { timeout: 15_000 }, () => {
-  async function openWithWaitingSwap() {
-    const app = await openCoach();
+  async function openWithWaitingSwap(options: { readonly intervalsKey?: string } = {}) {
+    const app = await openCoach(options);
     await app.send("early");
     await app.modelAsked();
     const refreshed = app.refresh();
@@ -513,9 +513,13 @@ describe("a save while the first refresh waits for a reply", { timeout: 15_000 }
     return { app, refreshed };
   }
 
-  it("refuses a disconnect at once, and the refresh still finishes", async () => {
+  it.each([
+    ["a disconnect", disconnect],
+    ["a new key", { intervals: { api_key: "synthetic-other-key" } }],
+    ["another athlete", { intervals: { athlete_id: "synthetic-other" } }],
+  ])("refuses %s at once, and the refresh still finishes", async (_name, change) => {
     const { app, refreshed } = await openWithWaitingSwap();
-    const save = app.save(disconnect);
+    const save = app.save(change);
     await vi.waitFor(() => expect(save.answer()).toEqual(busyReplying));
     const settings = await app.coach.operations.getRuntimeConfig({});
     expect(settings.intervals).toMatchObject({
@@ -530,13 +534,9 @@ describe("a save while the first refresh waits for a reply", { timeout: 15_000 }
     expect(app.downloads()).toBe(1);
   });
 
-  it.each([
-    ["a new key", { intervals: { api_key: "synthetic-other-key" } }, "synthetic"],
-    ["another athlete", { intervals: { athlete_id: "synthetic-other" } }, "synthetic-other"],
-    ["the same key", sameKey, "synthetic"],
-  ])("applies %s after the reply, and the refresh finishes", async (_name, change, athleteId) => {
+  it("applies the same key after the reply, and the refresh finishes", async () => {
     const { app, refreshed } = await openWithWaitingSwap();
-    const save = app.save(change);
+    const save = app.save(sameKey);
     await afterAllReadyWork();
     expect(save.answer()).toBeUndefined();
     app.modelAnswer.open();
@@ -544,8 +544,55 @@ describe("a save while the first refresh waits for a reply", { timeout: 15_000 }
     await expect(refreshed).resolves.toBeUndefined();
     await vi.waitFor(() => expect(save.answer()).toMatchObject({ status: "applied" }));
     await app.swapIsDone();
-    const settings = await app.coach.operations.getRuntimeConfig({});
-    expect(settings.intervals.athlete_id).toBe(athleteId);
+  });
+
+  it("answers a disconnect at once when there is no key to clear", async () => {
+    const { app, refreshed } = await openWithWaitingSwap({ intervalsKey: "" });
+    const newKey = app.save(firstKey);
+    await vi.waitFor(() => expect(newKey.answer()).toEqual(busyReplying));
+    const save = app.save(disconnect);
+    await vi.waitFor(() =>
+      expect(save.answer()).toEqual({
+        schemaVersion: 3,
+        status: "refused",
+        reason: "credential-required",
+      }),
+    );
+    app.modelAnswer.open();
+    await app.replyEnds();
+    await expect(refreshed).resolves.toBeUndefined();
+    expect((await app.coach.operations.getRuntimeConfig({})).intervals).toMatchObject({
+      credential_configured: false,
+    });
+  });
+
+  it("downloads the training data by itself when a refused first key is sent again", async () => {
+    const { app, refreshed } = await openWithWaitingSwap({ intervalsKey: "" });
+    const refused = app.save(firstKey);
+    await vi.waitFor(() => expect(refused.answer()).toEqual(busyReplying));
+    app.modelAnswer.open();
+    await app.replyEnds();
+    await expect(refreshed).resolves.toBeUndefined();
+    const downloadsBefore = app.downloads();
+
+    const again = app.save(firstKey);
+    await vi.waitFor(() => expect(again.answer()).toMatchObject({ status: "applied" }));
+    await vi.waitFor(() => expect(app.downloads()).toBe(downloadsBefore + 1));
+    await app.swapIsDone();
+  });
+
+  it("does not do a refused disconnect after the reply", async () => {
+    const app = await openCoach();
+    app.ownerAnswer.open();
+    await app.refresh();
+    await app.send("early");
+    await app.modelAsked();
+    const save = app.save(disconnect);
+    await vi.waitFor(() => expect(save.answer()).toEqual(busyReplying));
+    app.modelAnswer.open();
+    await app.replyEnds();
+    await afterAllReadyWork();
+    await app.swapIsDone();
   });
 
   it("starts the refresh again when a disconnect ended it and is then refused", async () => {

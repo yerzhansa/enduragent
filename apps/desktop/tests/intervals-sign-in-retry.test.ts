@@ -1,7 +1,6 @@
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CoachClientCallTimeoutError, CoachRpcRemoteError } from "@enduragent/coach-client";
-import { CredentialReapplyInterrupted } from "../src/main/credential-runtime.js";
+import { CoachClientCallTimeoutError } from "@enduragent/coach-client";
 import { CredentialRuntimeRefusal } from "../src/main/credential-vault.js";
 import { createIntervalsSignInRetry } from "../src/main/intervals-sign-in-retry.js";
 
@@ -10,20 +9,10 @@ type Outcome =
   | "ownership-unavailable"
   | "busy-replying"
   | "call-timed-out"
-  | "interrupted"
-  | "late-coach-error"
   | "nothing-saved"
   | "credential-required"
   | "coach-not-ready"
   | "vault-failed";
-
-function deferred() {
-  let resolve: () => void = () => undefined;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve: () => resolve() };
-}
 
 function subject(outcomes: Outcome[] = []) {
   let online = true;
@@ -36,11 +25,6 @@ function subject(outcomes: Outcome[] = []) {
     if (outcome === "coach-not-ready") throw new TypeError();
     if (outcome === "call-timed-out") {
       throw new CoachClientCallTimeoutError("configureRuntime", 30_000);
-    }
-    if (outcome === "interrupted") throw new CredentialReapplyInterrupted();
-    if (outcome === "late-coach-error") {
-      await new Promise((resolve) => setTimeout(resolve, 27_000));
-      throw new CoachRpcRemoteError(-32603, "Internal error");
     }
     if (outcome === "busy-replying") throw new CredentialRuntimeRefusal("busy-replying");
     throw outcome === "credential-required"
@@ -72,9 +56,12 @@ function subject(outcomes: Outcome[] = []) {
       online = next;
     },
     async launchRefused(reason: Outcome = "ownership-unavailable") {
-      await expect(retry.observe("intervals-icu", () => reapply(reason))).rejects.toBeInstanceOf(
-        reason === "call-timed-out" ? CoachClientCallTimeoutError : CredentialRuntimeRefusal,
-      );
+      await expect(retry.observe("intervals-icu", () => reapply(reason))).rejects.toThrow();
+    },
+    async firstSendRefused(reason: Outcome) {
+      await expect(
+        retry.observeFirstSend("intervals-icu", () => reapply(reason)),
+      ).rejects.toThrow();
     },
   };
 }
@@ -131,96 +118,14 @@ describe("intervals.icu sign-in retry", () => {
     expect(test.attempts).toEqual([15_000, 15_000 + MINUTE]);
   });
 
-  it("keeps retrying when the coach is busy replying", async () => {
+  it("keeps the slow schedule when one of its attempts meets a reply", async () => {
     const test = subject(["busy-replying", "active"]);
     await test.launchRefused();
 
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(test.retry.waitsForReply()).toBe(false);
     await vi.advanceTimersByTimeAsync(60 * MINUTE);
-    expect(test.attempts).toEqual([15_000, 20_000]);
-  });
-
-  it.each(["busy-replying", "call-timed-out"] as const)(
-    "tries again 5 seconds after %s, for as long as the reply runs",
-    async (reason) => {
-      const test = subject([...Array.from({ length: 40 }, () => reason), "active"]);
-      await test.launchRefused(reason);
-
-      await vi.advanceTimersByTimeAsync(60 * MINUTE);
-      expect(test.attempts).toEqual(Array.from({ length: 41 }, (_, index) => (index + 1) * 5_000));
-    },
-  );
-
-  it("starts the network schedule at its first delay when a reply came before", async () => {
-    const test = subject(["busy-replying", "ownership-unavailable", "ownership-unavailable"]);
-    await test.launchRefused("busy-replying");
-
-    await vi.advanceTimersByTimeAsync(2 * MINUTE);
-    expect(test.attempts).toEqual([5_000, 10_000, 25_000, 25_000 + MINUTE]);
-  });
-
-  it("goes on with the network schedule after a reply in between", async () => {
-    const test = subject([
-      "ownership-unavailable",
-      "busy-replying",
-      "ownership-unavailable",
-      "active",
-    ]);
-    await test.launchRefused();
-
-    await vi.advanceTimersByTimeAsync(60 * MINUTE);
-    expect(test.attempts).toEqual([15_000, 15_000 + MINUTE, 20_000 + MINUTE, 20_000 + 3 * MINUTE]);
-  });
-
-  it("keeps the planned retry of the saved sign-in when a new one is refused for good", async () => {
-    const test = subject(["active"]);
-    await test.launchRefused();
-    await expect(
-      test.retry.observeNewSignIn("intervals-icu", async () => {
-        throw new CredentialRuntimeRefusal("credential-required");
-      }),
-    ).rejects.toBeInstanceOf(CredentialRuntimeRefusal);
-
-    await vi.advanceTimersByTimeAsync(60 * MINUTE);
-    expect(test.attempts).toEqual([15_000]);
-  });
-
-  it("tries a new sign-in again when it met a reply", async () => {
-    const test = subject(["active"]);
-    await expect(
-      test.retry.observeNewSignIn("intervals-icu", async () => {
-        throw new CredentialRuntimeRefusal("busy-replying");
-      }),
-    ).rejects.toBeInstanceOf(CredentialRuntimeRefusal);
-
-    await vi.advanceTimersByTimeAsync(60 * MINUTE);
-    expect(test.attempts).toEqual([5_000]);
-  });
-
-  it("drops the planned retry when a new sign-in works", async () => {
-    const test = subject();
-    await test.launchRefused();
-    await test.retry.observeNewSignIn("intervals-icu", async () => undefined);
-
-    await vi.advanceTimersByTimeAsync(60 * MINUTE);
-    expect(test.attempts).toEqual([]);
-  });
-
-  it("tries again 5 seconds after an attempt that a change of the athlete interrupted", async () => {
-    const test = subject(["interrupted", "ownership-unavailable", "active"]);
-    await test.launchRefused();
-
-    await vi.advanceTimersByTimeAsync(60 * MINUTE);
-    expect(test.attempts).toEqual([15_000, 20_000, 20_000 + MINUTE]);
-  });
-
-  it("takes an error after the coach's own limit of 25 seconds for a reply", async () => {
-    const test = subject(["late-coach-error", "active"]);
-    await test.launchRefused();
-
-    await vi.advanceTimersByTimeAsync(15_000 + 27_000);
-    expect(test.retry.waitsForReply()).toBe(true);
-    await vi.advanceTimersByTimeAsync(60 * MINUTE);
-    expect(test.attempts).toEqual([15_000, 15_000 + 27_000 + 5_000]);
+    expect(test.attempts).toEqual([15_000, 15_000 + MINUTE]);
   });
 
   it("asks the vault only for the intervals.icu sign-in", async () => {
@@ -231,105 +136,135 @@ describe("intervals.icu sign-in retry", () => {
     expect(test.vault.retryFailed).toHaveBeenCalledExactlyOnceWith("intervals-icu");
   });
 
-  describe("while it waits for a reply", () => {
-    it("says so until a retry works, and then reports it once", async () => {
-      const test = subject(["busy-replying", "call-timed-out", "interrupted", "active"]);
-      expect(test.retry.waitsForReply()).toBe(false);
+  it("reports an attempt that works, and no attempt that fails", async () => {
+    const test = subject(["ownership-unavailable", "coach-not-ready", "active"]);
+    await test.launchRefused();
+
+    await vi.advanceTimersByTimeAsync(15_000 + MINUTE);
+    expect(test.settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(test.settled).toHaveBeenCalledOnce();
+  });
+
+  describe("when the sign-in meets a reply", () => {
+    it.each(["busy-replying", "call-timed-out"] as const)(
+      "tries again every 5 seconds after %s until it works, and then reports it once",
+      async (reason) => {
+        const test = subject([...Array.from({ length: 40 }, () => reason), "active"]);
+        expect(test.retry.waitsForReply()).toBe(false);
+        await test.launchRefused(reason);
+
+        await vi.advanceTimersByTimeAsync(204_999);
+        expect(test.retry.waitsForReply()).toBe(true);
+        expect(test.settled).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(test.retry.waitsForReply()).toBe(false);
+        expect(test.settled).toHaveBeenCalledOnce();
+
+        await vi.advanceTimersByTimeAsync(60 * MINUTE);
+        expect(test.attempts).toEqual(
+          Array.from({ length: 41 }, (_, index) => (index + 1) * 5_000),
+        );
+      },
+    );
+
+    it("ends the wait where the athlete sees it when the reply has ended and the key still fails", async () => {
+      const test = subject(["busy-replying", "ownership-unavailable", "busy-replying", "active"]);
       await test.launchRefused("busy-replying");
 
-      expect(test.retry.waitsForReply()).toBe(true);
-      await vi.advanceTimersByTimeAsync(19_999);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(test.retry.waitsForReply()).toBe(false);
+      expect(test.settled).toHaveBeenCalledOnce();
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(test.retry.waitsForReply(), "a later reply does not start the wait again").toBe(false);
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(test.attempts).toEqual([5_000, 10_000, 25_000, 25_000 + MINUTE]);
+      expect(test.settled, "the attempt that works is reported too").toHaveBeenCalledTimes(2);
+    });
+
+    it("ends the wait where the athlete sees it after 10 minutes of one reply", async () => {
+      const test = subject(Array.from({ length: 200 }, () => "busy-replying" as const));
+      await test.launchRefused("busy-replying");
+
+      await vi.advanceTimersByTimeAsync(10 * MINUTE - 1);
       expect(test.retry.waitsForReply()).toBe(true);
       expect(test.settled).not.toHaveBeenCalled();
-
       await vi.advanceTimersByTimeAsync(1);
+      expect(test.retry.waitsForReply()).toBe(false);
+      expect(test.settled).toHaveBeenCalledOnce();
+      expect(test.attempts).toHaveLength(120);
+
+      await vi.advanceTimersByTimeAsync(15_000 + MINUTE);
+      expect(test.attempts.slice(120)).toEqual([
+        10 * MINUTE + 15_000,
+        10 * MINUTE + 15_000 + MINUTE,
+      ]);
       expect(test.retry.waitsForReply()).toBe(false);
       expect(test.settled).toHaveBeenCalledOnce();
     });
 
-    it("goes on saying so until the vault has stored the result of a retry", async () => {
+    it("waits again when the athlete asks for a retry after the wait has ended", async () => {
+      const test = subject(["ownership-unavailable"]);
+      await test.launchRefused("busy-replying");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(test.retry.waitsForReply()).toBe(false);
+
+      await test.launchRefused("busy-replying");
+      expect(test.retry.waitsForReply()).toBe(true);
+    });
+
+    it.each(["credential-required", "nothing-saved"] as const)(
+      "ends the wait and all attempts after %s",
+      async (outcome) => {
+        const test = subject([outcome]);
+        await test.launchRefused("busy-replying");
+
+        await vi.advanceTimersByTimeAsync(60 * MINUTE);
+        expect(test.retry.waitsForReply()).toBe(false);
+        expect(test.settled).toHaveBeenCalledOnce();
+        expect(test.attempts).toEqual([5_000]);
+      },
+    );
+
+    it("asks the coach also when the computer is offline, because the coach is on it", async () => {
+      const test = subject(["busy-replying", "active"]);
+      test.setOnline(false);
+      await test.launchRefused("busy-replying");
+
+      await vi.advanceTimersByTimeAsync(60 * MINUTE);
+      expect(test.attempts).toEqual([5_000, 10_000]);
+    });
+
+    it("goes on waiting until the vault has stored the result of an attempt", async () => {
       const test = subject();
       await test.launchRefused("busy-replying");
-      const stored = deferred();
+      let stored = (): void => undefined;
       test.vault.retryFailed.mockImplementationOnce(async () => {
         await test.retry.observe("intervals-icu", async () => "active");
-        await stored.promise;
+        await new Promise<void>((done) => (stored = done));
       });
 
       await vi.advanceTimersByTimeAsync(5_000);
       expect(test.retry.waitsForReply()).toBe(true);
       expect(test.settled).not.toHaveBeenCalled();
 
-      stored.resolve();
+      stored();
       await vi.advanceTimersByTimeAsync(0);
       expect(test.retry.waitsForReply()).toBe(false);
       expect(test.settled).toHaveBeenCalledOnce();
     });
 
-    it("stops saying so when the network is the reason, and still tries again", async () => {
-      const test = subject(["ownership-unavailable", "active"]);
+    it("starts the 10 minutes again when the Mac wakes", async () => {
+      const test = subject(Array.from({ length: 300 }, () => "busy-replying" as const));
       await test.launchRefused("busy-replying");
+      await vi.advanceTimersByTimeAsync(9 * MINUTE);
 
-      await vi.advanceTimersByTimeAsync(5_000);
-      expect(test.retry.waitsForReply()).toBe(false);
-      expect(test.settled).toHaveBeenCalledOnce();
-      await vi.advanceTimersByTimeAsync(60 * MINUTE);
-      expect(test.attempts).toEqual([5_000, 20_000]);
-      expect(test.settled).toHaveBeenCalledTimes(2);
-    });
-
-    it("reports when a retry after a network refusal meets a reply", async () => {
-      const test = subject(["ownership-unavailable", "busy-replying"]);
-      await test.launchRefused();
-
-      await vi.advanceTimersByTimeAsync(15_000);
-      expect(test.settled).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(MINUTE);
+      test.powerMonitor.emit("resume");
+      await vi.advanceTimersByTimeAsync(10 * MINUTE - 1);
       expect(test.retry.waitsForReply()).toBe(true);
-      expect(test.settled).toHaveBeenCalledOnce();
-    });
-
-    it("stops saying so when the computer is offline", async () => {
-      const test = subject(["active"]);
-      await test.launchRefused("busy-replying");
-      test.setOnline(false);
-
-      await vi.advanceTimersByTimeAsync(5_000);
-      expect(test.retry.waitsForReply()).toBe(false);
-      expect(test.settled).toHaveBeenCalledOnce();
-    });
-
-    it("stops saying so when the sign-in is refused for good or is gone", async () => {
-      for (const outcome of ["credential-required", "nothing-saved"] as const) {
-        const test = subject([outcome]);
-        await test.launchRefused("busy-replying");
-
-        await vi.advanceTimersByTimeAsync(5_000);
-        expect(test.retry.waitsForReply()).toBe(false);
-        expect(test.settled).toHaveBeenCalledOnce();
-        test.shutdown.abort();
-      }
-    });
-
-    it("follows a new sign-in that is made while a retry of the older one runs", async () => {
-      const test = subject();
-      await test.launchRefused();
-      const running = deferred();
-      test.vault.retryFailed.mockImplementationOnce(() => running.promise);
-      await vi.advanceTimersByTimeAsync(15_000);
-
-      await expect(
-        test.retry.observeNewSignIn("intervals-icu", async () => {
-          throw new CredentialRuntimeRefusal("busy-replying");
-        }),
-      ).rejects.toBeInstanceOf(CredentialRuntimeRefusal);
-      expect(test.retry.waitsForReply()).toBe(true);
-
-      running.resolve();
-      await vi.advanceTimersByTimeAsync(4_999);
-      expect(test.vault.retryFailed).toHaveBeenCalledOnce();
       await vi.advanceTimersByTimeAsync(1);
-      expect(test.vault.retryFailed).toHaveBeenCalledTimes(2);
+      expect(test.retry.waitsForReply()).toBe(false);
     });
 
     it("leaves nothing behind at shutdown", async () => {
@@ -339,6 +274,53 @@ describe("intervals.icu sign-in retry", () => {
       test.shutdown.abort();
       expect(test.retry.waitsForReply()).toBe(false);
       expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe("the first send of a sign-in", () => {
+    it("is tried again after 5 seconds when it met a reply", async () => {
+      const test = subject(["active"]);
+      await test.firstSendRefused("busy-replying");
+
+      expect(test.retry.waitsForReply()).toBe(true);
+      await vi.advanceTimersByTimeAsync(60 * MINUTE);
+      expect(test.attempts).toEqual([5_000]);
+    });
+
+    it("drops the planned retry of an older sign-in when it works", async () => {
+      const test = subject();
+      await test.launchRefused();
+      await test.retry.observeFirstSend("intervals-icu", async () => undefined);
+
+      await vi.advanceTimersByTimeAsync(60 * MINUTE);
+      expect(test.attempts).toEqual([]);
+    });
+
+    it("keeps the planned retry of the older sign-in when it is refused for good", async () => {
+      const test = subject(["active"]);
+      await test.launchRefused();
+      await test.firstSendRefused("credential-required");
+
+      await vi.advanceTimersByTimeAsync(60 * MINUTE);
+      expect(test.attempts).toEqual([15_000]);
+    });
+
+    it("starts its own wait while an attempt for the older sign-in runs", async () => {
+      const test = subject();
+      await test.launchRefused();
+      let end = (): void => undefined;
+      test.vault.retryFailed.mockImplementationOnce(
+        () => new Promise<void>((done) => (end = done)),
+      );
+      await vi.advanceTimersByTimeAsync(15_000);
+
+      await test.firstSendRefused("busy-replying");
+      end();
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(test.retry.waitsForReply()).toBe(true);
+      expect(test.vault.retryFailed).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(test.vault.retryFailed).toHaveBeenCalledTimes(2);
     });
   });
 

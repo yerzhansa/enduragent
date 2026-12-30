@@ -495,6 +495,23 @@ describe("desktop credential runtime precedence", () => {
     });
   });
 
+  it("sends an intervals credential again without reading the coach settings first", async () => {
+    const selectedLlmProvider = vi.fn(() => new Promise<never>(() => undefined));
+    const runtime = createCredentialRuntimeApplication({
+      selectedLlmProvider,
+      configureRuntime: async () => {
+        throw new CredentialRuntimeRefusal("busy-replying");
+      },
+    });
+
+    await expect(
+      runtime.reapplyStoredCredential("intervals-icu", "obviously-fake-intervals-key", [
+        "intervals-icu",
+      ]),
+    ).rejects.toMatchObject({ reason: "busy-replying" });
+    expect(selectedLlmProvider).not.toHaveBeenCalled();
+  });
+
   it("adds an approval only to its explicit Intervals activation request", async () => {
     const configureRuntime = vi.fn(async () => {});
     const runtime = createCredentialRuntimeApplication({
