@@ -63,6 +63,7 @@ async function subject(mode: "generate" | "stream", steps: readonly unknown[]) {
     createOpenRouter: () => ({ chat }),
   }));
   vi.doMock("ai", () => ({
+    wrapLanguageModel: ({ model }: { model: unknown }) => model,
     generateText: vi.fn(async () => result(steps)),
     streamText: vi.fn(() => streamed(steps)),
   }));

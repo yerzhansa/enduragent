@@ -77,6 +77,7 @@ async function subject(input: {
     createAnthropic: () => () => ({ provider: "anthropic-stub" }),
   }));
   vi.doMock("ai", () => ({
+    wrapLanguageModel: ({ model }: { model: unknown }) => model,
     generateText: vi.fn(async (call: SdkCall) => input.generateText?.(call)),
     streamText: vi.fn((call: SdkCall) => input.streamText?.(call)),
     stepCountIs: vi.fn((count: number) => ({ type: "step-count", count })),
