@@ -28,7 +28,12 @@ function hasLastByte(progress: StoreProgress): boolean {
 }
 
 function knowsItsSize(progress: StoreProgress): boolean {
-  return progress.packageBytes > 0 && progress.packageBytes !== progress.downloadedBytes + 1;
+  const size = Math.round(progress.packageBytes);
+  return (
+    size >= 1 &&
+    Number.isSafeInteger(size) &&
+    progress.packageBytes !== progress.downloadedBytes + 1
+  );
 }
 
 export function createStoreDownloadTracker(now: () => number): StoreDownloadTracker {
