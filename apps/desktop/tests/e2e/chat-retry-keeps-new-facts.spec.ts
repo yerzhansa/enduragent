@@ -61,3 +61,26 @@ for (const [what, goesOn] of [
     expect(await savedNotes(app.athleteHome)).toEqual([OLD_NOTE, NEW_FACT]);
   });
 }
+
+test("after Retry an answer beside a new note is whole, and no notice calls it cut off", async ({
+  app,
+}, testInfo) => {
+  script = [
+    () => ({ toolCalls: [savesNote(OLD_NOTE)] }),
+    () => ({ status: 503, message: "Service unavailable" }),
+    () => ({ text: ANSWER, toolCalls: [savesNote(NEW_FACT)] }),
+    () => "",
+  ];
+  await app.onboard();
+  const chat = newChatPage(app.page);
+  await chat.say(TOLD);
+  await expect(chat.notice).toContainText(NOTE_SAVED, { timeout: 30_000 });
+
+  await chat.retry.click();
+  await expect(chat.coachMessages).toContainText([ANSWER], { timeout: 30_000 });
+  await expect(chat.stop).toHaveCount(0);
+  await app.page.screenshot({ path: testInfo.outputPath("after-retry.png") });
+  await expect(chat.notice).toHaveCount(0);
+  await app.page.screenshot({ path: testInfo.outputPath("whole-reply.png") });
+  expect(await savedNotes(app.athleteHome)).toEqual([OLD_NOTE, NEW_FACT]);
+});

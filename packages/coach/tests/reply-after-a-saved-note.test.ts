@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { refusal, streamedReply, type StreamedReply } from "./helpers/reply-streams.js";
+import {
+  ALL_ROUTES,
+  refusal,
+  streamedReply,
+  type Route,
+  type StreamedReply,
+} from "./helpers/reply-streams.js";
 import { chatOnRoute, repliesOf, type RouteChat } from "./helpers/route-chat.js";
 
 const ROUTE = "deepseek";
@@ -19,6 +25,9 @@ const saves = (name: string, input: unknown): Response =>
 const says = (text: string, ending: StreamedReply["ending"] = "finished"): Response =>
   streamedReply(ROUTE, { text, ending });
 const breaks = (): Response => refusal(503, "The service is down.");
+
+const NOTES_IN_REQUEST = /already saved these notes:(.*?)=== END ATHLETE DATA/u;
+const notesNamedIn = (request = ""): string => NOTES_IN_REQUEST.exec(request)?.[1] ?? "";
 
 function savesInOneStep(...notes: readonly object[]): Response {
   const tool_calls = notes.map((note, index) => ({
@@ -44,8 +53,12 @@ function savesInOneStep(...notes: readonly object[]): Response {
 let chat: RouteChat;
 afterEach(() => chat.close());
 
-async function ask(answers: readonly (() => Response)[], afterwards?: () => Response) {
-  chat = await chatOnRoute(ROUTE, (request) => {
+async function ask(
+  answers: readonly (() => Response)[],
+  afterwards?: () => Response,
+  route: Route = ROUTE,
+) {
+  chat = await chatOnRoute(route, (request) => {
     const answer = answers[request - 1] ?? afterwards;
     if (answer === undefined) throw new Error(`Nobody expected request ${request}.`);
     return answer();
@@ -61,7 +74,7 @@ async function retry(turnId: string | undefined) {
   return chat.live.quiet();
 }
 
-const timesSaved = (text: string) => chat.notes().split(text).length - 1;
+const timesSaved = (text: string) => `${chat.notes()}\n${chat.ledger()}`.split(text).length - 1;
 
 describe("the AI fails after the coach saved something", () => {
   it.each([
@@ -130,28 +143,95 @@ describe("the AI fails after the coach saved something", () => {
 
 describe("Retry after something was saved", () => {
   it.each([
+    ["note", "memory_write", NOTE, ["- Thursdays are off"]],
+    ["event", "ledger_append", EVENT, ["1998-03-03", "decision", "Thursdays are off."]],
+  ])(
+    "the AI reads which %s is saved, and it is not saved twice",
+    async (_what, tool, note, named) => {
+      const { stopped } = await ask([
+        () => saves(tool, note),
+        breaks,
+        () => saves(tool, note),
+        () => says(WHOLE),
+      ]);
+      const after = await retry(stopped?.turnId);
+      expect(repliesOf(after).at(-1)).toMatchObject({ coach: WHOLE, delivery: undefined });
+      for (const part of named) expect.soft(notesNamedIn(chat.requests[2])).toContain(part);
+      expect(timesSaved("Thursdays are off")).toBe(1);
+      expect(chat.requests.at(-1)).toContain("already saved");
+    },
+  );
+
+  it.each([
     ["note", "memory_write", NOTE, SAME_NOTE],
     ["event", "ledger_append", EVENT, SAME_EVENT],
-  ])("the same %s in other words is not saved twice", async (_what, tool, first, again) => {
-    const { stopped } = await ask([
-      () => saves(tool, first),
-      breaks,
-      () => saves(tool, again),
+  ])(
+    "the same %s that the AI saves in other words can stand twice",
+    async (_what, tool, first, again) => {
+      const { stopped } = await ask([
+        () => saves(tool, first),
+        breaks,
+        () => saves(tool, again),
+        () => says(WHOLE),
+      ]);
+      const after = await retry(stopped?.turnId);
+      expect(repliesOf(after).at(-1)).toMatchObject({ coach: WHOLE, delivery: undefined });
+      expect(timesSaved("Thursdays are off")).toBe(1);
+      expect(timesSaved("No riding on Thursday")).toBe(1);
+    },
+  );
+
+  it.each(ALL_ROUTES)(
+    "on %s only the request of Retry names the saved note, and the chat does not",
+    async (route) => {
+      const answers = (reply: Omit<StreamedReply, "ending">) => () =>
+        streamedReply(route, { ...reply, ending: "finished" });
+      const savesNote = answers({ tool: { name: "memory_write", input: NOTE } });
+      const { stopped } = await ask([savesNote, breaks], answers({ text: WHOLE }), route);
+      await retry(stopped?.turnId);
+      await chat.live.send("And on Friday?");
+      await expect.poll(() => chat.requests.length, { timeout: 4_000 }).toBe(4);
+      const { items } = await chat.live.quiet();
+      expect(chat.requests.map((request) => notesNamedIn(request) !== "")).toEqual([
+        false,
+        false,
+        true,
+        false,
+      ]);
+      expect(notesNamedIn(chat.requests[2])).toContain(NOTE.content);
+      expect(chat.requests[3]).toContain(WHOLE);
+      expect(JSON.stringify(items)).not.toContain("already saved");
+    },
+  );
+
+  it("a saved section is not named, because the next save of it replaces its whole text", async () => {
+    const person = { type: "memory", section: "person", content: "- 75 kg" };
+    const { stopped } = await ask([() => saves("memory_write", person), breaks, () => says(WHOLE)]);
+    expect(stopped).toMatchObject({ savedNote: true });
+    await retry(stopped?.turnId);
+    expect(chat.requests[2]).toContain(ASKED);
+    expect(chat.requests[2]).not.toContain("already saved these notes");
+  });
+
+  it("a second Retry names the notes of both tries", async () => {
+    const { stopped } = await ask(
+      [() => saves("memory_write", NOTE), breaks, () => saves("memory_write", OTHER_NOTE), breaks],
       () => says(WHOLE),
-    ]);
-    const after = await retry(stopped?.turnId);
-    expect(repliesOf(after).at(-1)).toMatchObject({ coach: WHOLE, delivery: undefined });
-    const saved = `${chat.notes()}\n${chat.ledger()}`;
-    expect(saved).toContain("Thursdays are off");
-    expect(saved).not.toContain("No riding on Thursday");
-    expect(chat.requests.at(-1)).toContain("already saved");
+    );
+    const again = await retry(stopped?.turnId);
+    expect(again.stopped).toMatchObject({ reason: "provider-down", savedNote: true });
+    await retry(again.stopped?.turnId);
+    expect(chat.requests).toHaveLength(5);
+    for (const { content } of [NOTE, OTHER_NOTE])
+      expect.soft(notesNamedIn(chat.requests[4])).toContain(content);
+    expect(notesNamedIn(chat.requests[2])).not.toContain(OTHER_NOTE.content);
   });
 
   it("it is not saved twice after a restart too", async () => {
     await ask([
       () => saves("memory_write", NOTE),
       breaks,
-      () => saves("memory_write", SAME_NOTE),
+      () => saves("memory_write", NOTE),
       () => says(WHOLE),
     ]);
     await chat.restart();
@@ -159,8 +239,8 @@ describe("Retry after something was saved", () => {
     expect(stopped).toMatchObject({ savedNote: true });
     await retry(stopped?.turnId);
     expect(chat.requests).toHaveLength(4);
-    expect(chat.notes()).toContain("Thursdays are off");
-    expect(chat.notes()).not.toContain("No riding on Thursday");
+    expect(notesNamedIn(chat.requests[2])).toContain(NOTE.content);
+    expect(timesSaved("Thursdays are off")).toBe(1);
   });
 
   it("a different note is not lost when the coach saves it first", async () => {
@@ -180,14 +260,14 @@ describe("Retry after something was saved", () => {
   });
 
   it("a second failure still knows the first note, on each automatic try too", async () => {
-    const triesAgain = [() => saves("memory_write", SAME_NOTE), breaks];
+    const triesAgain = [() => saves("memory_write", NOTE), breaks];
     const { stopped } = await ask([
       () => saves("memory_write", NOTE),
       breaks,
       ...triesAgain,
       ...triesAgain,
       ...triesAgain,
-      () => saves("memory_write", SAME_NOTE),
+      () => saves("memory_write", NOTE),
       () => says(WHOLE),
     ]);
     await chat.live.act({ kind: "retry", turnId: stopped?.turnId ?? "" });
@@ -195,8 +275,9 @@ describe("Retry after something was saved", () => {
     const again = await chat.live.quiet();
     expect(again.stopped).toMatchObject({ reason: "provider-down", savedNote: true });
     await retry(again.stopped?.turnId);
-    expect(chat.notes()).toContain("Thursdays are off");
-    expect(chat.notes()).not.toContain("No riding on Thursday");
+    for (const request of [2, 4, 6, 8])
+      expect.soft(notesNamedIn(chat.requests[request])).toContain(NOTE.content);
+    expect(timesSaved("Thursdays are off")).toBe(1);
   });
 
   it("the next message can save the same words as a note of its own", async () => {
@@ -269,18 +350,15 @@ describe("Retry, and then the coach saves a new fact and the old note in one ste
   it.each([
     ["the new fact first", [NEW_FACT, SAME_NOTE]],
     ["the old note first", [SAME_NOTE, NEW_FACT]],
-  ])("%s: each is in the notes once", async (_what, both) => {
+  ])("%s: both facts are in the notes", async (_what, both) => {
     const { stopped } = await ask(
-      [
-        () => saves("memory_write", NOTE),
-        breaks,
-        () => savesInOneStep(...both),
-        () => saves("memory_write", NEW_FACT),
-      ],
+      [() => saves("memory_write", NOTE), breaks, () => savesInOneStep(...both)],
       () => says(SAYS_NEW_FACT),
     );
     const after = await retry(stopped?.turnId);
-    expect.soft(chat.notes().split("\n")).toEqual([NOTE.content, NEW_FACT.content]);
+    expect.soft(timesSaved("My knee hurts")).toBe(1);
+    expect.soft(timesSaved("Thursdays are off")).toBe(1);
+    expect.soft(notesNamedIn(chat.requests[2])).toContain(NOTE.content);
     expect(repliesOf(after).at(-1)).toMatchObject({ coach: SAYS_NEW_FACT, delivery: undefined });
   });
 });
