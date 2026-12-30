@@ -1,4 +1,4 @@
-import type { ChatState, FreeCoachView } from "@enduragent/coach-contract";
+import type { ChatState, FreeCoachKeySaveRefusal, FreeCoachView } from "@enduragent/coach-contract";
 import { act, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, vi } from "vitest";
@@ -52,7 +52,7 @@ export const PAUSED: FreeCoachView = { ...FREE_COACH_SIGNED_OUT, state: "paused"
 export const failed = (reason: "not-finished" | "failed" | "rate-limited" | "unavailable") =>
   ({ ...FREE_COACH_SIGNED_OUT, lastFailure: { kind: "sign-in", reason } }) as const;
 
-export const notSaved = (refusal: "encryption-unavailable" | "storage-failed") =>
+export const notSaved = (refusal: FreeCoachKeySaveRefusal) =>
   ({
     ...FREE_COACH_SIGNED_OUT,
     lastFailure: { kind: "sign-in", reason: "not-saved", refusal },

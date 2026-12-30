@@ -1,3 +1,4 @@
+import { UnusableKeyFolderSchema } from "@enduragent/coach-contract";
 import type { IpcRenderer } from "electron";
 import {
   DESKTOP_INTERVALS_SIGN_IN_CANCEL_CHANNEL,
@@ -29,6 +30,7 @@ const INTERVALS_CREDENTIAL_REFUSAL_REASONS = new Set([
   "unsafe-backend",
   "storage-failed",
   "runtime-unavailable",
+  ...UnusableKeyFolderSchema.options,
 ]);
 
 function parseIntervalsCredentialCurrent(value: unknown): unknown {

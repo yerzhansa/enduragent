@@ -9,6 +9,7 @@ import {
   type OpenRouterSignInOptions,
   type OpenRouterSignInPhase,
 } from "@enduragent/core";
+import type { UnusableKeyFolder } from "@enduragent/coach-contract";
 import type { Clipboard } from "electron";
 
 export const OPENROUTER_CODE_ATTEMPT_LIFETIME_MS = 15 * 60 * 1000;
@@ -20,6 +21,7 @@ export type OpenRouterSignInRefusal =
   | "unreachable"
   | "not-saved"
   | "saved-not-active"
+  | UnusableKeyFolder
   | "clipboard-no-code"
   | "clipboard-unavailable"
   | "code-expired"
@@ -38,7 +40,11 @@ export type OpenRouterSignInResult =
       readonly reason: OpenRouterSignInRefusal;
     };
 
-export type OpenRouterStoreOutcome = "connected" | "saved-not-active" | "not-saved";
+export type OpenRouterStoreOutcome =
+  | "connected"
+  | "saved-not-active"
+  | "not-saved"
+  | UnusableKeyFolder;
 
 export type OpenRouterKeyStore = (key: string) => Promise<OpenRouterStoreOutcome>;
 

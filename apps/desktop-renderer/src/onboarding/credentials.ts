@@ -55,6 +55,8 @@ const CREDENTIAL_WRITE_REFUSAL_ERRORS = {
   "encryption-unavailable": "encryption-unavailable",
   "unsafe-backend": "unsafe-backend",
   "storage-failed": "storage-failed",
+  "key-folder-unusable": "key-folder-unusable",
+  "telegram-folder-unusable": "telegram-folder-unusable",
   "runtime-unavailable": "runtime-unavailable",
   "catalog-unavailable": "configuration-unavailable",
   "training-account-mismatch": "training-account-mismatch",

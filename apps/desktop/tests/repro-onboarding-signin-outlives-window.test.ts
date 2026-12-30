@@ -101,6 +101,7 @@ function openWindow(chatGptAuth: ReturnType<typeof createChatGptAuth>) {
       state: "ready" as const,
       unverifiedEnvelopes: 0,
     })),
+    findUnusableKeyFolder: async () => null,
     resetAllCredentials: vi.fn(async () => ({
       status: "reset" as const,
       keyCleanupPending: false,

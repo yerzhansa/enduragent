@@ -162,6 +162,34 @@ describe("the Free Coach sign-in in the reply (T083)", () => {
     wizard.controller.dispose();
   });
 
+  it.each([
+    ["key-folder-unusable", "credentials-v1"],
+    ["telegram-folder-unusable", "telegram-channel-v1"],
+  ] as const)(
+    "names the folder that stopped the save, with its help: %s",
+    async (refusal, folder) => {
+      const user = userEvent.setup();
+      const { answer, wizard } = await mountReply();
+      await user.click(within(reply()).getByRole("button", { name: "More options" }));
+      await user.click(google(panel("ai-picker") as HTMLElement));
+      await answer({ status: "not-saved" }, notSaved(refusal));
+      const status = within(result() as HTMLElement).getByRole("status");
+      expect(status).toHaveTextContent(
+        `${NOT_SAVED}Enduragent can’t use its key folder ${folder}.`,
+      );
+      await user.hover(within(status).getByRole("button", { name: "How to fix the key folder" }));
+      await waitFor(() =>
+        expect(document.querySelector('[data-slot="info-tooltip-content"]')).toHaveTextContent(
+          [
+            "How to fix the key folder",
+            "Rename that folder and restart Enduragent. If keys are missing after that, add them again.",
+          ].join(""),
+        ),
+      );
+      wizard.controller.dispose();
+    },
+  );
+
   it("opens Or use your own AI in the picker when free credits are paused (B2-07)", async () => {
     const user = userEvent.setup();
     const { bridge, answer, wizard } = await mountReply();

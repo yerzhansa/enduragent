@@ -1735,6 +1735,76 @@ describe("credential deletion", () => {
     });
   });
 
+  describe.each([
+    ["key-folder-unusable", "credentials-v1"],
+    ["telegram-folder-unusable", "telegram-channel-v1"],
+  ] as const)("a folder that the app cannot use: %s", (folder, name) => {
+    const unavailable: CredentialRecoveryStatus = { state: "unavailable", folder };
+    const expectNamed = async (): Promise<void> => {
+      const feedback = await waitFor(() => {
+        const status = document.querySelector<HTMLElement>(
+          '[data-credential-feedback] [role="status"]',
+        );
+        expect(status).toHaveTextContent(`Enduragent can’t use its key folder ${name}.`);
+        return status as HTMLElement;
+      });
+      await userEvent
+        .setup()
+        .hover(within(feedback).getByRole("button", { name: "How to fix the key folder" }));
+      await waitFor(() =>
+        expect(document.querySelector('[data-slot="info-tooltip-content"]')).toHaveTextContent(
+          [
+            "How to fix the key folder",
+            "Rename that folder and restart Enduragent. If keys are missing after that, add them again.",
+          ].join(""),
+        ),
+      );
+      expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Remove all credentials" })).toBeEnabled();
+    };
+
+    it("is named when Settings opens", async () => {
+      await renderSettings({ credentialRecoveryStatus: async () => unavailable });
+      await expectNamed();
+    });
+
+    it("is named when a credential was not deleted", async () => {
+      const user = userEvent.setup();
+      let recovery: CredentialRecoveryStatus = { state: "ready", unverifiedEnvelopes: 0 };
+      await renderSettings({
+        credentialRecoveryStatus: async () => recovery,
+        deleteCredential: async () => {
+          recovery = unavailable;
+          return { credential: "openrouter", status: "refused", reason: folder };
+        },
+      });
+      await user.click(screen.getByRole("button", { name: "Delete the OpenRouter credential" }));
+      await user.click(
+        screen.getByRole("button", { name: "Confirm deletion of the OpenRouter credential" }),
+      );
+      await expectNamed();
+    });
+
+    it("is named when Remove all could not finish, but not beside a cancel", async () => {
+      const user = userEvent.setup();
+      await renderSettings({
+        credentialRecoveryStatus: async () => unavailable,
+        resetAllCredentials: async () => ({ status: "refused", reason: folder }),
+      });
+      const confirmation = async () => {
+        await user.click(await screen.findByRole("button", { name: "Remove all credentials" }));
+        return within(screen.getByRole("group", { name: "Remove all credentials?" }));
+      };
+      await user.click((await confirmation()).getByRole("button", { name: "Cancel" }));
+      expect(await screen.findByText("Credential removal cancelled.")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "How to fix the key folder" })).toBeNull();
+      await user.click(
+        (await confirmation()).getByRole("button", { name: "Remove all credentials" }),
+      );
+      await expectNamed();
+    });
+  });
+
   it("cross-locks setup changes while deletion is confirmed and pending", async () => {
     const user = userEvent.setup();
     const deletion = deferred<CredentialDeleteResult>();

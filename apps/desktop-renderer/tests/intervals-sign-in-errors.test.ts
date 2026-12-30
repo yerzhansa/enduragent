@@ -31,6 +31,8 @@ const REFUSAL_ERRORS: Readonly<
   "encryption-unavailable": "encryption-unavailable",
   "unsafe-backend": "unsafe-backend",
   "storage-failed": "storage-failed",
+  "key-folder-unusable": "key-folder-unusable",
+  "telegram-folder-unusable": "telegram-folder-unusable",
   "runtime-unavailable": "intervals-runtime-unavailable",
 };
 

@@ -5,6 +5,7 @@ import {
   isKeylessProvider,
   type ConfigureRuntimeRpcRefusalReason,
   type ModelCatalogSnapshot,
+  type UnusableKeyFolder,
 } from "@enduragent/coach-contract";
 import {
   assertWindowsPrivateDirectoryStable,
@@ -38,11 +39,11 @@ import {
   MAX_WINDOWS_DESKTOP_VAULT_FILE_BYTES,
   readWindowsPrivateFile,
 } from "./windows-private-file.js";
-
 import { DESKTOP_CREDENTIAL_SLOTS, type DesktopCredentialSlot } from "./credential-slots.js";
 import { isSentAgainAfterReply, retiredIntervalsKey } from "./intervals-slot-rules.js";
 
 export { DESKTOP_CREDENTIAL_SLOTS, type DesktopCredentialSlot } from "./credential-slots.js";
+export { CREDENTIAL_DIRECTORY_NAME } from "./key-folder-names.js";
 export type CredentialState = "missing" | "configured" | "re-prompt";
 export type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
 export type CredentialRuntimeStateMap = Map<DesktopCredentialSlot, CredentialRuntimeState>;
@@ -64,8 +65,8 @@ export type CredentialWriteResult =
       readonly status: "refused";
       readonly reason:
         | "invalid-input"
-        | "encryption-unavailable"
-        | "unsafe-backend"
+        | CredentialEncryptionRefusal
+        | UnusableKeyFolder
         | "storage-failed"
         | "runtime-unavailable"
         | "training-account-mismatch";
@@ -134,7 +135,6 @@ export class CredentialRuntimeRefusal extends Error {
   }
 }
 
-export const CREDENTIAL_DIRECTORY_NAME = "credentials-v1" as const;
 export const CREDENTIAL_DIRECTORY_MODE = 0o700;
 export const CREDENTIAL_FILE_MODE = 0o600;
 export const UNSAFE_STORAGE_BACKEND = "basic_text" as const;

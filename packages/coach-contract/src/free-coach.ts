@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UnusableKeyFolderSchema } from "./key-folder.js";
 
 export const FREE_COACH_PROVIDER = "enduragent-free" as const;
 
@@ -134,6 +135,7 @@ export const FreeCoachKeySaveRefusalSchema = z.enum([
   "runtime-unavailable",
   "training-account-mismatch",
   "storage-uncertain",
+  ...UnusableKeyFolderSchema.options,
 ]);
 export type FreeCoachKeySaveRefusal = z.infer<typeof FreeCoachKeySaveRefusalSchema>;
 
