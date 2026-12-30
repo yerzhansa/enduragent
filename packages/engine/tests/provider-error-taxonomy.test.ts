@@ -74,7 +74,7 @@ function aiSdkResult(text: string) {
     finishReason: Promise.resolve("stop"),
     usage: Promise.resolve(usage),
     totalUsage: Promise.resolve(usage),
-    steps: Promise.resolve([{}]),
+    steps: Promise.resolve([{ text: "", toolCalls: [] }]),
   };
 }
 

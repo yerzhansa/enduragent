@@ -236,10 +236,12 @@ describe("coach decision lifecycle", () => {
         answer: { kind: "option", optionId: "recovery" },
       })
       .then(
-        ({ decision }) => decision.continuation?.coachText,
+        ({ decision }) => decision,
         () => "failed",
       );
-    expect(await answered).toBe(saved ? said : "failed");
+    const kept = { continuation: { status: "completed", coachText: said } };
+    if (saved) expect(await answered).toMatchObject(kept);
+    else expect(await answered).toBe("failed");
   });
 
   it("persists one continuation and returns it on an identical duplicate answer", async () => {

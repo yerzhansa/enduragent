@@ -30,18 +30,18 @@ function step(cost: unknown, upstreamInferenceCost?: number) {
   };
 }
 
-function result(steps: readonly unknown[]) {
+function result(steps: readonly object[]) {
   return {
     text: "answer",
     toolCalls: [],
     finishReason: "stop",
     usage: {},
     totalUsage: {},
-    steps,
+    steps: steps.map((step) => ({ text: "", toolCalls: [], ...step })),
   };
 }
 
-function streamed(steps: readonly unknown[]) {
+function streamed(steps: readonly object[]) {
   const value = result(steps);
   return {
     fullStream: (async function* () {
@@ -57,7 +57,7 @@ function streamed(steps: readonly unknown[]) {
   };
 }
 
-async function subject(mode: "generate" | "stream", steps: readonly unknown[]) {
+async function subject(mode: "generate" | "stream", steps: readonly object[]) {
   const chat = vi.fn(() => ({ provider: "openrouter-stub" }));
   vi.doMock("@openrouter/ai-sdk-provider", () => ({
     createOpenRouter: () => ({ chat }),

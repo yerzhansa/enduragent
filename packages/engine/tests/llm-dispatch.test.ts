@@ -595,6 +595,8 @@ describe("LLM generate — timeout reclassification gated on our timer + abort s
   });
 });
 
+const EMPTY_STEP = { text: "", toolCalls: [] };
+
 function streamedResult(
   parts: unknown[],
   overrides: Partial<{
@@ -621,7 +623,7 @@ function streamedResult(
     finishReason: Promise.resolve(overrides.finishReason ?? "stop"),
     usage: Promise.resolve(usage),
     totalUsage: Promise.resolve(totalUsage),
-    steps: Promise.resolve(overrides.steps ?? [{}, {}]),
+    steps: Promise.resolve(overrides.steps ?? [EMPTY_STEP, EMPTY_STEP]),
   };
 }
 
