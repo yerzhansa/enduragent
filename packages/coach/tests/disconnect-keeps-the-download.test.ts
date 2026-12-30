@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CoachOperationsDependencies } from "../src/operations.js";
 import { RUNTIME_CONFIGURATION_DEADLINE_MS } from "../src/operations.js";
+import { CLOCK_STEP_MS, pass, useCoachClock } from "./helpers/coach-clock.js";
 import {
   INTERVALS_KEY,
   REPLY_MUST_END_MS,
@@ -15,7 +16,6 @@ type CoachOptions = NonNullable<Parameters<typeof openCoach>[0]>;
 type HistoryDownload = NonNullable<CoachOperationsDependencies["backfill"]>;
 
 const SOON_MS = 10_000;
-const CLOCK_STEP_MS = 250;
 const NEW_KEY = "synthetic-new-key";
 const disconnect = { intervals: { clear_credential: true } } as const;
 const applied = { status: "applied" } as const;
@@ -35,28 +35,8 @@ const HISTORY_IN_PROGRESS = JSON.stringify({
   complete: false,
 });
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  vi.spyOn(AbortSignal, "timeout").mockImplementation((limitMs) => {
-    const limit = new AbortController();
-    setTimeout(() => limit.abort(new DOMException("time limit passed", "TimeoutError")), limitMs);
-    return limit.signal;
-  });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
+useCoachClock();
 closeCoachesAfterEachTest();
-
-async function pass(ms: number): Promise<void> {
-  for (let passed = 0; passed < ms; passed += CLOCK_STEP_MS) {
-    await afterAllReadyWork();
-    await vi.advanceTimersByTimeAsync(CLOCK_STEP_MS);
-  }
-  await afterAllReadyWork();
-}
 
 function aborted(signal: AbortSignal | undefined): Promise<never> {
   return new Promise((_resolve, reject) => {
