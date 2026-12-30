@@ -181,9 +181,9 @@ test("rides that an older app stored on the next day are back on their day after
     planned(app.page, PLANNED.dayAfterConfirmed),
     "the workout the athlete confirmed keeps its ride",
   ).toHaveAttribute("data-outcome", "moved");
-  await expect(
-    cell(app.page, CONFIRMED.dateKey).locator(`[data-moved-in="${PLANNED.dayAfterConfirmed.id}"]`),
-  ).toBeVisible();
+  await expect(planned(app.page, PLANNED.dayAfterConfirmed)).toContainText(
+    new RegExp(`Moved to \\w+ ${CONFIRMED.dateKey % 100}\\b`, "u"),
+  );
   await expect(planned(app.page, PLANNED.dayOfSuggested)).toHaveAttribute(
     "data-outcome",
     "is-this-it",
