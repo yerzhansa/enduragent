@@ -653,6 +653,7 @@ describe.skipIf(
       "credentialStatuses",
       "deleteConversationHistory",
       "deleteCredential",
+      "downloadUpdate",
       "exportTrainingFile",
       "freeCoachCancel",
       "freeCoachDelete",

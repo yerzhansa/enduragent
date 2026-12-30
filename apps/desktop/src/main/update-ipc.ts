@@ -1,6 +1,7 @@
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from "electron";
 import {
   DESKTOP_UPDATE_CHECK_CHANNEL,
+  DESKTOP_UPDATE_DOWNLOAD_CHANNEL,
   DESKTOP_UPDATE_GET_CHANNEL,
   DESKTOP_UPDATE_RESTART_CHANNEL,
   DESKTOP_UPDATE_STATE_CHANNEL,
@@ -39,6 +40,13 @@ export function installDesktopUpdateIpc(input: {
       async (event: IpcMainInvokeEvent, ...args: unknown[]): Promise<DesktopUpdateState> => {
         trustedZeroArgument(event, args);
         return copyDesktopUpdateState(await input.controller.check());
+      },
+    ],
+    [
+      DESKTOP_UPDATE_DOWNLOAD_CHANNEL,
+      (event: IpcMainInvokeEvent, ...args: unknown[]): DesktopUpdateState => {
+        trustedZeroArgument(event, args);
+        return copyDesktopUpdateState(input.controller.download?.() ?? input.controller.state());
       },
     ],
     [

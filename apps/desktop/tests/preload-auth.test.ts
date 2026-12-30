@@ -377,6 +377,7 @@ describe("desktop preload ChatGPT auth", () => {
         "initialSetupStatusSettled",
         "llmConfiguration",
         "checkForUpdates",
+        "downloadUpdate",
         "onChatgptLoginProgress",
         "onDroppedChatAttachments",
         "onDroppedImportFiles",

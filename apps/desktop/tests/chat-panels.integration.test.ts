@@ -71,6 +71,7 @@ const BRIDGE_KEYS = [
   "credentialStatuses",
   "deleteConversationHistory",
   "deleteCredential",
+  "downloadUpdate",
   "exportTrainingFile",
   "freeCoachCancel",
   "freeCoachDelete",
