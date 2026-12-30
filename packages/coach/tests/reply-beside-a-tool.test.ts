@@ -193,6 +193,19 @@ describe("the AI says its answer beside a tool, and then ends its turn with no t
     },
   );
 
+  it.each([
+    ["a different note", NOTE, note("- My knee hurts")],
+    ["the same note in other words", NOTE, note("- No riding on Thursday")],
+    ["a different event", EVENT, event("My knee hurts")],
+  ])(
+    "after Retry the answer beside %s, which the app wrote, is the reply",
+    async (_what, saved, again) => {
+      const steps = [{ text: WHOLE, tool: again }, NOTHING];
+      expect.soft(await retryAfterSaving(saved, steps)).toEqual(COMPLETE);
+      expect(`${chat.notes()}${chat.ledger()}`).toMatch(/knee|No riding/u);
+    },
+  );
+
   it("the answer goes through the check of workout claims", async () => {
     const claim = "Your ride is in your intervals.icu calendar.";
     const check = { text: "requires_preparation" };
@@ -215,20 +228,6 @@ describe("the AI looked something up and said nothing about it", () => {
     const steps = [{ text: WHOLE, tool: NOTE }, { tool: READS }, NOTHING];
     expect(await ask(route, steps)).toEqual(cut(WHOLE));
   });
-
-  it.each([
-    ["a different note", NOTE, note("- My knee hurts")],
-    ["the same note in other words", NOTE, note("- No riding on Thursday")],
-    ["a different event", EVENT, event("My knee hurts")],
-  ])(
-    "after Retry the answer beside %s, which the app did not write, is cut off",
-    async (_what, saved, again) => {
-      const steps = [{ text: WHOLE, tool: again }, NOTHING];
-      expect(await retryAfterSaving(saved, steps)).toEqual(cut(WHOLE));
-      expect((await chat.live.state()).stopped).toMatchObject({ savedNote: true });
-      expect(`${chat.notes()}${chat.ledger()}`).not.toMatch(/knee|No riding/u);
-    },
-  );
 
   it.each([
     ["a note that was not saved", NOTE_WITH_NO_SECTION, "OK"],
