@@ -8,7 +8,7 @@ import {
   type Config,
   type ReferenceRuntime,
 } from "@enduragent/core";
-import type { ChatActParams } from "@enduragent/coach-contract";
+import type { ChatActParams, ConfigureRuntimeRpcParams } from "@enduragent/coach-contract";
 import type { ModelTransportDecorator } from "@enduragent/engine";
 import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
@@ -41,6 +41,10 @@ function gate() {
     open = resolve;
   });
   return { open, opened };
+}
+
+async function afterAllReadyWork(): Promise<void> {
+  for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 }
 
 beforeEach(() => {
@@ -248,6 +252,14 @@ async function openCoach({
           credential_verification_pending: false,
         }),
       ),
+    save: (request: ConfigureRuntimeRpcParams) => {
+      let answer: unknown;
+      const answered = (result: unknown): void => {
+        answer = result;
+      };
+      void coach.operations.configureRuntime(request).then(answered, answered);
+      return { answer: () => answer };
+    },
     refresh: () => {
       const refreshed = coach.startInitialRefresh();
       void refreshed.catch(() => undefined);
@@ -272,6 +284,7 @@ async function openCoach({
 const sameKey = { intervals: { api_key: INTERVALS_KEY } };
 const sameTimezone = { session: { timezone: "UTC" } };
 const disconnect = { intervals: { clear_credential: true } } as const;
+const busyReplying = { schemaVersion: 3, status: "refused", reason: "busy-replying" } as const;
 const firstKey = { intervals: { api_key: "synthetic-first-key", athlete_id: "synthetic" } };
 
 describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, () => {
@@ -419,44 +432,52 @@ describe("a reply while the app swaps its coach settings", { timeout: 15_000 }, 
   });
 });
 
-describe(
-  "a change of intervals.icu while the first refresh waits for a reply",
-  {
-    timeout: 15_000,
-  },
-  () => {
-    it.each([
-      ["a disconnect", disconnect],
-      ["a new key", { intervals: { api_key: "synthetic-other-key" } }],
-      ["another athlete", { intervals: { athlete_id: "synthetic-other" } }],
-    ])("refuses %s at once, and the refresh still finishes", async (_name, change) => {
-      const app = await openCoach();
-      await app.send("early");
-      await app.modelAsked();
-      const refreshed = app.refresh();
-      app.ownerAnswer.open();
-      await app.swapWaits();
-      let answer: unknown;
-      const answered = (result: unknown): void => {
-        answer = result;
-      };
-      void app.coach.operations.configureRuntime(change).then(answered, answered);
-      await vi.waitFor(() =>
-        expect(answer).toEqual({ schemaVersion: 3, status: "refused", reason: "busy-replying" }),
-      );
-      const settings = await app.coach.operations.getRuntimeConfig({});
-      expect(settings.intervals).toMatchObject({
-        athlete_id: "synthetic",
-        credential_configured: true,
-        credential_verification_pending: true,
-      });
-      app.modelAnswer.open();
-      await app.replyEnds();
-      await expect(refreshed).resolves.toBeUndefined();
-      await app.swapIsDone();
+describe("a save while the first refresh waits for a reply", { timeout: 15_000 }, () => {
+  async function openWithWaitingSwap() {
+    const app = await openCoach();
+    await app.send("early");
+    await app.modelAsked();
+    const refreshed = app.refresh();
+    app.ownerAnswer.open();
+    await app.swapWaits();
+    return { app, refreshed };
+  }
+
+  it("refuses a disconnect at once, and the refresh still finishes", async () => {
+    const { app, refreshed } = await openWithWaitingSwap();
+    const save = app.save(disconnect);
+    await vi.waitFor(() => expect(save.answer()).toEqual(busyReplying));
+    const settings = await app.coach.operations.getRuntimeConfig({});
+    expect(settings.intervals).toMatchObject({
+      athlete_id: "synthetic",
+      credential_configured: true,
+      credential_verification_pending: true,
     });
-  },
-);
+    app.modelAnswer.open();
+    await app.replyEnds();
+    await expect(refreshed).resolves.toBeUndefined();
+    await app.swapIsDone();
+    expect(app.downloads()).toBe(1);
+  });
+
+  it.each([
+    ["a new key", { intervals: { api_key: "synthetic-other-key" } }, "synthetic"],
+    ["another athlete", { intervals: { athlete_id: "synthetic-other" } }, "synthetic-other"],
+    ["the same key", sameKey, "synthetic"],
+  ])("applies %s after the reply, and the refresh finishes", async (_name, change, athleteId) => {
+    const { app, refreshed } = await openWithWaitingSwap();
+    const save = app.save(change);
+    await afterAllReadyWork();
+    expect(save.answer()).toBeUndefined();
+    app.modelAnswer.open();
+    await app.replyEnds();
+    await expect(refreshed).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(save.answer()).toMatchObject({ status: "applied" }));
+    await app.swapIsDone();
+    const settings = await app.coach.operations.getRuntimeConfig({});
+    expect(settings.intervals.athlete_id).toBe(athleteId);
+  });
+});
 
 describe("a tried again Delete everything", { timeout: 15_000 }, () => {
   const erasedAt = Date.parse("1998-03-02T08:00:00Z");
