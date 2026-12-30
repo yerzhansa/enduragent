@@ -217,6 +217,19 @@ describe.each([API_KEY, CODEX_API, CODEX_APP, CLAUDE_CLI])(
       );
     });
 
+    it("show a pain that is back on the day on which it went away", async () => {
+      const hurts = "- Left knee hurts on climbs";
+      const wentAway = `${hurts}\n- Left knee is fine again`;
+      await saveInChat(wentAway);
+      await saveInChat(hurts);
+
+      const instructions = await instructionsOf(route);
+
+      expect(instructions).toContain(
+        `### Added 1998-06-08\n${hurts}\n### Added 1998-06-08\n${wentAway}\n`,
+      );
+    });
+
     it("show a note once that the AI saves twice in one reply", async () => {
       onDay("1998-06-10");
       await saveThrough(route, [NEW, NEW]);

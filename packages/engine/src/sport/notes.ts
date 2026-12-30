@@ -6,7 +6,6 @@ const MAX_NAMES_WITHOUT_A_LABEL = 2;
 const MAX_CHARS_KEPT_ABOVE_A_CUT = 300;
 
 export interface Note {
-  readonly label: PlacedLine | undefined;
   readonly names: readonly PlacedLine[];
   readonly lines: readonly PlacedLine[];
 }
@@ -14,14 +13,8 @@ export interface Note {
 const isListLine = ({ level, words }: PlacedLine): boolean =>
   level > LIST_LEVEL || (level === LIST_LEVEL && !NO_WORDS.test(words));
 
-const isFlatItem = (line: PlacedLine): boolean =>
-  line.level === LIST_LEVEL && isListLine(line) && !line.isParent;
-
-export const isFlatList = ({ lines }: Note): boolean => lines.length > 0 && lines.every(isFlatItem);
-
-export const isLabel = ({ lines }: Note): boolean => lines[0]?.isHeadingOrLabel === true;
-
-export const isList = (note: Note): boolean => !isLabel(note) && note.lines.every(isListLine);
+const isList = ({ lines }: Note): boolean =>
+  lines[0]?.isHeadingOrLabel !== true && lines.every(isListLine);
 
 const endsItsNote = (line: PlacedLine | undefined): boolean =>
   line === undefined || line.isHeadingOrLabel || line.text.includes("\n");
@@ -54,16 +47,10 @@ export function notesIn(text: string): Note[] {
   const starts = [...lines.keys()].filter(
     (at) => lines[at]?.isHeadingOrLabel === true || endsItsNote(lines[at - 1]),
   );
-  let label: PlacedLine | undefined;
-  return starts.map((start, index) => {
-    const note = {
-      label,
-      names: namesAbove(lines, start),
-      lines: lines.slice(start, starts[index + 1]),
-    };
-    if (isLabel(note)) label = lines[start];
-    return note;
-  });
+  return starts.map((start, index) => ({
+    names: namesAbove(lines, start),
+    lines: lines.slice(start, starts[index + 1]),
+  }));
 }
 
 export function withWholeLists(notes: readonly Note[]): Note[] {
@@ -99,5 +86,5 @@ export function restOfNote(note: Note, row: number): Note {
   const cut = lines.filter((line) => line.row <= row).length - 1;
   const start = startAFewLinesAbove(lines, cut);
   const inside = parentsInside(lines, lines[start]);
-  return { ...note, names: [...names, ...inside], lines: lines.slice(start) };
+  return { names: [...names, ...inside], lines: lines.slice(start) };
 }

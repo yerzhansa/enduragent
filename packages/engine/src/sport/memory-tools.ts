@@ -15,7 +15,8 @@ import {
 } from "./ledger-event.js";
 import type { SourceProvenance } from "../provenance.js";
 import { UNKNOWN_PROVENANCE, unionProvenance } from "../provenance.js";
-import { addedOn, SEND_ONLY_WHAT_IS_NEW, withNewTextOnTop } from "./memory-parts.js";
+import { withoutStamp } from "./lines-in-place.js";
+import { above, asOldPart, ownTextOf, SEND_ONLY_WHAT_IS_NEW } from "./memory-parts.js";
 import {
   dropsUnseenText,
   fitsInToolAnswer,
@@ -68,20 +69,16 @@ const refusalOfATooLongSection = (section: string) => ({
 });
 
 function addOnTop({ memory, section, content, call }: UnseenSave, today: string): unknown {
+  if (ownTextOf(content) === "") {
+    return { saved: false, reason: "This save has no text, so nothing was saved." };
+  }
   forgetTextWithoutItsAnswer(memory, section, call);
   const stored = memory.readSection(section) ?? "";
-  const { text, hasNewText, leftOut } = withNewTextOnTop(
-    { stored, shownAs: textForCoach(memory, section) ?? "", sent: content },
-    today,
-  );
-  const unchanged = `No stored text of "${section}" was changed or removed.`;
-  const howToCorrect =
-    "If one of these lines corrects a newer stored note or was said again today, save that line alone.";
-  if (!hasNewText) {
-    return {
-      saved: false,
-      reason: `Every line of this save is stored already, so nothing was written. ${unchanged} ${howToCorrect}`,
-    };
+  const old = asOldPart(withoutStamp(stored));
+  const text = above(content, old, today);
+  if (text === old) {
+    const note = `This text stands on top of "${section}" already, so it was not written again.`;
+    return { saved: true, note };
   }
   if (!fitsInToolAnswer(text)) return refusalOfATooLongSection(section);
   const provenance = unionProvenance(
@@ -90,17 +87,10 @@ function addOnTop({ memory, section, content, call }: UnseenSave, today: string)
   );
   memory.writeSection(section, text, "chat-tool", provenance);
   recordGrown(memory, section, stored, call);
-  const note = `${unchanged} Your text now stands above it, under "${addedOn(today)}". Next time ${SEND_ONLY_WHAT_IS_NEW}.`;
-  if (leftOut.length === 0) return { saved: true, note };
-  const naming = (count: number) => ({
+  return {
     saved: true,
-    note: `${note} The lines in notAdded were left out, because they are stored already under the same headings. ${howToCorrect}`,
-    notAddedCount: leftOut.length,
-    notAdded: leftOut.slice(0, count),
-  });
-  let count = leftOut.length;
-  while (count > 0 && call.answerFits?.(naming(count)) === false) count = Math.floor(count / 2);
-  return naming(count);
+    note: `No stored text of "${section}" was changed or removed. Your text now stands above it. Next time ${SEND_ONLY_WHAT_IS_NEW}.`,
+  };
 }
 
 function refuseOrAddOnTop(

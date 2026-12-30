@@ -98,11 +98,17 @@ describe("a save to a section that is too long to show in Chat", () => {
           for (const { text, isLong } of sentInOrder) {
             const sent = isLong ? `${text}\n${COPIED_RIDES}` : text;
             const before = bodyOf(memory, HISTORY);
+            const old = MARKER.test(before.split("\n")[0] ?? "")
+              ? before
+              : `### Earlier notes\n${before}`;
+            const isRetry = old.replace(MARKER_OF_TODAY, "").startsWith(`${sent}\n### `);
 
             await replyThrough(throughTheCodexApp, memory, [[saveTo(HISTORY, [sent])]]);
 
             const after = bodyOf(memory, HISTORY);
-            expect(after.replace(MARKER_OF_TODAY, "")).toBe(`${sent}\n${before}`);
+            expect(after.replace(MARKER_OF_TODAY, "")).toBe(
+              isRetry ? old.replace(MARKER_OF_TODAY, "") : `${sent}\n${old}`,
+            );
             expect(factsWithTheirNames(after)).toEqual(
               expect.arrayContaining(factsWithTheirNames(sent)),
             );
