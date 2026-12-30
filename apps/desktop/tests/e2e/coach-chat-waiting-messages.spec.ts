@@ -1,5 +1,5 @@
 import type { ChatState } from "@enduragent/coach-contract";
-import { expect, test as base, type Locator } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
 import { openFakeCoachChat } from "../helpers/hidden-chat-app.js";
@@ -8,6 +8,9 @@ import { realCoachAppTest, type StubReply } from "../helpers/real-coach-app.js";
 const ASKED = "How was my ride yesterday";
 const LATER = "And what should I do tomorrow";
 const WRITTEN = "Yesterday you rode easy";
+
+const notAcceptedYet = (page: Page): Promise<unknown> =>
+  page.evaluate(() => JSON.parse(localStorage.getItem("enduragent.desktop.chat.outbox") ?? "null"));
 
 let answer: (body: string) => StubReply;
 
@@ -30,6 +33,7 @@ test("a removed message is never sent", async ({ app }) => {
   await chat.say(LATER);
   await chat.waitingItems.getByRole("button", { name: "Remove queued message 1" }).click();
   await expect(chat.waiting).toHaveCount(0);
+  await expect.poll(() => notAcceptedYet(app.page)).toEqual([]);
 
   finish();
   await expect(app.page.locator('[aria-busy="true"]')).toHaveCount(0);

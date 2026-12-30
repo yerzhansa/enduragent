@@ -194,6 +194,7 @@ test("EC-07: Stop ends only the Coach's reply, and a running send finishes", asy
   const card = workoutCard(app.page);
   await card.getByRole("button", { name: "Send to intervals.icu" }).click();
   await expect(card).toContainText("Sending to intervals.icu…");
+  await expect.poll(() => posts().length).toBe(1);
 
   const chat = newChatPage(app.page);
   script = [{ stallAfter: "Let me look", rest: new Promise<string>(() => undefined) }];
