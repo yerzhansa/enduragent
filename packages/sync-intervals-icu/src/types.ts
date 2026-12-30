@@ -82,12 +82,6 @@ export type IntervalsIcuArtifact =
       readonly landing:
         | { readonly kind: "activity"; readonly platform: PlatformImportArtifact }
         | {
-            readonly kind: "streams";
-            readonly sourceRecordExternalId: string;
-            readonly normalizedPayloadJson: string;
-          }
-        | { readonly kind: "wellness"; readonly row: WellnessLandingRow }
-        | {
             readonly kind: "settings";
             readonly sourceRecordExternalId: string;
             readonly normalizedPayloadJson: string;

@@ -80,7 +80,7 @@ function memoryRepository(input: {
         : [{ planWorkoutId: ENDURANCE_ID, providerEventId: input.providerEventId }];
     },
     async readSyncStatus() {
-      return { lastSuccessfulSyncAtMs: 1, awaitingSync: false };
+      return { lastSuccessfulSyncAtMs: 1 };
     },
   };
 }

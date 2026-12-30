@@ -27,9 +27,6 @@ function archive(): ArchiveManager {
     async writeArtifact() {
       throw new Error("unused");
     },
-    async readSnapshot() {
-      throw new Error("unused");
-    },
     async has() {
       return false;
     },

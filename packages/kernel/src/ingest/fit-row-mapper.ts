@@ -406,8 +406,3 @@ export async function mapFitArtifact(input: MapFitArtifactInput): Promise<Mapped
   const logicalArchiveEpochSeconds=firstFile?.timeCreated ?? Math.min(...d.sessions.map((s)=>s.startTime as number)) ?? Math.min(...d.records.map((r)=>r.timestamp as number)) ?? 0;
   return {rawFile:{sha256:input.rawSha256,path:input.archivePath,ext:"fit",bytes:input.rawByteLength,file_id_serial:firstFile?.serialNumber??null,file_id_time_created_utc:firstFile?.timeCreated??null,manufacturer,product},activity,logicalArchiveEpochSeconds};
 }
-
-export function withArchivePath(artifact: MappedFitArtifact, archivePath: string): MappedFitArtifact {
-  if (archivePath.length===0 || archivePath.startsWith("/") || archivePath.split("/").includes("..")) throw new RangeError("archive path must be relative");
-  return {...artifact,rawFile:{...artifact.rawFile,path:archivePath}};
-}
