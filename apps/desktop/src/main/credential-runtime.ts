@@ -155,6 +155,8 @@ export function readSelectedLlmProvider(
   return evidence.storedCredentialSlots.includes(provider) ? provider : undefined;
 }
 
+const DISCONNECT_QUESTION_LIMIT_MS = 10_000;
+
 export interface RuntimeAuthorityHooks {
   readonly afterLlmApplied?: (provider: LlmProvider) => void;
 }
@@ -191,6 +193,48 @@ export function createConnectionRuntimeAuthority(
       await client.close();
     }
   };
+  const getRuntimeConfig = (signal?: AbortSignal): Promise<RuntimeConfigSnapshot> =>
+    call(
+      (client) =>
+        signal === undefined
+          ? client.call("getRuntimeConfig", {})
+          : client.call("getRuntimeConfig", {}, { signal }),
+      signal,
+    );
+  const saysThatIntervalsHasNoKey = async (): Promise<boolean> => {
+    try {
+      const { intervals } = await getRuntimeConfig(
+        AbortSignal.timeout(DISCONNECT_QUESTION_LIMIT_MS),
+      );
+      return (
+        intervals.credential_configured === false &&
+        intervals.credential_verification_pending === false
+      );
+    } catch {
+      return false;
+    }
+  };
+  const clearCredential = async (
+    credential: DesktopManagedCredential,
+  ): Promise<"cleared" | "not-active" | "managed-by-environment"> => {
+    const request = runtimeConfigurationForCredentialDeletion(credential);
+    const result = await call((client) => client.call("configureRuntime", request));
+    if ("status" in result && result.status === "refused") {
+      if (result.reason === "managed-by-environment") return "managed-by-environment";
+      if (result.reason === "credential-required") return "not-active";
+      throw new CredentialRuntimeRefusal(result.reason);
+    }
+    if (
+      !("status" in result) ||
+      result.status !== "applied" ||
+      result.applied.llm !== (request.llm !== undefined) ||
+      result.applied.intervals !== (request.intervals !== undefined) ||
+      result.applied.session
+    ) {
+      throw new TypeError();
+    }
+    return "cleared";
+  };
   return {
     async configureRuntime(request, signal) {
       const result = await call(
@@ -216,23 +260,14 @@ export function createConnectionRuntimeAuthority(
       if (switched !== undefined) hooks.afterLlmApplied?.(switched);
     },
     async clearCredential(credential) {
-      const request = runtimeConfigurationForCredentialDeletion(credential);
-      const result = await call((client) => client.call("configureRuntime", request));
-      if ("status" in result && result.status === "refused") {
-        if (result.reason === "managed-by-environment") return "managed-by-environment";
-        if (result.reason === "credential-required") return "not-active";
-        throw new CredentialRuntimeRefusal(result.reason);
+      try {
+        return await clearCredential(credential);
+      } catch (error) {
+        if (credential !== "intervals-icu" || error instanceof CredentialRuntimeRefusal)
+          throw error;
+        if (await saysThatIntervalsHasNoKey()) return "cleared";
+        throw error;
       }
-      if (
-        !("status" in result) ||
-        result.status !== "applied" ||
-        result.applied.llm !== (request.llm !== undefined) ||
-        result.applied.intervals !== (request.intervals !== undefined) ||
-        result.applied.session
-      ) {
-        throw new TypeError();
-      }
-      return "cleared";
     },
     verifyIntervalsCredential(apiKey, signal) {
       return call(
@@ -246,15 +281,7 @@ export function createConnectionRuntimeAuthority(
     getLanguagePreference(signal) {
       return call((client) => client.call("getLanguagePreference", {}, { signal }), signal);
     },
-    getRuntimeConfig(signal) {
-      return call(
-        (client) =>
-          signal === undefined
-            ? client.call("getRuntimeConfig", {})
-            : client.call("getRuntimeConfig", {}, { signal }),
-        signal,
-      );
-    },
+    getRuntimeConfig,
   };
 }
 
