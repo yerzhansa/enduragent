@@ -3114,6 +3114,22 @@ describe("application section", () => {
   });
 
   it.each([
+    ["store-managed", "The Microsoft Store updates Enduragent"],
+    ["disabled", "Updates unavailable"],
+  ] as const)("explains a %s app without an update button", async (status, text) => {
+    const subject = await renderSettings({ updateState: { status } });
+    await act(async () => {
+      await subject.startUpdate();
+    });
+
+    const application = within(screen.getByRole("region", { name: "Application" }));
+    expect(application.getByRole("status")).toHaveTextContent(text);
+    expect(application.getAllByText(text)).toHaveLength(2);
+    expect(application.queryByRole("button")).toBeNull();
+    expect(application.queryByRole("progressbar")).toBeNull();
+  });
+
+  it.each([
     ["download", "Update download timed out. Quit and reopen Enduragent to try again."],
     ["check", "Updates could not start. Quit and reopen Enduragent to try again."],
   ] as const)(

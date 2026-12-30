@@ -210,6 +210,49 @@ describe("desktop update controller", () => {
     expect(setInterval).not.toHaveBeenCalled();
   });
 
+  it("leaves a Store install to the Store without loading the updater", async () => {
+    const loadUpdater = vi.fn();
+    const setInterval = vi.fn();
+    const controller = createDesktopUpdateController({
+      releaseEligible: false,
+      storeOwnsUpdates: true,
+      currentVersion: "0.1.0",
+      versionFloor: readyVersionFloor(),
+      loadUpdater,
+      requestQuit: vi.fn(),
+      setInterval,
+    });
+    const listener = vi.fn();
+
+    await controller.start();
+    await expect(controller.check()).resolves.toEqual({ status: "store-managed" });
+    controller.subscribe(listener);
+    expect(controller.restart()).toEqual({ status: "store-managed" });
+
+    expect(controller.state()).toEqual({ status: "store-managed" });
+    expect(listener).toHaveBeenCalledWith({ status: "store-managed" });
+    expect(loadUpdater).not.toHaveBeenCalled();
+    expect(setInterval).not.toHaveBeenCalled();
+    controller.close();
+    expect(controller.state()).toEqual({ status: "store-managed" });
+  });
+
+  it("knows by itself that the app runs from a Store package", () => {
+    Object.defineProperty(process, "windowsStore", { value: true, configurable: true });
+    try {
+      const controller = createDesktopUpdateController({
+        releaseEligible: false,
+        currentVersion: "0.1.0",
+        versionFloor: readyVersionFloor(),
+        loadUpdater: vi.fn(),
+        requestQuit: vi.fn(),
+      });
+      expect(controller.state()).toEqual({ status: "store-managed" });
+    } finally {
+      Reflect.deleteProperty(process, "windowsStore");
+    }
+  });
+
   it("requires an app restart when the packaged updater fails to load", async () => {
     const loadUpdater = vi.fn(async (): Promise<DesktopAutoUpdater> => {
       throw new Error("synthetic packaged updater load failure");

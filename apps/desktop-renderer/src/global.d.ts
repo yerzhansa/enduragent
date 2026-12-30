@@ -161,7 +161,7 @@ interface DesktopUpdateDownloadProgress {
 }
 
 type DesktopUpdateState =
-  | { readonly status: "disabled" | "idle" | "checking" | "current" }
+  | { readonly status: "disabled" | "store-managed" | "idle" | "checking" | "current" }
   | {
       readonly status: "downloading";
       readonly version: string;
