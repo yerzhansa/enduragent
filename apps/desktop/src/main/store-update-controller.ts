@@ -340,6 +340,7 @@ export function createStoreUpdateController(input: {
   };
 
   const listAfterRestartClick = (update: StoreUpdate): void => {
+    publish();
     askIfSilent((allowed) => {
       if (allowed && !skipStepOne) startStepOne(update);
       else waitForSixtySeconds(update, allowed ? "silent" : "window");
