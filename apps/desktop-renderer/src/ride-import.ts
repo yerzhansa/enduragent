@@ -295,6 +295,7 @@ export function rideImportStatusMessage(
 
 interface DroppedRideImportRouterOptions {
   readonly subscribe: (listener: (paths: readonly string[]) => void) => () => void;
+  readonly windowTaken: () => boolean;
   readonly onboarding: {
     ownsDroppedImportFiles(): boolean;
     importDroppedFiles(paths: readonly string[]): void;
@@ -306,6 +307,7 @@ interface DroppedRideImportRouterOptions {
 
 export function subscribeToDroppedRideImports(options: DroppedRideImportRouterOptions): () => void {
   return options.subscribe((paths) => {
+    if (options.windowTaken()) return;
     if (options.onboarding.ownsDroppedImportFiles()) {
       options.onboarding.importDroppedFiles(paths);
     } else {

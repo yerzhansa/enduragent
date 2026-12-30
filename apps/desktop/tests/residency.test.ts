@@ -155,10 +155,11 @@ function setup(
   const reportFailure = vi.fn();
   const browserWindow = Object.assign(new mocks.Emitter(), {
     hide: vi.fn(),
-    webContents: { send: vi.fn() },
+    setMenu: vi.fn(),
+    webContents: Object.assign(new mocks.Emitter(), { send: vi.fn() }),
   });
   const mainWindow = {
-    current: vi.fn(() => null),
+    current: vi.fn((): unknown => null),
     show: vi.fn(async () => browserWindow),
   };
   const persistLoginPreference = vi.fn<
@@ -261,6 +262,66 @@ describe("desktop residency", () => {
     expect(explicitQuit.preventDefault).not.toHaveBeenCalled();
     expect(browserWindow.hide).toHaveBeenCalledOnce();
     expect(mocks.app.quit).toHaveBeenCalledOnce();
+  });
+
+  it("lets no key and no shortcut reach the window during an install", async () => {
+    let installs = false;
+    const { residency, browserWindow } = setup({
+      platform: "win32",
+      holdMainWindow: () => installs,
+    });
+    await residency.showMainWindow();
+    await residency.showMainWindow();
+    const press = () => {
+      const event = { preventDefault: vi.fn() };
+      browserWindow.webContents.emit("before-input-event", event, { type: "keyDown", key: "r" });
+      return event.preventDefault.mock.calls.length;
+    };
+    expect(press()).toBe(0);
+    installs = true;
+    expect(press()).toBe(1);
+    await residency.close();
+    expect(press()).toBe(1);
+  });
+
+  it.each([
+    ["an install", true, 1],
+    ["a normal quit", false, 0],
+  ])("takes the menu of the window away for %s", async (_name, installs, times) => {
+    const { residency, browserWindow, mainWindow } = setup({
+      platform: "win32",
+      holdMainWindow: () => installs,
+    });
+    await residency.showMainWindow();
+    mainWindow.current.mockReturnValue(browserWindow);
+    expect(browserWindow.setMenu).not.toHaveBeenCalled();
+    await residency.close();
+    await residency.close();
+    expect(browserWindow.setMenu.mock.calls).toEqual(Array.from({ length: times }, () => [null]));
+  });
+
+  it("closes without a window during an install", async () => {
+    const { residency } = setup({ platform: "win32", holdMainWindow: () => true });
+    await residency.start();
+    await expect(residency.close()).resolves.toBeUndefined();
+    expect(mocks.FakeTray.instances[0]!.destroy).toHaveBeenCalledOnce();
+  });
+
+  it("opens neither the window nor Settings once the install has started", async () => {
+    const { residency, browserWindow, mainWindow } = setup({
+      platform: "win32",
+      holdMainWindow: () => true,
+    });
+    await residency.close();
+    await residency.showMainWindow();
+    expect(mainWindow.show).not.toHaveBeenCalled();
+    expect(browserWindow.webContents.send).not.toHaveBeenCalled();
+  });
+
+  it("holds no key on a Mac", async () => {
+    const { residency, browserWindow } = setup({ platform: "darwin" });
+    await residency.showMainWindow();
+    expect(browserWindow.webContents.listenerCount("before-input-event")).toBe(0);
   });
 
   it.each([false, true])(

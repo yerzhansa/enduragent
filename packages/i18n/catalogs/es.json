@@ -568,7 +568,19 @@
       "title": "Aplicación",
       "unavailable": "Actualizaciones no disponibles",
       "version": "Versión {{version}}",
-      "versionUnknown": "desconocida"
+      "versionUnknown": "desconocida",
+      "available": "Hay una actualización disponible",
+      "confirmDownload": "Windows te pide que confirmes la descarga",
+      "downloadAction": "Descargar actualización",
+      "downloadingUpdate": "Descargando la actualización",
+      "downloadingUpdateMilestone": "Descargando la actualización — {{percent}}%",
+      "downloadingUpdateProgress": "Descargando la actualización — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Descargando la actualización — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Esto puede tardar unos minutos y es posible que Windows te pida confirmación.",
+      "notInstalled": "No se instaló la actualización",
+      "notStarted": "No se inició la actualización. Inténtalo de nuevo",
+      "ready": "La actualización está lista",
+      "restartingUpdate": "Reiniciando para instalar la actualización"
     },
     "athlete": {
       "futurePrefix": "Para futuras salidas: ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Reiniciar para actualizar a la versión {{version}}",
       "restarting": "Reiniciando…",
-      "restartingVersion": "Reiniciando para instalar la actualización a la versión {{version}}"
+      "restartingVersion": "Reiniciando para instalar la actualización a la versión {{version}}",
+      "availableVersion": "La actualización a la versión {{version}} está disponible",
+      "downloadVersion": "Descargar actualización {{version}}"
     },
     "views": {
       "activityReview": "Revisión de actividades",

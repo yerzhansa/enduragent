@@ -36,7 +36,7 @@ import { createTrainingContextController } from "./training-context/controller";
 import { createManualSyncController } from "./training-context/manual-sync";
 import { createTrainingSyncCoordinator } from "./training-sync";
 import { createSpendMeterController } from "./spend-meter/controller";
-import { createDesktopUpdateController } from "./update/controller";
+import { createDesktopUpdateController, storeInstallCall } from "./update/controller";
 import { createProviderModelSettingsController } from "./settings/provider-model-controller";
 import { createSettingsPanes } from "./settings/panes";
 import { createLanguageSettingsController } from "./settings/language-controller";
@@ -300,6 +300,7 @@ export function bootRenderer(): Disposer {
   });
   const disposeDroppedRideImports = subscribeToDroppedRideImports({
     subscribe: onboardingBridge.onDroppedImportFiles,
+    windowTaken: () => storeInstallCall(store.getState().settings.update.state) !== null,
     onboarding,
     resident: {
       importDroppedFiles: (paths) => void rideImports.importPaths("resident", paths),

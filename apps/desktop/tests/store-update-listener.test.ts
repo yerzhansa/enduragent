@@ -51,17 +51,17 @@ describe("the state that a listener gets", () => {
     },
   );
 
-  it("says that Windows may ask, only when the install shows a window", async () => {
+  it("says which install call runs", async () => {
     const window = openStoreApp();
     await toReady(window);
     await clickRestart(window, false);
-    expectListenerGets(window, { status: "installing", mayAsk: true });
+    expectListenerGets(window, { status: "installing", installCall: "window" });
 
     const silent = openStoreApp();
     await toReady(silent);
     await clickRestart(silent, true, LISTED);
     await silent.fake.call("download-silent").answer("done");
-    expectListenerGets(silent, { status: "installing" });
+    expectListenerGets(silent, { status: "installing", installCall: "silent" });
   });
 
   it.each([

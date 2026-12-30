@@ -568,7 +568,19 @@
       "title": "App",
       "unavailable": "Oppdateringer er utilgjengelige",
       "version": "Versjon {{version}}",
-      "versionUnknown": "ukjent"
+      "versionUnknown": "ukjent",
+      "available": "En oppdatering er tilgjengelig",
+      "confirmDownload": "Windows ber deg bekrefte nedlastingen",
+      "downloadAction": "Last ned oppdatering",
+      "downloadingUpdate": "Laster ned oppdatering",
+      "downloadingUpdateMilestone": "Laster ned oppdatering — {{percent}}%",
+      "downloadingUpdateProgress": "Laster ned oppdatering — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Laster ned oppdatering — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Dette kan ta noen minutter, og Windows kan be deg om å bekrefte.",
+      "notInstalled": "Oppdateringen ble ikke installert",
+      "notStarted": "Oppdateringen startet ikke. Prøv igjen",
+      "ready": "En oppdatering er klar",
+      "restartingUpdate": "Starter på nytt for å installere oppdateringen"
     },
     "athlete": {
       "futurePrefix": "For fremtidige turer — ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Start på nytt for å oppdatere til versjon {{version}}",
       "restarting": "Starter på nytt…",
-      "restartingVersion": "Starter på nytt for å installere oppdatering til versjon {{version}}"
+      "restartingVersion": "Starter på nytt for å installere oppdatering til versjon {{version}}",
+      "availableVersion": "Oppdatering til versjon {{version}} er tilgjengelig",
+      "downloadVersion": "Last ned oppdatering {{version}}"
     },
     "views": {
       "activityReview": "Aktivitetsgjennomgang",

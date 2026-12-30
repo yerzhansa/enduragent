@@ -7,8 +7,9 @@ export function recordRestartPress(
   placement: UsageEventProperties<"update_restart_pressed">["placement"],
 ): void {
   if (state.status !== "downloaded") return;
+  const { version } = state;
   recordUsage({
     name: "update_restart_pressed",
-    properties: { placement, to_version: state.version },
+    properties: version === undefined ? { placement } : { placement, to_version: version },
   });
 }

@@ -568,7 +568,19 @@
       "title": "Applicatie",
       "unavailable": "Updates niet beschikbaar",
       "version": "Versie {{version}}",
-      "versionUnknown": "onbekend"
+      "versionUnknown": "onbekend",
+      "available": "Er is een update beschikbaar",
+      "confirmDownload": "Windows vraagt je de download te bevestigen",
+      "downloadAction": "Update downloaden",
+      "downloadingUpdate": "Downloaden van de update",
+      "downloadingUpdateMilestone": "Downloaden van de update — {{percent}}%",
+      "downloadingUpdateProgress": "Downloaden van de update — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Downloaden van de update — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Dit kan een paar minuten duren en Windows vraagt je mogelijk om een bevestiging.",
+      "notInstalled": "De update is niet geïnstalleerd",
+      "notStarted": "De update is niet gestart. Probeer het opnieuw",
+      "ready": "Er staat een update klaar",
+      "restartingUpdate": "Opnieuw opstarten: de update wordt geïnstalleerd"
     },
     "athlete": {
       "futurePrefix": "Voor toekomstige ritten: ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Opnieuw opstarten om bij te werken naar versie {{version}}",
       "restarting": "Opnieuw opstarten…",
-      "restartingVersion": "Opnieuw opstarten om updateversie {{version}} te installeren"
+      "restartingVersion": "Opnieuw opstarten om updateversie {{version}} te installeren",
+      "availableVersion": "Updateversie {{version}} is beschikbaar",
+      "downloadVersion": "Update downloaden, versie {{version}}"
     },
     "views": {
       "activityReview": "Activiteitencontrole",
