@@ -219,6 +219,26 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
     });
   });
 
+  it("stops after its last step, and keeps what it saved until then", async () => {
+    const llm = llmFor(
+      new RepeatingAi(memory, {
+        saves: [],
+        firstMessages: [1, 2, 3, 4, 5, 6, 7].map(savesADecision),
+      }),
+    );
+
+    const outcome = await runMemoryFlush({
+      llm,
+      messages: [{ role: "user", content: "We decided on easy weeks." }],
+      memory,
+      memorySections: SECTIONS,
+    });
+
+    expect(outcome.steps).toBe(FLUSH_MAX_STEPS);
+    expect(memory.readEventsRaw()).toContain("Easy week 5");
+    expect(memory.readEventsRaw()).not.toContain("Easy week 7");
+  });
+
   describe("stores each fact once, with the line of the injury cut off", () => {
     const HILLS_IN_NEW_WORDS = "- Recovers well after long climbs now";
 

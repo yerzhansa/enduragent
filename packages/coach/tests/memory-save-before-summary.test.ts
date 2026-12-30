@@ -153,3 +153,24 @@ describe.each(PROGRAMS)("a long desktop chat through $program is shortened", ({ 
     ]);
   });
 });
+
+describe("a long desktop chat, when Claude Code stops after its first save", () => {
+  it("keeps that fact, and does not try the rest of these messages again", async () => {
+    const replies = coachThatSavesOnlyWhenAsked();
+    const program = claudeProgram((request) => ({
+      ...replies(request),
+      diesAfterItsCalls:
+        request.instructions.includes(SAVE_REQUEST) && request.prompt.includes(ATHLETE_SAYS),
+    }));
+
+    const chat = await chatIsShortened(program);
+
+    expect(chat.savedText()).toContain(FACT);
+    const saves = program.runs.filter(({ prompt, caller }) => {
+      return caller === "flush" && prompt.includes(ATHLETE_SAYS);
+    });
+    expect(saves).toHaveLength(1);
+    const state = await chat.coach.repository.readContextState();
+    expect(state?.flushedThroughSeq).toBeGreaterThanOrEqual(chat.factSeq);
+  });
+});

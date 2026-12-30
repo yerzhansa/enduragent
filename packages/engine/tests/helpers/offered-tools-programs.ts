@@ -145,11 +145,20 @@ async function* claudeSession(
   };
 }
 
+export interface ClaudeStandIn extends OfferedToolsProgram {
+  readonly query: typeof sdkQuery;
+}
+
 export function claudeProgram(
   model: ProgramModel,
   options: { readonly pool?: ClaudeCliSessionPool } = {},
-): OfferedToolsProgram {
+): ClaudeStandIn {
   const runs: ProgramRun[] = [];
+  const queryFor = (caller: GenerateOpts["caller"]): typeof sdkQuery =>
+    ((input: { prompt: string; options: Options }) =>
+      claudeSession(input.prompt, input.options, model, (request, made, keepsSession) =>
+        runs.push({ caller, ...request, ...made, keepsSession }),
+      )) as unknown as typeof sdkQuery;
   const transport: ModelTransport = {
     generate: ({ model: modelId, options: opts }) =>
       claudeCliGenerateText(
@@ -164,14 +173,11 @@ export function claudeProgram(
           workingArea: fixedClaudeWorkingArea("/stand-in"),
           baseEnv: {},
           ...(options.pool === undefined ? {} : { pool: options.pool }),
-          query: ((input: { prompt: string; options: Options }) =>
-            claudeSession(input.prompt, input.options, model, (request, made, keepsSession) =>
-              runs.push({ caller: opts.caller, ...request, ...made, keepsSession }),
-            )) as unknown as typeof sdkQuery,
+          query: queryFor(opts.caller),
         },
       ),
   };
-  return { transport, runs };
+  return { transport, runs, query: queryFor(undefined) };
 }
 
 interface CodexToolServer {
@@ -244,7 +250,11 @@ async function codexCalls(
   };
 }
 
-export function codexProgram(model: ProgramModel): OfferedToolsProgram {
+export interface CodexStandIn extends OfferedToolsProgram {
+  readonly startSession: typeof startAppServer;
+}
+
+export function codexProgram(model: ProgramModel): CodexStandIn {
   const runs: ProgramRun[] = [];
   const sessionFor =
     (caller: GenerateOpts["caller"]) =>
@@ -269,9 +279,11 @@ export function codexProgram(model: ProgramModel): OfferedToolsProgram {
         const token = input.bearer?.token ?? "";
         const made = await codexCalls(server, token, reply.calls ?? [], notify);
         runs.push({ caller, ...request, ...made, keepsSession: false });
-        notify("item/completed", {
-          item: { type: "agentMessage", id: "msg", text: reply.text, phase: "final_answer" },
-        });
+        if (reply.text !== "") {
+          notify("item/completed", {
+            item: { type: "agentMessage", id: "msg", text: reply.text, phase: "final_answer" },
+          });
+        }
         notify("thread/tokenUsage/updated", { tokenUsage: { last: { totalTokens: 1 } } });
         notify("turn/completed", { turn: { status: "completed" } });
       };
@@ -318,5 +330,5 @@ export function codexProgram(model: ProgramModel): OfferedToolsProgram {
         },
       ),
   };
-  return { transport, runs };
+  return { transport, runs, startSession: sessionFor(undefined) };
 }

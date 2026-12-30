@@ -95,10 +95,12 @@ async function* claudeSession(
   const client = await connect(clientSide);
   let context: unknown[] = [prompt];
   yield { type: "system", subtype: "init", session_id };
-  for (let message = 1; ; message += 1) {
+  let message = 1;
+  for (; ; message += 1) {
     if (message > (options.maxTurns ?? Number.POSITIVE_INFINITY)) {
       await client.close();
-      yield { type: "result", subtype: "error_max_turns", is_error: true, session_id };
+      const num_turns = message - 1;
+      yield { type: "result", subtype: "error_max_turns", is_error: true, session_id, num_turns };
       return;
     }
     if (model.sessionIsShortened()) {
@@ -125,7 +127,14 @@ async function* claudeSession(
     await runHooks(options, "PostToolBatch", hooks);
   }
   await client.close();
-  yield { type: "result", subtype: "success", is_error: false, session_id, result: "Done." };
+  yield {
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    session_id,
+    num_turns: message,
+    result: "Done.",
+  };
 }
 
 export function generateThroughClaudeCli(

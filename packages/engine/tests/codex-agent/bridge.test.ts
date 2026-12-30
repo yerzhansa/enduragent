@@ -666,7 +666,29 @@ describe("codexAgentGenerateText child death (D-3)", () => {
 });
 
 describe("codexAgentGenerateText stateless callers (D-10)", () => {
-  it.each(["flush", "compact", "intent-translation"] as const)(
+  it(
+    "declares the tool endpoint for flush, and still neither streams nor keeps the chat's instructions",
+    async () => {
+      const staged = await stage("turn-happy-with-tool");
+      const streamed: string[] = [];
+      const result = await codexAgentGenerateText(
+        chatOpts({ caller: "flush", onTextDelta: (delta) => streamed.push(delta) }),
+        ports(staged.binaryPath),
+      );
+
+      expect(result.toolsOffered).toEqual(["memory_read", "plan_save"]);
+      expect(streamed).toEqual([]);
+      const argv = await staged.readArgv();
+      expect(argv).toContain('mcp_servers.enduragent.enabled_tools=["memory_read","plan_save"]');
+      const frames = await staged.readFramesIn();
+      const instructions = frameParams(frames, "thread/start")?.developerInstructions;
+      expect(instructions).toBe(renderDeveloperInstructions(SYSTEM_PROMPT, true, true));
+      expect(instructions).not.toContain("You have no tools");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it.each(["compact", "intent-translation"] as const)(
     "declares no tool endpoint, opts out of reasoning chatter and never streams for %s",
     async (caller) => {
       const staged = await stage("turn-happy-stateless");

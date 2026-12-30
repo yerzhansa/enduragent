@@ -124,6 +124,31 @@ describe.each(PROGRAMS)("the memory save through $program", ({ provider, model, 
     expect.soft(memory.readEventsRaw()).toContain(EVENT);
   });
 
+  it("does not tell the AI that it has no tools", async () => {
+    const program = start(savesTheNewFacts);
+
+    await saveMemory(llmThrough(program, provider, model));
+
+    expect(program.runs[0]?.instructions).toContain("Use the memory_write tool");
+    expect(program.runs[0]?.instructions).not.toContain("You have no tools");
+  });
+
+  it("is done when the AI saves and then ends without a word", async () => {
+    const program = start((request) => ({ ...savesTheNewFacts(request), text: "" }));
+
+    const outcome = await saveMemory(llmThrough(program, provider, model));
+
+    expect(outcome).toMatchObject({ writes: 1, ledgerAppends: 1 });
+  });
+
+  it("is done when the AI has its tools and finds nothing new", async () => {
+    const program = start(() => ({ text: "Nothing new." }));
+
+    const outcome = await saveMemory(llmThrough(program, provider, model));
+
+    expect(outcome).toMatchObject({ writes: 0, ledgerAppends: 0 });
+  });
+
   it("can save when the same request carries the caller name of a chat reply", async () => {
     const program = start(savesTheNewFacts);
     const llm = llmThrough(program, provider, model);

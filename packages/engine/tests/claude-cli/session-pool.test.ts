@@ -103,7 +103,7 @@ function bridgePorts(
   };
 }
 
-function turn(messages: ModelMessage[], caller: "chat" | "flush" = "chat") {
+function turn(messages: ModelMessage[], caller: "chat" | "flush" | "compact" = "chat") {
   return {
     system: "You are the coach.",
     messages,
@@ -457,24 +457,30 @@ describe("claude-cli pool wiring through the bridge", () => {
     expect(readFileSync(`${path}.corrupt`, "utf8")).toBe("corrupted between runs");
   });
 
-  it("routes flush and compact callers to stateless one-shots that bypass the pool", async () => {
-    const { pool, path } = harness();
-    const acquire = vi.spyOn(pool, "acquire");
-    const { ports, state } = bridgePorts(["happy-turn"], pool);
+  it.each([
+    { caller: "flush", servers: ["coach"], tools: ["mcp__coach__memory_read"] },
+    { caller: "compact", servers: [], tools: [] },
+  ] as const)(
+    "sends $caller as a one-shot with tools $tools that bypasses the pool",
+    async (call) => {
+      const { pool, path } = harness();
+      const acquire = vi.spyOn(pool, "acquire");
+      const { ports, state } = bridgePorts(["happy-turn"], pool);
 
-    await claudeCliGenerateText(turn(TURN_TWO, "flush"), ports);
+      await claudeCliGenerateText(turn(TURN_TWO, call.caller), ports);
 
-    expect(acquire).not.toHaveBeenCalled();
-    const options = state.options[0];
-    expect(options.persistSession).toBe(false);
-    expect(options.tools).toEqual([]);
-    expect(options.allowedTools).toEqual([]);
-    expect(Object.keys(options.mcpServers as Record<string, unknown>)).toEqual([]);
-    expect(options.resume).toBeUndefined();
-    expect(options.sessionId).toBeUndefined();
-    expect(options.cwd).toBe(WORKING_AREA);
-    expect(readCursorStore(path).cursors).toEqual({});
-  });
+      expect(acquire).not.toHaveBeenCalled();
+      const options = state.options[0];
+      expect(options.persistSession).toBe(false);
+      expect(options.tools).toEqual(call.tools);
+      expect(options.allowedTools).toEqual(call.tools);
+      expect(Object.keys(options.mcpServers as Record<string, unknown>)).toEqual(call.servers);
+      expect(options.resume).toBeUndefined();
+      expect(options.sessionId).toBeUndefined();
+      expect(options.cwd).toBe(WORKING_AREA);
+      expect(readCursorStore(path).cursors).toEqual({});
+    },
+  );
 
   it("keeps chat turns stateful — persistSession is never disabled on the pooled lane", async () => {
     const { pool } = harness({ ids: ["minted-session-1"] });
