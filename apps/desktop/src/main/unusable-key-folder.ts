@@ -1,8 +1,6 @@
 import type { Stats } from "node:fs";
 import { lstat } from "node:fs/promises";
-import { dirname } from "node:path";
 import type { UnusableKeyFolder } from "@enduragent/coach-contract";
-import { bindWindowsPrivateDirectory, WindowsPrivatePathPolicyError } from "@enduragent/core";
 import { readCredentialEnvelopeDirectory } from "./credential-envelope-inventory.js";
 import type { CredentialVault, CredentialWriteResult } from "./credential-vault.js";
 import type { DesktopCredentialDeleteResult, DesktopCredentialId } from "./onboarding-ipc.js";
@@ -14,7 +12,6 @@ interface KeyFolders {
   readonly telegramRoot: string;
 }
 
-const PASSING_WINDOWS_FAILURES: ReadonlySet<string> = new Set(["sharing-violation", "io-failure"]);
 const REFUSED_FOLDER_CODES: ReadonlySet<unknown> = new Set(["EACCES", "EPERM", "ENOTDIR"]);
 const STORAGE_FAILURES: ReadonlySet<string> = new Set([
   "encryption-unavailable",
@@ -25,34 +22,27 @@ const STORAGE_FAILURES: ReadonlySet<string> = new Set([
 const KEY_NOT_SEEN: ReadonlySet<string> = new Set(["not-found", "managed-by-environment"]);
 
 function ownFolder(metadata: Stats): boolean {
-  return (
-    metadata.isDirectory() &&
-    (typeof process.getuid !== "function" || metadata.uid === process.getuid())
-  );
+  return metadata.isDirectory() && metadata.uid === process.getuid?.();
 }
 
-function folderIsTheCause(error: unknown, platform: NodeJS.Platform): boolean {
-  if (error instanceof WindowsPrivatePathPolicyError) {
-    return !PASSING_WINDOWS_FAILURES.has(error.category);
-  }
-  if (error instanceof RangeError) return platform !== "win32";
+function folderIsTheCause(error: unknown): boolean {
+  if (error instanceof RangeError) return true;
   return error instanceof Error && "code" in error && REFUSED_FOLDER_CODES.has(error.code);
 }
 
-async function unusable(folder: string, platform: NodeJS.Platform): Promise<boolean> {
+async function unusable(folder: string): Promise<boolean> {
   let metadata: Stats;
   try {
     metadata = await lstat(folder);
   } catch {
     return false;
   }
+  if (!ownFolder(metadata)) return true;
   try {
-    if (platform === "win32") bindWindowsPrivateDirectory(dirname(folder), folder);
-    else if (!ownFolder(metadata)) return true;
     await readCredentialEnvelopeDirectory(folder);
     return false;
   } catch (error) {
-    return folderIsTheCause(error, platform);
+    return folderIsTheCause(error);
   }
 }
 
@@ -60,8 +50,9 @@ export async function findUnusableKeyFolder(
   folders: KeyFolders,
   platform: NodeJS.Platform = process.platform,
 ): Promise<UnusableKeyFolder | null> {
-  if (await unusable(folders.credentialRoot, platform)) return "key-folder-unusable";
-  return (await unusable(folders.telegramRoot, platform)) ? "telegram-folder-unusable" : null;
+  if (platform === "win32") return null;
+  if (await unusable(folders.credentialRoot)) return "key-folder-unusable";
+  return (await unusable(folders.telegramRoot)) ? "telegram-folder-unusable" : null;
 }
 
 export function unusableKeyFolderFinder(

@@ -10,31 +10,14 @@ export type KeyFolderNames = Readonly<Record<UnusableKeyFolder, string>>;
 export interface KeyFolderPlace {
   readonly userData: string;
   readonly home: string;
-  readonly platform: NodeJS.Platform;
-  readonly environment: Readonly<Record<string, string | undefined>>;
 }
 
-function shortPath(path: string, place: KeyFolderPlace): string {
-  const windows = place.platform === "win32";
-  const comparable = (value: string): string => (windows ? value.toLowerCase() : value);
-  const starts: readonly (readonly [string, string | undefined])[] = windows
-    ? [
-        ["%LOCALAPPDATA%", place.environment.LOCALAPPDATA],
-        ["%USERPROFILE%", place.environment.USERPROFILE],
-      ]
-    : [["~", place.home]];
-  for (const [name, folder] of starts) {
-    if (folder === undefined || folder === "") continue;
-    const start = `${folder}${windows ? "\\" : "/"}`;
-    if (comparable(path).startsWith(comparable(start))) return name + path.slice(folder.length);
-  }
-  return path;
+function shortPath(path: string, home: string): string {
+  return home !== "" && path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
 }
 
-export function keyFoldersArgument(place: KeyFolderPlace): string {
-  const separator = place.platform === "win32" ? "\\" : "/";
-  const name = (folder: string): string =>
-    shortPath(`${place.userData}${separator}${folder}`, place);
+export function keyFoldersArgument({ userData, home }: KeyFolderPlace): string {
+  const name = (folder: string): string => shortPath(`${userData}/${folder}`, home);
   const names: KeyFolderNames = {
     "key-folder-unusable": name(CREDENTIAL_DIRECTORY_NAME),
     "telegram-folder-unusable": name(LEGACY_TELEGRAM_DIRECTORY_NAME),

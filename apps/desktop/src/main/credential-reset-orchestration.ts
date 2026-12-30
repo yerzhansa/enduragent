@@ -48,6 +48,7 @@ export interface CreateDesktopCredentialResetOptions {
   readonly deleteChatGptProfile: (configDir: string) => void;
   readonly credentialRoot: string;
   readonly telegramRoot: string;
+  readonly platform?: NodeJS.Platform;
   readonly serializeEnvelopeMutation: SerializeCredentialEnvelopeMutation;
   readonly deleteKeyForCredentialReset: (
     proof: CredentialEnvelopeLockProof,
@@ -65,7 +66,7 @@ export function createDesktopCredentialReset(
   const resetStorage = options.resetEncryptedCredentialStorage ?? resetEncryptedCredentialStorage;
   const refusedStorage = async (): Promise<DesktopCredentialResetResult> => ({
     status: "refused",
-    reason: (await findUnusableKeyFolder(options)) ?? "storage-failed",
+    reason: (await findUnusableKeyFolder(options, options.platform)) ?? "storage-failed",
   });
   return (): Promise<DesktopCredentialResetResult> =>
     options.serializeCredentialMutation(async (): Promise<DesktopCredentialResetResult> => {
@@ -109,6 +110,7 @@ export function createDesktopCredentialReset(
         const reset = await resetStorage({
           credentialRoot: options.credentialRoot,
           telegramRoot: options.telegramRoot,
+          platform: options.platform,
           serializeEnvelopeMutation: options.serializeEnvelopeMutation,
           deleteKey: options.deleteKeyForCredentialReset,
         });
