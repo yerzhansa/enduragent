@@ -614,14 +614,17 @@ function candidateOrder(fitSerials: Readonly<Record<string, number | null>>) {
   };
 }
 
-function guessesTheDay(candidate: Candidate): boolean {
-  return (
-    candidate.origin.kind === "file" && !Object.hasOwn(candidate.concerns, "session.tz_offset_s")
-  );
+export interface RideDaySource {
+  readonly origin: Pick<CandidateOrigin, "kind">;
+  readonly concerns: Candidate["concerns"];
 }
 
-function knownDayFirst(candidates: readonly Candidate[]): Candidate | undefined {
-  return candidates.find((candidate) => !guessesTheDay(candidate)) ?? candidates[0];
+function guessesTheDay(source: RideDaySource): boolean {
+  return source.origin.kind === "file" && !Object.hasOwn(source.concerns, "session.tz_offset_s");
+}
+
+export function knownDayFirst<T extends RideDaySource>(sources: readonly T[]): T | undefined {
+  return sources.find((source) => !guessesTheDay(source)) ?? sources[0];
 }
 
 export function canonicalPick(groupValue: LogicalSessionGroup): CanonicalPickResult {
