@@ -85,6 +85,19 @@ describe("the AI fails after the coach saved something", () => {
     expect(repliesOf({ items }).at(-1)?.coach).toBe(HALF);
   });
 
+  it("the message counts as sent once, also when a note comes before the first word", async () => {
+    const sent = () => chat.live.events.filter(({ name }) => name === "message_sent");
+    const { stopped } = await ask([
+      () => saves("memory_write", NOTE),
+      breaks,
+      () => saves("memory_write", OTHER_NOTE),
+      () => says(WHOLE),
+    ]);
+    expect(sent()).toHaveLength(1);
+    await retry(stopped?.turnId);
+    expect(sent()).toHaveLength(1);
+  });
+
   it("with nothing saved the failure reads as before", async () => {
     const { stopped } = await ask([breaks, breaks, breaks]);
     expect(stopped).toMatchObject({ reason: "provider-down", text: "" });
@@ -188,6 +201,24 @@ describe("what the window knows of a reply that did not finish", () => {
       reason: "app-closed",
       partWritten: true,
     });
+  });
+
+  it.each([
+    ["a refused key", 401, "provider-auth"],
+    ["an account without credits", 402, "provider-credits"],
+  ])("%s after some text keeps the text and offers Retry", async (_what, status, reason) => {
+    const { stopped, waiting, items } = await ask([
+      () =>
+        streamedReply(ROUTE, {
+          text: HALF,
+          tool: { name: "memory_read", input: {} },
+          ending: "finished",
+        }),
+      () => refusal(status, "Refused."),
+    ]);
+    expect(stopped).toMatchObject({ reason, partWritten: true });
+    expect(waiting).toEqual([]);
+    expect(repliesOf({ items }).at(-1)).toMatchObject({ coach: HALF, delivery: "interrupted" });
   });
 
   it("nothing of the answer is there", async () => {

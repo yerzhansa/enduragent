@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { baseAgentConfig } from "./helpers/base-agent-config.js";
 import { cyclingSport } from "@enduragent/sport-cycling";
 import type { TurnEvent } from "@enduragent/coach-contract";
+import { tool, zodSchema } from "ai";
+import { z } from "zod";
 import type { Sport } from "../src/sport.js";
 import type { TranscriptCompletedTurnInput } from "../src/host-ports.js";
 
@@ -69,13 +71,32 @@ function agentPorts() {
   };
 }
 
-async function setupAgent(complete: ReturnType<typeof vi.fn>) {
+const savesAPlan: Sport = {
+  ...(cyclingSport as unknown as Sport),
+  tools: (ports) => [
+    ...cyclingSport.tools(ports as never).filter(({ name }) => name !== "plan_save"),
+    {
+      name: "plan_save",
+      description: "Save the plan.",
+      inputSchema: z.object({}),
+      tool: tool({
+        inputSchema: zodSchema(z.object({})),
+        execute: async () => ({ saved: true }),
+      }),
+    },
+  ],
+};
+
+async function setupAgent(
+  complete: ReturnType<typeof vi.fn>,
+  sport = cyclingSport as unknown as Sport,
+) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
   }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
-  return new CoachAgent(cyclingSport as unknown as Sport, agentPorts());
+  return new CoachAgent(sport, agentPorts());
 }
 
 const FLUSH_MARKER = "reviewing a conversation to extract and save important athlete";
@@ -129,6 +150,31 @@ describe("a failure after a saved note", () => {
     expect(interruptedTurns).toMatchObject([
       { chatId: "taint", athleteText: "remember that I slept badly", coachText: "" },
     ]);
+  });
+
+  it("a saved note next to a bigger change keeps the sentence of that change", async () => {
+    const steps = [
+      { id: "call-1", name: "memory_write", arguments: { type: "daily", content: "Slept badly" } },
+      { id: "call-2", name: "plan_save", arguments: {} },
+    ];
+    let calls = 0;
+    const complete = vi.fn(async () => {
+      const toolCall = steps[calls++];
+      if (toolCall === undefined) throw new Error("The service is down.");
+      return mkAssistant({ toolCall, stopReason: "toolUse" });
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const agent = await setupAgent(complete, savesAPlan);
+    const events: TurnEvent[] = [];
+
+    const reply = await agent.chat("both", "Save my plan.", undefined, (event) =>
+      events.push(event),
+    );
+
+    expect(reply).toContain("I made a change to your calendar");
+    expect(JSON.stringify(events)).not.toContain(NOTE_SAVED);
+    expect(transcriptTurns).toMatchObject([{ chatId: "both", coachText: reply }]);
+    expect(interruptedTurns).toEqual([]);
   });
 
   it("a memory write then timeout refuses without replaying the memory append", async () => {

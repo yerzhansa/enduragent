@@ -171,6 +171,39 @@ describe("coach decision lifecycle", () => {
     });
   });
 
+  it("an answer that was cut off is not kept as the coach's word, and the next try gives a whole one", async () => {
+    const { engine, generate, store } = setup();
+    const chatId = "chat-cut";
+    store.appendDecisionRequested({
+      turnId: "turn-decision",
+      decision: makeDecision(chatId),
+      toolCallId: "tool-1",
+      athleteText: "What should I do tomorrow?",
+      requestedAt: "1998-08-24T00:00:00.000Z",
+    });
+    const whole = await generate({});
+    generate.mockResolvedValueOnce({
+      ...whole,
+      text: "Keep tomorrow easy, then",
+      finishReason: "other",
+      endMark: false,
+    });
+    await expect(
+      engine.answerCoachDecision({
+        chatId,
+        decisionId: "decision-1",
+        answer: { kind: "option", optionId: "recovery" },
+      }),
+    ).rejects.toThrow("ended before it was finished");
+    expect(await engine.getCoachDecision({ chatId })).toMatchObject({
+      decision: { status: "answered", continuation: { status: "pending" } },
+    });
+    const { decision } = await engine.resumeCoachDecision({ chatId, decisionId: "decision-1" });
+    expect(decision).toMatchObject({
+      continuation: { status: "completed", coachText: whole.text },
+    });
+  });
+
   it("persists one continuation and returns it on an identical duplicate answer", async () => {
     const { engine, generate, store } = setup();
     const events: TurnEvent[] = [];
