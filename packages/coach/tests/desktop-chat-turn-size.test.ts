@@ -6,7 +6,7 @@ import type { ChatQueueRecord } from "@enduragent/core";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { chatQueuePath } from "../src/coach-timeline/legacy-files.js";
 import { liveChat, NO_AI, steady, type LiveChat } from "./helpers/live-chat.js";
-import { addFile } from "./helpers/record-old-desktop-home.js";
+import { addFile, type Reply } from "./helpers/record-old-desktop-home.js";
 
 const TICK_MS = 15_000;
 const LIMIT_BYTES = 65_536;
@@ -171,7 +171,7 @@ describe("a finished reply that could not be saved", () => {
   let live: LiveChat;
   afterEach(() => live.close());
 
-  const unsaved = async (reply = steady) => {
+  const unsaved = async (reply: Reply = steady) => {
     live = await liveChat("plan-check", { reply });
     await changeHistory(live, NO_TURNS);
     await live.send("One");

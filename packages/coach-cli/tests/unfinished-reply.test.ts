@@ -7,7 +7,11 @@ import {
   type TurnEvent,
 } from "@enduragent/coach-contract";
 import { runCoachRepl } from "../src/repl.js";
-import { createLocalCoachVerbTransport, runCoachVerb } from "../src/verbs/index.js";
+import {
+  createCoachVerbRequest,
+  createLocalCoachVerbTransport,
+  runCoachVerb,
+} from "../src/verbs/index.js";
 
 const HALF = "Ride easy tomorrow, and do not";
 const CUT = "The reply was cut off before its end.";
@@ -73,11 +77,13 @@ async function talk(events: readonly TurnEvent[]) {
 async function askOnce(outputMode: "text" | "json", events: readonly TurnEvent[]) {
   const { written, stdout, stderr } = screen();
   const exitCode = await runCoachVerb({
-    request: {
-      method: "chat",
-      params: { chatId, message: "first" },
+    request: createCoachVerbRequest({
+      verb: { name: "ask", input: { kind: "argv", text: "first" } },
+      chatId,
+      stdinText: undefined,
       signal: new AbortController().signal,
-    },
+      callerCwd: "/",
+    }),
     outputMode,
     terminal: { stdout, stderr },
     transport: createLocalCoachVerbTransport(engineThatFails(events)),
