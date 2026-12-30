@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { tool } from "ai";
 import { z } from "zod";
 import type { ToolSet } from "ai";
@@ -39,6 +39,7 @@ let fake: FakeCodex | null = null;
 const endpoints: CoachMcpEndpoint[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   while (endpoints.length > 0) await endpoints.pop()?.close();
   await fake?.cleanup();
   fake = null;
@@ -507,6 +508,24 @@ describe("codexAgentGenerateText lane-owned bounds (AC-16)", () => {
         threadId: "thread-1",
         turnId: "turn-1",
       });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "writes to the log that the program closed before it answered the interrupt",
+    async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const staged = await stage("runaway-200-items");
+
+      const result = await codexAgentGenerateText(chatOpts(), ports(staged.binaryPath));
+
+      expect(result.finishReason).toBe("stop");
+      await vi.waitFor(() =>
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(/"event":"codex_turn_interrupt_failed".*request was in flight/u),
+        ),
+      );
     },
     TEST_TIMEOUT_MS,
   );

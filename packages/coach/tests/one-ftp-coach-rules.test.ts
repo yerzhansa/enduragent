@@ -234,6 +234,72 @@ describe("the desktop coach's one-FTP rules", () => {
     expect(memory.readSection("cycling-history")).not.toContain(knee);
   });
 
+  const FEB = "- FTP 282W in Feb (athlete, 1998-02-01)";
+  const MAR = "- FTP 290W in Mar (athlete, 1998-03-01)";
+  const NEW = "- New: FTP (see intervals.icu) is the target now";
+  const shownIn = (line: string): string => line.replace(/FTP \d+W/u, "FTP (see intervals.icu)");
+
+  it.each([
+    ["one number typed and one shown", [FEB, MAR], [FEB, shownIn(MAR)], [FEB, MAR]],
+    ["one number shown and one typed", [FEB, MAR], [shownIn(FEB), MAR], [FEB, MAR]],
+    ["a new line before the old one", [FEB], [NEW, shownIn(FEB)], [NEW, FEB]],
+    ["the lines in another order", [FEB, MAR], [shownIn(MAR), shownIn(FEB)], [MAR, FEB]],
+    ["one of two lines taken out", [FEB, MAR], [shownIn(MAR)], [MAR]],
+    [
+      "another list mark and more spaces",
+      [FEB, MAR],
+      [` *  ${shownIn(MAR).slice(2)}`],
+      [` *  ${MAR.slice(2)}`],
+    ],
+    [
+      "a line that already says see intervals.icu",
+      [NEW, FEB],
+      [NEW, `${shownIn(FEB)}, first test`],
+      [NEW, `${FEB}, first test`],
+    ],
+    [
+      "both forms in one line",
+      ["- FTP (see intervals.icu) now, FTP 282W in Feb", MAR],
+      [shownIn(MAR), "- FTP (see intervals.icu) now, FTP (see intervals.icu) in Feb"],
+      [MAR, "- FTP (see intervals.icu) now, FTP 282W in Feb"],
+    ],
+    [
+      "two lines that look the same",
+      ["- FTP 282W", "- FTP 290W"],
+      ["- FTP (see intervals.icu)", "- FTP 290W"],
+      ["- FTP 282W", "- FTP 290W"],
+    ],
+    ["other words in the line", [FEB], [`${shownIn(FEB)}, first test`], [`${FEB}, first test`]],
+    [
+      "other words in one line, and a new line",
+      [FEB],
+      [NEW, `${shownIn(FEB)}, first test`],
+      [NEW, `${shownIn(FEB)}, first test`],
+    ],
+  ])("puts a stored FTP back into its own line: %s", async (_what, stored, content, expected) => {
+    const memory = new OneFtpMemory(await memoryRoot());
+    memory.writeSection("cycling-history", stored.join("\n"), "chat-tool");
+
+    memory.writeSection("cycling-history", content.join("\n"), "chat-tool");
+
+    expect(memory.readSection("cycling-history")?.split("\n").slice(-expected.length)).toEqual(
+      expected,
+    );
+  });
+
+  it("puts each stored FTP back in a save that the coach made without a read", async () => {
+    const memory = new OneFtpMemory(await memoryRoot());
+    memory.writeSection("cycling-history", `${FEB}\n${MAR}`, "chat-tool");
+
+    const answer = await desktopTool({ memory, tz: "UTC" }, "memory_write")(
+      { type: "memory", section: "cycling-history", content: `${FEB}\n${NEW}\n${shownIn(MAR)}` },
+      { toolCallId: "call-1", messages: [], experimental_context: {} },
+    );
+
+    expect(answer).toEqual({ saved: true });
+    expect(memory.readSection("cycling-history")).toContain(`${FEB}\n${NEW}\n${MAR}`);
+  });
+
   it("keeps the provenance of the whole stored memory, within the same size limit", async () => {
     const root = await memoryRoot();
     const desktop = new OneFtpMemory(root);

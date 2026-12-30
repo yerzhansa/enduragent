@@ -12,7 +12,7 @@ import {
 
 vi.mock("../src/agent/codex/responses.js", () => ({ codexResponses: vi.fn() }));
 
-const SEED = 585;
+const SEEDS = [585, 4242];
 const RUNS = 12;
 const TIMEOUT_MS = 60_000;
 const HISTORY = "cycling-history";
@@ -56,23 +56,36 @@ async function answersOf(world: MemoryWorld, ...steps: Step[]): Promise<string[]
   return world.saveAnswers.slice(before);
 }
 
+const A_FAILED_CALL_THEN_THE_SAME_IDS: Step[][] = [
+  [
+    message(save("blind")),
+    { kind: "call-fails-and-starts-again" },
+    message({ kind: "save", section: "notes", how: "blind" }),
+    message(save("blind")),
+  ],
+];
+
 async function afterAnyReplies(
   path: keyof typeof PATHS,
   then: (world: MemoryWorld) => Promise<void>,
 ): Promise<void> {
-  await fc.assert(
-    fc.asyncProperty(replies, async (program) => {
-      const world = new MemoryWorld(PATHS[path]);
-      try {
-        for (const steps of program) await world.reply(steps);
-        await then(world);
-        expect(world.lostUnseen).toEqual([]);
-      } finally {
-        world.close();
-      }
-    }),
-    { numRuns: RUNS, seed: SEED },
-  );
+  const property = fc.asyncProperty(replies, async (program) => {
+    const world = new MemoryWorld(PATHS[path]);
+    try {
+      for (const steps of program) await world.reply(steps);
+      await then(world);
+      expect(world.lostUnseen).toEqual([]);
+    } finally {
+      world.close();
+    }
+  });
+  for (const seed of SEEDS) {
+    await fc.assert(property, {
+      seed,
+      numRuns: RUNS,
+      examples: [[A_FAILED_CALL_THEN_THE_SAME_IDS]],
+    });
+  }
 }
 
 async function addsAFactAfterARefusal(world: MemoryWorld): Promise<void> {
@@ -87,7 +100,7 @@ async function addsAFactAfterARefusal(world: MemoryWorld): Promise<void> {
   expect(world.stored(HISTORY)).toEqual(expect.arrayContaining(before));
 }
 
-describe("no reply loses a stored fact that the model has not seen", () => {
+describe("no reply loses a stored fact that the model has not seen (tests packages/engine/dist: build it first)", () => {
   it.each(REPORTING)(
     "through %s, and a seen fact can be taken out",
     { timeout: TIMEOUT_MS },
