@@ -94,11 +94,7 @@ export function createArchiveManager(deps: ArchiveManagerDeps): ArchiveManager {
       return commit(address, snapshotRelPath(address, when), gz);
     },
 
-    async quarantine(
-      bytes: Uint8Array,
-      ext: string,
-      reason: string,
-    ): Promise<ArchiveWriteResult> {
+    async quarantine(bytes: Uint8Array, ext: string, reason: string): Promise<ArchiveWriteResult> {
       const address = await addressOf(bytes);
       const result = await commit(address, quarantineRelPath(address, ext), bytes);
       // Durable reason sidecar: an unparseable payload is never silently

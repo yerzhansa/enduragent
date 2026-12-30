@@ -19,7 +19,9 @@ export function parseXmlBytes(bytes: Uint8Array, format: "tcx" | "gpx"): XmlPars
   return text === null ? invalidUtf8(format) : format === "tcx" ? parseTcx(text) : parseGpx(text);
 }
 
-function invalidUtf8(format: XmlFormat): XmlParseReport & { readonly sessions: readonly []; readonly quarantine: XmlQuarantine } {
+function invalidUtf8(
+  format: XmlFormat,
+): XmlParseReport & { readonly sessions: readonly []; readonly quarantine: XmlQuarantine } {
   const code: XmlQuarantineCode = "xml.invalid_utf8";
   return {
     format,
@@ -32,8 +34,14 @@ function hasForbiddenEncodingSignature(bytes: Uint8Array): boolean {
   const matches = (signature: readonly number[]): boolean =>
     signature.every((value, index) => bytes[index] === value);
   return [
-    [0xff, 0xfe], [0xfe, 0xff], [0x00, 0x00, 0xfe, 0xff], [0xff, 0xfe, 0x00, 0x00],
-    [0x00, 0x3c, 0x00, 0x3f], [0x3c, 0x00, 0x3f, 0x00], [0x00, 0x00, 0x00, 0x3c], [0x3c, 0x00, 0x00, 0x00],
+    [0xff, 0xfe],
+    [0xfe, 0xff],
+    [0x00, 0x00, 0xfe, 0xff],
+    [0xff, 0xfe, 0x00, 0x00],
+    [0x00, 0x3c, 0x00, 0x3f],
+    [0x3c, 0x00, 0x3f, 0x00],
+    [0x00, 0x00, 0x00, 0x3c],
+    [0x3c, 0x00, 0x00, 0x00],
   ].some(matches);
 }
 
@@ -55,7 +63,10 @@ export async function prepareXmlFile(
 ): Promise<PrepareFileResult> {
   const report = parseXmlBytes(bytes, format);
   if (report.quarantine !== null) {
-    return { outcome: "quarantined", quarantine: { code: report.quarantine.code, message: report.quarantine.message } };
+    return {
+      outcome: "quarantined",
+      quarantine: { code: report.quarantine.code, message: report.quarantine.message },
+    };
   }
   const succeeded = report as XmlParseReport & { readonly quarantine: null };
   const address = toHex(await deps.crypto.sha256(bytes));
@@ -64,18 +75,22 @@ export async function prepareXmlFile(
     const startUtc = succeeded.sessions[index]!.startUtc;
     if (startUtc < instant) instant = startUtc;
   }
-  const candidates = xmlSessionsToCandidates(succeeded, address).map((candidate) => Object.hasOwn(candidate.concerns, "session.sport")
-    ? candidate : { ...candidate, concerns: { ...candidate.concerns, "session.sport": "unknown" } });
+  const candidates = xmlSessionsToCandidates(succeeded, address).map((candidate) =>
+    Object.hasOwn(candidate.concerns, "session.sport")
+      ? candidate
+      : { ...candidate, concerns: { ...candidate.concerns, "session.sport": "unknown" } },
+  );
   const summaries: DedupCandidateSummary[] = candidates.map((candidate, index) => {
     const session = succeeded.sessions[index]!;
     const time = session.channels.time!;
-    const duration = session.elapsedS ?? time.timestamps[time.timestamps.length - 1]! - time.timestamps[0]!;
+    const duration =
+      session.elapsedS ?? time.timestamps[time.timestamps.length - 1]! - time.timestamps[0]!;
     return {
       candidate_id: candidate.id,
       member_id: address,
       source_kind: format,
       source_session_seq: session.sessionOrdinal,
-      sport_family: (candidate.concerns["session.sport"] as string),
+      sport_family: candidate.concerns["session.sport"] as string,
       is_transition: false,
       start_utc: session.startUtc,
       duration_s: duration,
@@ -88,8 +103,15 @@ export async function prepareXmlFile(
   const value: PreparedFile = {
     expected_address: address,
     archive_instant: { epochSeconds: Math.floor(instant) },
-    raw_file: { sha256: address, ext: format, bytes: bytes.byteLength, file_id_serial: null,
-      file_id_time_created_utc: null, manufacturer: null, product: null },
+    raw_file: {
+      sha256: address,
+      ext: format,
+      bytes: bytes.byteLength,
+      file_id_serial: null,
+      file_id_time_created_utc: null,
+      manufacturer: null,
+      product: null,
+    },
     candidates,
     summaries,
     repair_events: [],

@@ -41,7 +41,9 @@ function makeFs(): FileSystemPort {
       const tmp = `${path}.tmp.${randomBytes(4).toString("hex")}`;
       const fh = await open(tmp, "w", options?.mode ?? 0o600);
       try {
-        await fh.writeFile(typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data));
+        await fh.writeFile(
+          typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data),
+        );
         await fh.sync();
       } finally {
         await fh.close();

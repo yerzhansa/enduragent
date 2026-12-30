@@ -36,11 +36,7 @@ export interface ArchiveManager {
    * bytes, at `<yyyy>/<mm>/<address>.<ext>`. Archive-first sink; idempotent by
    * content address.
    */
-  writeArtifact(
-    bytes: Uint8Array,
-    ext: string,
-    when: ArchiveInstant,
-  ): Promise<ArchiveWriteResult>;
+  writeArtifact(bytes: Uint8Array, ext: string, when: ArchiveInstant): Promise<ArchiveWriteResult>;
   /**
    * Archive an API sync payload as a gzipped canonical-JSON snapshot,
    * content-addressed on the COMPRESSED bytes, at `<yyyy>/<mm>/<address>.json.gz`.

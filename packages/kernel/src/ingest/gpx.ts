@@ -37,7 +37,8 @@ function many(parent: Element, namespace: string, localName: string): Element[] 
 
 function requiredMany(parent: Element, namespace: string, localName: string): Element[] {
   const values = many(parent, namespace, localName);
-  if (values.length === 0) throw quarantine("xml.missing_required", `${elementPath(parent)}/${localName}[0]`);
+  if (values.length === 0)
+    throw quarantine("xml.missing_required", `${elementPath(parent)}/${localName}[0]`);
   return values;
 }
 
@@ -52,21 +53,33 @@ function attrIssues(
     if (!attribute || attribute.namespaceURI === XMLNS) continue;
     const localName = attribute.localName ?? attribute.name;
     if (attribute.namespaceURI || !allowed.includes(localName)) {
-      issues.push({ order: elementOrder(order, element, index), path: attributePath(element, localName) });
+      issues.push({
+        order: elementOrder(order, element, index),
+        path: attributePath(element, localName),
+      });
     }
   }
 }
 
-function validateGpxNamespaces(root: Element, core: string, order: ReturnType<typeof documentOrder>): void {
-  if (root.localName !== "gpx" || (core !== GPX_10 && core !== GPX_11)) throw quarantine("xml.namespace", "$");
+function validateGpxNamespaces(
+  root: Element,
+  core: string,
+  order: ReturnType<typeof documentOrder>,
+): void {
+  if (root.localName !== "gpx" || (core !== GPX_10 && core !== GPX_11))
+    throw quarantine("xml.namespace", "$");
   const version = root.getAttributeNode("version");
   const expected = core === GPX_11 ? "1.1" : "1.0";
-  if (!version || version.namespaceURI || version.value.trim() !== expected) throw quarantine("xml.namespace", "$/@version");
+  if (!version || version.namespaceURI || version.value.trim() !== expected)
+    throw quarantine("xml.namespace", "$/@version");
   const issues: XmlValidationIssue[] = [];
   const visitExtension = (element: Element): void => {
     attrIssues(element, [], order, issues);
     for (const child of childElements(element)) {
-      if (child.namespaceURI === TRACK_POINT_EXTENSION && ["hr", "cad"].includes(child.localName ?? "")) {
+      if (
+        child.namespaceURI === TRACK_POINT_EXTENSION &&
+        ["hr", "cad"].includes(child.localName ?? "")
+      ) {
         attrIssues(child, [], order, issues);
         for (const descendant of childElements(child)) {
           issues.push({ order: elementOrder(order, descendant), path: elementPath(descendant) });
@@ -76,14 +89,24 @@ function validateGpxNamespaces(root: Element, core: string, order: ReturnType<ty
   };
   const pending: Element[] = [root];
   for (let element = pending.pop(); element; element = pending.pop()) {
-    const allowed = element === root ? ["version", "creator"] : ["trkpt", "wpt", "rtept"].includes(element.localName ?? "") ? ["lat", "lon"] : [];
+    const allowed =
+      element === root
+        ? ["version", "creator"]
+        : ["trkpt", "wpt", "rtept"].includes(element.localName ?? "")
+          ? ["lat", "lon"]
+          : [];
     attrIssues(element, allowed, order, issues);
     for (const child of childElements(element)) {
       if (element.localName === "extensions") {
-        if (child.namespaceURI === TRACK_POINT_EXTENSION && child.localName === "TrackPointExtension") visitExtension(child);
+        if (
+          child.namespaceURI === TRACK_POINT_EXTENSION &&
+          child.localName === "TrackPointExtension"
+        )
+          visitExtension(child);
         continue;
       }
-      if (child.namespaceURI !== core) issues.push({ order: elementOrder(order, child), path: elementPath(child) });
+      if (child.namespaceURI !== core)
+        issues.push({ order: elementOrder(order, child), path: elementPath(child) });
       else pending.push(child);
     }
   }
@@ -102,10 +125,17 @@ function points(segment: Element, core: string): Element[] {
   return many(segment, core, "trkpt");
 }
 
-function validateGpxMissing(root: Element, core: string, order: ReturnType<typeof documentOrder>): void {
+function validateGpxMissing(
+  root: Element,
+  core: string,
+  order: ReturnType<typeof documentOrder>,
+): void {
   const issues: XmlValidationIssue[] = [];
   const missing = (parent: Element, localName: string, offset: number): void => {
-    issues.push({ order: elementOrder(order, parent, offset), path: `${elementPath(parent)}/${localName}[0]` });
+    issues.push({
+      order: elementOrder(order, parent, offset),
+      path: `${elementPath(parent)}/${localName}[0]`,
+    });
   };
   const trackElements = tracks(root, core);
   if (trackElements.length === 0) missing(root, "trk", 10);
@@ -116,8 +146,10 @@ function validateGpxMissing(root: Element, core: string, order: ReturnType<typeo
       const pointElements = points(segment, core);
       if (pointElements.length === 0) missing(segment, "trkpt", 10);
       for (const point of pointElements) {
-        if (!point.getAttributeNode("lat")) issues.push({ order: elementOrder(order, point, 1), path: attributePath(point, "lat") });
-        if (!point.getAttributeNode("lon")) issues.push({ order: elementOrder(order, point, 2), path: attributePath(point, "lon") });
+        if (!point.getAttributeNode("lat"))
+          issues.push({ order: elementOrder(order, point, 1), path: attributePath(point, "lat") });
+        if (!point.getAttributeNode("lon"))
+          issues.push({ order: elementOrder(order, point, 2), path: attributePath(point, "lon") });
         if (many(point, core, "time").length === 0) missing(point, "time", 10);
       }
     }
@@ -125,17 +157,25 @@ function validateGpxMissing(root: Element, core: string, order: ReturnType<typeo
   throwFirstIssue("xml.missing_required", issues);
 }
 
-function validateGpxDuplicates(root: Element, core: string, order: ReturnType<typeof documentOrder>): void {
+function validateGpxDuplicates(
+  root: Element,
+  core: string,
+  order: ReturnType<typeof documentOrder>,
+): void {
   const issues: XmlValidationIssue[] = [];
   const duplicate = (values: Element[]): void => {
-    if (values.length > 1) issues.push({ order: elementOrder(order, values[1]!), path: elementPath(values[1]!) });
+    if (values.length > 1)
+      issues.push({ order: elementOrder(order, values[1]!), path: elementPath(values[1]!) });
   };
   for (const track of tracks(root, core)) {
     for (const segment of segments(track, core)) {
       for (const point of points(segment, core)) {
-        for (const name of ["time", "ele", "extensions"] as const) duplicate(many(point, core, name));
+        for (const name of ["time", "ele", "extensions"] as const)
+          duplicate(many(point, core, name));
         const extensions = many(point, core, "extensions")[0];
-        const mapped = extensions ? many(extensions, TRACK_POINT_EXTENSION, "TrackPointExtension") : [];
+        const mapped = extensions
+          ? many(extensions, TRACK_POINT_EXTENSION, "TrackPointExtension")
+          : [];
         duplicate(mapped);
         if (mapped[0]) {
           duplicate(many(mapped[0], TRACK_POINT_EXTENSION, "hr"));
@@ -156,33 +196,57 @@ function catchInvalidNumber(
   try {
     parse();
   } catch (error) {
-    if (!(error instanceof XmlViolation) || error.quarantine.code !== "xml.invalid_number") throw error;
+    if (!(error instanceof XmlViolation) || error.quarantine.code !== "xml.invalid_number")
+      throw error;
     issues.push({ order: elementOrder(order, element), path: error.quarantine.path });
   }
 }
 
-function validateGpxNumbers(root: Element, core: string, order: ReturnType<typeof documentOrder>): void {
+function validateGpxNumbers(
+  root: Element,
+  core: string,
+  order: ReturnType<typeof documentOrder>,
+): void {
   const issues: XmlValidationIssue[] = [];
   for (const track of tracks(root, core)) {
     for (const segment of segments(track, core)) {
       for (const point of points(segment, core)) {
-        catchInvalidNumber(point, order, issues, () => parseDecimal(point.getAttribute("lat")!, attributePath(point, "lat")));
-        catchInvalidNumber(point, order, issues, () => parseDecimal(point.getAttribute("lon")!, attributePath(point, "lon")));
+        catchInvalidNumber(point, order, issues, () =>
+          parseDecimal(point.getAttribute("lat")!, attributePath(point, "lat")),
+        );
+        catchInvalidNumber(point, order, issues, () =>
+          parseDecimal(point.getAttribute("lon")!, attributePath(point, "lon")),
+        );
         const elevation = many(point, core, "ele")[0];
-        if (elevation) catchInvalidNumber(elevation, order, issues, () => parseDecimal(textValue(elevation), elementPath(elevation)));
+        if (elevation)
+          catchInvalidNumber(elevation, order, issues, () =>
+            parseDecimal(textValue(elevation), elementPath(elevation)),
+          );
         const extensions = many(point, core, "extensions")[0];
-        const mapped = extensions ? many(extensions, TRACK_POINT_EXTENSION, "TrackPointExtension")[0] : null;
+        const mapped = extensions
+          ? many(extensions, TRACK_POINT_EXTENSION, "TrackPointExtension")[0]
+          : null;
         const heartRate = mapped ? many(mapped, TRACK_POINT_EXTENSION, "hr")[0] : null;
         const cadence = mapped ? many(mapped, TRACK_POINT_EXTENSION, "cad")[0] : null;
-        if (heartRate) catchInvalidNumber(heartRate, order, issues, () => parseInteger(textValue(heartRate), elementPath(heartRate), 1, 255));
-        if (cadence) catchInvalidNumber(cadence, order, issues, () => parseInteger(textValue(cadence), elementPath(cadence), 0, 255));
+        if (heartRate)
+          catchInvalidNumber(heartRate, order, issues, () =>
+            parseInteger(textValue(heartRate), elementPath(heartRate), 1, 255),
+          );
+        if (cadence)
+          catchInvalidNumber(cadence, order, issues, () =>
+            parseInteger(textValue(cadence), elementPath(cadence), 0, 255),
+          );
       }
     }
   }
   throwFirstIssue("xml.invalid_number", issues);
 }
 
-function validateGpxTimes(root: Element, core: string, order: ReturnType<typeof documentOrder>): void {
+function validateGpxTimes(
+  root: Element,
+  core: string,
+  order: ReturnType<typeof documentOrder>,
+): void {
   const issues: XmlValidationIssue[] = [];
   for (const track of tracks(root, core)) {
     for (const segment of segments(track, core)) {
@@ -191,7 +255,8 @@ function validateGpxTimes(root: Element, core: string, order: ReturnType<typeof 
         try {
           parseZonedTime(textValue(time), elementPath(time));
         } catch (error) {
-          if (!(error instanceof XmlViolation) || error.quarantine.code !== "xml.invalid_time") throw error;
+          if (!(error instanceof XmlViolation) || error.quarantine.code !== "xml.invalid_time")
+            throw error;
           issues.push({ order: elementOrder(order, time), path: elementPath(time) });
         }
       }
@@ -200,7 +265,11 @@ function validateGpxTimes(root: Element, core: string, order: ReturnType<typeof 
   throwFirstIssue("xml.invalid_time", issues);
 }
 
-function validateGpxChronology(root: Element, core: string, order: ReturnType<typeof documentOrder>): void {
+function validateGpxChronology(
+  root: Element,
+  core: string,
+  order: ReturnType<typeof documentOrder>,
+): void {
   const issues: XmlValidationIssue[] = [];
   for (const track of tracks(root, core)) {
     let prior: number | null = null;
@@ -208,7 +277,8 @@ function validateGpxChronology(root: Element, core: string, order: ReturnType<ty
       for (const point of points(segment, core)) {
         const time = many(point, core, "time")[0]!;
         const value = parseZonedTime(textValue(time), elementPath(time));
-        if (prior !== null && value <= prior) issues.push({ order: elementOrder(order, time), path: elementPath(time) });
+        if (prior !== null && value <= prior)
+          issues.push({ order: elementOrder(order, time), path: elementPath(time) });
         prior = value;
       }
     }
@@ -216,15 +286,21 @@ function validateGpxChronology(root: Element, core: string, order: ReturnType<ty
   throwFirstIssue("xml.non_chronological", issues);
 }
 
-function validateGpxCoordinates(root: Element, core: string, order: ReturnType<typeof documentOrder>): void {
+function validateGpxCoordinates(
+  root: Element,
+  core: string,
+  order: ReturnType<typeof documentOrder>,
+): void {
   const issues: XmlValidationIssue[] = [];
   for (const track of tracks(root, core)) {
     for (const segment of segments(track, core)) {
       for (const point of points(segment, core)) {
         const latitude = parseDecimal(point.getAttribute("lat")!, attributePath(point, "lat"));
         const longitude = parseDecimal(point.getAttribute("lon")!, attributePath(point, "lon"));
-        if (latitude < -90 || latitude > 90) issues.push({ order: elementOrder(order, point, 1), path: attributePath(point, "lat") });
-        if (longitude < -180 || longitude > 180) issues.push({ order: elementOrder(order, point, 2), path: attributePath(point, "lon") });
+        if (latitude < -90 || latitude > 90)
+          issues.push({ order: elementOrder(order, point, 1), path: attributePath(point, "lat") });
+        if (longitude < -180 || longitude > 180)
+          issues.push({ order: elementOrder(order, point, 2), path: attributePath(point, "lon") });
       }
     }
   }
@@ -247,7 +323,10 @@ function validateGpx(root: Element): string {
   return core;
 }
 
-function emitChannels(timestamps: number[], values: Record<string, (number | null)[]>): Record<string, XmlChannel> {
+function emitChannels(
+  timestamps: number[],
+  values: Record<string, (number | null)[]>,
+): Record<string, XmlChannel> {
   const result: Record<string, XmlChannel> = {
     time: { timestamps: [...timestamps], values: [...timestamps] },
     lat: { timestamps: [...timestamps], values: [...values.lat!] },
@@ -255,7 +334,8 @@ function emitChannels(timestamps: number[], values: Record<string, (number | nul
   };
   for (const name of ["altitude", "heart_rate", "cadence"] as const) {
     const channel = values[name]!;
-    if (channel.some((value) => value !== null)) result[name] = { timestamps: [...timestamps], values: [...channel] };
+    if (channel.some((value) => value !== null))
+      result[name] = { timestamps: [...timestamps], values: [...channel] };
   }
   return result;
 }
@@ -264,7 +344,13 @@ function parseTrack(track: Element, core: string, sessionOrdinal: number): XmlSe
   const segmentElements = requiredMany(track, core, "trkseg");
   const timestamps: number[] = [];
   const segmentStartIndices: number[] = [];
-  const values: Record<string, (number | null)[]> = { lat: [], lng: [], altitude: [], heart_rate: [], cadence: [] };
+  const values: Record<string, (number | null)[]> = {
+    lat: [],
+    lng: [],
+    altitude: [],
+    heart_rate: [],
+    cadence: [],
+  };
   for (const segment of segmentElements) {
     segmentStartIndices.push(timestamps.length);
     for (const point of requiredMany(segment, core, "trkpt")) {
@@ -276,13 +362,21 @@ function parseTrack(track: Element, core: string, sessionOrdinal: number): XmlSe
       values.lat!.push(latitude);
       values.lng!.push(longitude);
       const elevation = optionalChild(point, core, "ele");
-      values.altitude!.push(elevation ? parseDecimal(textValue(elevation), elementPath(elevation)) : null);
+      values.altitude!.push(
+        elevation ? parseDecimal(textValue(elevation), elementPath(elevation)) : null,
+      );
       const extensions = optionalChild(point, core, "extensions");
-      const mapped = extensions ? optionalChild(extensions, TRACK_POINT_EXTENSION, "TrackPointExtension") : null;
+      const mapped = extensions
+        ? optionalChild(extensions, TRACK_POINT_EXTENSION, "TrackPointExtension")
+        : null;
       const heartRate = mapped ? optionalChild(mapped, TRACK_POINT_EXTENSION, "hr") : null;
       const cadence = mapped ? optionalChild(mapped, TRACK_POINT_EXTENSION, "cad") : null;
-      values.heart_rate!.push(heartRate ? parseInteger(textValue(heartRate), elementPath(heartRate), 1, 255) : null);
-      values.cadence!.push(cadence ? parseInteger(textValue(cadence), elementPath(cadence), 0, 255) : null);
+      values.heart_rate!.push(
+        heartRate ? parseInteger(textValue(heartRate), elementPath(heartRate), 1, 255) : null,
+      );
+      values.cadence!.push(
+        cadence ? parseInteger(textValue(cadence), elementPath(cadence), 0, 255) : null,
+      );
     }
   }
   const startUtc = timestamps[0]!;
@@ -306,7 +400,13 @@ export function parseGpx(xml: string): GpxParseReport {
   try {
     const root = validateDocumentShell(parseXmlDocument(preprocessXml(xml)));
     const core = validateGpx(root);
-    return { format: "gpx", sessions: requiredMany(root, core, "trk").map((track, index) => parseTrack(track, core, index)), quarantine: null };
+    return {
+      format: "gpx",
+      sessions: requiredMany(root, core, "trk").map((track, index) =>
+        parseTrack(track, core, index),
+      ),
+      quarantine: null,
+    };
   } catch (error) {
     if (!(error instanceof XmlViolation)) throw error;
     return { format: "gpx", sessions: [], quarantine: error.quarantine };

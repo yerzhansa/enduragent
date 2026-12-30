@@ -2,7 +2,12 @@ import type { ArchiveInstant, ArchiveManager } from "../archive/types.js";
 import type { MigratorStore } from "../store/migrator.js";
 import type { RawFileRow, SourceArtifactDraft, SqlStore } from "../store/ports.js";
 import type { CanonicalPickResult, Candidate, LogicalSessionGroup } from "./canonical-pick.js";
-import type { DedupCandidateSummary, PairDiagnostic, OverlapDiagnostic, AppliedConfirmationReport } from "./dedup.js";
+import type {
+  DedupCandidateSummary,
+  PairDiagnostic,
+  OverlapDiagnostic,
+  AppliedConfirmationReport,
+} from "./dedup.js";
 import type { PlatformImportArtifact } from "./source-ledger.js";
 import type { BrickReport } from "./brick-adjacency.js";
 import type { RepairFixerSettings } from "./repair/types.js";
@@ -22,7 +27,9 @@ export interface ImportArtifactSource extends Omit<ImportArtifact, "bytes"> {
   readonly readBytes: () => Promise<Uint8Array>;
 }
 
-export async function readImportArtifact(input: ImportArtifact | ImportArtifactSource): Promise<ImportArtifact> {
+export async function readImportArtifact(
+  input: ImportArtifact | ImportArtifactSource,
+): Promise<ImportArtifact> {
   const bytes = "readBytes" in input ? await input.readBytes() : input.bytes;
   return { ...input, bytes: new Uint8Array(bytes) };
 }
@@ -32,7 +39,10 @@ export interface ImportBatch {
   readonly platform_records: readonly PlatformImportArtifact[];
 }
 
-export interface StableQuarantine { readonly code: string; readonly message: string; }
+export interface StableQuarantine {
+  readonly code: string;
+  readonly message: string;
+}
 
 export interface PreparedRepairEvent {
   readonly candidate_id: string;
@@ -78,7 +88,10 @@ export interface ImportReportDeps {
     repairSettings: RepairFixerSettings,
   ) => Promise<PrepareFileResult>;
   readonly canonicalPick: (group: LogicalSessionGroup) => CanonicalPickResult;
-  readonly materializeClusterInTransaction: (store: SqlStore, cluster: PlannedCluster) => Promise<void>;
+  readonly materializeClusterInTransaction: (
+    store: SqlStore,
+    cluster: PlannedCluster,
+  ) => Promise<void>;
   readonly ingestVersion: typeof FIT_INGEST_VERSION;
   readonly finalizeBatchInTransaction?: (
     store: SqlStore,
@@ -122,7 +135,10 @@ export interface OrphanReport {
   readonly id: string;
   readonly target_kind: string;
   readonly target_key: string;
-  readonly reason: "unsupported_target_kind" | "target_missing_after_rekey" | "confirmation_member_missing";
+  readonly reason:
+    | "unsupported_target_kind"
+    | "target_missing_after_rekey"
+    | "confirmation_member_missing";
 }
 
 export interface ImportReport {
