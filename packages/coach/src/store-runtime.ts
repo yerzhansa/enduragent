@@ -233,10 +233,6 @@ export class StoreRuntime {
     return this.activeLedger;
   }
 
-  currentSnapshot(): ProducedLocalBundle | undefined {
-    return this.published?.bundle;
-  }
-
   startScheduler(): void {
     if (this.closed) return;
     this.scheduler.start();

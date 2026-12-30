@@ -36,11 +36,7 @@ export interface ArchiveManager {
    * bytes, at `<yyyy>/<mm>/<address>.<ext>`. Archive-first sink; idempotent by
    * content address.
    */
-  writeArtifact(
-    bytes: Uint8Array,
-    ext: string,
-    when: ArchiveInstant,
-  ): Promise<ArchiveWriteResult>;
+  writeArtifact(bytes: Uint8Array, ext: string, when: ArchiveInstant): Promise<ArchiveWriteResult>;
   /**
    * Archive an API sync payload as a gzipped canonical-JSON snapshot,
    * content-addressed on the COMPRESSED bytes, at `<yyyy>/<mm>/<address>.json.gz`.
@@ -52,10 +48,6 @@ export interface ArchiveManager {
    * with a durable reason sidecar. Never silently dropped.
    */
   quarantine(bytes: Uint8Array, ext: string, reason: string): Promise<ArchiveWriteResult>;
-  /** Read raw artifact bytes back by archiveRoot-relative path. */
   readArtifact(relPath: string): Promise<Uint8Array>;
-  /** Read + gunzip + parse a snapshot back to its value by archiveRoot-relative path. */
-  readSnapshot(relPath: string): Promise<unknown>;
-  /** True when an archiveRoot-relative path exists on disk. */
   has(relPath: string): Promise<boolean>;
 }

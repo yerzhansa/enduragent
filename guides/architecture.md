@@ -82,7 +82,6 @@ packages/
   coach-cli/           # Terminal surface
   sport-cycling/       # Cycling: soul, skills, tools, schemas
   sync-intervals-icu/  # Archive-first intervals.icu source for the Reference layer
-  sync-file-import/    # File source (.fit / .tcx / .gpx) for the Reference layer
 apps/
   desktop/             # Electron main process
   desktop-renderer/    # Desktop UI
