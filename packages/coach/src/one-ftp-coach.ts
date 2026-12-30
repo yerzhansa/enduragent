@@ -178,6 +178,7 @@ export function withOneFtpCoachRules<T extends Sport>(sport: T): T {
     tools: (deps) => {
       const memoryTools = createMemoryTools(deps.memory, getEffectiveSections(desktop), {
         bindProvenance: deps.bindMemoryToolProvenance,
+        tz: deps.tz,
       });
       const write = memoryTools.memory_write;
       const query = memoryTools.memory_query;

@@ -29,12 +29,13 @@ afterEach(async () => {
 
 describe("the memory save before a summary, with one FTP", () => {
   it.each(FLUSH_ROUTES)(
-    "stores the FTP line once when the AI knows it from the chat, where the number is hidden, through $route",
+    "keeps the stored FTP below the save when the AI knows the line from the chat, where the number is hidden, through $route",
     async ({ llmFor }) => {
       const memory = new OneFtpMemory(root);
       memory.writeSection("notes", `- ${"x".repeat(ATHLETE_CONTEXT_MAX_CHARS)}`);
       memory.writeSection(PROFILE, FTP);
-      const fact = `${redactFtpValue(FTP)}\n${MAX_HR}`;
+      const hiddenFtp = redactFtpValue(FTP);
+      const fact = `${hiddenFtp}\n${MAX_HR}`;
 
       await runMemoryFlush({
         llm: llmFor(new RepeatingAi(memory, { saves: [{ section: PROFILE, fact }] })),
@@ -43,7 +44,7 @@ describe("the memory save before a summary, with one FTP", () => {
         memorySections: getEffectiveSections(oneFtpCyclingSport),
       });
 
-      expect(linesStoredIn(memory, PROFILE)).toEqual([FTP, MAX_HR]);
+      expect(linesStoredIn(memory, PROFILE)).toEqual([hiddenFtp, MAX_HR, "### Earlier notes", FTP]);
     },
   );
 

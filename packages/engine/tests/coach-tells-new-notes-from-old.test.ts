@@ -61,20 +61,19 @@ type Answer = (opts: GenerateOpts, read: (instructions: string) => void) => Prom
 
 const throughAProgram =
   (run: (reply: ScriptedReply) => Promise<string>): Answer =>
-  async ({ system, tools = {}, messages = [], context = {} }, readInstructions) => ({
-    text: await run({
-      model: new RepeatingAi(memory, { saves: [] }),
-      tools,
-      messages,
-      context: context as object,
-      system,
-      readInstructions,
-    }),
-    toolCalls: [],
-    finishReason: "stop",
-    usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
-    steps: 1,
-  });
+  async ({ system, tools = {}, messages = [], context = {} }, readInstructions) => {
+    const model = new RepeatingAi(memory, { saves: [] });
+    const scripted = { model, tools, messages, context: context as object, system };
+    const text = await run({ ...scripted, readInstructions });
+    const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
+    return {
+      text,
+      toolCalls: [],
+      finishReason: "stop",
+      usage,
+      steps: 1,
+    } as unknown as GenerateResult;
+  };
 
 const throughAKey =
   ({ llmFor }: (typeof FLUSH_ROUTES)[number]): Answer =>

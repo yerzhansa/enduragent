@@ -3,12 +3,9 @@ import type { MemoryStorePort } from "../host-ports.js";
 import {
   keepsEveryLineInPlace,
   linesIn,
-  textOf,
-  withLinesUnderTheirParents,
   withoutStamp,
   withStoredHeadings,
   wordsOfLine,
-  type PlacedLine,
 } from "./lines-in-place.js";
 
 export { wordsOfLine };
@@ -30,6 +27,7 @@ const SHOWN_TEXT_MAX_SERIALIZED_CHARS = 60_000;
 const SECTION_START = /(?=^## )/mu;
 
 const shownInReply = new WeakMap<object, Map<string, ShownText>>();
+const refusedInReply = new WeakMap<object, Set<string>>();
 const cutInInstructions = new WeakMap<object, ReadonlySet<string>>();
 
 export function fitsInToolAnswer(text: string): boolean {
@@ -66,6 +64,17 @@ function shownTexts(memory: MemoryStorePort, call: ToolCall): Map<string, ShownT
 
 export function recordCutSections(reply: object, sections: ReadonlySet<string>): void {
   cutInInstructions.set(reply, sections);
+}
+
+export function recordRefused(section: string, call: ToolCall): void {
+  const reply = replyOf(call);
+  if (reply === undefined) return;
+  refusedInReply.set(reply, new Set(refusedInReply.get(reply)).add(section));
+}
+
+export function wasRefusedInReply(section: string, call: ToolCall): boolean {
+  const reply = replyOf(call);
+  return reply !== undefined && refusedInReply.get(reply)?.has(section) === true;
 }
 
 export function isCutInInstructions(section: string, call: ToolCall): boolean {
@@ -117,15 +126,34 @@ export function recordSaved(memory: MemoryStorePort, section: string, call: Tool
   else recordShown(memory, [section], "memory_write", call);
 }
 
+export function forgetTextWithoutItsAnswer(
+  memory: MemoryStorePort,
+  section: string,
+  call: ToolCall,
+): void {
+  const texts = shownTexts(memory, call);
+  const shown = texts.get(section);
+  if (shown !== undefined && !modelHasAnswer(section, shown, call)) texts.delete(section);
+}
+
+export function recordGrown(
+  memory: MemoryStorePort,
+  section: string,
+  before: string,
+  call: ToolCall,
+): void {
+  const texts = shownTexts(memory, call);
+  const shown = texts.get(section);
+  const body = memory.readSection(section)?.trim();
+  if (replyOf(call) === undefined || body === undefined || shown?.body !== before.trim()) return;
+  texts.set(section, { ...shown, body });
+}
+
 function linesOf(text: string): string[] {
   return withoutStamp(text)
     .split("\n")
     .map(wordsOfLine)
     .filter((words) => words !== "");
-}
-
-export function storedLines(memory: MemoryStorePort, section: string): PlacedLine[] {
-  return linesIn(memory.readSection(section) ?? "", textForCoach(memory, section) ?? "");
 }
 
 export function keepsEveryLine(stored: string, shown: string, content: string): boolean {
@@ -144,30 +172,6 @@ export function keepsEveryLine(stored: string, shown: string, content: string): 
   });
 }
 
-export function linesOfSave(content: string): PlacedLine[] {
-  return linesIn(withStoredHeadings(content));
-}
-
-export interface GrownSection {
-  readonly text: string;
-  readonly hasNewLines: boolean;
-  readonly notAdded: readonly string[];
-}
-
-export function sectionWithNewLines(
-  memory: MemoryStorePort,
-  section: string,
-  content: string,
-): GrownSection {
-  const sent = linesOfSave(content);
-  const { lines, added, known } = withLinesUnderTheirParents(storedLines(memory, section), sent);
-  return {
-    text: textOf(lines),
-    hasNewLines: added.size > 0,
-    notAdded: known.map(({ text }) => text.trim()),
-  };
-}
-
 export function dropsUnseenText(
   memory: MemoryStorePort,
   section: string,
@@ -175,7 +179,8 @@ export function dropsUnseenText(
   call: ToolCall,
 ): boolean {
   const body = memory.readSection(section)?.trim() ?? "";
-  if (keepsEveryLineInPlace(storedLines(memory, section), linesOfSave(content))) return false;
+  const stored = linesIn(body, textForCoach(memory, section) ?? "");
+  if (keepsEveryLineInPlace(stored, linesIn(withStoredHeadings(content)))) return false;
   const shown = shownTexts(memory, call).get(section);
   return shown === undefined || shown.body !== body || !modelHasAnswer(section, shown, call);
 }

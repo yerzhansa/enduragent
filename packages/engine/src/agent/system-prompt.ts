@@ -3,6 +3,7 @@ import type { SportPersona } from "../sport.js";
 import type { MemoryStorePort } from "../host-ports.js";
 import { LAYER_3_PROMPT_RULES } from "@enduragent/kernel/reference/validation";
 import { describeLanguage, type LanguageResolution } from "@enduragent/i18n";
+import { WHICH_NOTE_COUNTS } from "../sport/memory-parts.js";
 import { holdsText, sectionIn } from "../sport/shown-sections.js";
 import { sanitizeUntrustedText, wrapAthleteContextFence } from "./prompt-fence.js";
 
@@ -70,7 +71,12 @@ After each athlete reply, call record_plan_intake with every intake fact the ath
 You cannot save, activate, replace, end, or mutate a Plan, and you cannot create, update, or delete calendar workouts. Never claim that a Plan or workout was saved or sent to a calendar. The host separately resolves FTP and Race Course choice, evaluates readiness, generates the structured Draft, presents it for review, and requires explicit approval before activation.`;
 
 export function planCoachRuleBlocks(): string[] {
-  return [UNTRUSTED_DATA_RULES, crossSportVoiceRules(false), COACH_DECISION_RULES];
+  return [
+    UNTRUSTED_DATA_RULES,
+    `# Stored Notes\n\n${WHICH_NOTE_COUNTS}`,
+    crossSportVoiceRules(false),
+    COACH_DECISION_RULES,
+  ];
 }
 
 export const GARMIN_ATTRIBUTION_RULES = `# Data Source Attribution
@@ -142,7 +148,9 @@ been climbing") rather than manufacturing a figure.
 
 const MEMORY_RECALL_RULES = `# Recall Before Answering
 
-Long-term memory holds only CURRENT facts. The dated record of past coaching — earlier
+${WHICH_NOTE_COUNTS}
+
+Long-term memory is for current facts. The dated record of past coaching — earlier
 decisions, plan overrides, illness and injury mentions, experiments and their outcomes,
 day-by-day notes — lives in daily notes and the event ledger, reachable only through the
 memory_query tool. Before answering any question about the past ("what did we note...",

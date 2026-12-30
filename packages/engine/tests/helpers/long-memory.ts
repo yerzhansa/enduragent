@@ -127,7 +127,7 @@ const isHeadingOrLabel = (line: string): boolean => /^#|:$/u.test(line);
 export function labelsAbove(memory: Memory, section: string, fact: string): string[] {
   const lines = linesStoredIn(memory, section);
   return lines.flatMap((line, at) =>
-    line === fact ? [lines.slice(0, at).findLast(isHeadingOrLabel) ?? ""] : [],
+    line === fact ? [lines.slice(0, at).filter(isHeadingOrLabel).at(-1) ?? ""] : [],
   );
 }
 

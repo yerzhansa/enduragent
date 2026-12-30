@@ -86,6 +86,7 @@ function reply(tools = createMemoryTools(memory, SECTIONS)) {
 }
 
 const stored = (section = HISTORY): string => memory.readSection(section) ?? "";
+const isAddedOnTop = { saved: true, note: expect.stringContaining("above it, under") };
 const isRefusalWith = (text: string) => ({
   saved: false,
   currentContent: expect.stringContaining(text),
@@ -168,10 +169,11 @@ describe("saving to a memory section that the coach does not see", () => {
   it("keeps every fact when two saves to one section are written together", async () => {
     await reply().step(save(KNEE));
 
-    const later = await reply().step(save(BACK), save("- Saddle sores (athlete, 1998-03-09)"));
+    const sores = "- Saddle sores (athlete, 1998-03-09)";
+    const later = await reply().step(save(BACK), save(sores));
 
-    expect(later).toMatchObject([isRefusalWith(KNEE), isRefusalWith(KNEE)]);
-    expect(stored()).toContain(KNEE);
+    expect(later).toMatchObject([isRefusalWith(KNEE), isAddedOnTop]);
+    expect(stored()).toContain(`${sores}\n### Earlier notes\n${KNEE}`);
 
     memory.writeSection(HISTORY, "");
     const fresh = await reply().step(save(KNEE), save(BACK));
@@ -179,6 +181,26 @@ describe("saving to a memory section that the coach does not see", () => {
     expect(fresh).toMatchObject([{ saved: true }, isRefusalWith(KNEE)]);
     expect(stored()).toContain(KNEE);
   });
+
+  it.each([
+    ["a new fact", BACK, isAddedOnTop],
+    ["only what is stored already", "- Two knees", { saved: false }],
+  ])(
+    "does not take the answer to a save of %s for the refusal of a failed call with the same id",
+    async (_what, second, answer) => {
+      memory.writeSection(HISTORY, "- Two knees\n- Left knee hurts\n- Sleeps well");
+      const coach = reply();
+      expect(await coach.step(save("- Bee allergy"))).toMatchObject([
+        isRefusalWith("Left knee hurts"),
+      ]);
+      coach.startAgainAfterAFailedCall();
+
+      expect(await coach.step(save(second))).toMatchObject([answer]);
+      await coach.step(save("- Bee allergy"));
+
+      expect(stored()).toContain("- Left knee hurts");
+    },
+  );
 
   it("does not count a text that a failed model call took away again", async () => {
     await reply().step(save(KNEE));
@@ -209,9 +231,8 @@ describe("saving to a memory section that the coach does not see", () => {
 
       const [answer] = await later.step(save(BACK));
 
-      expect(answer).toMatchObject(isRefusalWith(KNEE));
-      expect(stored()).toContain(KNEE);
-      expect(await later.step(save(BACK))).toEqual([{ saved: true }]);
+      expect(answer).toMatchObject(isAddedOnTop);
+      expect(stored()).toContain(`${BACK}\n### Earlier notes\n${KNEE}`);
     },
   );
 

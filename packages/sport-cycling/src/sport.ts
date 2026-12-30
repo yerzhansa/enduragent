@@ -97,6 +97,7 @@ export const cyclingSport = {
     const toolset = {
       ...createMemoryTools(deps.memory, sections, {
         bindProvenance: deps.bindMemoryToolProvenance,
+        tz: deps.tz,
       }),
       ...createPureCoreIntervalsTools(
         deps.intervals,

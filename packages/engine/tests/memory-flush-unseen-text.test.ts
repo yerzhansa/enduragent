@@ -30,6 +30,8 @@ const PEDALS = "- New pedals since Friday";
 const ASTHMA = "- Asthma, uses an inhaler before hard rides";
 const IRON = "- Low iron in the last blood test";
 
+const EARLIER = "### Earlier notes";
+
 const BACK_IS_NEW = { section: HISTORY, fact: BACK };
 const PEDALS_ARE_NEW = { section: EQUIPMENT, fact: PEDALS };
 const IRON_IS_NEW = { section: MEDICAL, fact: IRON };
@@ -100,8 +102,8 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
   const expectStored = (section: string, ...lines: string[]): void =>
     expect(linesStoredIn(memory, section)).toEqual(expect.arrayContaining(lines));
 
-  const expectStoredOnce = (section: string, ...lines: string[]): void =>
-    expect(linesStoredIn(memory, section).sort()).toEqual([...lines].sort());
+  const expectStoredLines = (...lines: string[]): void =>
+    expect(linesStoredIn(memory, HISTORY)).toEqual(lines);
 
   describe("keeps the old fact and the new one", () => {
     it.each([
@@ -219,7 +221,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
     });
   });
 
-  describe("stores each fact once, with the line of the injury cut off", () => {
+  describe("keeps the part that it did not show below the text of the AI", () => {
     const HILLS_IN_NEW_WORDS = "- Recovers well after long climbs now";
 
     function storeWithTheCutAt(text: string, history: string): void {
@@ -235,7 +237,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
 
       await flush({ saves: [BACK_IS_NEW] });
 
-      expectStoredOnce(HISTORY, HILLS, KNEE, BACK);
+      expectStoredLines(HILLS, BACK, EARLIER, KNEE);
     });
 
     it("when the AI knows the injury from the conversation", async () => {
@@ -243,7 +245,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
 
       await flush({ saves: [{ section: HISTORY, fact: KNEE }] });
 
-      expectStoredOnce(HISTORY, HILLS, KNEE);
+      expectStoredLines(HILLS, KNEE, EARLIER, KNEE);
     });
 
     it("when two lines of the section have the same words", async () => {
@@ -252,13 +254,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
 
       await flush({ saves: [{ section: HISTORY, fact, dropsWhatItSaw: true }] });
 
-      expect(linesStoredIn(memory, HISTORY)).toEqual([
-        "Left knee:",
-        "- hurts",
-        BACK,
-        "Right knee:",
-        "- hurts",
-      ]);
+      expectStoredLines("Left knee:", "- hurts", BACK, EARLIER, "Right knee:", "- hurts");
     });
 
     it("when the same line stands twice under one heading and the cut is between them", async () => {
@@ -271,7 +267,8 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
 
       await flush({ saves: [{ section: HISTORY, fact, dropsWhatItSaw: true }] });
 
-      expectStoredOnce(HISTORY, "### Monday", "- Rode 40 km", BACK, "- Rode 40 km");
+      const kept = ["### Monday", "- Rode 40 km"];
+      expectStoredLines("### Monday", "- Rode 40 km", BACK, EARLIER, ...kept);
     });
 
     it("when the AI writes a line that it saw in new words", async () => {
@@ -281,7 +278,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         saves: [{ section: HISTORY, fact: HILLS_IN_NEW_WORDS, dropsWhatItSaw: true }],
       });
 
-      expectStoredOnce(HISTORY, HILLS_IN_NEW_WORDS, KNEE);
+      expectStoredLines(HILLS_IN_NEW_WORDS, EARLIER, KNEE);
     });
 
     it("when a second save writes the line of the first save in new words", async () => {
@@ -291,7 +288,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         saves: [BACK_IS_NEW, { section: HISTORY, fact: HILLS_IN_NEW_WORDS, dropsWhatItSaw: true }],
       });
 
-      expectStoredOnce(HISTORY, HILLS_IN_NEW_WORDS, KNEE);
+      expectStoredLines(HILLS_IN_NEW_WORDS, EARLIER, KNEE);
     });
 
     it("when the AI writes its own heading in two saves", async () => {
@@ -305,76 +302,76 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         ],
       });
 
-      expectStoredOnce(HISTORY, "### Injuries", SADDLE, KNEE);
+      expectStoredLines("### Injuries", SADDLE, EARLIER, KNEE);
     });
   });
 
-  describe("puts a line that it did not show back in its place", () => {
+  describe("keeps the part that it did not show with the names above it", () => {
     it.each([
       {
         when: "the AI writes the same words under another label",
         stored: ["Left knee:", "- hurts"],
         cutAt: "Left knee:",
         sent: ["Right knee:", "- hurts"],
-        after: ["Right knee:", "- hurts", "Left knee:", "- hurts"],
+        kept: ["Left knee:", "- hurts"],
       },
       {
         when: "the AI writes the same words under another line of an indented list",
         stored: ["- Left knee", "\t- hurts"],
         cutAt: "- Left knee",
         sent: ["- Right knee", "\t- hurts"],
-        after: ["- Right knee", "\t- hurts", "- Left knee", "\t- hurts"],
+        kept: ["- Left knee", "\t- hurts"],
       },
       {
         when: "the AI changes the order of the headings",
         stored: ["### Healed", "- Broken arm", "### Now", "- Asthma", "- Inhaler every day"],
         cutAt: "- Inhaler every day",
         sent: ["### Now", "- Asthma", "### Healed", "- Broken arm"],
-        after: ["### Now", "- Asthma", "- Inhaler every day", "### Healed", "- Broken arm"],
+        kept: ["### Now", "- Inhaler every day"],
       },
       {
         when: "the AI takes out its heading",
         stored: ["### Now", "- Asthma", "- Inhaler every day"],
         cutAt: "- Inhaler every day",
         sent: ["- No asthma any more"],
-        after: ["- No asthma any more", "### Now", "- Inhaler every day"],
+        kept: ["### Now", "- Inhaler every day"],
       },
       {
         when: "the AI writes a list under the label that it had for plain text",
         stored: ["Left knee:", "swollen"],
         cutAt: "Left knee:",
         sent: ["Left knee:", "- hurts"],
-        after: ["Left knee:", "- hurts", "Left knee:", "swollen"],
+        kept: ["Left knee:", "swollen"],
       },
       {
         when: "the AI moves the line above it to the right",
         stored: ["- Left knee", "  - hurts"],
         cutAt: "  - hurts",
         sent: ["  - Left knee", "  - Right knee"],
-        after: ["  - Left knee", "    - hurts", "  - Right knee"],
+        kept: ["- Left knee", "  - hurts"],
       },
       {
         when: "it stands under a line with two spaces because of a tab",
         stored: ["  - Left knee", "\t- hurts"],
         cutAt: "  - Left knee",
         sent: ["  - Left knee", "  - Right knee"],
-        after: ["  - Left knee", "\t- hurts", "  - Right knee"],
+        kept: ["  - Left knee", "\t- hurts"],
       },
       {
         when: "the AI writes one heading for two equal ones",
         stored: ["### Now", "- Asthma", "### Now", "- Inhaler every day"],
         cutAt: "- Inhaler every day",
         sent: ["### Now", "- Asthma"],
-        after: ["### Now", "- Asthma", "- Inhaler every day"],
+        kept: ["### Now", "- Inhaler every day"],
       },
       {
         when: "it has no heading and the AI writes one",
         stored: [HILLS, KNEE],
         cutAt: KNEE,
         sent: ["## Now", BACK],
-        after: [KNEE, "### Now", BACK],
+        kept: [KNEE],
       },
-    ])("when $when", async ({ stored, cutAt, sent, after }) => {
+    ])("when $when", async ({ stored, cutAt, sent, kept }) => {
       store([
         [FILLER, ""],
         [HISTORY, stored.join("\n")],
@@ -383,7 +380,8 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
 
       await flush({ saves: [{ section: HISTORY, fact: sent.join("\n"), dropsWhatItSaw: true }] });
 
-      expect(linesStoredIn(memory, HISTORY)).toEqual(after);
+      const fromTheAi = sent.map((line) => line.replace(/^## /u, "### "));
+      expectStoredLines(...fromTheAi, EARLIER, ...kept);
     });
   });
 
@@ -403,7 +401,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
       ],
     });
 
-    expect(linesStoredIn(memory, HISTORY)).toEqual([BACK, "### Now", "- Inhaler"]);
+    expectStoredLines(BACK, EARLIER, "### Now", "- Asthma", "- Inhaler");
   });
 
   describe("replaces a section that it showed in full", () => {

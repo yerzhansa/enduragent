@@ -14,10 +14,11 @@ import {
   unionProvenance,
   type SourceProvenance,
 } from "../provenance.js";
+import { WHICH_NOTE_COUNTS } from "../sport/memory-parts.js";
 import { todayInTZ } from "../sport/user-time.js";
 import { wrapAthleteContextFence } from "./prompt-fence.js";
 import { ATHLETE_CONTEXT_MAX_CHARS } from "./system-prompt.js";
-import { keepingUnseenLines, linesShownInFull } from "./unseen-lines.js";
+import { keepingUnseenText, type ShownText } from "./unseen-text.js";
 
 export const SOFT_THRESHOLD_RATIO = 0.8;
 
@@ -68,11 +69,11 @@ write, so include ALL current facts for that section, not just new ones.
 Use the ledger_append tool to record dated events (decisions, overrides,
 illness, experiment outcomes); ledger entries are appended, never replaced.`;
 
-function renderCurrentMemory(memory: MemoryStorePort): { fenced: string; shownInFull: string } {
+function renderCurrentMemory(memory: MemoryStorePort): { fenced: string; shown: ShownText } {
   const current = memory.getContextWithProvenance?.() ?? { text: memory.getContext() };
   const text = current.text || "No athlete data stored yet.";
   const shown = { text, maxChars: ATHLETE_CONTEXT_MAX_CHARS };
-  return { fenced: wrapAthleteContextFence(shown), shownInFull: linesShownInFull(shown) };
+  return { fenced: wrapAthleteContextFence(shown), shown };
 }
 
 function buildFlushUserPrompt(
@@ -100,11 +101,14 @@ Dating discipline for durable facts:
   (athlete, coach, intervals.icu) and the date it was last confirmed.
   Example: "${example}".
 - When carrying an unchanged fact forward, keep its existing source and date;
-  re-date a fact only when this conversation re-confirmed it.
+  re-date a fact only when this conversation re-confirmed it. A fact without its
+  own date that stands below an "### Added YYYY-MM-DD" line gets that date.
 - If a fact's date is more than 6 months before today, keep the fact and
   append "(re-confirm)" so it can be verified with the athlete.
 - Never write "_updated:" lines yourself; the system stamps each section's
   update date automatically.
+
+${WHICH_NOTE_COUNTS}
 
 Keep each section under ~${MEMORY_SECTION_BUDGET_CHARS} characters. When a
 section would grow past that, do NOT let it balloon: move the dated or episodic
@@ -207,6 +211,7 @@ export async function runMemoryFlush(params: {
   }
   let writes = 0;
   let ledgerAppends = 0;
+  const today = todayInTZ(params.tz ?? "UTC");
   const currentMemory = renderCurrentMemory(params.memory);
   const conversationProvenance = provenanceOfMessages(params.messages);
   const beforeWrite = async (): Promise<void> => params.beforeWrite?.();
@@ -215,7 +220,7 @@ export async function runMemoryFlush(params: {
   );
   const flushTools = {
     memory_write: createFlushMemoryWriteTool(
-      keepingUnseenLines(params.memory, currentMemory.shownInFull),
+      keepingUnseenText(params.memory, currentMemory.shown, today),
       params.memorySections,
       (section) =>
         unionProvenance(
@@ -245,11 +250,7 @@ export async function runMemoryFlush(params: {
       ...params.messages,
       {
         role: "user" as const,
-        content: buildFlushUserPrompt(
-          params.memorySections,
-          currentMemory.fenced,
-          todayInTZ(params.tz ?? "UTC"),
-        ),
+        content: buildFlushUserPrompt(params.memorySections, currentMemory.fenced, today),
       },
     ],
     tools: flushTools,

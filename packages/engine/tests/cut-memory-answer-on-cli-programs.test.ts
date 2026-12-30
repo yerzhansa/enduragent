@@ -32,6 +32,9 @@ const HILLS = "- Recovers slowly after long climbs";
 const RIDE = "steady legs and a light wind all the way";
 const RIDE_IN_RUSSIAN = "ровный темп и слабый ветер всю дорогу";
 
+const ADDED = expect.stringMatching(/^### Added \d{4}-\d{2}-\d{2}$/u) as string;
+const EARLIER = "### Earlier notes";
+
 const LIMIT_OF_THE_APP = 60_000;
 const CODEX = "0.146.0";
 const MARGIN = 1.2;
@@ -192,7 +195,7 @@ describe("a memory answer that is too long for the program", () => {
     { ...UNKNOWN_MODEL, count: 300 },
     { ...KNOWN_MODEL, count: 300 },
     { ...CLAUDE, count: 900 },
-  ])("puts a new line in its place, through $program,", ({ count, ...program }) => {
+  ])("puts new text on top of the stored text, through $program,", ({ count, ...program }) => {
     const storedWithoutRides = (): string[] =>
       linesStoredIn(memory, HISTORY).filter((line) => !line.includes(RIDE));
 
@@ -250,20 +253,21 @@ describe("a memory answer that is too long for the program", () => {
       const answers = await save(sent);
 
       expect(answers).toEqual([expect.stringContaining('"saved":true')]);
-      expect(storedWithoutRides()).toEqual([...stored, ...sent]);
+      expect(storedWithoutRides()).toEqual([ADDED, ...sent, EARLIER, ...stored]);
     });
 
-    it("under its own heading, not at the end", async () => {
-      store(["### Left knee", "- hurts", "### Right knee", "- fine"]);
+    it("with the heading that the AI wrote above it", async () => {
+      const stored = ["### Left knee", "- hurts", "### Right knee", "- fine"];
+      store(stored);
 
       await save(["### Left knee", "- swollen"]);
 
       expect(storedWithoutRides()).toEqual([
+        ADDED,
         "### Left knee",
-        "- hurts",
         "- swollen",
-        "### Right knee",
-        "- fine",
+        EARLIER,
+        ...stored,
       ]);
     });
 
@@ -272,21 +276,16 @@ describe("a memory answer that is too long for the program", () => {
 
       await save([BACK]);
 
-      expect(storedWithoutRides()).toEqual([BACK, "### Right knee", "- fine"]);
+      expect(storedWithoutRides()).toEqual([ADDED, BACK, EARLIER, "### Right knee", "- fine"]);
     });
 
-    it("under the heading that the AI wrote before, stored once", async () => {
+    it("each save as its own part, the last one first", async () => {
       store(["- Rides since 1998"]);
 
       for (const weight of [79, 78, 77]) await save(["## Body", `- Weight ${weight} kg`]);
 
-      expect(storedWithoutRides()).toEqual([
-        "- Rides since 1998",
-        "### Body",
-        "- Weight 79 kg",
-        "- Weight 78 kg",
-        "- Weight 77 kg",
-      ]);
+      const parts = [77, 78, 79].map((weight) => [ADDED, "### Body", `- Weight ${weight} kg`]);
+      expect(storedWithoutRides()).toEqual([...parts.flat(), EARLIER, "- Rides since 1998"]);
     });
 
     it("and names each line that it did not add", async () => {
@@ -295,9 +294,16 @@ describe("a memory answer that is too long for the program", () => {
       const [answer = ""] = await save(["### Left knee", "- hurts", "- swollen"]);
 
       const { data } = JSON.parse(answer);
-      expect(data).toMatchObject({ saved: true, notAdded: ["### Left knee", "- hurts"] });
-      expect(data.note).not.toContain("Your new lines were added");
-      expect(storedWithoutRides()).toEqual(["### Left knee", "- hurts", "- swollen"]);
+      expect(data).toMatchObject({ saved: true, notAdded: ["- hurts"] });
+      expect(data.note).toContain("The lines in notAdded were left out");
+      expect(storedWithoutRides()).toEqual([
+        ADDED,
+        "### Left knee",
+        "- swollen",
+        EARLIER,
+        "### Left knee",
+        "- hurts",
+      ]);
     });
 
     it("and says how many lines it did not add when the names do not fit", async () => {
@@ -307,7 +313,7 @@ describe("a memory answer that is too long for the program", () => {
 
       expect(program.cut(answer)).toBe(answer);
       expect(JSON.parse(answer).data).toMatchObject({ saved: true, notAddedCount: count - 1 });
-      expect(storedWithoutRides()).toEqual([BACK]);
+      expect(storedWithoutRides()).toEqual([ADDED, BACK, EARLIER]);
     });
   });
 

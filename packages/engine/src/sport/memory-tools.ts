@@ -15,16 +15,21 @@ import {
 } from "./ledger-event.js";
 import type { SourceProvenance } from "../provenance.js";
 import { UNKNOWN_PROVENANCE, unionProvenance } from "../provenance.js";
+import { addedOn, withNewTextOnTop } from "./memory-parts.js";
 import {
   dropsUnseenText,
   fitsInToolAnswer,
+  forgetTextWithoutItsAnswer,
   isCutInInstructions,
+  recordGrown,
+  recordRefused,
   recordSaved,
   recordShown,
-  sectionWithNewLines,
   textForCoach,
+  wasRefusedInReply,
   type ToolCall,
 } from "./shown-sections.js";
+import { todayInTZ } from "./user-time.js";
 
 function bindMemoryToolResult(
   memory: MemoryStorePort,
@@ -48,58 +53,69 @@ function buildMemoryWriteDescription(sections: readonly MemorySectionSpec[]): st
   );
 }
 
-function addNewLines(
-  memory: MemoryStorePort,
-  section: string,
-  content: string,
-  call: ToolCall,
-): unknown {
-  const { text, hasNewLines, notAdded } = sectionWithNewLines(memory, section, content);
-  const rule = `"${section}" is too long to show here in full, so a save can only add lines to it. No stored line was changed or removed.`;
-  if (!hasNewLines) {
-    return { saved: false, reason: `Every line of this save is stored already. ${rule}` };
+interface UnseenSave {
+  readonly memory: MemoryStorePort;
+  readonly section: string;
+  readonly content: string;
+  readonly call: ToolCall;
+}
+
+function addOnTop({ memory, section, content, call }: UnseenSave, today: string): unknown {
+  forgetTextWithoutItsAnswer(memory, section, call);
+  const stored = memory.readSection(section) ?? "";
+  const { text, hasNewText, leftOut } = withNewTextOnTop(
+    { stored, shownAs: textForCoach(memory, section) ?? "", sent: content },
+    today,
+  );
+  const unchanged = `No stored text of "${section}" was changed or removed.`;
+  const howToCorrect = "If one of these lines corrects a newer stored note, save that line alone.";
+  if (!hasNewText) {
+    return {
+      saved: false,
+      reason: `Every line of this save is stored already, so nothing was written. ${unchanged} ${howToCorrect}`,
+    };
   }
   const provenance = unionProvenance(
     memory.provenanceForSection?.(section),
     getTurnContext(call)?.provenance.value ?? UNKNOWN_PROVENANCE,
   );
   memory.writeSection(section, text, "chat-tool", provenance);
-  if (notAdded.length === 0) return { saved: true, note: `Your new lines were added. ${rule}` };
-  const note = `Only the new lines were added. The lines in notAdded are stored already, under the same heading. ${rule}`;
+  recordGrown(memory, section, stored, call);
+  const note = `${unchanged} Your text now stands above it, under "${addedOn(today)}". Next time send only what is new or changed.`;
+  if (leftOut.length === 0) return { saved: true, note };
   const naming = (count: number) => ({
     saved: true,
-    note,
-    notAddedCount: notAdded.length,
-    notAdded: notAdded.slice(0, count),
+    note: `${note} The lines in notAdded were left out, because they are stored already under the same headings. ${howToCorrect}`,
+    notAddedCount: leftOut.length,
+    notAdded: leftOut.slice(0, count),
   });
-  let count = notAdded.length;
+  let count = leftOut.length;
   while (count > 0 && call.answerFits?.(naming(count)) === false) count = Math.floor(count / 2);
   return naming(count);
 }
 
-function refuseUnseenSave(
-  memory: MemoryStorePort,
-  section: string,
-  content: string,
-  call: ToolCall,
-  bindProvenance: boolean,
+function refuseOrAddOnTop(
+  save: UnseenSave,
+  { today, bindProvenance }: { today: string; bindProvenance: boolean },
 ): unknown {
+  const { memory, section, call } = save;
   const currentContent = textForCoach(memory, section);
   const refusal = {
     saved: false,
     reason:
       `Nothing was replaced: "${section}" holds facts that you had not seen when you wrote this save. ` +
-      "Save again with the facts that still hold. " +
-      "If that is refused too, keep every line of currentContent in its order and add what changed.",
+      "Save again with the facts that still hold.",
     currentContent,
   };
-  if (call.answerFits?.(refusal) === false) return addNewLines(memory, section, content, call);
+  if (call.answerFits?.(refusal) === false) return addOnTop(save, today);
   if (currentContent === undefined || !fitsInToolAnswer(currentContent)) {
     return {
       saved: false,
       reason: `Nothing was replaced: "${section}" cannot be shown here in full. Save the new fact with type='daily'.`,
     };
   }
+  if (wasRefusedInReply(section, call)) return addOnTop(save, today);
+  recordRefused(section, call);
   recordShown(memory, [section], "memory_write", call);
   return bindProvenance
     ? bindToolResult(refusal, memory.provenanceForSection?.(section) ?? UNKNOWN_PROVENANCE)
@@ -332,7 +348,7 @@ export function createMemoryQueryTool(memory: MemoryStorePort, bindProvenance: b
 export function createMemoryTools(
   memory: MemoryStorePort,
   sections: readonly MemorySectionSpec[],
-  opts?: { bindProvenance?: boolean; injectedSectionNames?: readonly string[] },
+  opts?: { bindProvenance?: boolean; injectedSectionNames?: readonly string[]; tz?: string },
 ) {
   if (sections.length === 0) {
     throw new Error(
@@ -377,7 +393,8 @@ export function createMemoryTools(
           const hidden =
             hiddenNames.includes(input.section) || isCutInInstructions(input.section, call);
           if (hidden && dropsUnseenText(memory, input.section, input.content, call)) {
-            return refuseUnseenSave(memory, input.section, input.content, call, bindProvenance);
+            const save = { memory, section: input.section, content: input.content, call };
+            return refuseOrAddOnTop(save, { today: todayInTZ(opts?.tz ?? "UTC"), bindProvenance });
           }
           memory.writeSection(input.section, input.content, "chat-tool");
           if (hidden) recordSaved(memory, input.section, call);
