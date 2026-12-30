@@ -1,7 +1,7 @@
-import type { UnusableKeyFolder } from "@enduragent/coach-contract";
+import { KEY_FOLDER_NAMES, type UnusableKeyFolder } from "@enduragent/coach-contract";
 
-export const CREDENTIAL_DIRECTORY_NAME = "credentials-v1";
-export const LEGACY_TELEGRAM_DIRECTORY_NAME = "telegram-channel-v1";
+export const CREDENTIAL_DIRECTORY_NAME = KEY_FOLDER_NAMES["key-folder-unusable"];
+export const LEGACY_TELEGRAM_DIRECTORY_NAME = KEY_FOLDER_NAMES["telegram-folder-unusable"];
 
 const KEY_FOLDERS_ARGUMENT = "--enduragent-key-folders=";
 

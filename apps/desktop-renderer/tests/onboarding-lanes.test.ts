@@ -125,6 +125,8 @@ describe("setup lanes", () => {
       "encryption-unavailable": { provider: "provider", training: "training" },
       "unsafe-backend": { provider: "provider", training: "training" },
       "storage-failed": { provider: "provider", training: "training" },
+      "key-folder-unusable": { provider: "provider", training: "training" },
+      "telegram-folder-unusable": { provider: "provider", training: "training" },
       "storage-uncertain": { provider: "provider", training: "training" },
       "runtime-unavailable": { provider: "provider", training: "training" },
       "credential-status-unavailable": { provider: "provider", training: "training" },

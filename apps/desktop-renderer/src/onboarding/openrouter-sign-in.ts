@@ -1,3 +1,4 @@
+import type { UnusableKeyFolder } from "@enduragent/coach-contract";
 import type {
   OnboardingBridge,
   OnboardingLlmConfiguration,
@@ -24,6 +25,7 @@ export type OpenRouterSignInFailure =
   | "not-finished"
   | "unreachable"
   | "not-saved"
+  | UnusableKeyFolder
   | "saved-not-active";
 
 export type OpenRouterSignInSurface =

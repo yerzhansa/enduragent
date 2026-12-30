@@ -101,6 +101,7 @@ interface EnduragentAuth {
 }
 
 type DesktopPlatformProjection = import("./platform-copy").DesktopPlatformProjection;
+type UnusableKeyFolder = import("@enduragent/coach-contract").UnusableKeyFolder;
 type DesktopAttachmentAdmission = import("@enduragent/coach-contract").AttachmentAdmissionReadModel;
 type DesktopDroppedChatAttachmentEvent =
   | { readonly phase: "started"; readonly operationId: string }
@@ -329,6 +330,7 @@ type CredentialWriteResult =
         | "encryption-unavailable"
         | "unsafe-backend"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "training-account-mismatch";
     }
@@ -358,6 +360,7 @@ type CredentialDeleteResult =
         | "managed-by-environment"
         | "encryption-unavailable"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "runtime-state-diverged";
     }
@@ -390,6 +393,7 @@ type DesktopIntervalsCredentialMutationRefusalReason =
   | "encryption-unavailable"
   | "unsafe-backend"
   | "storage-failed"
+  | UnusableKeyFolder
   | "runtime-unavailable";
 
 type DesktopIntervalsCredentialMutationResult =

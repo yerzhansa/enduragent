@@ -1,8 +1,10 @@
+import type { UnusableKeyFolder } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
 
 export interface DesktopPlatformProjection {
   readonly platform: "darwin" | "win32";
   readonly firstDayOfWeek: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  readonly keyFolders?: Readonly<Record<UnusableKeyFolder, string>>;
   readonly capabilities: {
     readonly codexAgent: boolean;
   };

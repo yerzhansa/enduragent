@@ -1,4 +1,8 @@
-import { KEYLESS_LLM_PROVIDERS, isKeylessProvider } from "@enduragent/coach-contract";
+import {
+  KEYLESS_LLM_PROVIDERS,
+  isKeylessProvider,
+  type UnusableKeyFolder,
+} from "@enduragent/coach-contract";
 import {
   DESKTOP_CREDENTIAL_SLOTS,
   type ClaudeCliState,
@@ -86,6 +90,7 @@ export type OnboardingErrorCode =
   | "encryption-unavailable"
   | "unsafe-backend"
   | "storage-failed"
+  | UnusableKeyFolder
   | "storage-uncertain"
   | "runtime-unavailable"
   | "credential-status-unavailable"

@@ -19,6 +19,7 @@ import {
 import { repairRetrying } from "../../settings/credential-repair";
 import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
+import { MessageWithHelp, unusableKeyFolderMessage } from "../key-folder-message";
 import { SetupRow } from "../onboarding/SetupRow";
 import { InlineConfirmation } from "@enduragent/ui";
 import {
@@ -323,6 +324,7 @@ export function CredentialSettingsFeedback(): ReactElement | null {
         : loading
           ? say("settings.credentials.loading")
           : "";
+  const unusableFolder = current?.unusableFolder;
   const revokeFailed =
     "announcement" in state &&
     state.announcement.startsWith(INTERVALS_DISCONNECT_COPY.revokeFailed);
@@ -364,7 +366,11 @@ export function CredentialSettingsFeedback(): ReactElement | null {
             aria-live="polite"
             aria-atomic="true"
           >
-            {announcement}
+            {unusableFolder === undefined ? (
+              announcement
+            ) : (
+              <MessageWithHelp message={unusableKeyFolderMessage(unusableFolder)} />
+            )}
           </p>
         )}
         {loadError || repairRequired !== null || canRetryRecovery || canReset ? (

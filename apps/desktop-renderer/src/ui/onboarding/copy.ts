@@ -14,6 +14,7 @@ import {
   FREE_COACH_STARTER_CREDITS_FALLBACK,
   freeCoachCountCopy,
 } from "../free-coach/copy";
+import { unusableKeyFolderMessage } from "../key-folder-message";
 import {
   IDLE_OPENROUTER_SIGN_IN,
   type OpenRouterSignInView,
@@ -26,6 +27,8 @@ export const ERROR_COPY: Readonly<Record<OnboardingErrorCode, Message>> = {
   "encryption-unavailable": platformCredentialEncryptionUnavailable(),
   "unsafe-backend": msg("setup.error.unsafeBackend"),
   "storage-failed": msg("setup.error.storageFailed"),
+  "key-folder-unusable": unusableKeyFolderMessage("key-folder-unusable"),
+  "telegram-folder-unusable": unusableKeyFolderMessage("telegram-folder-unusable"),
   "storage-uncertain": msg("setup.error.storageUncertain"),
   "runtime-unavailable": msg("setup.error.runtimeUnavailable"),
   "credential-status-unavailable": msg("setup.error.credentialStatusUnavailable"),

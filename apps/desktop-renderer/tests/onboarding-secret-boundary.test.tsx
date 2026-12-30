@@ -83,6 +83,8 @@ type ExpectedOpenRouterSignInResult =
         | "not-finished"
         | "unreachable"
         | "not-saved"
+        | "key-folder-unusable"
+        | "telegram-folder-unusable"
         | "saved-not-active"
         | "clipboard-no-code"
         | "clipboard-unavailable"
