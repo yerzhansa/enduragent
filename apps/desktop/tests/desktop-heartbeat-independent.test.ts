@@ -47,25 +47,18 @@ describe("desktop heartbeat stays independent of usage data", () => {
   });
 
   it.each([
-    {
-      release: "an official release with every usage-data switch off",
-      official: true,
-      environment: USAGE_OFF_ENVIRONMENT,
-      requests: 1,
-    },
-    {
-      release: "an official release with ENDURAGENT_NO_USAGE_PING=1",
-      official: true,
-      environment: { ENDURAGENT_NO_USAGE_PING: "1" },
-      requests: 0,
-    },
-    {
-      release: "a release that is not official",
-      official: false,
-      environment: {},
-      requests: 0,
-    },
-  ])("sends $requests heartbeats from $release", async ({ official, environment, requests }) => {
+    [
+      "sends from an official release when every usage-data switch is off",
+      { official: true, environment: USAGE_OFF_ENVIRONMENT },
+      1,
+    ],
+    [
+      "sends nothing when ENDURAGENT_NO_USAGE_PING=1",
+      { official: true, environment: { ENDURAGENT_NO_USAGE_PING: "1" } },
+      0,
+    ],
+    ["sends nothing from an unofficial release", { official: false, environment: {} }, 0],
+  ])("%s", async (_title, { official, environment }, requests) => {
     const root = await mkdtemp(join(tmpdir(), "desktop-heartbeat-independent-"));
     roots.push(root);
     const request = vi.fn(async () => new Response(null, { status: 204 }));
