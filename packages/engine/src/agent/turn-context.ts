@@ -56,6 +56,7 @@ export interface TurnContext {
   readonly readToolCache: Map<string, unknown>;
   readonly turnWrites: TurnWriteRecord;
   readonly savedNotes: TurnSavedNotes;
+  readonly acted: Set<string>;
   readonly toolExecution: {
     failureCount: number;
     readonly failedTools: Set<string>;
@@ -104,6 +105,7 @@ export function createTurnContext({
     readToolCache: new Map<string, unknown>(),
     turnWrites: { writesCommitted: 0, notesSaved: 0 },
     savedNotes: { before: savedBefore, told: new Set(), keep: onNoteSaved },
+    acted: new Set(),
     toolExecution: { failureCount: 0, failedTools: new Set() },
     provenance: { value: EMPTY_PROVENANCE },
     referenceProvenance,
@@ -123,6 +125,11 @@ export function getTurnContext(options: unknown): TurnContext | undefined {
   return (candidate as Partial<BrandedTurnContext>)[TURN_CONTEXT_BRAND] === true
     ? (candidate as TurnContext)
     : undefined;
+}
+
+export function markActed(options: unknown): void {
+  const id = (options as { toolCallId?: unknown } | null | undefined)?.toolCallId;
+  if (typeof id === "string") getTurnContext(options)?.acted.add(id);
 }
 
 export function markTurnToolFailure(context: unknown, toolName: string): void {

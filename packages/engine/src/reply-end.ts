@@ -1,5 +1,5 @@
 import type { FinishReason } from "ai";
-import type { GenerateResult } from "./sport.js";
+import type { GenerateResult, ReplyStep } from "./sport.js";
 
 export interface StreamEnd {
   readonly reason: FinishReason;
@@ -33,6 +33,39 @@ export function replyEnd(
   if (isEmpty) return "empty";
   if (reason === "tool-calls") return "tool-step";
   return reason === "length" || reason === "content-filter" ? "cut" : "finished";
+}
+
+const lastStepWithText = (steps: readonly ReplyStep[]): number =>
+  steps.map(({ text }) => text.trim() !== "").lastIndexOf(true);
+
+export const lastTextIn = (steps: readonly ReplyStep[]): string =>
+  steps[lastStepWithText(steps)]?.text ?? "";
+
+export function textOfReply(
+  reply: Pick<
+    GenerateResult,
+    "text" | "finishReason" | "rawFinishReason" | "endMark" | "replySteps"
+  >,
+  acted: ReadonlySet<string>,
+): string {
+  const {
+    text,
+    finishReason: reason,
+    rawFinishReason: rawReason,
+    endMark,
+    replySteps = [],
+  } = reply;
+  const said = lastTextIn(replySteps);
+  if (text.trim() !== "" || said === "") return text;
+  const calls = replySteps.flatMap(({ toolCallIds }) => toolCallIds);
+  const callsSince = replySteps
+    .slice(lastStepWithText(replySteps))
+    .flatMap(({ toolCallIds }) => toolCallIds);
+  const isUsedOnce = (id: string) => calls.indexOf(id) === calls.lastIndexOf(id);
+  const onlyActed =
+    callsSince.length > 0 && callsSince.every((id) => acted.has(id) && isUsedOnce(id));
+  const end = replyEnd({ reason, rawReason, endMark, text: said, textBefore: "" });
+  return onlyActed && end === "finished" ? said : text;
 }
 
 export function reachedStepLimit(

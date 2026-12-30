@@ -43,7 +43,7 @@ import {
 import { ensureClaudeCliReady } from "./agent/claude-cli/probe.js";
 import type { GenerateOpts, GenerateResult, UsageFieldsSource } from "./llm-types.js";
 import { cacheTokenDetails, usageFieldsFromResult } from "./llm-types.js";
-import type { FinishedStepUsage, ModelStreamActivity } from "./sport.js";
+import type { FinishedStepUsage, ModelStreamActivity, ReplyStep } from "./sport.js";
 import { reportsProviderCost } from "./provider-cost.js";
 import { streamBroke } from "./reply-end.js";
 import { providerStreamWatch, withProviderStreamWatch } from "./stream-liveness.js";
@@ -398,6 +398,7 @@ export class LLM {
         usage,
         totalUsage,
         steps: steps.length,
+        replySteps: replyStepsOf(steps),
         answeredByFallback: this.answeredByFallback(steps),
         providerReportedCostUsd: reportsProviderCost(this.profile.provider)
           ? providerReportedCostFromSteps(steps)
@@ -418,6 +419,7 @@ export class LLM {
       usage: result.usage,
       totalUsage: result.totalUsage,
       steps: result.steps.length,
+      replySteps: replyStepsOf(result.steps),
       answeredByFallback: this.answeredByFallback(result.steps),
       providerReportedCostUsd: reportsProviderCost(this.profile.provider)
         ? providerReportedCostFromSteps(result.steps)
@@ -515,6 +517,17 @@ function streamEnd(part: {
     endMark: providerStreamWatch()?.endMark,
   };
 }
+
+const replyStepsOf = (
+  steps: readonly {
+    readonly text: string;
+    readonly toolCalls: readonly { readonly toolCallId: string }[];
+  }[],
+): ReplyStep[] =>
+  steps.map(({ text, toolCalls }) => ({
+    text,
+    toolCallIds: toolCalls.map(({ toolCallId }) => toolCallId),
+  }));
 
 interface FinishedAiSdkStep {
   readonly usage: LanguageModelUsage;

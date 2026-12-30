@@ -132,6 +132,11 @@ export type ModelStreamActivity =
   | { readonly type: "tool_start"; readonly toolCallId: string }
   | { readonly type: "tool_end"; readonly toolCallId: string };
 
+export interface ReplyStep {
+  readonly text: string;
+  readonly toolCallIds: readonly string[];
+}
+
 export interface GenerateResult {
   text: string;
   toolCalls: Array<{
@@ -146,6 +151,7 @@ export interface GenerateResult {
   usage: LanguageModelUsage;
   totalUsage?: LanguageModelUsage;
   steps?: number;
+  replySteps?: readonly ReplyStep[];
   answeredByFallback?: string;
   providerReportedCostUsd?: number;
   catalogRevision?: number;

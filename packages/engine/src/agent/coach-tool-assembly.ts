@@ -17,8 +17,8 @@ import { evictMemoryReadEntries, memoizeReadTool } from "./read-memoizer.js";
 import { answerSavedBefore, keepSavedNote } from "./saved-notes.js";
 import { provenanceFromToolResult } from "./tool-provenance.js";
 import { capToolResult, TOOL_RESULT_MAX_TOKENS } from "./tool-result-cap.js";
-import { getTurnContext, type TurnContext } from "./turn-context.js";
-import { committedWriteSummary } from "./turn-write-outcomes.js";
+import { getTurnContext, markActed, type TurnContext } from "./turn-context.js";
+import { committedWriteSummary, wasSavedBefore } from "./turn-write-outcomes.js";
 import { WorkoutPreparationTurns } from "./workout-preparation.js";
 
 export const REPLAY_UNSAFE_TOOL_NAMES = new Set([
@@ -88,13 +88,17 @@ function wrapWriteTool(memory: MemoryStorePort, name: string, tool: Tool): Tool 
     execute: async (input: unknown, options: unknown) => {
       const ctx = getTurnContext(options);
       const savedBefore = answerSavedBefore(ctx, name, input);
-      if (savedBefore !== null) return savedBefore;
+      if (savedBefore !== null) {
+        markActed(options);
+        return savedBefore;
+      }
       const result = await runWithWriteProvenance(
         memory,
         ctx?.provenance.value ?? UNKNOWN_PROVENANCE,
         () => (inner as (i: unknown, o: unknown) => unknown)(input, options),
       );
       const summary = committedWriteSummary(name, result);
+      if (summary !== undefined || wasSavedBefore(result)) markActed(options);
       const record = ctx?.turnWrites;
       if (record !== undefined && summary !== undefined) {
         record.writesCommitted++;

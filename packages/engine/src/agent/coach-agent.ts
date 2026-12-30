@@ -5,7 +5,7 @@ import {
   transcriptWriteFailureReason,
   warnFailedAfterWrite,
 } from "./turn-write-outcomes.js";
-import { EmptyReplyError, reachedStepLimit, requireWholeReply } from "../reply-end.js";
+import { EmptyReplyError, reachedStepLimit, requireWholeReply, textOfReply } from "../reply-end.js";
 import { recoverStepExhaustedText } from "./step-limit-recovery.js";
 import type { ModelMessage, Tool, ToolSet } from "ai";
 import { retryWithBackoff } from "@enduragent/kernel/concurrency";
@@ -832,6 +832,7 @@ export class CoachAgent {
 
             let attemptObservedText = false;
             ctx.savedNotes.told.clear();
+            ctx.acted.clear();
             classifiedTerminalFailure = undefined;
             const onAttemptTextDelta = (delta: string): void => {
               if (!attemptObservedText && streamedText !== "") {
@@ -903,6 +904,7 @@ export class CoachAgent {
                 throw overflow;
               }
 
+              text = textOfReply({ ...result, text, finishReason }, ctx.acted);
               requireWholeReply({ ...result, finishReason }, text, streamedText);
               const resolved = await resolveTurnReply({
                 holdsText: chatTools.holdsText,

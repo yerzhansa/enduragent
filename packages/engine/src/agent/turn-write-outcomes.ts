@@ -38,6 +38,10 @@ export function committedWriteSummary(name: string, result: unknown): string | u
   return undefined;
 }
 
+export function wasSavedBefore(result: unknown): boolean {
+  return (result as { duplicate?: unknown } | null | undefined)?.duplicate === true;
+}
+
 export function savedOnlyNotes({ writesCommitted, notesSaved }: TurnWriteRecord): boolean {
   return writesCommitted > 0 && notesSaved === writesCommitted;
 }
