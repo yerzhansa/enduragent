@@ -274,6 +274,17 @@ describe("a finished reply that could not be saved", () => {
     expect(await live.act({ kind: "discard", turnId })).toEqual({ status: "accepted" });
   });
 
+  it("is lost by a restart, and nothing says that it was cut off", async () => {
+    const turnId = await unsaved(async ({ options }) => {
+      options.onTextDelta?.("Ride easy.");
+      return "Ride easy.";
+    });
+    await live.restart(undefined, () => undefined);
+    const { stopped } = await live.state();
+    expect(stopped).toMatchObject({ turnId, reason: "app-closed", text: "" });
+    expect(stopped).not.toHaveProperty("partWritten");
+  });
+
   it("Discard lets the next message go", async () => {
     const turnId = await unsaved();
     expect(textsOf(await live.state())).toEqual(["Two"]);
