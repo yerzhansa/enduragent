@@ -155,7 +155,7 @@ export function readSelectedLlmProvider(
   return evidence.storedCredentialSlots.includes(provider) ? provider : undefined;
 }
 
-const DISCONNECT_QUESTION_LIMIT_MS = 10_000;
+const REMOVED_KEY_QUESTION_LIMIT_MS = 10_000;
 
 export interface RuntimeAuthorityHooks {
   readonly afterLlmApplied?: (provider: LlmProvider) => void;
@@ -201,15 +201,15 @@ export function createConnectionRuntimeAuthority(
           : client.call("getRuntimeConfig", {}, { signal }),
       signal,
     );
-  const saysThatIntervalsHasNoKey = async (): Promise<boolean> => {
+  const saysThatItHasNoKey = async (slot: DesktopCredentialSlot): Promise<boolean> => {
     try {
-      const { intervals } = await getRuntimeConfig(
-        AbortSignal.timeout(DISCONNECT_QUESTION_LIMIT_MS),
+      const { intervals, llm } = await getRuntimeConfig(
+        AbortSignal.timeout(REMOVED_KEY_QUESTION_LIMIT_MS),
       );
-      return (
-        intervals.credential_configured === false &&
-        intervals.credential_verification_pending === false
-      );
+      return slot === "intervals-icu"
+        ? intervals.credential_configured === false &&
+            intervals.credential_verification_pending === false
+        : llm.provider === slot && llm.credential_configured === false;
     } catch {
       return false;
     }
@@ -263,9 +263,9 @@ export function createConnectionRuntimeAuthority(
       try {
         return await clearCredential(credential);
       } catch (error) {
-        if (credential !== "intervals-icu" || error instanceof CredentialRuntimeRefusal)
+        if (credential === CHATGPT_PROFILE_NAME || error instanceof CredentialRuntimeRefusal)
           throw error;
-        if (await saysThatIntervalsHasNoKey()) return "cleared";
+        if (await saysThatItHasNoKey(credential)) return "cleared";
         throw error;
       }
     },
