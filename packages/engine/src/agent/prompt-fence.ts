@@ -102,6 +102,13 @@ export function wrapAthleteContextFence(params: {
   return ATHLETE_CONTEXT_FENCE_OPEN + "\n" + body + "\n" + ATHLETE_CONTEXT_FENCE_CLOSE;
 }
 
+export function linesShownInFull({ text, maxChars }: { text: string; maxChars: number }): string {
+  const sanitized = sanitizeUntrustedText(text);
+  const shown = truncateUtf16Safe(sanitized, maxChars);
+  const isLastLineWhole = shown.length === sanitized.length || sanitized[shown.length] === "\n";
+  return isLastLineWhole ? shown : shown.slice(0, shown.lastIndexOf("\n") + 1);
+}
+
 function deepSanitize(value: unknown): unknown {
   if (typeof value === "string") return sanitizeUntrustedText(value);
   if (Array.isArray(value)) {

@@ -15,8 +15,9 @@ import {
   type SourceProvenance,
 } from "../provenance.js";
 import { todayInTZ } from "../sport/user-time.js";
-import { wrapAthleteContextFence } from "./prompt-fence.js";
+import { linesShownInFull, wrapAthleteContextFence } from "./prompt-fence.js";
 import { ATHLETE_CONTEXT_MAX_CHARS } from "./system-prompt.js";
+import { keepingUnseenLines } from "./unseen-lines.js";
 
 export const SOFT_THRESHOLD_RATIO = 0.8;
 
@@ -67,10 +68,11 @@ write, so include ALL current facts for that section, not just new ones.
 Use the ledger_append tool to record dated events (decisions, overrides,
 illness, experiment outcomes); ledger entries are appended, never replaced.`;
 
-function renderCurrentMemory(memory: MemoryStorePort): string {
+function renderCurrentMemory(memory: MemoryStorePort): { fenced: string; shownInFull: string } {
   const current = memory.getContextWithProvenance?.() ?? { text: memory.getContext() };
   const text = current.text || "No athlete data stored yet.";
-  return wrapAthleteContextFence({ text, maxChars: ATHLETE_CONTEXT_MAX_CHARS });
+  const shown = { text, maxChars: ATHLETE_CONTEXT_MAX_CHARS };
+  return { fenced: wrapAthleteContextFence(shown), shownInFull: linesShownInFull(shown) };
 }
 
 function buildFlushUserPrompt(
@@ -130,7 +132,7 @@ ${currentMemory}`;
 }
 
 function createFlushMemoryWriteTool(
-  memory: MemoryStorePort,
+  memory: Pick<MemoryStorePort, "writeSection">,
   sections: readonly MemorySectionSpec[],
   provenanceFor: (section: string) => SourceProvenance,
   beforeWrite: () => Promise<void>,
@@ -213,7 +215,7 @@ export async function runMemoryFlush(params: {
   );
   const flushTools = {
     memory_write: createFlushMemoryWriteTool(
-      params.memory,
+      keepingUnseenLines(params.memory, currentMemory.shownInFull),
       params.memorySections,
       (section) =>
         unionProvenance(
@@ -245,7 +247,7 @@ export async function runMemoryFlush(params: {
         role: "user" as const,
         content: buildFlushUserPrompt(
           params.memorySections,
-          currentMemory,
+          currentMemory.fenced,
           todayInTZ(params.tz ?? "UTC"),
         ),
       },
