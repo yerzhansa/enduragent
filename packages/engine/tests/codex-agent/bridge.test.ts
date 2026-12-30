@@ -688,6 +688,21 @@ describe("codexAgentGenerateText stateless callers (D-10)", () => {
     TEST_TIMEOUT_MS,
   );
 
+  it(
+    "still fails on an empty answer when a call without tools may take one step",
+    async () => {
+      const staged = await stage("turn-completed-empty-text");
+
+      await expect(
+        codexAgentGenerateText(
+          chatOpts({ caller: "intent-translation", tools: undefined, maxSteps: 1 }),
+          ports(staged.binaryPath),
+        ),
+      ).rejects.toThrow("without any assistant text");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
   it.each(["compact", "intent-translation"] as const)(
     "declares no tool endpoint, opts out of reasoning chatter and never streams for %s",
     async (caller) => {

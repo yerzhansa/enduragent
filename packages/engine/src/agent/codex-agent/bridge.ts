@@ -653,7 +653,11 @@ async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
     turnId = typeof turn?.turn?.id === "string" ? turn.turn.id : "";
 
     const collector = newCollector();
-    const steps = new StepCount(session.userAgent, stateless ? opts.maxSteps : undefined);
+    const isOneRequestWithTools = stateless && endpoint !== null;
+    const steps = new StepCount(
+      session.userAgent,
+      isOneRequestWithTools ? opts.maxSteps : undefined,
+    );
     const outcome = await collectTurn({
       session,
       reader,
@@ -675,7 +679,7 @@ async function attemptGeneration(input: AttemptInput): Promise<AttemptOutcome> {
         finishReason: outcome.finishReason,
         usage,
         totalUsage: usage,
-        steps: stateless ? steps.finished || collector.itemsCompleted : collector.itemsCompleted,
+        steps: (isOneRequestWithTools && steps.finished) || collector.itemsCompleted,
         toolsOffered: endpoint?.toolNames ?? [],
         costBasis: "notional",
       },
