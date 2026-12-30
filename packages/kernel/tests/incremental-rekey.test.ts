@@ -47,11 +47,6 @@ function memoryArchive(): ArchiveManager {
       platformSnapshots.set(relPath, structuredClone(value));
       return { address, relPath, deduped: false };
     },
-    async readSnapshot(path) {
-      const value = platformSnapshots.get(path);
-      if (value === undefined) throw new Error("missing snapshot");
-      return structuredClone(value);
-    },
   };
 }
 

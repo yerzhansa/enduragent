@@ -54,8 +54,6 @@ export interface ArchiveManager {
   quarantine(bytes: Uint8Array, ext: string, reason: string): Promise<ArchiveWriteResult>;
   /** Read raw artifact bytes back by archiveRoot-relative path. */
   readArtifact(relPath: string): Promise<Uint8Array>;
-  /** Read + gunzip + parse a snapshot back to its value by archiveRoot-relative path. */
-  readSnapshot(relPath: string): Promise<unknown>;
   /** True when an archiveRoot-relative path exists on disk. */
   has(relPath: string): Promise<boolean>;
 }

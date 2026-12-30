@@ -141,7 +141,7 @@ describe("coach timeline importer", () => {
       flushedThroughSeq: 8,
       updatedAtMs: NOW,
     });
-    const episode = await repository.readNewestEpisode();
+    const [episode] = await repository.readNewestEpisodes(1);
     expect(episode).toMatchObject({ firstSeq: 14, lastSeq: 15, kind: "carried", model: null });
     expect(episode?.text).toMatch(/^The athlete slept badly/u);
     const entries = await allEntries(repository);
@@ -223,7 +223,7 @@ describe("coach timeline importer", () => {
     expect(failed).toEqual({ status: "failed", failureCode: "turn_hash_mismatch" });
     expect(await allEntries(repository)).toEqual([]);
     expect(await repository.readContextState()).toBeUndefined();
-    expect(await repository.readNewestEpisode()).toBeUndefined();
+    expect(await repository.readNewestEpisodes(1)).toEqual([]);
     const [row] = await repository.readMigrations();
     expect(row).toMatchObject({ status: "failed", entriesWritten: 0, turnsInSource: 11 });
     expect(JSON.stringify(row)).not.toContain("fresher");

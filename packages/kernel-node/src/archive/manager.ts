@@ -115,11 +115,6 @@ export function createArchiveManager(deps: ArchiveManagerDeps): ArchiveManager {
       return fs.readFile(join(archiveRoot, relPath));
     },
 
-    async readSnapshot(relPath: string): Promise<unknown> {
-      const gz = await fs.readFile(join(archiveRoot, relPath));
-      return JSON.parse(gunzipSync(gz).toString("utf8"));
-    },
-
     async has(relPath: string): Promise<boolean> {
       return exists(join(archiveRoot, relPath));
     },

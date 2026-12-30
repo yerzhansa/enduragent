@@ -85,7 +85,6 @@ describe("global version and overlay recompute", () => {
         const address = createHash("sha256").update(canonicalJson(value)).digest("hex"), relPath = `${when.epochSeconds}/${address}.json.gz`;
         values.set(relPath, structuredClone(value)); return { address, relPath, deduped: false };
       },
-      async readSnapshot(pathValue) { return structuredClone(values.get(pathValue)); },
       async has(pathValue) { return values.has(pathValue); },
       async writeArtifact() { throw new Error("unused"); }, async readArtifact() { throw new Error("unused"); },
       async quarantine() { throw new Error("unused"); },

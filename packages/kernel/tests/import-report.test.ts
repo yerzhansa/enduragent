@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { canonicalPick, DEFAULT_TIER3_THRESHOLDS, DEFAULT_TRANSITION_WINDOW_S, importArtifactsWithReport,
-  serializeImportReport, type Candidate, type ImportArtifact, type PrepareFileResult, type RepairFixerSettings } from "../src/ingest/index.js";
+  type Candidate, type ImportArtifact, type PrepareFileResult, type RepairFixerSettings } from "../src/ingest/index.js";
 import type { ArchiveManager } from "../src/archive/index.js";
 import type { DedupConfirmationRow, Row, SqlStore, SqlValue } from "../src/store/index.js";
+
+const reportJson = (report: unknown) => `${JSON.stringify(report, null, 2)}\n`;
 
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const hashKey = async (fields: readonly (string | number)[]) => createHash("sha256").update(fields.join("\u001f")).digest("hex");
@@ -58,7 +60,7 @@ function archive(): ArchiveManager & { readonly files: Map<string, Uint8Array> }
       files.set(relPath, new Uint8Array(bytes)); return { address, relPath, deduped };
     },
     async readArtifact(path) { const value = files.get(path); if (!value) throw new Error("missing archive"); return new Uint8Array(value); },
-    async writeSnapshot() { throw new Error("unused"); }, async readSnapshot() { throw new Error("unused"); },
+    async writeSnapshot() { throw new Error("unused"); },
     async has(path) { return files.has(path); },
   };
 }
@@ -228,12 +230,12 @@ describe("stable import report", () => {
   "orphaned_overlays": []
 }
 `;
-    expect(serializeImportReport(report)).toBe(expected);
+    expect(reportJson(report)).toBe(expected);
   });
   it("[PR05-REPORT-004] keeps deterministic sections equal across caller permutations", async () => {
     const files = [file("b.fit", 1), file("a.fit", 2)];
     const left = await run(files), right = await run([...files].reverse());
-    expect(serializeImportReport(left.report)).toBe(serializeImportReport(right.report));
+    expect(reportJson(left.report)).toBe(reportJson(right.report));
   });
   it("[PR05-REPORT-005] assigns same-byte path booleans to the canonical path", async () => {
     const { report } = await run([file("z.fit", 7), file("a.fit", 7)]);

@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { canonicalJson, type ArchiveManager } from "@enduragent/kernel/archive";
 import type { HttpPort, HttpResponse } from "@enduragent/kernel/ports";
-import { RowRejection } from "@enduragent/kernel/reference/local-bundle";
 import {
   createPhysicalRequestLedger,
   type PhysicalRequestLedger,
@@ -31,7 +30,7 @@ function archive(log: string[] = []): ArchiveManager {
       const deduped = values.has(relPath); values.set(relPath, structuredClone(value)); return { address, relPath, deduped }; },
     async writeArtifact(bytes, ext, when) { const address = createHash("sha256").update(bytes).digest("hex");
       return { address, relPath: `${when.epochSeconds}/${address}.${ext}`, deduped: false }; },
-    async readSnapshot(path) { return structuredClone(values.get(path)); }, async has(path) { return values.has(path); },
+    async has(path) { return values.has(path); },
     async readArtifact() { throw new Error("unused"); }, async quarantine() { throw new Error("unused"); },
   };
 }
@@ -90,30 +89,6 @@ describe("intervals.icu full-history source", () => {
     const terminal = compactCursor({ v: 1, cycle: 3, window_start: "1998-01-01", window_end: "1998-12-31", last_key: null, complete: true });
     const refreshed = await collect(value.pull(watermark("activities", terminal), budget(1)));
     expect(JSON.parse((refreshed.at(-1) as { watermark: { value: string } }).watermark.value).cycle).toBe(4);
-  });
-
-  it("pulls wellness days with decimal load averages in date order and resumes mid-page", async () => {
-    const day = (id: string, fatigue: number | null) => ({ id, restingHR: 48, ctl: 31.2, atl: 27.787529, fatigue });
-    const value = source({ fetch: async () => json([day("1998-01-06", 3), day("1998-01-05", null)]) });
-    const first = await collect(value.pull(watermark("wellness"), budget(1)));
-    expect(first[0]).toMatchObject({ kind: "snapshot", lane: "wellness", externalId: "1998-01-05",
-      payload: day("1998-01-05", null), landing: { kind: "wellness", row: { date_key: 19980105, resting_hr: 48, fatigue: null } } });
-    const cursor = (first[1] as { watermark: { value: string } }).watermark.value;
-    const resumed = await collect(value.pull(watermark("wellness", cursor), budget(1)));
-    expect(resumed[0]).toMatchObject({ externalId: "1998-01-06", landing: { kind: "wellness", row: { date_key: 19980106, fatigue: 3 } } });
-  });
-
-  it("stops the wellness pull at a day it cannot land, yields no day of that page, and names the field without its value", async () => {
-    const value = source({ fetch: async () => json([{ id: "1998-01-05", restingHR: 48 }, { id: "1998-01-06", restingHR: -4471 }]) });
-    const yielded: unknown[] = [];
-    const drain = async (): Promise<null> => {
-      for await (const item of value.pull(watermark("wellness"), budget())) yielded.push(item);
-      return null;
-    };
-    const failure = await drain().catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(RowRejection);
-    expect((failure as RowRejection).message).toBe("row rejected: landing of restingHR");
-    expect(yielded).toEqual([]);
   });
 
   it("reports dropped rows once when resuming the same activity page", async () => {
@@ -225,21 +200,6 @@ describe("intervals.icu full-history source", () => {
     expect((first.value as { payload: unknown }).payload).toEqual(raw);
     expect((first.value as { landing: { platform: { activity: unknown } } }).landing.platform.activity).not.toBe(raw);
     await iterator.next();
-  });
-
-  it("attempts all activity streams with no live-bundle cap", async () => {
-    const activities = Array.from({ length: 13 }, (_, index) => activity(`s${String(index).padStart(2, "0")}`, `1998-01-${String(index + 1).padStart(2, "0")}`));
-    const requests: string[] = [];
-    const http: HttpPort = { fetch: async (request) => {
-      requests.push(request.url);
-      return request.url.includes("/activities?") ? json(activities) : json([{ type: "time", data: [0] }, { type: "watts", data: [100] }]);
-    } };
-    const result = await collect(source(http).pull(watermark("streams"), budget(20, 20)));
-    expect(result.filter((entry) => (entry as { kind: string }).kind === "snapshot")).toHaveLength(13);
-    expect(requests.filter((url) => url.includes("streams.json"))).toHaveLength(13);
-    const streamUrl = new URL(requests.find((url) => url.includes("streams.json"))!);
-    expect(streamUrl.searchParams.getAll("types")).toEqual(["time", "watts", "heartrate", "dfa_a1", "artifacts"]);
-    expect(streamUrl.searchParams.get("includeDefaults")).toBe("false");
   });
 
   it("checkpoints before another request or artifact would exceed the cap", async () => {

@@ -77,7 +77,6 @@ describe("the last successful sync after a reference capture", () => {
     try {
       expect(await createPlanWorkoutMatchRepository(store).readSyncStatus()).toEqual({
         lastSuccessfulSyncAtMs: synced.getTime(),
-        awaitingSync: false,
       });
     } finally {
       await store.close();

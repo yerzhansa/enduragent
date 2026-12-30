@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { canonicalJson, type ArchiveManager } from "@enduragent/kernel/archive";
-import { XML_QUARANTINE_CODES, XML_QUARANTINE_MESSAGE, type XmlQuarantineCode } from "@enduragent/kernel/ingest";
-import { parseXmlBytes, parseXmlFile, prepareXmlFile } from "../src/ingest/xml-file.js";
+import { canonicalJson } from "@enduragent/kernel/archive";
+import { XML_QUARANTINE_MESSAGE, type XmlQuarantineCode } from "@enduragent/kernel/ingest";
+import { parseXmlBytes, prepareXmlFile } from "../src/ingest/xml-file.js";
 import type { CryptoPort } from "@enduragent/kernel/ports";
 
 const crypto: CryptoPort = { async sha256(data) { return new Uint8Array(createHash("sha256").update(data).digest()); },
@@ -11,7 +11,6 @@ const crypto: CryptoPort = { async sha256(data) { return new Uint8Array(createHa
   async aesGcmEncrypt() { throw new Error("unused"); }, async aesGcmDecrypt() { throw new Error("unused"); } };
 
 const encoder = new TextEncoder();
-const digest = "ab".repeat(32);
 const tcxNamespace = "http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2";
 const gpxNamespace = "http://www.topografix.com/GPX/1/1";
 const point = (time: string, extra = "") => `<Trackpoint><Time>${time}</Time>${extra}</Trackpoint>`;
@@ -20,86 +19,44 @@ const tcx = (body: string) => `<TrainingCenterDatabase xmlns="${tcxNamespace}"><
 const activity = (laps: string) => `<Activity Sport="Biking">${laps}</Activity>`;
 const gpx = `<gpx xmlns="${gpxNamespace}" version="1.1"><trk><trkseg><trkpt lat="1" lon="2"><time>2000-01-01T00:00:00.25Z</time></trkpt></trkseg></trk></gpx>`;
 
-interface ArchiveProbe {
-  readonly archive: ArchiveManager;
-  readonly events: string[];
-  readonly reasons: string[];
-  readonly instants: number[];
-}
+const bytesOf = (raw: string | Uint8Array) => (typeof raw === "string" ? encoder.encode(raw) : raw);
 
-function archiveProbe(options: { writeFailure?: boolean; quarantineFailure?: boolean } = {}): ArchiveProbe {
-  const events: string[] = [];
-  const reasons: string[] = [];
-  const instants: number[] = [];
-  let firstReason: string | null = null;
-  const archive: ArchiveManager = {
-    async writeArtifact(bytes, ext, when) {
-      events.push(`write:${ext}`);
-      instants.push(when.epochSeconds);
-      if (options.writeFailure) throw new Error("write failed");
-      const address = createHash("sha256").update(bytes).digest("hex");
-      return { address, relPath: `2000/01/${address}.${ext}`, deduped: false };
-    },
-    async quarantine(_bytes, ext, reason) {
-      events.push(`quarantine:${ext}`);
-      if (options.quarantineFailure) throw new Error("quarantine failed");
-      firstReason ??= reason;
-      reasons.push(firstReason);
-      return { address: digest, relPath: `quarantine/${digest}.${ext}`, deduped: reasons.length > 1 };
-    },
-    async writeSnapshot() { throw new Error("unused"); },
-    async readArtifact() { throw new Error("unused"); },
-    async readSnapshot() { throw new Error("unused"); },
-    async has() { return false; },
-  };
-  return { archive, events, reasons, instants };
+async function prepared(raw: string | Uint8Array, format: "tcx" | "gpx" = "tcx") {
+  const result = await prepareXmlFile(bytesOf(raw), format, { crypto });
+  if (result.outcome !== "prepared") throw new Error("expected a prepared file");
+  return result.value;
 }
 
 async function rejected(raw: string | Uint8Array, format: "tcx" | "gpx" = "tcx") {
-  const probe = archiveProbe();
-  const bytes = typeof raw === "string" ? encoder.encode(raw) : raw;
-  const result = await parseXmlFile(bytes, format, { archive: probe.archive, crypto });
-  expect(result.status).toBe("quarantined");
-  if (result.status !== "quarantined") throw new Error("expected quarantine");
-  expect(result.candidates).toEqual([]);
-  expect(probe.events).toEqual([`quarantine:${format}`]);
-  expect(probe.reasons).toEqual([`${canonicalJson(result.report.quarantine)}\n`]);
-  return result.report.quarantine;
+  const report = parseXmlBytes(bytesOf(raw), format);
+  if (report.quarantine === null) throw new Error("expected quarantine");
+  const { code, message } = report.quarantine;
+  expect(report.sessions).toEqual([]);
+  expect(await prepareXmlFile(bytesOf(raw), format, { crypto })).toEqual({ outcome: "quarantined", quarantine: { code, message } });
+  return report.quarantine;
 }
 
 describe("XML byte ingest", () => {
-  it("prepares without archive or SQL effects and the wrapper archives once", async () => {
-    const bytes = encoder.encode(tcx(activity(lap("2000-01-01T00:00:00Z", point("2000-01-01T00:00:00Z")))));
-    const probe = archiveProbe();
-    await expect(prepareXmlFile(bytes, "tcx", { crypto })).resolves.toMatchObject({ outcome: "prepared" });
-    expect(probe.events).toEqual([]);
-    await expect(parseXmlFile(bytes, "tcx", { archive: probe.archive, crypto })).resolves.toMatchObject({ status: "parsed" });
-    expect(probe.events).toEqual(["write:tcx"]);
-  });
-  it("shares exact byte/parser results through the pure no-archive seam", async () => {
+  it("returns the parser result and prepares the same sessions", async () => {
     for (const [format, source] of [["tcx", tcx(activity(lap("2000-01-01T00:00:00Z", point("2000-01-01T00:00:00Z"))))], ["gpx", gpx]] as const) {
-      const bytes = encoder.encode(source);
-      const pure = parseXmlBytes(bytes, format);
-      const probe = archiveProbe();
-      const wrapped = await parseXmlFile(bytes, format, { archive: probe.archive, crypto });
-      expect(wrapped.report).toEqual(pure);
-      expect(probe.events).toEqual([`write:${format}`]);
+      const report = parseXmlBytes(encoder.encode(source), format);
+      expect(report).toMatchObject({ format, quarantine: null });
+      expect(report.sessions).toHaveLength(1);
+      expect((await prepared(source, format)).candidates).toHaveLength(1);
     }
     const invalid = parseXmlBytes(new Uint8Array([0xff]), "tcx");
     expect(invalid.quarantine?.code).toBe("xml.invalid_utf8");
   });
-  it("archives valid UTF-8 BOM input before returning candidates", async () => {
+  it("prepares valid UTF-8 BOM input under the digest of all its bytes", async () => {
     const fixture = new Uint8Array(readFileSync("packages/kernel-node/tests/fixtures/ingest/fallback-cycling.tcx"));
     const bytes = new Uint8Array(fixture.length + 3);
     bytes.set([0xef, 0xbb, 0xbf]);
     bytes.set(fixture, 3);
-    const probe = archiveProbe();
-    const result = await parseXmlFile(bytes, "tcx", { archive: probe.archive, crypto });
-    expect(result.status).toBe("parsed");
-    expect(probe.events).toEqual(["write:tcx"]);
-    expect(probe.instants).toEqual([899553600]);
+    const value = await prepared(bytes);
+    expect(value.archive_instant.epochSeconds).toBe(899553600);
     const expectedDigest = createHash("sha256").update(bytes).digest("hex");
-    if (result.status === "parsed") expect(result.candidates[0]).toMatchObject({ id: `tcx:${expectedDigest}:0:0`, rank: 200 });
+    expect(value.expected_address).toBe(expectedDigest);
+    expect(value.candidates[0]).toMatchObject({ id: `tcx:${expectedDigest}:0:0`, rank: 200 });
   });
 
   it("rejects malformed UTF-8 and every UTF-16/32 signature", async () => {
@@ -117,8 +74,7 @@ describe("XML byte ingest", () => {
       "<?xml version = '1.0' encoding = 'utf-8'?>",
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     ]) {
-      const probe = archiveProbe();
-      await expect(parseXmlFile(encoder.encode(declaration + validBody), "tcx", { archive: probe.archive, crypto })).resolves.toMatchObject({ status: "parsed" });
+      expect((await prepared(declaration + validBody)).candidates).toHaveLength(1);
     }
     expect((await rejected('<?xml version="1.0" encoding="UTF-16"?>' + validBody)).code).toBe("xml.invalid_utf8");
     expect((await rejected("<?xml?>" + validBody)).code).toBe("xml.parse");
@@ -167,33 +123,22 @@ describe("XML byte ingest", () => {
       expect(dto.message).toBe(XML_QUARANTINE_MESSAGE[expected.code]);
       executed.push(dto.code);
     }
-    expect([...new Set(executed)].sort()).toEqual([...XML_QUARANTINE_CODES].sort());
     expect([...new Set(executed)].sort()).toEqual(Object.keys(XML_QUARANTINE_MESSAGE).sort());
   });
 
-  it("keeps a value-free quarantine reason and preserves the first reason", async () => {
+  it("keeps source values out of the quarantine", async () => {
     const unique = "UNIQUE_BAD_TOKEN_839201";
     const raw = tcx(activity(lap("2000-01-01T00:00:00Z", point("2000-01-01T00:00:00Z", `<Position><LatitudeDegrees>${unique}</LatitudeDegrees><LongitudeDegrees>-127.123456</LongitudeDegrees></Position>`))));
-    const probe = archiveProbe();
-    const first = await parseXmlFile(encoder.encode(raw), "tcx", { archive: probe.archive, crypto });
-    await parseXmlFile(encoder.encode(raw.replace(unique, "OTHER_BAD_TOKEN")), "tcx", { archive: probe.archive, crypto });
-    expect(first.status).toBe("quarantined");
-    expect(probe.reasons).toHaveLength(2);
-    expect(probe.reasons[1]).toBe(probe.reasons[0]);
+    const first = canonicalJson(await rejected(raw));
+    expect(canonicalJson(await rejected(raw.replace(unique, "OTHER_BAD_TOKEN")))).toBe(first);
     for (const sourceValue of [unique, "OTHER_BAD_TOKEN", "-127.123456", "2000-01-01T00:00:00Z", "xml parser"]) {
-      expect(probe.reasons[0]).not.toContain(sourceValue);
+      expect(first).not.toContain(sourceValue);
     }
   });
 
-  it("propagates archive failures and dispatches only by the supplied format", async () => {
-    const validTcx = tcx(activity(lap("2000-01-01T00:00:00Z", point("2000-01-01T00:00:00Z"))));
-    await expect(parseXmlFile(encoder.encode(validTcx), "tcx", { archive: archiveProbe({ writeFailure: true }).archive, crypto })).rejects.toThrow("write failed");
-    await expect(parseXmlFile(encoder.encode("<bad>"), "tcx", { archive: archiveProbe({ quarantineFailure: true }).archive, crypto })).rejects.toThrow("quarantine failed");
+  it("dispatches only by the supplied format", async () => {
     expect((await rejected(gpx, "tcx")).code).toBe("xml.namespace");
-    const probe = archiveProbe();
-    const result = await parseXmlFile(encoder.encode(gpx), "gpx", { archive: probe.archive, crypto });
-    expect(result.status).toBe("parsed");
-    expect(probe.instants).toEqual([946684800]);
+    expect((await prepared(gpx, "gpx")).archive_instant.epochSeconds).toBe(946684800);
   });
 
   it("finds the earliest instant iteratively for a large bounded session set", async () => {
@@ -202,12 +147,9 @@ describe("XML byte ingest", () => {
     const later = activity(lap("2000-01-01T00:00:00Z", point("2000-01-01T00:00:00Z")));
     const earliest = activity(lap("1999-01-01T00:00:00Z", point("1999-01-01T00:00:00Z")));
     const activities = later + earliest + later.repeat(2_046);
-    const probe = archiveProbe();
-    const result = await parseXmlFile(encoder.encode(tcx(activities)), "tcx", { archive: probe.archive, crypto });
-    expect(result.status).toBe("parsed");
-    if (result.status !== "parsed") throw new Error("expected parse");
-    expect(result.report.sessions).toHaveLength(2_048);
-    expect(result.candidates).toHaveLength(2_048);
-    expect(probe.instants).toEqual([915148800]);
+    expect(parseXmlBytes(encoder.encode(tcx(activities)), "tcx").sessions).toHaveLength(2_048);
+    const value = await prepared(tcx(activities));
+    expect(value.candidates).toHaveLength(2_048);
+    expect(value.archive_instant.epochSeconds).toBe(915148800);
   });
 });

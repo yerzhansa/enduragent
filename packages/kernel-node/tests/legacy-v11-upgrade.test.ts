@@ -242,7 +242,7 @@ describe("legacy v11 store upgrade and startup", () => {
 
     await startCompositionUntilReferenceBootstrap();
 
-    expect(await createPlanRepository(store).count()).toBe(0);
+    expect(await store.get("SELECT COUNT(*) AS count FROM plan")).toEqual({ count: 0 });
     await expectNoMarker();
   });
 
@@ -338,7 +338,7 @@ describe("legacy v11 store upgrade and startup", () => {
 
     await startCompositionUntilReferenceBootstrap();
 
-    expect(await createPlanRepository(store).count()).toBe(0);
+    expect(await store.get("SELECT COUNT(*) AS count FROM plan")).toEqual({ count: 0 });
     await expectNoMarker();
     await expect(
       repository.discard({
@@ -381,7 +381,7 @@ describe("legacy v11 store upgrade and startup", () => {
 
     await startCompositionUntilReferenceBootstrap();
 
-    expect(await createPlanRepository(store).count()).toBe(0);
+    expect(await store.get("SELECT COUNT(*) AS count FROM plan")).toEqual({ count: 0 });
     expect(await store.get("SELECT COUNT(*) AS count FROM plan_workout")).toEqual({ count: 0 });
     await expectNoMarker();
   });

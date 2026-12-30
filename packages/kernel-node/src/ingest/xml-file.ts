@@ -1,10 +1,9 @@
-import { canonicalJson, toHex, type ArchiveManager, type ArchiveWriteResult } from "@enduragent/kernel/archive";
+import { toHex } from "@enduragent/kernel/archive";
 import {
   XML_QUARANTINE_MESSAGE,
   parseGpx,
   parseTcx,
   xmlSessionsToCandidates,
-  type Candidate,
   type XmlFormat,
   type XmlParseReport,
   type XmlQuarantine,
@@ -14,29 +13,6 @@ import {
   type DedupCandidateSummary,
 } from "@enduragent/kernel/ingest";
 import type { CryptoPort } from "@enduragent/kernel/ports";
-
-export interface XmlFileDeps {
-  readonly archive: ArchiveManager;
-  readonly crypto: CryptoPort;
-}
-
-export interface XmlFileSuccess {
-  readonly status: "parsed";
-  readonly archive: ArchiveWriteResult;
-  readonly candidates: readonly Candidate[];
-  readonly report: XmlParseReport & { readonly quarantine: null };
-}
-
-export interface XmlFileQuarantined {
-  readonly status: "quarantined";
-  readonly archive: ArchiveWriteResult;
-  readonly candidates: readonly [];
-  readonly report: XmlParseReport & { readonly sessions: readonly []; readonly quarantine: XmlQuarantine };
-}
-
-export type XmlFileResult = XmlFileSuccess | XmlFileQuarantined;
-
-const preparedReports = new WeakMap<object, XmlParseReport>();
 
 export function parseXmlBytes(bytes: Uint8Array, format: "tcx" | "gpx"): XmlParseReport {
   const text = decode(bytes);
@@ -72,25 +48,6 @@ function decode(bytes: Uint8Array): string | null {
   }
 }
 
-export async function parseXmlFile(
-  bytes: Uint8Array,
-  format: "tcx" | "gpx",
-  deps: XmlFileDeps,
-): Promise<XmlFileResult> {
-  const prepared = await prepareXmlFile(bytes, format, { crypto: deps.crypto });
-  const report = preparedReports.get(prepared as object);
-  if (!report) throw new Error("XML preparation report is missing");
-  if (prepared.outcome === "quarantined") {
-    const failed = report as XmlParseReport & { readonly sessions: readonly []; readonly quarantine: XmlQuarantine };
-    const archive = await deps.archive.quarantine(bytes, format, `${canonicalJson(failed.quarantine)}\n`);
-    return { status: "quarantined", archive, candidates: [], report: failed };
-  }
-  const succeeded = report as XmlParseReport & { readonly quarantine: null };
-  const archive = await deps.archive.writeArtifact(bytes, format, prepared.value.archive_instant);
-  if (archive.address !== prepared.value.expected_address) throw new Error("archive address mismatch");
-  return { status: "parsed", archive, candidates: prepared.value.candidates, report: succeeded };
-}
-
 export async function prepareXmlFile(
   bytes: Uint8Array,
   format: "tcx" | "gpx",
@@ -98,9 +55,7 @@ export async function prepareXmlFile(
 ): Promise<PrepareFileResult> {
   const report = parseXmlBytes(bytes, format);
   if (report.quarantine !== null) {
-    const result: PrepareFileResult = { outcome: "quarantined", quarantine: { code: report.quarantine.code, message: report.quarantine.message } };
-    preparedReports.set(result as object, report);
-    return result;
+    return { outcome: "quarantined", quarantine: { code: report.quarantine.code, message: report.quarantine.message } };
   }
   const succeeded = report as XmlParseReport & { readonly quarantine: null };
   const address = toHex(await deps.crypto.sha256(bytes));
@@ -139,7 +94,5 @@ export async function prepareXmlFile(
     summaries,
     repair_events: [],
   };
-  const result: PrepareFileResult = { outcome: "prepared", value };
-  preparedReports.set(result as object, report);
-  return result;
+  return { outcome: "prepared", value };
 }

@@ -149,7 +149,3 @@ export interface ImportReport {
   readonly brick_groups: readonly BrickReport[];
   readonly orphaned_overlays: readonly OrphanReport[];
 }
-
-export function serializeImportReport(report: ImportReport): string {
-  return `${JSON.stringify(report, null, 2)}\n`;
-}

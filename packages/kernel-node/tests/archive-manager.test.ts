@@ -149,8 +149,7 @@ describe("archive manager", () => {
     expect(result.relPath.endsWith(".json.gz")).toBe(true);
     const onDisk = gunzipSync(await readFile(join(archiveRoot, result.relPath))).toString("utf8");
     expect(onDisk).toBe(canonicalJson(payload));
-    const readBack = await manager.readSnapshot(result.relPath);
-    expect(canonicalJson(readBack)).toBe(canonicalJson(payload));
+    expect(JSON.parse(onDisk)).toEqual(payload);
   });
 
   it("addresses key-order-insensitively — reordered keys hit the same snapshot", async () => {

@@ -38,7 +38,7 @@ function fixture(stream: unknown = { time: [0, 1], watts: [200, 210] }, activiti
         const address = createHash("sha256").update(canonicalJson(payload)).update(String(instant.epochSeconds)).digest("hex");
         return { address, relPath: `1998/07/${address}.json.gz`, deduped: false }; },
       async writeArtifact() { throw new Error("unused"); }, async quarantine() { throw new Error("unused"); },
-      async readArtifact() { throw new Error("unused"); }, async readSnapshot() { throw new Error("unused"); }, async has() { return false; },
+      async readArtifact() { throw new Error("unused"); }, async has() { return false; },
     },
     acl: { activity: (row) => row,
       streams(value) { if (value === null || typeof value !== "object" || Array.isArray(value)) throw new TypeError("bad stream"); return value as Record<string, unknown>; },

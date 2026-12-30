@@ -95,7 +95,7 @@ function archive(): ArchiveManager & { readonly files: Map<string, Uint8Array> }
     async writeArtifact(bytes, ext) { const address = digest(bytes), relPath = `${address}.${ext}`, deduped = files.has(relPath); files.set(relPath, new Uint8Array(bytes)); return { address, relPath, deduped }; },
     async quarantine(bytes, ext) { const address = digest(bytes), relPath = `q/${address}.${ext}`; files.set(relPath, new Uint8Array(bytes)); return { address, relPath, deduped: false }; },
     async readArtifact(path) { const value = files.get(path); if (!value) throw new Error("missing archive"); return new Uint8Array(value); },
-    async writeSnapshot() { throw new Error("unused"); }, async readSnapshot() { throw new Error("unused"); }, async has(path) { return files.has(path); },
+    async writeSnapshot() { throw new Error("unused"); }, async has(path) { return files.has(path); },
   };
 }
 

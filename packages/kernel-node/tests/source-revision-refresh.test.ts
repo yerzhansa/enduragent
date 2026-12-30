@@ -22,7 +22,6 @@ function memoryArchive(): ArchiveManager & { readonly snapshots: Map<string, unk
       const deduped = snapshots.has(relPath); snapshots.set(relPath, structuredClone(value));
       return { address, relPath, deduped };
     },
-    async readSnapshot(path) { const value = snapshots.get(path); if (value === undefined) throw new Error("missing snapshot"); return structuredClone(value); },
     async has(path) { return snapshots.has(path); },
     async writeArtifact() { throw new Error("unused"); }, async readArtifact() { throw new Error("unused"); },
     async quarantine() { throw new Error("unused"); },
@@ -72,7 +71,7 @@ FROM source_record_current c JOIN source_record_revision r ON r.source_record_id
 JOIN source_artifact a ON a.artifact_key=r.artifact_key`);
     expect(persisted).toEqual({ archive_address: firstArtifact.sourceEvidence!.archive.address,
       archive_rel_path: firstArtifact.sourceEvidence!.archive.relPath, archive_epoch_s: 884_000_000 });
-    expect(await archive.readSnapshot(String(persisted!.archive_rel_path))).toEqual(firstArtifact.activity);
+    expect(archive.snapshots.get(String(persisted!.archive_rel_path))).toEqual(firstArtifact.activity);
     const exactDump = await dumpStore(store);
     const exact = await importArtifactsWithReport({ files: [], platform_records: [firstArtifact] }, deps());
     expect(exact.updates.source_record).toBe(0); expect(await dumpStore(store)).toBe(exactDump);

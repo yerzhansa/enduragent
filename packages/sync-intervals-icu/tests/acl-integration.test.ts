@@ -12,7 +12,7 @@ function archive(log: string[]): ArchiveManager {
   return {
     async writeSnapshot(value, when) { log.push("archive"); const address = createHash("sha256").update(canonicalJson(value)).digest("hex");
       const relPath = `${when.epochSeconds}/${address}.json.gz`; values.set(relPath, structuredClone(value)); return { address, relPath, deduped: false }; },
-    async has(path) { return values.has(path); }, async readSnapshot(path) { return structuredClone(values.get(path)); },
+    async has(path) { return values.has(path); },
     async writeArtifact() { throw new Error("unused"); }, async readArtifact() { throw new Error("unused"); },
     async quarantine() { throw new Error("unused"); },
   };

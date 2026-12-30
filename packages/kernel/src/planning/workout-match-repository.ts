@@ -38,7 +38,6 @@ export interface PlanWorkoutProviderIdentity {
 
 export interface PlanWorkoutMatchSyncStatus {
   readonly lastSuccessfulSyncAtMs: number | null;
-  readonly awaitingSync: boolean;
 }
 
 export interface PlanWorkoutMatchRepository {
@@ -495,11 +494,7 @@ ORDER BY source_rank,updated_at_ms DESC,tie`,
       return identities;
     },
     async readSyncStatus() {
-      const [lastSuccessfulSyncAtMs, failure] = await Promise.all([
-        readLastReferenceCaptureMs(store),
-        store.get("SELECT source FROM sync_failure WHERE source='intervals-icu'"),
-      ]);
-      return Object.freeze({ lastSuccessfulSyncAtMs, awaitingSync: failure !== undefined });
+      return Object.freeze({ lastSuccessfulSyncAtMs: await readLastReferenceCaptureMs(store) });
     },
   };
   return Object.freeze(repository);

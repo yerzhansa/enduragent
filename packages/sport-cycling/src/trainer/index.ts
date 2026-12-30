@@ -11,10 +11,5 @@ export {
 } from "./intervals-workout-doc.js";
 export { normalizedWorkoutToExecutable } from "./normalized-workout.js";
 export { planWorkoutContentToExecutable, type PlanWorkoutContentInput } from "./plan-content.js";
-export {
-  cyclingPowerZoneBounds,
-  cyclingPowerZoneForWatts,
-  type CyclingPowerZone,
-  type CyclingPowerZoneBounds,
-} from "../zones.js";
+export type { CyclingPowerZone } from "../zones.js";
 export type { IntervalsWorkoutSteps } from "../intervals-serializer.js";
