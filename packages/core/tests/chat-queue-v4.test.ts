@@ -10,6 +10,7 @@ import {
   removeMessage,
   waitAgain,
   withoutClaim,
+  withReplyEnd,
   withSavedNote,
   type ChatQueueRecord,
   type SavedNote,
@@ -164,6 +165,23 @@ describe("the queue file, version 4", () => {
     send(opened, "submission-2", "Second");
     opened.update(CHAT, (record) => claimNext(record, "turn-2"));
     expect(opened.read(CHAT).claim).not.toHaveProperty("saved");
+  });
+
+  it("a claim knows how its reply ended, until the turn goes again", () => {
+    const root = newRoot();
+    const store = new ChatQueueStore(root);
+    send(store, "submission-1", "First");
+    store.update(CHAT, (record) => claimNext(record, "turn-1"));
+    store.update(CHAT, (record) => withReplyEnd(record, "another-turn", "stopped"));
+    expect(saved(root).claim).not.toHaveProperty("ended");
+    store.update(CHAT, (record) => withReplyEnd(record, "turn-1", "cut"));
+    expect(saved(root)).toMatchObject({ schemaVersion: 4, claim: { ended: "cut" } });
+
+    const opened = new ChatQueueStore(root);
+    expect(opened.requireRetry(CHAT, "turn-1").retryRequired).not.toHaveProperty("ended");
+    expect(opened.read(CHAT).claim).toMatchObject({ status: "retry-required", ended: "cut" });
+    opened.update(CHAT, (record) => waitAgain(record));
+    expect(opened.read(CHAT).claim).not.toHaveProperty("ended");
   });
 
   it("a claim takes the leading messages with at most 5 files, and a first message that is too large alone", () => {

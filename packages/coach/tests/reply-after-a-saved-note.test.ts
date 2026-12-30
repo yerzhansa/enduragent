@@ -63,7 +63,7 @@ describe("the AI fails after the coach saved something", () => {
     await ask([() => saves("memory_write", NOTE), breaks]);
     await chat.restart();
     const { stopped } = await chat.live.state();
-    expect(stopped).toMatchObject({ reason: "app-closed", savedNote: true });
+    expect(stopped).toMatchObject({ reason: "unknown", savedNote: true });
     expect(stopped).not.toHaveProperty("partWritten");
   });
 
@@ -198,9 +198,21 @@ describe("what the window knows of a reply that did not finish", () => {
     expect(stopped).toMatchObject({ reason: "reply-cut", partWritten: true });
     await chat.restart();
     expect((await chat.live.state()).stopped).toMatchObject({
-      reason: "app-closed",
+      reason: "reply-cut",
       partWritten: true,
     });
+  });
+
+  it("a Retry that gave no text is not called cut, although the first part shows again", async () => {
+    const { stopped } = await ask([() => says(HALF, "closed-early"), breaks, breaks, breaks]);
+    const again = await retry(stopped?.turnId);
+    expect(again.stopped).toMatchObject({ reason: "provider-down" });
+    expect(again.stopped).not.toHaveProperty("partWritten");
+    expect(repliesOf(again).at(-1)).toMatchObject({ coach: HALF, delivery: "interrupted" });
+    await chat.restart();
+    const after = await chat.live.state();
+    expect(after.stopped).toMatchObject({ reason: "unknown" });
+    expect(after.stopped).not.toHaveProperty("partWritten");
   });
 
   it.each([
@@ -227,7 +239,7 @@ describe("what the window knows of a reply that did not finish", () => {
     expect(stopped).not.toHaveProperty("partWritten");
     await chat.restart();
     const after = await chat.live.state();
-    expect(after.stopped).toMatchObject({ reason: "app-closed" });
+    expect(after.stopped).toMatchObject({ reason: "unknown" });
     expect(after.stopped).not.toHaveProperty("partWritten");
   });
 });

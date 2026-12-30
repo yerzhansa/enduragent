@@ -81,12 +81,16 @@ const SavedNoteSchema = z
   .strict();
 export type SavedNote = z.infer<typeof SavedNoteSchema>;
 
+const ReplyEndSchema = z.enum(["stopped", "cut", "failed"]);
+export type ReplyEnd = z.infer<typeof ReplyEndSchema>;
+
 const StoredClaimSchema = z
   .object({
     ...storedClaimShape,
     status: z.enum(["claimed", "retry-required", "waiting"]),
     refused: z.literal(true).optional(),
     saved: z.array(SavedNoteSchema).optional(),
+    ended: ReplyEndSchema.optional(),
   })
   .strict();
 
@@ -196,6 +200,7 @@ export function versionOf({
     claim?.status === "waiting" ||
     claim?.refused === true ||
     claim?.saved !== undefined ||
+    claim?.ended !== undefined ||
     items.some((item) => item.kind === "option" || item.answersQuestionId !== undefined);
   return added ? 4 : 3;
 }
@@ -382,9 +387,18 @@ export function withSavedNote(
   return { ...record, claim: { ...claim, saved: [...saved, note] } };
 }
 
+export function withReplyEnd(
+  record: ChatQueueRecord,
+  turnId: string,
+  ended: ReplyEnd,
+): ChatQueueRecord {
+  const { claim } = record;
+  return claim?.turnId === turnId ? { ...record, claim: { ...claim, ended } } : record;
+}
+
 export function waitAgain(record: ChatQueueRecord, refusal?: AiFailedHold): ChatQueueRecord {
   if (record.claim === undefined) return record;
-  const { refused: _refused, ...claim } = record.claim;
+  const { refused: _refused, ended: _ended, ...claim } = record.claim;
   return {
     ...record,
     claim: { ...claim, status: "waiting", ...(refusal === undefined ? {} : { refused: true }) },

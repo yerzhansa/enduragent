@@ -133,9 +133,11 @@ export {
   withoutClaim,
   withoutHold,
   withoutItem,
+  withReplyEnd,
   withSavedNote,
   type ChatQueueItem,
   type ChatQueueRecord,
+  type ReplyEnd,
 } from "./agent/chat-queue-record.js";
 export {
   MAX_TRANSCRIPT_RECORD_BYTES,

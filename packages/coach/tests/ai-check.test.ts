@@ -148,6 +148,28 @@ describe("the check that runs when an AI is connected", () => {
     },
   );
 
+  it.each([
+    "rate_limit",
+    "provider-down",
+    "reply-cut",
+    "unknown",
+    "provider-auth",
+    "stopped",
+  ] as const)(
+    "the next reply ends the warning about the refused one, also when it ends with: %s",
+    async (kind) => {
+      const { check, open } = opened("works");
+      check.failed("provider-refused");
+      await check.run("again");
+      expect(check.view()?.status).toBe("refused");
+      check.failed(kind);
+      expect(check.view()).toBeNull();
+      const again = open();
+      await again.run("at-open");
+      expect(again.view()?.status).toBe("works");
+    },
+  );
+
   it("asks again when the same AI is saved again after a refused reply", async () => {
     const { check, world } = opened("works");
     await check.run("if-unchecked");
