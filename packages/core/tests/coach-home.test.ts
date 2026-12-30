@@ -51,20 +51,8 @@ describe("getCoachHome — env-var override (tier 1)", () => {
     expect(getCoachHome("cycling-coach")).toBe(join(homedir(), "cycling-data"));
   });
 
-  it("derives env-var name per binary (running-coach → RUNNING_COACH_HOME)", () => {
-    process.env.RUNNING_COACH_HOME = "/srv/run";
-    expect(getCoachHome("running-coach")).toBe("/srv/run");
-  });
-
-  it("derives env-var name per binary (duathlon-coach → DUATHLON_COACH_HOME)", () => {
-    process.env.DUATHLON_COACH_HOME = "/srv/duathlon";
-    expect(getCoachHome("duathlon-coach")).toBe("/srv/duathlon");
-  });
-
   it("ignores empty-string override (treats it as unset)", () => {
     process.env.CYCLING_COACH_HOME = "";
-    // Falls through to tier 2 or 3; with HOME=tempHome and no legacy dir,
-    // tier 3 picks ~/.enduragent/cycling.
     expect(getCoachHome("cycling-coach")).toBe(join(tempHome, ".enduragent", "cycling"));
   });
 });

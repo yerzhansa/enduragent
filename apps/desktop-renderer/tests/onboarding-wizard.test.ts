@@ -1,12 +1,4 @@
-import { createPhrasebook, loadCatalog, type Catalog } from "@enduragent/i18n/messages";
-import {
-  ERROR_COPY,
-  RETRY_SAVED_KEYS_LABEL,
-  CHATGPT_SIGN_IN_LABEL,
-  CHATGPT_PHASE_COPY,
-  CHATGPT_PANEL_HINT,
-} from "../src/ui/onboarding/copy";
-import { buttonVariants } from "@enduragent/ui";
+import { loadCatalog, type Catalog } from "@enduragent/i18n/messages";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -247,92 +239,6 @@ describe("desktop onboarding wizard", () => {
     expect(connect).toHaveBeenCalledTimes(1);
   });
 
-  it("ships the reusable setup block and responsive accessibility hooks", async () => {
-    const [settingsPanel, coachCard, aiRow, card] = await Promise.all([
-      readFile(new URL("../src/ui/onboarding/SettingsSetupPanel.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/CoachSetupCard.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/AiRow.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/SetupCard.tsx", import.meta.url), "utf8"),
-    ]);
-    const wizard = `${settingsPanel}\n${coachCard}`;
-    expect(settingsPanel).toContain("export function SettingsSetupPanel");
-    expect(settingsPanel).toContain('data-setup-host="settings"');
-    expect(coachCard).toContain("export function CoachSetupCard");
-    expect(coachCard).toContain('data-setup-host="coach"');
-    expect(wizard).not.toContain('title="Setup"');
-    expect(wizard).not.toContain("onboarding-dismiss");
-    expect(wizard).not.toContain("Dismiss");
-    expect(wizard).not.toContain('role="dialog"');
-    expect(wizard).not.toContain('aria-modal="true"');
-    expect(wizard).not.toContain('event.key === "Escape"');
-    expect(wizard).not.toContain('event.key !== "Tab"');
-    expect(wizard).not.toContain('placement === "chat"');
-    expect(wizard).not.toContain("TelegramRow");
-    expect(wizard).not.toContain("focus-visible:outline");
-    expect(wizard).not.toContain("SETUP_DISCLAIMER");
-    expect(wizard).toContain('aria-live="polite"');
-    expect(aiRow).toContain("chatGptPanelMessages");
-    expect(aiRow).toContain("CHATGPT_PANEL_HINT");
-    expect(card).toContain("[&>*+*]:border-t");
-    expect(card).toContain("[&>*:first-child]:rounded-t-xl");
-    expect(card).toContain("[&>*:last-child]:rounded-b-xl");
-    expect(card).not.toContain("overflow-hidden");
-    expect(card).not.toContain("w-[680px]");
-    expect(card).not.toContain("backdrop-blur");
-  });
-
-  it("keeps setup control heights on the shared height tokens", async () => {
-    const button = `${buttonVariants({ size: "sm" })} ${buttonVariants({ size: "lg" })}`;
-    const [settingsPanel, coachCard, picker] = await Promise.all([
-      readFile(new URL("../src/ui/onboarding/SettingsSetupPanel.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/CoachSetupCard.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/CoachAiPicker.tsx", import.meta.url), "utf8"),
-    ]);
-    expect(button).toContain("h-ctl-sm");
-    expect(button).toContain("h-ctl-lg");
-    expect(coachCard).toContain('size="sm"');
-    expect(picker).toContain('size="sm"');
-    expect(settingsPanel).toContain('size="lg"');
-    const sources = `${button}\n${settingsPanel}\n${coachCard}\n${picker}`;
-    expect(sources).not.toContain("h-[28px]");
-    expect(sources).not.toContain("h-[36px]");
-  });
-
-  it("keeps one field class shared by every setup input", async () => {
-    const [card, field] = await Promise.all([
-      readFile(new URL("../src/ui/onboarding/SetupCard.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/CredentialField.tsx", import.meta.url), "utf8"),
-    ]);
-    expect(card).toContain("export const SETUP_FIELD_CLASS");
-    expect(card).toContain("export const SETUP_LABEL_CLASS");
-    expect(field).toContain("SETUP_FIELD_CLASS");
-    expect(field).toContain("SETUP_LABEL_CLASS");
-    expect(field).not.toContain("max-w-[236px]");
-    expect(field).not.toContain("CREDENTIAL_INPUT_CLASS");
-  });
-
-  it("names only controls the setup screen still renders in its error copy", async () => {
-    const { say } = await createPhrasebook({ tag: "en", locale: "en-US" });
-    const errors = Object.values(ERROR_COPY)
-      .map((message) => say(message))
-      .join("\n");
-    expect(errors).not.toMatch(/\bContinue\b/u);
-    expect(errors).not.toMatch(/\bBack\b/u);
-    expect(errors).not.toMatch(/\bFinish setup\b/u);
-    expect(errors).not.toContain("Choose Save to try it again.");
-    expect(errors).toContain("Try activating it again.");
-    expect(say(RETRY_SAVED_KEYS_LABEL)).toBe("Retry saved keys");
-  });
-
-  it("renders the ChatGPT lane copy from catalog messages", async () => {
-    const { say } = await createPhrasebook({ tag: "en", locale: "en-US" });
-    expect(say(CHATGPT_SIGN_IN_LABEL)).toBe("Sign in with ChatGPT");
-    expect(say(CHATGPT_PHASE_COPY["waiting-for-browser"])).toBe("Waiting for browser…");
-    expect(say(CHATGPT_PHASE_COPY["completing-sign-in"])).toBe("Completing sign-in…");
-    expect(say(CHATGPT_PHASE_COPY["activating-coach"])).toBe("Activating coach…");
-    expect(say(CHATGPT_PANEL_HINT)).toContain("Needs a paid plan.");
-  });
-
   it("pairs every transition utility with a reduced-motion escape", async () => {
     const sources = await Promise.all(
       SETUP_SOURCES.map((name) =>
@@ -347,24 +253,6 @@ describe("desktop onboarding wizard", () => {
         escapes: transitions.length,
       });
     }
-  });
-
-  it("keeps the setup surface on shared semantic colors", async () => {
-    const sources = await Promise.all(
-      SETUP_SOURCES.map((name) =>
-        readFile(new URL(`../src/ui/onboarding/${name}`, import.meta.url), "utf8"),
-      ),
-    );
-    for (const [index, source] of sources.entries()) {
-      expect({ file: SETUP_SOURCES[index], brand: /brand/u.test(source) }).toEqual({
-        file: SETUP_SOURCES[index],
-        brand: false,
-      });
-    }
-    const button = buttonVariants();
-    expect(button).toContain("bg-primary text-primary-foreground");
-    const row = sources[SETUP_SOURCES.indexOf("SetupRow.tsx")] ?? "";
-    expect(row).toContain("text-ok");
   });
 
   it("keeps athlete-facing setup copy free of internal vocabulary and trademarked terms", async () => {

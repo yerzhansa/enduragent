@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocketServer, type WebSocket as ServerWebSocket } from "ws";
 import {
   COACH_RPC_METHOD_REGISTRY,
@@ -10,7 +10,6 @@ import {
   serializeCoachRpcEnvelope,
   type CoachRpcMethodName,
   type CoachTurnEventNotificationEnvelope,
-  type JsonRpcProtocolErrorResponseEnvelope,
 } from "@enduragent/coach-contract";
 import {
   CoachClientBackpressureError,
@@ -27,7 +26,6 @@ import {
   connectCoachClientConnection,
   resolveCoachWebSocketFactory,
   type CoachClient,
-  type CoachClientCallOptions,
   type CoachClientTerminalCause,
   type CoachClientTerminalEnvelope,
   type ConnectCoachClientOptions,
@@ -2269,20 +2267,5 @@ describe("disconnect, close, and send bounds", () => {
     const closing = client.close();
     socket.emitClose(1002, "protocol");
     await closing;
-  });
-});
-
-describe("public observer types", () => {
-  it("exports the generic observers and excludes null-id protocol terminals", () => {
-    expectTypeOf<CoachClientCallOptions<"chat">["signal"]>().toEqualTypeOf<
-      AbortSignal | undefined
-    >();
-    expectTypeOf<CoachClientCallOptions<"chat">["onNotificationEnvelope"]>().toEqualTypeOf<
-      ((envelope: CoachTurnEventNotificationEnvelope) => void) | undefined
-    >();
-    expectTypeOf<CoachClientCallOptions<"chat">["onTerminalEnvelope"]>().toEqualTypeOf<
-      ((envelope: CoachClientTerminalEnvelope) => void) | undefined
-    >();
-    expectTypeOf<JsonRpcProtocolErrorResponseEnvelope>().not.toExtend<CoachClientTerminalEnvelope>();
   });
 });

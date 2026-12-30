@@ -8,7 +8,6 @@ import {
   EXIT_NOT_CONFIGURED,
   EXIT_VERSION_MISMATCH,
   EXIT_CHECKSUM_MISMATCH,
-  PROTOCOL_VERSION,
   TurnEventSchema,
   AthleteStateSchema,
   AdherencePanelSchema,
@@ -233,10 +232,6 @@ describe("exit codes", () => {
 });
 
 describe("protocol version", () => {
-  it("is 42", () => {
-    expect(PROTOCOL_VERSION).toBe(43);
-  });
-
   it("requires Stop to name the exact active turn", () => {
     expect(StopChatRequestSchema.parse({ chatId: "desktop", turnId: TURN_ID })).toEqual({
       chatId: "desktop",

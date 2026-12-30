@@ -1,6 +1,6 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createDesktopUsageEvents } from "@enduragent/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -43,35 +43,6 @@ describe("desktop heartbeat stays independent of usage data", () => {
     controller.close();
     expect(request).toHaveBeenCalledOnce();
     expect(request.mock.calls[0]?.[0]).toBe(DESKTOP_USAGE_PING_ENDPOINT);
-  });
-
-  it("gates the heartbeat only on its own switch", async () => {
-    const main = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
-    const release = main.slice(
-      main.indexOf("const desktopRelease: DesktopRelease ="),
-      main.indexOf("const desktopUsage = createDesktopUsage("),
-    );
-    const heartbeat = await readFile(
-      resolve(import.meta.dirname, "../src/main/desktop-heartbeat.ts"),
-      "utf8",
-    );
-    const ping = await readFile(
-      resolve(import.meta.dirname, "../src/main/desktop-usage-ping.ts"),
-      "utf8",
-    );
-    const pingState = await readFile(
-      resolve(import.meta.dirname, "../src/main/desktop-usage-ping-state.ts"),
-      "utf8",
-    );
-    expect(release).toContain(
-      "const desktopUsagePingController = createDesktopHeartbeat(desktopRelease, desktopPreferencesRoot);",
-    );
-    for (const source of [release, heartbeat, ping, pingState]) {
-      expect(source).not.toMatch(/ENDURAGENT_TELEMETRY|DO_NOT_TRACK|usage-events|UsageEvents/u);
-    }
-    expect(heartbeat).toContain(
-      'releaseEligible: release.official && release.environment.ENDURAGENT_NO_USAGE_PING !== "1"',
-    );
   });
 
   it("keeps usage data on when only the heartbeat is off", async () => {

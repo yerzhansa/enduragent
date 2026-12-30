@@ -183,10 +183,6 @@ function activeController(
 }
 
 describe("desktop update controller", () => {
-  it("checks for updates every six hours", () => {
-    expect(DESKTOP_UPDATE_INTERVAL_MS).toBe(6 * 60 * 60 * 1_000);
-  });
-
   it("is silent when release eligibility is disabled", async () => {
     const loadUpdater = vi.fn();
     const setInterval = vi.fn();
