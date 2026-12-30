@@ -79,6 +79,10 @@ const PLAN_CARD = JSON.stringify({
   body: "No ride is longer than half an hour.",
   value: { kind: "longest-workout", minutes: 30 },
 });
+const FINDS_THE_FIRST = {
+  "Plan creation": /outcome\\*":\s*\\*"resumed/u,
+  "Plan change": /status\\*":\s*\\*"card/u,
+};
 const NO_WORKOUT_CARD = "I couldn't prepare this workout review. No changes were applied.";
 
 const afterAllWork = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -190,16 +194,17 @@ describe("a tool call whose step did not reach its end", () => {
 
 describe("a whole step that acted, then a broken one, and the next try acts again", () => {
   const twoRoutes = ["openrouter", "anthropic"] as const;
-  const cases = (what: Does, routes: readonly Route[] = twoRoutes) => [
+  const cases = <What extends Does>(what: What, routes: readonly Route[] = twoRoutes) => [
     ...routes.map((route) => [route, what, "server error"] as const),
     ...twoRoutes.map((route) => [route, what, "connection-dropped"] as const),
   ];
 
   it.each([...cases("Plan creation", [...twoRoutes, "openai-codex"]), ...cases("Plan change")])(
-    "on %s there is one %s after a %s",
+    "on %s there is one %s after a %s, and the second call finds it",
     async (route, what, broken) => {
       const { reply, shown } = await actsAgain(route, what, broken);
       expect(shown).toEqual(DOES[what].gives);
+      expect(chat.requests.at(-1)).toMatch(FINDS_THE_FIRST[what]);
       expect(reply).toBe(WHOLE);
     },
   );
