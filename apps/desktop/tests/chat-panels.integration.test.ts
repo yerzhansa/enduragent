@@ -54,7 +54,6 @@ ${"nonwrapping".repeat(36)}
 [Guide](https://example.test/guide)`;
 
 const BRIDGE_KEYS = [
-  "answerCoachCard",
   "applyLlmSelection",
   "cancelChatgptLogin",
   "cancelIntervalsSignIn",
@@ -80,7 +79,6 @@ const BRIDGE_KEYS = [
   "freeCoachSignIn",
   "freeCoachSignOut",
   "getConversationHistory",
-  "getConversationMigration",
   "getDaemonConnection",
   "getPlanningReadModel",
   "getTimelinePage",

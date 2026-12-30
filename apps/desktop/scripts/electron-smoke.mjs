@@ -242,7 +242,6 @@ async function security() {
         preloadBridge:
           JSON.stringify(ready.bridgeKeys) ===
           JSON.stringify([
-            "answerCoachCard",
             "applyLlmSelection",
             "cancelChatgptLogin",
             "cancelIntervalsSignIn",
@@ -268,7 +267,6 @@ async function security() {
             "freeCoachSignIn",
             "freeCoachSignOut",
             "getConversationHistory",
-            "getConversationMigration",
             "getDaemonConnection",
             "getPlanningReadModel",
             "getTimelinePage",
