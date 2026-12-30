@@ -614,6 +614,16 @@ function candidateOrder(fitSerials: Readonly<Record<string, number | null>>) {
   };
 }
 
+function guessesTheDay(candidate: Candidate): boolean {
+  return (
+    candidate.origin.kind === "file" && !Object.hasOwn(candidate.concerns, "session.tz_offset_s")
+  );
+}
+
+function knownDayFirst(candidates: readonly Candidate[]): Candidate | undefined {
+  return candidates.find((candidate) => !guessesTheDay(candidate)) ?? candidates[0];
+}
+
 export function canonicalPick(groupValue: LogicalSessionGroup): CanonicalPickResult {
   const group = record(groupValue, GROUP_KEYS, "canonical.group_invalid", null);
   if (typeof group.id !== "string" || group.id.length === 0) fail("canonical.group_invalid");
@@ -677,7 +687,8 @@ export function canonicalPick(groupValue: LogicalSessionGroup): CanonicalPickRes
   for (const concern of ordered) {
     if (concern === "stream:time") continue;
     if (!concern.startsWith("stream:")) {
-      const candidate = candidates.find((entry) => Object.hasOwn(entry.concerns, concern));
+      const holders = candidates.filter((entry) => Object.hasOwn(entry.concerns, concern));
+      const candidate = concern === "session.local_date_key" ? knownDayFirst(holders) : holders[0];
       if (candidate) {
         winners.push(winnerOf(candidate, concern));
       }
