@@ -2,7 +2,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cyclingSport } from "@enduragent/sport-cycling";
+import type { Tool } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { Memory } from "../../core/src/memory/store.js";
 import { CoachAgent } from "../src/agent/coach-agent.js";
 import { ATHLETE_CONTEXT_MAX_CHARS } from "../src/agent/system-prompt.js";
@@ -30,14 +32,13 @@ const IRON_IS_NEW = { section: MEDICAL, fact: IRON };
 const sport: Sport = {
   ...cyclingSport,
   tools: ({ memory }) => {
-    const { memory_read, memory_write } = createMemoryTools(
-      memory,
-      getEffectiveSections(cyclingSport),
-    );
-    return [
-      { name: "memory_read", description: "Read", tool: memory_read },
-      { name: "memory_write", description: "Save", tool: memory_write },
-    ];
+    const tools = createMemoryTools(memory, getEffectiveSections(cyclingSport));
+    return (["memory_read", "memory_write"] as const).map((name) => ({
+      name,
+      description: tools[name].description ?? "",
+      inputSchema: z.unknown(),
+      tool: tools[name] as Tool,
+    }));
   },
 };
 
