@@ -785,7 +785,7 @@
       "retryEntry": "Wpisz ponownie",
       "runtime": {
         "active": "Aktywne",
-        "failed": "Wymagają uwagi",
+        "failed": "Wymaga uwagi",
         "storedInactive": "Zapisane, nieaktywne",
         "verifying": "Weryfikowanie…"
       },
