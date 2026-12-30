@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdtempSync,
+  rmSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { baseAgentConfig } from "./helpers/base-agent-config.js";
@@ -106,6 +114,15 @@ function markedLines(prefix: string, count: number) {
   }));
 }
 
+function growPastTheTrimLimit(chatId: string): void {
+  appendFileSync(
+    join(dataDir, "sessions", `${chatId}.jsonl`),
+    markedLines("LATER", 30)
+      .map((line) => `${JSON.stringify(line)}\n`)
+      .join(""),
+  );
+}
+
 async function drain(chatId: string): Promise<void> {
   const { withSessionLock } = await import("../src/agent/session-lock.js");
   await withSessionLock(chatId, async () => {});
@@ -146,7 +163,8 @@ describe("memory flush sends only what changed since the last successful flush",
     expect(flushCalls(complete)[0]).toContain("SOFT-0 ");
     expect(flushCalls(complete)[0]).toContain("SOFT-9 ");
 
-    await expect(agent.resetSession("delta")).resolves.toEqual({ memoryFlushed: true });
+    growPastTheTrimLimit("delta");
+    await agent.chat("delta", "next");
     const flushes = flushCalls(complete);
     expect(flushes).toHaveLength(2);
     expect(flushes[1]).not.toContain("SOFT-0 ");
@@ -159,19 +177,21 @@ describe("memory flush sends only what changed since the last successful flush",
     const complete = vi.fn(async (params: Call) => {
       const sys = params.system ?? "";
       if (sys.includes(FLUSH_MARKER)) return mkAssistant("facts noted");
-      throw new Error("main turn unavailable");
+      throw new Error("model unavailable");
     });
-    const agent = await setupAgent(complete, 80_000);
-    seedSession("idle", markedLines("SOFT", 10));
+    const agent = await setupAgent(complete, 120_000);
+    seedSession("idle", markedLines("TRIM", 30));
 
     await expect(agent.chat("idle", "hello")).rejects.toThrow();
     await drain("idle");
     expect(flushCalls(complete)).toHaveLength(1);
+    const compactions = complete.mock.calls.filter(isCompaction).length;
+    expect(compactions).toBeGreaterThan(0);
 
-    const before = complete.mock.calls.length;
-    await expect(agent.resetSession("idle")).resolves.toEqual({ memoryFlushed: true });
-    expect(complete.mock.calls.length).toBe(before);
-    expect(agent.hasSession("idle")).toBe(false);
+    await expect(agent.chat("idle", "hello again")).rejects.toThrow();
+    await drain("idle");
+    expect(complete.mock.calls.filter(isCompaction).length).toBeGreaterThan(compactions);
+    expect(flushCalls(complete)).toHaveLength(1);
   });
 
   it("a failed trim flush pays summarisation once and hands the pre-summary messages to the next flush", async () => {
@@ -204,9 +224,11 @@ describe("memory flush sends only what changed since the last successful flush",
     expect(flushCalls(complete).some((flush) => flush.includes("TRIM-0 "))).toBe(true);
     expect(flushCalls(complete).some((flush) => flush.includes("TRIM-29 "))).toBe(true);
 
-    await expect(agent.resetSession("trim")).resolves.toEqual({ memoryFlushed: true });
+    growPastTheTrimLimit("trim");
+    await agent.chat("trim", "next");
     const lastFlush = flushCalls(complete).at(-1) ?? "";
     expect(lastFlush).not.toContain("TRIM-0 ");
+    expect(lastFlush).not.toContain("TRIM-29 ");
     expect(lastFlush).toContain("hello");
     expect(lastFlush).toContain("again");
     expect(lastFlush).not.toContain("## Coach Stance");
@@ -284,9 +306,8 @@ describe("memory flush sends only what changed since the last successful flush",
     expect(flushCalls(complete)[0]).toContain("lost-line-xyz");
 
     expect(await agent.chat("overflow-failed", "saved-line-xyz")).toBe("recovered");
-    await expect(agent.resetSession("overflow-failed")).resolves.toEqual({
-      memoryFlushed: true,
-    });
+    growPastTheTrimLimit("overflow-failed");
+    await agent.chat("overflow-failed", "next");
     const lastFlush = flushCalls(complete).at(-1) ?? "";
     expect(lastFlush).toContain("saved-line-xyz");
     expect(lastFlush).toContain("recovered");
@@ -310,9 +331,8 @@ describe("memory flush sends only what changed since the last successful flush",
     expect(flushCalls(complete)).toHaveLength(1);
     expect(flushCalls(complete)[0]).toContain("hello-unique-xyz");
 
-    await expect(agent.resetSession("overflow-watermark")).resolves.toEqual({
-      memoryFlushed: true,
-    });
+    growPastTheTrimLimit("overflow-watermark");
+    await agent.chat("overflow-watermark", "next");
     const flushes = flushCalls(complete);
     expect(flushes).toHaveLength(2);
     expect(flushes[1]).not.toContain("hello-unique-xyz");

@@ -352,7 +352,6 @@ function backend(overrides: Partial<CoachEngine> = {}): CoachEngine {
     resumeCoachDecision: async () => {
       throw new Error("not implemented");
     },
-    resetSession: async () => ({ memoryFlushed: true }),
     hasSession: async () => ({ hasSession: false }),
     getAthleteState: async () => state,
     ...overrides,
@@ -2893,7 +2892,6 @@ describe("local coach composition", () => {
             },
             getAthleteState: () => input.ports.stateReader.getAthleteState(),
             hasSession: async () => ({ hasSession: true }),
-            resetSession: async () => ({ memoryFlushed: true }),
           }),
         now: () => 1_752_796_800_000,
       },
@@ -2905,9 +2903,6 @@ describe("local coach composition", () => {
     expect(chatRequest?.turn?.resolvedCs).toMatchObject({ kind: "ftp", watts: 275 });
     await expect(lifecycle.engine.hasSession({ chatId: "x" })).resolves.toEqual({
       hasSession: true,
-    });
-    await expect(lifecycle.engine.resetSession({ chatId: "x" })).resolves.toEqual({
-      memoryFlushed: true,
     });
     await expect(lifecycle.engine.getAthleteState()).resolves.toMatchObject({
       currentStatus: state.currentStatus,

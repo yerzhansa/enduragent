@@ -90,7 +90,6 @@ function backend(overrides: Partial<CoachEngine> = {}): CoachEngine {
     resumeCoachDecision: async () => {
       throw new Error("not implemented");
     },
-    resetSession: async () => ({ memoryFlushed: true }),
     hasSession: async () => ({ hasSession: false }),
     getAthleteState: async () => state,
     ...overrides,
@@ -282,22 +281,6 @@ describe("coach engine adapter", () => {
     await expect(precedence.chat({ chatId: "x", message: "x" })).rejects.toBe(backendError);
   });
 
-  it("strictly validates reset requests and responses", async () => {
-    const resetSession = vi.fn<CoachEngine["resetSession"]>(async () => ({ memoryFlushed: true }));
-    const engine = createCoachEngineAdapter({
-      coachLanguage,
-      backend: backend({ resetSession }),
-      getAthleteState: async () => state,
-      cyclingFtpAnchorResolver: resolver().value,
-      now: () => 0,
-    });
-    await expect(engine.resetSession({ chatId: "x", extra: 1 } as never)).rejects.toThrow();
-    expect(resetSession).not.toHaveBeenCalled();
-    await expect(engine.resetSession({ chatId: "x" })).resolves.toEqual({ memoryFlushed: true });
-    resetSession.mockResolvedValueOnce({ memoryFlushed: true, extra: 1 } as never);
-    await expect(engine.resetSession({ chatId: "x" })).rejects.toThrow();
-  });
-
   it("strictly validates has-session requests and responses asynchronously", async () => {
     const hasSession = vi.fn<CoachEngine["hasSession"]>(async () => ({ hasSession: true }));
     const engine = createCoachEngineAdapter({
@@ -387,7 +370,7 @@ describe("coach engine adapter", () => {
     expect(getCoachDecision).toHaveBeenCalledOnce();
   });
 
-  it("validates injected athlete state and exposes exactly eleven methods", async () => {
+  it("validates injected athlete state and exposes exactly ten methods", async () => {
     const getAthleteState = vi.fn(async (): Promise<AthleteState> => state);
     const engine = createCoachEngineAdapter({
       coachLanguage,
@@ -405,7 +388,6 @@ describe("coach engine adapter", () => {
       "getChatQueue",
       "getCoachDecision",
       "hasSession",
-      "resetSession",
       "resumeChatQueue",
       "resumeCoachDecision",
       "skipCoachDecision",

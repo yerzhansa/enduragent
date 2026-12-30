@@ -116,12 +116,6 @@ export type StopChatRequest = z.infer<typeof StopChatRequestSchema>;
 export const StopChatResponseSchema = z.object({ stopped: z.boolean() }).strict();
 export type StopChatResponse = z.infer<typeof StopChatResponseSchema>;
 
-export const ResetSessionRequestSchema = z.object({ chatId: z.string() }).strict();
-export type ResetSessionRequest = z.infer<typeof ResetSessionRequestSchema>;
-
-export const ResetSessionResponseSchema = z.object({ memoryFlushed: z.boolean() }).strict();
-export type ResetSessionResponse = z.infer<typeof ResetSessionResponseSchema>;
-
 export const SettleRequestSchema = z.object({ chatId: z.string().optional() }).strict();
 export type SettleRequest = z.infer<typeof SettleRequestSchema>;
 export const HasSessionRequestSchema = z.object({ chatId: z.string() }).strict();
@@ -166,7 +160,6 @@ export interface CoachEngine {
     request: ResumeCoachDecisionRpcParams,
     onEvent?: (event: TurnEvent) => void,
   ): Promise<ResumeCoachDecisionRpcResult>;
-  resetSession(request: ResetSessionRequest): Promise<ResetSessionResponse>;
   settle?(request?: SettleRequest): Promise<void>;
   hasSession(request: HasSessionRequest): Promise<HasSessionResponse>;
   getAthleteState(): Promise<AthleteState>;

@@ -835,7 +835,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
     }
     if (
       generic.data.method === "chat" ||
-      generic.data.method === "resetSession" ||
       generic.data.method === "hasSession" ||
       isChatRpcMethod(generic.data.method)
     ) {
@@ -918,13 +917,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 forwardTurn,
               );
               break;
-            case "resetSession": {
-              const request = COACH_RPC_METHOD_REGISTRY.resetSession.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.engine.resetSession(request);
-              break;
-            }
             case "hasSession": {
               const request = COACH_RPC_METHOD_REGISTRY.hasSession.requestSchema.parse(
                 generic.data.params,
@@ -1211,7 +1203,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
       registry.wireName === "answerCoachDecision" ||
       registry.wireName === "skipCoachDecision" ||
       registry.wireName === "resumeCoachDecision" ||
-      registry.wireName === "resetSession" ||
       registry.wireName === "hasSession"
         ? (params.data as { readonly chatId: string }).chatId
         : undefined;

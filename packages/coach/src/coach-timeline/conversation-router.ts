@@ -26,8 +26,8 @@ export function routeConversationStore(jsonl: Port, timeline: SqliteConversation
       isTimeline(input.chatId) ? undefined : jsonl.persistDecisionContext(input),
     overwriteHistory: (chatId: string, messages: ModelMessage[]) =>
       isTimeline(chatId) ? timeline.overwriteHistory() : jsonl.overwriteHistory(chatId, messages),
-    resetConversation: (input, options) =>
-      isTimeline(input.chatId) ? undefined : jsonl.resetConversation(input, options),
+    resetConversation: (input) =>
+      isTimeline(input.chatId) ? undefined : jsonl.resetConversation(input),
     loadUnflushedResetArchive: (chatId) =>
       isTimeline(chatId) ? null : jsonl.loadUnflushedResetArchive(chatId),
     markResetArchiveFlushed: (chatId, archiveRef) =>

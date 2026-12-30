@@ -336,10 +336,7 @@ export class ConversationStore implements ConversationStorePort {
     return this.chatQueueStore;
   }
 
-  resetConversation(
-    input: ConversationResetInput,
-    options?: { readonly flushPending?: boolean },
-  ): void {
+  resetConversation(input: ConversationResetInput): void {
     this.recoverBeforeAccess(input.chatId);
     const intent: ResetIntentRecord = {
       version: 1,
@@ -378,7 +375,7 @@ export class ConversationStore implements ConversationStorePort {
     }
 
     try {
-      this.finishReset(intent, { flushPending: options?.flushPending === true });
+      this.finishReset(intent, { flushPending: intent.reason === "stale-reset" });
       this.blockedChats.delete(intent.chatId);
     } catch (error) {
       this.blockedChats.set(intent.chatId, error);
@@ -393,7 +390,7 @@ export class ConversationStore implements ConversationStorePort {
     archiveAndResetDurably(this.chatStore, intent.chatId, {
       resetId: intent.resetId,
       boundaryAt: intent.boundaryAt,
-      flushPending: flushPending || intent.reason === "stale-reset",
+      flushPending,
     });
     if (intent.reason === "explicit-reset") {
       this.chatQueueStore?.clear(intent.chatId);

@@ -14,8 +14,6 @@ import {
   ChatResponseSchema,
   HasSessionRequestSchema,
   HasSessionResponseSchema,
-  ResetSessionRequestSchema,
-  ResetSessionResponseSchema,
   StopChatRequestSchema,
   StopChatResponseSchema,
   type CoachEngine,
@@ -218,7 +216,6 @@ export const COACH_RPC_METHOD_NAMES = [
   "retryChatAttachment",
   "selectChatAttachmentWorkout",
   "clearChatAttachmentDraft",
-  "resetSession",
   "hasSession",
   ...CHAT_DECISION_RPC_METHOD_NAMES,
   ...CHAT_FEED_RPC_METHOD_NAMES,
@@ -951,14 +948,6 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
     .object({
       jsonrpc: z.literal("2.0"),
       id: JsonRpcIdSchema,
-      method: z.literal("resetSession"),
-      params: ResetSessionRequestSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
       method: z.literal("hasSession"),
       params: HasSessionRequestSchema,
     })
@@ -1257,12 +1246,6 @@ export const COACH_RPC_METHOD_REGISTRY = {
     wireName: "clearChatAttachmentDraft",
     requestSchema: ClearChatAttachmentDraftRequestSchema,
     responseSchema: ChatAttachmentComposerReadModelSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  resetSession: {
-    wireName: "resetSession",
-    requestSchema: ResetSessionRequestSchema,
-    responseSchema: ResetSessionResponseSchema,
     eventSchema: NoRpcEventSchema,
   },
   hasSession: {

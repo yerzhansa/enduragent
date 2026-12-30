@@ -76,7 +76,6 @@ describe("createCoachEngine", () => {
       "getPlanDecisionIntakePatch",
       "hasSession",
       "replacePlanChatHistory",
-      "resetSession",
       "resumeChatQueue",
       "resumeCoachDecision",
       "settle",

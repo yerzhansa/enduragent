@@ -1278,39 +1278,6 @@ export class CoachAgent {
     return this.chatStore.hasSession(chatId);
   }
 
-  async resetSession(chatId: string): Promise<{ memoryFlushed: boolean }> {
-    return withSessionLock(chatId, async () => {
-      const decision = await this.ports.coachDecisions?.getDecision(chatId);
-      if (decision?.status === "answered" && decision.continuation.status === "pending") {
-        throw new Error("Resume the active Coach decision before starting a new conversation.");
-      }
-      let sessionLoaded = true;
-      let flushPending = false;
-      let history: ModelMessage[] = [];
-      try {
-        ({ messages: history } = await this.chatStore.load(chatId));
-      } catch (err) {
-        sessionLoaded = false;
-        this.log.warn("Pre-reset session load failed; archiving session anyway", err);
-      }
-      if (history.length > 0) {
-        try {
-          await this.flusher.flushNewMessages(chatId, history, "explicit-reset");
-        } catch (err) {
-          flushPending = true;
-          this.flusher.deferUnflushed(chatId, history, 0);
-          this.log.warn("Pre-reset memory flush failed; archiving session anyway", err);
-        }
-      }
-      this.chatStore.resetConversation(
-        { chatId, boundaryAt: new Date(this.ports.now()).toISOString(), reason: "explicit-reset" },
-        { flushPending },
-      );
-      this.flusher.forget(chatId);
-      return { memoryFlushed: sessionLoaded && !flushPending };
-    });
-  }
-
   async getAthleteState() {
     return await this.ports.stateReader.getAthleteState();
   }

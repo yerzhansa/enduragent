@@ -231,7 +231,6 @@ describe.skipIf(!hasLoopback)("CLI verbs over real RPC framing", () => {
         throw new Error("Coach decisions are not used in this test.");
       },
       getAthleteState,
-      resetSession: async () => ({ memoryFlushed: true }),
       hasSession: async () => ({ hasSession: false }),
     };
     const running = await startRpc(engine);
@@ -364,7 +363,6 @@ describe.skipIf(!hasLoopback)("CLI verbs over real RPC framing", () => {
         throw new Error("Coach decisions are not used in this test.");
       },
       getAthleteState: async () => state,
-      resetSession: async () => ({ memoryFlushed: true }),
       hasSession: async () => ({ hasSession: false }),
     };
     const running = await startRpc(engine);

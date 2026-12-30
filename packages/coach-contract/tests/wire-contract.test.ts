@@ -41,8 +41,6 @@ import {
   LlmProviderSchema,
   NoRpcEventSchema,
   PROTOCOL_VERSION,
-  ResetSessionRequestSchema,
-  ResetSessionResponseSchema,
   RendererCapabilitySchema,
   SetUnitsPreferenceRpcParamsSchema,
   SetUnitsPreferenceRpcResultSchema,
@@ -204,7 +202,6 @@ describe("coach request and event projection", () => {
   it("admits every strict method request", () => {
     const requests = [
       { jsonrpc: "2.0", id: 1, method: "chat", params: { chatId: "chat-1", message: "hello" } },
-      { jsonrpc: "2.0", id: 2, method: "resetSession", params: { chatId: "chat-1" } },
       { jsonrpc: "2.0", id: 3, method: "hasSession", params: { chatId: "chat-1" } },
       { jsonrpc: "2.0", id: 4, method: "getAthleteState", params: {} },
       { jsonrpc: "2.0", id: 5, method: "importFiles", params: { paths: ["/synthetic/ride.fit"] } },
@@ -825,7 +822,6 @@ describe("coach request and event projection", () => {
       selectChatAttachmentWorkout: async () =>
         fake.getChatAttachmentComposer!({ chatId: "desktop" }),
       clearChatAttachmentDraft: async () => fake.getChatAttachmentComposer!({ chatId: "desktop" }),
-      resetSession: async () => ({ memoryFlushed: true }),
       hasSession: async () => ({ hasSession: false }),
       getCoachDecision: async () => ({ decision: null }),
       answerCoachDecision: async ({ chatId, decisionId, answer }) => ({
@@ -1089,12 +1085,6 @@ describe("coach request and event projection", () => {
       responseSchema: ChatResponseSchema,
       eventSchema: TurnEventSchema,
     });
-    expect(COACH_RPC_METHOD_REGISTRY.resetSession).toEqual({
-      wireName: "resetSession",
-      requestSchema: ResetSessionRequestSchema,
-      responseSchema: ResetSessionResponseSchema,
-      eventSchema: NoRpcEventSchema,
-    });
     expect(COACH_RPC_METHOD_REGISTRY.hasSession).toEqual({
       wireName: "hasSession",
       requestSchema: HasSessionRequestSchema,
@@ -1174,7 +1164,6 @@ describe("coach request and event projection", () => {
       eventSchema: OperationProgressEventSchema,
     });
     for (const method of [
-      "resetSession",
       "hasSession",
       "getAthleteState",
       "configureRuntime",

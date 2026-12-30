@@ -76,13 +76,9 @@ function mockEngine(
 ): {
   readonly engine: CoachEngine;
   readonly chat: ReturnType<typeof vi.fn<CoachEngine["chat"]>>;
-  readonly resetSession: ReturnType<typeof vi.fn<CoachEngine["resetSession"]>>;
   readonly hasSession: ReturnType<typeof vi.fn<CoachEngine["hasSession"]>>;
 } {
   const chat = vi.fn<CoachEngine["chat"]>(implementation);
-  const resetSession = vi.fn<CoachEngine["resetSession"]>(async () => ({
-    memoryFlushed: true,
-  }));
   const hasSession = vi.fn<CoachEngine["hasSession"]>(async () => ({
     hasSession: false,
   }));
@@ -100,12 +96,10 @@ function mockEngine(
       resumeCoachDecision: async () => {
         throw new Error("Coach decisions are not used in this test.");
       },
-      resetSession,
       hasSession,
       getAthleteState,
     },
     chat,
-    resetSession,
     hasSession,
   };
 }
@@ -147,7 +141,6 @@ describe("coach CLI contract", () => {
       { chatId: "cli:first-id", message: "two" },
     ]);
     expect(first.hasSession).not.toHaveBeenCalled();
-    expect(first.resetSession).not.toHaveBeenCalled();
 
     const secondTerminal = terminal();
     secondTerminal.input.end("three\n");

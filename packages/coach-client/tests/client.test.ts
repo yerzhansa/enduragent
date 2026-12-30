@@ -89,7 +89,6 @@ const rpcDeadlineCases = [
     { chatId: "desktop", actionId: "action-1", action: { kind: "stop", turnId: "turn-1" } },
     30_000,
   ],
-  ["resetSession", { chatId: "chat-1" }, 660_000],
   ["hasSession", { chatId: "chat-1" }, 30_000],
   ["getTimelinePage", { anchor: { kind: "latest" }, limit: 25 }, 30_000],
   ["getConversationHistory", {}, 30_000],
@@ -883,7 +882,6 @@ describe("RPC receive and observers", () => {
         answerCoachDecision: { decision: completedDecision },
         skipCoachDecision: { decision: { ...decision, status: "skipped" } },
         resumeCoachDecision: { decision: completedDecision, resumed: true },
-        resetSession: { memoryFlushed: true },
         hasSession: { hasSession: true },
         getTimelinePage: {
           schemaVersion: 1,
@@ -1076,9 +1074,6 @@ describe("RPC receive and observers", () => {
     await expect(client.call("stopChat", { chatId: "chat-1", turnId: "turn-1" })).resolves.toEqual({
       stopped: true,
     });
-    await expect(client.call("resetSession", { chatId: "chat-1" })).resolves.toEqual({
-      memoryFlushed: true,
-    });
     await expect(client.call("hasSession", { chatId: "chat-1" })).resolves.toEqual({
       hasSession: true,
     });
@@ -1129,12 +1124,11 @@ describe("RPC receive and observers", () => {
       llm: { provider: "anthropic", model: "synthetic-model" },
     });
     expect(received.map((value) => (value as { id: number }).id)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
     ]);
     expect(received.map((value) => (value as { method: string }).method)).toEqual([
       "chat",
       "stopChat",
-      "resetSession",
       "hasSession",
       "getCoachDecision",
       "answerCoachDecision",
@@ -1156,7 +1150,7 @@ describe("RPC receive and observers", () => {
       value: "imperial",
       source: "cycling",
     });
-    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([16, 17]);
+    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([15, 16]);
     expect(received.slice(-2).map((value) => (value as { method: string }).method)).toEqual([
       "getUnitsPreference",
       "setUnitsPreference",
