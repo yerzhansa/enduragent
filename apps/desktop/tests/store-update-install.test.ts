@@ -154,7 +154,7 @@ describe("an install without a click", () => {
       expect(subject.steps).toEqual([]);
       await subject.advance(18 * HOUR);
       expect(subject.controller.state()).toMatchObject({ status: "downloaded" });
-      expect(subject.controller.isInstallRequested?.()).toBe(false);
+      expect(subject.controller.isInstallRequested()).toBe(false);
       expect(subject.steps).toEqual([]);
     },
   );

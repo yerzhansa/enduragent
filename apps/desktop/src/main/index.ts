@@ -377,7 +377,7 @@ async function runDesktop(): Promise<void> {
   startupUsage = usageFollow;
   const shutdown = (): Promise<void> => {
     shutdownPromise ??= (async () => {
-      const installs = storeUpdates?.isInstallRequested?.() === true;
+      const installs = storeUpdates?.isInstallRequested() === true;
       desktopUsagePingController?.close();
       const usageClosed = usageFollow.close();
       disposeUpdateIpc?.();
