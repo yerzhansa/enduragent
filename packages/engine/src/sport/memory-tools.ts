@@ -2,6 +2,7 @@ import { tool, zodSchema } from "ai";
 import { z } from "zod";
 import type { MemorySectionSpec } from "../sport.js";
 import type { MemoryStorePort } from "../host-ports.js";
+import { getTurnContext } from "../agent/turn-context.js";
 import { isRealDateKey, parseDateKeyMs, MS_PER_DAY } from "./date-keys.js";
 import { truncateUtf16Safe } from "../text-truncate.js";
 import { DATE_KEY_RE } from "./date-schema.js";
@@ -17,6 +18,8 @@ import { UNKNOWN_PROVENANCE, unionProvenance } from "../provenance.js";
 import {
   dropsUnseenText,
   fitsInToolAnswer,
+  isCutInInstructions,
+  linesNotStoredYet,
   recordSaved,
   recordShown,
   textForCoach,
@@ -45,20 +48,34 @@ function buildMemoryWriteDescription(sections: readonly MemorySectionSpec[]): st
   );
 }
 
+function addNewLines(
+  memory: MemoryStorePort,
+  section: string,
+  content: string,
+  call: ToolCall,
+): unknown {
+  const added = linesNotStoredYet(memory, section, content);
+  const rule = `"${section}" is too long to show here in full, so a save can only add lines to it. No stored line was changed or removed.`;
+  if (added.length === 0) {
+    return { saved: false, reason: `Every line of this save is stored already. ${rule}` };
+  }
+  const provenance = unionProvenance(
+    memory.provenanceForSection?.(section),
+    getTurnContext(call)?.provenance.value ?? UNKNOWN_PROVENANCE,
+  );
+  const text = [memory.readSection(section), ...added].join("\n");
+  memory.writeSection(section, text, "chat-tool", provenance);
+  return { saved: true, note: `Your new lines were added. ${rule}` };
+}
+
 function refuseUnseenSave(
   memory: MemoryStorePort,
   section: string,
+  content: string,
   call: ToolCall,
   bindProvenance: boolean,
 ): unknown {
   const currentContent = textForCoach(memory, section);
-  if (currentContent === undefined || !fitsInToolAnswer(currentContent)) {
-    return {
-      saved: false,
-      reason: `Nothing was replaced: "${section}" cannot be shown here in full. Save the new fact with type='daily'.`,
-    };
-  }
-  recordShown(memory, [section], "memory_write", call);
   const refusal = {
     saved: false,
     reason:
@@ -67,6 +84,14 @@ function refuseUnseenSave(
       "If that is refused too, keep every line of currentContent in its order and add what changed.",
     currentContent,
   };
+  if (call.answerFits?.(refusal) === false) return addNewLines(memory, section, content, call);
+  if (currentContent === undefined || !fitsInToolAnswer(currentContent)) {
+    return {
+      saved: false,
+      reason: `Nothing was replaced: "${section}" cannot be shown here in full. Save the new fact with type='daily'.`,
+    };
+  }
+  recordShown(memory, [section], "memory_write", call);
   return bindProvenance
     ? bindToolResult(refusal, memory.provenanceForSection?.(section) ?? UNKNOWN_PROVENANCE)
     : refusal;
@@ -340,9 +365,10 @@ export function createMemoryTools(
           };
         }
         if (input.type === "memory" && input.section !== undefined) {
-          const hidden = hiddenNames.includes(input.section);
+          const hidden =
+            hiddenNames.includes(input.section) || isCutInInstructions(input.section, call);
           if (hidden && dropsUnseenText(memory, input.section, input.content, call)) {
-            return refuseUnseenSave(memory, input.section, call, bindProvenance);
+            return refuseUnseenSave(memory, input.section, input.content, call, bindProvenance);
           }
           memory.writeSection(input.section, input.content, "chat-tool");
           if (hidden) recordSaved(memory, input.section, call);

@@ -3,7 +3,9 @@ import type { MemoryStorePort } from "../host-ports.js";
 
 export type MemoryToolName = "memory_read" | "memory_write";
 
-export type ToolCall = Partial<ToolExecutionOptions>;
+export type ToolCall = Partial<ToolExecutionOptions> & {
+  readonly answerFits?: (answer: unknown) => boolean;
+};
 
 interface ShownText {
   readonly body: string;
@@ -18,6 +20,7 @@ const SECTION_START = /(?=^## )/mu;
 const LIST_MARK = /^[-*•] /u;
 
 const shownInReply = new WeakMap<object, Map<string, ShownText>>();
+const cutInInstructions = new WeakMap<object, ReadonlySet<string>>();
 
 export function fitsInToolAnswer(text: string): boolean {
   return JSON.stringify(text).length <= SHOWN_TEXT_MAX_SERIALIZED_CHARS;
@@ -27,13 +30,14 @@ export function holdsText(body: string | null): boolean {
   return body !== null && body.replace(UPDATED_STAMP_LINE, "").trim() !== "";
 }
 
-export function textForCoach(memory: MemoryStorePort, section: string): string | undefined {
+export function sectionIn(context: string, section: string): string | undefined {
   const heading = `## ${section}\n`;
-  const block = memory
-    .getContext()
-    .split(SECTION_START)
-    .find((part) => part.startsWith(heading));
+  const block = context.split(SECTION_START).find((part) => part.startsWith(heading));
   return block?.slice(heading.length).trim();
+}
+
+export function textForCoach(memory: MemoryStorePort, section: string): string | undefined {
+  return sectionIn(memory.getContext(), section);
 }
 
 function replyOf(call: ToolCall): object | undefined {
@@ -48,6 +52,15 @@ function shownTexts(memory: MemoryStorePort, call: ToolCall): Map<string, ShownT
   const texts = new Map<string, ShownText>();
   shownInReply.set(scope, texts);
   return texts;
+}
+
+export function recordCutSections(reply: object, sections: ReadonlySet<string>): void {
+  cutInInstructions.set(reply, sections);
+}
+
+export function isCutInInstructions(section: string, call: ToolCall): boolean {
+  const reply = replyOf(call);
+  return reply !== undefined && cutInInstructions.get(reply)?.has(section) === true;
 }
 
 function savesTo(section: string, input: unknown): boolean {
@@ -98,12 +111,27 @@ export function wordsOfLine(line: string): string {
   return line.normalize("NFC").trim().replace(/\s+/gu, " ").replace(LIST_MARK, "");
 }
 
-function linesOf(text: string): string[] {
-  return text
+export function factLinesOf(body: string): string[] {
+  return body
     .replace(UPDATED_STAMP_LINE, "")
     .split("\n")
-    .map(wordsOfLine)
-    .filter((line) => line !== "");
+    .filter((line) => wordsOfLine(line) !== "");
+}
+
+function linesOf(text: string): string[] {
+  return factLinesOf(text).map(wordsOfLine);
+}
+
+export interface StoredLine {
+  readonly text: string;
+  readonly shownText: string;
+}
+
+export function storedLines(memory: MemoryStorePort, section: string): StoredLine[] {
+  const stored = factLinesOf(memory.readSection(section) ?? "");
+  const shown = factLinesOf(textForCoach(memory, section) ?? "");
+  const isPaired = shown.length === stored.length;
+  return stored.map((text, at) => ({ text, shownText: (isPaired ? shown[at] : text) ?? text }));
 }
 
 export function keepsEveryLine(stored: string, shown: string, content: string): boolean {
@@ -119,6 +147,22 @@ export function keepsEveryLine(stored: string, shown: string, content: string): 
     );
     next = found + 1;
     return found >= 0;
+  });
+}
+
+export function linesNotStoredYet(
+  memory: MemoryStorePort,
+  section: string,
+  content: string,
+): string[] {
+  const stored = storedLines(memory, section).map(({ text, shownText }) =>
+    [text, shownText].map(wordsOfLine),
+  );
+  return factLinesOf(content).filter((line) => {
+    const words = wordsOfLine(line);
+    const at = stored.findIndex((forms) => forms.includes(words));
+    if (at >= 0) stored.splice(at, 1);
+    return at < 0;
   });
 }
 

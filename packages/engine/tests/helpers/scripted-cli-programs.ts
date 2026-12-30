@@ -41,6 +41,14 @@ export type ClaudeHooks = "work" | "answer-is-lost" | "fail" | "are-off";
 const CLAUDE_TOOL_PREFIX = "mcp__coach__";
 const SCRIPTED_SECOND_MS = 5;
 const SUMMARY = "summary of the session";
+const CLAUDE_ANSWER_MAX_CHARS = 50_000;
+const CLAUDE_PREVIEW_CHARS = 2_000;
+
+export function previewOfALongAnswer(answer: string): string {
+  if (answer.length <= CLAUDE_ANSWER_MAX_CHARS) return answer;
+  const preview = answer.slice(0, CLAUDE_PREVIEW_CHARS);
+  return `<persisted-output>\nOutput too large. Full output saved to: /scripted/answer.txt\n\nPreview:\n${preview}\n...\n</persisted-output>`;
+}
 
 async function connect(transport: Transport): Promise<Client> {
   const client = new Client({ name: "scripted-program", version: "1.0.0" });
@@ -102,7 +110,7 @@ async function* claudeSession(
       yield { type: "assistant", session_id, message: { id: `msg_${message}`, content } };
     }
     for (const { call, id } of written) {
-      const answer = await callTool(client, call);
+      const answer = previewOfALongAnswer(await callTool(client, call));
       model.read(call, answer);
       context.push({ call, answer });
       const content = [{ type: "tool_result", tool_use_id: id, content: answer }];
@@ -134,6 +142,14 @@ export async function replyThroughClaudeCli(
 
 const TOKEN_COUNT_WAITS_FOR_TOOLS_SINCE = 131;
 
+export function cutInTheMiddle(answer: string, maxBytes: number): string {
+  const bytes = Buffer.from(JSON.stringify(answer), "utf8");
+  if (bytes.length <= maxBytes) return answer;
+  const half = Math.floor(maxBytes / 2);
+  const ends = [bytes.subarray(0, half), bytes.subarray(bytes.length - half)];
+  return ends.map((end) => end.toString("utf8").replaceAll("\uFFFD", "")).join("…truncated…");
+}
+
 function countsTokensWhileToolsWait(version: string): boolean {
   return Number(version.split(".")[1]) < TOKEN_COUNT_WAITS_FOR_TOOLS_SINCE;
 }
@@ -163,6 +179,7 @@ function codexConfig(configArgs: readonly string[], bearerEnvName: string): obje
 async function codexTurn(
   model: ScriptedModel,
   countsTokensEarly: boolean,
+  answerMaxBytes: number,
   prompt: string,
   transport: Transport,
   notify: (method: string, params: object) => void,
@@ -188,7 +205,7 @@ async function codexTurn(
     for (const [index, call] of calls.entries()) {
       const started = { type: "mcpToolCall", id: `call_${message}_${index}`, tool: call.name };
       item("started", started);
-      const answer = await callTool(client, call);
+      const answer = cutInTheMiddle(await callTool(client, call), answerMaxBytes);
       model.read(call, answer);
       context.push({ call, answer });
       item("completed", { ...started, arguments: call.input });
@@ -205,6 +222,7 @@ async function codexTurn(
 export async function replyThroughCodexApp(
   { model, tools, messages, context }: ScriptedReply,
   version = "0.146.0",
+  answerMaxBytes = Number.POSITIVE_INFINITY,
 ): Promise<string> {
   const startSession = async (
     input: Parameters<typeof startAppServer>[0],
@@ -231,6 +249,7 @@ export async function replyThroughCodexApp(
       void codexTurn(
         model,
         countsTokensWhileToolsWait(version),
+        answerMaxBytes,
         JSON.stringify(params),
         transport,
         (name, values) => toApp({ method: name, params: values }),

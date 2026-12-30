@@ -32,12 +32,14 @@ import type {
 } from "../host-ports.js";
 import type { Sport } from "../sport.js";
 import { getEffectiveSections } from "../sport/effective-sections.js";
+import { holdsText, recordCutSections } from "../sport/shown-sections.js";
 import {
   ATHLETE_CONTEXT_MAX_CHARS,
   buildPlanCoachSystemPrompt,
   buildSystemPrompt,
   PLAN_COACH_AUTHORITY_RULES,
   planCoachRuleBlocks,
+  sectionsCutInInstructions,
   staticRuleBlocks,
   type WorkoutRuleOptions,
 } from "./system-prompt.js";
@@ -144,8 +146,6 @@ const RATE_LIMIT_FALLBACK_BASE_MS = 5_000;
 const RATE_LIMIT_FALLBACK_MULTIPLIER = 2;
 const RATE_LIMIT_FALLBACK_MAX_MS = 30_000;
 const RATE_LIMIT_MAX_WAIT_MS = 120_000;
-
-const SECTION_UPDATED_STAMP = "_updated: ";
 
 function archiveMarker(archivedAt: string): string {
   return `Previous session archived at ${archivedAt}. The athlete is already shown a fresh-session notice; answer directly.`;
@@ -304,19 +304,14 @@ export class CoachAgent {
   }
 
   private hasUnshownMemorySection(): boolean {
-    return this.excludedSectionNames.some((name) => {
-      const body = this.memory.readSection(name);
-      if (body === null) return false;
-      if (!body.startsWith(SECTION_UPDATED_STAMP)) return body.trim() !== "";
-      const stampEnd = body.indexOf("\n");
-      return stampEnd !== -1 && body.slice(stampEnd + 1).trim() !== "";
-    });
+    return this.excludedSectionNames.some((name) => holdsText(this.memory.readSection(name)));
   }
 
   async buildChatSystemPrompt(
     chatId: string,
     language: LanguageResolution | undefined,
     rules: WorkoutRuleOptions,
+    reply?: object,
   ): Promise<{ systemPrompt: string; athleteSnapshot: string | undefined }> {
     const planGate = this.memory.refreshPlanReadGate
       ? await this.memory.refreshPlanReadGate()
@@ -352,6 +347,8 @@ export class CoachAgent {
           cache: this.trainingContext,
         })
       : await loadAthleteSnapshotBlock(read);
+    const context = this.memory.getContext({ excludeSections: this.excludedSectionNames });
+    if (reply !== undefined) recordCutSections(reply, sectionsCutInInstructions(context));
     const systemPrompt = buildSystemPrompt(
       this.sport,
       this.memory,
@@ -360,6 +357,7 @@ export class CoachAgent {
       {
         outputLanguage: language,
         excludeSections: this.excludedSectionNames,
+        context,
         ...rules,
         athleteSnapshot: athleteSnapshot ?? ATHLETE_SNAPSHOT_FALLBACK,
         planNone,
@@ -575,6 +573,7 @@ export class CoachAgent {
           chatId,
           ctx.language,
           chatTools.rules,
+          ctx,
         );
         const turnTools = this.toolsForTurn(chatTools);
         const contextProvenance = unionProvenance(
