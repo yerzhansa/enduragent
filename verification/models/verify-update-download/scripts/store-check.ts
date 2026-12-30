@@ -137,8 +137,16 @@ function runTlc(input: StoreCheckInput, run: StoreRun, constants: Constants) {
     "-cp",
     input.jar,
     "tlc2.TLC",
-    ...["-workers", "1", "-fp", "0", "-cleanup", "-metadir", join(work, "states")],
-    ...["-config", `${run.module}.cfg`, `${run.module}.tla`],
+    "-workers",
+    "1",
+    "-fp",
+    "0",
+    "-cleanup",
+    "-metadir",
+    join(work, "states"),
+    "-config",
+    `${run.module}.cfg`,
+    `${run.module}.tla`,
   ];
   return new Promise<StoreRunResult>((resolve) => {
     execFile(
