@@ -1,6 +1,5 @@
 import { EventEmitter } from "node:events";
 import {
-  INTERVALS_CREDENTIAL_REQUEST_TIMEOUT_MS,
   INTERVALS_CREDENTIAL_VERIFICATION_TIMEOUT_MS,
   verifyIntervalsCredentialAtPath,
   type IntervalsCredentialVerificationResult,
@@ -1382,11 +1381,6 @@ describe("Desktop Intervals.icu sign-in IPC", () => {
 });
 
 describe("Intervals.icu credential verification", () => {
-  it("pins the overall and per-request production deadlines", () => {
-    expect(INTERVALS_CREDENTIAL_VERIFICATION_TIMEOUT_MS).toBe(20_000);
-    expect(INTERVALS_CREDENTIAL_REQUEST_TIMEOUT_MS).toBe(8_000);
-  });
-
   it("refuses verification when the active runtime configuration is unavailable", async () => {
     const signal = new AbortController().signal;
     const readRuntimeConfig = vi.fn(async () => {

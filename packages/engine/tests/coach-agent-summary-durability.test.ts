@@ -27,22 +27,13 @@ beforeEach(() => {
 afterEach(() => {
   process.env.HOME = origHome;
   rmSync(tempHome, { recursive: true, force: true });
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
-async function setupAgent(complete: ReturnType<typeof vi.fn>) {
+async function setupAgent(complete: ReturnType<typeof vi.fn>, idleMinutes = 0) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
-  }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
   }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
@@ -53,6 +44,7 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>) {
       ...base.config,
       contextWindowTokens: 120_000,
       compactContextWindowTokens: 120_000,
+      session: { ...base.config.session, idleMinutes },
     }),
   };
   return {
@@ -185,7 +177,7 @@ describe("compaction summary durability into daily notes", () => {
     expect(markerCount(note)).toBe(1);
   });
 
-  it("a persisted summary survives a session reset and is found via the dated read path", async () => {
+  it("a persisted summary survives a stale reset and is found via the dated read path", async () => {
     const complete = vi.fn(async (params: { system?: string }) => {
       const sys = params.system ?? "";
       if (sys.includes(FLUSH_MARKER)) return mkAssistant("facts noted");
@@ -193,13 +185,14 @@ describe("compaction summary durability into daily notes", () => {
       return mkAssistant("final-reply");
     });
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { agent, memory } = await setupAgent(complete);
+    const { agent, memory } = await setupAgent(complete, 1);
     seedSession("reset", bigHistory);
 
     await agent.chat("reset", "hello");
     const dateKey = dateKeyForToday();
 
-    await agent.resetSession("reset");
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 60_000 });
+    expect(await agent.chat("reset", "after a break")).toContain("Started a fresh session");
 
     const recovered = memory.readDailyNotesInRange(dateKey, dateKey);
     expect(recovered).toHaveLength(1);

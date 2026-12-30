@@ -290,10 +290,6 @@ export async function connectApiKeyInSettings(page: Page): Promise<void> {
   await expect(panel).toHaveCount(0, { timeout: 30_000 });
 }
 
-export function ownAiReplied(fakes: FreeCoachFakes): number {
-  return fakes.openRouter.chats.filter((chat) => !chat.freeCoach && chat.turn).length;
-}
-
 export { FREE_COACH_REPLY, OWN_AI_REPLY };
 
 export function eventFields(event: CapturedUsageEvent): Record<string, unknown> {

@@ -764,10 +764,6 @@ export class ChatStore {
     }, "content-write");
   }
 
-  hasSession(chatId: string): boolean {
-    return this.sessionExists(this.filePath(chatId));
-  }
-
   load(chatId: string): { messages: ModelMessage[]; lastMessageTime: string | null } {
     const path = this.filePath(chatId);
     if (!this.sessionExists(path)) return { messages: [], lastMessageTime: null };

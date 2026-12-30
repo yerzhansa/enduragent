@@ -1,18 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import {
-  mkdtempSync,
-  rmSync,
-  mkdirSync,
-  readFileSync,
-  existsSync,
-} from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { baseAgentConfig } from "./helpers/base-agent-config.js";
 import { cyclingSport } from "@enduragent/sport-cycling";
 import type { Sport } from "../src/sport.js";
 
-// The rate-limit retry cap in coach-agent.ts (a module-local const there).
 const MAX_RATE_LIMIT_ATTEMPTS = 3;
 
 let tempHome: string;
@@ -55,16 +48,6 @@ function mkAssistant(text: string, stopReason: "stop" | "length" = "stop") {
 async function setupAgent(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
-  }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
   }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
@@ -300,8 +283,6 @@ describe("per-turn outcome line", () => {
       if (sys.length === 0) return mkAssistant("summary");
       return mkAssistant("all good");
     });
-    // Force the child logger's structured emit to throw so emitTurnOutcome's
-    // swallowing try/catch is exercised — the turn must still resolve.
     vi.doMock("../../core/src/logging/index.js", async () => {
       const actual = await vi.importActual<typeof import("../../core/src/logging/index.js")>(
         "../../core/src/logging/index.js",

@@ -161,8 +161,6 @@ class ReconnectingCoach {
         case "selectChatAttachmentWorkout":
         case "clearChatAttachmentDraft":
           return response(attachmentComposer);
-        case "hasSession":
-          return response({ hasSession: true });
         case "getCoachDecision":
           return response({ decision: null });
         case "getTimelinePage":

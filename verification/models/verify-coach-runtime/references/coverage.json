@@ -1,5 +1,5 @@
 {
-  "syncCommit": "af3df378d",
+  "syncCommit": "14ed9d051",
   "fingerprints": {
     "packages/core/src/reference/sync/scheduler.ts :: start(): void {": "c2a6ff06f257",
     "packages/core/src/reference/sync/scheduler.ts :: stop(): void {": "49b743d468da",
@@ -16,9 +16,9 @@
     "packages/engine/src/agent/coach-agent.ts :: this.flusher.recoverResetArchive(": "8ebd8095c52b",
     "packages/engine/src/agent/memory-flush.ts :: export function archiveMessagesAfter(": "4460e1ec20f7",
     "packages/engine/src/agent/coach-agent.ts :: if (\n              shouldCompact({": "2f5e3a12af51",
-    "packages/engine/src/agent/coach-agent.ts :: async resetSession(chatId: string)": "e609451f22db",
-    "packages/core/src/agent/conversation-store.ts :: resetConversation(": "a8e06084a521",
-    "packages/core/src/agent/conversation-store.ts :: private finishReset(": "8e050cf6e6a2",
+    "packages/engine/src/agent/coach-agent.ts :: if (!fresh && !deferDaily && chatId !== \"desktop\") {": "102fc0c7868d",
+    "packages/core/src/agent/conversation-store.ts :: resetConversation(": "acda4da482d1",
+    "packages/core/src/agent/conversation-store.ts :: private finishReset(": "e91cdf22b78e",
     "packages/core/src/agent/conversation-store.ts :: private recoverIntent(": "fe2363cccf63",
     "packages/core/src/auth/profiles.ts :: async function refreshWithReauthConfirmation(": "aea780e55b56",
     "packages/core/src/auth/profiles.ts :: export async function getFreshToken(": "16f6178c3ba0",

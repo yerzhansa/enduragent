@@ -727,6 +727,8 @@ describe("a first intervals.icu key that cannot be saved", { timeout: 15_000 }, 
     await expect(app.coach.operations.getRuntimeConfig({})).resolves.toMatchObject({
       intervals: { credential_configured: false },
     });
-    await expect(app.coach.engine.hasSession({ chatId: "desktop" })).resolves.toBeDefined();
+    await expect(
+      app.coach.engine.stopChat!({ chatId: "desktop", turnId: "turn-1" }),
+    ).resolves.toEqual({ stopped: false });
   });
 });

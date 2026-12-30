@@ -52,8 +52,6 @@ const script: DesktopFixtureScript = {
         return response({ value: "metric", source: "default" });
       case "getChatQueue":
         return response({ schemaVersion: 1, revision: 0, items: [] });
-      case "hasSession":
-        return response({ hasSession: false });
       case "getCoachDecision":
         return response({ decision: null });
       case "getTimelinePage":

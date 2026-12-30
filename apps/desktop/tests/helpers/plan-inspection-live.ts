@@ -66,7 +66,6 @@ export function createPlanInspectionFixtureScript(
   return {
     onRequest(value) {
       const request = value as { readonly method: string; readonly params: unknown };
-      if (request.method === "hasSession") return response({ hasSession: true });
       if (request.method === "getTimelinePage") {
         return response(timelinePageOf(timelineItemsOf(PLAN_INSPECTION_TURNS), request.params));
       }
