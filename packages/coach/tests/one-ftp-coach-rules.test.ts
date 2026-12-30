@@ -203,10 +203,10 @@ describe("the desktop coach's one-FTP rules", () => {
     const back = "- Lower back hurts on long climbs (athlete, 1998-03-09)";
     const test = "- FTP 282W in a ramp test (athlete, 1998-02-01)";
     memory.writeSection("cycling-history", `${knee}\n${test}`, "chat-tool");
-    const save = (content: string, experimental_context: object) =>
+    const save = (content: string, experimental_context: object, messages: object[] = []) =>
       desktopTool(deps, "memory_write")(
         { type: "memory", section: "cycling-history", content },
-        { toolCallId: "call-1", messages: [], experimental_context },
+        { toolCallId: "call-1", messages, experimental_context },
       );
 
     const refusing = {};
@@ -226,7 +226,9 @@ describe("the desktop coach's one-FTP rules", () => {
       {},
       { toolCallId: "call-1", messages: [], experimental_context: reading },
     );
-    expect(await save(back, reading), "a read in the same reply is enough").toEqual({
+    const result = { type: "tool-result", toolCallId: "call-1", toolName: "memory_read" };
+    const answered = [{ role: "tool", content: [result] }];
+    expect(await save(back, reading, answered), "a read in the same reply is enough").toEqual({
       saved: true,
     });
     expect(memory.readSection("cycling-history")).not.toContain(knee);
