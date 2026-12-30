@@ -325,6 +325,7 @@ async function security() {
             "onDroppedChatAttachments",
             "onDroppedImportFiles",
             "onIntervalsSignInProgress",
+            "onIntervalsSignInSettled",
             "onOpenRouterSignInProgress",
             "onOpenSettings",
             "onUpdateState",

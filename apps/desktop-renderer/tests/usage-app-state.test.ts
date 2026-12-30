@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import {
   APP_STATE_RECHECK_MS,
@@ -11,6 +10,7 @@ import {
 } from "../src/usage-events/followers/app-state";
 import type { DesktopUpdateState } from "../src/update/controller";
 import type { RendererUsageEvent, UsageEventsView } from "../src/usage-events/types";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const START = useEnduragentStore.getState();
 const SHARING: UsageEventsView = { canSend: true, sharing: true, lock: null, checkInOffBy: null };

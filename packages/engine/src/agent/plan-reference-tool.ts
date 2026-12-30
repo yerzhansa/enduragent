@@ -24,12 +24,32 @@ function coachPlan({ ftpWatts: _ftpWatts, ...plan }: ActivePlanReadModel) {
   };
 }
 
+function wrongCombination({ kind, workoutId }: RequestPlanReferenceInput) {
+  const error = "invalid_combination" as const;
+  if (kind === "workout_detail" && workoutId === undefined) {
+    return {
+      error,
+      details:
+        "kind workout_detail needs workoutId. Send the exact workoutId from a prior result, or read current_week first to find it.",
+    };
+  }
+  if (kind !== "workout_detail" && workoutId !== undefined) {
+    return {
+      error,
+      details: `kind ${kind} takes no workoutId. Leave workoutId out, or use workout_detail to read that workout.`,
+    };
+  }
+  return null;
+}
+
 export function createPlanReferenceTool(input: { readonly planning: PlanningReadPort }) {
   return tool({
     description:
       "Read the athlete's current saved Plan and request one standard read-only Plan card. Use active_plan_summary for Plan-level questions, current_week for week/date questions, and workout_detail only after a prior result supplied the exact workoutId. A workout's athleteNote, and each entry in upcomingNotes, is the athlete's own words about that one workout, written for the coach: take it into account and you may bring it up. A note is not a request to change the Plan; propose a Plan change only through the usual Chat flow, never on your own. Before the Plan starts, an outside-plan-dates result still lists upcomingNotes. A workout's targets list its steps in % of FTP, and its purpose says what the workout is for. When the plan's ftpKnown is false, no FTP is set yet, so the athlete rides those targets by feel.",
     inputSchema: zodSchema(RequestPlanReferenceInputSchema),
     execute: async (request: RequestPlanReferenceInput, options: unknown) => {
+      const refusal = wrongCombination(request);
+      if (refusal !== null) return refusal;
       const readModel = await input.planning.getPlanningReadModel();
       if (readModel.status === "no-plan") {
         return PlanReferenceToolResultSchema.parse({ status: "unavailable", reason: "no-plan" });

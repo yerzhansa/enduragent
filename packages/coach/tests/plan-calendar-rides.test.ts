@@ -1055,6 +1055,54 @@ describe("deciding a ride", () => {
     expect(await test.calendarOutcome(1)).toBe("missed");
   });
 
+  it("drops only the open suggestion whose ride is on another day, and leaves every other row as it was", async () => {
+    const test = await harness({ plan: true, extra: [planWorkout(6, MONDAY + 1)] });
+    const table = () => test.store.all("SELECT * FROM plan_workout_match ORDER BY id");
+    const answer = async (
+      match: Awaited<ReturnType<typeof test.match>>,
+      decision: "rejected" | "unpaired",
+    ) => {
+      if (match === null) throw new Error("Expected a stored match");
+      await test.matches.decide({
+        id: match.id,
+        decision,
+        decidedAtMs: 2,
+        deviceId: "test-device",
+        hlcPhysicalMs: 2,
+        hlcCounter: 0,
+      });
+    };
+    await test.ride(F, MONDAY + 8, 3_600, { name: "On its day", load: 50 });
+    expect((await test.rides()).rides[0]?.match).toMatchObject(suggested(5));
+    await test.ride(A, MONDAY + 3, 3_600, { name: "Moved, only suggested", load: 50 });
+    await test.match(1, A, MONDAY, 3_600, "suggested");
+    await test.ride(B, MONDAY + 3, 3_600, { name: "Moved, confirmed by the athlete", load: 50 });
+    await test.match(2, B, MONDAY + 2, 3_600, "confirmed");
+    await test.ride(C, MONDAY + 5, 3_600, { name: "Moved, paired", load: 50, pairedEventId: 777 });
+    await test.match(3, C, MONDAY + 4, 3_600, "confirmed", "platform");
+    await test.ride(D, MONDAY + 6, 3_600, { name: "Moved, turned down", load: 50 });
+    await answer(await test.match(4, D, MONDAY + 7, 3_600, "suggested"), "rejected");
+    await test.ride(E, MONDAY + 3, 3_600, { name: "Moved, unpaired by the athlete", load: 50 });
+    await answer(await test.match(6, E, MONDAY + 1, 3_600, "confirmed", "platform"), "unpaired");
+    const before = await table();
+    expect(before.map((row) => [row.activity_id, row.source, row.decision])).toEqual([
+      [A, "heuristic", "suggested"],
+      [B, "heuristic", "confirmed"],
+      [C, "platform", "confirmed"],
+      [D, "heuristic", "rejected"],
+      [E, "platform", "unpaired"],
+      [F, "heuristic", "suggested"],
+    ]);
+
+    await test.call({ action: "rides", startDateKey: MONDAY + 7, endDateKey: TODAY });
+    expect(await table(), "a read of other days").toEqual(before);
+
+    await test.rides();
+    expect(await table(), "a read of the days of the rides").toEqual(
+      before.filter((row) => row.activity_id !== A),
+    );
+  });
+
   it("never suggests or confirms a workout the athlete removed", async () => {
     const test = await harness();
     await test.removed(1, MONDAY);

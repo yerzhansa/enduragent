@@ -4,6 +4,8 @@ import type { FinishReason, LanguageModelUsage, ModelMessage, ToolSet } from "ai
 
 import type { FailureReason, LoggerPort } from "../host-ports.js";
 import type { GenerateOpts, GenerateResult } from "../llm-types.js";
+import { lastTextIn } from "../reply-end.js";
+import type { ReplyStep } from "../sport.js";
 import { markProviderAuthFailure } from "../provider-auth-failure.js";
 import { getAccountId, MISSING_ACCOUNT_ID_CODE } from "./codex/jwt.js";
 import { offeredCodexModels } from "./codex/models.js";
@@ -309,6 +311,8 @@ function errorResult(call: CodexToolCall, message: string): ToolResultPart {
   };
 }
 
+const RECOVERS_ONLY_WITHOUT_TEXT: ReadonlySet<FailureReason> = new Set(["overflow", "rate_limit"]);
+
 const DISABLED_MODEL = "gpt-6-astra";
 const replacementModels = new Map<string, string>();
 
@@ -394,7 +398,7 @@ export async function codexGenerateText(
   const convo: ModelMessage[] = [...initialMessages];
   let lastResult: CodexResponsesResult | undefined;
   let accumulated: CodexUsage | null = emptyTokens();
-  let stepCount = 0;
+  const replySteps: ReplyStep[] = [];
 
   for (let step = 0; step < limit; step++) {
     let result: CodexResponsesResult;
@@ -440,7 +444,10 @@ export async function codexGenerateText(
             continue;
           }
         }
-        throw failed(err);
+        const failure = failed(err);
+        if (!RECOVERS_ONLY_WITHOUT_TEXT.has(classifyFailure(failure)))
+          for (const delta of stepDeltas) onTextDelta?.(delta);
+        throw failure;
       }
     }
 
@@ -450,7 +457,6 @@ export async function codexGenerateText(
 
     lastResult = result;
     accumulated = addTokens(accumulated, result.usage);
-    stepCount++;
 
     const assistantContent: Array<
       | { type: "text"; text: string }
@@ -461,16 +467,17 @@ export async function codexGenerateText(
     convo.push({ role: "assistant", content: assistantContent } as ModelMessage);
 
     const calls = result.toolCalls;
+    replySteps.push({ text: result.text, toolCallIds: calls.map(({ id }) => id) });
     const toolStep = calls.length > 0 && result.stopReason === "toolUse";
     if (!toolStep && onTextDelta) {
-      if (stepDeltas.length > 0) {
-        for (const delta of stepDeltas) onTextDelta(delta);
-      } else if (result.text) {
-        onTextDelta(result.text);
-      }
+      const own = stepDeltas.length > 0 ? stepDeltas : [result.text];
+      const isEmpty = own.join("").trim() === "";
+      for (const delta of isEmpty ? [lastTextIn(replySteps)] : own)
+        if (delta !== "") onTextDelta(delta);
     }
     if (!toolStep) break;
     if (!tools) break;
+    signal?.throwIfAborted();
 
     const results = isAdmissibleCoachDecisionBatch(calls)
       ? await Promise.all(calls.map((call) => executeToolCall(call, tools, convo, signal, context)))
@@ -503,9 +510,11 @@ export async function codexGenerateText(
     text: lastResult.text,
     toolCalls: toolCalls as GenerateResult["toolCalls"],
     finishReason: mapStopReason(lastResult.stopReason),
+    endMark: lastResult.stopReason !== "unfinished",
     usage: mapUsage(lastResult.usage),
     totalUsage: accumulated === null ? undefined : mapUsage(accumulated),
-    steps: stepCount,
+    steps: replySteps.length,
+    replySteps,
     cost:
       accumulated === null
         ? undefined

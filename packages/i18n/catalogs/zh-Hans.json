@@ -564,71 +564,39 @@
       "unavailable": "更新不可用",
       "version": "版本 {{version}}",
       "versionUnknown": "未知",
-      "downloadAction": "下载更新",
       "available": "有更新可用",
       "confirmDownload": "Windows 正在等待你确认下载",
+      "downloadAction": "下载更新",
       "downloadingUpdate": "正在下载更新",
       "downloadingUpdateMilestone": "正在下载更新 — {{percent}}%",
       "downloadingUpdateProgress": "正在下载更新 — {{percent}}%（{{transferred}} / {{total}} MB）",
       "downloadingUpdateProgressWithSpeed": "正在下载更新 — {{percent}}%（{{transferred}} / {{total}} MB · {{speed}} MB/s）",
-      "ready": "更新已就绪",
-      "restartingUpdate": "正在重启以安装更新",
+      "installWindowDetail": "这可能需要几分钟，Windows 可能会要求确认。",
       "notInstalled": "未能安装更新",
       "notStarted": "更新未开始。请重试",
-      "installWindowDetail": "这可能需要几分钟，Windows 可能会要求确认。"
+      "ready": "更新已就绪",
+      "restartingUpdate": "正在重启以安装更新"
     },
     "athlete": {
-      "credentialMissing": "尚未连接训练账号凭据。请在上方的设置区域连接。",
-      "detail": "此处只能填写当前已连接训练账号的标识，不能切换账号。",
-      "error": {
-        "credentialRequired": "请先在初始设置中连接训练账号，再保存其运动员 ID。",
-        "managedByEnvironment": "运动员 ID 由 {{product}} 外部管理，未作更改。",
-        "notApplied": "运动员 ID 未生效。请重新连接并加载后重试。",
-        "ownershipUnavailable": "无法验证已连接的训练账号。请重新连接并加载后重试。",
-        "requestFailed": "无法保存运动员 ID。编辑内容仍保留在此处。",
-        "runtimeUnavailable": "无法重新加载当前训练账号。编辑内容仍保留在此处。",
-        "trainingAccountMismatch": "该运动员 ID 与当前已连接的训练账号不符。"
-      },
       "futurePrefix": "后续骑行：",
-      "help": "请填写初始设置中已连接凭据所对应的准确标识。",
-      "id": "运动员 ID",
-      "loading": "正在加载训练账号设置…",
       "pastPrefix": "以往骑行：",
-      "refreshing": "正在重新连接并检查当前训练账号…",
-      "reload": "重新连接并加载",
       "restriction": {
         "cause": "{{strava}} 不允许第三方 AI 工具使用其 API 数据。你的 API 密钥没有问题。",
         "future": "将记录活动的数据源直接连接至 {{intervalsLower}}，同时保持 {{strava}} 连接。此方法免费，适用于后续骑行。",
         "helpAction": "如何找回这些骑行",
         "past": "在 {{intervalsLower}} 设置中使用“导入所有 {{strava}} 数据”。此方法适用于以往骑行，需要订阅 {{intervalsLower}} 支持者方案。",
         "title_other": "共 {{total}} 项活动，其中 {{restricted}} 项被 {{strava}} 隐藏"
-      },
-      "reviewSetup": "查看初始设置",
-      "save": "保存运动员 ID",
-      "saved": "运动员 ID 已保存。",
-      "saving": "正在保存运动员 ID…",
-      "title": "训练账号",
-      "unavailable": "训练账号设置不可用。请重新连接并加载。",
-      "validation": {
-        "athleteControlCharacters": "运动员 ID 不能包含控制字符。",
-        "athleteRequired": "请输入已连接训练账号的运动员 ID。",
-        "athleteTooLong": "运动员 ID 不能超过 512 个字符。",
-        "athleteWhitespace": "运动员 ID 的开头和结尾不能有空白字符。"
-      },
-      "verificationPending": "正在验证已连接的训练账号… 验证完成前，训练数据将保持暂停状态。"
+      }
     },
     "coach": {
       "active": "已启用",
       "activeUnavailable": "当前教练设置不可用或尚未配置。",
-      "automatic": "自动",
       "changeRequired": "需要更改",
       "chooseModel": "选择模型",
       "chooseProvider": "选择服务商",
       "chooseProviderFirst": "请先选择服务商",
       "currentRoute": "当前使用：{{provider}} · {{model}}",
       "customModel": "自定义模型名称",
-      "endpoint": "端点",
-      "endpointDetail": "{{product}} 会为此教练配置选择服务商的端点。",
       "error": {
         "credentialRequired": "需要先保存此服务商的凭据才能使用教练。请在上方的设置区域添加。",
         "invalidInput": "服务商或模型未被接受。请检查模型名称后重试。",
@@ -652,7 +620,6 @@
       "retry": "重试",
       "reviewSetup": "查看初始设置",
       "route": "教练配置",
-      "save": "保存教练配置",
       "saved": "教练设置已保存。",
       "saving": "正在保存教练设置…",
       "switchModel": "切换到 {{model}}",
@@ -668,50 +635,25 @@
     },
     "conversation": {
       "ariaLabel": "对话与时间",
-      "detail": "设置何时开始新对话，以及教练保留多少近期对话内容。",
       "error": {
         "notApplied": "对话设置未生效。请重新连接并加载后重试。",
         "requestFailed": "无法保存对话设置。编辑内容仍保留在此处。",
         "runtimeUnavailable": "无法重新加载当前对话设置。编辑内容仍保留在此处。"
       },
       "fields": {
-        "dailyResetHour": {
-          "help": "使用运动员当地时间，范围为 0 至 23 时。更改后，下一条消息可能会开启新对话。",
-          "label": "每日重置时间"
-        },
-        "historyTokenBudgetRatio": {
-          "help": "为历史对话预留的模型上下文比例，须大于 0% 且不超过 100%。",
-          "label": "历史对话占比"
-        },
-        "idleMinutes": {
-          "help": "连续多久没有消息后重置对话，以整数分钟计。设为 0 可关闭。",
-          "label": "空闲重置",
-          "suffix": "分钟"
-        },
-        "resetArchiveRetentionDays": {
-          "help": "重置后的对话归档保留天数，须为整数。设为 0 可永久保留；更改仅影响今后的清理。",
-          "label": "归档保留时间",
-          "suffix": "天"
-        },
         "timezone": {
           "help": "请使用 IANA 时区，例如 {{timezone}}。在此保存时区前，{{product}} 会跟随此电脑的时区；保存后将使用所设时区。",
           "label": "时区"
         }
       },
-      "fieldSuffix": "（{{suffix}}）",
       "loading": "正在加载对话设置…",
       "refreshing": "正在重新连接并检查当前设置…",
       "reload": "重新连接并加载",
-      "save": "保存对话设置",
       "saved": "对话设置已保存。",
       "saving": "正在保存对话设置…",
       "title": "对话与时间",
       "unavailable": "对话设置不可用。请重新连接并加载。",
       "validation": {
-        "dailyResetHour": "请输入 0 至 23 之间的整数小时。",
-        "historyTokenBudgetRatio": "请输入大于 0% 且不超过 100% 的历史对话占比。",
-        "idleMinutes": "请输入 0 或更大的整数分钟数，且不得超出安全范围。",
-        "resetArchiveRetentionDays": "请输入 0 或更大的整数天数，且不得超出安全范围。",
         "timezone": "请输入有效的 IANA 时区，例如 {{timezone}}。"
       },
       "history": {
@@ -943,7 +885,6 @@
           "workingAreaUnavailable": "无法安全启动"
         },
         "checkAgain": "选择“重新检查”以验证此 Mac 上的 {{claudeCode}}。",
-        "detail": "使用 {{computer}} 上已安装并登录的 {{claudeCode}} CLI。无需 API 密钥。",
         "identity": {
           "apiKey": "使用 {{anthropic}} API 密钥计费，用量费用计入 API 账号。",
           "email": "已登录为 {{email}}",
@@ -1055,10 +996,7 @@
       "signIn": "使用 {{chatgpt}} 登录"
     },
     "checking": {
-      "heading": "正在检查初始设置",
-      "rowSubtitle": "正在检查已连接的服务…",
-      "status": "正在检查初始设置…",
-      "subtitle": "正在读取此电脑上已保存的连接。刚启动时可能需要稍等。"
+      "rowSubtitle": "正在检查已连接的服务…"
     },
     "coach": {
       "ai": {
@@ -1102,6 +1040,7 @@
         "aiNoCredits": "教练 AI：{{provider}}，尚无额度",
         "aiChecking": "正在检查教练 AI：{{provider}}…",
         "aiNotAnswering": "教练 AI：{{provider}} 未回应测试消息",
+        "aiRefused": "教练 AI：{{provider}} 拒绝了你的上一条消息",
         "aiUnreachable": "教练 AI：无法连接 {{provider}}"
       },
       "rides": {
@@ -1124,6 +1063,9 @@
       "credentialSaveFailed": "无法保存该密钥。请重新输入。",
       "credentialStatusUnavailable": "该密钥已保存，但无法刷新其状态。请重新查看初始设置区域。",
       "endpointInvalid": "请输入有效的 HTTPS 端点，或使用回环地址的 HTTP 端点。",
+      "folderUnusable": "{{product}} 无法使用其密钥文件夹 {{folder}}。",
+      "folderUnusableInfo": "请重命名该文件夹并重启 {{product}}。如果之后缺少密钥，请重新添加。",
+      "folderUnusableInfoLabel": "如何解决密钥文件夹的问题",
       "intervalsOwnerUnavailable": "{{product}} 无法确认此 {{intervals}} 账号是否与 {{computer}} 上的训练数据匹配。请在训练数据可用后重试。",
       "intervalsRuntimeUnavailable": "无法启用 {{intervals}} 登录。请重新登录。",
       "intervalsSavedNotActive": "{{intervals}} 登录已保存，但教练无法开始使用。请选择“重试已保存的密钥”再试一次。",
@@ -1145,7 +1087,6 @@
       "unsafeBackend": "应用无法通过当前存储后端安全地存储该密钥。"
     },
     "footerNote": "你的训练数据会保留在 {{computer}} 上。",
-    "heading": "请先启用教练，再开始聊天",
     "import": {
       "available": "已导入 {{imported}}，另有 {{quarantined}} 被搁置。教练可以使用你的骑行记录。",
       "choosing": "正在等待选择骑行文件…",
@@ -1190,11 +1131,9 @@
       "signInAgainHint": "重新登录会替换 {{computer}} 上的密钥。在 {{openrouter}} 上删除旧密钥之前，它仍可继续使用。",
       "tryAgain": "重试"
     },
-    "requiredReady": "{{total}} 项必需设置中，{{ready}} 项已就绪",
     "retrySavedKeys": "重试已保存的密钥",
     "retryStatus": "重试获取初始设置状态",
     "settingsHeading": "初始设置",
-    "startCoaching": "开始指导",
     "statusUnavailable": "无法加载初始设置状态。请检查 {{product}} 是否正在运行后重试。",
     "training": {
       "cancelLabel": "取消 {{intervals}} 设置",
@@ -1306,15 +1245,13 @@
         "tooltipBody": "{{source}} 不允许第三方 AI 工具使用其 API 数据。",
         "tooltipLabel": "为什么活动被隐藏？",
         "tooltipLead_other": "{{formattedCount}} 项活动被 {{source}} 隐藏"
-      },
-      "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}}:{{second}} {{timezone}}",
-      "unknownTimestamp": "同步时间未知"
+      }
     },
     "update": {
-      "availableVersion": "有 {{version}} 版更新可用",
       "installVersion": "重启并更新至 {{version}} 版",
       "restarting": "正在重启…",
       "restartingVersion": "正在重启以安装 {{version}} 版更新",
+      "availableVersion": "有 {{version}} 版更新可用",
       "downloadVersion": "下载更新 {{version}}"
     },
     "views": {
@@ -1335,20 +1272,6 @@
     "notice": {
       "protocolFailure": "无法验证教练回复。请重试。",
       "savedUnverified": "我保存了你的信息，但无法验证我的回复。请重试。"
-    },
-    "planChange": {
-      "ftpWatts": "FTP（瓦）",
-      "futureChanges": "更改会影响未来尚未完成的训练。",
-      "option": {
-        "ftp": "修正 FTP"
-      },
-      "separateCreation": "另外进行的计划创建仍未结束。"
-    },
-    "queued": {
-      "retry": "重试中断的消息"
-    },
-    "view": {
-      "closeContext": "关闭"
     }
   },
   "plan": {
@@ -1463,7 +1386,8 @@
         "beforePlan": "计划开始前",
         "rest": "休息日",
         "today": "{{day}} · 今天",
-        "weekStarts": "{{day}} · 第 {{week}} 周"
+        "weekStarts": "{{day}} · 第 {{week}} 周",
+        "notPicked": "未选择骑行"
       },
       "details": {
         "aWorkout": "一次训练课程",
@@ -1876,157 +1800,6 @@
       }
     }
   },
-  "cli": {
-    "language": {
-      "choose": "选择语言"
-    },
-    "setup": {
-      "allowlistLockfileIsHeldByAnother": "允许名单锁文件正被其他进程占用。释放后请运行 `{{addSenderCommand}}`。",
-      "apiKey": "{{provider}} API 密钥",
-      "baseUrlEnterForDefault": "基础 URL（按 Enter 使用默认值）",
-      "botTokenDidNotResolveTo": "机器人令牌未对应有效的 {{telegram}} 机器人（{{value1}}）。已跳过获取账号信息；修复令牌后请重新运行 `{{setupCommand}}`。",
-      "cancelSetup": "取消设置",
-      "captureDiscardedRunAddSenderId": "已丢弃获取的账号信息。稍后可运行 `{{addSenderCommand}}` 授权自己。",
-      "capturedOperatorIdTelegramNameFor": "已为机器人 @{{botUsername}} 获取操作员 ID {{capturedId}}（{{telegram}}：@{{value1}}，名称：{{value2}}）。保存？",
-      "claudeCodeCliSetupCheckFailed": "{{cli}} 设置检查失败：{{value1}}",
-      "claudeProvider": "{{provider}} 订阅（{{cli}}）",
-      "codexProvider": "{{provider}}（{{subscription}} 订阅）",
-      "configWrittenToRunToStart": "配置已写入 {{CONFIG_FILE}}\n  运行 `{{binaryName}}` 启动。",
-      "deletedKeychainItem": "已删除钥匙串项目“{{title}}”。",
-      "deletedPasswordItem": "已删除 {{passwordManager}} 项目“{{title}}”。",
-      "deleteTheOrphanItemSNow_other": "现在删除这 {{formattedCount}} 个未被引用的项目？",
-      "enterToKeepExisting": "{{label}}（按 Enter 保留现有值）",
-      "enterToSkip": "{{label}}（按 Enter 跳过）",
-      "existingCodexOauthProfileFoundRe": "找到现有的 {{codex}} OAuth 个人资料。重新登录？",
-      "failedToDeleteItem": "无法删除 {{backend}} 项目“{{title}}”：{{value1}}",
-      "failedToPersistAllowlistRunAdd": "无法保存允许名单（{{value1}}）。解决根本问题后请运行 `{{addSenderCommand}}`。",
-      "failedToSaveOauthProfile": "无法保存 OAuth 个人资料：{{value1}}",
-      "intervalsIcuApiKey": "{{platform}} API 密钥",
-      "intervalsIcuAthleteId": "{{platform}} 运动员 ID",
-      "isRequired": "{{label}}为必填项。",
-      "isRequiredWhenMigrating": "迁移时必须填写{{label}}。",
-      "keepExistingNoWrite": "保留现有值（不写入）",
-      "keepingTheRestOfSetupContinues": "保留 `{{prevProvider}}`；继续其余设置。",
-      "keepInYamlUnchanged": "保留在 {{prevBackend}} 中（YAML 不变）",
-      "leftOnSubscriptionBillingSignIn": "仍使用订阅计费。请使用 {{claude}} 订阅登录，然后重新运行设置。",
-      "model": "模型",
-      "modelHints": {
-        "balanced": "均衡",
-        "cheap": "低价",
-        "cheaper": "更低价",
-        "cheapest": "价格最低",
-        "experimental": "实验性",
-        "fast": "快速",
-        "fastAndCheap": "快速且低价",
-        "faster": "更快",
-        "manyModels": "一个密钥，多个模型",
-        "mostCapable": "能力最强"
-      },
-      "modelName": "模型名称",
-      "modelNameIsRequired": "请输入模型名称",
-      "modelVia": "{{model}}（通过 {{provider}}）",
-      "multiplePasswordVaultsPickOne": "有多个 {{passwordManager}} 保险库，请选择一个：",
-      "needsSignIn": "需要登录",
-      "noAccountConfigured": "未配置账号",
-      "noChangesWritten": "未写入任何更改。",
-      "noPairingCodeReceivedWithinThe": "未在规定时间内收到配对码。获得 {{telegram}} 用户 ID 后请运行 `{{addSenderCommand}}`（私信机器人即可获取 ID）。",
-      "notInstalled": "未安装",
-      "oauthSignInFailed": "OAuth 登录失败：{{value1}}",
-      "opCliError": "op CLI 错误：{{detail}}",
-      "openaiCodexOauthComplete": "{{provider}} {{codex}} OAuth 已完成。",
-      "operatorAlreadyConfiguredIdAllowfromHas_other": "已配置操作员（ID：{{operator}}；allowFrom 有 {{formattedCount}} 个条目）。重新获取账号信息？所有现有条目都会保留。",
-      "operatorRegisteredId": "操作员已注册（ID：{{capturedId}}）。",
-      "opSigninDidNotCompleteSuccessfully": "`{{signInCommand}}` 未成功完成。请选择其他存储后端。",
-      "optInToAnthropicApiKey": "启用 {{provider}} API 密钥计费（{{billingSetting}}）？使用费用将计入 API 账号。",
-      "otherTypeModelName": "其他（输入模型名称）",
-      "passwordBackendBecameUnavailableMidWizard": "{{passwordManager}} 存储后端在设置向导运行期间变得不可用（{{value1}}）。",
-      "passwordBackendNotOffered": "无法选择 {{passwordManager}} 存储后端：{{value1}}。",
-      "passwordCliSignedInAs": "{{passwordManager}} CLI（已以 {{signedInAs}} 登录）",
-      "passwordCliSignInFirst": "{{passwordManager}} CLI，请先登录",
-      "passwordDesktopAppIntegrationUnavailableQuit": "{{passwordManager}} 桌面应用集成不可用；请退出并重新打开 {{passwordManager}} 应用，然后重新运行设置",
-      "passwordIsLockedUnlockTheDesktop": "{{passwordManager}} 已锁定；请解锁桌面应用，然后重新运行设置",
-      "passwordItemAlreadyExistsInVault": "{{passwordManager}} 项目“{{title}}”已存在于保险库“{{preExistingVault}}”中。如何处理？",
-      "passwordStillUnavailablePickAnotherBackend": "{{passwordManager}} 仍不可用：{{value1}}。请选择其他存储后端。",
-      "pasteANewValueToMigrate": "粘贴新值以迁移至 {{backend}}",
-      "pasteNewValue": "{{label}}（粘贴新值）",
-      "plainConfigYaml": "明文 {{configFile}}",
-      "provider": "语言模型服务商",
-      "replaceWithAProviderFromThis": "用此列表中的服务商替换 `{{prevProvider}}`？",
-      "runClaudeOnceInYourTerminal": "请在终端运行一次 `{{command}}` 并登录，然后重新运行设置。",
-      "runningOpSigninCompleteThePrompt": "正在运行 `{{signInCommand}}`，请在此终端中按提示完成操作。",
-      "setup": "{{displayName}} · 设置",
-      "setupCancelled": "已取消设置。",
-      "setupFailed": "设置失败：{{value1}}",
-      "setupRequiresAnInteractiveTtySee": "{{setupCommand}} 需要交互式 TTY。要直接手动编辑 YAML，请参阅 README 中的“Non-interactive setup”。\n",
-      "setupWillRegisterYourTelegramAccount": "设置会将此 {{telegram}} 账号注册为主要操作员。请在 {{seconds}} 秒内，从 {{telegram}} 应用向机器人发送下方配对码。",
-      "signedInAs": "已以 {{signedInAs}} 登录",
-      "skippingOperatorCaptureExistingAllowlistPreserved": "已跳过获取操作员信息；现有允许名单已保留。",
-      "startingOauthSignInChatgptPlus": "正在启动 OAuth 登录。需要 {{subscription}} 或更高级别的订阅。",
-      "storedInKeychain": "已将 {{field}} 存入 {{keychain}}（服务：{{keychainPrefix}}，账号：{{account}}）。{{configFile}} 保存的是 {{securityCommand}} 引用，不是密钥本身。",
-      "storedInPasswordVault": "已将 {{field}} 存入 {{passwordManager}} 保险库“{{resolvedVault}}”。",
-      "storedUnencryptedOnDiskMode": "未加密存储在磁盘上（权限模式 {{permissions}}）",
-      "switchBackendFromTo": "{{label}}：将存储后端从 {{prevBackend}} 切换至 {{backend}}？",
-      "telegramBotToken": "{{telegram}} 机器人令牌",
-      "trimmedWhitespaceFromPasted": "已去除粘贴的 {{field}} 首尾空白字符。",
-      "unknown": "未知",
-      "unknownError": "未知错误",
-      "update": "更新 {{CONFIG_FILE}}？",
-      "updatedInKeychain": "已更新 {{keychain}} 中的 {{field}}（服务：{{keychainPrefix}}，账号：{{account}}）。{{configFile}} 保存的是 {{securityCommand}} 引用，不是密钥本身。",
-      "updatedInPasswordVault": "已更新 {{passwordManager}} 保险库“{{resolvedVault}}”中的 {{field}}。",
-      "updateWithNewValue": "用新值更新",
-      "whereToStoreSecrets": "将密钥存储在哪里？",
-      "wizardFailedAfterCreatingNewBackend_other": "向导在创建 {{formattedCount}} 个新的存储后端项目后失败，这些项目尚未写入 {{configFile}}。",
-      "wizardOrphanedBackendItemsCreatedThis": "[wizard] 本次运行创建了以下未被引用的存储后端项目，可按需手动删除：",
-      "yourCurrentProviderIsNotOffered": "设置向导不提供当前服务商 `{{prevProvider}}`；重新运行设置会替换它。"
-    },
-    "startup": {
-      "allowedSenders_other": "允许的发送者（{{formattedCount}}）：",
-      "botPollingConflict": "{{telegram}} 报告冲突（{{code}}）。另一个实例已在使用此机器人令牌轮询。请先停止另一个实例，然后重启。",
-      "botTokenRejected": "{{telegram}} 拒绝了机器人令牌（{{status}}）。令牌已被撤销或无效，请通过 {{botFather}} 生成新令牌并更新配置，然后重启。",
-      "canceled": "已取消。",
-      "capturedOperatorIdFor": "  已获取 @{{botUsername}} 的操作员 ID",
-      "cliModeTypeYourMessage": "{{displayName}}（CLI 模式）。请输入消息：",
-      "codexCheckFailed": "{{provider}} CLI 启动检查失败：{{detail}}",
-      "codexDisabled": "此实例未启用 {{provider}} 智能体服务商（请在 {{config}} 中设置 {{setting}}）。此功能为实验性功能，默认关闭。",
-      "codexWindowsUnsupported": "{{provider}} 智能体服务商暂不支持 {{windows}}（仅支持 {{macos}} 和 {{linux}}）。可在项目待办事项中查看 {{windows}} 的开发进展。",
-      "configError": "配置错误：{{message}}",
-      "confirmYN": "确认：{{summary}}？[{{answers}}]： ",
-      "displayName": "  显示名称：{{value1}}",
-      "error": "错误：{{msg}}",
-      "errorDetail": "错误详情：",
-      "hasNoAllowedSendersConfigured": "\n{{displayName}} 尚未配置允许的发送者。\n",
-      "linesLastModified_other": "  {{chatId}}  {{formattedCount}} 行  最后修改于 {{lastModified}}",
-      "memoryFlushDidNotFinishBefore": "关闭前未能完成记忆写入：",
-      "noLlmApiKeyFoundRun": "未找到语言模型 API 密钥。请运行 `{{setupCommand}}` 进行配置，或设置 {{apiKeyVariable}}。仍可使用各服务商的环境变量：{{anthropicVariable}}、{{openaiVariable}}、{{googleVariable}}、{{deepseekVariable}}、{{alibabaVariable}}、{{minimaxVariable}}、{{moonshotVariable}}、{{zaiVariable}} 或 {{openrouterVariable}}。",
-      "operatorNotCapturedBotWillStart": "未获取到操作员信息（{{status}}）。机器人将以配对模式启动。请私信机器人获取用户 ID，然后运行 `{{addSenderCommand}}`。",
-      "operatorRegisteredIdStartingBot": "操作员已注册（ID：{{capturedId}}）。正在启动机器人…",
-      "policy": "策略：{{dmPolicy}}",
-      "pressCtrlCToSkipYou": "（按 {{interruptKey}} 跳过，稍后可运行 `{{addSenderCommand}}`。）\n",
-      "primaryOperator": "主要操作员：{{value1}}",
-      "saveThisAsThePrimaryOperator": "保存为主要操作员？[{{answers}}]： ",
-      "senderAdded": "已添加发送者 {{id}}。",
-      "senderAddedAt": "  添加于 {{added}}",
-      "senderRemoved": "已移除发送者 {{id}}。",
-      "sendYourBotThePairingCode": "请在 {{seconds}} 秒内，使用自己的 {{telegram}} 账号向机器人发送下方配对码，以确认所有者身份。\n",
-      "sessionCandidates_other": "候选对话（{{formattedCount}}）：",
-      "shutdownEncounteredAnError": "关闭时发生错误：{{value1}}",
-      "shuttingDownFinishingInFlightMessages": "\n正在关闭，等待处理中消息完成…",
-      "startupHookFailedContinuingWithBinary": "启动钩子失败：{{value1}}。继续启动二进制程序。",
-      "syncingTrainingDataFromIntervalsIcu": "正在从 {{platform}} 同步训练数据…",
-      "telegram": "  {{telegram}}：     @{{value1}}",
-      "telegramModeIsRunningOpenTelegram": "{{displayName}}（{{telegram}} 模式）正在运行。打开 {{telegram}} 向机器人发送消息，按 {{interruptKey}} 停止。",
-      "telegramShutdownDrainIsUnavailable": "{{telegram}} 关闭前的消息收尾功能不可用",
-      "text": "  {{id}}{{value1}}",
-      "unknownCommand": "未知命令：{{command}}\n",
-      "usageCommandCommandsSetupInteractiveWizard": "用法：{{binaryName}} [command]\n\n命令：\n  {{setup}}                     通过交互式向导创建配置文件\n  {{version}}                   显示当前版本\n  {{addSender}}       授权 {{telegram}} 用户 ID 与机器人互动\n  {{removeSender}}    撤销之前授权的 {{telegram}} 用户 ID\n  {{listSenders}}              显示当前允许名单及已知候选对话\n  （无）                    启动教练智能体（{{telegram}} 或 CLI 模式）\n\n选项：\n  {{help}}                    显示此帮助信息",
-      "usageUserid": "用法：{{binaryName}} {{command}} <userId>",
-      "userId": "  用户 ID：      {{capturedId}}"
-    },
-    "update": {
-      "installing": "正在安装 {{package}}…",
-      "managedDeployment": "此部署通过容器镜像更新。如果已启用 {{railway}} 镜像自动更新，{{railway}} 会在配置的维护时段内重新部署最新的 {{registry}} 镜像；否则，请在 {{railway}} 中使用最新镜像重新部署服务。"
-    }
-  },
   "coach": {
     "error": {
       "modelUnavailable": "{{provider}} 已不再提供此模型。请在“设置”中的“教练”里选择其他模型，然后重新发送消息。",
@@ -2041,7 +1814,13 @@
       "freeCoachCredits": "你的免费积分已用完。请在电脑上打开 {{product}}，选择其他 AI。",
       "freeCoachNotEnough": "剩余免费积分不足以生成一条回复。请在电脑上打开 {{product}}，选择其他 AI。",
       "freeCoachOtherDevice": "Free Coach 已在另一台设备上登录。请在电脑上打开 {{product}} 重新登录。",
-      "providerRefused": "{{provider}} 拒绝了请求。请在设置中选择其他模型或 AI，然后重新发送消息。"
+      "noteSaved": "教练保存了一条备注，但没有回复你的消息。",
+      "noteSavedInfoLabel": "出了什么问题",
+      "noteSavedReplyCut": "教练保存了一条备注，但回复中断了。",
+      "providerRefused": "{{provider}} 拒绝了请求。请在设置中选择其他模型或 AI，然后重新发送消息。",
+      "replyCut": "回复在结束前中断了。",
+      "replyCutInfo": "“重试”会写一条新回复来替换，“放弃”会保留现有内容。",
+      "replyCutInfoLabel": "“重试”和“放弃”的作用"
     },
     "fallback": {
       "stepLimit": "收集数据时已达到步骤上限。告诉我继续，我就会接着处理。",
@@ -2290,8 +2069,6 @@
       "freeModel": "正在使用 {{provider}} 的免费模型，每天的免费请求次数有限。",
       "freeModelInfo": "{{provider}} 每天的免费请求次数有限，一次回复可能会用掉多次。",
       "freeModelInfoLabel": "关于 {{provider}} 的免费模型",
-      "interruptedNothingSaved": "回复在保存任何内容之前就中断了。",
-      "keptAtStop": "只保留按下“停止”时已保存的部分。",
       "key": {
         "addApiCredit": "添加 API 额度",
         "auth": "{{provider}} 未接受此密钥。",
@@ -2319,6 +2096,7 @@
       "refused": "{{provider}} 拒绝了此请求。",
       "check": {
         "notAnswering": "{{provider}} 未回应测试消息，回复可能会失败。",
+        "refused": "{{provider}} 拒绝了你的上一条消息，请发送一条新消息再试一次。",
         "unreachable": "{{product}} 无法连接 {{provider}}，回复可能会失败。"
       }
     },
@@ -2514,7 +2292,9 @@
         "titleEvent_other": "{{weeks}} 周备战 {{name}}",
         "titleFitness_other": "{{weeks}} 周 · {{name}}",
         "titleFocus_other": "{{weeks}} 周计划：{{focus}}",
-        "totals_other": "共 {{workouts}} 个训练课程，总计 {{hours}} 小时。"
+        "totals_other": "共 {{workouts}} 个训练课程，总计 {{hours}} 小时。",
+        "titleBase_other": "{{weeks}} 周基础计划",
+        "baseNote": "此基础计划于 {{end}} 结束；{{name}} 在之后的 {{date}} 举行。"
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} 周",
@@ -2602,7 +2382,9 @@
         "skip": "跳过",
         "summaryLabel": "计划草稿，已更新",
         "title": "有需要考虑的安排或限制吗？",
-        "updated_other": "已按 {{limits}} 项限制更新"
+        "updated_other": "已按 {{limits}} 项限制更新",
+        "addFirst": "添加限制",
+        "needsWorkingAi": "教练需要可用的 AI 才能识别这些限制。"
       },
       "newPlan": "新计划",
       "noWorkouts": "本周没有训练课程。",
@@ -2708,7 +2490,9 @@
       "workout": {
         "repeat": "以 {{target}} 骑 {{times}} × {{duration}}",
         "steady": "以 {{target}} 骑 {{duration}}"
-      }
+      },
+      "pickDaily": "在聊天中逐日选择骑行。",
+      "untilApprove": "批准之前，不会向 intervals.icu 发送任何内容。"
     },
     "planReference": {
       "active": "已启用",
@@ -2748,6 +2532,7 @@
       "spendCap": "已达到每日费用上限，将在明天或你提高上限后发送。"
     },
     "reply": {
+      "notComplete": "这条回复不完整。",
       "readingData": "正在检查训练数据…",
       "stopFailed": "无法停止回复，请再按一次“停止”。",
       "thinking": "教练正在回复…"

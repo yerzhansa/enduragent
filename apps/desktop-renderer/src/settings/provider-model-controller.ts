@@ -50,8 +50,6 @@ export type ProviderModelSettingsState =
 
 export interface ProviderModelSettingsView {
   bind(handlers: {
-    readonly onOpen: () => void;
-    readonly onClose: () => void;
     readonly onRetry: () => void;
     readonly onProviderChange: (provider: string) => void;
     readonly onModelChange: (model: string) => void;
@@ -59,7 +57,6 @@ export interface ProviderModelSettingsView {
     readonly onCommitCustomModel: () => void;
     readonly onOpenSetup: () => void;
   }): void;
-  open(): void;
   close(): void;
   render(state: Exclude<ProviderModelSettingsState, { readonly status: "closed" }>): void;
   dispose(): void;
@@ -219,7 +216,6 @@ export function createProviderModelSettingsController(input: {
     const operationGeneration = ++generation;
     visible = true;
     render({ status: "loading" });
-    input.view.open();
     const pending = Promise.resolve()
       .then(() => input.load())
       .then(
@@ -425,8 +421,6 @@ export function createProviderModelSettingsController(input: {
   };
 
   input.view.bind({
-    onOpen: () => void activate(),
-    onClose: close,
     onRetry: retry,
     onProviderChange: changeProvider,
     onModelChange: changeModel,
@@ -442,7 +436,6 @@ export function createProviderModelSettingsController(input: {
     if (disposed) return Promise.resolve();
     if (currentState.status !== "closed") {
       visible = true;
-      input.view.open();
       input.view.render(currentState);
       return loadOperation ?? saveOperation ?? Promise.resolve();
     }

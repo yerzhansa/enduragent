@@ -16,10 +16,6 @@ import {
   type ClaudeCliSettings,
   type ClaudeCliStatusDependencies,
 } from "../src/main/claude-cli-status.js";
-import {
-  DESKTOP_CLAUDE_CLI_RECHECK_CHANNEL,
-  DESKTOP_CLAUDE_CLI_STATUS_CHANNEL,
-} from "../src/main/onboarding-ipc.js";
 import { BUNDLED_MODEL_CATALOG } from "../../../packages/core/src/model-catalog-seed.js";
 
 const BINARY = "/opt/homebrew/bin/claude";
@@ -758,12 +754,5 @@ describe("desktop claude-cli settings reader", () => {
         },
       }),
     ).resolves.toEqual({ enabled: true, billing: "subscription" });
-  });
-});
-
-describe("desktop claude-cli channels", () => {
-  it("pins the onboarding channel names", () => {
-    expect(DESKTOP_CLAUDE_CLI_STATUS_CHANNEL).toBe("enduragent:onboarding:claude-cli-status");
-    expect(DESKTOP_CLAUDE_CLI_RECHECK_CHANNEL).toBe("enduragent:onboarding:claude-cli-recheck");
   });
 });

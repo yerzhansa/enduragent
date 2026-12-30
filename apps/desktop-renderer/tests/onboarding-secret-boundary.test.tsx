@@ -43,7 +43,7 @@ interface Transient {
 interface ExpectedIntervalsCredentialStatus {
   readonly slot: "intervals-icu";
   readonly state: "missing" | "configured" | "re-prompt";
-  readonly runtimeState: "active" | "stored-inactive" | "failed" | "retired" | null;
+  readonly runtimeState: "active" | "waiting" | "stored-inactive" | "failed" | "retired" | null;
 }
 
 type ExpectedIntervalsCredentialMutationResult =
@@ -83,6 +83,8 @@ type ExpectedOpenRouterSignInResult =
         | "not-finished"
         | "unreachable"
         | "not-saved"
+        | "key-folder-unusable"
+        | "telegram-folder-unusable"
         | "saved-not-active"
         | "clipboard-no-code"
         | "clipboard-unavailable"

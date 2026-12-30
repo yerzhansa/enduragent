@@ -54,7 +54,6 @@ export function createBaseFixtureScript(
       }
       if (method === "getUnitsPreference") return response({ value: "metric", source: "default" });
       if (method === "getChatQueue") return response({ schemaVersion: 1, revision: 0, items: [] });
-      if (method === "hasSession") return response({ hasSession: false });
       if (method === "getCoachDecision") return response({ decision: null });
       if (method === "getTimelinePage") return response(EMPTY_TIMELINE_PAGE);
       if (method === "getConversationMigration") return response(DONE_CONVERSATION_MIGRATION);

@@ -33,6 +33,7 @@ export interface LimitsEditor {
   readonly unmatched: readonly string[];
   readonly reading: boolean;
   readonly readFailed: boolean;
+  readonly lastRead: string | null;
   readonly preview:
     | { readonly kind: "draft"; readonly draft: PlanCreationCardDraft }
     | { readonly kind: "no-workouts"; readonly explanation: string }
@@ -278,7 +279,16 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
     if (now().limits !== null || card === null) return;
     editorToken += 1;
     const rules = card.limits?.rules ?? [];
-    show({ limits: { rules, unmatched: [], reading: false, readFailed: false, preview: null } });
+    show({
+      limits: {
+        rules,
+        unmatched: [],
+        reading: false,
+        readFailed: false,
+        lastRead: null,
+        preview: null,
+      },
+    });
     void preview();
   };
 
@@ -435,13 +445,13 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
       const editor = now().limits;
       if (editor === null || editor.reading || !/\S/u.test(text)) return;
       const token = editorToken;
-      show({ limits: { ...editor, reading: true, readFailed: false } });
+      show({ limits: { ...editor, reading: true, readFailed: false, lastRead: text } });
       void ask<Awaited<ReturnType<typeof readCall>>>(`${KEY}:limits`, (client) =>
         readCall(client, text.trim()),
       ).then((result) => {
         const current = now().limits;
         if (!live || current === null || token !== editorToken) return;
-        if (result?.status !== "read") {
+        if (result?.status !== "read" || result.rules.length === 0) {
           show({ limits: { ...current, reading: false, readFailed: true } });
           return;
         }

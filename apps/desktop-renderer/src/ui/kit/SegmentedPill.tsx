@@ -1,6 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { landFocus } from "../focus-landing";
-import type { UsageControlId } from "../../usage-events/control-ids";
 
 export interface SegmentedPillOption<Value extends string> {
   readonly value: Value;
@@ -19,7 +18,6 @@ export function SegmentedPill<Value extends string>(props: {
   readonly label?: string;
   readonly labelledBy?: string;
   readonly disabled?: boolean;
-  readonly usage?: UsageControlId;
   readonly "data-parity"?: string;
 }): ReactElement {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -53,7 +51,7 @@ export function SegmentedPill<Value extends string>(props: {
         const checked = option.value === props.value;
         return (
           <button
-            data-usage={props.usage ?? "kit.segmented-pill.select"}
+            data-usage="kit.segmented-pill.select"
             key={option.value}
             ref={(element) => {
               buttons.current[index] = element;

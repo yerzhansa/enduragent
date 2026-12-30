@@ -29,7 +29,6 @@ function onReady(): void {
   booting = true;
   queueMicrotask(() => {
     runtime = bootRenderer();
-    useEnduragentStore.getState().markRuntimeReady();
   });
 }
 

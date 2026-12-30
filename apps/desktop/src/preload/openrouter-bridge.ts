@@ -1,3 +1,4 @@
+import { UnusableKeyFolderSchema } from "@enduragent/coach-contract";
 import type { IpcRenderer } from "electron";
 import {
   DESKTOP_OPENROUTER_CODE_SIGN_IN_CHANNEL,
@@ -34,6 +35,7 @@ const REFUSALS: ReadonlySet<unknown> = new Set([
   "clipboard-unavailable",
   "code-expired",
   "invalid-input",
+  ...UnusableKeyFolderSchema.options,
 ]);
 
 function operationIdOf(value: unknown): string {

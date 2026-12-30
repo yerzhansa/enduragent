@@ -33,6 +33,8 @@ export const DESKTOP_INTERVALS_SIGN_IN_CANCEL_CHANNEL = "desktop:intervals:sign-
 export const DESKTOP_INTERVALS_SIGN_IN_REOPEN_CHANNEL = "desktop:intervals:sign-in-reopen" as const;
 export const DESKTOP_INTERVALS_SIGN_IN_PROGRESS_CHANNEL =
   "desktop:intervals:sign-in-progress" as const;
+export const DESKTOP_INTERVALS_SIGN_IN_SETTLED_CHANNEL =
+  "desktop:intervals:sign-in-settled" as const;
 export const DESKTOP_OPENROUTER_SIGN_IN_CHANNEL = "desktop:openrouter:sign-in" as const;
 export const DESKTOP_OPENROUTER_SIGN_IN_CANCEL_CHANNEL =
   "desktop:openrouter:sign-in-cancel" as const;

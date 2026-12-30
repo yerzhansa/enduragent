@@ -18,6 +18,7 @@ import { messagesOf, type SessionLine } from "./model-lines.js";
 import { retriedTurnSeqs, TIMELINE_CHAT_ID } from "./records.js";
 
 const EPISODES_READ = 16;
+const CUT_MARK = "[This reply was cut off before it was finished.]";
 
 export interface ContextPortInput {
   readonly repository: CoachTimelineRepository;
@@ -67,6 +68,17 @@ function modelLines(entry: CoachTimelineEntry): SessionLine[] {
   return entry.modelJson === null ? [] : (JSON.parse(entry.modelJson) as SessionLine[]);
 }
 
+function asRead(entry: CoachTimelineEntry, lines: readonly SessionLine[]): ModelMessage[] {
+  if (entry.kind !== "turn-interrupted") return messagesOf(lines);
+  return messagesOf(
+    lines.map((line) =>
+      line.role === "assistant" && typeof line.content === "string" && line.content !== ""
+        ? { ...line, content: `${line.content}\n\n${CUT_MARK}` }
+        : line,
+    ),
+  );
+}
+
 function isRetriedAttempt(entry: CoachTimelineEntry, turnId: string | undefined): boolean {
   if (turnId === undefined || entry.kind !== "turn-interrupted") return false;
   return (JSON.parse(entry.displayJson) as TranscriptTurnRecord).turnId === turnId;
@@ -82,7 +94,7 @@ export function createConversationContextPort(input: ContextPortInput): Conversa
       kind,
       localDay: entry.localDay,
       tokens: replaced ? 0 : entry.modelTokens,
-      messages: replaced ? [] : messagesOf(modelLines(entry)),
+      messages: replaced ? [] : asRead(entry, modelLines(entry)),
     };
     if (replaced) return { ...base, facts: {} };
     if (kind === "turn") {
@@ -112,10 +124,10 @@ export function createConversationContextPort(input: ContextPortInput): Conversa
   };
 
   const flushMessages = (entry: CoachTimelineEntry): ModelMessage[] => {
-    if (entry.modelJson !== null) return messagesOf(modelLines(entry));
+    if (entry.modelJson !== null) return asRead(entry, modelLines(entry));
     if (entry.kind !== "turn" && entry.kind !== "turn-interrupted") return [];
     const record = JSON.parse(entry.displayJson) as TranscriptTurnRecord;
-    return messagesOf([
+    return asRead(entry, [
       { role: "user", content: record.athleteText, ts: record.completedAt },
       { role: "assistant", content: record.coachText, ts: record.completedAt },
     ]).filter((message) => message.content !== "");

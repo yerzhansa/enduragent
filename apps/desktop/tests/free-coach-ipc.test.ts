@@ -112,9 +112,11 @@ function onboardingIpc() {
     modelCatalog: { current: vi.fn() },
     applyExistingLlmSelection,
     isTrusted: (event) => event === TRUSTED,
+    signInWaitsForReply: () => false,
     checkIntervalsCredentialOwner: vi.fn(),
     credentialRecoveryStatus: vi.fn(),
     retryCredentialRecovery: vi.fn(),
+    findUnusableKeyFolder: async () => null,
     resetAllCredentials: vi.fn(),
     revokeIntervalsAccess: vi.fn(),
     openRouter: {

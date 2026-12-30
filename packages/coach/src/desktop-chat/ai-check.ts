@@ -16,7 +16,7 @@ export interface AiCheck {
   blockedHold(): HeldTurnFailureKind | null;
   run(mode: "at-open" | "if-unchecked" | "again"): Promise<void>;
   replied(): void;
-  failed(kind: AgentErrorKind): void;
+  failed(kind: AgentErrorKind | "stopped"): void;
   close(): void;
 }
 
@@ -50,7 +50,7 @@ const HELD = {
   model: "model",
 } as const satisfies Partial<Record<AiCheckStatus, HeldTurnFailureKind>>;
 
-const ASK_AGAIN_AFTER: ReadonlySet<AgentErrorKind> = new Set([
+const ASK_AGAIN_AFTER: ReadonlySet<AgentErrorKind | "stopped"> = new Set([
   "provider-auth",
   "subscription-signed-out",
   "provider-credits",
@@ -59,17 +59,23 @@ const ASK_AGAIN_AFTER: ReadonlySet<AgentErrorKind> = new Set([
   "provider-refused",
 ]);
 
+const MAY_REFUSE_ONLY_REPLIES: ReadonlySet<AgentErrorKind | "stopped"> = new Set([
+  "model-unavailable",
+  "provider-refused",
+]);
+
 interface Asked {
   readonly access: string;
   readonly works: boolean;
+  readonly replyRefused: boolean;
 }
 
 function readAsked(file: string): Asked | null {
   try {
     const saved = JSON.parse(readFileSync(file, "utf8")) as Partial<Record<keyof Asked, unknown>>;
-    return typeof saved.access === "string"
-      ? { access: saved.access, works: saved.works === true }
-      : null;
+    if (typeof saved.access !== "string") return null;
+    const replyRefused = saved.replyRefused === true;
+    return { access: saved.access, works: saved.works === true && !replyRefused, replyRefused };
   } catch {
     return null;
   }
@@ -89,9 +95,16 @@ export function createAiCheck(input: AiCheckInput): AiCheck {
     state = next;
     input.changed();
   };
-  const remember = (access: string, works: boolean) => {
-    if (asked?.access === access && asked.works === works) return;
-    asked = { access, works };
+  const replyWasRefused = (access: string) => asked?.access === access && asked.replyRefused;
+  const remember = (next: Asked) => {
+    if (
+      asked?.access === next.access &&
+      asked.works === next.works &&
+      asked.replyRefused === next.replyRefused
+    ) {
+      return;
+    }
+    asked = next;
     try {
       mkdirSync(dirname(input.file), { recursive: true });
       writeFileSync(input.file, `${JSON.stringify(asked)}\n`);
@@ -119,13 +132,13 @@ export function createAiCheck(input: AiCheckInput): AiCheck {
       const known = asked?.access === access ? asked : null;
       if (mode === "at-open" && known === null) return;
       if (mode !== "again") {
-        if (shown === "works") return;
+        if (shown === "works" && !replyWasRefused(access)) return;
         if (shown === undefined && known?.works === true) {
           show({ access, view: { provider, status: "works" } });
           return;
         }
       }
-      remember(access, false);
+      remember({ access, works: false, replyRefused: replyWasRefused(access) });
       running?.abort();
       const mine = new AbortController();
       running = mine;
@@ -140,13 +153,18 @@ export function createAiCheck(input: AiCheckInput): AiCheck {
       }
       if (running !== mine) return;
       running = null;
-      if (result === "works") remember(access, true);
-      show({ access, view: { provider, status: STATUS_OF_RESULT[result] } });
+      const replyRefused = replyWasRefused(access);
+      if (result === "works" && !replyRefused) {
+        remember({ access, works: true, replyRefused: false });
+      }
+      const answered = STATUS_OF_RESULT[result];
+      const status = answered === "works" && replyRefused ? "refused" : answered;
+      show({ access, view: { provider, status } });
     },
     replied() {
       const route = identity();
       if (route === null || route.provider === FREE_COACH_PROVIDER) return;
-      remember(route.access, true);
+      remember({ access: route.access, works: true, replyRefused: false });
       if (current()?.status === "works") return;
       running?.abort();
       running = null;
@@ -154,7 +172,12 @@ export function createAiCheck(input: AiCheckInput): AiCheck {
     },
     failed(kind) {
       const route = identity();
-      if (route !== null && ASK_AGAIN_AFTER.has(kind)) remember(route.access, false);
+      if (route === null) return;
+      const { access } = route;
+      if (!ASK_AGAIN_AFTER.has(kind) && !replyWasRefused(access)) return;
+      const replyRefused = MAY_REFUSE_ONLY_REPLIES.has(kind);
+      remember({ access, works: false, replyRefused });
+      if (!replyRefused && current()?.status === "refused") show(null);
     },
     close() {
       running?.abort();

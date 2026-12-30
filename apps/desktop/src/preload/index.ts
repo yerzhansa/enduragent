@@ -3,6 +3,7 @@ import {
   AttachmentAdmissionReadModelSchema,
   GetPlanningReadModelRpcResultSchema,
   PlatformAbsolutePathSchema,
+  UnusableKeyFolderSchema,
   type AttachmentAdmissionReadModel,
 } from "@enduragent/coach-contract";
 import { parseDesktopAppearance } from "../main/appearance.js";
@@ -37,6 +38,10 @@ import { parseChatGptStatus } from "./chatgpt-status.js";
 import { createSettingsBridges } from "./settings-bridges.js";
 import { createUpdateBridge } from "./update-bridge.js";
 import { parseCredentialDeleteInput, parseDeleteResult } from "./credential-delete-result.js";
+import {
+  parseCredentialRecoveryStatus,
+  parseCredentialResetResult,
+} from "./credential-recovery-result.js";
 import {
   exactKeys,
   record,
@@ -81,6 +86,7 @@ const REASONS = new Set([
   "storage-failed",
   "runtime-unavailable",
   "training-account-mismatch",
+  ...UnusableKeyFolderSchema.options,
 ]);
 const CHATGPT_REASONS = new Set([
   "already-in-progress",
@@ -414,44 +420,6 @@ function parseWriteResult(value: unknown): unknown {
     value.reason === "storage-uncertain"
   ) {
     return { slot: value.slot, status: "uncertain", reason: "storage-uncertain" };
-  }
-  throw new TypeError();
-}
-
-function parseCredentialRecoveryStatus(value: unknown): unknown {
-  if (!record(value) || typeof value.state !== "string") throw new TypeError();
-  if (
-    value.state === "ready" &&
-    exactKeys(value, ["state", "unverifiedEnvelopes"]) &&
-    Number.isSafeInteger(value.unverifiedEnvelopes) &&
-    (value.unverifiedEnvelopes as number) >= 0
-  ) {
-    return { state: "ready", unverifiedEnvelopes: value.unverifiedEnvelopes };
-  }
-  if (
-    (value.state === "locked" || value.state === "missing" || value.state === "unavailable") &&
-    exactKeys(value, ["state"])
-  ) {
-    return { state: value.state };
-  }
-  throw new TypeError();
-}
-
-function parseCredentialResetResult(value: unknown): unknown {
-  if (!record(value) || typeof value.status !== "string") throw new TypeError();
-  if (
-    value.status === "reset" &&
-    exactKeys(value, ["status", "keyCleanupPending"]) &&
-    typeof value.keyCleanupPending === "boolean"
-  ) {
-    return { status: "reset", keyCleanupPending: value.keyCleanupPending };
-  }
-  if (
-    value.status === "refused" &&
-    exactKeys(value, ["status", "reason"]) &&
-    (value.reason === "runtime-unavailable" || value.reason === "storage-failed")
-  ) {
-    return { status: "refused", reason: value.reason };
   }
   throw new TypeError();
 }

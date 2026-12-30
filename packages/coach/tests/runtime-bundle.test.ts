@@ -35,7 +35,7 @@ function fakeBundle(name: string, hold: Promise<void>): RuntimeBundle {
       resumeChatQueue: () => held({ from: name }),
       answerCoachDecision: () => held({ from: name }),
       resumeCoachDecision: () => held({ from: name }),
-      hasSession: () => held({ hasSession: name === "old" }),
+      getCoachDecision: () => held({ from: name }),
       getAthleteState: async () => ({ from: name }),
     },
     timezone: "UTC",
@@ -170,7 +170,7 @@ describe("reconfigurable runtime bundle", () => {
   it("refuses a change while a reply waits to start behind a waiting replacement", async () => {
     const shortCall = gate();
     const runtime = createReconfigurableRuntimeBundle(fakeBundle("old", shortCall.opened));
-    const pending = runtime.engine.hasSession({ chatId: "desktop" });
+    const pending = runtime.engine.getCoachDecision({ chatId: "desktop" });
     await Promise.resolve();
     const unchanged = runtime.replace(
       () => fakeBundle("old", Promise.resolve()),
@@ -198,7 +198,7 @@ describe("reconfigurable runtime bundle", () => {
     const call = gate();
     const runtime = createReconfigurableRuntimeBundle(fakeBundle("old", call.opened));
     const commit = vi.fn((prepared: RuntimeBundle) => prepared);
-    const shortCall = runtime.engine.hasSession({ chatId: "desktop" });
+    const shortCall = runtime.engine.getCoachDecision({ chatId: "desktop" });
     await Promise.resolve();
 
     const replacement = runtime.replace(
@@ -210,10 +210,10 @@ describe("reconfigurable runtime bundle", () => {
     expect(commit).not.toHaveBeenCalled();
 
     call.open();
-    await expect(shortCall).resolves.toEqual({ hasSession: true });
+    await expect(shortCall).resolves.toEqual({ from: "old" });
     await expect(replacement).resolves.toBe("replaced");
-    await expect(runtime.engine.hasSession({ chatId: "desktop" })).resolves.toEqual({
-      hasSession: false,
+    await expect(runtime.engine.getCoachDecision({ chatId: "desktop" })).resolves.toEqual({
+      from: "new",
     });
   });
 });

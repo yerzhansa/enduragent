@@ -26,7 +26,7 @@ function Confirm(props: {
   readonly kind: "discard" | "activate";
   readonly title: string;
   readonly detail: string;
-  readonly note?: string;
+  readonly notes?: readonly string[];
   readonly cancel: string;
   readonly confirm: ReactNode;
 }): ReactElement {
@@ -71,9 +71,11 @@ function Confirm(props: {
         <DialogHeader className="gap-0">
           <DialogTitle className="mt-0 mb-inset text-lg font-semibold">{props.title}</DialogTitle>
           <DialogDescription className="m-0 leading-5">{props.detail}</DialogDescription>
-          {props.note === undefined ? null : (
-            <p className="mt-inset mb-0 text-sm leading-5 text-ink-2">{props.note}</p>
-          )}
+          {props.notes?.map((note) => (
+            <p key={note} className="mt-inset mb-0 text-sm leading-5 text-ink-2">
+              {note}
+            </p>
+          ))}
         </DialogHeader>
         {error === null ? null : (
           <p className="mt-inset mb-0 text-xs text-danger" role="alert">
@@ -135,6 +137,17 @@ export function ActivateDialog(): ReactElement {
   const connected = useEnduragentStore(
     (state) => state.coachChat.state?.plan?.creation?.calendarWindow != null,
   );
+  const flexible = useEnduragentStore(
+    (state) => state.coachChat.state?.plan?.creation?.draft?.mode === "flexible",
+  );
+  const syncToday = flexible
+    ? say("coachChat.planCreation.untilApprove")
+    : say("coachChat.planCreation.syncToday");
+  const sync = !connected
+    ? say("coachChat.planCreation.syncWait", { service: "intervals.icu" })
+    : running === null
+      ? syncToday
+      : say("coachChat.planCreation.syncTomorrow");
   return (
     <Confirm
       kind="activate"
@@ -148,13 +161,7 @@ export function ActivateDialog(): ReactElement {
           ? say("coachChat.planCreation.activateDetail")
           : say("coachChat.planCreation.replaceDetail", { name: running })
       }
-      note={
-        !connected
-          ? say("coachChat.planCreation.syncWait", { service: "intervals.icu" })
-          : running === null
-            ? say("coachChat.planCreation.syncToday")
-            : say("coachChat.planCreation.syncTomorrow")
-      }
+      notes={flexible ? [say("coachChat.planCreation.pickDaily"), sync] : [sync]}
       cancel={say("coachChat.planCreation.cancel")}
       confirm={
         <KeepFocusButton

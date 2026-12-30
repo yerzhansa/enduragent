@@ -12,11 +12,11 @@ import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { FTP_PANEL_START, type FtpPanelState } from "../src/activity-review/ftp-controller";
 import { RIDE_DETAIL_NONE } from "../src/activity-review/ride-detail-controller";
 import type { ActivityReviewActions, FtpActions } from "../src/state/activity-review-slice";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ActivityReviewView } from "../src/ui/activity-review/ActivityReviewView";
 import { TODAY, planWorkout, ride, rideId, rides } from "./activity-review-fixture";
 import { stepsDetail } from "./planned-done-fixture";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const THRESHOLD = planWorkout(2, 19980819, "Threshold 4×8", 4_800);
 

@@ -284,7 +284,7 @@ describe("OpenRouter sign-in surface", () => {
     expect(subject.view()).toMatchObject({ signIn: { phase: "idle" }, readingCode: false });
   });
 
-  it("keeps a copied-code read that Setup closed over until main answers it", async () => {
+  it("keeps a copied-code read that Cancel cannot stop until main answers it", async () => {
     const subject = harness();
     subject.signIn.actions.enterCode();
     await settle();
@@ -301,7 +301,7 @@ describe("OpenRouter sign-in surface", () => {
       reason: "already-in-progress",
     }));
     subject.signIn.actions.useCopiedCode();
-    subject.signIn.reset();
+    subject.signIn.actions.cancel();
     subject.signIn.actions.enterCode();
     subject.signIn.actions.start();
     await settle();
@@ -317,14 +317,14 @@ describe("OpenRouter sign-in surface", () => {
     expect(subject.bridge.openRouterSignIn).not.toHaveBeenCalled();
   });
 
-  it("returns to the code attempt when main keeps it after a copied-code read that Setup closed over", async () => {
+  it("returns to the code attempt when main keeps it after a copied-code read that Cancel cannot stop", async () => {
     const subject = harness();
     subject.signIn.actions.enterCode();
     await settle();
     const read = deferred<OpenRouterSignInResult>();
     subject.bridge.useCopiedOpenRouterCode.mockReturnValueOnce(read.promise);
     subject.signIn.actions.useCopiedCode();
-    subject.signIn.reset();
+    subject.signIn.actions.cancel();
     read.resolve({ status: "refused", operationId: "op-1", reason: "clipboard-no-code" });
     await settle();
     expect(subject.view()).toMatchObject({
@@ -360,7 +360,7 @@ describe("OpenRouter sign-in surface", () => {
     });
 
     subject.bridge.openRouterSignIn.mockReturnValueOnce(new Promise(() => undefined));
-    subject.signIn.reset();
+    subject.signIn.actions.cancel();
     subject.signIn.actions.start();
     subject.bridge.reopenOpenRouterSignIn.mockResolvedValueOnce(false);
     subject.signIn.actions.reopen();
@@ -396,6 +396,8 @@ describe("OpenRouter sign-in surface", () => {
     ["already-in-progress", "not-finished"],
     ["unreachable", "unreachable"],
     ["not-saved", "not-saved"],
+    ["key-folder-unusable", "key-folder-unusable"],
+    ["telegram-folder-unusable", "telegram-folder-unusable"],
     ["saved-not-active", "saved-not-active"],
   ] as const)("shows the %s refusal as a %s failure", async (reason, failure) => {
     const subject = harness();

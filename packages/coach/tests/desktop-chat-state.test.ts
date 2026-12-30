@@ -189,7 +189,7 @@ describe("the state of the desktop Chat", () => {
       ...h.ports.bundle(),
       engine: {
         chat: () => new Promise((resolve) => (endReply = () => resolve({ text: "" }))),
-        hasSession: async () => "blocked",
+        getCoachDecision: async () => "blocked",
       },
     } as never;
     const reconfigurable = createReconfigurableRuntimeBundle(bundle);
@@ -202,7 +202,7 @@ describe("the state of the desktop Chat", () => {
     const state = createChatStateReader(ports, h.replies, h.workouts, (error) => {
       throw error;
     }).everything();
-    const blocked = reconfigurable.engine.hasSession({ chatId: "desktop" });
+    const blocked = reconfigurable.engine.getCoachDecision({ chatId: "desktop" });
     expect(await Promise.race([state.then(({ today }) => today), blocked])).toBe("1998-03-03");
     endReply();
     await Promise.all([reply, change, blocked]);

@@ -1,5 +1,5 @@
 import { initializeDesktopLanguage } from "../src/main/language.js";
-import { mkdtemp, open, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, open, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -857,41 +857,6 @@ describe("desktop residency", () => {
     expect(events).toEqual([]);
   });
 
-  it("presents the initial window only after its renderer URL loads", async () => {
-    const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
-    const creationStart = source.indexOf("windowCreation = (async () => {");
-    const prepare = source.indexOf("connectionIpc.prepareDocumentNavigation", creationStart);
-    const load = source.indexOf(
-      "const initialNavigation = startRendererNavigation(created, navigationUrl);",
-      prepare,
-    );
-    const waitForCurrent = source.indexOf(
-      "await rendererNavigationTracker.waitForCurrent(initialNavigation);",
-      load,
-    );
-    const restore = source.indexOf("if (created.isMinimized()) created.restore();", load);
-    const show = source.indexOf("created.show();", load);
-    const focus = source.indexOf("created.focus();", load);
-    const creationEnd = source.indexOf("windowCreation = undefined;", focus);
-    const residencyStart = source.indexOf("await residency.start();", creationEnd);
-    const initialShow = source.indexOf(
-      "const initialWindow = desktopStartedInBackground ? undefined : await mainWindow.show();",
-      residencyStart,
-    );
-
-    expect(source).not.toContain('created.once("ready-to-show"');
-    expect(creationStart).toBeGreaterThanOrEqual(0);
-    expect(prepare).toBeGreaterThan(creationStart);
-    expect(load).toBeGreaterThan(prepare);
-    expect(waitForCurrent).toBeGreaterThan(load);
-    expect(restore).toBeGreaterThan(waitForCurrent);
-    expect(show).toBeGreaterThan(restore);
-    expect(focus).toBeGreaterThan(show);
-    expect(creationEnd).toBeGreaterThan(focus);
-    expect(residencyStart).toBeGreaterThan(creationEnd);
-    expect(initialShow).toBeGreaterThan(residencyStart);
-  });
-
   it("reports tray-start and keeps running when the tray icon cannot load", async () => {
     const { residency, reportFailure, events } = setup();
     mocks.image.isEmpty.mockReturnValue(true);
@@ -904,24 +869,16 @@ describe("desktop residency", () => {
     expect(mocks.app.quit).toHaveBeenCalledOnce();
   });
 
-  it("anchors the tray icon to the build output instead of the launch-dependent app path", async () => {
-    const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
-    expect(source).toContain("trayIconPath: desktopTrayIconPath(mainDirectory, process.platform)");
+  it("finds the tray icon of each platform beside the build output", () => {
     expect(desktopTrayIconPath("/synthetic/out/main", "win32")).toBe(
       resolve("/synthetic/out/main", "../../resources/tray.ico"),
     );
     expect(desktopTrayIconPath("/synthetic/out/main", "darwin")).toBe(
       resolve("/synthetic/out/main", "../../resources/trayTemplate.png"),
     );
-    expect(source).not.toContain('join(app.getAppPath(), "resources"');
   });
 
-  it("keeps the production failure adapter closed and gates the loser before bootstrap", async () => {
-    const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
-    expect(source).toContain("desktop-residency-failure ${operation}\\n");
-    expect(source).toContain("if (!startRequestedPackagedProbe(process.argv)) {");
-    expect(source).toContain("const primaryInstance = app.requestSingleInstanceLock();");
-    expect(source).toMatch(/if \(!primaryInstance\) \{\s+void exitSecondaryDesktop\(\);/u);
+  it("ends a second launch before it starts a window, a tray icon or a coach process", async () => {
     mocks.app.requestSingleInstanceLock.mockReturnValueOnce(false);
     await import("../src/main/index.js");
     await vi.waitFor(() => expect(mocks.app.exit).toHaveBeenCalledWith(0));

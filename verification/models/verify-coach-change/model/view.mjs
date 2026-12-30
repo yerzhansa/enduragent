@@ -70,6 +70,7 @@ const kindWords = {
   "model-change": "the athlete picks another model in Settings",
   "key-delete": "the athlete deletes the AI key in use",
   "chatgpt-activation": "the athlete activates ChatGPT",
+  "intervals-disconnect": "the athlete disconnects intervals.icu",
 };
 
 export const step = (action, from, to) => {

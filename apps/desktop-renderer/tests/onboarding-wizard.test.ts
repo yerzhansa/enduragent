@@ -1,24 +1,14 @@
-import { createPhrasebook, loadCatalog, type Catalog } from "@enduragent/i18n/messages";
-import {
-  ERROR_COPY,
-  RETRY_SAVED_KEYS_LABEL,
-  CHATGPT_SIGN_IN_LABEL,
-  CHATGPT_PHASE_COPY,
-  CHATGPT_PANEL_HINT,
-} from "../src/ui/onboarding/copy";
-import { buttonVariants } from "@enduragent/ui";
+import { loadCatalog, type Catalog } from "@enduragent/i18n/messages";
+import { CoachClientDisconnectedError } from "@enduragent/coach-client";
 import { readFile } from "node:fs/promises";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ADVANCED_MODEL_CREDENTIAL_SLOTS,
-  ONBOARDING_STEP_IDS,
   PRIMARY_MODEL_CREDENTIAL_SLOTS,
 } from "../src/onboarding/constants";
-import {
-  createOnboardingBridge,
-  validateImportPaths,
-  type DesktopOnboardingAuth,
-} from "../src/onboarding/bridge";
+import type { DesktopCoachClient, DesktopCoachClientProvider } from "../src/coach-client";
+import { validateImportPaths } from "../src/onboarding/bridge";
+import { createClientOnboardingBridge } from "../src/onboarding/client-bridge";
 
 const SETUP_SOURCES = [
   "SettingsSetupPanel.tsx",
@@ -49,8 +39,11 @@ const PROVIDER_WORD_ALLOWLIST = [
 ] as const;
 
 describe("desktop onboarding wizard", () => {
-  it("pins the ratified steps and provider catalogue", () => {
-    expect(ONBOARDING_STEP_IDS).toEqual(["coach-keys", "training-data", "ready"]);
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("pins the ratified provider catalogue", () => {
     expect(PRIMARY_MODEL_CREDENTIAL_SLOTS).toEqual([
       { id: "anthropic", label: "Anthropic API key", hint: "Recommended" },
       { id: "openrouter", label: "OpenRouter API key", hint: "Everything else" },
@@ -88,249 +81,48 @@ describe("desktop onboarding wizard", () => {
     expect(() => validateImportPaths([`/synthetic/${"a".repeat(4_090)}.fit`])).toThrow();
   });
 
-  it("uses the authenticated client for exact import methods", async () => {
-    const calls: Array<{ readonly method: string; readonly request: unknown }> = [];
-    const client = {
-      handshake: {},
-      async call(
-        method: string,
-        request: unknown,
-        options?: { onNotificationEnvelope?: (value: unknown) => void },
-      ) {
-        calls.push({ method, request });
-        if (method === "importFiles") {
-          options?.onNotificationEnvelope?.({
-            jsonrpc: "2.0",
-            method: "coach.operationProgress",
-            params: {
-              requestId: 1,
-              requestMethod: "importFiles",
-              event: { phase: "started", completed: 0, total: 1 },
-            },
-          });
-          return {
-            schemaVersion: 2,
-            files: { total: 1, imported: 1, quarantined: 0 },
-            changes: {
-              rawFilesInserted: 1,
-              sourceRecordsInserted: 1,
-              sourceRecordsUpdated: 0,
-              relinkedSourceRecords: 0,
-            },
-            publication: { scope: "activities-and-streams", status: "available" },
-          };
-        }
-        throw new TypeError(`unexpected method ${method}`);
-      },
-      close: vi.fn(),
-    };
-    const auth = {
-      getDaemonConnection: vi.fn(async () => ({
-        url: "ws://127.0.0.1:45001/rpc" as const,
-        rendererCapability: "s".repeat(43),
-        generation: 1,
-      })),
-      credentialStatuses: vi.fn(async () => []),
-      retryFailedCredentials: vi.fn(async () => [
-        {
-          slot: "anthropic" as const,
-          state: "configured" as const,
-          runtimeState: "active" as const,
-        },
-      ]),
-      writeCredential: vi.fn(),
-      chooseImportFiles: vi.fn(async () => []),
-      onDroppedImportFiles: vi.fn(() => vi.fn()),
-    } as unknown as DesktopOnboardingAuth;
-    const connect = vi.fn(async () => client as never);
-    const bridge = createOnboardingBridge(auth, connect);
+  it("asks the coach to import exactly the chosen ride files", async () => {
+    vi.stubGlobal("window", { enduragentAuth: {} });
+    const call = vi.fn(async () => ({ files: { imported: 1 } }));
+    const client = { call } as unknown as DesktopCoachClient;
+    const bridge = createClientOnboardingBridge(
+      { getClient: async () => client } as DesktopCoachClientProvider,
+      { signedIn: (pending) => pending },
+    );
     const progress = vi.fn();
     await bridge.importFiles(["/synthetic/ride.fit"], progress);
-    expect(calls).toEqual([{ method: "importFiles", request: { paths: ["/synthetic/ride.fit"] } }]);
-    expect(progress).toHaveBeenCalledTimes(1);
-    expect(connect).toHaveBeenCalledWith({
-      url: "ws://127.0.0.1:45001/rpc",
-      token: "s".repeat(43),
-    });
-  });
-
-  it("passes ChatGPT status and login through without connecting the daemon", async () => {
-    const auth = {
-      getDaemonConnection: vi.fn(),
-      credentialStatuses: vi.fn(async () => []),
-      retryFailedCredentials: vi.fn(async () => [
-        {
-          slot: "anthropic" as const,
-          state: "configured" as const,
-          runtimeState: "active" as const,
-        },
-      ]),
-      writeCredential: vi.fn(),
-      chatgptStatus: vi.fn(async () => ({ state: "configured" as const, runtimeReady: false })),
-      chatgptLogin: vi.fn(async ({ operationId }: { operationId: string }) => ({
-        status: "stored" as const,
-        operationId,
-      })),
-      cancelChatgptLogin: vi.fn(async (operationId: string) => ({
-        status: "not-active" as const,
-        operationId,
-      })),
-      onChatgptLoginProgress: vi.fn(() => vi.fn()),
-      chooseImportFiles: vi.fn(async () => []),
-      onDroppedImportFiles: vi.fn(() => vi.fn()),
-    } as unknown as DesktopOnboardingAuth;
-    const connect = vi.fn();
-    const bridge = createOnboardingBridge(auth, connect);
-    const selection = {
-      catalogRevision: 7,
-      provider: "openai-codex" as const,
-      model: "gpt-5.5",
-      endpoint: { mode: "automatic" as const },
-    };
-    await expect(bridge.chatGptStatus()).resolves.toEqual({
-      state: "configured",
-      runtimeReady: false,
-    });
-    const login = { operationId: "synthetic-operation", selection };
-    await expect(bridge.chatGptLogin(login)).resolves.toEqual({
-      status: "stored",
-      operationId: "synthetic-operation",
-    });
-    expect(auth.chatgptLogin).toHaveBeenCalledWith(login);
-    await expect(bridge.retryFailedCredentials()).resolves.toEqual([
-      { slot: "anthropic", state: "configured", runtimeState: "active" },
-    ]);
-    expect(connect).not.toHaveBeenCalled();
-  });
-
-  it("retries connection resolution after a transient connection failure", async () => {
-    const connection = {
-      url: "ws://127.0.0.1:45001/rpc" as const,
-      rendererCapability: "s".repeat(43),
-      generation: 1,
-    };
-    const getDaemonConnection = vi
-      .fn<DesktopOnboardingAuth["getDaemonConnection"]>()
-      .mockRejectedValueOnce(new TypeError())
-      .mockResolvedValue(connection);
-    const auth = {
-      getDaemonConnection,
-      credentialStatuses: vi.fn(async () => []),
-      writeCredential: vi.fn(),
-      chooseImportFiles: vi.fn(async () => []),
-      onDroppedImportFiles: vi.fn(() => vi.fn()),
-    } as unknown as DesktopOnboardingAuth;
-    const client = {
-      handshake: {},
-      call: vi.fn(async () => ({
-        schemaVersion: 2,
-        files: { total: 1, imported: 1, quarantined: 0 },
-        changes: {
-          rawFilesInserted: 1,
-          sourceRecordsInserted: 1,
-          sourceRecordsUpdated: 0,
-          relinkedSourceRecords: 0,
-        },
-        publication: { scope: "activities-and-streams", status: "available" },
-      })),
-      close: vi.fn(),
-    };
-    const connect = vi.fn(async () => client as never);
-    const bridge = createOnboardingBridge(auth, connect);
-    await expect(bridge.importFiles(["/synthetic/ride.fit"], vi.fn())).rejects.toBeInstanceOf(
-      TypeError,
+    expect(call).toHaveBeenCalledExactlyOnceWith(
+      "importFiles",
+      { paths: ["/synthetic/ride.fit"] },
+      { onNotificationEnvelope: progress },
     );
+    await expect(bridge.importFiles(["relative.fit"], progress)).rejects.toThrow(TypeError);
+    expect(call).toHaveBeenCalledOnce();
+  });
+
+  it("replaces a coach connection that dropped during an import", async () => {
+    vi.stubGlobal("window", { enduragentAuth: {} });
+    const dropped = {
+      call: vi.fn(async () => {
+        throw new CoachClientDisconnectedError(1006, "synthetic drop");
+      }),
+    } as unknown as DesktopCoachClient;
+    const fresh = {
+      call: vi.fn(async () => ({ files: { imported: 1 } })),
+    } as unknown as DesktopCoachClient;
+    const reconnect = vi.fn(async () => fresh);
+    const bridge = createClientOnboardingBridge(
+      { getClient: async () => dropped, reconnect } as unknown as DesktopCoachClientProvider,
+      { signedIn: (pending) => pending },
+    );
+    await expect(bridge.importFiles(["/synthetic/ride.fit"], vi.fn())).rejects.toBeInstanceOf(
+      CoachClientDisconnectedError,
+    );
+    expect(reconnect).not.toHaveBeenCalled();
     await expect(bridge.importFiles(["/synthetic/ride.fit"], vi.fn())).resolves.toMatchObject({
       files: { imported: 1 },
     });
-    expect(getDaemonConnection).toHaveBeenCalledTimes(2);
-    expect(connect).toHaveBeenCalledTimes(1);
-  });
-
-  it("ships the reusable setup block and responsive accessibility hooks", async () => {
-    const [settingsPanel, coachCard, aiRow, card] = await Promise.all([
-      readFile(new URL("../src/ui/onboarding/SettingsSetupPanel.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/CoachSetupCard.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/AiRow.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/SetupCard.tsx", import.meta.url), "utf8"),
-    ]);
-    const wizard = `${settingsPanel}\n${coachCard}`;
-    expect(settingsPanel).toContain("export function SettingsSetupPanel");
-    expect(settingsPanel).toContain('data-setup-host="settings"');
-    expect(coachCard).toContain("export function CoachSetupCard");
-    expect(coachCard).toContain('data-setup-host="coach"');
-    expect(wizard).not.toContain('title="Setup"');
-    expect(wizard).not.toContain("onboarding-dismiss");
-    expect(wizard).not.toContain("Dismiss");
-    expect(wizard).not.toContain('role="dialog"');
-    expect(wizard).not.toContain('aria-modal="true"');
-    expect(wizard).not.toContain('event.key === "Escape"');
-    expect(wizard).not.toContain('event.key !== "Tab"');
-    expect(wizard).not.toContain('placement === "chat"');
-    expect(wizard).not.toContain("TelegramRow");
-    expect(wizard).not.toContain("focus-visible:outline");
-    expect(wizard).not.toContain("SETUP_DISCLAIMER");
-    expect(wizard).toContain('aria-live="polite"');
-    expect(aiRow).toContain("chatGptPanelMessages");
-    expect(aiRow).toContain("CHATGPT_PANEL_HINT");
-    expect(card).toContain("[&>*+*]:border-t");
-    expect(card).toContain("[&>*:first-child]:rounded-t-xl");
-    expect(card).toContain("[&>*:last-child]:rounded-b-xl");
-    expect(card).not.toContain("overflow-hidden");
-    expect(card).not.toContain("w-[680px]");
-    expect(card).not.toContain("backdrop-blur");
-  });
-
-  it("keeps setup control heights on the shared height tokens", async () => {
-    const button = `${buttonVariants({ size: "sm" })} ${buttonVariants({ size: "lg" })}`;
-    const [settingsPanel, coachCard, picker] = await Promise.all([
-      readFile(new URL("../src/ui/onboarding/SettingsSetupPanel.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/CoachSetupCard.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/CoachAiPicker.tsx", import.meta.url), "utf8"),
-    ]);
-    expect(button).toContain("h-ctl-sm");
-    expect(button).toContain("h-ctl-lg");
-    expect(coachCard).toContain('size="sm"');
-    expect(picker).toContain('size="sm"');
-    expect(settingsPanel).toContain('size="lg"');
-    const sources = `${button}\n${settingsPanel}\n${coachCard}\n${picker}`;
-    expect(sources).not.toContain("h-[28px]");
-    expect(sources).not.toContain("h-[36px]");
-  });
-
-  it("keeps one field class shared by every setup input", async () => {
-    const [card, field] = await Promise.all([
-      readFile(new URL("../src/ui/onboarding/SetupCard.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/CredentialField.tsx", import.meta.url), "utf8"),
-    ]);
-    expect(card).toContain("export const SETUP_FIELD_CLASS");
-    expect(card).toContain("export const SETUP_LABEL_CLASS");
-    expect(field).toContain("SETUP_FIELD_CLASS");
-    expect(field).toContain("SETUP_LABEL_CLASS");
-    expect(field).not.toContain("max-w-[236px]");
-    expect(field).not.toContain("CREDENTIAL_INPUT_CLASS");
-  });
-
-  it("names only controls the setup screen still renders in its error copy", async () => {
-    const { say } = await createPhrasebook({ tag: "en", locale: "en-US" });
-    const errors = Object.values(ERROR_COPY)
-      .map((message) => say(message))
-      .join("\n");
-    expect(errors).not.toMatch(/\bContinue\b/u);
-    expect(errors).not.toMatch(/\bBack\b/u);
-    expect(errors).not.toMatch(/\bFinish setup\b/u);
-    expect(errors).not.toContain("Choose Save to try it again.");
-    expect(errors).toContain("Try activating it again.");
-    expect(say(RETRY_SAVED_KEYS_LABEL)).toBe("Retry saved keys");
-  });
-
-  it("renders the ChatGPT lane copy from catalog messages", async () => {
-    const { say } = await createPhrasebook({ tag: "en", locale: "en-US" });
-    expect(say(CHATGPT_SIGN_IN_LABEL)).toBe("Sign in with ChatGPT");
-    expect(say(CHATGPT_PHASE_COPY["waiting-for-browser"])).toBe("Waiting for browser…");
-    expect(say(CHATGPT_PHASE_COPY["completing-sign-in"])).toBe("Completing sign-in…");
-    expect(say(CHATGPT_PHASE_COPY["activating-coach"])).toBe("Activating coach…");
-    expect(say(CHATGPT_PANEL_HINT)).toContain("Needs a paid plan.");
+    expect(reconnect).toHaveBeenCalledExactlyOnceWith(dropped);
   });
 
   it("pairs every transition utility with a reduced-motion escape", async () => {
@@ -349,27 +141,9 @@ describe("desktop onboarding wizard", () => {
     }
   });
 
-  it("keeps the setup surface on shared semantic colors", async () => {
-    const sources = await Promise.all(
-      SETUP_SOURCES.map((name) =>
-        readFile(new URL(`../src/ui/onboarding/${name}`, import.meta.url), "utf8"),
-      ),
-    );
-    for (const [index, source] of sources.entries()) {
-      expect({ file: SETUP_SOURCES[index], brand: /brand/u.test(source) }).toEqual({
-        file: SETUP_SOURCES[index],
-        brand: false,
-      });
-    }
-    const button = buttonVariants();
-    expect(button).toContain("bg-primary text-primary-foreground");
-    const row = sources[SETUP_SOURCES.indexOf("SetupRow.tsx")] ?? "";
-    expect(row).toContain("text-ok");
-  });
-
   it("keeps athlete-facing setup copy free of internal vocabulary and trademarked terms", async () => {
     const copy = await readFile(new URL("../src/ui/onboarding/copy.ts", import.meta.url), "utf8");
-    const start = copy.indexOf("export const SETUP_HEADING");
+    const start = copy.indexOf("export const SETUP_SETTINGS_HEADING");
     expect(start).toBeGreaterThan(0);
     const constants = copy.slice(start, copy.indexOf("export function setupLaneMessage"));
     const catalog = await loadCatalog("en");

@@ -9,6 +9,7 @@ import { rideFileLaps } from "../src/ride-file-laps.js";
 import { lapsInFile } from "../src/ride-file-parse.js";
 import { lapsOffThread } from "../src/ride-file-thread.js";
 import { DATA_BEFORE_DEFINITION_FIT, fitFile, lapFloodFit } from "./helpers/fit-file.js";
+import { seedIntervalsActivity } from "./helpers/intervals-activity-record.js";
 import { longTcx } from "./helpers/tcx-file.js";
 
 const START_S = Date.parse("1998-01-14T06:40:00Z") / 1_000;
@@ -19,6 +20,23 @@ const RIDE = {
   providerActivityId: "i199801",
   startS: START_S,
 };
+
+async function storeWith(...rides: readonly (typeof RIDE)[]) {
+  const store = openSqliteStorage(":memory:");
+  await runMigrations(store, MIGRATIONS);
+  onTestFinished(async () => {
+    await store.close();
+  });
+  for (const { activityId, providerActivityId, startS } of rides) {
+    await seedIntervalsActivity(store, {
+      sessionKey: activityId,
+      externalId: providerActivityId,
+      startS,
+      activity: {},
+    });
+  }
+  return store;
+}
 
 function fixture(name: string): Uint8Array {
   return new Uint8Array(
@@ -147,17 +165,13 @@ describe("rideFileLaps reading two rides at once", () => {
     "reads one file at a time, and starts the second file's time limit only when its turn comes",
     { timeout: 60_000 },
     async () => {
-      const store = openSqliteStorage(":memory:");
-      await runMigrations(store, MIGRATIONS);
-      onTestFinished(async () => {
-        await store.close();
-      });
       const slow = { ...RIDE, activityId: "b".repeat(64), providerActivityId: "i199802" };
       const quick = {
         activityId: "c".repeat(64),
         providerActivityId: "i199803",
         startS: BRICK_CYCLING_START_S,
       };
+      const store = await storeWith(slow, quick);
       const files = new Map([
         [slow.providerActivityId, commentFlood()],
         [quick.providerActivityId, fixture("brick-cycling.fit")],
@@ -201,11 +215,7 @@ describe("rideFileLaps and a file it can't read in time", () => {
     "keeps a crafted FIT that runs its reader out of memory as a file with no laps, stays up, and never asks again",
     { timeout: 60_000 },
     async () => {
-      const store = openSqliteStorage(":memory:");
-      await runMigrations(store, MIGRATIONS);
-      onTestFinished(async () => {
-        await store.close();
-      });
+      const store = await storeWith(RIDE);
       const crafted = gzipSync(lapFloodFit(1_000_000));
       const warned = vi.fn();
       let gets = 0;
@@ -245,11 +255,7 @@ describe("rideFileLaps and a file it can't read in time", () => {
     "keeps a TCX flood that runs past the time limit as a file with no laps, stays up, and never asks again",
     { timeout: 60_000 },
     async () => {
-      const store = openSqliteStorage(":memory:");
-      await runMigrations(store, MIGRATIONS);
-      onTestFinished(async () => {
-        await store.close();
-      });
+      const store = await storeWith(RIDE);
       const flood = commentFlood();
       const warned = vi.fn();
       let gets = 0;

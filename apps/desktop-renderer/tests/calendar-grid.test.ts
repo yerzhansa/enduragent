@@ -229,6 +229,26 @@ describe("the season strip", () => {
   });
 });
 
+describe("the season strip of a Plan with changing ride days", () => {
+  const race = workout(1, 19980125, { race: "goal", copy: { kind: "plan-only" } });
+  const removed = workout(2, MONDAY, { outcome: { kind: "removed-by-you" } });
+  const weeks = [
+    week(1, MONDAY, { plannedS: 0 }),
+    week(2, 19980112, { plannedS: 0, status: { kind: "waiting-for-first-approve" } }),
+    week(3, 19980119, { plannedS: 0, status: { kind: "waiting-for-first-approve" } }),
+  ];
+  const sent = (mode: "fixed" | "flexible") =>
+    seasonWeeks(plan(MONDAY, weeks, [race, removed], { mode })).map((entry) => entry.sent);
+
+  it("draws a week without a workout as not sent, and keeps the state of the race week", () => {
+    expect(sent("flexible")).toEqual(["plan-only", "plan-only", "waiting"]);
+  });
+
+  it("leaves the weeks of fixed ride days as they are", () => {
+    expect(sent("fixed")).toEqual(["on-intervals", "waiting", "waiting"]);
+  });
+});
+
 describe("rows in other regions and across the year", () => {
   it("starts rows on Sunday or Saturday and labels a Monday Plan as crossing weeks", () => {
     const weeks = [week(1, MONDAY), week(2, 19980112), week(3, 19980119)];

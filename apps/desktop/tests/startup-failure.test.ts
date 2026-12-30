@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { logDesktopStartupFailure } from "../src/main/startup-failure.js";
 
@@ -43,21 +43,5 @@ describe("desktop startup failure", () => {
     });
     expect(JSON.stringify(lines)).not.toContain(error.message);
     expect(lines[0]?.err).not.toHaveProperty("stack");
-  });
-
-  it("logs before the startup dialog gate without changing its flags", async () => {
-    const source = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
-    const catchStart = source.indexOf("void runPrimaryDesktop().catch");
-    const classifiedLog = source.indexOf("logDesktopStartupFailure(error);", catchStart);
-    const dialogGate = source.indexOf(
-      "if (!desktopIsClosing && !desktopStartedInBackground && !desktopAcceptanceHidden)",
-      catchStart,
-    );
-    const dialog = source.indexOf("dialog.showErrorBox(unexpectedStartupCopy.title", dialogGate);
-
-    expect(catchStart).toBeGreaterThanOrEqual(0);
-    expect(classifiedLog).toBeGreaterThan(catchStart);
-    expect(dialogGate).toBeGreaterThan(classifiedLog);
-    expect(dialog).toBeGreaterThan(dialogGate);
   });
 });

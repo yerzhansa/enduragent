@@ -356,6 +356,7 @@ export interface BuildQueryOptionsInput {
   tools?: string[];
   allowedTools?: string[];
   canUseTool?: Options["canUseTool"];
+  hooks?: Options["hooks"];
   maxTurns?: number;
   resume?: string;
   sessionId?: string;
@@ -445,6 +446,7 @@ export function buildQueryOptions(input: BuildQueryOptionsInput): SanitizedQuery
   if (input.tools !== undefined) options.tools = input.tools;
   if (input.allowedTools !== undefined) options.allowedTools = input.allowedTools;
   if (input.canUseTool !== undefined) options.canUseTool = input.canUseTool;
+  if (input.hooks !== undefined) options.hooks = input.hooks;
   if (input.maxTurns !== undefined) options.maxTurns = input.maxTurns;
   if (input.resume !== undefined) options.resume = input.resume;
   if (input.sessionId !== undefined) options.sessionId = input.sessionId;

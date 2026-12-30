@@ -687,13 +687,20 @@ export function CalendarView(): ReactElement {
             {state.read.plan === null ? (
               <NoPlanCard read={state.read} />
             ) : (
-              <SeasonStrip
-                plan={state.read.plan}
-                onWeek={(dateKey) => {
-                  paging.athleteNavigates();
-                  actions?.showWeekOf(dateKey);
-                }}
-              />
+              <>
+                <SeasonStrip
+                  plan={state.read.plan}
+                  onWeek={(dateKey) => {
+                    paging.athleteNavigates();
+                    actions?.showWeekOf(dateKey);
+                  }}
+                />
+                {state.read.plan.mode === "flexible" ? (
+                  <p className="m-0 text-xs leading-4 text-ink-2">
+                    {say("coachChat.planCreation.pickDaily")}
+                  </p>
+                ) : null}
+              </>
             )}
             {state.custom?.kind === "failed" ? (
               <CustomFailed onRetry={() => actions?.refresh()} />

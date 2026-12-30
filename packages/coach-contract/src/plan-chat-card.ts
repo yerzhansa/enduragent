@@ -48,16 +48,14 @@ export const PlanReferenceSelectionSchema = z.discriminatedUnion("kind", [
 ]);
 export type PlanReferenceSelection = z.infer<typeof PlanReferenceSelectionSchema>;
 
-export const RequestPlanReferenceInputSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("active_plan_summary") }).strict(),
-  z.object({ kind: z.literal("current_week") }).strict(),
-  z
-    .object({
-      kind: z.literal("workout_detail"),
-      workoutId: PlanEntityIdSchema,
-    })
-    .strict(),
-]);
+export const RequestPlanReferenceInputSchema = z
+  .object({
+    kind: z.enum(["active_plan_summary", "current_week", "workout_detail"]),
+    workoutId: PlanEntityIdSchema.optional().describe(
+      "The exact workoutId from a prior result. Required for workout_detail; leave it out for the other kinds.",
+    ),
+  })
+  .strict();
 export type RequestPlanReferenceInput = z.infer<typeof RequestPlanReferenceInputSchema>;
 
 export const PlanReferenceToolResultSchema = z.discriminatedUnion("status", [

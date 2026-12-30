@@ -37,6 +37,11 @@ export function aiCheckRow(
   switch (check.status) {
     case "checking":
       return { status: "pending", subtitle: msg("setup.ai.check.checking", { provider }) };
+    case "refused":
+      return {
+        status: "attention",
+        subtitle: msg("coachChat.notice.check.refused", { provider }),
+      };
     case "not-answering":
       return {
         status: "attention",

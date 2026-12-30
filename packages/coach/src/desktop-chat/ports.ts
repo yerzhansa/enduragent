@@ -35,7 +35,7 @@ export interface ChatSignals {
 
 export interface ChatReplies {
   running(): RunningReply | null;
-  stopReason(turnId: string): StoppedReply["reason"];
+  stopReason(turnId: string): StoppedReply["reason"] | null;
 }
 
 export interface ChatWorkouts {

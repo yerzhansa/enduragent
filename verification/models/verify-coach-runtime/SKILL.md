@@ -11,11 +11,11 @@ Always read every TLC result with the **`/statechart`** skill. When an invariant
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `af3df378d`
+**Last confirmed sync commit:** `14ed9d051`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
-| `model/coach-runtime/SchedulerMemoryFlush.tla` | `Scheduler` failed-boot delay and re-entrant `start()`, `drainSessionLocks()` chained flush drain, memory flush (`pendingFlushMessages` vs `.reset` `.flush-pending` disk archive, pre-compaction `lastFlushMessageCount`; `recoverIntent`) | `packages/core/src/reference/sync/scheduler.ts` (`Scheduler.start`, `stop`, `scheduleNext`); `packages/core/src/reference/runtime.ts` (`bootstrapReference`); `packages/engine/src/agent/session-lock.ts` (`withSessionLock`, `drainSessionLocks`); `packages/engine/src/agent/chat-memory-flusher.ts` (`flushNewMessages`, `markTurnPersisted`, `queueFlush`, `recoverResetArchive`); `packages/engine/src/agent/coach-agent.ts` (`settle`, recovery and turn-persisted calls into the flusher, pre-compaction flush, `resetSession`); `packages/engine/src/agent/memory-flush.ts` (`archiveMessagesAfter`); `packages/core/src/agent/conversation-store.ts` (`resetConversation`, `finishReset`, `recoverIntent`) |
+| `model/coach-runtime/SchedulerMemoryFlush.tla` | `Scheduler` failed-boot delay and re-entrant `start()`, `drainSessionLocks()` chained flush drain, memory flush (`pendingFlushMessages` vs `.reset` `.flush-pending` disk archive, pre-compaction `lastFlushMessageCount`; `recoverIntent`) | `packages/core/src/reference/sync/scheduler.ts` (`Scheduler.start`, `stop`, `scheduleNext`); `packages/core/src/reference/runtime.ts` (`bootstrapReference`); `packages/engine/src/agent/session-lock.ts` (`withSessionLock`, `drainSessionLocks`); `packages/engine/src/agent/chat-memory-flusher.ts` (`flushNewMessages`, `markTurnPersisted`, `queueFlush`, `recoverResetArchive`); `packages/engine/src/agent/coach-agent.ts` (`settle`, the stale reset, recovery and turn-persisted calls into the flusher, pre-compaction flush); `packages/engine/src/agent/memory-flush.ts` (`archiveMessagesAfter`); `packages/core/src/agent/conversation-store.ts` (`resetConversation`, `finishReset`, `recoverIntent`) |
 | `model/auth-network/OAuthIntervalsGuards.tla` | Two-process Codex OAuth token rotation and reauth confirmation, Intervals.icu 403 health probe vs newer 401 race, and Intervals.icu 429 `Retry-After` monotonic backoff and short-circuit guard | `packages/core/src/auth/profiles.ts` (`refreshWithReauthConfirmation`, `getFreshToken`, `getFreshTokenExclusive`); `packages/core/src/intervals-credential-health.ts` (`markRejected`, `applyProbe`, `confirmForbidden`, `trackIntervalsCredentialHealth`); `packages/core/src/intervals-rate-limit.ts` (`respectIntervalsRetryAfter`) |
 
 ## One-command run
@@ -38,7 +38,7 @@ Exit codes:
 - `0`: every holding rule passes, every open finding breaks for its documented cause and holds when fixed, every witness and broken mutant fails, `.cfg` matches live code, and fingerprints match `references/coverage.json`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java 11+ or TLC `1.7.4` is unavailable (set `JAVA` or `TLA2TOOLS` to override auto-discovery).
-- `3`: covered code changed since sync commit `af3df378d` (re-audit models against the changed functions, then run `--confirm`).
+- `3`: covered code changed since sync commit `14ed9d051` (re-audit models against the changed functions, then run `--confirm`).
 
 ## Properties checked (plain English)
 
@@ -76,6 +76,6 @@ When covered code changes intentionally (or when bringing the skill back in line
 ## Scope, bounds, and exclusions
 
 - **Bounds checked:**
-  - `SchedulerMemoryFlush` (**577** distinct states on current code): 1 full coach lifecycle (`boot -> running -> closing -> exited/crashed -> rebooted`), 1 scheduled tick + 1 re-entrant `start()` attempt, 1 turn lock `P1` + 1 chained `queueFlush` `P2`, 1 RAM-vs-disk recovery flush cycle, 1 pre-compaction turn failure, and 1 interrupted explicit-reset intent.
+  - `SchedulerMemoryFlush` (**577** distinct states on current code): 1 full coach lifecycle (`boot -> running -> closing -> exited/crashed -> rebooted`), 1 scheduled tick + 1 re-entrant `start()` attempt, 1 turn lock `P1` + 1 chained `queueFlush` `P2`, 1 RAM-vs-disk recovery flush cycle, 1 pre-compaction turn failure, and 1 interrupted reset intent.
   - `OAuthIntervalsGuards` (**1,078** distinct states on current code at `a530e56b5`, where every finding is fixed; **1,408** before the `CLI-4` and `CLI-6` fixes): 2 concurrent OS processes (`p1`, `p2`) competing over token generations `1..3` on `auth-profiles.json`, 1 in-flight `403` probe racing 1 newer `401`, and 2 concurrent requests returning `429` with long vs short `Retry-After` windows plus 1 subsequent call during backoff.
 - **Not covered by these models:** LLM tool execution/streaming retries inside `CoachAgent`, cryptographic hashing or file-permission modes (`0o600`), wall-clock timer jitter, Windows-specific private path errors, and multi-chat concurrent session-lock contention beyond 1 chat ID.

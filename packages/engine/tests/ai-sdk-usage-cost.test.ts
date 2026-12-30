@@ -77,6 +77,7 @@ async function subject(caller: "chat" | "flush") {
     createAnthropic: () => () => ({ provider: "anthropic-stub" }),
   }));
   vi.doMock("ai", () => ({
+    wrapLanguageModel: ({ model }: { model: unknown }) => model,
     generateText: vi.fn(async () => ({
       text: "answer",
       toolCalls: [],

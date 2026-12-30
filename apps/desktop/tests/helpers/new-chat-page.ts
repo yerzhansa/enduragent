@@ -33,8 +33,8 @@ export function newChatPage(page: Page): NewChatPage {
     box,
     send: page.getByRole("button", { name: "Send message" }),
     stop: page.getByRole("button", { name: "Stop responding" }),
-    retry: notice.getByRole("button", { name: "Retry" }),
-    discard: notice.getByRole("button", { name: "Discard" }),
+    retry: notice.getByRole("button", { name: "Retry", exact: true }),
+    discard: notice.getByRole("button", { name: "Discard", exact: true }),
     jumpToLatest: page.getByRole("button", { name: "Jump to latest" }),
     async say(text) {
       await box.fill(text);

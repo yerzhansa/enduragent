@@ -1,4 +1,5 @@
 import {
+  COACH_TURN_EVENT_NOTIFICATION_METHOD,
   CoachRpcNotificationEnvelopeSchema,
   JsonRpcResponseEnvelopeSchema,
   serializeCoachRpcEnvelope,
@@ -9,6 +10,7 @@ import {
 import type { CoachClientTerminalEnvelope } from "@enduragent/coach-client";
 import type { CoachCliOutputMode } from "../args.js";
 import type { CoachCliTerminal } from "../repl.js";
+import { createUnfinishedReplyReader, printUnfinishedReply } from "../unfinished-reply.js";
 import type { CoachVerbMethodName } from "./types.js";
 
 export interface CoachVerbRenderer {
@@ -16,17 +18,22 @@ export interface CoachVerbRenderer {
   readonly onTerminalEnvelope: (envelope: CoachClientTerminalEnvelope) => void;
   readonly observedTerminal: () => CoachClientTerminalEnvelope | undefined;
   renderSuccess(method: CoachVerbMethodName, envelope: JsonRpcResponseEnvelope): void;
+  renderFailure(): void;
 }
 
 export function createCoachVerbRenderer(
   outputMode: CoachCliOutputMode,
-  terminal: Pick<CoachCliTerminal, "stdout">,
+  terminal: Pick<CoachCliTerminal, "stdout" | "stderr">,
 ): CoachVerbRenderer {
   let observedTerminal: CoachClientTerminalEnvelope | undefined;
+  const reader = createUnfinishedReplyReader();
   return {
     onNotificationEnvelope(envelope) {
-      if (outputMode !== "stream-json") return;
       const parsed = CoachRpcNotificationEnvelopeSchema.parse(envelope);
+      if (parsed.method === COACH_TURN_EVENT_NOTIFICATION_METHOD) {
+        reader.onEvent(parsed.params.event);
+      }
+      if (outputMode !== "stream-json") return;
       terminal.stdout.write(`${serializeCoachRpcEnvelope(parsed)}\n`);
     },
     onTerminalEnvelope(envelope) {
@@ -71,6 +78,17 @@ export function createCoachVerbRenderer(
         return;
       }
       terminal.stdout.write(`${JSON.stringify(envelope.result, null, 2)}\n`);
+    },
+    renderFailure() {
+      const unfinished = reader.read();
+      if (unfinished === undefined) {
+        terminal.stderr.write("Enduragent could not complete this command.\n");
+        return;
+      }
+      printUnfinishedReply(
+        outputMode === "text" ? unfinished : { ...unfinished, text: "" },
+        terminal,
+      );
     },
   };
 }

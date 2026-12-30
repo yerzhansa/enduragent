@@ -1,3 +1,4 @@
+import type { UnusableKeyFolder } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
@@ -5,6 +6,7 @@ import type { ReactElement } from "react";
 import type { OnboardingActions, OnboardingSurfaceState } from "../../onboarding/controller";
 import type { OpenRouterSignInView } from "../../onboarding/openrouter-sign-in";
 import type { UsageControlId } from "../../usage-events/control-ids";
+import { MessageWithHelp, unusableKeyFolderMessage } from "../key-folder-message";
 import { OPENROUTER_COPY } from "./copy";
 import { SETUP_LINK_BUTTON, type SetupPlacement } from "./SetupCard";
 import { SetupError, SetupSubPanel } from "./SetupRow";
@@ -22,7 +24,8 @@ export type OpenRouterPanelState =
   | "not-finished"
   | "unreachable"
   | "saved-not-active"
-  | "not-saved";
+  | "not-saved"
+  | UnusableKeyFolder;
 
 type Handler =
   | "revert"
@@ -73,6 +76,18 @@ const CODE_BUTTONS: readonly PanelAction[] = [
   { label: COPY.codeOpen, run: "reopen", variant: "outline" },
   { label: COPY.codeUse, run: "useCopiedCode" },
 ];
+
+const KEY_MADE_NOT_SAVED = {
+  buttons: [CANCEL, TRY_AGAIN],
+  links: [{ label: COPY.openKeys, run: "openKeys" }],
+} as const satisfies PanelContent;
+
+function folderContent(folder: UnusableKeyFolder): PanelContent {
+  return {
+    ...KEY_MADE_NOT_SAVED,
+    status: { copy: unusableKeyFolderMessage(folder), danger: true },
+  };
+}
 
 const PANEL_CONTENT: Readonly<Record<OpenRouterPanelState, PanelContent>> = {
   idle: {
@@ -126,11 +141,9 @@ const PANEL_CONTENT: Readonly<Record<OpenRouterPanelState, PanelContent>> = {
     status: { copy: COPY.savedNotActive, danger: true },
     buttons: [{ label: COPY.retryActivation, run: "retryActivation" }],
   },
-  "not-saved": {
-    status: { copy: COPY.notSaved, danger: true },
-    buttons: [CANCEL, TRY_AGAIN],
-    links: [{ label: COPY.openKeys, run: "openKeys" }],
-  },
+  "not-saved": { ...KEY_MADE_NOT_SAVED, status: { copy: COPY.notSaved, danger: true } },
+  "key-folder-unusable": folderContent("key-folder-unusable"),
+  "telegram-folder-unusable": folderContent("telegram-folder-unusable"),
 };
 
 export function openRouterPanelState(
@@ -201,7 +214,7 @@ export function OpenRouterPanel(props: {
           )}
           {content.hint === undefined && content.status?.danger === true ? (
             <p className="m-0 text-danger" role="status" aria-live="polite" aria-atomic="true">
-              {say(content.status.copy)}
+              <MessageWithHelp message={content.status.copy} />
             </p>
           ) : null}
         </div>
@@ -231,7 +244,7 @@ export function OpenRouterPanel(props: {
           aria-live="polite"
           aria-atomic="true"
         >
-          {say(content.status.copy)}
+          <MessageWithHelp message={content.status.copy} />
         </p>
       )}
       {(content.links ?? []).map((action) => (
