@@ -206,6 +206,7 @@ export async function openCoach(
     readonly llm?: Config["llm"];
     readonly athleteData?: Partial<LocalStoreRuntime["athleteData"]>;
     readonly onPorts?: (ports: EngineHostPorts) => void;
+    readonly sendsRealRequests?: boolean;
   } = {},
 ) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
@@ -236,14 +237,19 @@ export async function openCoach(
         return createCoachEngine(backend);
       },
       ...(options.now === undefined ? {} : { now: options.now }),
-      modelTransportDecorator: () => ({
-        generate: async (request) =>
-          generated(
-            request.options.caller === "chat" || request.options.caller === "intent-translation"
-              ? await reply(request)
-              : "Nothing new to save.",
-          ),
-      }),
+      ...(options.sendsRealRequests === true
+        ? {}
+        : {
+            modelTransportDecorator: () => ({
+              generate: async (request) =>
+                generated(
+                  request.options.caller === "chat" ||
+                    request.options.caller === "intent-translation"
+                    ? await reply(request)
+                    : "Nothing new to save.",
+                ),
+            }),
+          }),
     },
   );
   return {
