@@ -2338,8 +2338,6 @@
       "freeModel": "Tu utilises le modèle gratuit de {{provider}}, limité à un certain nombre de requêtes gratuites par jour.",
       "freeModelInfo": "{{provider}} autorise un nombre limité de requêtes gratuites par jour, et une réponse peut en utiliser plusieurs.",
       "freeModelInfoLabel": "À propos du modèle gratuit de {{provider}}",
-      "interruptedNothingSaved": "La réponse a été coupée avant que quoi que ce soit ne soit enregistré.",
-      "keptAtStop": "Seule la partie enregistrée quand tu as appuyé sur Arrêter est conservée.",
       "key": {
         "addApiCredit": "Ajouter du crédit API",
         "auth": "{{provider}} n’a pas accepté cette clé.",

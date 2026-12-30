@@ -662,6 +662,7 @@ export const COACH_RECEIPT_COPY = {
     msg("setup.coach.receipt.aiNotAnswering", { provider }),
   unreachable: (provider: string): Message =>
     msg("setup.coach.receipt.aiUnreachable", { provider }),
+  refused: (provider: string): Message => msg("setup.coach.receipt.aiRefused", { provider }),
   "key-failed": (provider: string): Message => msg("setup.coach.receipt.aiKeyFailed", { provider }),
   "no-credits-yet": (provider: string): Message =>
     msg("setup.coach.receipt.aiNoCredits", { provider }),

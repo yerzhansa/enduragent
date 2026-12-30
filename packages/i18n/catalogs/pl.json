@@ -2458,8 +2458,6 @@
       "freeModel": "Używasz darmowego modelu {{provider}}, który ma ograniczoną liczbę darmowych zapytań dziennie.",
       "freeModelInfo": "{{provider}} pozwala na ograniczoną liczbę darmowych zapytań dziennie, a jedna odpowiedź może zużyć kilka.",
       "freeModelInfoLabel": "O darmowym modelu {{provider}}",
-      "interruptedNothingSaved": "Odpowiedź została przerwana, zanim cokolwiek z niej zapisano.",
-      "keptAtStop": "Zostaje tylko część zapisana w chwili naciśnięcia Zatrzymaj.",
       "key": {
         "addApiCredit": "Dodaj środki na API",
         "auth": "{{provider}} nie zaakceptował tego klucza.",

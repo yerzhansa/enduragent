@@ -2338,8 +2338,6 @@
       "freeModel": "Bruger den gratis model fra {{provider}}, som har et begrænset antal gratis forespørgsler om dagen.",
       "freeModelInfo": "{{provider}} tillader et begrænset antal gratis forespørgsler om dagen, og ét svar kan bruge flere.",
       "freeModelInfoLabel": "Om den gratis model fra {{provider}}",
-      "interruptedNothingSaved": "Svaret blev afbrudt, før noget af det blev gemt.",
-      "keptAtStop": "Kun den del, der var gemt, da du trykkede på Stop, bevares.",
       "key": {
         "addApiCredit": "Tilføj API-kredit",
         "auth": "{{provider}} accepterede ikke denne nøgle.",

@@ -2278,8 +2278,6 @@
       "freeModel": "{{provider}} 무료 모델을 사용 중입니다. 하루 무료 요청 수가 제한되어 있습니다.",
       "freeModelInfo": "{{provider}}에서는 하루 무료 요청 수가 제한되며, 답변 하나에 여러 요청이 쓰일 수 있습니다.",
       "freeModelInfoLabel": "{{provider}} 무료 모델 정보",
-      "interruptedNothingSaved": "답변이 저장되기 전에 끊겼습니다.",
-      "keptAtStop": "중지를 눌렀을 때 저장된 부분만 남습니다.",
       "key": {
         "addApiCredit": "API 크레딧 추가",
         "auth": "{{provider}}에서 이 키를 받아들이지 않았습니다.",

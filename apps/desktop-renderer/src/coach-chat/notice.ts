@@ -9,7 +9,7 @@ import {
   type StoppedReply,
 } from "@enduragent/coach-contract";
 import type { CoachSetupInputs, CoachSetupView } from "../onboarding/coach-setup";
-import { waitingMessages, type ChatSurface } from "./state";
+import { CHECK_AI, waitingMessages, type ChatSurface } from "./state";
 
 export type ChatNotice =
   | { readonly kind: "free-coach-out"; readonly credits: number | null }
@@ -20,11 +20,10 @@ export type ChatNotice =
       readonly kind: "stopped";
       readonly stopped: StoppedReply;
       readonly canRetry: boolean;
-      readonly keptAtStop: boolean;
     }
   | {
       readonly kind: "ai-check";
-      readonly status: "not-answering" | "unreachable";
+      readonly status: "not-answering" | "unreachable" | "refused" | "checking";
       readonly provider: string;
     }
   | { readonly kind: "free-coach-held"; readonly submissionId: string | null }
@@ -90,6 +89,33 @@ function freeCoachKeyNotice(
   return null;
 }
 
+function aiCheckNotice({ state, actions }: ChatSurface): ChatNotice | null {
+  const check = state?.aiCheck;
+  if (check == null) return null;
+  const { status, provider } = check;
+  switch (status) {
+    case "not-answering":
+    case "unreachable":
+    case "refused":
+      return { kind: "ai-check", status, provider };
+    case "checking":
+      return actions[CHECK_AI] === "busy" ? { kind: "ai-check", status, provider } : null;
+    default:
+      return null;
+  }
+}
+
+const CAUSE_UNKNOWN: ReadonlySet<StoppedReply["reason"]> = new Set([
+  "unknown",
+  "app-closed",
+  "detached",
+]);
+
+export function noticeTellsOfPart({ reason, partWritten, savedNote }: StoppedReply): boolean {
+  if (reason === "stopped" || reason === "reply-cut") return true;
+  return partWritten === true && (savedNote === true || CAUSE_UNKNOWN.has(reason));
+}
+
 export function chatNotice(
   chat: ChatSurface,
   setup: Pick<CoachSetupView, "keyNotice" | "freeModelInUse">,
@@ -103,25 +129,19 @@ export function chatNotice(
   if (keyNotice !== null && keyNotice.provider !== FREE_COACH_PROVIDER) {
     return { kind: "key", problem: keyNotice };
   }
+  if (state != null && state.stopped !== null) {
+    const { stopped } = state;
+    const canRetry = sending?.kind !== "no-ai" || stopped.reason === "not-saved";
+    return { kind: "stopped", stopped, canRetry };
+  }
   if (sending?.kind === "spend-cap") {
     return { kind: "spend-cap", capUsd: sending.capUsd, waits: true };
   }
   if (sending?.kind === "ready" && sending.capReachedUsd !== null) {
     return { kind: "spend-cap", capUsd: sending.capReachedUsd, waits: false };
   }
-  if (state != null && state.stopped !== null) {
-    const { stopped, items } = state;
-    const canRetry = sending?.kind !== "no-ai" || stopped.reason === "not-saved";
-    const keptAtStop = items.some(
-      ({ entry }) =>
-        entry.kind === "turn" && entry.turnId === stopped.turnId && entry.coachText !== "",
-    );
-    return { kind: "stopped", stopped, canRetry, keptAtStop };
-  }
-  const check = state?.aiCheck;
-  if (check?.status === "not-answering" || check?.status === "unreachable") {
-    return { kind: "ai-check", status: check.status, provider: check.provider };
-  }
+  const check = aiCheckNotice(chat);
+  if (check !== null) return check;
   if (freeHold === "model" && state?.freeCoach?.modelUpdate !== "applying") {
     return {
       kind: "free-coach-held",

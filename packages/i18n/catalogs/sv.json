@@ -2338,8 +2338,6 @@
       "freeModel": "Använder den gratis modellen från {{provider}}, som har ett begränsat antal gratis förfrågningar per dag.",
       "freeModelInfo": "{{provider}} tillåter ett begränsat antal gratis förfrågningar per dag, och ett svar kan använda flera.",
       "freeModelInfoLabel": "Om den gratis modellen från {{provider}}",
-      "interruptedNothingSaved": "Svaret avbröts innan något av det hann sparas.",
-      "keptAtStop": "Bara den del som var sparad när du tryckte på Stoppa behålls.",
       "key": {
         "addApiCredit": "Lägg till API-kredit",
         "auth": "{{provider}} godkände inte den här nyckeln.",

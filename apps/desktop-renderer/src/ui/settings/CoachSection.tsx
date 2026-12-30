@@ -17,6 +17,8 @@ import { useEnduragentStore } from "../../state/store";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@enduragent/ui";
 import { FREE_COACH_COPY } from "../free-coach/copy";
 import { useFreeCoachRowShown } from "../free-coach/FreeCoachRow";
+import { aiCheckRow } from "../onboarding/ai-check-row";
+import { useCoachProviderName } from "../onboarding/CoachSetupTimeline";
 import { SELECT_LIST_FIT_CLASS } from "../select-list";
 import { COACH_SAVE_ERROR_COPY, COACH_VALIDATION_COPY, providerLabelMessage } from "./copy";
 import { settingsStyles as styles } from "./styles";
@@ -80,6 +82,23 @@ function feedbackCopy(state: ProviderModelSettingsState, say: Phrasebook["say"])
   if (state.status === "error" && state.kind === "save")
     return say(COACH_SAVE_ERROR_COPY[state.reason]);
   return null;
+}
+
+const MARK_COPY = {
+  active: "settings.coach.active",
+  attention: "settings.credentials.runtime.failed",
+  verifying: "settings.credentials.runtime.verifying",
+} as const;
+
+function useAiWarning(provider: string | null): "attention" | "verifying" | null {
+  const sending = useEnduragentStore((store) => store.coachChat.state?.sending);
+  const check = useEnduragentStore((store) => store.coachChat.state?.aiCheck);
+  const credit = useEnduragentStore((store) => store.onboarding.openRouter.credit);
+  const name = useCoachProviderName();
+  if (provider === "openrouter" && credit === "never-paid") return "attention";
+  const row = aiCheckRow(sending, check, provider, name);
+  if (row === null) return null;
+  return row.status === "attention" ? "attention" : "verifying";
 }
 
 export function CoachSection(): ReactElement {
@@ -158,6 +177,14 @@ export function CoachSection(): ReactElement {
     ? say("settings.coach.loading")
     : (routeSummary ?? say("settings.coach.notConfigured"));
   const providerChangeRequired = editable?.providerChangeRequired === true;
+  const warning = useAiWarning(editable?.active?.provider ?? null);
+  const settled = state.status !== "saving" && editable?.dirty !== true;
+  const mark =
+    routeSummary === null || providerChangeRequired
+      ? "failed"
+      : settled && warning !== null
+        ? warning
+        : "active";
   const routeState =
     routeSummary === null
       ? say("settings.coach.inactive")
@@ -167,7 +194,7 @@ export function CoachSection(): ReactElement {
           ? say("settings.saving")
           : editable?.dirty === true
             ? say("settings.coach.unsaved")
-            : say("settings.coach.active");
+            : say(MARK_COPY[warning ?? "active"]);
   const validation =
     editable?.validationError == null ? "" : say(COACH_VALIDATION_COPY[editable.validationError]);
 
@@ -181,10 +208,7 @@ export function CoachSection(): ReactElement {
             <div className={styles.rowDetail}>{route}</div>
           </div>
           {priorFreeCoach ? null : (
-            <span
-              className={styles.runtime}
-              data-state={routeSummary === null || providerChangeRequired ? "failed" : "active"}
-            >
+            <span className={styles.runtime} data-state={mark}>
               {routeState}
             </span>
           )}

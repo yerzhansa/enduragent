@@ -2338,8 +2338,6 @@
       "freeModel": "Käytössä on palvelun {{provider}} ilmainen malli, jossa ilmaisia pyyntöjä on rajallinen määrä päivässä.",
       "freeModelInfo": "{{provider}} sallii rajallisen määrän ilmaisia pyyntöjä päivässä, ja yksi vastaus voi käyttää useita.",
       "freeModelInfoLabel": "Tietoa palvelun {{provider}} ilmaisesta mallista",
-      "interruptedNothingSaved": "Vastaus katkesi ennen kuin siitä ehdittiin tallentaa mitään.",
-      "keptAtStop": "Vain se osa säilyy, joka oli tallennettu, kun painoit Pysäytä.",
       "key": {
         "addApiCredit": "Lisää API-krediittiä",
         "auth": "{{provider}} ei hyväksynyt tätä avainta.",

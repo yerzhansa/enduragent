@@ -2278,8 +2278,6 @@
       "freeModel": "正在使用 {{provider}} 的免費模型，每天的免費請求次數有限。",
       "freeModelInfo": "{{provider}} 每天的免費請求次數有限，一次回覆可能會用掉多次。",
       "freeModelInfoLabel": "關於 {{provider}} 的免費模型",
-      "interruptedNothingSaved": "回覆在儲存任何內容之前就中斷了。",
-      "keptAtStop": "只會保留按下「停止」時已儲存的部分。",
       "key": {
         "addApiCredit": "新增 API 額度",
         "auth": "{{provider}} 未接受此金鑰。",

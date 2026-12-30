@@ -6880,14 +6880,6 @@
       "sourceHash": "786d4b690dcac7831e6552e47933f08ab0d62a2fc4d89407bbe71030d0409ff2",
       "translatedBy": "model"
     },
-    "coachChat.notice.interruptedNothingSaved": {
-      "sourceHash": "9caf2cfb0267b15aef951ae731fac60ca556959ccf114453f7eb0127821e63ab",
-      "translatedBy": "model"
-    },
-    "coachChat.notice.keptAtStop": {
-      "sourceHash": "a635398dbfdf940bd80b520c5be4d4659cf2a1b401f7a8c3a6adecb9e53bc2b4",
-      "translatedBy": "model"
-    },
     "coachChat.notice.key.addApiCredit": {
       "sourceHash": "c6093751b0e7597d6c86caa2b4551ac000db9643856a5234af5680f925034f5f",
       "translatedBy": "model"

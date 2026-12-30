@@ -2338,8 +2338,6 @@
       "freeModel": "Je gebruikt het gratis model van {{provider}}, met een beperkt aantal gratis aanvragen per dag.",
       "freeModelInfo": "{{provider}} staat per dag een beperkt aantal gratis aanvragen toe, en één antwoord kan er meerdere gebruiken.",
       "freeModelInfoLabel": "Over het gratis model van {{provider}}",
-      "interruptedNothingSaved": "Het antwoord werd afgebroken voordat er iets van was opgeslagen.",
-      "keptAtStop": "Alleen het deel dat was opgeslagen toen je op Stoppen drukte, blijft bewaard.",
       "key": {
         "addApiCredit": "API-tegoed toevoegen",
         "auth": "{{provider}} heeft deze sleutel niet geaccepteerd.",

@@ -18,7 +18,7 @@ export const settingsStyles = {
   note: "m-0 border-b border-line px-4 py-[13px] text-[13px] text-ink-2",
   empty: "m-0 px-4 py-[13px] text-[13px] text-ink-2",
   runtime:
-    "inline-flex h-5 shrink-0 items-center justify-center gap-1 rounded-chip bg-surface-2 px-1.5 text-xs font-medium text-ink-2 data-[state=active]:bg-[color-mix(in_srgb,var(--ok)_var(--tint),transparent)] data-[state=active]:text-ok data-[state=failed]:bg-[color-mix(in_srgb,var(--danger)_var(--tint),transparent)] data-[state=failed]:text-danger",
+    "inline-flex h-5 shrink-0 items-center justify-center gap-1 rounded-chip bg-surface-2 px-1.5 text-xs font-medium text-ink-2 data-[state=active]:bg-[color-mix(in_srgb,var(--ok)_var(--tint),transparent)] data-[state=active]:text-ok data-[state=attention]:bg-[color-mix(in_srgb,var(--warn)_var(--tint),transparent)] data-[state=attention]:text-warn-ink data-[state=failed]:bg-[color-mix(in_srgb,var(--danger)_var(--tint),transparent)] data-[state=failed]:text-danger",
   bareRow: "flex w-full items-center gap-4",
   meter:
     "block h-[3px] w-full appearance-none overflow-hidden rounded-full border-0 bg-line [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-ok",

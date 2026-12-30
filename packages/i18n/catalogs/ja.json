@@ -2278,8 +2278,6 @@
       "freeModel": "{{provider}}の無料モデルを使用中です。無料リクエストには1日の回数制限があります。",
       "freeModelInfo": "{{provider}}の無料リクエストには1日の回数制限があり、1回の返信で複数回使うことがあります。",
       "freeModelInfoLabel": "{{provider}}の無料モデルについて",
-      "interruptedNothingSaved": "返信は保存される前に途切れました。",
-      "keptAtStop": "「停止」を押した時点で保存されていた部分だけが残ります。",
       "key": {
         "addApiCredit": "APIクレジットを追加",
         "auth": "{{provider}}がこのキーを受け付けませんでした。",

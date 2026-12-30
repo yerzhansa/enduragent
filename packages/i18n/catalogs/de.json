@@ -2338,8 +2338,6 @@
       "freeModel": "Du nutzt das kostenlose Modell von {{provider}}, das pro Tag nur begrenzt viele kostenlose Anfragen erlaubt.",
       "freeModelInfo": "{{provider}} erlaubt pro Tag nur begrenzt viele kostenlose Anfragen, und eine Antwort kann mehrere verbrauchen.",
       "freeModelInfoLabel": "Über das kostenlose Modell von {{provider}}",
-      "interruptedNothingSaved": "Die Antwort brach ab, bevor etwas davon gespeichert wurde.",
-      "keptAtStop": "Nur der Teil, der beim Drücken von Stoppen gespeichert war, bleibt erhalten.",
       "key": {
         "addApiCredit": "API-Guthaben aufladen",
         "auth": "{{provider}} hat diesen Schlüssel nicht akzeptiert.",
