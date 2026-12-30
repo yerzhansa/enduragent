@@ -2,6 +2,7 @@ import { tool, zodSchema } from "ai";
 import { z } from "zod";
 import type { MemorySectionSpec } from "../sport.js";
 import type { MemoryStorePort } from "../host-ports.js";
+import { getTurnContext } from "../agent/turn-context.js";
 import { isRealDateKey, parseDateKeyMs, MS_PER_DAY } from "./date-keys.js";
 import { truncateUtf16Safe } from "../text-truncate.js";
 import { DATE_KEY_RE } from "./date-schema.js";
@@ -47,7 +48,12 @@ function buildMemoryWriteDescription(sections: readonly MemorySectionSpec[]): st
   );
 }
 
-function addNewLines(memory: MemoryStorePort, section: string, content: string): unknown {
+function addNewLines(
+  memory: MemoryStorePort,
+  section: string,
+  content: string,
+  call: ToolCall,
+): unknown {
   const added = linesNotStoredYet(memory, section, content);
   const rule = `"${section}" is too long to show here in full, so a save can only add lines to it. No stored line was changed or removed.`;
   if (added.length === 0) {
@@ -55,7 +61,7 @@ function addNewLines(memory: MemoryStorePort, section: string, content: string):
   }
   const provenance = unionProvenance(
     memory.provenanceForSection?.(section),
-    memory.resolvedWriteProvenance?.() ?? UNKNOWN_PROVENANCE,
+    getTurnContext(call)?.provenance.value ?? UNKNOWN_PROVENANCE,
   );
   const text = [memory.readSection(section), ...added].join("\n");
   memory.writeSection(section, text, "chat-tool", provenance);
@@ -78,7 +84,7 @@ function refuseUnseenSave(
       "If that is refused too, keep every line of currentContent in its order and add what changed.",
     currentContent,
   };
-  if (call.answerFits?.(refusal) === false) return addNewLines(memory, section, content);
+  if (call.answerFits?.(refusal) === false) return addNewLines(memory, section, content, call);
   if (currentContent === undefined || !fitsInToolAnswer(currentContent)) {
     return {
       saved: false,

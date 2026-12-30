@@ -185,7 +185,7 @@ export class Memory implements MemoryStore {
     return this.writeProvenance.run(provenance, fn);
   }
 
-  resolvedWriteProvenance(provenance?: SourceProvenance): SourceProvenance {
+  private resolvedWriteProvenance(provenance?: SourceProvenance): SourceProvenance {
     return provenance ?? this.writeProvenance.getStore() ?? UNKNOWN_PROVENANCE;
   }
 

@@ -5,6 +5,7 @@ import type { ToolSet } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Memory } from "../../core/src/memory/store.js";
 import { markUntrustedResult } from "../src/agent/prompt-fence.js";
+import { createTurnContext } from "../src/agent/turn-context.js";
 import { createMemoryTools } from "../src/sport/memory-tools.js";
 import { linesStoredIn, RepeatingAi, type ScriptOfTheAi } from "./helpers/repeating-ai.js";
 import {
@@ -88,7 +89,11 @@ function expectTheInjuryIsCutOut({ cut }: Program): void {
   expect(cut(answer)).not.toContain(KNEE);
 }
 
-async function reply(script: ScriptOfTheAi, { run }: Program): Promise<string[]> {
+async function reply(
+  script: ScriptOfTheAi,
+  { run }: Program,
+  context: object = {},
+): Promise<string[]> {
   const { memory_read, memory_write } = createMemoryTools(memory, HIDDEN);
   const tools = {
     memory_read: markUntrustedResult(memory_read),
@@ -96,7 +101,7 @@ async function reply(script: ScriptOfTheAi, { run }: Program): Promise<string[]>
   } as ToolSet;
   const ai = new RepeatingAi(memory, { ...script, saveInput: { type: "memory" } });
   const messages = [{ role: "user" as const, content: "Something new happened on the ride." }];
-  await run({ model: ai, tools, messages, context: {} });
+  await run({ model: ai, tools, messages, context });
   return ai.answers;
 }
 
@@ -147,14 +152,20 @@ describe("a memory answer that is too long for the program", () => {
       );
     });
 
-    it("keeps the Garmin source of the section", async () => {
+    it("keeps the source of the old lines and adds the source of the new one", async () => {
       const garmin = { garmin: true, nonGarmin: false, unknown: false };
+      const polar = { garmin: false, nonGarmin: true, unknown: false };
       memory.writeSection(HISTORY, lines.join("\n"), "flush", garmin);
+      const turn = createTurnContext({
+        language: { language: "en", source: "default", locale: "en-GB" },
+        resolvedCs: null,
+      });
+      turn.provenance.value = polar;
 
-      await reply({ saves: [BACK_IS_NEW] }, program);
+      await reply({ saves: [BACK_IS_NEW] }, program, turn);
 
       expect(linesStoredIn(memory, HISTORY)).toContain(BACK);
-      expect(memory.provenanceForSection(HISTORY)).toMatchObject({ garmin: true });
+      expect(memory.provenanceForSection(HISTORY)).toEqual({ ...garmin, nonGarmin: true });
     });
 
     it("does not say that it saved a line that is stored already", async () => {
