@@ -89,8 +89,6 @@ const rpcDeadlineCases = [
     { chatId: "desktop", actionId: "action-1", action: { kind: "stop", turnId: "turn-1" } },
     30_000,
   ],
-  ["resetSession", { chatId: "chat-1" }, 660_000],
-  ["hasSession", { chatId: "chat-1" }, 30_000],
   ["getTimelinePage", { anchor: { kind: "latest" }, limit: 25 }, 30_000],
   ["getConversationHistory", {}, 30_000],
   ["deleteConversationHistory", { scope: "older-than-90-days" }, 120_000],
@@ -584,7 +582,7 @@ describe("handshake failures", () => {
 
     const client = await connection;
     const cause = await client
-      .call("hasSession", { chatId: "chat-1" })
+      .call("getCoachDecision", { chatId: "chat-1" })
       .catch((error: unknown) => error);
 
     expect(cause).toBeInstanceOf(CoachClientDisconnectedError);
@@ -883,8 +881,6 @@ describe("RPC receive and observers", () => {
         answerCoachDecision: { decision: completedDecision },
         skipCoachDecision: { decision: { ...decision, status: "skipped" } },
         resumeCoachDecision: { decision: completedDecision, resumed: true },
-        resetSession: { memoryFlushed: true },
-        hasSession: { hasSession: true },
         getTimelinePage: {
           schemaVersion: 1,
           status: "page",
@@ -1076,12 +1072,6 @@ describe("RPC receive and observers", () => {
     await expect(client.call("stopChat", { chatId: "chat-1", turnId: "turn-1" })).resolves.toEqual({
       stopped: true,
     });
-    await expect(client.call("resetSession", { chatId: "chat-1" })).resolves.toEqual({
-      memoryFlushed: true,
-    });
-    await expect(client.call("hasSession", { chatId: "chat-1" })).resolves.toEqual({
-      hasSession: true,
-    });
     await expect(client.call("getCoachDecision", { chatId: "chat-1" })).resolves.toMatchObject({
       decision: { decisionId: "decision-1", status: "unanswered" },
     });
@@ -1129,13 +1119,11 @@ describe("RPC receive and observers", () => {
       llm: { provider: "anthropic", model: "synthetic-model" },
     });
     expect(received.map((value) => (value as { id: number }).id)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
     ]);
     expect(received.map((value) => (value as { method: string }).method)).toEqual([
       "chat",
       "stopChat",
-      "resetSession",
-      "hasSession",
       "getCoachDecision",
       "answerCoachDecision",
       "skipCoachDecision",
@@ -1156,7 +1144,7 @@ describe("RPC receive and observers", () => {
       value: "imperial",
       source: "cycling",
     });
-    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([16, 17]);
+    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([14, 15]);
     expect(received.slice(-2).map((value) => (value as { method: string }).method)).toEqual([
       "getUnitsPreference",
       "setUnitsPreference",
@@ -1167,7 +1155,7 @@ describe("RPC receive and observers", () => {
     await expect(client.call("setDailySpendCap", { dailyCapUsd: 0.75 })).resolves.toMatchObject({
       dailyCapUsd: 0.75,
     });
-    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([18, 19]);
+    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([16, 17]);
     expect(received.slice(-2).map((value) => (value as { method: string }).method)).toEqual([
       "getSpendSummary",
       "setDailySpendCap",
@@ -1176,7 +1164,7 @@ describe("RPC receive and observers", () => {
       client.call("verify_intervals_credential", { api_key: "placeholder" }),
     ).resolves.toEqual({ approval: "a".repeat(64) });
     expect(received.at(-1)).toMatchObject({
-      id: 20,
+      id: 18,
       method: "verify_intervals_credential",
       params: { api_key: "placeholder" },
     });
@@ -1292,9 +1280,7 @@ describe("RPC receive and observers", () => {
     socket.sendHook = (text) => {
       const request = JSON.parse(text) as { id: number };
       if (request.id === 1)
-        socket.emitMessage(
-          JSON.stringify({ jsonrpc: "2.0", id: 1, result: { hasSession: false } }),
-        );
+        socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { decision: null } }));
       else
         socket.emitMessage(
           JSON.stringify({
@@ -1306,7 +1292,7 @@ describe("RPC receive and observers", () => {
     };
     const successEnvelopes: CoachClientTerminalEnvelope[] = [];
     const success = client.call(
-      "hasSession",
+      "getCoachDecision",
       { chatId: "chat-1" },
       {
         onTerminalEnvelope: (envelope) => {
@@ -1319,7 +1305,7 @@ describe("RPC receive and observers", () => {
     await success.then(() => order.push("success-resolve"));
     expect(order).toEqual(["success-observer", "success-resolve"]);
     const failure = client.call(
-      "hasSession",
+      "getCoachDecision",
       { chatId: "chat-1" },
       {
         onTerminalEnvelope: (envelope) => {
@@ -1472,7 +1458,7 @@ describe("RPC receive and observers", () => {
         { onTerminalEnvelope: terminals },
       );
       const second = client.call(
-        "hasSession",
+        "getCoachDecision",
         { chatId: "chat-2" },
         { onTerminalEnvelope: terminals },
       );
@@ -1486,7 +1472,7 @@ describe("RPC receive and observers", () => {
       expect(a).toBeInstanceOf(CoachClientProtocolError);
       expect(b).toBe(a);
       expect(terminals).not.toHaveBeenCalled();
-      await expect(client.call("hasSession", { chatId: "chat-1" })).rejects.toBe(a);
+      await expect(client.call("getCoachDecision", { chatId: "chat-1" })).rejects.toBe(a);
       const closing = client.close();
       socket.emitClose(1002, "protocol");
       await closing;
@@ -1515,7 +1501,7 @@ describe("RPC receive and observers", () => {
       { signal: firstController.signal, onTerminalEnvelope: terminals },
     );
     const second = client.call(
-      "hasSession",
+      "getCoachDecision",
       { chatId: "chat-2" },
       { signal: secondController.signal, onTerminalEnvelope: terminals },
     );
@@ -1552,7 +1538,9 @@ describe("RPC receive and observers", () => {
       const client = await connecting;
       socket.sendHook = () => {};
       socket.closeSynchronously = closeSynchronously;
-      const call = client.call("hasSession", { chatId: "chat-1" }).catch((error: unknown) => error);
+      const call = client
+        .call("getCoachDecision", { chatId: "chat-1" })
+        .catch((error: unknown) => error);
 
       socket.emitMessage("not-json");
 
@@ -1560,7 +1548,7 @@ describe("RPC receive and observers", () => {
       expect(cause).toBeInstanceOf(CoachClientProtocolError);
       expect(observer).toHaveBeenCalledExactlyOnceWith(client, cause);
       expect(socket.closeCalls).toEqual([{ code: 1002, reason: undefined }]);
-      await expect(client.call("hasSession", { chatId: "future" })).rejects.toBe(cause);
+      await expect(client.call("getCoachDecision", { chatId: "future" })).rejects.toBe(cause);
       expect(observerClose).toBeDefined();
       if (!closeSynchronously) socket.emitClose(1002, "protocol");
       await observerClose;
@@ -1629,7 +1617,7 @@ describe("disconnect, close, and send bounds", () => {
     await expect(sync).resolves.toMatchObject({ schemaVersion: 1 });
     await vi.waitFor(() => expect(socket.closeCalls).toEqual([{ code: 1000, reason: "" }]));
     const sentBeforeSealedCall = socket.sent.length;
-    await expect(client.call("hasSession", { chatId: "future" })).rejects.toBeInstanceOf(
+    await expect(client.call("getCoachDecision", { chatId: "future" })).rejects.toBeInstanceOf(
       CoachClientCallNotAdmittedError,
     );
     expect(socket.sent).toHaveLength(sentBeforeSealedCall);
@@ -1662,29 +1650,29 @@ describe("disconnect, close, and send bounds", () => {
     const connection = await connecting;
     const client = connection.client;
     socket.sendHook = () => {};
-    let followUp: Promise<{ readonly hasSession: boolean }> | undefined;
+    let followUp: Promise<{ readonly stopped: boolean }> | undefined;
     const first = client.call(
-      "hasSession",
-      { chatId: "first" },
+      "stopChat",
+      { chatId: "first", turnId: "turn-1" },
       {
         onTerminalEnvelope: () => {
-          followUp = client.call("hasSession", { chatId: "follow-up" });
+          followUp = client.call("stopChat", { chatId: "follow-up", turnId: "turn-2" });
         },
       },
     );
     const retirement = connection.closeWhenIdle();
 
     socket.emitMessage(
-      serializeCoachRpcEnvelope({ jsonrpc: "2.0", id: 1, result: { hasSession: true } }),
+      serializeCoachRpcEnvelope({ jsonrpc: "2.0", id: 1, result: { stopped: true } }),
     );
-    await expect(first).resolves.toEqual({ hasSession: true });
+    await expect(first).resolves.toEqual({ stopped: true });
     expect(followUp).toBeDefined();
     expect(socket.closeCalls).toEqual([]);
 
     socket.emitMessage(
-      serializeCoachRpcEnvelope({ jsonrpc: "2.0", id: 2, result: { hasSession: false } }),
+      serializeCoachRpcEnvelope({ jsonrpc: "2.0", id: 2, result: { stopped: false } }),
     );
-    await expect(followUp).resolves.toEqual({ hasSession: false });
+    await expect(followUp).resolves.toEqual({ stopped: false });
     await vi.waitFor(() => expect(socket.closeCalls).toEqual([{ code: 1000, reason: "" }]));
     socket.emitClose(1000, "");
     await expect(retirement).resolves.toBeUndefined();
@@ -1698,14 +1686,14 @@ describe("disconnect, close, and send bounds", () => {
     controller.abort(new Error("private abort detail"));
 
     const aborted = await client
-      .call("hasSession", { chatId: "chat-1" }, { signal: controller.signal })
+      .call("getCoachDecision", { chatId: "chat-1" }, { signal: controller.signal })
       .catch((error: unknown) => error);
 
     expect(aborted).toBeInstanceOf(CoachClientCallAbortedError);
     expect(aborted).toMatchObject({
       name: "CoachClientCallAbortedError",
       message: "Coach client call aborted",
-      method: "hasSession",
+      method: "getCoachDecision",
     });
     expect(String(aborted)).not.toContain("private abort detail");
     expect(socket.sent).toEqual([]);
@@ -1713,11 +1701,11 @@ describe("disconnect, close, and send bounds", () => {
     socket.sendHook = (text) => {
       const request = JSON.parse(text) as { id: number };
       socket.emitMessage(
-        JSON.stringify({ jsonrpc: "2.0", id: request.id, result: { hasSession: true } }),
+        JSON.stringify({ jsonrpc: "2.0", id: request.id, result: { decision: null } }),
       );
     };
-    await expect(client.call("hasSession", { chatId: "chat-2" })).resolves.toEqual({
-      hasSession: true,
+    await expect(client.call("getCoachDecision", { chatId: "chat-2" })).resolves.toEqual({
+      decision: null,
     });
     expect((JSON.parse(socket.sent[0]!) as { id: number }).id).toBe(1);
     socket.closeSynchronously = true;
@@ -1807,12 +1795,12 @@ describe("disconnect, close, and send bounds", () => {
     const before = acceptedSocket();
     const beforeClient = await before.connecting;
     before.socket.sendHook = () => {};
-    const winning = beforeClient.call("hasSession", { chatId: "chat-1" });
+    const winning = beforeClient.call("getCoachDecision", { chatId: "chat-1" });
     await vi.advanceTimersByTimeAsync(29_999);
     before.socket.emitMessage(
-      JSON.stringify({ jsonrpc: "2.0", id: 1, result: { hasSession: true } }),
+      JSON.stringify({ jsonrpc: "2.0", id: 1, result: { decision: null } }),
     );
-    await expect(winning).resolves.toEqual({ hasSession: true });
+    await expect(winning).resolves.toEqual({ decision: null });
     await vi.advanceTimersByTimeAsync(1);
     expect(before.socket.closeCalls).toEqual([]);
     before.socket.closeSynchronously = true;
@@ -1823,13 +1811,11 @@ describe("disconnect, close, and send bounds", () => {
     const exactClient = await exact.connecting;
     exact.socket.sendHook = () => {};
     const timedOut = exactClient
-      .call("hasSession", { chatId: "chat-2" })
+      .call("getCoachDecision", { chatId: "chat-2" })
       .catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(30_000);
     const timeout = await timedOut;
-    exact.socket.emitMessage(
-      JSON.stringify({ jsonrpc: "2.0", id: 1, result: { hasSession: true } }),
-    );
+    exact.socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { decision: null } }));
     expect(timeout).toBeInstanceOf(CoachClientCallTimeoutError);
     expect(terminal).not.toHaveBeenCalled();
     expect(exact.socket.closeCalls).toEqual([]);
@@ -1903,7 +1889,7 @@ describe("disconnect, close, and send bounds", () => {
       )
       .catch((error: unknown) => error);
     const second = client
-      .call("hasSession", { chatId: "chat-2" }, { signal: secondController.signal })
+      .call("getCoachDecision", { chatId: "chat-2" }, { signal: secondController.signal })
       .catch((error: unknown) => error);
     controller.abort(new Error("private abort detail"));
     const [a, b] = await Promise.all([first, second]);
@@ -1912,7 +1898,7 @@ describe("disconnect, close, and send bounds", () => {
     expect(a).toMatchObject({ method: "chat", message: "Coach client call aborted" });
     expect(String(a)).not.toContain("private abort detail");
     expect(b).toBe(a);
-    await expect(client.call("hasSession", { chatId: "future" })).rejects.toBe(a);
+    await expect(client.call("getCoachDecision", { chatId: "future" })).rejects.toBe(a);
     expect(observer).toHaveBeenCalledExactlyOnceWith(client, a);
     expect(terminalEnvelope).not.toHaveBeenCalled();
     expect(firstRemove).toHaveBeenCalledWith("abort", expect.any(Function));
@@ -1945,10 +1931,10 @@ describe("disconnect, close, and send bounds", () => {
     expect(observer).not.toHaveBeenCalled();
     expect(socket.closeCalls).toEqual([]);
 
-    const later = client.call("hasSession", { chatId: "chat-1" });
+    const later = client.call("getCoachDecision", { chatId: "chat-1" });
     expect(socket.sent).toHaveLength(3);
-    socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 3, result: { hasSession: true } }));
-    await expect(later).resolves.toEqual({ hasSession: true });
+    socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 3, result: { decision: null } }));
+    await expect(later).resolves.toEqual({ decision: null });
 
     socket.emitMessage(
       serializeCoachRpcEnvelope({
@@ -2007,14 +1993,14 @@ describe("disconnect, close, and send bounds", () => {
     const client = await connecting;
     socket.sendHook = () => {};
     const stalled = client
-      .call("hasSession", { chatId: "chat-1" })
+      .call("getCoachDecision", { chatId: "chat-1" })
       .catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(30_000);
     await expect(stalled).resolves.toBeInstanceOf(CoachClientCallTimeoutError);
 
-    socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { hasSession: true } }));
+    socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { decision: null } }));
     expect(observer).not.toHaveBeenCalled();
-    socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { hasSession: true } }));
+    socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { decision: null } }));
     expect(observer).toHaveBeenCalledExactlyOnceWith(client, expect.any(CoachClientProtocolError));
     expect(socket.closeCalls).toEqual([{ code: 1002, reason: undefined }]);
   });
@@ -2030,7 +2016,7 @@ describe("disconnect, close, and send bounds", () => {
     const controller = new AbortController();
     const remove = vi.spyOn(controller.signal, "removeEventListener");
     const queued = client
-      .call("hasSession", { chatId: "chat-1" }, { signal: controller.signal })
+      .call("getCoachDecision", { chatId: "chat-1" }, { signal: controller.signal })
       .catch((error: unknown) => error);
     const turn = client.call("chat", { chatId: "chat-2", message: "queued" });
 
@@ -2047,7 +2033,7 @@ describe("disconnect, close, and send bounds", () => {
     ]);
     socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 2, result: { text: "answer" } }));
     await expect(turn).resolves.toEqual({ text: "answer" });
-    socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { hasSession: true } }));
+    socket.emitMessage(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { decision: null } }));
     expect(observer).toHaveBeenCalledExactlyOnceWith(client, expect.any(CoachClientProtocolError));
   });
 
@@ -2065,7 +2051,7 @@ describe("disconnect, close, and send bounds", () => {
       socket.sendHook = () => {};
       const call = client
         .call(
-          "hasSession",
+          "getCoachDecision",
           { chatId: "chat-1" },
           {
             signal: controller.signal,
@@ -2076,12 +2062,12 @@ describe("disconnect, close, and send bounds", () => {
       socket.emitMessage(
         JSON.stringify(
           kind === "success"
-            ? { jsonrpc: "2.0", id: 1, result: { hasSession: true } }
+            ? { jsonrpc: "2.0", id: 1, result: { decision: null } }
             : { jsonrpc: "2.0", id: 1, error: { code: -32600, message: "remote" } },
         ),
       );
       const outcome = await call;
-      if (kind === "success") expect(outcome).toEqual({ hasSession: true });
+      if (kind === "success") expect(outcome).toEqual({ decision: null });
       else expect(outcome).toBeInstanceOf(CoachRpcRemoteError);
       expect(remove).toHaveBeenCalledWith("abort", expect.any(Function));
       await vi.advanceTimersByTimeAsync(30_000);
@@ -2100,7 +2086,7 @@ describe("disconnect, close, and send bounds", () => {
     const remove = vi.spyOn(controller.signal, "removeEventListener");
     socket.sendHook = () => {};
     const call = client
-      .call("hasSession", { chatId: "chat-1" }, { signal: controller.signal })
+      .call("getCoachDecision", { chatId: "chat-1" }, { signal: controller.signal })
       .catch((error: unknown) => error);
     socket.emitError();
     const cause = await call;
@@ -2112,7 +2098,7 @@ describe("disconnect, close, and send bounds", () => {
     expect(observer).toHaveBeenCalledExactlyOnceWith(client, cause);
     expect(remove).toHaveBeenCalledWith("abort", expect.any(Function));
     expect(socket.closeCalls).toHaveLength(1);
-    await expect(client.call("hasSession", { chatId: "future" })).rejects.toBe(cause);
+    await expect(client.call("getCoachDecision", { chatId: "future" })).rejects.toBe(cause);
   });
 
   it("fans an unexpected disconnect to every pending and future call", async () => {
@@ -2126,7 +2112,11 @@ describe("disconnect, close, and send bounds", () => {
       { chatId: "chat-1", message: "one" },
       { onTerminalEnvelope: terminal },
     );
-    const b = client.call("hasSession", { chatId: "chat-2" }, { onTerminalEnvelope: terminal });
+    const b = client.call(
+      "getCoachDecision",
+      { chatId: "chat-2" },
+      { onTerminalEnvelope: terminal },
+    );
     socket.emitClose(1006, "network gone");
     const [first, second] = await Promise.all([
       a.catch((error: unknown) => error),
@@ -2141,7 +2131,7 @@ describe("disconnect, close, and send bounds", () => {
     expect(second).toBe(first);
     expect(terminal).not.toHaveBeenCalled();
     expect(observer).toHaveBeenCalledExactlyOnceWith(client, first);
-    await expect(client.call("hasSession", { chatId: "chat-1" })).rejects.toBe(first);
+    await expect(client.call("getCoachDecision", { chatId: "chat-1" })).rejects.toBe(first);
     socket.emitError();
     expect(observer).toHaveBeenCalledTimes(1);
     await client.close();
@@ -2210,7 +2200,7 @@ describe("disconnect, close, and send bounds", () => {
         );
       else if (frame.id !== undefined)
         socket.emitMessage(
-          JSON.stringify({ jsonrpc: "2.0", id: frame.id, result: { hasSession: true } }),
+          JSON.stringify({ jsonrpc: "2.0", id: frame.id, result: { decision: null } }),
         );
     };
     const connecting = connectCoachClient({
@@ -2225,10 +2215,10 @@ describe("disconnect, close, and send bounds", () => {
     socket.sent.length = 0;
     socket.bufferedAmount = 20;
     const admitted = Array.from({ length: 129 }, (_, index) =>
-      client.call("hasSession", { chatId: `chat-${index}` }),
+      client.call("getCoachDecision", { chatId: `chat-${index}` }),
     );
     for (const promise of admitted) void promise.catch(() => undefined);
-    await expect(client.call("hasSession", { chatId: "overflow" })).rejects.toBeInstanceOf(
+    await expect(client.call("getCoachDecision", { chatId: "overflow" })).rejects.toBeInstanceOf(
       CoachClientBackpressureError,
     );
     expect(socket.sent).toEqual([]);
@@ -2255,8 +2245,12 @@ describe("disconnect, close, and send bounds", () => {
       if (sends === throwAt) throw new Error("private send detail");
     };
     if (throwAt === 2) socket.bufferedAmount = 1_048_576;
-    const first = client.call("hasSession", { chatId: "chat-1" }).catch((error: unknown) => error);
-    const second = client.call("hasSession", { chatId: "chat-2" }).catch((error: unknown) => error);
+    const first = client
+      .call("getCoachDecision", { chatId: "chat-1" })
+      .catch((error: unknown) => error);
+    const second = client
+      .call("getCoachDecision", { chatId: "chat-2" })
+      .catch((error: unknown) => error);
     if (throwAt === 2) {
       socket.bufferedAmount = 0;
       await vi.advanceTimersByTimeAsync(10);
@@ -2265,7 +2259,7 @@ describe("disconnect, close, and send bounds", () => {
     expect(a).toBeInstanceOf(CoachClientProtocolError);
     expect(b).toBe(a);
     expect(String(a)).not.toContain("private send detail");
-    await expect(client.call("hasSession", { chatId: "future" })).rejects.toBe(a);
+    await expect(client.call("getCoachDecision", { chatId: "future" })).rejects.toBe(a);
     const closing = client.close();
     socket.emitClose(1002, "protocol");
     await closing;

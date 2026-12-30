@@ -225,7 +225,9 @@ const spend = {
 const TEST_ATHLETE_HOME = mkdtempSync(join(tmpdir(), "rpc-server-athlete-"));
 afterAll(() => rmSync(TEST_ATHLETE_HOME, { recursive: true, force: true }));
 const TEST_RENDERER_CAPABILITY_BYTES = Buffer.alloc(32, 9);
-const REMOVED_TELEGRAM_METHODS = [
+const REMOVED_METHODS = [
+  "resetSession",
+  "hasSession",
   "configureTelegram",
   "enableTelegram",
   "disableTelegram",
@@ -279,8 +281,6 @@ function engine(overrides: Partial<CoachEngine> = {}): CoachEngine {
       decision: { ...unansweredDecision, status: "skipped" },
     }),
     resumeCoachDecision: async () => ({ decision: completedDecision, resumed: true }),
-    resetSession: async () => ({ memoryFlushed: true }),
-    hasSession: async () => ({ hasSession: false }),
     getAthleteState: async () => state,
     ...overrides,
   };
@@ -714,14 +714,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           onEvent?.({ type: "final-text", turnId: "turn-1", text: "done" });
           return { text: "done" };
         },
-        resetSession: async ({ chatId }) => {
-          calls.push(`resetSession:${chatId}`);
-          return { memoryFlushed: true };
-        },
-        hasSession: async ({ chatId }) => {
-          calls.push(`hasSession:${chatId}`);
-          return { hasSession: true };
-        },
         getCoachDecision: async ({ chatId }) => {
           calls.push(`getCoachDecision:${chatId}`);
           return { decision: null };
@@ -826,8 +818,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     expect(chatTerminal).toEqual({ jsonrpc: "2.0", id: "chat-1", result: { text: "done" } });
 
     const requests = [
-      { id: 2, method: "resetSession", params: { chatId: "chat" } },
-      { id: 3, method: "hasSession", params: { chatId: "chat" } },
       { id: 31, method: "getCoachDecision", params: { chatId: "chat" } },
       {
         id: 32,
@@ -900,8 +890,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     }
     expect(calls).toEqual([
       "chat:chat",
-      "resetSession:chat",
-      "hasSession:chat",
       "getCoachDecision:chat",
       "answerCoachDecision:chat",
       "skipCoachDecision:chat",
@@ -977,15 +965,15 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     await client.close();
   });
 
-  it("does not let a same-session reset overtake a running chat", async () => {
+  it("does not let a request about the same chat overtake a running chat", async () => {
     const token = "x".repeat(43);
     const chatResult = deferred<{ text: string }>();
     const chat = vi.fn(() => chatResult.promise);
-    const resetSession = vi.fn(async () => ({ memoryFlushed: true }));
+    const getCoachDecision = vi.fn(async () => ({ decision: null }));
     const rpc = createCoachRpcServer({
       token,
       owner: "unmanaged-foreground",
-      engine: engine({ chat, resetSession }),
+      engine: engine({ chat, getCoachDecision }),
     });
     const client = await openSocket(rpc);
     client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
@@ -1002,18 +990,18 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     client.ws.send(
       JSON.stringify({
         jsonrpc: "2.0",
-        id: "reset",
-        method: "resetSession",
+        id: "decision",
+        method: "getCoachDecision",
         params: { chatId: "cli" },
       }),
     );
     await vi.waitFor(() => expect(chat).toHaveBeenCalledOnce());
-    expect(resetSession).not.toHaveBeenCalled();
+    expect(getCoachDecision).not.toHaveBeenCalled();
 
     chatResult.resolve({ text: "done" });
     expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({ id: "chat" });
-    await vi.waitFor(() => expect(resetSession).toHaveBeenCalledOnce());
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({ id: "reset" });
+    await vi.waitFor(() => expect(getCoachDecision).toHaveBeenCalledOnce());
+    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({ id: "decision" });
 
     await client.close();
   });
@@ -2514,11 +2502,9 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
     await client.close();
   });
 
-  it("keeps the window to the Chat feed: no conversation, question or session request (C-001)", async () => {
+  it("keeps the window to the Chat feed: no conversation or question request (C-001)", async () => {
     const token = "x".repeat(43);
     const chat = vi.fn(async () => ({ text: "ok" }));
-    const resetSession = vi.fn(async () => ({ memoryFlushed: true }));
-    const hasSession = vi.fn(async () => ({ hasSession: true }));
     const getCoachDecision = vi.fn(async () => ({ decision: null }));
     const answerCoachDecision = vi.fn(async () => ({ decision: completedDecision }));
     const skipCoachDecision = vi.fn(async () => ({
@@ -2537,8 +2523,6 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
     const rpc = createCoachRpcServer({
       engine: engine({
         chat,
-        resetSession,
-        hasSession,
         getCoachDecision,
         answerCoachDecision,
         skipCoachDecision,
@@ -2563,8 +2547,6 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       "answerCoachDecision",
       "skipCoachDecision",
       "resumeCoachDecision",
-      "resetSession",
-      "hasSession",
     ] as const;
     const paramsFor = (method: (typeof scopedMethods)[number], chatId: string) => {
       if (method === "chat") return { chatId, message: "hello" };
@@ -2599,8 +2581,6 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       answerCoachDecision,
       skipCoachDecision,
       resumeCoachDecision,
-      resetSession,
-      hasSession,
     ])
       expect(called).not.toHaveBeenCalled();
 
@@ -2663,7 +2643,7 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
   });
 
   it.each(["privileged", "renderer"] as const)(
-    "answers every removed Telegram method with Method not found for a %s client",
+    "answers every removed method with Method not found for a %s client",
     async (authority) => {
       const token = "x".repeat(43);
       const rpc = createCoachRpcServer({ token, owner: "service-managed", engine: engine() });
@@ -2680,7 +2660,7 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       expect(
         ServerHandshakeFrameSchema.parse(JSON.parse(await client.frames.next())),
       ).toMatchObject({ status: "accepted" });
-      for (const [id, method] of REMOVED_TELEGRAM_METHODS.entries()) {
+      for (const [id, method] of REMOVED_METHODS.entries()) {
         client.ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params: {} }));
         expect(JSON.parse(await client.frames.next())).toMatchObject({
           id,

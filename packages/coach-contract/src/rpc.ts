@@ -12,10 +12,6 @@ import {
 import {
   ChatRequestSchema,
   ChatResponseSchema,
-  HasSessionRequestSchema,
-  HasSessionResponseSchema,
-  ResetSessionRequestSchema,
-  ResetSessionResponseSchema,
   StopChatRequestSchema,
   StopChatResponseSchema,
   type CoachEngine,
@@ -218,8 +214,6 @@ export const COACH_RPC_METHOD_NAMES = [
   "retryChatAttachment",
   "selectChatAttachmentWorkout",
   "clearChatAttachmentDraft",
-  "resetSession",
-  "hasSession",
   ...CHAT_DECISION_RPC_METHOD_NAMES,
   ...CHAT_FEED_RPC_METHOD_NAMES,
   ...COACH_TIMELINE_RPC_METHOD_NAMES,
@@ -947,22 +941,6 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   ...CHAT_DECISION_RPC_METHOD_NAMES.map((method) =>
     requestEnvelope(method, chatDecisionRpcRegistry(z.never(), z.never())[method].requestSchema),
   ),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("resetSession"),
-      params: ResetSessionRequestSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("hasSession"),
-      params: HasSessionRequestSchema,
-    })
-    .strict(),
   ...CHAT_FEED_RPC_METHOD_NAMES.map((method) =>
     requestEnvelope(method, chatFeedRpcRegistry(z.never())[method].requestSchema),
   ),
@@ -1257,18 +1235,6 @@ export const COACH_RPC_METHOD_REGISTRY = {
     wireName: "clearChatAttachmentDraft",
     requestSchema: ClearChatAttachmentDraftRequestSchema,
     responseSchema: ChatAttachmentComposerReadModelSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  resetSession: {
-    wireName: "resetSession",
-    requestSchema: ResetSessionRequestSchema,
-    responseSchema: ResetSessionResponseSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  hasSession: {
-    wireName: "hasSession",
-    requestSchema: HasSessionRequestSchema,
-    responseSchema: HasSessionResponseSchema,
     eventSchema: NoRpcEventSchema,
   },
   ...chatDecisionRpcRegistry(TurnEventSchema, NoRpcEventSchema),

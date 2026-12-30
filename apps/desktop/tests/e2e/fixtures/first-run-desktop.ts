@@ -84,8 +84,6 @@ function createFirstRunScript(): DesktopFixtureScript {
           return response({ value: "metric", source: "default" });
         case "getLanguagePreference":
           return response({ value: null });
-        case "hasSession":
-          return response({ hasSession: false });
         case "getCoachDecision":
           return response({ decision: null });
         case "getChatQueue":

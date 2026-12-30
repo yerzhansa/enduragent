@@ -162,10 +162,10 @@ describe("ChatStore — on-disk permissions", () => {
       mode: 0o600,
     });
 
-    const store = new ChatStore(dataDir);
+    new ChatStore(dataDir);
 
     expect(lstatSync(sessionsDir).mode & 0o7777).toBe(0o700);
-    expect(store.hasSession("123")).toBe(true);
+    expect(existsSync(join(sessionsDir, "123.jsonl"))).toBe(true);
   });
 
   it("refuses when the migration cannot harden the directory", () => {
@@ -630,7 +630,7 @@ describe("archiveAndResetDurably — archive retention", () => {
 
     archiveAndResetDurably(store, "123", currentReset());
 
-    expect(store.hasSession("123")).toBe(false);
+    expect(existsSync(join(sessionsDir, "123.jsonl"))).toBe(false);
     expect(listArchives("123")).toHaveLength(1);
   });
 
@@ -716,7 +716,7 @@ describe("ChatStore.archivePreCompact — pre-compaction archives", () => {
 
     store.archivePreCompact("123");
 
-    expect(store.hasSession("123")).toBe(true);
+    expect(existsSync(join(sessionsDir, "123.jsonl"))).toBe(true);
     expect(readFileSync(join(sessionsDir, "123.jsonl"), "utf-8")).toContain("precious context");
     const archives = listPrecompactArchives("123");
     expect(archives).toHaveLength(1);
