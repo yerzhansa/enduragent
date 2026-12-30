@@ -3,7 +3,7 @@ import type { CatalogKey } from "@enduragent/i18n";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import type { LimitsEditor } from "../../../coach-chat/plan-creation";
-import { coachAiChoicesShown, setupReady } from "../../../state/onboarding-slice";
+import { setupReady, typedWordsBlock } from "../../../state/onboarding-slice";
 import { useEnduragentStore } from "../../../state/store";
 import { KeepFocusButton } from "../../kit-next/keep-focus";
 import { RemovableChip } from "../../kit/RemovableChip";
@@ -77,7 +77,7 @@ export function LimitsStep(props: {
   const { say, whole } = props.text;
   const flow = usePlanCreation();
   const canDrain = useEnduragentStore(setupReady);
-  const chooserBelow = useEnduragentStore(coachAiChoicesShown);
+  const block = useEnduragentStore(typedWordsBlock);
   const editor = props.editor;
   const [draftText, setDraftText] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -90,13 +90,15 @@ export function LimitsStep(props: {
   }, [reading, editor?.readFailed]);
   const rules = editor?.rules ?? [];
   const busy = props.disabled || editor === null || reading;
-  const readable = canDrain && /\S/u.test(draftText);
+  const typed = /\S/u.test(draftText);
+  const readable = canDrain && typed;
   const read = (): void => {
     if (readable) flow.readLimits(draftText);
   };
   const failedWords = editor?.readFailed === true && draftText === editor.lastRead;
   const starter = QUICK_ADDS.some(([, seed]) => say(seed) === draftText);
   const wordsWait = readable && !failedWords && !starter;
+  const needsWorkingAi = block === "none-works" && typed && !starter && !reading;
   const secondary = rules.length === 0 && !wordsWait && !reading;
   return (
     <>
@@ -134,9 +136,17 @@ export function LimitsStep(props: {
           </Button>
         </div>
       </div>
-      {chooserBelow ? (
+      {block === "choose-below" ? (
         <p className="mx-4 mt-2 mb-0 text-xs leading-4 text-ink-2" data-parity="limits.needs-ai">
           {say("coachChat.planCreation.limits.needsAi")}
+        </p>
+      ) : null}
+      {needsWorkingAi ? (
+        <p
+          className="mx-4 mt-2 mb-0 text-xs leading-4 text-ink-2"
+          data-parity="limits.needs-working-ai"
+        >
+          {say("coachChat.planCreation.limits.needsWorkingAi")}
         </p>
       ) : null}
       {editor?.readFailed === true ? (

@@ -1188,6 +1188,7 @@
         "kept": "Only these limits are kept, never the words you typed.",
         "list": "Limits in this Plan",
         "needsAi": "Choose an AI below to turn typed limits into chips, or skip this step.",
+        "needsWorkingAi": "Your coach needs a working AI to read these limits.",
         "notUsed": "Not used: {{text}}",
         "optional": "Optional",
         "placeholder": "Sore knee until 20 Dec, away 24 to 27 Dec, group ride Saturdays",

@@ -1039,6 +1039,7 @@ export type CatalogKey =
   | "coachChat.planCreation.limits.kept"
   | "coachChat.planCreation.limits.list"
   | "coachChat.planCreation.limits.needsAi"
+  | "coachChat.planCreation.limits.needsWorkingAi"
   | "coachChat.planCreation.limits.notUsed"
   | "coachChat.planCreation.limits.optional"
   | "coachChat.planCreation.limits.placeholder"
