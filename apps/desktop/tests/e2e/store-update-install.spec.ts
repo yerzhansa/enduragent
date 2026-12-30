@@ -1,4 +1,6 @@
-import { writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import type { PreloadUpdateState } from "../../src/preload/update-state.js";
 import { killCoach, waitForNewCoach } from "../helpers/coach-process.js";
@@ -92,24 +94,36 @@ async function dropFile(page: Page, path: string): Promise<boolean> {
   });
 }
 
-test("a ride file dropped on the window starts no import during the install", async ({
-  app,
-}, testInfo) => {
+test("a ride file dropped on the window starts no import during the install", async ({ app }) => {
   const { page } = app;
-  const ride = testInfo.outputPath("synthetic.fit");
-  await writeFile(ride, "synthetic");
-  const outcome = page.getByText(/ride files…|set aside|import failed/iu);
-  const update = await syntheticUpdate(app.application, { status: "asking-restart" });
-  await update.publish(SILENT);
-  await expect(line(page)).toBeFocused();
-  expect(await dropFile(page, ride)).toBe(true);
-  await expectOnlyTheInstall(page, [FIRST_LINE]);
-  await update.publish({ status: "downloaded", notice: "not-started" });
-  await expect(page.locator(".update-button")).toHaveText("Restart to update");
-  await expect(outcome).toHaveCount(0);
+  await app.onboard();
+  const imports: string[] = [];
+  page.on("websocket", (socket) =>
+    socket.on("framesent", ({ payload }) => {
+      if (payload.includes('"importFiles"')) imports.push(payload.toString());
+    }),
+  );
+  await page.reload();
+  await expect(newChatPage(page).box).toBeEnabled();
+  const folder = await mkdtemp(join(tmpdir(), "enduragent-dropped-ride-"));
+  try {
+    const [during, after] = [join(folder, "during.fit"), join(folder, "after.fit")];
+    await writeFile(during, "synthetic");
+    await writeFile(after, "synthetic");
+    const update = await syntheticUpdate(app.application, { status: "asking-restart" });
+    await update.publish(SILENT);
+    await expect(line(page)).toBeFocused();
+    expect(await dropFile(page, during)).toBe(true);
+    await expectOnlyTheInstall(page, [FIRST_LINE]);
+    await update.publish({ status: "downloaded", notice: "not-started" });
+    await expect(page.locator(".update-button")).toHaveText("Restart to update");
 
-  expect(await dropFile(page, ride)).toBe(true);
-  await expect(outcome.first()).toBeVisible();
+    expect(await dropFile(page, after)).toBe(true);
+    await expect.poll(() => imports.length).toBe(1);
+    expect(imports[0]).toContain("after.fit");
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 });
 
 test("the text stays while a reply runs and the coach stops, also in a window that loads again", async ({
