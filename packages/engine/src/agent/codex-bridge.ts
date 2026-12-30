@@ -476,6 +476,7 @@ export async function codexGenerateText(
     }
     if (!toolStep) break;
     if (!tools) break;
+    signal?.throwIfAborted();
 
     const results = isAdmissibleCoachDecisionBatch(calls)
       ? await Promise.all(calls.map((call) => executeToolCall(call, tools, convo, signal, context)))

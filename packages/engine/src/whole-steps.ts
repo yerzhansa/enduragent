@@ -17,6 +17,7 @@ function saysThatNoReasonCame(error: unknown): boolean {
 function onlyWholeSteps(
   provider: string,
   watch: Readonly<ProviderStreamWatch> | undefined,
+  stop: AbortSignal | undefined,
 ): TransformStream<LanguageModelV3StreamPart, LanguageModelV3StreamPart> {
   const heldCalls: LanguageModelV3StreamPart[] = [];
   let noReasonCame = false;
@@ -43,7 +44,9 @@ function onlyWholeSteps(
       }
       const finishReason = givenReason(part.finishReason);
       const { unified: reason, raw: rawReason } = finishReason;
-      if (!streamBroke({ reason, rawReason, endMark: watch?.endMark }))
+      const reachedItsEnd =
+        reason !== "error" && !streamBroke({ reason, rawReason, endMark: watch?.endMark });
+      if (reachedItsEnd && stop?.aborted !== true)
         for (const call of heldCalls) controller.enqueue(call);
       controller.enqueue({ ...part, finishReason });
     },
@@ -55,10 +58,11 @@ export function runsOnlyWholeSteps(model: LanguageModel, provider: string): Lang
     model: model as LanguageModelV3,
     middleware: {
       specificationVersion: "v3",
-      async wrapStream({ doStream }) {
+      async wrapStream({ doStream, params }) {
         const watch = providerStreamWatch();
         const { stream, ...rest } = await doStream();
-        return { ...rest, stream: stream.pipeThrough(onlyWholeSteps(provider, watch)) };
+        const wholeSteps = onlyWholeSteps(provider, watch, params.abortSignal);
+        return { ...rest, stream: stream.pipeThrough(wholeSteps) };
       },
     },
   });
