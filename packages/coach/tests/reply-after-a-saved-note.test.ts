@@ -213,6 +213,20 @@ describe("Retry after something was saved", () => {
     expect(chat.requests[2]).not.toContain("already saved these notes");
   });
 
+  it("a fact that is saved as a daily note can still get its own section", async () => {
+    const content = "- Left knee hurts";
+    const { stopped } = await ask([
+      () => saves("memory_write", { type: "daily", content }),
+      breaks,
+      () => saves("memory_write", { type: "memory", section: "person", content }),
+      () => says(WHOLE),
+    ]);
+    const after = await retry(stopped?.turnId);
+    expect(repliesOf(after).at(-1)).toMatchObject({ coach: WHOLE, delivery: undefined });
+    expect(chat.sections()).toContain(content);
+    expect(chat.requests[2]).toContain("can still need its own event or memory section");
+  });
+
   it("a second Retry names the notes of both tries", async () => {
     const { stopped } = await ask(
       [() => saves("memory_write", NOTE), breaks, () => saves("memory_write", OTHER_NOTE), breaks],
@@ -358,6 +372,7 @@ describe("Retry, and then the coach saves a new fact and the old note in one ste
     const after = await retry(stopped?.turnId);
     expect.soft(timesSaved("My knee hurts")).toBe(1);
     expect.soft(timesSaved("Thursdays are off")).toBe(1);
+    expect.soft(timesSaved("No riding on Thursday")).toBe(1);
     expect.soft(notesNamedIn(chat.requests[2])).toContain(NOTE.content);
     expect(repliesOf(after).at(-1)).toMatchObject({ coach: SAYS_NEW_FACT, delivery: undefined });
   });
