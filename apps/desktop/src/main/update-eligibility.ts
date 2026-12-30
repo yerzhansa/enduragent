@@ -9,6 +9,8 @@ export type DesktopUpdatePlatform = (typeof DESKTOP_UPDATE_SUPPORTED_PLATFORMS)[
 export const DESKTOP_UPDATE_PLATFORM_ACTIVATION: Readonly<Record<DesktopUpdatePlatform, boolean>> =
   Object.freeze({ darwin: true, win32: false });
 
+export const WINDOWS_STORE_UPDATES: boolean = false;
+
 interface OfficialDesktopReleaseInput {
   readonly isPackaged: boolean;
   readonly platform: NodeJS.Platform;

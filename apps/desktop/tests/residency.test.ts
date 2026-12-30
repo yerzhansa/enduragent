@@ -147,6 +147,7 @@ function setup(
     readonly platform?: NodeJS.Platform;
     readonly loginItemExecutablePath?: string;
     readonly loginItemAvailable?: boolean;
+    readonly holdMainWindow?: () => boolean;
   } = {},
 ) {
   const events: unknown[] = [];
@@ -171,6 +172,7 @@ function setup(
     platform: options.platform ?? "darwin",
     loginItemExecutablePath: options.loginItemExecutablePath,
     loginItemAvailable: options.loginItemAvailable,
+    holdMainWindow: options.holdMainWindow,
     persistLoginPreference,
     reportFailure,
     observe: (event) => events.push(event),
@@ -260,6 +262,29 @@ describe("desktop residency", () => {
     expect(browserWindow.hide).toHaveBeenCalledOnce();
     expect(mocks.app.quit).toHaveBeenCalledOnce();
   });
+
+  it.each([false, true])(
+    "neither hides nor closes the main window during an install, already closing: %s",
+    async (closing) => {
+      let installs = true;
+      const { residency, browserWindow } = setup({
+        platform: "win32",
+        holdMainWindow: () => installs,
+      });
+      await residency.showMainWindow();
+      if (closing) await residency.close();
+      const closeButton = { preventDefault: vi.fn() };
+      browserWindow.emit("close", closeButton);
+      expect(closeButton.preventDefault).toHaveBeenCalledOnce();
+      expect(browserWindow.hide).not.toHaveBeenCalled();
+
+      installs = false;
+      const afterwards = { preventDefault: vi.fn() };
+      browserWindow.emit("close", afterwards);
+      expect(afterwards.preventDefault).toHaveBeenCalledTimes(closing ? 0 : 1);
+      expect(browserWindow.hide).toHaveBeenCalledTimes(closing ? 0 : 1);
+    },
+  );
 
   it("uses effective Windows Startup Apps truth in the native menu", async () => {
     const executablePath = String.raw`C:\Users\Athlete\Enduragent.exe`;
