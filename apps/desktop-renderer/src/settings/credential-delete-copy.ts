@@ -53,7 +53,11 @@ export function refusalCopy(reason: RefusalReason): string {
   if (reason === "encryption-unavailable") {
     return "The credential was retained because secure storage could not confirm its encryption key.";
   }
-  if (reason === "storage-failed") {
+  if (
+    reason === "storage-failed" ||
+    reason === "key-folder-unusable" ||
+    reason === "telegram-folder-unusable"
+  ) {
     return "The credential remains stored. No deletion was completed. Try again.";
   }
   if (reason === "runtime-state-diverged") {

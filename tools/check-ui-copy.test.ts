@@ -122,8 +122,7 @@ describe("check-ui-copy", () => {
   it("skips namespaces the desktop does not render", () => {
     expect(
       rules({
-        "telegram.welcome": "One. Two. Three.",
-        "cli.setup.intro": "One. Two. Three.",
+        "coach.fallback.stepLimit": "One. Two. Three.",
       }),
     ).toEqual([]);
   });

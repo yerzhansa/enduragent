@@ -365,6 +365,30 @@ describe("the sender, in the real coach process", () => {
     await live.quiet();
   });
 
+  it("a reply that the athlete stopped is still called stopped after a restart", async () => {
+    live = await liveChat("plan-check", { reply: hangs });
+    await live.send("One");
+    await live.asked(["One"]);
+    const turnId = (await live.state()).reply?.turnId ?? "";
+    await live.act({ kind: "stop", turnId });
+    expect((await live.quiet()).stopped).toMatchObject({ turnId, reason: "stopped" });
+    await live.restart();
+    expect((await live.state()).stopped).toMatchObject({ turnId, reason: "stopped" });
+  });
+
+  it("an app that closes during a Retry does not repeat how the first try ended", async () => {
+    live = await liveChat("plan-check", { reply: fails });
+    await live.send("One");
+    await live.until(({ stopped }) => stopped?.reason, "unknown");
+    const turnId = (await live.state()).stopped?.turnId ?? "";
+    live.ai.reply = hangs;
+    await live.act({ kind: "retry", turnId });
+    await live.until(({ reply }) => reply?.turnId, turnId);
+    const reopen = await live.crash();
+    await reopen();
+    expect((await live.state()).stopped).toMatchObject({ turnId, reason: "app-closed" });
+  });
+
   it("waiting messages go in order, once, after a restart and a lost answer", async () => {
     const submissionId = randomUUID();
     live = await liveChat("plan-check", { reply: hangs });

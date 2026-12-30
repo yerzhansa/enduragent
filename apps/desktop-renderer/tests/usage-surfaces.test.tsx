@@ -1,12 +1,13 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { USAGE_SURFACE_START, type UsageActions } from "../src/state/usage-slice";
 import { PrivacySection } from "../src/ui/settings/PrivacySection";
 import type { UsageEventsView } from "../src/usage-events/types";
 import { renderWithLanguage } from "./language-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const PRIVACY_URL = "https://enduragent.icu/privacy.html";
 

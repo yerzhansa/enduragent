@@ -1,5 +1,4 @@
 import type { ReferenceBundle } from "./sync/fixture-bridge.js";
-import type { LatestJson } from "./schemas/latest.js";
 import {
   EMPTY_PROVENANCE,
   UNKNOWN_PROVENANCE,
@@ -63,34 +62,4 @@ export function buildLatestSourceProvenance(params: {
     planned_workouts: EMPTY_PROVENANCE,
     wellness_data: unknownIfNonEmpty(params.wellnessData),
   };
-}
-
-export function provenanceForLatestSection(
-  latest: LatestJson,
-  section: keyof LatestSourceProvenance,
-): SourceProvenance {
-  if (section === "recent_activities") return activityProvenance(latest.recent_activities);
-  const persisted = latest.source_provenance?.[section];
-  if (persisted !== undefined) return persisted;
-  if (section === "athlete_profile") return unknownIfNonEmpty(latest.athlete_profile);
-  if (section === "wellness_data") return unknownIfNonEmpty(latest.wellness_data);
-  if (section === "planned_workouts") return unknownIfNonEmpty(latest.planned_workouts);
-  if (section === "current_status") return unknownIfNonEmpty(latest.current_status);
-  return isNonEmptyData(latest.derived_metrics) ? UNKNOWN_PROVENANCE : EMPTY_PROVENANCE;
-}
-
-export function provenanceForLatest(latest: LatestJson): SourceProvenance {
-  return (
-    Object.keys({
-      athlete_profile: true,
-      current_status: true,
-      derived_metrics: true,
-      recent_activities: true,
-      planned_workouts: true,
-      wellness_data: true,
-    }) as Array<keyof LatestSourceProvenance>
-  ).reduce<SourceProvenance>(
-    (all, section) => unionProvenance(all, provenanceForLatestSection(latest, section)),
-    EMPTY_PROVENANCE,
-  );
 }

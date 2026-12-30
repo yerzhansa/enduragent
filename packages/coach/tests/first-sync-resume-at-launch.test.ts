@@ -18,6 +18,7 @@ import {
   type LocalCoachComposition,
   type LocalStoreRuntime,
 } from "../src/composition.js";
+import { holdsNoStoreLane } from "../src/store-runtime.js";
 
 const EMPTY_DROPPED = {
   overall: { total: 0, visible: 0, restrictions: [], other: 0 },
@@ -132,15 +133,18 @@ function captureRuntime() {
     runWindowAfter: (work) =>
       track(
         (async () => {
-          await work(new AbortController().signal, offStoreLaneFetch);
+          await work(new AbortController().signal, offStoreLaneFetch, holdsNoStoreLane);
           return capture();
         })(),
       ),
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     abortActiveWindow: () => () => {},
     async runActivityWrite(work) {
-      return { value: await runExclusive(work), activityReadAvailable: true };
+      return {
+        value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
+        activityReadAvailable: true,
+      };
     },
     startScheduler() {},
     async close() {},
@@ -176,7 +180,6 @@ async function relaunchedCoach(
     dataSource: "store",
     llm: { provider: "anthropic", model: "synthetic", apiKey: "" },
     intervals: { apiKey: "", athleteId: "" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,
@@ -212,8 +215,6 @@ async function relaunchedCoach(
         ({
           chat: async () => ({ text: "ok" }),
           getCoachDecision: async () => ({ decision: null }),
-          resetSession: async () => ({ memoryFlushed: true }),
-          hasSession: async () => ({ hasSession: false }),
         }) as never,
       createRepository: () => ({
         insertIfAbsent: async () => false,

@@ -35,6 +35,10 @@ export function weekMinutes(week: Week): number {
   return week.workouts.reduce((minutes, workout) => minutes + workout.minutes, 0);
 }
 
+function isBasePlan(draft: PlanCreationCardDraft): boolean {
+  return draft.goal.kind === "event" && draft.spanKind === "Base Plan";
+}
+
 export function draftTitle(
   text: PlanCreationText,
   model: PlanCreationCardModel,
@@ -42,6 +46,8 @@ export function draftTitle(
 ): string {
   const count = draft.weeks.length;
   const weeks = text.whole(count);
+  if (isBasePlan(draft))
+    return text.say("coachChat.planCreation.draft.titleBase", { count, weeks });
   if (draft.goal.kind === "event")
     return text.say("coachChat.planCreation.draft.titleEvent", {
       count,
@@ -58,6 +64,15 @@ export function draftTitle(
     count,
     weeks,
     name: text.goalName(model),
+  });
+}
+
+export function basePlanNote(text: PlanCreationText, draft: PlanCreationCardDraft): string | null {
+  if (draft.goal.kind !== "event" || !isBasePlan(draft)) return null;
+  return text.say("coachChat.planCreation.draft.baseNote", {
+    end: text.shortDate(draft.end),
+    name: draft.goal.name,
+    date: text.shortDate(draft.goal.date),
   });
 }
 

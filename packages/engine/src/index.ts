@@ -100,7 +100,6 @@ export type {
   SecretRef,
   SecretsPort,
   StoredDataFreshness,
-  ToolConfirmationPort,
   TranscriptCompletedTurnInput,
   TranscriptConversationBoundaryReason,
   TranscriptInterruptedTurnInput,
@@ -178,10 +177,7 @@ export function createCoachEngine(
     skipCoachDecision: (request) => agent.decisions.skipCoachDecision(request),
     resumeCoachDecision: (request, onEvent) =>
       agent.decisions.resumeCoachDecision(request, onEvent),
-    resetSession: (request) =>
-      queue.withQueueAuthority(request.chatId, () => agent.resetSession(request.chatId)),
     settle: (request) => agent.settle(request?.chatId),
-    hasSession: async (request) => ({ hasSession: agent.hasSession(request.chatId) }),
     getAthleteState: () => agent.getAthleteState(),
     replacePlanChatHistory: async (request) => {
       for (const [key, turn] of deferredPlanTurns) {

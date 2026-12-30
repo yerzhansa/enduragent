@@ -11,10 +11,9 @@ import { atomicWriteFileSync } from "../io/atomic-write-file-sync.js";
 export type AppUpdateHow = UsageEventProperties<"app_updated">["how"];
 export type PendingAppUpdateHow = Extract<AppUpdateHow, "restart-button" | "on-quit">;
 
-interface PendingAppUpdate {
-  readonly toVersion: string;
-  readonly how: PendingAppUpdateHow;
-}
+type PendingAppUpdate =
+  | { readonly toVersion: string; readonly how: PendingAppUpdateHow }
+  | { readonly toVersion?: undefined; readonly how: "restart-button" };
 
 interface StoredAppVersion {
   readonly version: string;
@@ -42,6 +41,7 @@ export function usageLastVersionFile(surface: UsageEventSurface): string {
 function parsePending(value: unknown): PendingAppUpdate | undefined {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
   const { toVersion, how } = value as Record<string, unknown>;
+  if (toVersion === undefined) return how === "restart-button" ? { how } : undefined;
   return isSendableAppVersion(toVersion) && (how === "restart-button" || how === "on-quit")
     ? { toVersion, how }
     : undefined;
@@ -71,7 +71,8 @@ function writeStored(directory: string, path: string, stored: StoredAppVersion):
 
 export interface AppUpdateTracker {
   eventsAtStart(): readonly UsageEvent[];
-  expect(toVersion: string, how: PendingAppUpdateHow): void;
+  expect(toVersion: string | undefined, how: PendingAppUpdateHow): void;
+  forget(): void;
 }
 
 export function createAppUpdateTracker(input: {
@@ -96,17 +97,26 @@ export function createAppUpdateTracker(input: {
           : [];
       }
       if (!isNewerVersion(current, stored.version)) return [];
+      const { pending } = stored;
       const how =
-        stored.pending?.toVersion === current ? stored.pending.how : (input.unmarkedHow ?? "other");
+        pending !== undefined && (pending.toVersion ?? current) === current
+          ? pending.how
+          : (input.unmarkedHow ?? "other");
       return [{ name: "app_updated", properties: { from_version: stored.version, how } }];
     },
     expect(toVersion, how) {
-      if (!isSendableAppVersion(current) || !isSendableAppVersion(toVersion)) return;
+      const pending = parsePending({ toVersion, how });
+      if (!isSendableAppVersion(current) || pending === undefined) return;
       const stored = readStored(path);
       if (stored?.pending?.how === "restart-button" && stored.pending.toVersion === toVersion) {
         return;
       }
-      writeStored(input.directory, path, { version: current, pending: { toVersion, how } });
+      writeStored(input.directory, path, { version: current, pending });
+    },
+    forget() {
+      const stored = readStored(path);
+      if (stored?.pending === undefined) return;
+      writeStored(input.directory, path, { version: stored.version });
     },
   };
 }

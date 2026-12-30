@@ -1,11 +1,5 @@
 import type { Tool } from "ai";
-import type {
-  EngineHostPorts,
-  MemoryStorePort,
-  PlanChangeInReplyPort,
-  ToolConfirmationPort,
-  WorkoutToolPolicyPort,
-} from "../host-ports.js";
+import type { EngineHostPorts, MemoryStorePort, PlanChangeInReplyPort } from "../host-ports.js";
 import {
   EMPTY_PROVENANCE,
   UNKNOWN_PROVENANCE,
@@ -20,10 +14,11 @@ import { createPendingWorkoutTool } from "./pending-workout-tool.js";
 import { isUntrustedEnvelope, markUntrustedResult } from "./prompt-fence.js";
 import type { WorkoutRuleOptions } from "./system-prompt.js";
 import { evictMemoryReadEntries, memoizeReadTool } from "./read-memoizer.js";
+import { answerSavedBefore, keepSavedNote, savedInTheSameWords } from "./saved-notes.js";
 import { provenanceFromToolResult } from "./tool-provenance.js";
 import { capToolResult, TOOL_RESULT_MAX_TOKENS } from "./tool-result-cap.js";
-import { getTurnContext, type TurnContext } from "./turn-context.js";
-import { committedWriteSummary } from "./turn-write-outcomes.js";
+import { getTurnContext, markActed, type TurnContext } from "./turn-context.js";
+import { committedWriteSummary, wasSavedBefore } from "./turn-write-outcomes.js";
 import { WorkoutPreparationTurns } from "./workout-preparation.js";
 
 export const REPLAY_UNSAFE_TOOL_NAMES = new Set([
@@ -41,39 +36,6 @@ for (const name of MEMORY_MUTATING_TOOL_NAMES) {
   if (!REPLAY_UNSAFE_TOOL_NAMES.has(name)) {
     throw new Error(`memory-mutating tool "${name}" must be in REPLAY_UNSAFE_TOOL_NAMES`);
   }
-}
-
-export function gateMutatingTool(
-  name: string,
-  tool: Tool,
-  confirmations: ToolConfirmationPort | undefined,
-  prepareRun?: (
-    name: string,
-    ctx: TurnContext | undefined,
-    run: () => Promise<unknown>,
-  ) => () => Promise<unknown>,
-): Tool {
-  if (confirmations === undefined || !confirmations.gatedToolNames.has(name)) return tool;
-  const inner = tool.execute;
-  if (typeof inner !== "function") return tool;
-  return {
-    ...tool,
-    execute: async (input: unknown, options: unknown) => {
-      const ctx = getTurnContext(options);
-      const chatId = ctx?.chatId;
-      if (chatId === undefined || chatId === "") return { error: "confirmation_unavailable" };
-      const run = () => (inner as (i: unknown, o: unknown) => Promise<unknown>)(input, {} as never);
-      if (!confirmations.requiresConfirmation({ chatId, toolName: name })) {
-        return (prepareRun === undefined ? run : prepareRun(name, ctx, run))();
-      }
-      return confirmations.propose({
-        chatId,
-        toolName: name,
-        toolInput: input,
-        run: prepareRun === undefined ? run : prepareRun(name, ctx, run),
-      });
-    },
-  } as Tool;
 }
 
 function runWithWriteProvenance<T>(
@@ -125,16 +87,23 @@ function wrapWriteTool(memory: MemoryStorePort, name: string, tool: Tool): Tool 
     ...tool,
     execute: async (input: unknown, options: unknown) => {
       const ctx = getTurnContext(options);
+      const savedBefore = answerSavedBefore(ctx, name, input);
+      if (savedBefore !== null) {
+        if (savedInTheSameWords(ctx, name, input)) markActed(options);
+        return savedBefore;
+      }
       const result = await runWithWriteProvenance(
         memory,
         ctx?.provenance.value ?? UNKNOWN_PROVENANCE,
         () => (inner as (i: unknown, o: unknown) => unknown)(input, options),
       );
       const summary = committedWriteSummary(name, result);
+      if (summary !== undefined || wasSavedBefore(result)) markActed(options);
       const record = ctx?.turnWrites;
       if (record !== undefined && summary !== undefined) {
         record.writesCommitted++;
         record.lastWriteSummary = summary;
+        keepSavedNote(ctx, name, input);
       }
       if (MEMORY_MUTATING_TOOL_NAMES.has(name)) {
         const cache = ctx?.readToolCache;
@@ -195,20 +164,7 @@ export function assembleCoachTools(input: {
     tz,
     resolvedCs: (options: unknown) => getTurnContext(options)?.resolvedCs ?? null,
   };
-  const confirmations = ports.toolConfirmations;
-  const confirmationGate = confirmations !== undefined && confirmations.gatedToolNames.size > 0;
   const maxResultTokens = TOOL_RESULT_MAX_TOKENS;
-  const prepareConfirmedRun = (
-    name: string,
-    ctx: TurnContext | undefined,
-    run: () => Promise<unknown>,
-  ): (() => Promise<unknown>) => {
-    if (name !== "plan_save") return run;
-    const provenance = ctx?.provenance.value ?? UNKNOWN_PROVENANCE;
-    return () => runWithWriteProvenance(memory, provenance, run);
-  };
-  const gatedTool = (registration: ToolRegistration): Tool =>
-    gateMutatingTool(registration.name, registration.tool, confirmations, prepareConfirmedRun);
   const readTool = (name: string, inner: Tool): Tool =>
     observeToolProvenance(
       name,
@@ -237,12 +193,8 @@ export function assembleCoachTools(input: {
   ): ModeTools => {
     const hostTool = (registration: ToolRegistration): Tool =>
       review === undefined
-        ? gatedTool(registration)
-        : review.turns.wrap(
-            gatedTool(registration),
-            registration === review.prepare,
-            registration.name,
-          );
+        ? registration.tool
+        : review.turns.wrap(registration.tool, registration === review.prepare, registration.name);
     return {
       rules: ports.toolCallLimit === "none" ? { ...rules, toolCalls: "unlimited" } : rules,
       preparation: review?.turns,
@@ -290,41 +242,23 @@ export function assembleCoachTools(input: {
           inReply,
         );
   };
-  const hostPolicy = ports.workoutToolPolicy;
-  if (hostPolicy === undefined) {
-    const tools =
-      reviewMode({ confirmationGate, workoutPreparation: true }) ??
-      modeTools(directTools, { confirmationGate });
+  const noCalendarWrites = modeTools(toolsWithoutWrites, { workoutMode: "none" });
+  const policy = ports.workoutToolPolicy;
+  if (policy === undefined) {
+    const tools = reviewMode({ workoutPreparation: true }) ?? noCalendarWrites;
     return { decisionTool, toolSets: { kind: "same-for-all", ...tools } };
   }
-  const asksFirst = (chatId: string): boolean =>
-    [...calendarWrites].every(
-      (toolName) =>
-        confirmations?.gatedToolNames.has(toolName) === true &&
-        confirmations.requiresConfirmation({ chatId, toolName }),
-    );
-  const policy: WorkoutToolPolicyPort = {
-    modeFor: (chatId) => {
-      const mode = hostPolicy.modeFor(chatId);
-      if (mode === "direct-with-confirmation" && !asksFirst(chatId)) {
-        throw new Error("This chat cannot ask for confirmation, so it gets no direct tools.");
-      }
-      return mode;
-    },
-  };
   const inReply = ports.planChangeInReply;
-  const none = modeTools(toolsWithoutWrites, { workoutMode: "none" });
   return {
     decisionTool,
     toolSets: {
       kind: "by-policy",
       policy,
       modes: {
-        none,
+        none: noCalendarWrites,
         "review-card":
           reviewMode({ workoutMode: "review-card" }, inReply) ??
           modeTools(toolsWithoutWrites, { workoutMode: "none" }, undefined, inReply),
-        "direct-with-confirmation": modeTools(directTools, { confirmationGate }),
       },
     },
   };

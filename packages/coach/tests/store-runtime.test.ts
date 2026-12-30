@@ -31,7 +31,6 @@ const config: Config = {
   dataSource: "store",
   llm: { provider: "openai-codex", model: "gpt-5.4", apiKey: "" },
   intervals: { apiKey: "synthetic", athleteId: "synthetic-athlete" },
-  telegram: { botToken: "" },
   session: {
     historyTokenBudgetRatio: 0.3,
     idleMinutes: 0,
@@ -168,6 +167,20 @@ async function makeRuntime(
   };
 }
 
+async function expectPublished(runtime: StoreRuntime): Promise<void> {
+  const athlete = await runtime.athleteData.getAthlete();
+  if (!athlete.ok) throw new Error(athlete.message);
+  const { sportSettings } = athlete.value as { readonly sportSettings: unknown };
+  expect(sportSettings).toBe(produced.bundle.athlete?.sportSettings);
+}
+
+async function expectNothingPublished(runtime: StoreRuntime): Promise<void> {
+  await expect(runtime.athleteData.getAthlete()).resolves.toMatchObject({
+    ok: false,
+    error: "store_read_unavailable",
+  });
+}
+
 describe("StoreRuntime read-only store", () => {
   it("opens the read-only store on the first activity read, not at creation", async () => {
     const { runtime, openReadonlyStore } = await makeRuntime();
@@ -270,7 +283,7 @@ describe("StoreRuntime capture health", () => {
     );
 
     expect(window.published).toBe(true);
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
     expect(await logs()).toEqual([
       expect.objectContaining({
         level: "error",
@@ -394,7 +407,7 @@ describe("StoreRuntime capture health", () => {
 
     await expect(runtime.runWindow()).rejects.toThrow("synthetic produce failure");
 
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
     await expect(runtime.athleteData.listWellness({ start: "1998-07-01" })).resolves.toMatchObject({
       ok: true,
       value: [],
@@ -423,7 +436,7 @@ describe("StoreRuntime capture health", () => {
       }),
     ]);
     expect(JSON.stringify(records)).not.toContain("private detail");
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
   });
 
   it("logs nothing and reads wellness as before when every lane is ok", async () => {
@@ -503,7 +516,7 @@ describe("StoreRuntime", () => {
       produce.mock.invocationCallOrder[0]!,
     );
     expect(reference.runScheduledOnce).toHaveBeenCalledTimes(1);
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
     await runtime.close();
   });
 
@@ -598,7 +611,7 @@ describe("StoreRuntime", () => {
     expect(refreshCurves).not.toHaveBeenCalled();
     expect(produce).not.toHaveBeenCalled();
     expect(reference.runScheduledOnce).not.toHaveBeenCalled();
-    expect(runtime.currentSnapshot()).toBeUndefined();
+    await expectNothingPublished(runtime);
     await runtime.close();
   });
 
@@ -712,7 +725,7 @@ describe("StoreRuntime", () => {
     capture.mockRejectedValueOnce(new Error("capture failed"));
     await expect(runtime.runWindow()).rejects.toThrow("capture failed");
     expect(refreshCurves).not.toHaveBeenCalled();
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
     await runtime.close();
   });
 
@@ -731,7 +744,7 @@ describe("StoreRuntime", () => {
       counts: { storeRequests: 1, legacyRequests: 1, totalRequests: 2 },
     });
     expect(produce).toHaveBeenCalledTimes(1);
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
 
     const raw = await readFile(join(root, "logs", "log.jsonl"), "utf8");
     expect(JSON.parse(raw.trim())).toMatchObject({
@@ -831,7 +844,7 @@ describe("StoreRuntime", () => {
     expect(JSON.parse(lines[0]!).err).not.toHaveProperty("stack");
     expect(raw).not.toContain("SECRET-API-KEY");
     expect(raw).not.toContain("Bearer SECRET");
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
     expect(scheduled).toHaveLength(2);
     await runtime.close();
   });
@@ -1166,6 +1179,27 @@ describe("StoreRuntime", () => {
     await runtime.close();
   });
 
+  it("lets store work run while the work before a window waits off the store lane", async () => {
+    const { runtime } = await makeRuntime();
+    const trace: string[] = [];
+    const window = runtime.runWindowAfter(async (_signal, _fetchOffStoreLane, offStoreLane) => {
+      await offStoreLane?.(async () => {
+        await runtime.runExclusive(async () => {
+          trace.push("read:during-wait");
+        });
+      });
+      trace.push("before-window:store");
+    });
+    const outside = runtime.runOutsideWindow(async () => {
+      trace.push("outside");
+    });
+
+    await expect(window).resolves.toMatchObject({ published: true });
+    await outside;
+    expect(trace).toEqual(["read:during-wait", "before-window:store", "outside"]);
+    await runtime.close();
+  });
+
   it("keeps windows, activity writes and outside-window work behind a window whose request is in flight", async () => {
     const { runtime, capture, fetch } = await makeRuntime();
     const trace: string[] = [];
@@ -1363,7 +1397,7 @@ describe("StoreRuntime", () => {
     expect(referenceSignal.aborted).toBe(true);
     await expect(close).resolves.toBeUndefined();
     await rejectedWindow;
-    expect(runtime.currentSnapshot()).toBeUndefined();
+    await expectNothingPublished(runtime);
     await expect(runtime.runWindow()).rejects.toThrow("Store runtime is closed.");
   });
 

@@ -1,10 +1,10 @@
 # UI copy standard
 
-Desktop UI strings are short, plain cycling English. `pnpm check:ui-copy` enforces the measurable parts of these rules on `packages/i18n/catalogs/en.json`, and root `pnpm check` runs it in CI.
+Desktop UI strings are short, plain cycling English. `pnpm check:ui-copy` checks the measurable parts of these rules on `packages/i18n/catalogs/en.json`. Root `pnpm check` runs it too, locally and in CI, and there a finding is only a warning.
 
 ## Scope
 
-The check covers the namespaces that hold the desktop app's own text: `activity`, `archive`, `chat`, `coachChat`, `common`, `desktop`, `feedback`, `freeCoach`, `language`, `plan`, `settings`, `setup`, `shell`, `sidebar`, and `training`. The terminal app (`cli`), the Telegram bot (`telegram`), and workout outcomes (`workouts`) are outside it. So are coach messages (`coach`), which the desktop Chat also shows: the coach's refusals, history, and fallback text run longer and are left to the coach's own copy. The namespace list lives in `DESKTOP_NAMESPACES` in `tools/check-ui-copy.ts`.
+The check covers the namespaces that hold the desktop app's own text: `activity`, `archive`, `chat`, `coachChat`, `common`, `desktop`, `feedback`, `freeCoach`, `language`, `plan`, `settings`, `setup`, `shell`, `sidebar`, and `training`. The terminal app (`cli`) is outside it. So are coach messages (`coach`), which the desktop Chat also shows: the coach's refusals, history, and fallback text run longer and are left to the coach's own copy. The namespace list lives in `DESKTOP_NAMESPACES` in `tools/check-ui-copy.ts`.
 
 ## Rules
 

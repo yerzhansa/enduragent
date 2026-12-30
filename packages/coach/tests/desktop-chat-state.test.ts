@@ -184,12 +184,16 @@ describe("the state of the desktop Chat", () => {
   });
 
   it("opens while a config change waits for the running reply", async () => {
-    const bundle = h.ports.bundle();
-    const reconfigurable = createReconfigurableRuntimeBundle(bundle);
     let endReply = (): void => undefined;
-    const reply = reconfigurable.withChatStore(
-      () => new Promise<void>((resolve) => (endReply = resolve)),
-    );
+    const bundle = {
+      ...h.ports.bundle(),
+      engine: {
+        chat: () => new Promise((resolve) => (endReply = () => resolve({ text: "" }))),
+        getCoachDecision: async () => "blocked",
+      },
+    } as never;
+    const reconfigurable = createReconfigurableRuntimeBundle(bundle);
+    const reply = reconfigurable.engine.chat({ chatId: "desktop", message: "Plan my week." });
     const change = reconfigurable.replace(
       () => undefined,
       () => bundle,
@@ -198,7 +202,7 @@ describe("the state of the desktop Chat", () => {
     const state = createChatStateReader(ports, h.replies, h.workouts, (error) => {
       throw error;
     }).everything();
-    const blocked = reconfigurable.withChatStore(async () => "blocked");
+    const blocked = reconfigurable.engine.getCoachDecision({ chatId: "desktop" });
     expect(await Promise.race([state.then(({ today }) => today), blocked])).toBe("1998-03-03");
     endReply();
     await Promise.all([reply, change, blocked]);

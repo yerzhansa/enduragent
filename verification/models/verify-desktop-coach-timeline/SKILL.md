@@ -13,14 +13,14 @@ Read every result with the pstack `/statechart` skill. For a broken rule it show
 
 Both models are larger than the chart budget of `/statechart`, so it draws only the paths to broken rules. The committed `.cfg` lists every rule, since all of them hold. To read a fixed finding's old counterexample, copy the `.cfg` to a scratch folder and set that finding's flag to `FALSE`. `/statechart` checks rules only up to a state bound after the first break, so `check.ts` remains the authority on which rules hold.
 
-- **Sync commit:** `af3df378d`
+- **Sync commit:** `492d34e95`
 - **Models:**
   - `timeline-writers` ([CoachTimelineWriters.tla](model/timeline-writers/CoachTimelineWriters.tla)): the startup move and Try again (`runImport`), Delete history (`deleteConversationHistory`, `finishUnfinishedErasure`), a live turn, card post, resolve, Ride as planned and compact Not now, compaction, and one restart.
   - `flush-watermark` ([FlushWatermark.tla](model/flush-watermark/FlushWatermark.tla)): `coach_context_state.flushed_through_seq` through `flushThrough`, aborts by a new message, provider errors, the daily maintenance budget, Delete history and a daemon kill, from the two layouts the move leaves behind.
 
 ## When to run
 
-Run it before and after any change to a file listed in [Covered code](#covered-code). To see whether one did, run `git log a9cd420d9..HEAD -- <file>`, or just run the check: it exits 3 (STALE) when a covered function changed since the sync commit.
+Run it before and after any change to a file listed in [Covered code](#covered-code). To see whether one did, run `git log 492d34e95..HEAD -- <file>`, or just run the check: it exits 3 (STALE) when a covered function changed since the sync commit.
 
 ## Run
 
@@ -112,7 +112,7 @@ The four findings below broke rules (5) to (9) at `6330ca8ee`. Each now has a co
   - attachment and planning cleanup contents;
   - episode chaining beyond the watermark;
   - summary and digest content;
-  - other chats (Telegram, CLI) and their in-RAM flusher;
+  - other chats (CLI) and their in-RAM flusher;
   - decision writers (decision requested and settled entries). TL-1's window may let them land mid-erase as well; that is not checked;
   - the renderer.
 - **Liveness, not checked:** if `finishUnfinishedErasure` throws at startup, `timeline.start()` rejects and the daemon stays down until the next launch. `importCoachTimeline` does the same when reading or parsing the legacy transcript throws, because that happens before its `try`. While an erase keeps failing, card writes and compaction stay paused; the backoff retry, Try again, or the next launch ends the pause.

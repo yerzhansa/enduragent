@@ -91,7 +91,6 @@ function anthropicConfig(dataDir: string): Config & EngineConfig {
     dataSource: "platform",
     llm: { provider: "anthropic", model: "claude-test", apiKey: "sk-test" },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,
@@ -115,7 +114,6 @@ function codexConfig(dataDir: string): Config & EngineConfig {
     dataSource: "platform",
     llm: { provider: "openai-codex", model: "gpt-5.4", apiKey: "", authProfile: "openai-codex" },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,
@@ -336,7 +334,11 @@ describe("LLM.generate — AI-SDK path", () => {
       finishReason: "stop",
       usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
       totalUsage: { inputTokens: 30, outputTokens: 20, totalTokens: 50 },
-      steps: [{ s: "a" }, { s: "b" }, { s: "c" }],
+      steps: [
+        { text: "a", toolCalls: [] },
+        { text: "b", toolCalls: [] },
+        { text: "c", toolCalls: [] },
+      ],
     });
     const llm = new LLM(anthropicConfig(dir), llmPorts());
 
@@ -359,7 +361,10 @@ describe("LLM.generate — AI-SDK path", () => {
         totalTokens: 50,
         inputTokenDetails: { cacheReadTokens: 7, cacheWriteTokens: 4 },
       },
-      steps: [{ s: "a" }, { s: "b" }],
+      steps: [
+        { text: "a", toolCalls: [] },
+        { text: "b", toolCalls: [] },
+      ],
     });
     const llm = new LLM(anthropicConfig(dir), llmPorts());
 
@@ -388,7 +393,7 @@ describe("LLM.generate — AI-SDK path", () => {
       finishReason: "stop",
       usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
       totalUsage: { inputTokens: 1_000_000, outputTokens: 0, totalTokens: 1_000_000 },
-      steps: [{ s: "a" }],
+      steps: [{ text: "a", toolCalls: [] }],
     });
     const config: Config & EngineConfig = {
       ...anthropicConfig(dir),
@@ -420,7 +425,7 @@ describe("LLM.generate — AI-SDK path", () => {
       finishReason: "stop",
       usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
       totalUsage: { inputTokens: 30, outputTokens: 20, totalTokens: 50 },
-      steps: [{ s: "a" }],
+      steps: [{ text: "a", toolCalls: [] }],
     });
     const llm = new LLM(anthropicConfig(dir), llmPorts());
 

@@ -574,30 +574,27 @@
       "restartRequired": "Uruchom ponownie {{product}}, aby wznowić aktualizacje",
       "retry": "Ponów aktualizację",
       "startFailed": "Nie udało się uruchomić aktualizacji. Zamknij i otwórz ponownie {{product}}, aby spróbować jeszcze raz.",
+      "storeManaged": "Microsoft Store aktualizuje aplikację {{product}}",
       "title": "Aplikacja",
       "unavailable": "Aktualizacje niedostępne",
       "version": "Wersja {{version}}",
-      "versionUnknown": "nieznana"
+      "versionUnknown": "nieznana",
+      "available": "Dostępna jest aktualizacja",
+      "confirmDownload": "Windows prosi cię o zgodę na pobranie aktualizacji",
+      "downloadAction": "Pobierz aktualizację",
+      "downloadingUpdate": "Pobieranie aktualizacji",
+      "downloadingUpdateMilestone": "Pobieranie aktualizacji — {{percent}}%",
+      "downloadingUpdateProgress": "Pobieranie aktualizacji — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Pobieranie aktualizacji — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Może to potrwać kilka minut, a Windows może poprosić cię o potwierdzenie.",
+      "notInstalled": "Aktualizacja nie została zainstalowana",
+      "notStarted": "Aktualizacja nie rozpoczęła się. Spróbuj ponownie",
+      "ready": "Aktualizacja jest gotowa do instalacji",
+      "restartingUpdate": "Ponowne uruchamianie w celu zainstalowania aktualizacji"
     },
     "athlete": {
-      "credentialMissing": "Nie połączono danych dostępowych konta treningowego. Połącz je w sekcji konfiguracji powyżej.",
-      "detail": "Możesz tu wskazać tylko obecnie połączone konto treningowe. Nie możesz przełączać kont.",
-      "error": {
-        "credentialRequired": "Połącz konto treningowe w Konfiguracji przed zapisaniem identyfikatora sportowca.",
-        "managedByEnvironment": "Identyfikator sportowca jest zarządzany poza {{product}} i nie został zmieniony.",
-        "notApplied": "Nie zastosowano identyfikatora sportowca. Połącz ponownie i odśwież dane przed kolejną próbą.",
-        "ownershipUnavailable": "Nie udało się zweryfikować połączonego konta treningowego. Połącz ponownie i odśwież dane przed kolejną próbą.",
-        "requestFailed": "Nie udało się zapisać identyfikatora sportowca. Twoja zmiana nadal tu jest.",
-        "runtimeUnavailable": "Nie udało się ponownie wczytać bieżącego konta treningowego. Twoja zmiana nadal tu jest.",
-        "trainingAccountMismatch": "Ten identyfikator sportowca nie wskazuje obecnie połączonego konta treningowego."
-      },
       "futurePrefix": "Przyszłe przejazdy — ",
-      "help": "Użyj dokładnego identyfikatora powiązanego z danymi dostępowymi połączonymi już w Konfiguracji.",
-      "id": "Identyfikator sportowca",
-      "loading": "Wczytywanie ustawień konta treningowego…",
       "pastPrefix": "Wcześniejsze przejazdy — ",
-      "refreshing": "Ponowne łączenie i sprawdzanie bieżącego konta treningowego…",
-      "reload": "Połącz ponownie i odśwież",
       "restriction": {
         "cause": "{{strava}} nie zezwala narzędziom AI innych firm na korzystanie z danych z jego API. Twój klucz API jest w porządku.",
         "future": "Połącz źródło rejestrowania aktywności bezpośrednio z {{intervalsLower}} i zachowaj połączenie z {{strava}}. Jest to bezpłatne i obejmuje przyszłe przejazdy.",
@@ -607,33 +604,17 @@
         "title_other": "{{strava}} ukrywa {{restricted}} z {{total}} aktywności",
         "title_few": "{{strava}} ukrywa {{restricted}} z {{total}} aktywności",
         "title_many": "{{strava}} ukrywa {{restricted}} z {{total}} aktywności"
-      },
-      "reviewSetup": "Sprawdź konfigurację",
-      "save": "Zapisz identyfikator sportowca",
-      "saved": "Zapisano identyfikator sportowca.",
-      "saving": "Zapisywanie identyfikatora sportowca…",
-      "title": "Konto treningowe",
-      "unavailable": "Ustawienia konta treningowego są niedostępne. Połącz ponownie i odśwież dane.",
-      "validation": {
-        "athleteControlCharacters": "Identyfikatory sportowca nie mogą zawierać znaków sterujących.",
-        "athleteRequired": "Wpisz identyfikator sportowca dla połączonego konta treningowego.",
-        "athleteTooLong": "Identyfikatory sportowca mogą mieć najwyżej 512 znaków.",
-        "athleteWhitespace": "Identyfikatory sportowca nie mogą zaczynać się ani kończyć białymi znakami."
-      },
-      "verificationPending": "Weryfikowanie połączonego konta treningowego… Dane treningowe pozostają wstrzymane do zakończenia weryfikacji."
+      }
     },
     "coach": {
       "active": "Aktywne",
       "activeUnavailable": "Ustawienia aktywnego trenera są niedostępne lub nie zostały skonfigurowane.",
-      "automatic": "Automatycznie",
       "changeRequired": "Wymagana zmiana",
       "chooseModel": "Wybierz model",
       "chooseProvider": "Wybierz dostawcę",
       "chooseProviderFirst": "Najpierw wybierz dostawcę",
       "currentRoute": "Obecnie aktywne: {{provider}} · {{model}}",
       "customModel": "Własna nazwa modelu",
-      "endpoint": "Punkt końcowy",
-      "endpointDetail": "{{product}} wybiera punkt końcowy dostawcy dla tego połączenia.",
       "error": {
         "credentialRequired": "Ten dostawca wymaga zapisanych danych dostępowych, zanim będzie mógł cię trenować. Dodaj je w sekcji konfiguracji powyżej.",
         "invalidInput": "Ten dostawca lub model nie został zaakceptowany. Sprawdź nazwę modelu i spróbuj ponownie.",
@@ -657,7 +638,6 @@
       "retry": "Spróbuj ponownie",
       "reviewSetup": "Sprawdź konfigurację",
       "route": "Połączenie trenera",
-      "save": "Zapisz połączenie trenera",
       "saved": "Zapisano ustawienia trenera.",
       "saving": "Zapisywanie ustawień trenera…",
       "switchModel": "Przełącz na {{model}}",
@@ -673,50 +653,25 @@
     },
     "conversation": {
       "ariaLabel": "Rozmowa i czas",
-      "detail": "Ustaw, kiedy rozmowy zaczynają się od nowa i ile kontekstu z ostatnich rozmów zachowuje trener.",
       "error": {
         "notApplied": "Nie zastosowano ustawień rozmowy. Połącz ponownie i odśwież dane przed kolejną próbą.",
         "requestFailed": "Nie udało się zapisać ustawień rozmowy. Twoje zmiany nadal tu są.",
         "runtimeUnavailable": "Nie udało się ponownie wczytać bieżących ustawień rozmowy. Twoje zmiany nadal tu są."
       },
       "fields": {
-        "dailyResetHour": {
-          "help": "Godzina w lokalnej strefie czasowej sportowca, od 0 do 23. Po zmianie następna wiadomość może rozpocząć nową rozmowę.",
-          "label": "Godzina codziennego resetowania"
-        },
-        "historyTokenBudgetRatio": {
-          "help": "Część kontekstu modelu zarezerwowana na historię rozmowy, powyżej 0% i do 100%.",
-          "label": "Limit historii"
-        },
-        "idleMinutes": {
-          "help": "Liczba pełnych minut bez wiadomości, po której rozmowa jest resetowana. Wpisz 0, aby wyłączyć tę opcję.",
-          "label": "Resetowanie po bezczynności",
-          "suffix": "minuty"
-        },
-        "resetArchiveRetentionDays": {
-          "help": "Liczba pełnych dni przechowywania archiwów zresetowanych rozmów. Wpisz 0, aby zachować je na zawsze; zmiany dotyczą tylko przyszłego usuwania.",
-          "label": "Przechowywanie archiwum",
-          "suffix": "dni"
-        },
         "timezone": {
           "help": "Użyj strefy czasowej IANA, np. {{timezone}}. {{product}} korzysta ze strefy tego komputera, dopóki nie zapiszesz tutaj własnej. Potem zachowuje twój wybór.",
           "label": "Strefa czasowa"
         }
       },
-      "fieldSuffix": " ({{suffix}})",
       "loading": "Wczytywanie ustawień rozmowy…",
       "refreshing": "Ponowne łączenie i sprawdzanie bieżących ustawień…",
       "reload": "Połącz ponownie i odśwież",
-      "save": "Zapisz ustawienia rozmowy",
       "saved": "Zapisano ustawienia rozmowy.",
       "saving": "Zapisywanie ustawień rozmowy…",
       "title": "Rozmowa i czas",
       "unavailable": "Ustawienia rozmowy są niedostępne. Połącz ponownie i odśwież dane.",
       "validation": {
-        "dailyResetHour": "Wpisz pełną godzinę od 0 do 23.",
-        "historyTokenBudgetRatio": "Wpisz limit historii większy niż 0% i nie większy niż 100%.",
-        "idleMinutes": "Wpisz bezpieczną całkowitą liczbę minut, co najmniej 0.",
-        "resetArchiveRetentionDays": "Wpisz bezpieczną całkowitą liczbę dni, co najmniej 0.",
         "timezone": "Wpisz prawidłową strefę czasową IANA, np. {{timezone}}."
       },
       "history": {
@@ -842,7 +797,7 @@
       "retryEntry": "Wpisz ponownie",
       "runtime": {
         "active": "Aktywne",
-        "failed": "Wymagają uwagi",
+        "failed": "Wymaga uwagi",
         "storedInactive": "Zapisane, nieaktywne",
         "verifying": "Weryfikowanie…"
       },
@@ -951,7 +906,6 @@
           "workingAreaUnavailable": "Nie udało się bezpiecznie uruchomić"
         },
         "checkAgain": "Wybierz Sprawdź ponownie, aby zweryfikować {{claudeCode}} na tym Macu.",
-        "detail": "Korzysta z narzędzia CLI {{claudeCode}}, które jest już zainstalowane i zalogowane na {{computer}}. Klucz API nie jest potrzebny.",
         "identity": {
           "apiKey": "Rozliczanie przez klucz API {{anthropic}} — opłaty za użycie trafiają na twoje konto API.",
           "email": "Zalogowano jako {{email}}",
@@ -1063,10 +1017,7 @@
       "signIn": "Zaloguj się przez {{chatgpt}}"
     },
     "checking": {
-      "heading": "Sprawdzanie twojej konfiguracji",
-      "rowSubtitle": "Sprawdzanie istniejących połączeń…",
-      "status": "Sprawdzanie konfiguracji…",
-      "subtitle": "Odczytywanie połączeń zapisanych już na tym komputerze. Tuż po uruchomieniu może to chwilę potrwać."
+      "rowSubtitle": "Sprawdzanie istniejących połączeń…"
     },
     "coach": {
       "ai": {
@@ -1110,6 +1061,7 @@
         "aiNoCredits": "AI trenera: {{provider}}, jeszcze brak środków",
         "aiChecking": "Sprawdzanie AI trenera: {{provider}}…",
         "aiNotAnswering": "AI trenera: {{provider}} nie odpowiedział na wiadomość testową",
+        "aiRefused": "AI trenera: {{provider}} odrzucił twoją ostatnią wiadomość",
         "aiUnreachable": "AI trenera: nie udało się połączyć z {{provider}}"
       },
       "rides": {
@@ -1132,6 +1084,9 @@
       "credentialSaveFailed": "Nie udało się zapisać tego klucza. Spróbuj wpisać go ponownie.",
       "credentialStatusUnavailable": "Klucz zapisano, ale nie udało się odświeżyć jego statusu. Sprawdź ponownie sekcję konfiguracji.",
       "endpointInvalid": "Wpisz prawidłowy punkt końcowy HTTPS lub punkt końcowy HTTP na adresie pętli zwrotnej.",
+      "folderUnusable": "{{product}} nie może użyć swojego folderu kluczy {{folder}}.",
+      "folderUnusableInfo": "Zmień nazwę tego folderu i uruchom ponownie {{product}}. Jeśli potem zabraknie kluczy, dodaj je ponownie.",
+      "folderUnusableInfoLabel": "Jak naprawić problem z folderem kluczy",
       "intervalsOwnerUnavailable": "{{product}} nie mógł potwierdzić, że to konto {{intervals}} odpowiada danym treningowym na {{computer}}. Spróbuj ponownie, gdy dane treningowe będą dostępne.",
       "intervalsRuntimeUnavailable": "Nie udało się aktywować logowania do {{intervals}}. Zaloguj się ponownie.",
       "intervalsSavedNotActive": "Twoje logowanie do {{intervals}} jest zapisane, ale trener nie mógł zacząć go używać. Wybierz Ponów zapisane klucze, aby spróbować ponownie.",
@@ -1153,7 +1108,6 @@
       "unsafeBackend": "Aplikacja nie może bezpiecznie przechowywać tego klucza w obecnym magazynie."
     },
     "footerNote": "Twoje dane treningowe pozostają na {{computer}}.",
-    "heading": "Uruchom trenera, zanim zaczniesz rozmawiać",
     "import": {
       "available": "Zaimportowano {{imported}}, odłożono na bok {{quarantined}}. Trener może korzystać z twoich przejazdów.",
       "choosing": "Oczekiwanie na wybór plików przejazdów…",
@@ -1201,11 +1155,9 @@
       "signInAgainHint": "Ponowne zalogowanie zastępuje klucz na {{computer}}. Stary klucz nadal działa w {{openrouter}}, dopóki go tam nie usuniesz.",
       "tryAgain": "Spróbuj ponownie"
     },
-    "requiredReady": "Gotowe: {{ready}} z {{total}} wymaganych",
     "retrySavedKeys": "Ponów zapisane klucze",
     "retryStatus": "Sprawdź ponownie status konfiguracji",
     "settingsHeading": "Konfiguracja",
-    "startCoaching": "Rozpocznij pracę z trenerem",
     "statusUnavailable": "Nie udało się wczytać statusu konfiguracji. Sprawdź, czy {{product}} jest uruchomiony, i spróbuj ponownie.",
     "training": {
       "cancelLabel": "Anuluj konfigurację {{intervals}}",
@@ -1329,16 +1281,14 @@
         "label_many": "{{formattedCount}} ukrytych przez {{source}}",
         "tooltipLead_few": "{{formattedCount}} aktywności ukryte przez {{source}}",
         "tooltipLead_many": "{{formattedCount}} aktywności ukrytych przez {{source}}"
-      },
-      "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}}:{{second}} {{timezone}}",
-      "unknownTimestamp": "Nieznany czas synchronizacji"
+      }
     },
     "update": {
-      "available": "Aktualizacja dostępna",
-      "availableVersion": "Dostępna jest aktualizacja do wersji {{version}}",
-      "installVersion": "Zainstaluj aktualizację do wersji {{version}}",
+      "installVersion": "Uruchom ponownie, aby zaktualizować do wersji {{version}}",
       "restarting": "Ponowne uruchamianie…",
-      "restartingVersion": "Ponowne uruchamianie w celu instalacji aktualizacji do wersji {{version}}"
+      "restartingVersion": "Ponowne uruchamianie w celu instalacji aktualizacji do wersji {{version}}",
+      "availableVersion": "Dostępna jest aktualizacja do wersji {{version}}",
+      "downloadVersion": "Pobierz aktualizację {{version}}"
     },
     "views": {
       "activityReview": "Przegląd aktywności",
@@ -1358,20 +1308,6 @@
     "notice": {
       "protocolFailure": "Nie udało się zweryfikować odpowiedzi trenera. Spróbuj ponownie.",
       "savedUnverified": "Zapisałem twoje informacje, ale nie udało mi się zweryfikować mojej odpowiedzi. Spróbuj ponownie."
-    },
-    "planChange": {
-      "ftpWatts": "FTP w watach",
-      "futureChanges": "Zmiany dotyczą przyszłego, niewykonanego treningu.",
-      "option": {
-        "ftp": "Skoryguj FTP"
-      },
-      "separateCreation": "Osobne tworzenie planu wciąż jest otwarte."
-    },
-    "queued": {
-      "retry": "Ponów przerwaną wiadomość"
-    },
-    "view": {
-      "closeContext": "Zamknij"
     }
   },
   "plan": {
@@ -1558,7 +1494,8 @@
         "beforePlan": "Przed planem",
         "rest": "Dzień odpoczynku",
         "today": "{{day}} · Dzisiaj",
-        "weekStarts": "{{day}} · Tydzień {{week}}"
+        "weekStarts": "{{day}} · Tydzień {{week}}",
+        "notPicked": "Nie wybrano przejazdu"
       },
       "details": {
         "aWorkout": "Trening",
@@ -1993,9 +1930,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "Odpoczynek"
-      },
       "date": {
         "dayMonth": "{{day}} {{month}}",
         "shortWeekdayDate": "{{weekday}} {{date}}",
@@ -2026,208 +1960,13 @@
         "timeout": "Eksport trwał zbyt długo. Spróbuj ponownie.",
         "writeFailed": "Nie udało się zapisać eksportu w tej lokalizacji."
       }
-    },
-    "response": {
-      "seconds": "{{value}} s"
-    },
-    "ride": {
-      "zone": "Strefa"
-    }
-  },
-  "cli": {
-    "language": {
-      "choose": "Wybierz swój język"
-    },
-    "setup": {
-      "allowlistLockfileIsHeldByAnother": "Plik blokady listy dozwolonych nadawców jest zajęty przez inny proces. Uruchom `{{addSenderCommand}}`, gdy go zwolni.",
-      "apiKey": "Klucz API {{provider}}",
-      "baseUrlEnterForDefault": "Bazowy URL (Enter, aby użyć domyślnego)",
-      "botTokenDidNotResolveTo": "Token bota nie wskazuje prawidłowego bota {{telegram}} ({{value1}}). Pominięto odczyt identyfikatora; po poprawieniu tokena uruchom ponownie `{{setupCommand}}`.",
-      "cancelSetup": "Anuluj konfigurację",
-      "captureDiscardedRunAddSenderId": "Odrzucono odczytany identyfikator. Uruchom później `{{addSenderCommand}}`, aby przyznać sobie dostęp.",
-      "capturedOperatorIdTelegramNameFor": "Odczytano identyfikator operatora {{capturedId}} ({{telegram}}: @{{value1}}, nazwa: {{value2}}) dla bota @{{botUsername}}. Zapisać?",
-      "claudeCodeCliSetupCheckFailed": "Sprawdzanie konfiguracji {{cli}} nie powiodło się: {{value1}}",
-      "claudeProvider": "Subskrypcja {{provider}} ({{cli}})",
-      "codexProvider": "{{provider}} (subskrypcja {{subscription}})",
-      "configWrittenToRunToStart": "Zapisano konfigurację w {{CONFIG_FILE}}\n  Uruchom `{{binaryName}}`, aby rozpocząć.",
-      "deletedKeychainItem": "Usunięto element „{{title}}” z pęku kluczy.",
-      "deletedPasswordItem": "Usunięto element „{{title}}” z {{passwordManager}}.",
-      "deleteTheOrphanItemSNow_one": "Usunąć teraz {{formattedCount}} osierocony element?",
-      "deleteTheOrphanItemSNow_few": "Usunąć teraz {{formattedCount}} osierocone elementy?",
-      "deleteTheOrphanItemSNow_many": "Usunąć teraz {{formattedCount}} osieroconych elementów?",
-      "deleteTheOrphanItemSNow_other": "Usunąć teraz {{formattedCount}} osieroconego elementu?",
-      "enterToKeepExisting": "{{label}} (Enter, aby zachować obecną wartość)",
-      "enterToSkip": "{{label}} (Enter, aby pominąć)",
-      "existingCodexOauthProfileFoundRe": "Znaleziono istniejący profil OAuth {{codex}}. Zalogować ponownie?",
-      "failedToDeleteItem": "Nie udało się usunąć elementu „{{title}}” z {{backend}}: {{value1}}",
-      "failedToPersistAllowlistRunAdd": "Nie udało się zapisać listy dozwolonych nadawców ({{value1}}). Po rozwiązaniu problemu uruchom `{{addSenderCommand}}`.",
-      "failedToSaveOauthProfile": "Nie udało się zapisać profilu OAuth: {{value1}}",
-      "intervalsIcuApiKey": "Klucz API {{platform}}",
-      "intervalsIcuAthleteId": "Identyfikator sportowca w {{platform}}",
-      "isRequired": "{{label}}: wymagana wartość.",
-      "isRequiredWhenMigrating": "{{label}}: wartość wymagana przy migracji.",
-      "keepExistingNoWrite": "Zachowaj obecną wartość (bez zapisu)",
-      "keepingTheRestOfSetupContinues": "Zachowano `{{prevProvider}}`; konfiguracja będzie kontynuowana.",
-      "keepInYamlUnchanged": "Zachowaj w {{prevBackend}} (YAML bez zmian)",
-      "leftOnSubscriptionBillingSignIn": "Zachowano rozliczanie w ramach subskrypcji. Zaloguj się za pomocą subskrypcji {{claude}}, a następnie uruchom konfigurację ponownie.",
-      "model": "Model",
-      "modelHints": {
-        "balanced": "zrównoważony",
-        "cheap": "tani",
-        "cheaper": "tańszy",
-        "cheapest": "najtańszy",
-        "experimental": "eksperymentalny",
-        "fast": "szybki",
-        "fastAndCheap": "szybki i tani",
-        "faster": "szybszy",
-        "manyModels": "jeden klucz, wiele modeli",
-        "mostCapable": "największe możliwości"
-      },
-      "modelName": "Nazwa modelu",
-      "modelNameIsRequired": "Nazwa modelu jest wymagana",
-      "modelVia": "{{model}} (przez {{provider}})",
-      "multiplePasswordVaultsPickOne": "Dostępnych jest kilka sejfów {{passwordManager}} — wybierz jeden:",
-      "needsSignIn": "wymaga zalogowania",
-      "noAccountConfigured": "brak skonfigurowanego konta",
-      "noChangesWritten": "Nie zapisano zmian.",
-      "noPairingCodeReceivedWithinThe": "Nie otrzymano kodu parowania w wyznaczonym czasie. Uruchom `{{addSenderCommand}}`, gdy poznasz swój identyfikator użytkownika {{telegram}} (wyślij prywatną wiadomość do bota, aby go otrzymać).",
-      "notInstalled": "niezainstalowany",
-      "oauthSignInFailed": "Logowanie OAuth nie powiodło się: {{value1}}",
-      "opCliError": "op CLI: błąd: {{detail}}",
-      "openaiCodexOauthComplete": "Zakończono logowanie OAuth {{provider}} {{codex}}.",
-      "operatorAlreadyConfiguredIdAllowfromHas_one": "Operator jest już skonfigurowany (identyfikator: {{operator}}; allowFrom ma {{formattedCount}} wpis). Odczytać ponownie? Wszystkie istniejące wpisy zostaną zachowane.",
-      "operatorAlreadyConfiguredIdAllowfromHas_few": "Operator jest już skonfigurowany (identyfikator: {{operator}}; allowFrom ma {{formattedCount}} wpisy). Odczytać ponownie? Wszystkie istniejące wpisy zostaną zachowane.",
-      "operatorAlreadyConfiguredIdAllowfromHas_many": "Operator jest już skonfigurowany (identyfikator: {{operator}}; allowFrom ma {{formattedCount}} wpisów). Odczytać ponownie? Wszystkie istniejące wpisy zostaną zachowane.",
-      "operatorAlreadyConfiguredIdAllowfromHas_other": "Operator jest już skonfigurowany (identyfikator: {{operator}}; allowFrom ma {{formattedCount}} wpisu). Odczytać ponownie? Wszystkie istniejące wpisy zostaną zachowane.",
-      "operatorRegisteredId": "Zarejestrowano operatora (identyfikator: {{capturedId}}).",
-      "opSigninDidNotCompleteSuccessfully": "`{{signInCommand}}` nie zakończyło się pomyślnie. Wybierz inny magazyn.",
-      "optInToAnthropicApiKey": "Włączyć rozliczanie przez klucz API {{provider}} ({{billingSetting}})? Opłaty za użycie będą naliczane na twoim koncie API.",
-      "otherTypeModelName": "Inny (wpisz nazwę modelu)",
-      "passwordBackendBecameUnavailableMidWizard": "Magazyn {{passwordManager}} stał się niedostępny w trakcie konfiguracji ({{value1}}).",
-      "passwordBackendNotOffered": "Magazyn {{passwordManager}} jest niedostępny — {{value1}}.",
-      "passwordCliSignedInAs": "CLI {{passwordManager}} (zalogowano jako {{signedInAs}})",
-      "passwordCliSignInFirst": "CLI {{passwordManager}} — najpierw się zaloguj",
-      "passwordDesktopAppIntegrationUnavailableQuit": "Integracja z aplikacją komputerową {{passwordManager}} jest niedostępna; zamknij i otwórz ponownie aplikację {{passwordManager}}, a następnie uruchom konfigurację ponownie",
-      "passwordIsLockedUnlockTheDesktop": "{{passwordManager}} jest zablokowany; odblokuj aplikację komputerową i uruchom konfigurację ponownie",
-      "passwordItemAlreadyExistsInVault": "Element „{{title}}” w {{passwordManager}} już istnieje w sejfie „{{preExistingVault}}”. Co zrobić?",
-      "passwordStillUnavailablePickAnotherBackend": "{{passwordManager}} nadal jest niedostępny — {{value1}}. Wybierz inny magazyn.",
-      "pasteANewValueToMigrate": "Wklej nową wartość, aby przenieść do {{backend}}",
-      "pasteNewValue": "{{label}} (wklej nową wartość)",
-      "plainConfigYaml": "Zwykły plik {{configFile}}",
-      "provider": "Dostawca modelu językowego",
-      "replaceWithAProviderFromThis": "Zastąpić `{{prevProvider}}` dostawcą z tej listy?",
-      "runClaudeOnceInYourTerminal": "Uruchom `{{command}}` w terminalu i zaloguj się, a następnie uruchom konfigurację ponownie.",
-      "runningOpSigninCompleteThePrompt": "Uruchamianie `{{signInCommand}}` — dokończ logowanie w tym terminalu.",
-      "setup": "{{displayName}} — konfiguracja",
-      "setupCancelled": "Anulowano konfigurację.",
-      "setupFailed": "Konfiguracja nie powiodła się: {{value1}}",
-      "setupRequiresAnInteractiveTtySee": "{{setupCommand}} wymaga interaktywnego TTY. Instrukcje ręcznej edycji YAML znajdziesz w sekcji „Non-interactive setup” w README.\n",
-      "setupWillRegisterYourTelegramAccount": "Konfiguracja zarejestruje twoje konto {{telegram}} jako głównego operatora. W ciągu {{seconds}} s wyślij botowi poniższy kod parowania ze swojej aplikacji {{telegram}}.",
-      "signedInAs": "zalogowano jako {{signedInAs}}",
-      "skippingOperatorCaptureExistingAllowlistPreserved": "Pominięto odczyt identyfikatora operatora; zachowano istniejącą listę dozwolonych nadawców.",
-      "startingOauthSignInChatgptPlus": "Rozpoczynanie logowania OAuth. Wymagana subskrypcja {{subscription}} lub wyższa.",
-      "storedInKeychain": "Zapisano {{field}} w {{keychain}} (usługa: {{keychainPrefix}}, konto: {{account}}). {{configFile}} przechowuje odwołanie {{securityCommand}}, a nie sekret.",
-      "storedInPasswordVault": "Zapisano {{field}} w sejfie „{{resolvedVault}}” w {{passwordManager}}.",
-      "storedUnencryptedOnDiskMode": "przechowywane na dysku bez szyfrowania (tryb {{permissions}})",
-      "switchBackendFromTo": "{{label}}: zmienić magazyn z {{prevBackend}} na {{backend}}?",
-      "telegramBotToken": "Token bota {{telegram}}",
-      "trimmedWhitespaceFromPasted": "Usunięto białe znaki z początku i końca wklejonej wartości {{field}}.",
-      "unknown": "nieznany",
-      "unknownError": "nieznany błąd",
-      "update": "Zaktualizować {{CONFIG_FILE}}?",
-      "updatedInKeychain": "Zaktualizowano {{field}} w {{keychain}} (usługa: {{keychainPrefix}}, konto: {{account}}). {{configFile}} przechowuje odwołanie {{securityCommand}}, a nie sekret.",
-      "updatedInPasswordVault": "Zaktualizowano {{field}} w sejfie „{{resolvedVault}}” w {{passwordManager}}.",
-      "updateWithNewValue": "Zastąp nową wartością",
-      "whereToStoreSecrets": "Gdzie przechowywać sekrety?",
-      "wizardFailedAfterCreatingNewBackend_one": "Konfigurator zakończył się błędem po utworzeniu {{formattedCount}} nowego elementu w magazynie, którego nie ma jeszcze w {{configFile}}.",
-      "wizardFailedAfterCreatingNewBackend_few": "Konfigurator zakończył się błędem po utworzeniu {{formattedCount}} nowych elementów w magazynie, których nie ma jeszcze w {{configFile}}.",
-      "wizardFailedAfterCreatingNewBackend_many": "Konfigurator zakończył się błędem po utworzeniu {{formattedCount}} nowych elementów w magazynie, których nie ma jeszcze w {{configFile}}.",
-      "wizardFailedAfterCreatingNewBackend_other": "Konfigurator zakończył się błędem po utworzeniu {{formattedCount}} nowego elementu w magazynie, którego nie ma jeszcze w {{configFile}}.",
-      "wizardOrphanedBackendItemsCreatedThis": "[wizard] Osierocone elementy magazynu utworzone w tym uruchomieniu — w razie potrzeby usuń ręcznie:",
-      "yourCurrentProviderIsNotOffered": "Konfigurator nie obsługuje twojego obecnego dostawcy `{{prevProvider}}`; ponowne uruchomienie konfiguracji go zastąpi."
-    },
-    "startup": {
-      "allowedSenders_one": "Dozwolony nadawca ({{formattedCount}}):",
-      "allowedSenders_few": "Dozwoleni nadawcy ({{formattedCount}}):",
-      "allowedSenders_many": "Dozwoleni nadawcy ({{formattedCount}}):",
-      "allowedSenders_other": "Dozwoleni nadawcy ({{formattedCount}}):",
-      "botPollingConflict": "{{telegram}} zgłosił konflikt ({{code}}) — inna instancja już odbiera wiadomości przy użyciu tego tokena bota. Zatrzymaj ją, a następnie uruchom ponownie.",
-      "botTokenRejected": "{{telegram}} odrzucił token bota ({{status}}). Token został unieważniony lub jest nieprawidłowy — wygeneruj nowy przez {{botFather}}, zaktualizuj konfigurację i uruchom ponownie.",
-      "canceled": "Anulowano.",
-      "capturedOperatorIdFor": "  Odczytano identyfikator operatora dla @{{botUsername}}",
-      "cliModeTypeYourMessage": "{{displayName}} (tryb CLI). Wpisz wiadomość:",
-      "codexCheckFailed": "Sprawdzanie CLI {{provider}} przy uruchamianiu nie powiodło się: {{detail}}",
-      "codexDisabled": "Dostawca agenta {{provider}} nie jest włączony w tej instancji (ustaw {{setting}} w {{config}}). Jest eksperymentalny i domyślnie wyłączony.",
-      "codexWindowsUnsupported": "Dostawca agenta {{provider}} nie jest jeszcze obsługiwany w {{windows}} (tylko {{macos}} i {{linux}}). Postęp prac nad {{windows}} znajdziesz na liście zadań projektu.",
-      "configError": "Błąd konfiguracji: {{message}}",
-      "confirmYN": "Potwierdzasz: {{summary}}? [{{answers}}]: ",
-      "displayName": "  Wyświetlana nazwa: {{value1}}",
-      "error": "Błąd: {{msg}}",
-      "errorDetail": "Szczegóły błędu:",
-      "hasNoAllowedSendersConfigured": "\n{{displayName}} nie ma skonfigurowanych dozwolonych nadawców.\n",
-      "linesLastModified_one": "  {{chatId}}  {{formattedCount}} wiersz  ostatnia zmiana {{lastModified}}",
-      "linesLastModified_few": "  {{chatId}}  {{formattedCount}} wiersze  ostatnia zmiana {{lastModified}}",
-      "linesLastModified_many": "  {{chatId}}  {{formattedCount}} wierszy  ostatnia zmiana {{lastModified}}",
-      "linesLastModified_other": "  {{chatId}}  {{formattedCount}} wiersza  ostatnia zmiana {{lastModified}}",
-      "memoryFlushDidNotFinishBefore": "nie ukończono zapisywania pamięci przed zamknięciem:",
-      "noLlmApiKeyFoundRun": "Nie znaleziono klucza API modelu językowego. Uruchom `{{setupCommand}}`, aby skonfigurować, lub ustaw {{apiKeyVariable}}. Nadal działają zmienne środowiskowe dostawców: {{anthropicVariable}}, {{openaiVariable}}, {{googleVariable}}, {{deepseekVariable}}, {{alibabaVariable}}, {{minimaxVariable}}, {{moonshotVariable}}, {{zaiVariable}} lub {{openrouterVariable}}.",
-      "operatorNotCapturedBotWillStart": "Nie odczytano identyfikatora operatora ({{status}}). Bot uruchomi się w trybie parowania — wyślij mu prywatną wiadomość, aby otrzymać swój identyfikator użytkownika, a następnie uruchom `{{addSenderCommand}}`.",
-      "operatorRegisteredIdStartingBot": "Zarejestrowano operatora (identyfikator: {{capturedId}}). Uruchamianie bota…",
-      "policy": "Zasada: {{dmPolicy}}",
-      "pressCtrlCToSkipYou": "(Naciśnij {{interruptKey}}, aby pominąć — możesz później uruchomić `{{addSenderCommand}}`.)\n",
-      "primaryOperator": "Główny operator: {{value1}}",
-      "saveThisAsThePrimaryOperator": "Zapisać jako głównego operatora? [{{answers}}]: ",
-      "senderAdded": "Dodano nadawcę {{id}}.",
-      "senderAddedAt": "  dodano {{added}}",
-      "senderRemoved": "Usunięto nadawcę {{id}}.",
-      "sendYourBotThePairingCode": "Aby potwierdzić własność, w ciągu {{seconds}} s wyślij botowi poniższy kod parowania ze swojego konta {{telegram}}.\n",
-      "sessionCandidates_one": "Kandydat z sesji ({{formattedCount}}):",
-      "sessionCandidates_few": "Kandydaci z sesji ({{formattedCount}}):",
-      "sessionCandidates_many": "Kandydaci z sesji ({{formattedCount}}):",
-      "sessionCandidates_other": "Kandydaci z sesji ({{formattedCount}}):",
-      "shutdownEncounteredAnError": "Wystąpił błąd podczas zamykania: {{value1}}",
-      "shuttingDownFinishingInFlightMessages": "\nZamykanie — kończenie obsługi wiadomości w toku…",
-      "startupHookFailedContinuingWithBinary": "Skrypt startowy nie powiódł się: {{value1}}. Kontynuowanie uruchamiania programu.",
-      "syncingTrainingDataFromIntervalsIcu": "synchronizowanie danych treningowych z {{platform}}…",
-      "telegram": "  {{telegram}}:     @{{value1}}",
-      "telegramModeIsRunningOpenTelegram": "{{displayName}} (tryb {{telegram}}) działa. Otwórz {{telegram}} i napisz do swojego bota — {{interruptKey}}, aby zatrzymać.",
-      "telegramShutdownDrainIsUnavailable": "Dokończenie obsługi wiadomości {{telegram}} przy zamykaniu jest niedostępne",
-      "text": "  {{id}}{{value1}}",
-      "unknownCommand": "Nieznane polecenie: {{command}}\n",
-      "usageCommandCommandsSetupInteractiveWizard": "Użycie: {{binaryName}} [command]\n\nPolecenia:\n  {{setup}}                     Interaktywny konfigurator tworzący plik konfiguracji\n  {{version}}                   Pokaż obecną wersję\n  {{addSender}}       Zezwól użytkownikowi {{telegram}} o podanym identyfikatorze na kontakt z botem\n  {{removeSender}}    Cofnij wcześniej przyznany dostęp użytkownikowi {{telegram}}\n  {{listSenders}}              Pokaż obecną listę dozwolonych nadawców i znanych kandydatów z sesji\n  (brak)                    Uruchom agenta trenerskiego (tryb {{telegram}} lub CLI)\n\nOpcje:\n  {{help}}                    Pokaż tę pomoc",
-      "usageUserid": "Użycie: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID użytkownika:      {{capturedId}}",
-      "usageNotice": "{{displayName}} wysyła anonimowe dane o użytkowaniu. Nigdy tekstu czatu ani danych treningowych. Wyłączenie: {{telemetryVariable}} lub {{doNotTrackVariable}}",
-      "usagePrivacy": "Dane o użytkowaniu: anonimowe, nigdy tekst czatu ani dane treningowe. Wyłączenie: {{telemetryVariable}} lub {{doNotTrackVariable}}. Co wysyłamy: {{url}}"
-    },
-    "update": {
-      "installing": "Instalowanie {{package}}…",
-      "managedDeployment": "To wdrożenie jest aktualizowane przez obraz kontenera. Jeśli automatyczne aktualizacje obrazu w {{railway}} są włączone, {{railway}} wdroży najnowszy obraz {{registry}} w ustawionym oknie konserwacji; w przeciwnym razie wdróż usługę ponownie z najnowszego obrazu w {{railway}}."
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "Gotowe — {{summary}}.",
-      "expired": "Ta propozycja wygasła — poproś ponownie, a przygotuję ją jeszcze raz.",
-      "failed": "Nie udało się — {{message}}",
-      "refused": "Nic się nie zmieniło — {{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}} odrzucił żądanie — sprawdź połączenie z {{service}} lub klucz API.",
-      "intervalsTransient": "Nie mogę teraz połączyć się z {{service}} — spróbuj ponownie za chwilę.",
       "providerCredentials": "Dostawca modelu odrzucił klucz API — sprawdź dane dostępowe dostawcy.",
       "providerDown": "Dostawca modelu ma problemy — spróbuj ponownie za kilka minut.",
       "rateLimit": "Osiągnięto limit żądań — spróbuj ponownie za chwilę.",
-      "rateLimitDefault": "Osiągnięto limit żądań — spróbuj ponownie za około minutę.",
-      "rateLimitMinutes_one": "Osiągnięto limit żądań — spróbuj ponownie za ~{{minutes}} minutę.",
-      "rateLimitMinutes_few": "Osiągnięto limit żądań — spróbuj ponownie za ~{{minutes}} minuty.",
-      "rateLimitMinutes_many": "Osiągnięto limit żądań — spróbuj ponownie za ~{{minutes}} minut.",
-      "rateLimitMinutes_other": "Osiągnięto limit żądań — spróbuj ponownie za ~{{minutes}} minuty.",
-      "rateLimitSeconds_one": "Osiągnięto limit żądań — spróbuj ponownie za ~{{seconds}} sekundę.",
-      "rateLimitSeconds_few": "Osiągnięto limit żądań — spróbuj ponownie za ~{{seconds}} sekundy.",
-      "rateLimitSeconds_many": "Osiągnięto limit żądań — spróbuj ponownie za ~{{seconds}} sekund.",
-      "rateLimitSeconds_other": "Osiągnięto limit żądań — spróbuj ponownie za ~{{seconds}} sekundy.",
-      "reauth": "Twoje logowanie do {{provider}} nie jest już ważne. Zaloguj się ponownie, aby kontynuować.",
       "reauthSetup": "Twoje logowanie do {{provider}} nie jest już ważne. Otwórz Konfigurację i zaloguj się ponownie.",
       "unknown": "Przepraszam, coś poszło nie tak. Spróbuj ponownie.",
       "openRouterCredits": "Na Twoim koncie {{openrouter}} jest za mało środków. Dodaj środki w {{openrouter}}, a potem wyślij wiadomość ponownie.",
@@ -2237,7 +1976,13 @@
       "freeCoachCredits": "Twoje darmowe kredyty się skończyły. Otwórz {{product}} na komputerze, aby wybrać inne AI.",
       "freeCoachNotEnough": "Zostało za mało darmowych kredytów na odpowiedź. Otwórz {{product}} na komputerze, aby wybrać inne AI.",
       "freeCoachOtherDevice": "Free Coach jest zalogowany na innym urządzeniu. Otwórz {{product}} na komputerze, aby zalogować się ponownie.",
-      "providerRefused": "{{provider}} odrzucił żądanie. Wybierz inny model lub inne AI w Ustawieniach, a potem wyślij wiadomość ponownie."
+      "noteSaved": "Trener zapisał notatkę, ale twoja wiadomość została bez odpowiedzi.",
+      "noteSavedInfoLabel": "Co poszło nie tak",
+      "noteSavedReplyCut": "Trener zapisał notatkę, ale odpowiedź się urwała.",
+      "providerRefused": "{{provider}} odrzucił żądanie. Wybierz inny model lub inne AI w Ustawieniach, a potem wyślij wiadomość ponownie.",
+      "replyCut": "Odpowiedź urwała się przed końcem.",
+      "replyCutInfo": "Spróbuj ponownie pisze w to miejsce nową odpowiedź, a Odrzuć zostawia to, co tu jest.",
+      "replyCutInfoLabel": "Co robią Spróbuj ponownie i Odrzuć"
     },
     "fallback": {
       "stepLimit": "Podczas zbierania danych zabrakło mi kroków — poproś mnie o kontynuację, a wrócę do miejsca, w którym przerwałem.",
@@ -2258,201 +2003,9 @@
       "prepared": "Przegląd treningów jest gotowy do zatwierdzenia.",
       "savedInformationFailed": "Zapisałem twoje informacje, ale nie udało mi się przygotować przeglądu treningów."
     },
-    "proposal": {
-      "create": "Utwórz trening „{{name}}” na {{date}}",
-      "createFallback": "Utwórz trening",
-      "createStrength": "Utwórz trening siłowy „{{name}}” na {{date}}",
-      "createStrengthFallback": "Utwórz trening siłowy",
-      "date": "datę na {{date}}",
-      "delete": "Usuń trening „{{name}}” z {{date}}",
-      "description": "opis",
-      "duration_one": "czas trwania na {{seconds}} sekundę",
-      "duration_few": "czas trwania na {{seconds}} sekundy",
-      "duration_many": "czas trwania na {{seconds}} sekund",
-      "duration_other": "czas trwania na {{seconds}} sekundy",
-      "name": "nazwę na „{{name}}”",
-      "savePlan": "Zapisz plan treningowy — zastąpi obecnie zapisany plan",
-      "savePlanDetail": "Zapisz plan treningowy — zastąpi obecnie zapisany plan — {{detail}}",
-      "selectedFields": "wybrane pola",
-      "structure": "strukturę treningu",
-      "trainingLoad": "obciążenie treningowe na {{load}}",
-      "unnamed": "Trening bez nazwy",
-      "update": "Zaktualizuj trening „{{name}}” z {{date}} — {{detail}}"
-    },
     "refusal": {
       "spendCapReached": "Dzisiejsze wydatki na model językowy osiągnęły twój dzienny limit {{cap}}, więc trener nie odpowiedział. Aby kontynuować dziś, podnieś limit albo przełącz na Ostrzegaj w Ustawienia › Wydatki."
     }
-  },
-  "telegram": {
-    "capture": {
-      "code": "Odczytywanie identyfikatora dla {{username}}. Kod parowania: {{code}}",
-      "invalidBot": "Token bota nie wskazuje prawidłowego bota {{service}}.",
-      "sendCode": "Wyślij ten kod botowi ze swojego konta."
-    },
-    "confirmation": {
-      "cancel": "Anuluj",
-      "canceled": "Anulowano — nic się nie zmieniło.",
-      "confirm": "Potwierdź",
-      "expired": "Ta propozycja wygasła — poproś ponownie, a przygotuję ją jeszcze raz."
-    },
-    "error": {
-      "delivery": "Przygotowałem odpowiedź, ale {{service}} miał problem z jej dostarczeniem. Wyślij „{{keyword}}”, a wyślę tę samą odpowiedź ponownie.",
-      "transport": "Przepraszam, coś poszło nie tak. Spróbuj ponownie."
-    },
-    "language": {
-      "automatic": "Automatycznie",
-      "choose": "Wybierz swój język",
-      "environment": "Zmienna {{variable}} ustawia język na {{language}}. Poniższe wybory są zapisywane, ale pozostaną nieaktywne, dopóki nie usuniesz zmiennej.",
-      "environmentWins": "Zapisano. Obecnie pierwszeństwo ma {{variable}}."
-    },
-    "menu": {
-      "plan": "Utwórz plan treningowy",
-      "review": "Przeanalizuj ostatni trening",
-      "start": "Rozpocznij nową sesję",
-      "status": "Sprawdź obecne wytrenowanie, zmęczenie i formę",
-      "sync": "Wymuś odświeżenie danych treningowych z {{service}}",
-      "update": "Sprawdź i zainstaluj aktualizacje",
-      "version": "Pokaż obecną wersję",
-      "whatsnew": "Zobacz zmiany w najnowszej wersji",
-      "workout": "Pokaż dzisiejszy trening",
-      "feedback": "Wyślij notatkę do autorek i autorów Enduragent"
-    },
-    "pairing": {
-      "askOwner": "W przeciwnym razie poproś właściciela bota o przyznanie dostępu twojemu identyfikatorowi użytkownika.",
-      "desktopApproval": "Otwórz {{product}} → Ustawienia → Telegram, aby zatwierdzić.",
-      "desktopIdentity": "Twój identyfikator użytkownika {{service}} to",
-      "identity": "Cześć, {{name}} — twój identyfikator użytkownika {{service}} to",
-      "owner": "Jeśli jesteś właścicielem bota:",
-      "private": "Ten bot jest prywatny.",
-      "run": "uruchom",
-      "shell": "w powłoce na komputerze, na którym działa bot, a następnie wyślij wiadomość ponownie.",
-      "unnamed": "sportowcu"
-    },
-    "plan": {
-      "failed": "Przepraszam, coś poszło nie tak podczas tworzenia planu. Spróbuj ponownie.",
-      "working": "Analizuję twoje dane i tworzę plan…"
-    },
-    "release": {
-      "desktopReleaseNotes": "Otwórz aplikację komputerową, aby zobaczyć informacje o wydaniu.",
-      "desktopUpdateDescription": "Sprawdź aktualizacje w aplikacji komputerowej",
-      "desktopUpdateNotice": "Aktualizacje instaluje się z aplikacji komputerowej.",
-      "failed": "Przepraszam, nie udało się pobrać informacji o wydaniu. Spróbuj ponownie.",
-      "fetchUnavailable": "Nie udało się pobrać informacji o wydaniu z {{service}}. Zobacz {{url}}",
-      "fullNotes": "Pełne informacje: {{url}}",
-      "heading": "**Co nowego w {{version}}**",
-      "install": "Używasz wersji {{current}}. Wyślij {{command}}, aby zainstalować {{latest}}.",
-      "noSummary": "_Dla tego wydania nie przygotowano podsumowania dla sportowców._",
-      "repositoryMissing": "Nie udało się znaleźć repozytorium {{service}} dla {{binary}}.",
-      "unavailable": "Nie udało się połączyć z {{service}}, aby sprawdzić najnowszą wersję. Spróbuj później.",
-      "upToDate": "Masz aktualną wersję.",
-      "working": "Pobieranie informacji o wydaniu…"
-    },
-    "resend": {
-      "missing": "Nie mam ostatniej odpowiedzi do ponownego wysłania."
-    },
-    "review": {
-      "failed": "Przepraszam, coś poszło nie tak podczas analizy treningu. Spróbuj ponownie.",
-      "working": "Analizuję twój ostatni trening…",
-      "workingWithArgs": "Analizuję twój ostatni trening ({{args}})…"
-    },
-    "security": {
-      "allowlist_one": "[security] Lista dozwolonych nadawców {{service}}: tryb {{policy}} ({{formattedCount}} dozwolony nadawca, główny: {{primary}}). Źródło: {{source}}.",
-      "allowlist_few": "[security] Lista dozwolonych nadawców {{service}}: tryb {{policy}} ({{formattedCount}} dozwolonych nadawców, główny: {{primary}}). Źródło: {{source}}.",
-      "allowlist_many": "[security] Lista dozwolonych nadawców {{service}}: tryb {{policy}} ({{formattedCount}} dozwolonych nadawców, główny: {{primary}}). Źródło: {{source}}.",
-      "allowlist_other": "[security] Lista dozwolonych nadawców {{service}}: tryb {{policy}} ({{formattedCount}} dozwolonego nadawcy, główny: {{primary}}). Źródło: {{source}}.",
-      "authorization": "Autoryzacja nadawcy {{service}}",
-      "commitUncertain": "Nie można potwierdzić zapisu autoryzacji nadawcy {{service}}.",
-      "commitUncertainAt": "Nie można potwierdzić zapisu autoryzacji nadawcy {{service}} w {{path}}.",
-      "emptyAllowlist": "[security] {{diagnostic}}: tryb listy dozwolonych nadawców bez prawidłowych wpisów {{field}}; przełączanie na default-pairing.",
-      "invalidEntry": "[security] {{diagnostic}}: odrzucono nieprawidłowy wpis {{entry}} w {{field}}.",
-      "invalidEntryPrivate": "[security] {{diagnostic}}: odrzucono nieprawidłowy wpis {{field}}.",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" nie jest prawidłowym identyfikatorem użytkownika {{service}} (wymagana dodatnia liczba całkowita o co najmniej {{minimumDigits}} cyfrach, bez zera na początku). Zastosowano ustawienie domyślne.",
-      "invalidField": "[security] {{diagnostic}}: nieprawidłowe {{field}}; przełączanie na default-pairing.",
-      "invalidJson": "[security] {{path}} nie jest prawidłowym {{format}} ({{error}}); przełączanie na default-pairing.",
-      "invalidSender": "Nieprawidłowy identyfikator nadawcy {{id}}: wymagana dodatnia liczba całkowita (co najmniej {{minimumDigits}} cyfr, bez zera na początku).",
-      "lockFailed": "Nie udało się uzyskać blokady {{path}} po ponownej próbie odzyskania nieaktualnej blokady.",
-      "lockHeld": "Blokada autoryzacji nadawcy {{service}} jest zajęta.",
-      "lockHeldByProcess": "Inny proces {{process}} zajmuje {{path}}; spróbuj ponownie za chwilę.",
-      "middlewareError": "[security] błąd warstwy pośredniczącej: {{error}}",
-      "mutationNotWritten": "Zmiana nadawcy w aplikacji komputerowej zakończyła się bez zapisu.",
-      "none": "brak",
-      "noSenders": "[security] Brak skonfigurowanych dozwolonych nadawców. Wyślij prywatną wiadomość do bota, aby otrzymać swój identyfikator użytkownika, a następnie uruchom `{{command}}`, aby przyznać sobie dostęp.",
-      "permissions": "[security] Zaostrzono uprawnienia {{path}} z {{previous}} na {{next}}.",
-      "recoveryRequired": "Wymagane odzyskanie autoryzacji nadawcy {{service}}.",
-      "recoveryRequiredAt": "Wymagane odzyskanie autoryzacji nadawcy {{service}} w {{path}}.",
-      "serving": "[security] Otwarty dostęp do wiadomości prywatnych: obsługiwanie nadawcy {{senderId}} spoza listy dozwolonych.",
-      "open_one": "[security] OSTRZEŻENIE: dostęp do wiadomości prywatnych jest OTWARTY — bot odpowie KAŻDEMU użytkownikowi {{service}}, który go znajdzie.\n[security] OSTRZEŻENIE: usuń zmienną {{variable}}, aby przywrócić listę dozwolonych nadawców i parowanie.\n[security] Zapisana lista dozwolonych nadawców: {{formattedCount}} nadawca (główny: {{primary}}). Źródło: {{source}}.",
-      "open_few": "[security] OSTRZEŻENIE: dostęp do wiadomości prywatnych jest OTWARTY — bot odpowie KAŻDEMU użytkownikowi {{service}}, który go znajdzie.\n[security] OSTRZEŻENIE: usuń zmienną {{variable}}, aby przywrócić listę dozwolonych nadawców i parowanie.\n[security] Zapisana lista dozwolonych nadawców: {{formattedCount}} nadawców (główny: {{primary}}). Źródło: {{source}}.",
-      "open_many": "[security] OSTRZEŻENIE: dostęp do wiadomości prywatnych jest OTWARTY — bot odpowie KAŻDEMU użytkownikowi {{service}}, który go znajdzie.\n[security] OSTRZEŻENIE: usuń zmienną {{variable}}, aby przywrócić listę dozwolonych nadawców i parowanie.\n[security] Zapisana lista dozwolonych nadawców: {{formattedCount}} nadawców (główny: {{primary}}). Źródło: {{source}}.",
-      "open_other": "[security] OSTRZEŻENIE: dostęp do wiadomości prywatnych jest OTWARTY — bot odpowie KAŻDEMU użytkownikowi {{service}}, który go znajdzie.\n[security] OSTRZEŻENIE: usuń zmienną {{variable}}, aby przywrócić listę dozwolonych nadawców i parowanie.\n[security] Zapisana lista dozwolonych nadawców: {{formattedCount}} nadawcy (główny: {{primary}}). Źródło: {{source}}."
-    },
-    "session": {
-      "resetCaveat": "Uwaga: nie udało mi się w pełni zresetować poprzedniej sesji, więc część wcześniejszego kontekstu może nadal być używana.",
-      "resetFailed": "Coś poszło nie tak podczas resetowania sesji — twoja historia pozostała bez zmian. Spróbuj ponownie użyć {{command}}."
-    },
-    "snapshot": {
-      "failed": "Przepraszam, coś poszło nie tak podczas wyświetlania migawki.",
-      "help": "{{raw}}    — wyświetl {{file}} przed selekcją danych (lub jedną sekcję)\n{{help}}             — pokaż tę listę\n\nPrzyszłe warianty {{command}} udostępnią metryki, aktywności, samopoczucie,\ninterwały, trasy, historię, FTP i wyniki walidacji. Na razie działa tylko\n{{rawCommand}}.",
-      "interrupted": "Przerwano migawkę przy części {{chunk}} z {{total}}. Uruchom ponownie {{command}} lub {{sectionCommand}}, aby wyświetlić tylko jedną część.",
-      "notSynced": "Warstwa Reference nie została jeszcze zsynchronizowana — najpierw spróbuj `{{command}}`.",
-      "operatorOnly": "Surowe migawki są dostępne tylko dla głównego operatora.",
-      "unknownSection": "Nieznana sekcja: `{{section}}`.\n\nPrawidłowe sekcje: {{sections}}."
-    },
-    "status": {
-      "working": "Pobieram dane o twoim wytrenowaniu…"
-    },
-    "sync": {
-      "complete": "Synchronizacja ✅",
-      "cooldown": "Dopiero co zakończyła się synchronizacja — zaczekaj {{seconds}} s, zanim wymusisz kolejne odświeżenie.",
-      "desktopComplete": "Synchronizacja zakończona — twoje dane treningowe są aktualne.",
-      "desktopReferenceFailed": "Dane treningowe zostały zsynchronizowane, ale nie udało się odświeżyć danych trenera. Spróbuj ponownie użyć {{command}}.",
-      "desktopUnchanged": "Dane są już aktualne — nie znaleziono nowych danych treningowych.",
-      "elapsed": "{{timestamp}} ({{elapsed}})",
-      "failed": "Przepraszam, coś poszło nie tak podczas synchronizacji. Spróbuj ponownie.",
-      "future": "{{timestamp}} (w przyszłości — sprawdź zegar systemowy)",
-      "hoursAgo": "{{hours}} godz. temu",
-      "lastSync": "Ostatnia synchronizacja: {{timestamp}}",
-      "minutesAgo": "{{minutes}} min temu",
-      "refreshed": "Odświeżono: {{sections}}",
-      "running": "Synchronizacja już trwa — zakończy się za około {{minutes}} min; wtedy twoje dane będą aktualne.",
-      "secondsAgo": "{{seconds}} s temu",
-      "unchanged": "Dane są już aktualne — nic się nie zmieniło od ostatniej synchronizacji.",
-      "unreachable": "Nie mogę teraz połączyć się z {{service}}.",
-      "working": "Synchronizuję dane treningowe z {{service}}…",
-      "restricted_one": "{{source}} ukrywa {{number}} z {{total}} aktywności, więc nie jest ona uwzględniona. {{source}} nie zezwala narzędziom AI innych firm na korzystanie z danych z jego API. Aby uwzględniać przyszłe przejazdy, połącz źródło rejestrowania aktywności bezpośrednio z {{service}} i zachowaj połączenie z {{source}}. Dla wcześniejszych przejazdów użyj {{importAction}} w ustawieniach {{service}}; wymaga to subskrypcji wspierającej {{service}}.",
-      "restricted_few": "{{source}} ukrywa {{number}} z {{total}} aktywności, więc nie są one uwzględnione. {{source}} nie zezwala narzędziom AI innych firm na korzystanie z danych z jego API. Aby uwzględniać przyszłe przejazdy, połącz źródło rejestrowania aktywności bezpośrednio z {{service}} i zachowaj połączenie z {{source}}. Dla wcześniejszych przejazdów użyj {{importAction}} w ustawieniach {{service}}; wymaga to subskrypcji wspierającej {{service}}.",
-      "restricted_many": "{{source}} ukrywa {{number}} z {{total}} aktywności, więc nie są one uwzględnione. {{source}} nie zezwala narzędziom AI innych firm na korzystanie z danych z jego API. Aby uwzględniać przyszłe przejazdy, połącz źródło rejestrowania aktywności bezpośrednio z {{service}} i zachowaj połączenie z {{source}}. Dla wcześniejszych przejazdów użyj {{importAction}} w ustawieniach {{service}}; wymaga to subskrypcji wspierającej {{service}}.",
-      "restricted_other": "{{source}} ukrywa {{number}} z {{total}} aktywności, więc nie są one uwzględnione. {{source}} nie zezwala narzędziom AI innych firm na korzystanie z danych z jego API. Aby uwzględniać przyszłe przejazdy, połącz źródło rejestrowania aktywności bezpośrednio z {{service}} i zachowaj połączenie z {{source}}. Dla wcześniejszych przejazdów użyj {{importAction}} w ustawieniach {{service}}; wymaga to subskrypcji wspierającej {{service}}."
-    },
-    "update": {
-      "available": "Dostępna aktualizacja: {{current}} → {{latest}}\n{{updateInstruction}}\n\nDostępna aplikacja komputerowa dla {{platform}}: {{desktopUrl}}",
-      "checkFailed": "Nie udało się sprawdzić aktualizacji. Spróbuj później.",
-      "checking": "Sprawdzanie aktualizacji…",
-      "failed": "Aktualizacja nie powiodła się. Uruchom ręcznie `{{command}}`.",
-      "installing": "Aktualizowanie {{current}} → {{latest}}…\nBot zatrzyma się po instalacji. Uruchom `{{command}}`, aby włączyć go ponownie.",
-      "instruction": "Wyślij {{whatsnew}}, aby zobaczyć zmiany, lub {{update}}, aby zainstalować.",
-      "latest": "Masz najnowszą wersję ({{version}}).",
-      "managedInstruction": "Wyślij {{whatsnew}}, aby zobaczyć zmiany. {{notice}}",
-      "operatorOnly": "Tylko właściciel bota może instalować aktualizacje.",
-      "prepareFailed": "Nie udało się teraz bezpiecznie przygotować aktualizacji. Spróbuj ponownie użyć {{command}} za chwilę."
-    },
-    "welcome": "Witaj w {{product}}!\n\nJestem twoim trenerem kolarskim AI. Mogę tworzyć plany treningowe, proponować treningi i śledzić twoje wytrenowanie na podstawie danych z {{service}}.\n\nPolecenia:\n{{plan}} — Utwórz plan treningowy\n{{workout}} — Pokaż dzisiejszy trening\n{{status}} — Sprawdź obecne wytrenowanie, zmęczenie i formę\n{{review}} — Przeanalizuj ostatni trening\n{{feedback}} — Wyślij notatkę do autorek i autorów Enduragent\n{{sync}} — Wymuś odświeżenie danych treningowych z {{service}}\n{{version}} — Pokaż obecną wersję\n{{whatsnew}} — Zobacz zmiany w najnowszej wersji\n{{update}} — {{updateDescription}}\n\nMożesz też po prostu porozmawiać ze mną o swoim treningu!",
-    "workout": {
-      "working": "Sprawdzam twoją formę i plan…"
-    },
-    "feedback": {
-      "failed": "Nie udało się wysłać tej notatki. Spróbuj za chwilę.",
-      "sent": "Dzięki — otrzymaliśmy twoją notatkę.",
-      "tooLong": "Zmniejsz notatkę do {{limit}} znaków lub mniej. Nic nie zostało wysłane.",
-      "usage": "Wyślij /feedback, a potem swoją notatkę. Przykład: /feedback ekran planu jest trudny do odczytania."
-    },
-    "usage": {
-      "on": "[usage] Anonimowe dane o użytkowaniu są włączone. Nie jest wysyłany tekst wiadomości ani dane treningowe. Wyłączenie: {{telemetryVariable}} lub {{doNotTrackVariable}}",
-      "off": "[usage] Dane o użytkowaniu są wyłączone ({{variable}}). Codzienne sprawdzanie wersji nadal działa.",
-      "offNoCheck": "[usage] Dane o użytkowaniu są wyłączone ({{variable}}). Codzienne sprawdzanie wersji też jest wyłączone ({{checkVariable}}).",
-      "ci": "[usage] Dane o użytkowaniu są wyłączone w CI."
-    },
-    "welcomeUsage": "Ten bot wysyła anonimowe dane o użytkowaniu do {{product}}, np. ile wiadomości zostało wysłanych. Nigdy to, co piszesz, twój plan ani twoje jazdy. Osoba, która prowadzi tego bota, może to wyłączyć."
   },
   "desktop": {
     "credentials": {
@@ -2502,78 +2055,6 @@
       "quit": "Zamknij {{product}}",
       "settings": "Ustawienia…",
       "startAtLogin": "Uruchamiaj w tle po zalogowaniu"
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "Zastosować wszystkie sprawdzone zmiany?",
-      "dismissPrompt": "Anulować pozostałe zmiany?",
-      "retryPrompt": "Ponowić pozostałe zmiany?",
-      "retryRemaining": "Ponów pozostałe",
-      "terminalDismissPrompt": "Wpisz {{cancel}}, aby anulować, lub wiadomość do trenera.",
-      "terminalPrompt": "Wpisz {{action}}, aby zastosować zmiany, {{cancel}}, aby anulować, lub wiadomość, aby zmodyfikować propozycję."
-    },
-    "outcome": {
-      "accountChanged": "Konto kalendarza zmieniło się; nie można użyć tego zatwierdzenia.",
-      "canceled": "Pozostałe zmiany zostały anulowane.",
-      "cannotVerify": "Nie udało się zweryfikować kalendarza.",
-      "coachOnly": "Można zmieniać tylko treningi utworzone przez trenera.",
-      "complete": "Wszystkie sprawdzone zmiany zostały wykonane.",
-      "incomplete": "Nie udało się przygotować całej propozycji. Zatwierdzenie nie jest dostępne. Poproś trenera o ponowne przygotowanie całego zestawu.",
-      "invalidAction": "To zatwierdzenie nie jest już aktywne.",
-      "noAdditional": "Nie zastosowano żadnych dodatkowych zmian.",
-      "noChanges": "Nie zastosowano żadnych zmian.",
-      "pastProtected": "Minione treningi są chronione.",
-      "recoveredDeleteAbsent": "Treningu {{label}} nie ma w intervals.icu, ale odpowiedź na usunięcie nie została zapisana. To nie jest potwierdzone usunięcie przez trenera. Sprawdź pozostałą pracę przed ponowieniem.",
-      "recoveredObserved": "Żądany trening jest obecny, ale pierwotna odpowiedź nie została zapisana. Sprawdź pozostałą pracę przed ponowieniem.",
-      "recoveredStopped": "Wykonywanie zatrzymało się przed kolejną zapisaną próbą. Sprawdź pozostałe zmiany.",
-      "recoveredUncertain": "Odpowiedź kalendarza nie została zapisana. Ponawianie jest wyłączone, dopóki wynik pozostaje niepewny. Zapisany wynik zostanie sprawdzony po ponownym uruchomieniu.",
-      "refresh": "Sprawdź zaktualizowaną propozycję przed ponownym zatwierdzeniem.",
-      "rejected": "Kalendarz odrzucił {{label}}. Pozostała praca została zatrzymana; sprawdź ją przed ponowieniem.",
-      "supersededApproval": "Poprzednie zatwierdzenie nie jest już aktywne. Sprawdź obecną propozycję.",
-      "uncertain": "Wynik dla {{label}} jest niepewny. Nie próbowano dalszych zmian. Ponawianie jest wyłączone do czasu zweryfikowania wyniku. Zapisany wynik zostanie sprawdzony po ponownym uruchomieniu.",
-      "workoutOnly": "Można zmieniać tylko zaplanowane treningi.",
-      "wrongAction": "Użyj działania dostępnego przy tym przeglądzie."
-    },
-    "review": {
-      "action": {
-        "add": "Dodaj",
-        "delete": "Usuń",
-        "edit": "Edytuj"
-      },
-      "add": "{{index}}. Dodaj: {{details}}\n{{effort}}",
-      "alreadyCompleted": "Już wykonane:",
-      "changed": "{{name}} zmienił się w intervals.icu: {{changes}}.",
-      "confirmed": "potwierdzone",
-      "descriptionUnavailable": "Opis niedostępny",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\nSzacowane obciążenie treningowe: {{load}}\n{{structure}}",
-      "durationUnavailable": "czas trwania niedostępny",
-      "edit": "{{index}}. Edytuj trening\nObecny: {{current}}\nProponowany: {{proposed}}",
-      "estimatedLoad": "Szacowane obciążenie treningowe: {{load}}.",
-      "field": {
-        "date": "data",
-        "description": "opis",
-        "duration": "czas trwania",
-        "name": "nazwa",
-        "structure": "struktura wysiłku",
-        "trainingLoad": "obciążenie treningowe",
-        "effort": "wysiłek"
-      },
-      "fieldChanged": "Zmieniono: {{field}}",
-      "kept": "Zachowane istniejące treningi:",
-      "minutes": "{{minutes}} min",
-      "observed": "zaobserwowano żądany stan; nie otrzymano odpowiedzi",
-      "position": "{{current}} z {{total}}",
-      "remove": "{{index}}. Usuń ten trening:\n{{details}}",
-      "summary": "Dodane: {{adds}}, edytowane: {{edits}}, usunięte: {{deletions}} · {{duration}} dla dodanych lub edytowanych treningów",
-      "title": "Sprawdź wszystkie zmiany treningów",
-      "totalUnavailable": "Łączny czas trwania niedostępny",
-      "unavailable": "niedostępne",
-      "structureDetails": "Etapy treningu:\n{{steps}}",
-      "structureUnavailable": "Etapy treningu są niedostępne",
-      "structureChanged": "Szczegóły etapów treningu uległy zmianie",
-      "proposedRevision": "Zmiany w tej propozycji:\n{{changes}}\nWszystkie pozostałe proponowane treningi pozostają bez zmian.",
-      "revised": "{{name}}: {{changes}}"
     }
   },
   "coachChat": {
@@ -2750,8 +2231,6 @@
       "freeModel": "Używasz darmowego modelu {{provider}}, który ma ograniczoną liczbę darmowych zapytań dziennie.",
       "freeModelInfo": "{{provider}} pozwala na ograniczoną liczbę darmowych zapytań dziennie, a jedna odpowiedź może zużyć kilka.",
       "freeModelInfoLabel": "O darmowym modelu {{provider}}",
-      "interruptedNothingSaved": "Odpowiedź została przerwana, zanim cokolwiek z niej zapisano.",
-      "keptAtStop": "Zostaje tylko część zapisana w chwili naciśnięcia Zatrzymaj.",
       "key": {
         "addApiCredit": "Dodaj środki na API",
         "auth": "{{provider}} nie zaakceptował tego klucza.",
@@ -2779,6 +2258,7 @@
       "refused": "{{provider}} odrzucił to żądanie.",
       "check": {
         "notAnswering": "{{provider}} nie odpowiedział na wiadomość testową, więc odpowiedzi mogą się nie udać.",
+        "refused": "{{provider}} odrzucił twoją ostatnią wiadomość, więc wyślij kolejną, aby spróbować ponownie.",
         "unreachable": "{{product}} nie mógł połączyć się z {{provider}}, więc odpowiedzi mogą się nie udać."
       }
     },
@@ -2998,7 +2478,12 @@
         "totals_one": "{{workouts}} trening, łącznie {{hours}} godz.",
         "totals_other": "{{workouts}} treningu, łącznie {{hours}} godz.",
         "totals_few": "{{workouts}} treningi, łącznie {{hours}} godz.",
-        "totals_many": "{{workouts}} treningów, łącznie {{hours}} godz."
+        "totals_many": "{{workouts}} treningów, łącznie {{hours}} godz.",
+        "titleBase_one": "{{weeks}}-tygodniowy plan bazowy",
+        "titleBase_few": "{{weeks}}-tygodniowy plan bazowy",
+        "titleBase_many": "{{weeks}}-tygodniowy plan bazowy",
+        "titleBase_other": "{{weeks}}-tygodniowy plan bazowy",
+        "baseNote": "Ten plan bazowy kończy się {{end}}; {{name}} jest później, {{date}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} tydzień",
@@ -3107,7 +2592,9 @@
         "updated_one": "Uwzględniono {{limits}} limit",
         "updated_other": "Uwzględniono {{limits}} limitu",
         "updated_few": "Uwzględniono {{limits}} limity",
-        "updated_many": "Uwzględniono {{limits}} limitów"
+        "updated_many": "Uwzględniono {{limits}} limitów",
+        "addFirst": "Dodaj limity",
+        "needsWorkingAi": "Twój trener potrzebuje działającej AI, aby odczytać te limity."
       },
       "newPlan": "Nowy plan",
       "noWorkouts": "Brak treningów w tym tygodniu.",
@@ -3228,7 +2715,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}}, {{target}}",
         "steady": "{{duration}}, {{target}}"
-      }
+      },
+      "pickDaily": "Przejazdy wybierasz dzień po dniu na czacie.",
+      "untilApprove": "Nic nie trafi do intervals.icu, dopóki nie zatwierdzisz."
     },
     "planReference": {
       "active": "Aktywne",
@@ -3268,6 +2757,7 @@
       "spendCap": "Osiągnięto dzienny limit wydatków, więc wyślemy to jutro albo po podniesieniu limitu."
     },
     "reply": {
+      "notComplete": "Ta odpowiedź nie jest pełna.",
       "readingData": "Sprawdzanie twoich danych treningowych…",
       "stopFailed": "Nie udało się zatrzymać odpowiedzi. Naciśnij Zatrzymaj jeszcze raz.",
       "thinking": "Trener odpowiada…"

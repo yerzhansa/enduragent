@@ -13,7 +13,7 @@ function formatDecimal(value: number, format: Phrasebook["format"]): string {
 }
 
 export function formatUpdateDownloadDetail(
-  version: string,
+  version: string | undefined,
   progress: DesktopUpdateDownloadProgress,
   phrasebook: Pick<Phrasebook, "say" | "format">,
 ): string {
@@ -25,41 +25,34 @@ export function formatUpdateDownloadDetail(
   const transferred = formatDecimal(progress.transferredBytes / BYTES_PER_MEGABYTE, format);
   const total = formatDecimal(progress.totalBytes / BYTES_PER_MEGABYTE, format);
   const speedMegabytes = progress.bytesPerSecond / BYTES_PER_MEGABYTE;
+  const numbers = { percent, transferred, total };
   if (Math.round(speedMegabytes * 10) >= 1) {
-    return say("settings.application.downloadingProgressWithSpeed", {
-      version,
-      percent,
-      transferred,
-      total,
-      speed: formatDecimal(speedMegabytes, format),
-    });
+    const speed = formatDecimal(speedMegabytes, format);
+    return version === undefined
+      ? say("settings.application.downloadingUpdateProgressWithSpeed", { ...numbers, speed })
+      : say("settings.application.downloadingProgressWithSpeed", { version, ...numbers, speed });
   }
-  return say("settings.application.downloadingProgress", {
-    version,
-    percent,
-    transferred,
-    total,
-  });
+  return version === undefined
+    ? say("settings.application.downloadingUpdateProgress", numbers)
+    : say("settings.application.downloadingProgress", { version, ...numbers });
 }
 
 export function formatUpdateDownloadAnnouncement(
-  version: string,
+  version: string | undefined,
   progress: DesktopUpdateDownloadProgress | undefined,
-  phrasebook: Pick<Phrasebook, "say" | "format">,
+  { say, format }: Pick<Phrasebook, "say" | "format">,
 ): string {
-  if (progress === undefined) {
-    return phrasebook.say("settings.application.downloading", { version });
-  }
   const milestone =
-    Math.floor(progress.percent / ANNOUNCEMENT_STEP_PERCENT) * ANNOUNCEMENT_STEP_PERCENT;
+    progress === undefined
+      ? 0
+      : Math.floor(progress.percent / ANNOUNCEMENT_STEP_PERCENT) * ANNOUNCEMENT_STEP_PERCENT;
   if (milestone < ANNOUNCEMENT_STEP_PERCENT) {
-    return phrasebook.say("settings.application.downloading", { version });
+    return version === undefined
+      ? say("settings.application.downloadingUpdate")
+      : say("settings.application.downloading", { version });
   }
-  return phrasebook.say("settings.application.downloadingMilestone", {
-    version,
-    percent: phrasebook.format.number(milestone, {
-      useGrouping: false,
-      maximumFractionDigits: 0,
-    }),
-  });
+  const percent = format.number(milestone, { useGrouping: false, maximumFractionDigits: 0 });
+  return version === undefined
+    ? say("settings.application.downloadingUpdateMilestone", { percent })
+    : say("settings.application.downloadingMilestone", { version, percent });
 }

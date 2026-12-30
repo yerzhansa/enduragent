@@ -6,13 +6,7 @@ import {
   parseCanonicalProjectionValue,
 } from "@enduragent/kernel/reference/local-bundle";
 import type { SourceWatermark, SyncBudget } from "@enduragent/kernel/store";
-import {
-  landWellnessRow,
-  mapActivityLanding,
-  mapSettingsLanding,
-  normalizeStreamLanding,
-  type WellnessLanding,
-} from "./landing.js";
+import { mapActivityLanding, mapSettingsLanding } from "./landing.js";
 import {
   civilDateEpochSeconds,
   compareBinary,
@@ -40,7 +34,6 @@ import {
   rowInstant,
   settingEpoch,
   settingsIdentity,
-  streamUrl,
   ZIP_TYPE,
 } from "./source-requests.js";
 import {
@@ -90,10 +83,10 @@ export function createIntervalsIcuSource(
   ): AsyncGenerator<IntervalsIcuArtifact> {
     if (watermark.source !== "intervals-icu")
       throw new TypeError("source watermark does not belong to intervals.icu");
-    if (!["activities", "streams", "wellness", "settings", "bulk-fit"].includes(watermark.lane)) {
+    if (!["activities", "settings", "bulk-fit"].includes(watermark.lane)) {
       throw new TypeError("source lane is unsupported");
     }
-    const lane = watermark.lane as "activities" | "streams" | "wellness" | "settings" | "bulk-fit";
+    const lane = watermark.lane as "activities" | "settings" | "bulk-fit";
     const cursor = parseCursor(watermark.value, lane, range);
     const requester = createRequester({
       http: options.httpFactory({
@@ -127,46 +120,6 @@ export function createIntervalsIcuSource(
     }
     if (!requester.canRequest()) {
       yield* yieldCheckpoint(cursor);
-      return;
-    }
-
-    if (lane === "wellness") {
-      const transport = await fetchJson(requester, "wellness", {
-        method: "GET",
-        url: rangeUrl(athleteId, "wellness", cursor),
-      });
-      await options.archive.writeSnapshot(
-        transport,
-        rowInstant(civilDateEpochSeconds(cursor.requestStart ?? cursor.window_start)),
-      );
-      if (!Array.isArray(transport)) throw new TypeError("wellness response is invalid");
-      const landings: WellnessLanding[] = [];
-      for (const entry of transport) landings.push(await landWellnessRow(entry));
-      landings.sort((a, b) => compareBinary(a.cursorKey, b.cursorKey));
-      const remaining = landings.filter(
-        (landing) =>
-          cursor.last_key === null || compareBinary(landing.cursorKey, cursor.last_key) > 0,
-      );
-      let processedKey = cursor.last_key;
-      let processed = 0;
-      for (const landing of remaining) {
-        if (yielded >= budget.maxArtifacts) break;
-        const archive = await options.archive.writeSnapshot(landing.wire, landing.instant);
-        beforeYield();
-        yield {
-          kind: "snapshot",
-          source: "intervals-icu",
-          lane: "wellness",
-          externalId: landing.externalId,
-          archiveInstant: landing.instant,
-          archive,
-          payload: landing.wire,
-          landing: { kind: "wellness", row: landing.row },
-        };
-        processed += 1;
-        processedKey = landing.cursorKey;
-      }
-      yield* yieldCheckpoint(nextCursor(cursor, range, remaining.length - processed, processedKey));
       return;
     }
 
@@ -296,57 +249,6 @@ export function createIntervalsIcuSource(
     );
     let processedKey = cursor.last_key,
       processed = 0;
-
-    if (lane === "streams") {
-      for (const activity of remaining) {
-        if (yielded >= budget.maxArtifacts || !requester.canRequest()) break;
-        let transport: unknown;
-        try {
-          transport = await fetchJson(requester, "streams", {
-            method: "GET",
-            url: streamUrl(activity.externalId),
-          });
-        } catch (error) {
-          if (error instanceof IntervalsHttpError && error.status === 404) {
-            processed += 1;
-            processedKey = activity.key;
-            continue;
-          }
-          throw error;
-        }
-        const instant = rowInstant(activity.startUtc);
-        const archive = await options.archive.writeSnapshot(transport, instant);
-        const landingCopy = structuredClone(transport);
-        const normalized = options.acl.streams(landingCopy);
-        options.acl.assertClean(normalized);
-        const streamLanding = normalizeStreamLanding(normalized);
-        const normalizedPayloadJson = canonicalJson(streamLanding);
-        assertProjectionEvidenceEqual(
-          parseCanonicalProjectionValue(normalizedPayloadJson, "streams"),
-          streamLanding,
-          "streams",
-        );
-        const externalId = `streams:${activity.externalId}`;
-        beforeYield();
-        yield {
-          kind: "snapshot",
-          source: "intervals-icu",
-          lane: "streams",
-          externalId,
-          archiveInstant: instant,
-          archive,
-          payload: transport,
-          landing: { kind: "streams", sourceRecordExternalId: externalId, normalizedPayloadJson },
-        };
-        processed += 1;
-        processedKey = activity.key;
-      }
-      yield* yieldCheckpoint(
-        nextCursor(cursor, range, remaining.length - processed, processedKey),
-        droppedRows,
-      );
-      return;
-    }
 
     const withFile = remaining.filter((entry) => !hasNoFile(entry.row));
     const fitFile = async (id: string): Promise<Uint8Array | null> => {

@@ -15,9 +15,7 @@ function firstVariable(
 export function VariableText(props: {
   readonly text: string;
   readonly variables: readonly string[];
-  readonly mono: boolean;
 }): ReactElement {
-  if (!props.mono) return <>{props.text}</>;
   const parts: ReactNode[] = [];
   let rest = props.text;
   let hit = firstVariable(rest, props.variables);

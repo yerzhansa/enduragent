@@ -262,7 +262,9 @@ describe("every exit of a turn writes one cost row", () => {
       throw new Error("Provider returned an unexpected payload");
     });
 
-    await turn.chat("chat-write", "Remember that I ride on weekends.", "turn-write");
+    await expect(
+      turn.chat("chat-write", "Remember that I ride on weekends.", "turn-write"),
+    ).rejects.toThrow("Provider returned an unexpected payload");
 
     expect(turn.turnRows()).toEqual([
       expect.objectContaining({

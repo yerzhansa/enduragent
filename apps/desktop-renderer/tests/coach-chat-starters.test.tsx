@@ -1,12 +1,12 @@
 import type { ChatState } from "@enduragent/coach-contract";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
 import { chatState, startChatOnScreen, turnItem } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
 import { TEST_LLM_CONFIGURATION } from "./onboarding-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 describe("the starters of an empty Chat", () => {
   let chat: ReturnType<typeof startChatOnScreen>;

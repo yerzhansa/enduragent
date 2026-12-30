@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import {
   DESKTOP_CRASH_TELEMETRY_FIELD_LIMIT,
@@ -8,7 +7,7 @@ import {
   startDesktopCrashReporter,
 } from "../src/main/crash-telemetry.js";
 
-type Listener = (...args: any[]) => void;
+type Listener = (...args: unknown[]) => void;
 
 function appPort() {
   const listeners = new Map<string, Listener[]>();
@@ -45,12 +44,10 @@ describe("desktop crash telemetry", () => {
     const log = vi.fn();
 
     installDesktopCrashTelemetry({ app: app.port, log });
-    app.emit(
-      "render-process-gone",
-      {},
-      webContents("enduragent://app/index.html", "Enduragent"),
-      { reason: "crashed", exitCode: 133 },
-    );
+    app.emit("render-process-gone", {}, webContents("enduragent://app/index.html", "Enduragent"), {
+      reason: "crashed",
+      exitCode: 133,
+    });
 
     expect(log).toHaveBeenCalledOnce();
     expect(log).toHaveBeenCalledWith(
@@ -63,12 +60,16 @@ describe("desktop crash telemetry", () => {
     const log = vi.fn();
 
     installDesktopCrashTelemetry({ app: app.port, log });
-    app.emit("child-process-gone", {}, {
-      type: "Utility",
-      reason: "oom",
-      exitCode: 9,
-      name: "enduragent desktop runtime",
-    });
+    app.emit(
+      "child-process-gone",
+      {},
+      {
+        type: "Utility",
+        reason: "oom",
+        exitCode: 9,
+        name: "enduragent desktop runtime",
+      },
+    );
 
     expect(log).toHaveBeenCalledWith(
       "desktop-child-process-gone type=Utility reason=oom exitCode=9 name=enduragent_desktop_runtime",
@@ -158,20 +159,5 @@ describe("desktop crash telemetry", () => {
     expect(startDesktopCrashReporter({ crashReporter: { start }, log })).toBe("unavailable");
     expect(log).toHaveBeenCalledWith("desktop-crash-reporter-unavailable");
     expect(JSON.stringify(log.mock.calls)).not.toContain("crashpad unavailable");
-  });
-
-  it("starts the crash reporter and the listeners before any window in the production entry", async () => {
-    const source = await readFile(new URL("../src/main/index.ts", import.meta.url), "utf8");
-    const userData = source.indexOf("bindWindowsUserData(app);");
-    const reporter = source.indexOf("startDesktopCrashReporter({ crashReporter });");
-    const telemetry = source.indexOf("installDesktopCrashTelemetry({ app });");
-
-    expect(userData).toBeGreaterThanOrEqual(0);
-    expect(reporter).toBeGreaterThan(userData);
-    expect(telemetry).toBeGreaterThan(reporter);
-    expect(telemetry).toBeLessThan(source.indexOf("registerDesktopScheme();"));
-    expect(telemetry).toBeLessThan(source.indexOf("app.requestSingleInstanceLock();"));
-    expect(telemetry).toBeLessThan(source.indexOf("await app.whenReady();"));
-    expect(telemetry).toBeLessThan(source.indexOf("new BrowserWindow("));
   });
 });

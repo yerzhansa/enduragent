@@ -147,7 +147,6 @@ export interface ChatLineage {
 export type MaybePromise<T> = T | Promise<T>;
 
 export interface ChatStorePort {
-  hasSession(chatId: string): boolean;
   readonly conversationContext?: ConversationContextPort;
   load(chatId: string): MaybePromise<{ messages: ModelMessage[]; lastMessageTime: string | null }>;
   appendTurn(
@@ -168,10 +167,7 @@ export interface ChatStorePort {
     readonly lineage?: ChatLineage;
   }): MaybePromise<void>;
   overwriteHistory(chatId: string, messages: ModelMessage[]): MaybePromise<void>;
-  resetConversation(
-    input: ConversationResetInput,
-    options?: { readonly flushPending?: boolean },
-  ): void;
+  resetConversation(input: ConversationResetInput): void;
   loadUnflushedResetArchive(
     chatId: string,
   ): { readonly archiveRef: string; readonly messages: ModelMessage[] } | null;
@@ -407,18 +403,7 @@ export interface PlatformCalendarMutationsPort {
   deleteEvent(input: { eventId: number }): Promise<unknown>;
 }
 
-export interface ToolConfirmationPort {
-  readonly gatedToolNames: ReadonlySet<string>;
-  requiresConfirmation(input: { readonly chatId: string; readonly toolName: string }): boolean;
-  propose(input: {
-    readonly chatId: string;
-    readonly toolName: string;
-    readonly toolInput: unknown;
-    readonly run: () => Promise<unknown>;
-  }): Promise<unknown>;
-}
-
-export type WorkoutToolMode = "review-card" | "direct-with-confirmation" | "none";
+export type WorkoutToolMode = "review-card" | "none";
 
 export interface WorkoutToolPolicyPort {
   modeFor(chatId: string): WorkoutToolMode;
@@ -485,7 +470,7 @@ export type UsageCallOutcome = "ok" | "error";
 
 export type UsageErrorClass = FailureReason | "aborted";
 
-export type TurnErrorClass = UsageErrorClass | "budget";
+export type TurnErrorClass = UsageErrorClass | "budget" | "cut";
 
 export interface UsageLedgerLine {
   readonly ts: number;
@@ -635,6 +620,11 @@ export interface LanguageResolverPort {
   }): Promise<LanguageResolution>;
 }
 
+export interface SavedNote {
+  readonly kind: "daily" | "event" | "section";
+  readonly text: string;
+}
+
 export interface ClaimedTurn {
   readonly claimId: string;
   readonly turnId: string;
@@ -645,12 +635,14 @@ export interface ClaimedTurn {
     readonly attachmentIds: readonly string[];
   }[];
   readonly isOption: boolean;
+  readonly savedBefore?: readonly SavedNote[];
 }
 
 export interface ChatSenderPort {
   readonly chatId: string;
   claimed(): ClaimedTurn | null;
   refused(claimId: string, hold: AiFailedHold): void;
+  noteSaved(claimId: string, note: SavedNote): void;
   turnStored(turnId: string): Promise<void>;
 }
 
@@ -692,5 +684,4 @@ export interface EngineHostPorts {
   readonly claudeWorkingArea?: ClaudeWorkingAreaPort;
   readonly modelTransportDecorator?: ModelTransportDecorator;
   readonly onToolsAssembled?: (names: readonly string[]) => void;
-  readonly toolConfirmations?: ToolConfirmationPort;
 }

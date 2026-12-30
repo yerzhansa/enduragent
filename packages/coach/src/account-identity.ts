@@ -141,9 +141,6 @@ const lookupArchive: ArchiveManager = Object.freeze({
   async readArtifact() {
     throw new Error("lookup archive is write-only");
   },
-  async readSnapshot() {
-    throw new Error("lookup archive is write-only");
-  },
   async has() {
     return false;
   },

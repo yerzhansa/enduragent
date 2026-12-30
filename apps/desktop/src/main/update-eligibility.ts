@@ -9,6 +9,8 @@ export type DesktopUpdatePlatform = (typeof DESKTOP_UPDATE_SUPPORTED_PLATFORMS)[
 export const DESKTOP_UPDATE_PLATFORM_ACTIVATION: Readonly<Record<DesktopUpdatePlatform, boolean>> =
   Object.freeze({ darwin: true, win32: false });
 
+export const WINDOWS_STORE_UPDATES: boolean = false;
+
 interface OfficialDesktopReleaseInput {
   readonly isPackaged: boolean;
   readonly platform: NodeJS.Platform;
@@ -47,13 +49,17 @@ export function isOfficialDesktopRelease(input: OfficialDesktopReleaseInput): bo
   }
 }
 
+export function isStoreInstall(): boolean {
+  return process.windowsStore === true;
+}
+
 export function isDesktopUpdateReleaseEligible(
   input: OfficialDesktopReleaseInput & {
     readonly platformActivation?: Readonly<Record<DesktopUpdatePlatform, boolean>>;
     readonly storeOwnsUpdates?: boolean;
   },
 ): boolean {
-  if (input.storeOwnsUpdates ?? process.windowsStore === true) return false;
+  if (input.storeOwnsUpdates ?? isStoreInstall()) return false;
   const platformActivation = input.platformActivation ?? DESKTOP_UPDATE_PLATFORM_ACTIVATION;
   if (
     !DESKTOP_UPDATE_SUPPORTED_PLATFORMS.includes(input.platform as DesktopUpdatePlatform) ||

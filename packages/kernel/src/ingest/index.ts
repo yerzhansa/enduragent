@@ -1,15 +1,10 @@
 export * from "./types.js";
 export * from "./fit-row-mapper.js";
 export * from "./stream-codec.js";
-export {
-  deleteAllDerivedRowsInTransaction,
-  rebuildRawFile,
-  rebuildRawFileInTransaction,
-} from "./rebuild.js";
+export { deleteAllDerivedRowsInTransaction } from "./rebuild.js";
 export * from "./pool-size-rescale.js";
 export * from "./repair/index.js";
 export * from "./xml-types.js";
-export * from "./course-route.js";
 export * from "./tcx.js";
 export * from "./gpx.js";
 export * from "./xml-candidate.js";
@@ -22,6 +17,7 @@ export * from "./import-report.js";
 export * from "./dedup-rekey.js";
 export * from "./incremental-rekey.js";
 export * from "./settled-import.js";
+export { correctStoredRideDays } from "./stored-ride-day.js";
 export {
   childElements,
   parseXmlDocument,

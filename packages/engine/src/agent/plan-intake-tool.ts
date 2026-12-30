@@ -1,6 +1,6 @@
 import { tool, zodSchema } from "ai";
 import { PlanIntakePatchSchema, type PlanIntakePatch } from "@enduragent/coach-contract";
-import { getTurnContext } from "./turn-context.js";
+import { getTurnContext, markActed } from "./turn-context.js";
 
 export const PLAN_INTAKE_TOOL_NAME = "record_plan_intake";
 
@@ -18,6 +18,7 @@ export function createPlanIntakeTool() {
         ...context.planIntake.patch,
         ...value,
       });
+      markActed(options);
       return { recorded: true };
     },
   });

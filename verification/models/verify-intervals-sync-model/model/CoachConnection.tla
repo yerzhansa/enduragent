@@ -197,10 +197,11 @@ CancelAnalysis ==
 \* -> configureRuntime -> coach composition.ts applyRuntimeConfig ->
 \* account-identity.ts owner check, which needs the network. Offline it is
 \* refused as "ownership-unavailable"; while a reply runs the coach refuses
-\* the change as "busy-replying" (runtime-bundle.ts replace, PR 1230). The
-\* vault marks the slot failed either way, and intervals-sign-in-retry.ts
-\* observe() schedules a retry for both: the model's "failed-network" is a
-\* refusal for a reason that passes.
+\* the change as "busy-replying" before it asks for a lane (composition.ts
+\* refuseWhileReplying). The vault marks the slot failed either way, and
+\* intervals-sign-in-retry.ts observe() schedules a retry for both: the
+\* model's "failed-network" is a refusal for a reason that passes.
+\* SignInDuringReply.tla checks the retry after a reply and what Settings shows.
 ApplyStoredSignIn ==
     IF network = "up" /\ ~ReplyRuns
     THEN /\ slot' = "active"
@@ -237,9 +238,10 @@ RetryFires ==
                    orphanServed, contextStale, scheduled, callVars, network, flips, discVars>>
 
 \* Settings / Setup "Retry saved keys": onboarding-ipc.ts -> vault.retryFailed().
+\* A refusal while a reply runs needs no lane.
 AthleteRetriesSavedKeys ==
     /\ slot \in {"failed-network", "failed"}
-    /\ lane = "free" /\ DisconnectSettled
+    /\ (lane = "free" \/ ReplyRuns) /\ DisconnectSettled
     /\ ApplyStoredSignIn
     /\ UNCHANGED <<connVars, syncVars, lane, laneQueue, windowFor, windowKey, served,
                    orphanServed, contextStale, scheduled, callVars, network, flips, discVars>>
@@ -256,6 +258,8 @@ NetworkChanges ==
 \* Sync now / Try again: training-sync.ts request() -> begin() -> getClient()
 \* or reconnect(failedClient) -> call("sync"). The coach's sync handler
 \* (operations.ts sync -> runWindowAfter) waits for the window lane.
+\* The window makes the same call once by itself when a new sign-in replaced
+\* a refused one after a failed sync (intervals-sign-in-health.ts follow).
 AthletePressesSync ==
     /\ Launched /\ presses > 0
     /\ syncCall = "none" /\ answer = "none" /\ win # "running" /\ refresh = "none"
@@ -446,21 +450,26 @@ CoachCancelsWindowForClear ==
 \* clearCredential -> credential-runtime.ts clearCredential ->
 \* configureRuntime({ intervals: { clear_credential } }) ->
 \* operations.ts configureRuntime -> runOutsideWindow, which waits for the
-\* window lane.
+\* window lane. While a reply runs, composition.ts refuseWhileReplying answers
+\* before that wait, and the window that holds the lane goes on: "busy-replying"
+\* when the coach holds a key, else "credential-required", which main treats as
+\* "not-active", so the vault removes the stored sign-in.
 AthleteDisconnects ==
     /\ Launched /\ disc = "idle" /\ slot \in {"active", "failed-network"}
-    /\ disc' = "waiting"
-    /\ laneQueue' = Append(laneQueue, "clear")
+    /\ IF ReplyRuns
+       THEN /\ disc' = IF coachKey THEN "answered-busy" ELSE "answered-applied"
+            /\ UNCHANGED laneQueue
+       ELSE disc' = "waiting" /\ laneQueue' = Append(laneQueue, "clear")
     /\ UNCHANGED <<connVars, syncVars, lane, windowFor, windowKey, served, orphanServed,
                    contextStale, scheduled, coachKey, callVars, signInVars, deadline>>
 
 \* operations.ts configureRuntime apply(): signal.throwIfAborted(), then
 \* applyRuntimeConfig clears the key. After the coach's deadline the apply
-\* throws, so the clear never lands. With no key the coach refuses
-\* "credential-required", which main treats as "not-active": same outcome.
-\* While a reply runs, clearing a key is a change, so composition.ts asks
+\* throws, so the clear never lands. When a reply started after the clear
+\* asked for the lane, clearing a key is a change, so composition.ts asks
 \* replace() to refuse and the coach answers "busy-replying" (PR 1230). A
-\* clear with no key changes nothing and waits instead.
+\* clear that asked before the reply and finds no key changes nothing and
+\* waits instead.
 CoachAppliesClear ==
     /\ lane = "clear"
     /\ lane' = "free"

@@ -26,6 +26,7 @@ import {
 import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 import { activatePlanCreation, FITNESS_INPUTS, FIXED_WEEK } from "./helpers/plan-creation-v2.js";
+import { holdsNoStoreLane } from "../src/store-runtime.js";
 
 const roots: string[] = [];
 const stores: CoachStoreWriterContext["store"][] = [];
@@ -100,14 +101,17 @@ function runtime(): LocalStoreRuntime {
     attemptLedgerForRun: () => ledger,
     runWindow: window,
     async runWindowAfter(work) {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return window();
     },
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     abortActiveWindow: () => () => {},
     async runActivityWrite(work) {
-      return { value: await runExclusive(work), activityReadAvailable: true };
+      return {
+        value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
+        activityReadAvailable: true,
+      };
     },
     startScheduler() {},
     async close() {},
@@ -127,8 +131,6 @@ function backend(): CoachEngine {
     resumeCoachDecision: async () => {
       throw new Error("not implemented");
     },
-    resetSession: async () => ({ memoryFlushed: true }),
-    hasSession: async () => ({ hasSession: false }),
     getAthleteState: async () => ({}) as never,
   };
 }
@@ -186,7 +188,6 @@ async function planCalendarFixture(
     dataSource: "store",
     llm: { provider: "anthropic", model: "synthetic", apiKey: "" },
     intervals: { apiKey: "", athleteId: "synthetic" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

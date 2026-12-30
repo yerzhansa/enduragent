@@ -54,16 +54,6 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
   }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
 
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   return new CoachAgent(cyclingSport as unknown as Sport, baseAgentConfig(dataDir));
@@ -78,7 +68,9 @@ function countMainTurns(complete: ReturnType<typeof vi.fn>): number {
   return complete.mock.calls.filter(isMainTurn).length;
 }
 
-async function settle<T>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
+async function settle<T>(
+  p: Promise<T>,
+): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
   return p.then(
     (value) => ({ ok: true as const, value }),
     (error: unknown) => ({ ok: false as const, error }),
@@ -142,13 +134,10 @@ describe("createTurnBudget (unit)", () => {
 
 describe("per-turn budget through chat() (behavioral)", () => {
   it("stops a brownout turn at the attempt cap with a classified generate_attempts error and <= 40 generate calls", async () => {
-    // Mix error classes so the per-class caps (3 overflow / 2 timeout / 3
-    // rate-limit) never exhaust before the total attempt cap of 4 fires: three
-    // overflows then rate-limits. Attempt 5's charge throws before any spend.
     const complete = vi.fn(async (params: { system?: string }) => {
       const sys = params.system ?? "";
       if (sys.includes(FLUSH_MARKER)) return mkAssistant("facts noted");
-      if (sys.length === 0) return mkAssistant("summary"); // compaction prompt-only call
+      if (sys.length === 0) return mkAssistant("summary");
       const mainTurns = countMainTurns(complete);
       if (mainTurns <= 3) {
         throw new Error("Request exceeds the maximum context length of 272000 tokens");
@@ -166,8 +155,6 @@ describe("per-turn budget through chat() (behavioral)", () => {
 
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) {
-      // Module identity differs across vi.resetModules() + dynamic import, so
-      // assert on the structural fields (name + kind) rather than instanceof.
       expect((outcome.error as Error).name).toBe("TurnBudgetExceededError");
       expect((outcome.error as TurnBudgetExceededError).kind).toBe("generate_attempts");
     }
@@ -191,10 +178,6 @@ describe("per-turn budget through chat() (behavioral)", () => {
   });
 
   it("a retry after an early timeout gets only the budget left, capping total chat time", async () => {
-    // Each chat generate mints its per-call deadline from the turn's remaining
-    // wall-clock budget. A timeout 100s into the 600s turn must leave the retry
-    // only ~500s — not a fresh full window (which would let a turn run ~1200s,
-    // the double-window bug).
     let clock = 0;
     const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => clock);
     const deadlines: number[] = [];
@@ -226,19 +209,12 @@ describe("per-turn budget through chat() (behavioral)", () => {
     expect(text).toBe("done");
     expect(mainCalls).toBe(2);
     expect(deadlines.length).toBe(2);
-    // First call: full budget. Retry: only the ~200s the turn has left.
     expect(deadlines[0]).toBe(TURN_WALL_CLOCK_MS);
     expect(deadlines[1]).toBe(TURN_WALL_CLOCK_MS - 100_000);
-    // Total chat time stays bounded by the wall-clock budget.
     expect(100_000 + deadlines[1]).toBeLessThanOrEqual(TURN_WALL_CLOCK_MS);
   });
 
   it("a between-attempts wall-clock overrun stops with a wall_clock error and lets the in-flight call complete", async () => {
-    // Inject a clock that stays at turnStart through the first attempt and jumps
-    // past the 10-minute deadline once the first attempt's generate has thrown
-    // (a rate-limit error the loop would normally retry). The first attempt's
-    // generate runs to completion (its throw is observed), proving the deadline
-    // never aborted the in-flight call; the between-attempts check then stops it.
     const base = 1_000_000;
     let crossed = false;
     const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => {
@@ -260,9 +236,6 @@ describe("per-turn budget through chat() (behavioral)", () => {
       return mkAssistant("should-not-reach");
     });
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    // Fake only the timer functions, not Date, so the explicit Date.now spy
-    // above controls the budget clock while the rate-limit backoff sleep is
-    // still driven synchronously by advanceTimersByTimeAsync.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     const agent = await setupAgent(complete);
 
@@ -278,7 +251,6 @@ describe("per-turn budget through chat() (behavioral)", () => {
       expect((outcome.error as Error).name).toBe("TurnBudgetExceededError");
       expect((outcome.error as TurnBudgetExceededError).kind).toBe("wall_clock");
     }
-    // The second main generate never ran — the deadline stopped the next attempt.
     expect(mainCalls).toBe(1);
   });
 });

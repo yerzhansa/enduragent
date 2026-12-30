@@ -3,8 +3,8 @@ productName: Enduragent
 asar: true
 asarUnpack:
   - dist/self-test-asar/native/keychain-binding.node
+  - dist/self-test-asar/native/windows-store-binding.node
   - node_modules/clawpdf/dist/vendor/pdfium.esm.wasm
-  - node_modules/@enduragent/core/dist/workout-chart-font.otf
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false

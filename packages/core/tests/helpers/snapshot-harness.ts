@@ -39,14 +39,6 @@ function harnessEnv(opts: HarnessRunOptions): NodeJS.ProcessEnv {
   };
 }
 
-export function runHarness(opts: HarnessRunOptions): void {
-  execSync("pnpm snapshot:section-11", {
-    cwd: REPO_ROOT,
-    env: harnessEnv(opts),
-    stdio: "pipe",
-  });
-}
-
 export function tryRunHarness(opts: HarnessRunOptions): HarnessRunResult {
   try {
     const stdout = execSync("pnpm snapshot:section-11", {

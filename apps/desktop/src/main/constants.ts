@@ -25,6 +25,7 @@ export const DESKTOP_CHAT_ATTACHMENT_SELECTION_LIMIT = 20;
 export const DESKTOP_ATHLETE_FEEDBACK_CHANNEL = "desktop:athlete-feedback" as const;
 export const DESKTOP_UPDATE_GET_CHANNEL = "desktop:update:get" as const;
 export const DESKTOP_UPDATE_CHECK_CHANNEL = "desktop:update:check" as const;
+export const DESKTOP_UPDATE_DOWNLOAD_CHANNEL = "desktop:update:download" as const;
 export const DESKTOP_UPDATE_RESTART_CHANNEL = "desktop:update:restart" as const;
 export const DESKTOP_UPDATE_STATE_CHANNEL = "desktop:update:state" as const;
 export const DESKTOP_INTERVALS_SIGN_IN_CHANNEL = "desktop:intervals:sign-in" as const;
@@ -32,6 +33,8 @@ export const DESKTOP_INTERVALS_SIGN_IN_CANCEL_CHANNEL = "desktop:intervals:sign-
 export const DESKTOP_INTERVALS_SIGN_IN_REOPEN_CHANNEL = "desktop:intervals:sign-in-reopen" as const;
 export const DESKTOP_INTERVALS_SIGN_IN_PROGRESS_CHANNEL =
   "desktop:intervals:sign-in-progress" as const;
+export const DESKTOP_INTERVALS_SIGN_IN_SETTLED_CHANNEL =
+  "desktop:intervals:sign-in-settled" as const;
 export const DESKTOP_OPENROUTER_SIGN_IN_CHANNEL = "desktop:openrouter:sign-in" as const;
 export const DESKTOP_OPENROUTER_SIGN_IN_CANCEL_CHANNEL =
   "desktop:openrouter:sign-in-cancel" as const;

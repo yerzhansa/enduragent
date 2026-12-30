@@ -1,5 +1,3 @@
-import type { CoachClient } from "@enduragent/coach-client";
-import { CoachClientDisconnectedError, connectCoachClient } from "@enduragent/coach-client";
 import {
   ImportFilesRpcParamsSchema,
   PlatformAbsolutePathSchema,
@@ -7,10 +5,9 @@ import {
   type CoachOperationProgressNotificationEnvelope,
   type ImportFilesRpcResult,
   type LlmProvider,
+  type UnusableKeyFolder,
 } from "@enduragent/coach-contract";
-import { validateRendererDaemonConnection } from "../daemon-connection";
 import { SUPPORTED_IMPORT_EXTENSIONS, type DesktopCredentialSlot } from "./constants";
-import { openRouterSignInBridge } from "./openrouter-sign-in";
 import type {
   ChatGptCancelLoginResult,
   ChatGptLoginProgress,
@@ -42,6 +39,7 @@ export type CredentialWriteResult =
         | "encryption-unavailable"
         | "unsafe-backend"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "training-account-mismatch";
     }
@@ -55,11 +53,15 @@ export type DesktopCredentialId = DesktopCredentialSlot | "openai-codex";
 
 export type CredentialRecoveryStatus =
   | Readonly<{ state: "ready"; unverifiedEnvelopes: number }>
-  | Readonly<{ state: "locked" | "missing" | "unavailable" }>;
+  | Readonly<{ state: "locked" | "missing" }>
+  | Readonly<{ state: "unavailable"; folder?: UnusableKeyFolder }>;
 
 export type CredentialResetResult =
   | Readonly<{ status: "reset"; keyCleanupPending: boolean }>
-  | Readonly<{ status: "refused"; reason: "runtime-unavailable" | "storage-failed" }>;
+  | Readonly<{
+      status: "refused";
+      reason: "runtime-unavailable" | "storage-failed" | UnusableKeyFolder;
+    }>;
 
 export type CredentialDeleteResult =
   | {
@@ -81,6 +83,7 @@ export type CredentialDeleteResult =
         | "managed-by-environment"
         | "encryption-unavailable"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "runtime-state-diverged";
     }
@@ -113,6 +116,7 @@ export type IntervalsCredentialMutationRefusalReason =
   | "encryption-unavailable"
   | "unsafe-backend"
   | "storage-failed"
+  | UnusableKeyFolder
   | "runtime-unavailable";
 
 export type IntervalsSignInPhase = "waiting-for-browser" | "completing-sign-in";
@@ -217,6 +221,7 @@ export type OpenRouterSignInRefusal =
   | "not-finished"
   | "unreachable"
   | "not-saved"
+  | UnusableKeyFolder
   | "saved-not-active"
   | "clipboard-no-code"
   | "clipboard-unavailable"
@@ -283,31 +288,6 @@ export interface OnboardingBridge extends OpenRouterSignInBridge {
   ): Promise<ImportFilesRpcResult>;
 }
 
-export interface DesktopOnboardingAuth extends OpenRouterSignInBridge {
-  getDaemonConnection(): Promise<{
-    readonly url: `ws://127.0.0.1:${number}/rpc`;
-    readonly rendererCapability: string;
-    readonly generation: number;
-  }>;
-  credentialStatuses(): Promise<readonly CredentialSlotStatus[]>;
-  retryFailedCredentials(): Promise<readonly CredentialSlotStatus[]>;
-  writeCredential(input: OnboardingCredentialWriteInput): Promise<CredentialWriteResult>;
-  signInWithIntervals(): Promise<IntervalsCredentialMutationResult>;
-  cancelIntervalsSignIn(): Promise<boolean>;
-  reopenIntervalsSignIn(): Promise<boolean>;
-  onIntervalsSignInProgress(listener: (phase: IntervalsSignInPhase) => void): () => void;
-  llmConfiguration(): Promise<OnboardingLlmConfiguration>;
-  applyLlmSelection(input: OnboardingLlmSelection): Promise<OnboardingLlmSelectionResult>;
-  chatgptStatus(): Promise<ChatGptStatus>;
-  chatgptLogin(input: ChatGptLoginInput): Promise<ChatGptLoginResult<OnboardingLlmSelection>>;
-  cancelChatgptLogin(operationId: string): Promise<ChatGptCancelLoginResult>;
-  onChatgptLoginProgress(listener: (progress: ChatGptLoginProgress) => void): () => void;
-  claudeCliStatus(): Promise<ClaudeCliStatus>;
-  claudeCliRecheck(): Promise<ClaudeCliStatus>;
-  chooseImportFiles(): Promise<readonly string[]>;
-  onDroppedImportFiles(listener: (paths: readonly string[]) => void): () => void;
-}
-
 function extension(path: string): string {
   const slash = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   const dot = path.lastIndexOf(".");
@@ -327,61 +307,4 @@ export function validateImportPaths(paths: readonly string[]): readonly string[]
     throw new TypeError();
   }
   return ImportFilesRpcParamsSchema.parse({ paths: normalized }).paths;
-}
-
-export function createOnboardingBridge(
-  auth: DesktopOnboardingAuth = window.enduragentAuth,
-  connect: typeof connectCoachClient = connectCoachClient,
-): OnboardingBridge {
-  let clientPromise: Promise<CoachClient> | undefined;
-  const client = (): Promise<CoachClient> => {
-    if (clientPromise !== undefined) return clientPromise;
-    const pending = auth
-      .getDaemonConnection()
-      .then(validateRendererDaemonConnection)
-      .then((connection) => {
-        return connect({ url: connection.url, token: connection.rendererCapability });
-      })
-      .catch((error: unknown) => {
-        if (clientPromise === pending) clientPromise = undefined;
-        throw error;
-      });
-    clientPromise = pending;
-    return pending;
-  };
-  return {
-    credentialStatuses: () => auth.credentialStatuses() as Promise<readonly CredentialSlotStatus[]>,
-    retryFailedCredentials: () =>
-      auth.retryFailedCredentials() as Promise<readonly CredentialSlotStatus[]>,
-    writeCredential: (input) => auth.writeCredential(input) as Promise<CredentialWriteResult>,
-    signInWithIntervals: () => auth.signInWithIntervals(),
-    cancelIntervalsSignIn: () => auth.cancelIntervalsSignIn(),
-    reopenIntervalsSignIn: () => auth.reopenIntervalsSignIn(),
-    onIntervalsSignInProgress: (listener) => auth.onIntervalsSignInProgress(listener),
-    ...openRouterSignInBridge(auth),
-    llmConfiguration: () => auth.llmConfiguration(),
-    applyLlmSelection: (input) => auth.applyLlmSelection(input),
-    chatGptStatus: () => auth.chatgptStatus(),
-    chatGptLogin: (input) => auth.chatgptLogin(input),
-    cancelChatGptLogin: (operationId) => auth.cancelChatgptLogin(operationId),
-    onChatGptLoginProgress: (listener) => auth.onChatgptLoginProgress(listener),
-    claudeCliStatus: () => auth.claudeCliStatus(),
-    claudeCliRecheck: () => auth.claudeCliRecheck(),
-    chooseImportFiles: () => auth.chooseImportFiles(),
-    onDroppedImportFiles: (listener) => auth.onDroppedImportFiles(listener),
-    async importFiles(paths, onProgress) {
-      const parsedPaths = validateImportPaths(paths);
-      const connected = await client();
-      try {
-        return await connected.call(
-          "importFiles",
-          { paths: [...parsedPaths] },
-          { onNotificationEnvelope: onProgress },
-        );
-      } catch (error) {
-        if (error instanceof CoachClientDisconnectedError) clientPromise = undefined;
-        throw error;
-      }
-    },
-  };
 }

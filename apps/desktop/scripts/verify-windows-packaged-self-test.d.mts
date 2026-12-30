@@ -19,6 +19,8 @@ export function observeProcessExit(child: ProcessExitSource): Promise<ProcessExi
 
 export function createWindowsSecurityControlPipeName(candidate: string): string;
 
+export const COMMAND_TIMEOUT_MS: number;
+
 export function selfTestFailureCode(stdout: string): string;
 
 export interface DesktopStartupObserver {

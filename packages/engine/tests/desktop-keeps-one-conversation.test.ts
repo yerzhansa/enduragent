@@ -46,16 +46,6 @@ async function createAgent() {
     return reply(turn === 1 ? "Ride easy, 45 minutes in zone 2." : "Keep tomorrow easy too.");
   });
   vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
-  vi.doMock("../src/auth/profiles.js", () => ({
-    getFreshToken: vi.fn(async () => "token"),
-    loadProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    RefreshTokenReusedError: class extends Error {},
-  }));
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
   const base = baseAgentConfig(dataDir);
   return new CoachAgent(cyclingSport as unknown as Sport, {
@@ -90,15 +80,14 @@ async function talkAcrossTheResetHour(chatId: string) {
   await agent.chat(chatId, "My left knee is sore after Sunday's ride.");
   vi.setSystemTime(new Date(AFTER_RESET_HOUR));
   const second = await agent.chat(chatId, "Should I still ride today?");
-  return { agent, second };
+  return { second };
 }
 
 describe("the desktop conversation across the daily reset hour", () => {
   it("keeps the desktop history with no fresh-session notice and no boundary", async () => {
-    const { agent, second } = await talkAcrossTheResetHour("desktop");
+    const { second } = await talkAcrossTheResetHour("desktop");
 
     expect(second).toBe("Keep tomorrow easy too.");
-    expect(agent.hasSession("desktop")).toBe(true);
     const session = readFileSync(join(dataDir, "sessions", "desktop.jsonl"), "utf8");
     expect(session).toContain("My left knee is sore after Sunday's ride.");
     expect(session).toContain("Should I still ride today?");

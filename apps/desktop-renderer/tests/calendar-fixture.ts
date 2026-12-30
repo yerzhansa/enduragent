@@ -87,6 +87,7 @@ export function plan(
     totalWeeks: weeks.length,
     currentWeek: null,
     phase: null,
+    mode: "fixed",
     sendsFromDateKey: startDateKey,
     weeks: [...weeks],
     workouts: [...workouts],

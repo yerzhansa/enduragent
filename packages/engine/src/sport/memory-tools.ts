@@ -14,6 +14,14 @@ import {
 } from "./ledger-event.js";
 import type { SourceProvenance } from "../provenance.js";
 import { UNKNOWN_PROVENANCE, unionProvenance } from "../provenance.js";
+import {
+  dropsUnseenText,
+  fitsInToolAnswer,
+  recordSaved,
+  recordShown,
+  textForCoach,
+  type ToolCall,
+} from "./shown-sections.js";
 
 function bindMemoryToolResult(
   memory: MemoryStorePort,
@@ -32,8 +40,36 @@ function buildMemoryWriteDescription(sections: readonly MemorySectionSpec[]): st
   const sectionList = sections.map((s) => `${s.name} (${s.hint ?? s.description})`).join("; ");
   return (
     "Write to long-term memory (replaces section content) or daily notes. " +
+    "If saved: false, save again and keep the currentContent facts that still hold. " +
     `Sections: ${sectionList}.`
   );
+}
+
+function refuseUnseenSave(
+  memory: MemoryStorePort,
+  section: string,
+  call: ToolCall,
+  bindProvenance: boolean,
+): unknown {
+  const currentContent = textForCoach(memory, section);
+  if (currentContent === undefined || !fitsInToolAnswer(currentContent)) {
+    return {
+      saved: false,
+      reason: `Nothing was replaced: "${section}" cannot be shown here in full. Save the new fact with type='daily'.`,
+    };
+  }
+  recordShown(memory, [section], "memory_write", call);
+  const refusal = {
+    saved: false,
+    reason:
+      `Nothing was replaced: "${section}" holds facts that you had not seen when you wrote this save. ` +
+      "Save again with the facts that still hold. " +
+      "If that is refused too, keep every line of currentContent in its order and add what changed.",
+    currentContent,
+  };
+  return bindProvenance
+    ? bindToolResult(refusal, memory.provenanceForSection?.(section) ?? UNKNOWN_PROVENANCE)
+    : refusal;
 }
 
 export function buildMemoryWriteInputSchema(sectionNames: [string, ...string[]]) {
@@ -66,14 +102,14 @@ export const MEMORY_READ_CHAT_DESCRIPTION =
 export function createMemoryReadTool(
   memory: MemoryStorePort,
   description: string,
-  onRead?: (result: string) => void,
+  onRead?: (result: string, call: ToolCall) => void,
   bindProvenance: boolean = false,
   injectedNames?: readonly string[],
 ) {
   return tool({
     description,
     inputSchema: zodSchema(z.object({})),
-    execute: async () => {
+    execute: async (_input, call) => {
       if (memory.refreshPlanReadGate) await memory.refreshPlanReadGate();
       const result =
         memory.getContext(
@@ -82,7 +118,7 @@ export function createMemoryReadTool(
         (injectedNames === undefined
           ? "No athlete data stored yet."
           : "Every stored section is already in your Athlete Context.");
-      onRead?.(result);
+      onRead?.(result, call);
       return bindProvenance ? bindMemoryToolResult(memory, "memory_read", {}, result) : result;
     },
   });
@@ -272,14 +308,19 @@ export function createMemoryTools(
   }
   const sectionNames = sections.map((s) => s.name) as [string, ...string[]];
   const bindProvenance = opts?.bindProvenance === true;
+  const injectedNames =
+    opts?.injectedSectionNames ??
+    sections.filter((section) => section.inject !== false).map((section) => section.name);
+  const hiddenNames = sectionNames.filter((name) => !injectedNames.includes(name));
   return {
     memory_read: createMemoryReadTool(
       memory,
       MEMORY_READ_CHAT_DESCRIPTION,
-      undefined,
+      (result, call) => {
+        if (fitsInToolAnswer(result)) recordShown(memory, hiddenNames, "memory_read", call);
+      },
       bindProvenance,
-      opts?.injectedSectionNames ??
-        sections.filter((section) => section.inject !== false).map((section) => section.name),
+      injectedNames,
     ),
     memory_query: createMemoryQueryTool(memory, bindProvenance),
     ledger_append: createLedgerAppendTool(memory, "chat"),
@@ -287,7 +328,10 @@ export function createMemoryTools(
     memory_write: tool({
       description: buildMemoryWriteDescription(sections),
       inputSchema: zodSchema(buildMemoryWriteInputSchema(sectionNames)),
-      execute: async (input: { type: "memory" | "daily"; section?: string; content: string }) => {
+      execute: async (
+        input: { type: "memory" | "daily"; section?: string; content: string },
+        call: ToolCall,
+      ) => {
         if (input.type === "memory" && input.section === undefined) {
           return {
             error: "section_required",
@@ -296,7 +340,12 @@ export function createMemoryTools(
           };
         }
         if (input.type === "memory" && input.section !== undefined) {
+          const hidden = hiddenNames.includes(input.section);
+          if (hidden && dropsUnseenText(memory, input.section, input.content, call)) {
+            return refuseUnseenSave(memory, input.section, call, bindProvenance);
+          }
           memory.writeSection(input.section, input.content, "chat-tool");
+          if (hidden) recordSaved(memory, input.section, call);
         } else {
           memory.appendDailyNote(input.content);
         }

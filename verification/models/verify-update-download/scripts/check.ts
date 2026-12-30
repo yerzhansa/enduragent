@@ -1,5 +1,6 @@
 // Model-checks the desktop auto-update and download state machines against
-// the current TypeScript source files with TLC 1.7.4.
+// the current TypeScript source files with TLC 1.7.4. The Mac path is in this file and facts.ts,
+// the path of a Microsoft Store install in store-check.ts, store-facts.ts and store-runs.ts.
 //
 //   node verification/models/verify-update-download/scripts/check.ts
 //   node verification/models/verify-update-download/scripts/check.ts --trace <Rule>
@@ -26,7 +27,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  COVERED,
+  COVERED as MAC_COVERED,
   FLAGS,
   RULES,
   STEPS,
@@ -35,6 +36,11 @@ import {
   type RuleFact,
   type Source,
 } from "./facts.ts";
+import { checkStoreModels } from "./store-check.ts";
+import { STORE_COVERED } from "./store-facts.ts";
+import { STORE_RULES } from "./store-runs.ts";
+
+const COVERED: readonly Covered[] = [...MAC_COVERED, ...STORE_COVERED];
 
 const skillRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(skillRoot, "../../..");
@@ -68,10 +74,9 @@ function parseOptions(argv: readonly string[]): Options {
     console.error("--confirm checks every rule; run it without --trace.");
     process.exit(1);
   }
-  if (traceRule !== undefined && !RULES.some((rule) => rule.name === traceRule)) {
-    console.error(
-      `No rule named ${traceRule}. Rules: ${RULES.map((rule) => rule.name).join(", ")}`,
-    );
+  const ruleNames = [...RULES.map((rule) => rule.name), ...STORE_RULES];
+  if (traceRule !== undefined && !ruleNames.includes(traceRule)) {
+    console.error(`No rule named ${traceRule}. Rules: ${ruleNames.join(", ")}`);
     process.exit(1);
   }
   return { traceRule, keepDir, confirm };
@@ -332,6 +337,7 @@ function runTlc(
     java,
     [
       "-XX:+UseParallelGC",
+      `-Djava.io.tmpdir=${work}`,
       "-cp",
       jar,
       "tlc2.TLC",
@@ -423,6 +429,14 @@ const runRoot =
     ? mkdtempSync(join(tmpdir(), "update-download-model-"))
     : resolve(options.keepDir);
 mkdirSync(runRoot, { recursive: true });
+const storeCheck = { source, java, jar, modelDir, runRoot };
+
+if (options.traceRule !== undefined && STORE_RULES.includes(options.traceRule)) {
+  const found = await checkStoreModels({ ...storeCheck, traceRule: options.traceRule });
+  for (const problem of found) console.error(`PROBLEM: ${problem}`);
+  if (options.keepDir === undefined) rmSync(runRoot, { recursive: true, force: true });
+  process.exit(found.length > 0 ? 1 : 0);
+}
 
 try {
   console.log(`Code facts at ${git("rev-parse", "--short=8", "HEAD")}:`);
@@ -579,6 +593,9 @@ try {
       `AthleteUpdateFlow fixed projection holds (${athleteRun.distinct} distinct states, deadlock-free).\n`,
     );
   }
+
+  // 6. The path of a Microsoft Store install.
+  if (options.traceRule === undefined) problems.push(...(await checkStoreModels(storeCheck)));
 } finally {
   if (options.keepDir === undefined) rmSync(runRoot, { recursive: true, force: true });
 }
@@ -589,7 +606,7 @@ const printStale = (): void => {
     console.error(`  ${entry.file}: ${entry.needle.split("\n")[0]}  (models ${entry.models})`);
   }
   console.error(
-    "Re-read each changed function against model/UpdateDownload.tla, then run with --confirm.",
+    "Re-read each changed function against its model (UpdateDownload.tla, StoreAsk.tla or StoreInstall.tla), then run with --confirm.",
   );
 };
 

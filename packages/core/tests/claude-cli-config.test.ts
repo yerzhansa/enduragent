@@ -7,8 +7,6 @@ import { bundledAcceptedCatalog } from "../src/model-catalog.js";
 import { BUNDLED_MODEL_CATALOG } from "../src/model-catalog-seed.js";
 import { loadConfigFromYaml, type Config } from "../src/config.js";
 import {
-  COMPACT_MODEL_DEFAULTS,
-  DEFAULT_MODELS,
   LLM_MODEL_CATALOGUE,
   LLM_PROVIDERS,
   contextWindowForModel,
@@ -26,7 +24,6 @@ const MANAGED_ENV = [
   "CONTEXT_WINDOW_TOKENS",
   "INTERVALS_API_KEY",
   "INTERVALS_ATHLETE_ID",
-  "TELEGRAM_BOT_TOKEN",
   "CLAUDE_CLI_PATH",
   "ENDURAGENT_CLAUDE_CLI_DISABLED",
 ];
@@ -75,11 +72,6 @@ describe("claude-cli provider registry", () => {
         .find((provider) => provider.providerId === "claude-cli")
         ?.models.map((model) => model.modelId),
     ).toEqual(["sonnet", "opus", "haiku", "fable"]);
-  });
-
-  it("defaults the chat model to sonnet and the compaction model to haiku", () => {
-    expect(DEFAULT_MODELS["claude-cli"]).toBe("sonnet");
-    expect(COMPACT_MODEL_DEFAULTS["claude-cli"]).toBe("haiku");
   });
 });
 

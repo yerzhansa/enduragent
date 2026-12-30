@@ -60,7 +60,6 @@ async function startCoach() {
     dataSource: "store",
     llm: { provider: "anthropic", model: "synthetic", apiKey: "" },
     intervals: { apiKey: "", athleteId: "" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,
@@ -93,8 +92,6 @@ async function startCoach() {
         ({
           chat: async () => ({ text: "ok" }),
           getCoachDecision: async () => ({ decision: null }),
-          resetSession: async () => ({ memoryFlushed: true }),
-          hasSession: async () => ({ hasSession: false }),
         }) as never,
       createRepository: () => ({
         insertIfAbsent: async () => false,

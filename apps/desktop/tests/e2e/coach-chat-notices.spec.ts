@@ -89,11 +89,11 @@ base("the next notice shows when the first is solved", async ({ playwright }, te
     const opensAt = "1998-08-27T00:00:00.000Z";
     feed.show({ sending: { kind: "spend-cap", capUsd: 2, opensAt } });
     await expect(notice).toHaveCount(1);
-    await expect(notice).toContainText("You’ve reached today’s $2.00 spend cap");
-    feed.show({ sending: { kind: "ready", capReachedUsd: null } });
-    await expect(notice).toHaveCount(1);
     await expect(notice).toContainText("Response stopped");
     feed.show({ stopped: null });
+    await expect(notice).toHaveCount(1);
+    await expect(notice).toContainText("You’ve reached today’s $2.00 spend cap");
+    feed.show({ sending: { kind: "ready", capReachedUsd: null } });
     await expect(notice).toHaveCount(0);
   } finally {
     await app.close();

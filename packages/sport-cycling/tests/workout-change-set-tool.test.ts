@@ -2,10 +2,7 @@ import { asSchema } from "ai";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { Preparation, PreparationResult } from "@enduragent/engine/sport";
-import {
-  cyclingWorkoutPreparation,
-  prepareCyclingWorkoutChanges,
-} from "../src/workout-change-set-tool.js";
+import { cyclingWorkoutPreparation } from "../src/workout-change-set-tool.js";
 import {
   serializeIntervalsWorkout,
   type IntervalsWorkoutInput,
@@ -65,8 +62,16 @@ function setupTool() {
   return { submit, registration, execute };
 }
 
+async function prepareChanges(preparation: unknown): Promise<Preparation> {
+  const { execute, submit } = setupTool();
+  await execute({ preparation }, { toolCallId: "synthetic-call", messages: [] });
+  const submitted = submit.mock.calls[0]?.[0];
+  if (submitted === undefined) throw new Error("The tool submitted no preparation.");
+  return submitted;
+}
+
 describe("whole-set cycling preparation", () => {
-  it("prepares only the selected revision through the same cycling serializer", () => {
+  it("prepares only the selected revision through the same cycling serializer", async () => {
     const changedWorkout = {
       name: "Thursday recovery",
       steps: [
@@ -77,7 +82,7 @@ describe("whole-set cycling preparation", () => {
         },
       ],
     };
-    const result = prepareCyclingWorkoutChanges({
+    const result = await prepareChanges({
       kind: "revise",
       base: { setId: "pending-set", revision: 2 },
       replacements: [
@@ -112,12 +117,12 @@ describe("whole-set cycling preparation", () => {
     expect(result.replacements).toHaveLength(1);
     expect(result.replacements[0]?.change).toMatchObject({ description: "Main set\n- 5m 45%" });
   });
-  it("supports explicit whole-set replacement with the current reference", () => {
-    const prepared = prepareCyclingWorkoutChanges({
+  it("supports explicit whole-set replacement with the current reference", async () => {
+    const prepared = await prepareChanges({
       kind: "complete",
       changes: [cycling, strength],
     });
-    const replacement = prepareCyclingWorkoutChanges({
+    const replacement = await prepareChanges({
       kind: "replace",
       base: { setId: "pending-set", revision: 3 },
       changes: [cycling, strength],
@@ -129,9 +134,9 @@ describe("whole-set cycling preparation", () => {
       changes: prepared.changes,
     });
   });
-  it("rejects duplicate pending item revisions and empty replacement sets", () => {
-    expect(() =>
-      prepareCyclingWorkoutChanges({
+  it("rejects duplicate pending item revisions and empty replacement sets", async () => {
+    await expect(
+      prepareChanges({
         kind: "revise",
         base: { setId: "pending-set", revision: 3 },
         replacements: [
@@ -139,18 +144,18 @@ describe("whole-set cycling preparation", () => {
           { id: "same-item", change: strength },
         ],
       }),
-    ).toThrow("only once");
-    expect(() =>
-      prepareCyclingWorkoutChanges({
+    ).rejects.toThrow("only once");
+    await expect(
+      prepareChanges({
         kind: "revise",
         base: { setId: "pending-set", revision: 3 },
         replacements: [],
       }),
-    ).toThrow();
+    ).rejects.toThrow();
   });
-  it("freezes the existing cycling serializer's exact native text and computed duration", () => {
+  it("freezes the existing cycling serializer's exact native text and computed duration", async () => {
     const serialized = serializeIntervalsWorkout(workout);
-    expect(prepareCyclingWorkoutChanges({ kind: "complete", changes: [cycling] })).toEqual({
+    expect(await prepareChanges({ kind: "complete", changes: [cycling] })).toEqual({
       kind: "complete",
       changes: [
         {
@@ -170,7 +175,7 @@ describe("whole-set cycling preparation", () => {
     expect(serialized.movingTime).toBe(1860);
   });
 
-  it("prepares mixed additions, every supported edit field, and deletion in original order", () => {
+  it("prepares mixed additions, every supported edit field, and deletion in original order", async () => {
     const patch = {
       date: "1998-09-10",
       name: "Easier ride",
@@ -179,7 +184,7 @@ describe("whole-set cycling preparation", () => {
       trainingLoad: 30,
       structure: { steps: [{ duration: 2400, power: { value: 60 } }] },
     };
-    const result = prepareCyclingWorkoutChanges({
+    const result = await prepareChanges({
       kind: "complete",
       changes: [
         cycling,
@@ -206,7 +211,7 @@ describe("whole-set cycling preparation", () => {
     expect(result.changes[3]).toEqual({ kind: "delete", eventId: 102 });
   });
 
-  it("normalizes an authored steps-only edit through the cycling serializer", () => {
+  it("normalizes an authored steps-only edit through the cycling serializer", async () => {
     const structure = {
       steps: [
         {
@@ -217,7 +222,7 @@ describe("whole-set cycling preparation", () => {
       ],
     };
     expect(
-      prepareCyclingWorkoutChanges({
+      await prepareChanges({
         kind: "complete",
         changes: [
           {
@@ -249,9 +254,9 @@ describe("whole-set cycling preparation", () => {
     });
   });
 
-  it("rejects malformed authored-looking edit structures", () => {
-    expect(() =>
-      prepareCyclingWorkoutChanges({
+  it("rejects malformed authored-looking edit structures", async () => {
+    await expect(
+      prepareChanges({
         kind: "complete",
         changes: [
           {
@@ -271,10 +276,10 @@ describe("whole-set cycling preparation", () => {
           },
         ],
       }),
-    ).toThrow();
+    ).rejects.toThrow();
   });
 
-  it("preserves provider-shaped workout documents exactly", () => {
+  it("preserves provider-shaped workout documents exactly", async () => {
     const structure = {
       steps: [{ duration: 900, power: { units: "%ftp", value: 50 } }],
       averageWatts: 125,
@@ -285,7 +290,7 @@ describe("whole-set cycling preparation", () => {
       structure,
     };
     expect(
-      prepareCyclingWorkoutChanges({
+      await prepareChanges({
         kind: "complete",
         changes: [{ kind: "edit", eventId: 101, patch }],
       }),
@@ -295,8 +300,8 @@ describe("whole-set cycling preparation", () => {
     });
   });
 
-  it("preserves the reviewed strength effort in the native calendar description", () => {
-    const result = prepareCyclingWorkoutChanges({
+  it("preserves the reviewed strength effort in the native calendar description", async () => {
+    const result = await prepareChanges({
       kind: "complete",
       changes: [{ ...strength, description: "Squat 3 x 5; rest two minutes between sets." }],
     });
@@ -323,7 +328,34 @@ describe("whole-set cycling preparation", () => {
     });
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit).toHaveBeenCalledWith(
-      prepareCyclingWorkoutChanges({ kind: "complete", changes: [cycling, strength] }),
+      {
+        kind: "complete",
+        changes: [
+          {
+            kind: "add",
+            sport: "cycling",
+            date: cycling.date,
+            name: workout.name,
+            durationSeconds: 1860,
+            description: serializeIntervalsWorkout(workout).description,
+            effort: "50-65% FTP, 100% FTP, Zone 1",
+            structure: null,
+            reviewStructure: workout,
+            trainingLoad: null,
+          },
+          {
+            kind: "add",
+            sport: "strength",
+            date: strength.date,
+            name: strength.name,
+            durationSeconds: 2700,
+            description: `${strength.effort}\n\n${strength.description}`,
+            effort: strength.effort,
+            structure: null,
+            trainingLoad: null,
+          },
+        ],
+      },
       options,
     );
   });
@@ -371,8 +403,8 @@ describe("whole-set cycling preparation", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("accepts a large set without a workout-count maximum", () => {
-    const result = prepareCyclingWorkoutChanges({
+  it("accepts a large set without a workout-count maximum", async () => {
+    const result = await prepareChanges({
       kind: "complete",
       changes: Array.from({ length: 1200 }, (_, index) => ({
         ...strength,
@@ -402,14 +434,14 @@ describe("whole-set cycling preparation", () => {
     },
     { kind: "complete", changes: [{ ...strength, durationMinutes: 1e308 }] },
     { kind: "complete", changes: [{ ...strength, durationMinutes: 0.001 }] },
-  ])("rejects invalid proposals instead of returning a valid subset: %j", (input) => {
-    expect(() => prepareCyclingWorkoutChanges(input)).toThrow();
+  ])("rejects invalid proposals instead of returning a valid subset: %j", async (input) => {
+    await expect(prepareChanges(input)).rejects.toThrow();
   });
 
-  it("does not share mutable model objects with the frozen domain result", () => {
+  it("does not share mutable model objects with the frozen domain result", async () => {
     const patch = { structure: { steps: [{ duration: 300 }] } };
     const input = { kind: "complete", changes: [{ kind: "edit", eventId: 101, patch }] };
-    const result = prepareCyclingWorkoutChanges(input);
+    const result = await prepareChanges(input);
     patch.structure.steps[0].duration = 999;
     expect(result).toEqual({
       kind: "complete",
@@ -452,12 +484,12 @@ describe("whole-set cycling preparation", () => {
     { label: "function", structure: { bad: () => 1 } },
     { label: "NaN", structure: { bad: Number.NaN } },
     { label: "nested undefined", structure: { nested: { bad: undefined } } },
-  ])("rejects non-JSON edit structure values ($label) at runtime", ({ structure }) => {
-    expect(() =>
-      prepareCyclingWorkoutChanges({
+  ])("rejects non-JSON edit structure values ($label) at runtime", async ({ structure }) => {
+    await expect(
+      prepareChanges({
         kind: "complete",
         changes: [{ kind: "edit", eventId: 101, patch: { structure } }],
       }),
-    ).toThrow();
+    ).rejects.toThrow();
   });
 });

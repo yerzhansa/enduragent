@@ -1,17 +1,5 @@
-import {
-  AI_ROW_PENDING,
-  AI_ROW_PREFIX,
-  AI_ROW_UNSET,
-  SETUP_LANE_LABELS,
-} from "../ui/onboarding/copy";
 import type { OnboardingLlmConfiguration, OnboardingLlmProviderConfiguration } from "./bridge";
-import { claudeCliPresentation } from "./credential-presentation";
-import {
-  chatGptSignedIn,
-  claudeCliReady,
-  type OnboardingErrorCode,
-  type OnboardingState,
-} from "./machine";
+import type { OnboardingErrorCode } from "./machine";
 
 export const KEYLESS_SETUP_LANES = ["claude-cli", "openai-codex"] as const;
 
@@ -24,11 +12,6 @@ export type SetupLane =
 export type SetupErrorSection = "provider" | "training" | "footer";
 
 export type SetupCommit = "provider" | "training" | null;
-
-export interface AiRowCopy {
-  readonly title: string;
-  readonly subtitle: string;
-}
 
 export function laneForProvider(provider: string | null | undefined): SetupLane | null {
   if (provider === null || provider === undefined) return null;
@@ -72,8 +55,6 @@ function offersProvider(
 
 export function offeredLanes(
   configuration: OnboardingLlmConfiguration | null,
-  _wizard: OnboardingState,
-  _currentLane: SetupLane | null = null,
   freeCoachOffered = false,
 ): readonly SetupLane[] {
   if (configuration === null) return [];
@@ -85,41 +66,6 @@ export function offeredLanes(
   if (offersProvider(configuration, "openrouter")) lanes.push("openrouter");
   if (apiKeyProviders(configuration).length > 0) lanes.push("api-key");
   return lanes;
-}
-
-export function aiRowCopy(
-  lane: SetupLane | null,
-  wizard: OnboardingState,
-  ready: boolean,
-): AiRowCopy {
-  if (lane === null) return { title: AI_ROW_UNSET.title, subtitle: AI_ROW_UNSET.subtitle };
-  const title = SETUP_LANE_LABELS[lane];
-  if (!ready) {
-    const pending =
-      lane === "claude-cli" && wizard.claudeCliState === null && wizard.busy
-        ? "checking Claude Code sign-in"
-        : lane === "openai-codex" && chatGptSignedIn(wizard)
-          ? "signed in · activation needed"
-          : AI_ROW_PENDING[lane];
-    return { title, subtitle: `${AI_ROW_PREFIX} · ${pending}` };
-  }
-  if (lane === "claude-cli" && wizard.claudeCliIdentity !== null) {
-    return { title, subtitle: `${AI_ROW_PREFIX} · ${wizard.claudeCliIdentity}` };
-  }
-  return { title, subtitle: `Connected · ${AI_ROW_PREFIX.toLowerCase()}` };
-}
-
-export function claudeCliNote(
-  configuration: OnboardingLlmConfiguration | null,
-  wizard: OnboardingState,
-  currentLane: SetupLane | null = null,
-): string | null {
-  if (!offersProvider(configuration, "claude-cli")) return null;
-  if (currentLane !== "claude-cli" || claudeCliReady(wizard)) return null;
-  if (wizard.claudeCliState === null && !wizard.busy) {
-    return "Choose Check again to verify Claude Code on this Mac.";
-  }
-  return claudeCliPresentation(wizard.claudeCliState).detail;
 }
 
 type SectionRule = SetupErrorSection | "commit";
@@ -148,6 +94,8 @@ const ERROR_SECTIONS: Readonly<Record<OnboardingErrorCode, SectionRule>> = {
   "encryption-unavailable": "commit",
   "unsafe-backend": "commit",
   "storage-failed": "commit",
+  "key-folder-unusable": "commit",
+  "telegram-folder-unusable": "commit",
   "storage-uncertain": "commit",
   "runtime-unavailable": "commit",
   "credential-status-unavailable": "commit",

@@ -100,8 +100,6 @@ class ScriptedCoach {
           return response(emptyAttachmentComposer);
         case "stopChat":
           return response({ stopped: false });
-        case "hasSession":
-          return response({ hasSession: false });
         case "getCoachDecision":
           return response({ decision: null });
         case "getTimelinePage":

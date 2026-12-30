@@ -30,7 +30,6 @@ function engineConfig(model: string) {
       baseUrl: OPENROUTER_TEST_BASE_URL,
     },
     intervals: { apiKey: "", athleteId: "0" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

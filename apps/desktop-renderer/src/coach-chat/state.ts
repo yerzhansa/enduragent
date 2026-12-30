@@ -19,6 +19,8 @@ export interface ChatSurface {
   readonly actions: Readonly<Record<string, "busy" | ChatRefusal>>;
 }
 
+export const CHECK_AI = "check-ai";
+
 export const EMPTY_CHAT: ChatSurface = {
   link: "connecting",
   state: null,

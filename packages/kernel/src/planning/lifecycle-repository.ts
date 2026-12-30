@@ -3,7 +3,6 @@ import { createPlanCleanupHoldRepository } from "./cleanup-hold-repository.js";
 import { createPlanningCommandLedger, fail, PlanCreationStoreError } from "./command-ledger.js";
 import type { PlanCreationCommandStamp, PlanCreationStore } from "./creation-repository.js";
 import { addCivilDays } from "./date-keys.js";
-import type { PlanSummaryRecord } from "./repository.js";
 import { deletePlanWorkoutNotesInWindow } from "./workout-note-repository.js";
 
 const UlidSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
@@ -34,23 +33,11 @@ export interface ClosePlanInput {
   readonly cleanupJobId: string;
 }
 
-export interface ClosedPlanDetail {
-  readonly plan: PlanSummaryRecord;
-  readonly closeActor: string | null;
-  readonly revision: {
-    readonly revisionNumber: number;
-    readonly fingerprint: string;
-    readonly snapshot: unknown;
-  };
-  readonly cleanup: "none" | "pending" | "complete" | "failed";
-}
-
 export interface PlanLifecycleRepository {
   close(input: ClosePlanInput): Promise<PlanCloseResult>;
   completeExpired(input: { readonly todayDateKey: number; readonly nowMs: number }): Promise<{
     readonly completedPlanId: string | null;
   }>;
-  readClosedDetail(planId: string): Promise<ClosedPlanDetail | null>;
 }
 
 const ActiveRowSchema = z.object({
@@ -60,25 +47,6 @@ const ActiveRowSchema = z.object({
   total_weeks: z.number().int().positive(),
   hlc_physical_ms: z.number().int().nonnegative(),
   hlc_counter: z.number().int().nonnegative(),
-});
-const ClosedRowSchema = z.object({
-  plan_id: UlidSchema,
-  name: z.string(),
-  start_date_key: z.number().int(),
-  total_weeks: z.number().int().positive(),
-  status: z.literal("closed"),
-  close_reason: z.enum(["stopped", "completed", "legacy-unclassified"]),
-  closed_at_ms: z.number().int().nonnegative(),
-  activated_at_ms: z.number().int().nonnegative(),
-  version: z.number().int().positive(),
-  creation_id: z.string().nullable(),
-  close_actor: z.string().nullable(),
-  cleanup_status: z.enum(["pending", "running", "retrying", "failed", "verified"]).nullable(),
-});
-const RevisionRowSchema = z.object({
-  revision_number: z.number().int().positive(),
-  fingerprint: z.string().regex(/^[0-9a-f]{64}$/u),
-  snapshot_json: z.string(),
 });
 
 export function createPlanLifecycleRepository(
@@ -265,57 +233,6 @@ export function createPlanLifecycleRepository(
         });
         return { completedPlanId: active.plan_id };
       });
-    },
-    async readClosedDetail(planId) {
-      const row = await store.get(
-        `SELECT planning_plan.plan_id,plan.name,plan.start_date_key,plan.total_weeks,
-        planning_plan.status,planning_plan.close_reason,planning_plan.closed_at_ms,
-        planning_plan.activated_at_ms,planning_plan.version,planning_plan.close_actor,activation.source_id AS creation_id,
-        (SELECT status FROM plan_reconciliation_job WHERE plan_id=planning_plan.plan_id AND kind='cleanup'
-          ORDER BY updated_at_ms DESC,id DESC LIMIT 1) AS cleanup_status
-        FROM planning_plan JOIN plan ON plan.id=planning_plan.plan_id
-        LEFT JOIN plan_revision AS activation ON activation.plan_id=planning_plan.plan_id
-          AND activation.source_kind='activation'
-        WHERE planning_plan.plan_id=? AND planning_plan.status='closed'`,
-        [planId],
-      );
-      if (row === undefined) return null;
-      const closed = ClosedRowSchema.parse(row);
-      const revisionRow = await store.get(
-        `SELECT revision_number,fingerprint,snapshot_json
-        FROM plan_revision WHERE plan_id=? ORDER BY revision_number DESC LIMIT 1`,
-        [planId],
-      );
-      if (revisionRow === undefined) return null;
-      const revision = RevisionRowSchema.parse(revisionRow);
-      return {
-        plan: {
-          planId: closed.plan_id,
-          name: closed.name,
-          startDateKey: closed.start_date_key,
-          totalWeeks: closed.total_weeks,
-          status: closed.status,
-          closeReason: closed.close_reason,
-          closedAtMs: closed.closed_at_ms,
-          activatedAtMs: closed.activated_at_ms,
-          version: closed.version,
-          creationId: closed.creation_id,
-        },
-        closeActor: closed.close_actor,
-        revision: {
-          revisionNumber: revision.revision_number,
-          fingerprint: revision.fingerprint,
-          snapshot: JSON.parse(revision.snapshot_json),
-        },
-        cleanup:
-          closed.cleanup_status === null
-            ? "none"
-            : closed.cleanup_status === "verified"
-              ? "complete"
-              : closed.cleanup_status === "failed"
-                ? "failed"
-                : "pending",
-      };
     },
   };
 }

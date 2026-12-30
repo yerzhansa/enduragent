@@ -1,8 +1,8 @@
 # Notices and Attributions
 
-This file lists upstream projects whose code or design Cycling Coach (and the
-broader `enduragent` workspace) carries, along with the licenses they were
-distributed under and the modifications introduced during the port.
+This file lists upstream projects whose code or design Enduragent carries,
+along with the licenses they were distributed under and the modifications
+introduced during the port.
 
 ---
 
@@ -92,11 +92,12 @@ https://github.com/CrankAddict/section-11.
 
 ## @mariozechner/pi-ai
 
-The ChatGPT-subscription ("openai-codex") provider under
-`packages/core/src/agent/codex/` — OAuth login + token refresh (`oauth.ts`),
-the JWT account-id helper (`jwt.ts`), the Responses-API round-trip
-(`responses.ts`), and the per-million pricing catalog (`cost.ts`) — is adapted
-from [`@mariozechner/pi-ai`](https://www.npmjs.com/package/@mariozechner/pi-ai)
+The ChatGPT-subscription ("openai-codex") provider — OAuth login + token
+refresh (`oauth.ts`) under `packages/core/src/agent/codex/`, and the JWT
+account-id helper (`jwt.ts`), the Responses-API round-trip (`responses.ts`),
+and the per-million pricing catalog (`cost.ts`) under
+`packages/engine/src/agent/codex/` — is adapted from
+[`@mariozechner/pi-ai`](https://www.npmjs.com/package/@mariozechner/pi-ai)
 v0.67.6 by Mario Zechner, distributed under the MIT License.
 
 ### Original license (verbatim)
@@ -261,56 +262,12 @@ Utility styling layer for the desktop renderer. Copyright (c) Tailwind Labs, Inc
 Headless React primitives for accessible dialogs, menus and form controls.
 Copyright (c) Base UI contributors / MUI.
 
-### DM Sans (SIL Open Font License 1.1)
+### Inter and Geist Mono (SIL Open Font License 1.1)
 
-Typeface, vendored via `@fontsource-variable/dm-sans`. Copyright (c) Colophon Foundry,
-Jonny Pinhorn and Indian Type Foundry. The full OFL text ships inside the package at
-`node_modules/@fontsource-variable/dm-sans/LICENSE`.
+Typefaces, bundled through `@enduragent/ui`.
 
-### Noto Sans CJK SC (SIL Open Font License 1.1)
+- Inter: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+- Geist Mono: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
 
-Typeface used for deterministic workout chart images. Copyright 2014-2021 Adobe.
-Noto is a trademark of Google Inc. The full OFL text ships beside the font at
-`dist/workout-chart-font.LICENSE.txt`.
-
----
-
-## Cursor pstack verification skills (MIT)
-
-The project-local `create-verification-skill` and `maintain-verification-skill` Codex skills
-adapt the corresponding pstack skills from
-[`cursor/plugins`](https://github.com/cursor/plugins/tree/main/pstack/skills) by Lauren Tan.
-They are distributed under the MIT License.
-
-### Original license (verbatim)
-
-```
-MIT License
-
-Copyright (c) 2026 Lauren Tan
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-### Modifications introduced
-
-The Cursor paths and slash-command vocabulary were replaced with Codex project-skill paths,
-`$skill-name` invocation, and `agents/openai.yaml` policy. The workflows also preserve existing
-executor ownership, enforce isolated Enduragent data and process cleanup, retain privacy-scanned
-evidence, and follow this repository's verification and delivery boundaries.
+The full OFL text for both ships inside that package at
+`apps/desktop-renderer/node_modules/@enduragent/ui/NOTICE.md`.

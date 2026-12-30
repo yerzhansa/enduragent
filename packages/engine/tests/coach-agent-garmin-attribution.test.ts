@@ -12,7 +12,6 @@ import { createMemoryTools } from "../src/sport.js";
 import { baseAgentConfig } from "./helpers/base-agent-config.js";
 import { withTestModelProfiles } from "./helpers/model-profiles.js";
 import { GARMIN_DATA_ATTRIBUTION } from "../src/agent/garmin-attribution.js";
-import { ConfirmationGate } from "../../core/src/agent/confirmation-gate.js";
 import { createEngineHostAdapter } from "../../core/src/agent/engine-host-adapter.js";
 import { bundledAcceptedCatalog } from "../../core/src/model-catalog.js";
 import { legacyStateReader } from "../../core/src/agent/legacy-athlete-state-reader.js";
@@ -107,10 +106,6 @@ function activityAndPlanSport(
 
 function mockRuntimeModules(complete: ReturnType<typeof vi.fn>) {
   vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
-  vi.doMock("../src/agent/codex/oauth.js", () => ({
-    refreshCodexToken: vi.fn(),
-    loginCodex: vi.fn(),
-  }));
   vi.doMock("../../core/src/auth/profiles.js", () => ({
     getFreshToken: vi.fn(async () => "synthetic-token"),
     loadProfile: vi.fn(),
@@ -141,9 +136,6 @@ async function setupAgent(
   return new CoachAgent(sport, withWindow(baseAgentConfig(dataDir), contextWindowTokens));
 }
 
-// vi.resetModules() means the agent under test runs on a freshly imported
-// engine graph, so message provenance must be stamped through that same graph's
-// WeakMap — the statically imported one is a different module instance.
 interface SeededMessage {
   role: "user" | "assistant";
   content: string;
@@ -168,7 +160,6 @@ async function setupAgentWithStore(
   const appended: ChatLineage[] = [];
   const chatStore: FakeChatStore = {
     appended,
-    hasSession: () => messages.length > 0,
     load: () => ({
       messages: [...messages],
       lastMessageTime: messages.length === 0 ? null : new Date().toISOString(),
@@ -202,14 +193,12 @@ async function setupAgentWithStore(
   return { agent: new CoachAgent(sport, ports), chatStore };
 }
 
-async function setupGatedAgent(complete: ReturnType<typeof vi.fn>, sport: Sport) {
+async function setupAgentWithMemory(complete: ReturnType<typeof vi.fn>, sport: Sport) {
   mockRuntimeModules(complete);
-  const confirmations = new ConfirmationGate();
   const adapted = createEngineHostAdapter({
     catalog: bundledAcceptedCatalog(),
     config: baseAgentConfig(dataDir),
     stateReader: legacyStateReader,
-    overrides: { confirmations },
   });
   const ports: EngineHostPorts = {
     ...adapted.ports,
@@ -217,7 +206,7 @@ async function setupGatedAgent(complete: ReturnType<typeof vi.fn>, sport: Sport)
     transcriptWriter: { appendCompletedTurn: () => undefined },
   };
   const { CoachAgent } = await import("../src/agent/coach-agent.js");
-  return { agent: new CoachAgent(sport, ports), confirmations, memory: adapted.memory };
+  return { agent: new CoachAgent(sport, ports), memory: adapted.memory };
 }
 
 let nextToolCallId = 1;
@@ -268,16 +257,13 @@ describe("CoachAgent selective Garmin attribution", () => {
     expect(await agent.chat("strip", "Hello")).toBe("General guidance.");
   });
 
-  it("delivers and persists a fallback when the model returns only the footer", async () => {
+  it("fails as an empty reply when the model returns only the footer", async () => {
     const agent = await setupAgent(
       vi.fn(async () => assistant(` \n${GARMIN_DATA_ATTRIBUTION}\n `)),
     );
 
-    const reply = await agent.chat("footer-only", "Hello");
-
-    expect(reply).toContain("ran out of steps");
-    expect(reply.trim()).not.toBe("");
-    expect(assistantHistory("footer-only")[0]?.content).toBe(reply);
+    await expect(agent.chat("footer-only", "Hello")).rejects.toThrow("without a text");
+    expect(assistantHistory("footer-only")).toEqual([]);
   });
 
   it("observes a memoized Garmin result on every delivery", async () => {
@@ -366,25 +352,19 @@ describe("CoachAgent selective Garmin attribution", () => {
     expect(await agent.chat("recovery", "Coach me.")).toBe("Recovered guidance.");
   });
 
-  it("preserves Garmin provenance when a proposed plan is later confirmed", async () => {
+  it("saves a plan with the Garmin provenance of the data that the reply read", async () => {
     const execute = vi.fn(async () => [{ id: "synthetic", source: "GARMIN_CONNECT" }]);
     let calls = 0;
     const complete = vi.fn(async () => {
       calls++;
       if (calls === 1) return toolCall();
       if (calls === 2) return toolCall({ plan: { name: "Base" } }, "plan_save");
-      return assistant("Plan proposed.");
+      return assistant("Plan saved.");
     });
-    const { agent, confirmations, memory } = await setupGatedAgent(
-      complete,
-      activityAndPlanSport(execute),
-    );
+    const { agent, memory } = await setupAgentWithMemory(complete, activityAndPlanSport(execute));
 
-    await agent.chat("confirmed-plan", "Use my activity and save a plan.");
-    const proposal = confirmations.peek("confirmed-plan")!;
-    expect(await confirmations.confirm("confirmed-plan", proposal.nonce)).toMatchObject({
-      status: "executed",
-    });
+    await agent.chat("saved-plan", "Use my activity and save a plan.");
+    expect(memory.loadPlan()).toEqual({ name: "Base" });
     expect(memory.provenanceForToolRead("plan_load", {})).toEqual({
       garmin: true,
       nonGarmin: false,

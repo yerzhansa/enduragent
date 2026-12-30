@@ -28,6 +28,7 @@ import { createInvocationCoordinator } from "../src/daemon/invocation-coordinato
 import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { copyFixtureHome } from "./helpers/coach-timeline-homes.js";
 import { planWorkout, seedActivePlan } from "./helpers/training-seed.js";
+import { holdsNoStoreLane } from "../src/store-runtime.js";
 
 const ENV_KEYS = [
   "ANTHROPIC_API_KEY",
@@ -37,7 +38,6 @@ const ENV_KEYS = [
   "LLM_MODEL",
   "LLM_BASE_URL",
   "INTERVALS_API_KEY",
-  "TELEGRAM_BOT_TOKEN",
   "COACH_TZ",
   "ENDURAGENT_CLAUDE_CLI_DISABLED",
   "CLAUDE_CLI_PATH",
@@ -81,13 +81,16 @@ function storeRuntime(): LocalStoreRuntime {
     attemptLedgerForRun: () => ledger,
     runWindow,
     async runWindowAfter(work) {
-      await work(new AbortController().signal, globalThis.fetch);
+      await work(new AbortController().signal, globalThis.fetch, holdsNoStoreLane);
       return runWindow();
     },
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     async runActivityWrite(work) {
-      return { value: await runExclusive(work), activityReadAvailable: true };
+      return {
+        value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
+        activityReadAvailable: true,
+      };
     },
     abortActiveWindow: () => () => {},
     startScheduler() {},
@@ -140,7 +143,6 @@ function config(home: AthleteHome): Config {
     dataSource: "store",
     llm: { provider: "anthropic", model: "claude-sonnet-5", apiKey: "synthetic-anthropic-key" },
     intervals: { apiKey: "", athleteId: "synthetic" },
-    telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,

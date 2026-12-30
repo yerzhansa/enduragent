@@ -564,30 +564,27 @@
       "restartRequired": "Genstart {{product}} for at genoptage opdateringer",
       "retry": "Prøv opdateringen igen",
       "startFailed": "Opdateringer kunne ikke starte. Luk og åbn {{product}} igen for at prøve igen.",
+      "storeManaged": "Microsoft Store opdaterer {{product}}",
       "title": "Program",
       "unavailable": "Opdateringer er utilgængelige",
       "version": "Version {{version}}",
-      "versionUnknown": "ukendt"
+      "versionUnknown": "ukendt",
+      "available": "En opdatering er tilgængelig",
+      "confirmDownload": "Windows beder dig bekræfte, at opdateringen skal hentes",
+      "downloadAction": "Hent opdatering",
+      "downloadingUpdate": "Henter opdatering",
+      "downloadingUpdateMilestone": "Henter opdatering — {{percent}} %",
+      "downloadingUpdateProgress": "Henter opdatering — {{percent}} % ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Henter opdatering — {{percent}} % ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Det kan tage et par minutter, og Windows beder dig måske om at bekræfte.",
+      "notInstalled": "Opdateringen blev ikke installeret",
+      "notStarted": "Opdateringen startede ikke. Prøv igen",
+      "ready": "En opdatering er klar",
+      "restartingUpdate": "Genstarter for at installere opdateringen"
     },
     "athlete": {
-      "credentialMissing": "Der er ikke tilknyttet adgangsoplysninger til en træningskonto. Brug opsætningsområdet ovenfor til at tilknytte dem.",
-      "detail": "Dette kan kun identificere den aktuelt tilknyttede træningskonto. Det kan ikke skifte konto.",
-      "error": {
-        "credentialRequired": "Tilknyt træningskontoen i Opsætning, før du gemmer dens atlet-ID.",
-        "managedByEnvironment": "Atlet-ID'et administreres uden for {{product}} og blev ikke ændret.",
-        "notApplied": "Atlet-ID'et blev ikke anvendt. Opret forbindelse igen, og genindlæs, før du prøver igen.",
-        "ownershipUnavailable": "Den tilknyttede træningskonto kunne ikke bekræftes. Opret forbindelse igen, og genindlæs, før du prøver igen.",
-        "requestFailed": "Atlet-ID'et kunne ikke gemmes. Din ændring er her stadig.",
-        "runtimeUnavailable": "Den aktuelle træningskonto kunne ikke genindlæses. Din ændring er her stadig.",
-        "trainingAccountMismatch": "Dette atlet-ID identificerer ikke den aktuelt tilknyttede træningskonto."
-      },
       "futurePrefix": "For fremtidige ture: ",
-      "help": "Brug det præcise ID, der hører til de adgangsoplysninger, som allerede er tilknyttet i Opsætning.",
-      "id": "Atlet-ID",
-      "loading": "Indlæser indstillinger for træningskonto…",
       "pastPrefix": "For tidligere ture: ",
-      "refreshing": "Opretter forbindelse igen og kontrollerer den aktuelle træningskonto…",
-      "reload": "Opret forbindelse igen og genindlæs",
       "restriction": {
         "cause": "{{strava}} tillader ikke, at tredjeparts-AI-værktøjer bruger data fra API’en. Din API-nøgle er i orden.",
         "future": "Forbind din optagelseskilde direkte med {{intervalsLower}}, og behold forbindelsen til {{strava}}. Det er gratis og gælder fremtidige ture.",
@@ -595,33 +592,17 @@
         "past": "Brug Importér alle {{strava}}-data i indstillingerne i {{intervalsLower}}. Det gælder tidligere ture og kræver et supporterabonnement hos {{intervalsLower}}.",
         "title_one": "{{restricted}} af {{total}} aktivitet er skjult af {{strava}}",
         "title_other": "{{restricted}} af {{total}} aktiviteter er skjult af {{strava}}"
-      },
-      "reviewSetup": "Gennemgå opsætning",
-      "save": "Gem atlet-ID",
-      "saved": "Atlet-ID gemt.",
-      "saving": "Gemmer atlet-ID…",
-      "title": "Træningskonto",
-      "unavailable": "Indstillinger for træningskontoen er utilgængelige. Opret forbindelse igen, og genindlæs.",
-      "validation": {
-        "athleteControlCharacters": "Atlet-ID'er må ikke indeholde kontroltegn.",
-        "athleteRequired": "Indtast atlet-ID'et for den tilknyttede træningskonto.",
-        "athleteTooLong": "Atlet-ID'er må højst indeholde 512 tegn.",
-        "athleteWhitespace": "Atlet-ID'er må ikke begynde eller slutte med blanktegn."
-      },
-      "verificationPending": "Bekræfter den tilknyttede træningskonto… Træningsdata forbliver sat på pause, indtil det er fuldført."
+      }
     },
     "coach": {
       "active": "Aktiv",
       "activeUnavailable": "Aktive trænerindstillinger er utilgængelige eller ikke konfigureret.",
-      "automatic": "Automatisk",
       "changeRequired": "Ændring påkrævet",
       "chooseModel": "Vælg en model",
       "chooseProvider": "Vælg en udbyder",
       "chooseProviderFirst": "Vælg først en udbyder",
       "currentRoute": "Aktiv nu: {{provider}} · {{model}}",
       "customModel": "Brugerdefineret modelnavn",
-      "endpoint": "Slutpunkt",
-      "endpointDetail": "{{product}} vælger udbyderens slutpunkt til denne rute.",
       "error": {
         "credentialRequired": "Denne udbyder kræver gemte adgangsoplysninger for at kunne træne dig. Tilføj dem i opsætningsområdet ovenfor.",
         "invalidInput": "Udbyderen eller modellen blev ikke accepteret. Kontrollér modelnavnet, og prøv igen.",
@@ -645,7 +626,6 @@
       "retry": "Prøv igen",
       "reviewSetup": "Gennemgå opsætning",
       "route": "Trænerrute",
-      "save": "Gem trænerrute",
       "saved": "Trænerindstillinger gemt.",
       "saving": "Gemmer trænerindstillinger…",
       "switchModel": "Skift til {{model}}",
@@ -661,50 +641,25 @@
     },
     "conversation": {
       "ariaLabel": "Samtale og tid",
-      "detail": "Indstil, hvornår samtaler starter forfra, og hvor meget nylig kontekst din træner tager med videre.",
       "error": {
         "notApplied": "Samtaleindstillingerne blev ikke anvendt. Opret forbindelse igen, og genindlæs, før du prøver igen.",
         "requestFailed": "Samtaleindstillingerne kunne ikke gemmes. Dine ændringer er her stadig.",
         "runtimeUnavailable": "De aktuelle samtaleindstillinger kunne ikke genindlæses. Dine ændringer er her stadig."
       },
       "fields": {
-        "dailyResetHour": {
-          "help": "Time i atletens lokale tid, fra 0 til 23. En ændring kan få din næste besked til at starte en ny samtale.",
-          "label": "Time for daglig nulstilling"
-        },
-        "historyTokenBudgetRatio": {
-          "help": "Andel af modellens kontekst, der er reserveret til samtalehistorik, over 0 % og op til 100 %.",
-          "label": "Plads til historik"
-        },
-        "idleMinutes": {
-          "help": "Hele minutter uden en besked, før samtalen nulstilles. Brug 0 for at slå dette fra.",
-          "label": "Nulstilling ved inaktivitet",
-          "suffix": "minutter"
-        },
-        "resetArchiveRetentionDays": {
-          "help": "Hele dage, som arkiver fra nulstillede samtaler skal gemmes. Brug 0 for at beholde dem for altid. Ændringer gælder kun fremtidig oprydning.",
-          "label": "Opbevaring af arkiv",
-          "suffix": "dage"
-        },
         "timezone": {
           "help": "Brug en IANA-tidszone, f.eks. {{timezone}}. {{product}} følger denne computers tidszone, indtil du gemmer en her, og beholder derefter dit valg.",
           "label": "Tidszone"
         }
       },
-      "fieldSuffix": " ({{suffix}})",
       "loading": "Indlæser samtaleindstillinger…",
       "refreshing": "Opretter forbindelse igen og kontrollerer de aktuelle indstillinger…",
       "reload": "Opret forbindelse igen og genindlæs",
-      "save": "Gem samtaleindstillinger",
       "saved": "Samtaleindstillinger gemt.",
       "saving": "Gemmer samtaleindstillinger…",
       "title": "Samtale og tid",
       "unavailable": "Samtaleindstillingerne er utilgængelige. Opret forbindelse igen, og genindlæs.",
       "validation": {
-        "dailyResetHour": "Indtast en hel time fra 0 til 23.",
-        "historyTokenBudgetRatio": "Angiv en plads til historik på over 0 % og højst 100 %.",
-        "idleMinutes": "Indtast et sikkert helt antal minutter, 0 eller mere.",
-        "resetArchiveRetentionDays": "Indtast et sikkert helt antal dage, 0 eller mere.",
         "timezone": "Indtast en gyldig IANA-tidszone, f.eks. {{timezone}}."
       },
       "history": {
@@ -937,7 +892,6 @@
           "workingAreaUnavailable": "Kunne ikke starte sikkert"
         },
         "checkAgain": "Vælg Kontrollér igen for at kontrollere {{claudeCode}} på denne Mac.",
-        "detail": "Bruger {{claudeCode}}-CLI'en, som allerede er installeret og logget ind på {{computer}}. Ingen API-nøgle nødvendig.",
         "identity": {
           "apiKey": "Bruger afregning via {{anthropic}}-API-nøgle. Forbruget faktureres på din API-konto.",
           "email": "Logget ind som {{email}}",
@@ -1049,10 +1003,7 @@
       "signIn": "Log ind med {{chatgpt}}"
     },
     "checking": {
-      "heading": "Kontrollerer din opsætning",
-      "rowSubtitle": "Kontrollerer, hvad der allerede er forbundet…",
-      "status": "Kontrollerer opsætning…",
-      "subtitle": "Læser de forbindelser, der allerede er gemt på denne computer. Det kan tage et øjeblik lige efter start."
+      "rowSubtitle": "Kontrollerer, hvad der allerede er forbundet…"
     },
     "coach": {
       "ai": {
@@ -1096,6 +1047,7 @@
         "aiNoCredits": "Træner-AI: {{provider}}, ingen kreditter endnu",
         "aiChecking": "Kontrollerer træner-AI: {{provider}}…",
         "aiNotAnswering": "Træner-AI: {{provider}} svarede ikke på en testbesked",
+        "aiRefused": "Træner-AI: {{provider}} afviste din seneste besked",
         "aiUnreachable": "Træner-AI: {{provider}} kunne ikke nås"
       },
       "rides": {
@@ -1118,6 +1070,9 @@
       "credentialSaveFailed": "Nøglen kunne ikke gemmes. Prøv at indtaste den igen.",
       "credentialStatusUnavailable": "Nøglen blev gemt, men dens status kunne ikke opdateres. Kontrollér opsætningsområdet igen.",
       "endpointInvalid": "Indtast et gyldigt HTTPS-slutpunkt eller et HTTP-loopbackslutpunkt.",
+      "folderUnusable": "{{product}} kan ikke bruge sin nøglemappe {{folder}}.",
+      "folderUnusableInfo": "Omdøb mappen, og genstart {{product}}. Hvis der mangler nøgler bagefter, skal du tilføje dem igen.",
+      "folderUnusableInfoLabel": "Sådan løser du problemet med nøglemappen",
       "intervalsOwnerUnavailable": "{{product}} kunne ikke bekræfte, at denne {{intervals}}-konto passer til træningsdataene på {{computer}}. Prøv igen, når træningsdata er tilgængelige.",
       "intervalsRuntimeUnavailable": "Login til {{intervals}} kunne ikke aktiveres. Log ind igen.",
       "intervalsSavedNotActive": "Dit login til {{intervals}} er gemt, men træneren kunne ikke begynde at bruge det. Vælg Prøv gemte nøgler igen for at prøve igen.",
@@ -1139,7 +1094,6 @@
       "unsafeBackend": "Appen kan ikke gemme nøglen sikkert med den aktuelle lagringsløsning."
     },
     "footerNote": "Dine træningsdata bliver på {{computer}}.",
-    "heading": "Få din træner i gang, før du kan chatte",
     "import": {
       "available": "{{imported}} importeret og {{quarantined}} lagt til side. Træneren kan bruge dine ture.",
       "choosing": "Venter på valg af turfiler…",
@@ -1185,11 +1139,9 @@
       "signInAgainHint": "Hvis du logger ind igen, erstattes nøglen på {{computer}}. Den gamle nøgle virker fortsat hos {{openrouter}}, indtil du sletter den dér.",
       "tryAgain": "Prøv igen"
     },
-    "requiredReady": "{{ready}} af {{total}} påkrævede dele klar",
     "retrySavedKeys": "Prøv gemte nøgler igen",
     "retryStatus": "Prøv opsætningsstatus igen",
     "settingsHeading": "Opsætning",
-    "startCoaching": "Start coaching",
     "statusUnavailable": "Opsætningsstatus kunne ikke indlæses. Kontrollér, at {{product}} kører, og prøv igen.",
     "training": {
       "cancelLabel": "Annuller opsætning af {{intervals}}",
@@ -1305,16 +1257,14 @@
         "tooltipLabel": "Hvorfor er aktiviteter skjult?",
         "tooltipLead_one": "{{formattedCount}} aktivitet skjult af {{source}}",
         "tooltipLead_other": "{{formattedCount}} aktiviteter skjult af {{source}}"
-      },
-      "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}}:{{second}} {{timezone}}",
-      "unknownTimestamp": "Ukendt synkroniseringstidspunkt"
+      }
     },
     "update": {
-      "available": "Opdatering tilgængelig",
-      "availableVersion": "Opdatering til version {{version}} er tilgængelig",
-      "installVersion": "Installér opdatering til version {{version}}",
+      "installVersion": "Genstart for at opdatere til version {{version}}",
       "restarting": "Genstarter…",
-      "restartingVersion": "Genstarter for at installere opdatering til version {{version}}"
+      "restartingVersion": "Genstarter for at installere opdatering til version {{version}}",
+      "availableVersion": "Opdatering til version {{version}} er tilgængelig",
+      "downloadVersion": "Hent opdatering {{version}}"
     },
     "views": {
       "activityReview": "Aktivitetsgennemgang",
@@ -1334,20 +1284,6 @@
     "notice": {
       "protocolFailure": "Trænerens svar kunne ikke bekræftes. Prøv igen.",
       "savedUnverified": "Jeg gemte dine oplysninger, men kunne ikke bekræfte mit svar. Prøv igen."
-    },
-    "planChange": {
-      "ftpWatts": "FTP i watt",
-      "futureChanges": "Ændringer påvirker fremtidig træning, som endnu ikke er gennemført.",
-      "option": {
-        "ftp": "Ret FTP"
-      },
-      "separateCreation": "Din separate oprettelse af en træningsplan er stadig åben."
-    },
-    "queued": {
-      "retry": "Prøv den afbrudte besked igen"
-    },
-    "view": {
-      "closeContext": "Luk"
     }
   },
   "plan": {
@@ -1486,7 +1422,8 @@
         "beforePlan": "Før træningsplanen",
         "rest": "Hviledag",
         "today": "{{day}} · I dag",
-        "weekStarts": "{{day}} · Uge {{week}}"
+        "weekStarts": "{{day}} · Uge {{week}}",
+        "notPicked": "Ingen tur valgt"
       },
       "details": {
         "aWorkout": "En træning",
@@ -1885,9 +1822,6 @@
       }
     },
     "view": {
-      "active": {
-        "rest": "Hvile"
-      },
       "date": {
         "dayMonth": "{{day}}. {{month}}",
         "shortWeekdayDate": "{{weekday}} {{date}}",
@@ -1918,367 +1852,29 @@
         "timeout": "Eksporten tog for lang tid. Prøv igen.",
         "writeFailed": "Eksporten kunne ikke gemmes på den placering."
       }
-    },
-    "response": {
-      "seconds": "{{value}} sek"
-    },
-    "ride": {
-      "zone": "Zone"
-    }
-  },
-  "telegram": {
-    "capture": {
-      "code": "Registrerer for {{username}}. Parringskode: {{code}}",
-      "invalidBot": "Bot-tokenet tilhører ikke en gyldig {{service}}-bot.",
-      "sendCode": "Send denne kode til botten fra din egen konto."
-    },
-    "confirmation": {
-      "cancel": "Annuller",
-      "canceled": "Annulleret — intet blev ændret.",
-      "confirm": "Bekræft",
-      "expired": "Forslaget er udløbet — spørg mig igen, så foreslår jeg det på ny."
-    },
-    "error": {
-      "delivery": "Jeg har lavet svaret, men {{service}} havde problemer med at levere det. Send \"{{keyword}}\", så sender jeg det samme svar igen.",
-      "transport": "Beklager, noget gik galt. Prøv igen."
-    },
-    "language": {
-      "automatic": "Automatisk",
-      "choose": "Vælg dit sprog",
-      "environment": "Sproget er sat til {{language}} af {{variable}}. Valgene nedenfor gemmes, men bliver først aktive, når variablen fjernes.",
-      "environmentWins": "Gemt. {{variable}} har forrang lige nu."
-    },
-    "menu": {
-      "plan": "Lav en træningsplan",
-      "review": "Gennemgå din seneste træning",
-      "start": "Start en ny samtale",
-      "status": "Se din aktuelle fitness, træthed og form",
-      "sync": "Gennemtving opdatering af træningsdata fra {{service}}",
-      "update": "Søg efter og installer opdateringer",
-      "version": "Vis den aktuelle version",
-      "whatsnew": "Se ændringer i den nyeste version",
-      "workout": "Se dagens træning",
-      "feedback": "Send en note til forfatterne af Enduragent"
-    },
-    "pairing": {
-      "askOwner": "Ellers: bed bottens ejer om at godkende dit bruger-ID.",
-      "desktopApproval": "Åbn {{product}} → Indstillinger → Telegram for at godkende det.",
-      "desktopIdentity": "Dit {{service}}-bruger-ID er",
-      "identity": "Hej {{name}} — dit {{service}}-bruger-ID er",
-      "owner": "Hvis du ejer botten:",
-      "private": "Denne bot er privat.",
-      "run": "kør",
-      "shell": "i en terminal på den vært, hvor botten kører, og send derefter din besked igen.",
-      "unnamed": "med dig"
-    },
-    "plan": {
-      "failed": "Beklager, noget gik galt, da jeg lavede din plan. Prøv igen.",
-      "working": "Analyserer dine data og laver en plan..."
-    },
-    "release": {
-      "desktopReleaseNotes": "Åbn desktopappen for at se versionsnoter.",
-      "desktopUpdateDescription": "Søg efter opdateringer i desktopappen",
-      "desktopUpdateNotice": "Opdateringer installeres fra desktopappen.",
-      "failed": "Beklager, jeg kunne ikke hente versionsnoterne. Prøv igen.",
-      "fetchUnavailable": "Kunne ikke hente versionsnoter fra {{service}}. Se {{url}}",
-      "fullNotes": "Alle versionsnoter: {{url}}",
-      "heading": "**Nyt i {{version}}**",
-      "install": "Du bruger {{current}}. Send {{command}} for at installere {{latest}}.",
-      "noSummary": "_Der er ikke skrevet et sammendrag til atleter for denne version._",
-      "repositoryMissing": "Kunne ikke finde {{service}}-repositoriet for {{binary}}.",
-      "unavailable": "Kunne ikke kontakte {{service}} for at tjekke den nyeste version. Prøv igen senere.",
-      "upToDate": "Du er opdateret.",
-      "working": "Henter versionsnoter..."
-    },
-    "resend": {
-      "missing": "Jeg har ikke noget nyligt svar at sende igen."
-    },
-    "review": {
-      "failed": "Beklager, noget gik galt, da jeg gennemgik din træning. Prøv igen.",
-      "working": "Gennemgår din seneste træning...",
-      "workingWithArgs": "Gennemgår din seneste træning ({{args}})..."
-    },
-    "security": {
-      "allowlist_one": "[security] Liste over godkendte afsendere på {{service}}: tilstand {{policy}} ({{formattedCount}} godkendt afsender, primær: {{primary}}). Kilde: {{source}}.",
-      "allowlist_other": "[security] Liste over godkendte afsendere på {{service}}: tilstand {{policy}} ({{formattedCount}} godkendte afsendere, primær: {{primary}}). Kilde: {{source}}.",
-      "authorization": "Godkendelse af afsendere på {{service}}",
-      "commitUncertain": "Det er usikkert, om godkendelsen af afsendere på {{service}} blev gemt.",
-      "commitUncertainAt": "Det er usikkert, om godkendelsen af afsendere på {{service}} blev gemt i {{path}}.",
-      "emptyAllowlist": "[security] {{diagnostic}}: tilstanden allowlist har ingen gyldige {{field}}-poster; falder tilbage til standardparring.",
-      "invalidEntry": "[security] {{diagnostic}}: fjernede ugyldig {{field}}-post {{entry}}.",
-      "invalidEntryPrivate": "[security] {{diagnostic}}: fjernede ugyldig {{field}}-post.",
-      "invalidEnvironment": "[security] {{variable}}=\"{{value}}\" er ikke et gyldigt {{service}}-bruger-ID (skal være et positivt heltal med ≥ {{minimumDigits}} cifre og uden indledende nul). Bruger standarden i stedet.",
-      "invalidField": "[security] {{diagnostic}}: ugyldigt {{field}}; falder tilbage til standardparring.",
-      "invalidJson": "[security] {{path}} er ikke gyldig {{format}} ({{error}}); falder tilbage til standardparring.",
-      "invalidSender": "Ugyldigt afsender-ID {{id}}: skal være et positivt heltal (≥ {{minimumDigits}} cifre, uden indledende nul).",
-      "lockFailed": "Kunne ikke låse {{path}} efter et nyt forsøg på at overtage en forældet lås.",
-      "lockHeld": "Låsen til godkendelse af afsendere på {{service}} er optaget.",
-      "lockHeldByProcess": "En anden {{process}}-proces har låst {{path}}; prøv igen om lidt.",
-      "middlewareError": "[security] middleware-fejl: {{error}}",
-      "mutationNotWritten": "Ændringen af afsenderen i desktopappen afsluttede uden at gemme.",
-      "none": "ingen",
-      "noSenders": "[security] Ingen godkendte afsendere er konfigureret. Send en privat besked til botten for at få dit bruger-ID, og kør derefter `{{command}}` for at godkende dig selv.",
-      "open_one": "[security] ADVARSEL: Politikken for private beskeder er ÅBEN — denne bot svarer ENHVER {{service}}-bruger, der finder den.\n[security] ADVARSEL: Fjern {{variable}} for at gendanne godkendelseslisten/parring.\n[security] Gemt godkendelsesliste: {{formattedCount}} afsender (primær: {{primary}}). Kilde: {{source}}.",
-      "open_other": "[security] ADVARSEL: Politikken for private beskeder er ÅBEN — denne bot svarer ENHVER {{service}}-bruger, der finder den.\n[security] ADVARSEL: Fjern {{variable}} for at gendanne godkendelseslisten/parring.\n[security] Gemt godkendelsesliste: {{formattedCount}} afsendere (primær: {{primary}}). Kilde: {{source}}.",
-      "permissions": "[security] Strammede rettighederne for {{path}} fra {{previous}} til {{next}}.",
-      "recoveryRequired": "Godkendelsen af afsendere på {{service}} skal gendannes.",
-      "recoveryRequiredAt": "Godkendelsen af afsendere på {{service}} skal gendannes for {{path}}.",
-      "serving": "[security] Åben politik for private beskeder: svarer afsender {{senderId}}, som ikke er på godkendelseslisten."
-    },
-    "session": {
-      "resetCaveat": "Bemærk: Jeg kunne ikke nulstille vores forrige samtale helt, så noget tidligere kontekst kan stadig være med.",
-      "resetFailed": "Noget gik galt under nulstillingen af din samtale — din historik er uændret. Prøv {{command}} igen."
-    },
-    "snapshot": {
-      "failed": "Beklager, noget gik galt, da jeg viste øjebliksbilledet.",
-      "help": "{{raw}}    — udskriv {{file}} før bearbejdning (eller én sektion)\n{{help}}             — vis denne liste\n\nFremtidige varianter af {{command}} vil vise målinger, aktiviteter, velvære,\nintervaller, ruter, historik, FTP og valideringsudsnit. Indtil videre er kun\n{{rawCommand}} tilsluttet.",
-      "interrupted": "Øjebliksbilledet blev afbrudt ved del {{chunk}} af {{total}}. Kør {{command}} igen — eller {{sectionCommand}} for kun at udskrive én del.",
-      "notSynced": "Reference er ikke synkroniseret endnu — prøv først `{{command}}`.",
-      "operatorOnly": "Rå øjebliksbilleder er kun tilgængelige for den primære operatør.",
-      "unknownSection": "Ukendt sektion: `{{section}}`.\n\nGyldige sektioner: {{sections}}."
-    },
-    "status": {
-      "working": "Henter dine fitnessdata..."
-    },
-    "sync": {
-      "complete": "Synkroniseret ✅",
-      "cooldown": "Lige synkroniseret — vent {{seconds}} s, før du gennemtvinger endnu en opdatering.",
-      "desktopComplete": "Synkronisering fuldført — dine træningsdata er opdateret.",
-      "desktopReferenceFailed": "Træningsdata er synkroniseret, men trænerdata kunne ikke opdateres. Prøv {{command}} igen.",
-      "desktopUnchanged": "Allerede opdateret — der blev ikke fundet nye træningsdata.",
-      "elapsed": "{{timestamp}} ({{elapsed}})",
-      "failed": "Beklager, noget gik galt under synkroniseringen. Prøv igen.",
-      "future": "{{timestamp}} (i fremtiden — tjek systemuret)",
-      "hoursAgo": "for {{hours}} t siden",
-      "lastSync": "Seneste synkronisering: {{timestamp}}",
-      "minutesAgo": "for {{minutes}} min siden",
-      "refreshed": "Opdateret: {{sections}}",
-      "restricted_one": "{{number}} af {{total}} aktivitet er skjult af {{source}} og er derfor ikke med. {{source}} tillader ikke, at tredjeparts-AI-værktøjer bruger data fra API’en. For fremtidige ture skal du forbinde din optagelseskilde direkte med {{service}} og beholde forbindelsen til {{source}}. For tidligere ture skal du bruge {{importAction}} i indstillingerne i {{service}}; det kræver et supporterabonnement hos {{service}}.",
-      "restricted_other": "{{number}} af {{total}} aktiviteter er skjult af {{source}} og er derfor ikke med. {{source}} tillader ikke, at tredjeparts-AI-værktøjer bruger data fra API’en. For fremtidige ture skal du forbinde din optagelseskilde direkte med {{service}} og beholde forbindelsen til {{source}}. For tidligere ture skal du bruge {{importAction}} i indstillingerne i {{service}}; det kræver et supporterabonnement hos {{service}}.",
-      "running": "En synkronisering er allerede i gang — den er færdig inden for cirka {{minutes}} minutter, og så er dine data opdateret.",
-      "secondsAgo": "for {{seconds}} s siden",
-      "unchanged": "Allerede opdateret — intet er ændret siden seneste synkronisering.",
-      "unreachable": "Jeg kan ikke kontakte {{service}} lige nu.",
-      "working": "Synkroniserer træningsdata fra {{service}}..."
-    },
-    "update": {
-      "available": "Opdatering tilgængelig: {{current}} → {{latest}}\n{{updateInstruction}}\n\nDesktopappen til {{platform}} er tilgængelig: {{desktopUrl}}",
-      "checkFailed": "Kunne ikke søge efter opdateringer. Prøv igen senere.",
-      "checking": "Søger efter opdateringer...",
-      "failed": "Opdateringen mislykkedes. Kør `{{command}}` manuelt.",
-      "installing": "Opdaterer {{current}} → {{latest}}...\nBotten stopper efter installationen. Kør `{{command}}` for at starte den igen.",
-      "instruction": "Send {{whatsnew}} for at se ændringerne, eller {{update}} for at installere.",
-      "latest": "Du bruger den nyeste version ({{version}}).",
-      "managedInstruction": "Send {{whatsnew}} for at se ændringerne. {{notice}}",
-      "operatorOnly": "Kun bottens ejer kan installere opdateringer.",
-      "prepareFailed": "Kunne ikke forberede opdateringen sikkert lige nu. Prøv {{command}} igen om lidt."
-    },
-    "welcome": "Velkommen til {{product}}!\n\nJeg er din AI-cykeltræner. Jeg kan lave træningsplaner, foreslå træning og følge din fitness med data fra {{service}}.\n\nKommandoer:\n{{plan}} — Lav en træningsplan\n{{workout}} — Se dagens træning\n{{status}} — Se din aktuelle fitness, træthed og form\n{{review}} — Gennemgå din seneste træning\n{{feedback}} — Send en note til forfatterne af Enduragent\n{{sync}} — Gennemtving opdatering af træningsdata fra {{service}}\n{{version}} — Vis den aktuelle version\n{{whatsnew}} — Se ændringer i den nyeste version\n{{update}} — {{updateDescription}}\n\nEller skriv bare til mig om din træning!",
-    "workout": {
-      "working": "Tjekker din form og plan..."
-    },
-    "feedback": {
-      "failed": "Noten kunne ikke sendes. Prøv igen om et øjeblik.",
-      "sent": "Tak — vi har modtaget din note.",
-      "tooLong": "Hold din note på {{limit}} tegn eller færre. Der blev ikke sendt noget.",
-      "usage": "Send /feedback efterfulgt af din note. Eksempel: /feedback planskærmen er svær at læse."
-    },
-    "usage": {
-      "on": "[usage] Anonyme brugsdata er slået til. Der sendes ingen beskedtekst eller træningsdata. Slå fra: {{telemetryVariable}} eller {{doNotTrackVariable}}",
-      "off": "[usage] Brugsdata er slået fra ({{variable}}). Det daglige versionstjek kører stadig.",
-      "offNoCheck": "[usage] Brugsdata er slået fra ({{variable}}). Det daglige versionstjek er også slået fra ({{checkVariable}}).",
-      "ci": "[usage] Brugsdata er slået fra på CI."
-    },
-    "welcomeUsage": "Denne bot sender anonyme brugsdata til {{product}}, fx hvor mange beskeder der sendes. Aldrig hvad du skriver, din træningsplan eller dine ture. Den, der driver botten, kan slå det fra."
-  },
-  "cli": {
-    "language": {
-      "choose": "Vælg dit sprog"
-    },
-    "setup": {
-      "allowlistLockfileIsHeldByAnother": "Låsefilen til godkendelseslisten er optaget af en anden proces. Kør `{{addSenderCommand}}`, når den er frigivet.",
-      "apiKey": "{{provider}}-API-nøgle",
-      "baseUrlEnterForDefault": "Basis-URL (Enter for standard)",
-      "botTokenDidNotResolveTo": "Bot-tokenet tilhører ikke en gyldig {{telegram}}-bot ({{value1}}). Springer registrering over; kør `{{setupCommand}}` igen, når tokenet er rettet.",
-      "cancelSetup": "Annuller opsætning",
-      "captureDiscardedRunAddSenderId": "Registrering kasseret. Kør `{{addSenderCommand}}` senere for at godkende dig selv.",
-      "capturedOperatorIdTelegramNameFor": "Registrerede operatør-ID {{capturedId}} ({{telegram}}: @{{value1}}, navn: {{value2}}) for bot @{{botUsername}}. Gem?",
-      "claudeCodeCliSetupCheckFailed": "Kontrol af {{cli}}-opsætning mislykkedes: {{value1}}",
-      "claudeProvider": "{{provider}}-abonnement ({{cli}})",
-      "codexProvider": "{{provider}} ({{subscription}}-abonnement)",
-      "configWrittenToRunToStart": "Konfiguration gemt i {{CONFIG_FILE}}\n  Kør `{{binaryName}}` for at starte.",
-      "deletedKeychainItem": "Slettede Keychain-posten \"{{title}}\".",
-      "deletedPasswordItem": "Slettede {{passwordManager}}-posten \"{{title}}\".",
-      "deleteTheOrphanItemSNow_one": "Slet den {{formattedCount}} ubrugte post nu?",
-      "deleteTheOrphanItemSNow_other": "Slet de {{formattedCount}} ubrugte poster nu?",
-      "enterToKeepExisting": "{{label}} (Enter for at beholde den nuværende)",
-      "enterToSkip": "{{label}} (Enter for at springe over)",
-      "existingCodexOauthProfileFoundRe": "Fandt en eksisterende {{codex}}-OAuth-profil. Log ind igen?",
-      "failedToDeleteItem": "Kunne ikke slette {{backend}}-posten \"{{title}}\": {{value1}}",
-      "failedToPersistAllowlistRunAdd": "Kunne ikke gemme godkendelseslisten ({{value1}}). Kør `{{addSenderCommand}}`, når det underliggende problem er løst.",
-      "failedToSaveOauthProfile": "Kunne ikke gemme OAuth-profil: {{value1}}",
-      "intervalsIcuApiKey": "{{platform}}-API-nøgle",
-      "intervalsIcuAthleteId": "{{platform}}-atlet-ID",
-      "isRequired": "{{label}} er påkrævet.",
-      "isRequiredWhenMigrating": "{{label}} er påkrævet ved flytning.",
-      "keepExistingNoWrite": "Behold den nuværende (gem ikke)",
-      "keepingTheRestOfSetupContinues": "Beholder `{{prevProvider}}`; resten af opsætningen fortsætter.",
-      "keepInYamlUnchanged": "Behold i {{prevBackend}} (YAML uændret)",
-      "leftOnSubscriptionBillingSignIn": "Beholder abonnementsbetaling. Log ind med dit {{claude}}-abonnement, og kør derefter opsætningen igen.",
-      "model": "Model",
-      "modelHints": {
-        "balanced": "afbalanceret",
-        "cheap": "billig",
-        "cheaper": "billigere",
-        "cheapest": "billigst",
-        "experimental": "eksperimentel",
-        "fast": "hurtig",
-        "fastAndCheap": "hurtig og billig",
-        "faster": "hurtigere",
-        "manyModels": "én nøgle, mange modeller",
-        "mostCapable": "mest kapabel"
-      },
-      "modelName": "Modelnavn",
-      "modelNameIsRequired": "Modelnavn er påkrævet",
-      "modelVia": "{{model}} (via {{provider}})",
-      "multiplePasswordVaultsPickOne": "Flere {{passwordManager}}-bokse — vælg én:",
-      "needsSignIn": "kræver login",
-      "noAccountConfigured": "ingen konto konfigureret",
-      "noChangesWritten": "Ingen ændringer gemt.",
-      "noPairingCodeReceivedWithinThe": "Ingen parringskode modtaget inden for tidsfristen. Kør `{{addSenderCommand}}`, når du kender dit {{telegram}}-bruger-ID (send en privat besked til botten for at få det).",
-      "notInstalled": "ikke installeret",
-      "oauthSignInFailed": "OAuth-login mislykkedes: {{value1}}",
-      "opCliError": "op CLI-fejl: {{detail}}",
-      "openaiCodexOauthComplete": "{{provider}} {{codex}} OAuth fuldført.",
-      "operatorAlreadyConfiguredIdAllowfromHas_one": "Operatøren er allerede konfigureret (ID: {{operator}}; allowFrom har {{formattedCount}} post). Registrer igen? Alle eksisterende poster bevares.",
-      "operatorAlreadyConfiguredIdAllowfromHas_other": "Operatøren er allerede konfigureret (ID: {{operator}}; allowFrom har {{formattedCount}} poster). Registrer igen? Alle eksisterende poster bevares.",
-      "operatorRegisteredId": "Operatør registreret (ID: {{capturedId}}).",
-      "opSigninDidNotCompleteSuccessfully": "`{{signInCommand}}` blev ikke fuldført. Vælg en anden backend.",
-      "optInToAnthropicApiKey": "Aktiver betaling via {{provider}}-API-nøgle ({{billingSetting}})? Forbruget opkræves på din API-konto.",
-      "otherTypeModelName": "Anden (indtast modelnavn)",
-      "passwordBackendBecameUnavailableMidWizard": "{{passwordManager}}-backend blev utilgængelig under guiden ({{value1}}).",
-      "passwordBackendNotOffered": "{{passwordManager}}-backend tilbydes ikke — {{value1}}.",
-      "passwordCliSignedInAs": "{{passwordManager}} CLI (logget ind som {{signedInAs}})",
-      "passwordCliSignInFirst": "{{passwordManager}} CLI — log ind først",
-      "passwordDesktopAppIntegrationUnavailableQuit": "Integration med {{passwordManager}}-desktopappen er utilgængelig; luk og åbn {{passwordManager}}-appen igen, og kør derefter opsætningen igen",
-      "passwordIsLockedUnlockTheDesktop": "{{passwordManager}} er låst; lås desktopappen op, og kør opsætningen igen",
-      "passwordItemAlreadyExistsInVault": "{{passwordManager}}-posten \"{{title}}\" findes allerede i boksen \"{{preExistingVault}}\". Handling?",
-      "passwordStillUnavailablePickAnotherBackend": "{{passwordManager}} er stadig utilgængelig — {{value1}}. Vælg en anden backend.",
-      "pasteANewValueToMigrate": "Indsæt en ny værdi for at flytte til {{backend}}",
-      "pasteNewValue": "{{label}} (indsæt ny værdi)",
-      "plainConfigYaml": "Almindelig {{configFile}}",
-      "provider": "LLM-udbyder",
-      "replaceWithAProviderFromThis": "Erstat `{{prevProvider}}` med en udbyder fra denne liste?",
-      "runClaudeOnceInYourTerminal": "Kør `{{command}}` én gang i din terminal, og log ind. Kør derefter opsætningen igen.",
-      "runningOpSigninCompleteThePrompt": "Kører `{{signInCommand}}` — fuldfør dialogen i denne terminal.",
-      "setup": "{{displayName}} — Opsætning",
-      "setupCancelled": "Opsætning annulleret.",
-      "setupFailed": "Opsætning mislykkedes: {{value1}}",
-      "setupRequiresAnInteractiveTtySee": "{{setupCommand}} kræver en interaktiv TTY. Se \"Non-interactive setup\" i README for at redigere YAML direkte i hånden.\n",
-      "setupWillRegisterYourTelegramAccount": "Opsætningen registrerer din {{telegram}}-konto som den primære operatør. Send parringskoden nedenfor til din bot fra din {{telegram}}-app inden for {{seconds}} sekunder.",
-      "signedInAs": "logget ind som {{signedInAs}}",
-      "skippingOperatorCaptureExistingAllowlistPreserved": "Springer registrering af operatør over; den eksisterende godkendelsesliste bevares.",
-      "startingOauthSignInChatgptPlus": "Starter OAuth-login. Kræver {{subscription}} eller højere.",
-      "storedInKeychain": "Gemte {{field}} i {{keychain}} (tjeneste: {{keychainPrefix}}, konto: {{account}}). {{configFile}} gemmer en {{securityCommand}}-reference, ikke hemmeligheden.",
-      "storedInPasswordVault": "Gemte {{field}} i {{passwordManager}}-boksen \"{{resolvedVault}}\".",
-      "storedUnencryptedOnDiskMode": "gemmes ukrypteret på disken (rettigheder {{permissions}})",
-      "switchBackendFromTo": "{{label}}: skift backend fra {{prevBackend}} til {{backend}}?",
-      "telegramBotToken": "{{telegram}}-bot-token",
-      "trimmedWhitespaceFromPasted": "Fjernede indledende og afsluttende blanktegn fra det indsatte {{field}}.",
-      "unknown": "ukendt",
-      "unknownError": "ukendt fejl",
-      "update": "Opdater {{CONFIG_FILE}}?",
-      "updatedInKeychain": "Opdaterede {{field}} i {{keychain}} (tjeneste: {{keychainPrefix}}, konto: {{account}}). {{configFile}} gemmer en {{securityCommand}}-reference, ikke hemmeligheden.",
-      "updatedInPasswordVault": "Opdaterede {{field}} i {{passwordManager}}-boksen \"{{resolvedVault}}\".",
-      "updateWithNewValue": "Opdater med ny værdi",
-      "whereToStoreSecrets": "Hvor skal hemmeligheder gemmes?",
-      "wizardFailedAfterCreatingNewBackend_one": "Guiden mislykkedes efter at have oprettet {{formattedCount}} ny backend-post, som endnu ikke er i {{configFile}}.",
-      "wizardFailedAfterCreatingNewBackend_other": "Guiden mislykkedes efter at have oprettet {{formattedCount}} nye backend-poster, som endnu ikke er i {{configFile}}.",
-      "wizardOrphanedBackendItemsCreatedThis": "[wizard] Ubrugte backend-poster oprettet under denne kørsel — slet dem manuelt, hvis du ønsker det:",
-      "yourCurrentProviderIsNotOffered": "Din nuværende udbyder `{{prevProvider}}` tilbydes ikke af guiden; den bliver erstattet, hvis du kører opsætningen igen."
-    },
-    "startup": {
-      "allowedSenders_one": "Godkendt afsender ({{formattedCount}}):",
-      "allowedSenders_other": "Godkendte afsendere ({{formattedCount}}):",
-      "botPollingConflict": "{{telegram}} rapporterede en konflikt ({{code}}) — en anden instans henter allerede beskeder med dette bot-token. Stop den anden instans, og genstart derefter.",
-      "botTokenRejected": "{{telegram}} afviste bot-tokenet ({{status}}). Tokenet er tilbagekaldt eller ugyldigt — lav et nyt med {{botFather}}, opdater din konfiguration, og genstart derefter.",
-      "canceled": "Annulleret.",
-      "capturedOperatorIdFor": "  Registrerede operatør-ID for @{{botUsername}}",
-      "cliModeTypeYourMessage": "{{displayName}} (CLI-tilstand). Skriv din besked:",
-      "codexCheckFailed": "Startkontrol af {{provider}} CLI mislykkedes: {{detail}}",
-      "codexDisabled": "Agentudbyderen {{provider}} er ikke aktiveret på denne instans (sæt {{setting}} i {{config}}). Den er eksperimentel og slået fra som standard.",
-      "codexWindowsUnsupported": "Agentudbyderen {{provider}} understøttes endnu ikke på {{windows}} (kun {{macos}} og {{linux}}). Følg arbejdet med {{windows}} i projektets opgaveliste.",
-      "configError": "Konfigurationsfejl: {{message}}",
-      "confirmYN": "Bekræft: {{summary}}? [{{answers}}]: ",
-      "displayName": "  Visningsnavn: {{value1}}",
-      "error": "Fejl: {{msg}}",
-      "errorDetail": "Fejldetaljer:",
-      "hasNoAllowedSendersConfigured": "\n{{displayName}} har ingen godkendte afsendere konfigureret.\n",
-      "linesLastModified_one": "  {{chatId}}  {{formattedCount}} linje  sidst ændret {{lastModified}}",
-      "linesLastModified_other": "  {{chatId}}  {{formattedCount}} linjer  sidst ændret {{lastModified}}",
-      "memoryFlushDidNotFinishBefore": "hukommelsen blev ikke færdiggemt før nedlukning:",
-      "noLlmApiKeyFoundRun": "Ingen LLM-API-nøgle fundet. Kør `{{setupCommand}}` for at konfigurere, eller sæt {{apiKeyVariable}}. Udbyderspecifikke miljøvariabler virker stadig: {{anthropicVariable}}, {{openaiVariable}}, {{googleVariable}}, {{deepseekVariable}}, {{alibabaVariable}}, {{minimaxVariable}}, {{moonshotVariable}}, {{zaiVariable}} eller {{openrouterVariable}}.",
-      "operatorNotCapturedBotWillStart": "Operatør ikke registreret ({{status}}). Botten starter i parringstilstand — send den en privat besked for at få dit bruger-ID, og kør derefter `{{addSenderCommand}}`.",
-      "operatorRegisteredIdStartingBot": "Operatør registreret (ID: {{capturedId}}). Starter bot...",
-      "policy": "Politik: {{dmPolicy}}",
-      "pressCtrlCToSkipYou": "(Tryk {{interruptKey}} for at springe over — du kan køre `{{addSenderCommand}}` senere.)\n",
-      "primaryOperator": "Primær operatør: {{value1}}",
-      "saveThisAsThePrimaryOperator": "Gem som den primære operatør? [{{answers}}]: ",
-      "senderAdded": "Tilføjede afsender {{id}}.",
-      "senderAddedAt": "  tilføjet {{added}}",
-      "senderRemoved": "Fjernede afsender {{id}}.",
-      "sendYourBotThePairingCode": "Send parringskoden nedenfor til din bot fra din egen {{telegram}}-konto inden for {{seconds}} sekunder for at overtage ejerskabet.\n",
-      "sessionCandidates_one": "Sessionskandidat ({{formattedCount}}):",
-      "sessionCandidates_other": "Sessionskandidater ({{formattedCount}}):",
-      "shutdownEncounteredAnError": "Der opstod en fejl under nedlukning: {{value1}}",
-      "shuttingDownFinishingInFlightMessages": "\nLukker ned — færdiggør igangværende beskeder...",
-      "startupHookFailedContinuingWithBinary": "Starthook mislykkedes: {{value1}}. Fortsætter med at starte programmet.",
-      "syncingTrainingDataFromIntervalsIcu": "synkroniserer træningsdata fra {{platform}}…",
-      "telegram": "  {{telegram}}:     @{{value1}}",
-      "telegramModeIsRunningOpenTelegram": "{{displayName}} ({{telegram}}-tilstand) kører. Åbn {{telegram}}, og skriv til din bot — {{interruptKey}} for at stoppe.",
-      "telegramShutdownDrainIsUnavailable": "{{telegram}} kan ikke færdiggøre igangværende beskeder under nedlukning",
-      "text": "  {{id}}{{value1}}",
-      "unknownCommand": "Ukendt kommando: {{command}}\n",
-      "usageCommandCommandsSetupInteractiveWizard": "Brug: {{binaryName}} [command]\n\nKommandoer:\n  {{setup}}                     Interaktiv guide til at oprette konfigurationsfilen\n  {{version}}                   Vis den aktuelle version\n  {{addSender}}       Godkend et {{telegram}}-bruger-ID til at bruge botten\n  {{removeSender}}    Tilbagekald et tidligere godkendt {{telegram}}-bruger-ID\n  {{listSenders}}              Vis den aktuelle godkendelsesliste og kendte sessionskandidater\n  (ingen)                    Start træneragenten ({{telegram}}- eller CLI-tilstand)\n\nTilvalg:\n  {{help}}                    Vis denne hjælp",
-      "usageUserid": "Brug: {{binaryName}} {{command}} <userId>",
-      "userId": "  Bruger-ID:      {{capturedId}}",
-      "usageNotice": "{{displayName}} sender anonyme brugsdata. Aldrig chattekst eller træningsdata. Slå fra: {{telemetryVariable}} eller {{doNotTrackVariable}}",
-      "usagePrivacy": "Brugsdata: anonyme, aldrig chattekst eller træningsdata. Slå fra: {{telemetryVariable}} eller {{doNotTrackVariable}}. Hvad vi sender: {{url}}"
-    },
-    "update": {
-      "installing": "Installerer {{package}}...",
-      "managedDeployment": "Denne installation opdateres via sit containerimage. Hvis automatiske imageopdateringer er aktiveret i {{railway}}, udruller {{railway}} det nyeste {{registry}}-image igen i det konfigurerede vedligeholdelsesvindue; ellers skal du udrulle tjenesten igen fra det nyeste image i {{railway}}."
     }
   },
   "coach": {
-    "confirmation": {
-      "executed": "Klaret — {{summary}}.",
-      "expired": "Forslaget er udløbet — spørg mig igen, så foreslår jeg det på ny.",
-      "failed": "Det lykkedes ikke — {{message}}",
-      "refused": "Intet blev ændret — {{message}}"
-    },
     "error": {
-      "intervalsCredentials": "{{service}} afviste anmodningen — tjek din forbindelse til {{service}} eller din API-nøgle.",
-      "intervalsTransient": "Jeg kunne ikke kontakte {{service}} lige nu — prøv igen om lidt.",
       "modelUnavailable": "{{provider}} tilbyder ikke længere denne model. Vælg en anden model under Indstillinger, Træner, og send derefter din besked igen.",
       "openRouterCredits": "Din {{openrouter}}-konto har ikke nok kreditter. Tilføj kreditter hos {{openrouter}}, og send derefter din besked igen.",
       "providerCredentials": "Modeludbyderen afviste API-nøglen — tjek dine adgangsoplysninger til udbyderen.",
       "providerCredits": "Din {{provider}}-konto har ikke nok kreditter. Tilføj kreditter hos {{provider}}, og send derefter din besked igen.",
       "providerDown": "Modeludbyderen har problemer — prøv igen om et par minutter.",
       "rateLimit": "Grænsen for forespørgsler er nået — prøv igen om lidt.",
-      "rateLimitDefault": "Grænsen for forespørgsler er nået — prøv igen om cirka et minut.",
-      "rateLimitMinutes_one": "Grænsen for forespørgsler er nået — prøv igen om cirka {{minutes}} minut.",
-      "rateLimitMinutes_other": "Grænsen for forespørgsler er nået — prøv igen om cirka {{minutes}} minutter.",
-      "rateLimitSeconds_one": "Grænsen for forespørgsler er nået — prøv igen om cirka {{seconds}} sekund.",
-      "rateLimitSeconds_other": "Grænsen for forespørgsler er nået — prøv igen om cirka {{seconds}} sekunder.",
-      "reauth": "Dit {{provider}}-login er ikke længere gyldigt. Log ind igen for at fortsætte.",
       "reauthSetup": "Dit {{provider}}-login er ikke længere gyldigt. Åbn Opsætning, og log ind igen.",
       "unknown": "Beklager, noget gik galt. Prøv igen.",
       "keyRateLimited": "Denne nøgle bliver begrænset lige nu.",
       "freeCoachCredits": "Dine gratis kreditter er brugt op. Åbn {{product}} på din computer for at vælge en anden AI.",
       "freeCoachNotEnough": "Der er ikke nok gratis kreditter tilbage til et svar. Åbn {{product}} på din computer for at vælge en anden AI.",
       "freeCoachOtherDevice": "Free Coach er logget ind på en anden enhed. Åbn {{product}} på din computer for at logge ind igen.",
-      "providerRefused": "{{provider}} afviste anmodningen. Vælg en anden model eller AI i Indstillinger, og send derefter din besked igen."
+      "noteSaved": "Træneren gemte en note, men din besked fik intet svar.",
+      "noteSavedInfoLabel": "Hvad gik galt",
+      "noteSavedReplyCut": "Træneren gemte en note, men svaret blev afbrudt.",
+      "providerRefused": "{{provider}} afviste anmodningen. Vælg en anden model eller AI i Indstillinger, og send derefter din besked igen.",
+      "replyCut": "Svaret blev afbrudt, før det var færdigt.",
+      "replyCutInfo": "Prøv igen skriver et nyt svar i stedet, og Kassér beholder det, der står her.",
+      "replyCutInfoLabel": "Hvad Prøv igen og Kassér gør"
     },
     "fallback": {
       "stepLimit": "Jeg nåede grænsen for antal trin, mens jeg hentede data — bed mig om at fortsætte, så tager jeg fat, hvor jeg slap.",
@@ -2298,25 +1894,6 @@
       "failed": "Jeg kunne ikke klargøre denne træningsgennemgang. Ingen ændringer blev anvendt.",
       "prepared": "Din træningsgennemgang er klar til godkendelse.",
       "savedInformationFailed": "Jeg gemte dine oplysninger, men kunne ikke klargøre træningsgennemgangen."
-    },
-    "proposal": {
-      "create": "Opret træningen \"{{name}}\" den {{date}}",
-      "createFallback": "Opret en træning",
-      "createStrength": "Opret styrketræningen \"{{name}}\" den {{date}}",
-      "createStrengthFallback": "Opret en styrketræning",
-      "date": "dato til {{date}}",
-      "delete": "Slet træningen \"{{name}}\" den {{date}}",
-      "description": "beskrivelse",
-      "duration_one": "varighed til {{seconds}} sekund",
-      "duration_other": "varighed til {{seconds}} sekunder",
-      "name": "navn til \"{{name}}\"",
-      "savePlan": "Gem træningsplanen — erstatter den nuværende gemte plan",
-      "savePlanDetail": "Gem træningsplanen — erstatter den nuværende gemte plan — {{detail}}",
-      "selectedFields": "valgte felter",
-      "structure": "træningsstruktur",
-      "trainingLoad": "træningsbelastning til {{load}}",
-      "unnamed": "Unavngiven træning",
-      "update": "Opdater træningen \"{{name}}\" den {{date}} — {{detail}}"
     },
     "refusal": {
       "spendCapReached": "Dagens forbrug til sprogmodellen har nået din daglige grænse på {{cap}}, så coachen svarede ikke. Hvis du vil fortsætte i dag, så hæv grænsen eller skift til Advar under Indstillinger › Forbrug."
@@ -2370,78 +1947,6 @@
       "quit": "Afslut {{product}}",
       "settings": "Indstillinger…",
       "startAtLogin": "Start i baggrunden ved login"
-    }
-  },
-  "workouts": {
-    "approval": {
-      "applyPrompt": "Anvend alle gennemgåede ændringer?",
-      "dismissPrompt": "Annuller de resterende ændringer?",
-      "retryPrompt": "Prøv de resterende ændringer igen?",
-      "retryRemaining": "Prøv de resterende igen",
-      "terminalDismissPrompt": "Skriv {{cancel}} for at annullere eller en besked til coachen.",
-      "terminalPrompt": "Skriv {{action}} for at anvende disse ændringer, {{cancel}} for at annullere eller en besked for at ændre forslaget."
-    },
-    "outcome": {
-      "accountChanged": "Kalenderkontoen er ændret; denne godkendelse kan ikke bruges.",
-      "canceled": "De resterende ændringer blev annulleret.",
-      "cannotVerify": "Kalenderen kunne ikke bekræftes.",
-      "coachOnly": "Kun træninger oprettet af coachen kan ændres.",
-      "complete": "Alle gennemgåede ændringer er gennemført.",
-      "incomplete": "Det komplette forslag kunne ikke forberedes. Ingen godkendelse er tilgængelig. Bed coachen om at forberede hele sættet igen.",
-      "invalidAction": "Denne godkendelse er ikke længere aktiv.",
-      "noAdditional": "Ingen yderligere ændringer blev anvendt.",
-      "noChanges": "Ingen ændringer blev anvendt.",
-      "pastProtected": "Tidligere træninger er beskyttet.",
-      "recoveredDeleteAbsent": "Træningen {{label}} mangler i intervals.icu, men svaret på sletningen blev ikke gemt. Dette er ikke en bekræftet sletning fra coachen. Gennemgå det resterende arbejde, før du prøver igen.",
-      "recoveredObserved": "Den ønskede træning findes, men det oprindelige svar blev ikke gemt. Gennemgå det resterende arbejde, før du prøver igen.",
-      "recoveredStopped": "Udførelsen stoppede før det næste gemte forsøg. Gennemgå de resterende ændringer.",
-      "recoveredUncertain": "Et svar fra kalenderen blev ikke gemt. Nye forsøg er deaktiveret, mens resultatet er usikkert. Det gemte resultat bliver kontrolleret ved genstart.",
-      "refresh": "Gennemgå det opdaterede forslag, før du godkender igen.",
-      "rejected": "Kalenderen afviste {{label}}. Det resterende arbejde blev stoppet; gennemgå det, før du prøver igen.",
-      "supersededApproval": "Den tidligere godkendelse er ikke længere aktiv. Gennemgå det aktuelle forslag.",
-      "uncertain": "Resultatet for {{label}} er usikkert. Ingen yderligere ændringer blev forsøgt. Nye forsøg er deaktiveret, indtil resultatet kan bekræftes. Det gemte resultat bliver kontrolleret ved genstart.",
-      "workoutOnly": "Kun planlagte træninger kan ændres.",
-      "wrongAction": "Brug handlingen, der tilbydes med denne gennemgang."
-    },
-    "review": {
-      "action": {
-        "add": "Tilføj",
-        "delete": "Slet",
-        "edit": "Rediger"
-      },
-      "add": "{{index}}. Tilføj: {{details}}\n{{effort}}",
-      "alreadyCompleted": "Allerede gennemført:",
-      "changed": "{{name}} blev ændret i intervals.icu: {{changes}}.",
-      "confirmed": "bekræftet",
-      "descriptionUnavailable": "Beskrivelse ikke tilgængelig",
-      "details": "{{date}} · {{name}} · {{duration}}\n{{description}}\nEstimeret træningsbelastning: {{load}}\n{{structure}}",
-      "durationUnavailable": "varighed ikke tilgængelig",
-      "edit": "{{index}}. Rediger træning\nNuværende: {{current}}\nForeslået: {{proposed}}",
-      "estimatedLoad": "Estimeret træningsbelastning: {{load}}.",
-      "field": {
-        "date": "dato",
-        "description": "beskrivelse",
-        "duration": "varighed",
-        "name": "navn",
-        "structure": "belastningsstruktur",
-        "trainingLoad": "træningsbelastning",
-        "effort": "indsats"
-      },
-      "fieldChanged": "{{field}} ændret",
-      "kept": "Eksisterende træninger beholdes:",
-      "minutes": "{{minutes}} min",
-      "observed": "ønsket tilstand observeret; svar ikke modtaget",
-      "position": "{{current}} af {{total}}",
-      "remove": "{{index}}. Fjern denne træning:\n{{details}}",
-      "summary": "{{adds}} tilføjelser, {{edits}} ændringer, {{deletions}} sletninger · {{duration}} for tilføjede eller ændrede træninger",
-      "title": "Gennemgå alle træningsændringer",
-      "totalUnavailable": "Samlet varighed ikke tilgængelig",
-      "unavailable": "ikke tilgængelig",
-      "structureDetails": "Træningstrin:\n{{steps}}",
-      "structureUnavailable": "Træningstrin er ikke tilgængelige",
-      "structureChanged": "Detaljerne for træningstrinnene er ændret",
-      "proposedRevision": "Ændringer i dette forslag:\n{{changes}}\nAlle andre foreslåede træningspas forbliver uændrede.",
-      "revised": "{{name}}: {{changes}}"
     }
   },
   "coachChat": {
@@ -2618,8 +2123,6 @@
       "freeModel": "Bruger den gratis model fra {{provider}}, som har et begrænset antal gratis forespørgsler om dagen.",
       "freeModelInfo": "{{provider}} tillader et begrænset antal gratis forespørgsler om dagen, og ét svar kan bruge flere.",
       "freeModelInfoLabel": "Om den gratis model fra {{provider}}",
-      "interruptedNothingSaved": "Svaret blev afbrudt, før noget af det blev gemt.",
-      "keptAtStop": "Kun den del, der var gemt, da du trykkede på Stop, bevares.",
       "key": {
         "addApiCredit": "Tilføj API-kredit",
         "auth": "{{provider}} accepterede ikke denne nøgle.",
@@ -2647,6 +2150,7 @@
       "refused": "{{provider}} afviste denne anmodning.",
       "check": {
         "notAnswering": "{{provider}} svarede ikke på en testbesked, så svar kan mislykkes.",
+        "refused": "{{provider}} afviste din seneste besked, så send en ny for at prøve igen.",
         "unreachable": "{{product}} kunne ikke nå {{provider}}, så svar kan mislykkes."
       }
     },
@@ -2850,7 +2354,10 @@
         "titleFocus_one": "{{weeks}} uge med {{focus}}",
         "titleFocus_other": "{{weeks}} uger med {{focus}}",
         "totals_one": "{{workouts}} træning, {{hours}} t i alt.",
-        "totals_other": "{{workouts}} træninger, {{hours}} t i alt."
+        "totals_other": "{{workouts}} træninger, {{hours}} t i alt.",
+        "titleBase_one": "{{weeks}} uges basisplan",
+        "titleBase_other": "{{weeks}} ugers basisplan",
+        "baseNote": "Denne basisplan slutter {{end}}; først senere, {{date}}, kommer {{name}}."
       },
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} uge",
@@ -2945,7 +2452,9 @@
         "summaryLabel": "Kladde til træningsplan, opdateret",
         "title": "Noget, træningsplanen skal tage hensyn til?",
         "updated_one": "Opdateret efter {{limits}} grænse",
-        "updated_other": "Opdateret efter {{limits}} grænser"
+        "updated_other": "Opdateret efter {{limits}} grænser",
+        "addFirst": "Tilføj grænser",
+        "needsWorkingAi": "Din træner skal bruge en AI, der virker, for at læse disse grænser."
       },
       "newPlan": "Ny træningsplan",
       "noWorkouts": "Ingen træninger denne uge.",
@@ -3056,7 +2565,9 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} ved {{target}}",
         "steady": "{{duration}} ved {{target}}"
-      }
+      },
+      "pickDaily": "Du vælger dine ture dag for dag i Chat.",
+      "untilApprove": "Intet sendes til intervals.icu, før du godkender."
     },
     "planReference": {
       "active": "Aktiv",
@@ -3096,6 +2607,7 @@
       "spendCap": "Den daglige forbrugsgrænse er nået, så den sendes i morgen, eller når du hæver grænsen."
     },
     "reply": {
+      "notComplete": "Dette svar er ikke færdigt.",
       "readingData": "Kontrollerer dine træningsdata…",
       "stopFailed": "Kunne ikke stoppe svaret. Tryk på Stop igen.",
       "thinking": "Træneren svarer…"

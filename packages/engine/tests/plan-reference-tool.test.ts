@@ -3,6 +3,7 @@ import type {
   PlanWorkoutContent,
   PlanWorkoutReadModel,
 } from "@enduragent/coach-contract";
+import { asSchema } from "ai";
 import { describe, expect, it, vi } from "vitest";
 import { createPlanReferenceTool } from "../src/agent/plan-reference-tool.js";
 import { isUntrustedEnvelope, markUntrustedResult } from "../src/agent/prompt-fence.js";
@@ -55,8 +56,12 @@ async function execute(
 ) {
   const read = vi.fn(async () => planning);
   const planTool = createPlanReferenceTool({ planning: { getPlanningReadModel: read } });
+  const checked = await asSchema(planTool.inputSchema).validate?.(request);
+  if (checked?.success !== true) {
+    throw new Error("The input form refuses this request.", { cause: checked?.error });
+  }
   const result = await (planTool.execute as (input: unknown, options: unknown) => Promise<unknown>)(
-    request,
+    checked.value,
     { experimental_context: context },
   );
   return { context, read, result };
@@ -308,6 +313,26 @@ describe("read_plan_reference tool", () => {
     expect(missing.result).toEqual({ status: "unavailable", reason: "workout-not-found" });
     expect(missing.context.planReference.selection).toBeNull();
   });
+
+  it.each([
+    [{ kind: "workout_detail" }, "kind workout_detail needs workoutId"],
+    [{ kind: "current_week", workoutId: "workout-1" }, "kind current_week takes no workoutId"],
+    [
+      { kind: "active_plan_summary", workoutId: "workout-1" },
+      "kind active_plan_summary takes no workoutId",
+    ],
+  ])(
+    "says what to correct in a wrong combination, and reads no Plan: %j",
+    async (request, says) => {
+      const value = await execute(request);
+      expect(value.result).toEqual({
+        error: "invalid_combination",
+        details: expect.stringContaining(says),
+      });
+      expect(value.read).not.toHaveBeenCalled();
+      expect(value.context.planReference.selection).toBeNull();
+    },
+  );
 
   it("returns Plan data outside Desktop without recording a host card", async () => {
     const context = createTurnContext({

@@ -28,7 +28,6 @@ export type UserEvent = ReturnType<typeof userEvent.setup>;
 
 export interface MountedWizard {
   readonly controller: OnboardingController;
-  readonly focusOpener: ReturnType<typeof vi.fn<() => void>>;
   readonly rendered: RenderResult;
   open(): Promise<void>;
 }
@@ -52,7 +51,6 @@ export function resetOnboardingStore(): void {
 export function mountWizard(input: {
   readonly bridge: OnboardingBridge;
   readonly rideImports?: RideImportController;
-  readonly onRideImportPresentationChange?: (presenting: boolean) => void;
   readonly credentialMutationsBlocked?: () => boolean;
   readonly createOperationId?: () => string;
   readonly afterPaint?: (callback: () => void) => () => void;
@@ -60,7 +58,6 @@ export function mountWizard(input: {
   readonly codexAgentSupported?: boolean;
   readonly onActiveSelectionChanged?: () => void;
 }): MountedWizard {
-  const focusOpener = vi.fn<() => void>();
   const adapter = createOnboardingViewAdapter({
     publish: (next) => useEnduragentStore.getState().setOnboarding(next),
   });
@@ -69,10 +66,6 @@ export function mountWizard(input: {
     credentials: credentialDrafts,
     view: adapter.view,
     ...(input.rideImports === undefined ? {} : { rideImports: input.rideImports }),
-    ...(input.onRideImportPresentationChange === undefined
-      ? {}
-      : { onRideImportPresentationChange: input.onRideImportPresentationChange }),
-    focusOpener,
     ...(input.credentialMutationsBlocked === undefined
       ? {}
       : { credentialMutationsBlocked: input.credentialMutationsBlocked }),
@@ -95,7 +88,6 @@ export function mountWizard(input: {
 
   return {
     controller,
-    focusOpener,
     rendered,
     async open() {
       await act(async () => {

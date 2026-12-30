@@ -54,10 +54,8 @@ export {
   isContinuousIntegration,
   resolveUsageEventsEndpoint,
   resolveUsageEventsGate,
-  USAGE_EVENTS_DO_NOT_TRACK_ON,
   USAGE_EVENTS_DO_NOT_TRACK_VARIABLE,
   USAGE_EVENTS_ENDPOINT_VARIABLE,
-  USAGE_EVENTS_TELEMETRY_OFF,
   USAGE_EVENTS_TELEMETRY_VARIABLE,
 } from "./gate.js";
 export type { UsageEventsEnvironment, UsageEventsGate } from "./gate.js";
@@ -72,14 +70,3 @@ export {
   readOrCreateUsageInstallId,
   USAGE_INSTALL_ID_FILE,
 } from "./install-id.js";
-export {
-  botUsageLine,
-  cliUsageNotice,
-  cliUsagePrivacyLine,
-  showCliUsageNoticeOnce,
-  telegramWelcomeUsage,
-  USAGE_EVENTS_PRIVACY_URL,
-  USAGE_EVENTS_PRODUCT,
-  USAGE_NOTICE_MARKER_FILE,
-} from "./notices.js";
-export type { BotUsageLineInput, CliUsageNoticeOutcome } from "./notices.js";

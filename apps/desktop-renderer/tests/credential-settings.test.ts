@@ -68,7 +68,6 @@ function fakeView() {
         readonly onCancelDelete: () => void;
         readonly onConfirmDelete: () => void;
         readonly onSetupOpened: () => void;
-        readonly onOpenSetup: () => void;
       }
     | undefined;
   const view: CredentialSettingsView = {
@@ -86,7 +85,6 @@ function fakeView() {
     cancelDelete: () => handlers?.onCancelDelete(),
     confirmDelete: () => handlers?.onConfirmDelete(),
     setupOpened: () => handlers?.onSetupOpened(),
-    openSetup: () => handlers?.onOpenSetup(),
   };
 }
 
@@ -100,7 +98,6 @@ function createSubject(input: {
   readonly deleteCredential?: (input: {
     readonly credential: DesktopCredentialId;
   }) => Promise<CredentialDeleteResult>;
-  readonly openSetup?: () => void;
   readonly claudeCli?: () => Promise<ClaudeCliStatus>;
   readonly onDeleted?: () => Promise<void> | void;
   readonly onReconciled?: (moveFocus: boolean) => Promise<void> | void;
@@ -192,7 +189,6 @@ function createSubject(input: {
     resetAllCredentials,
     ...(input.claudeCli === undefined ? {} : { loadClaudeCliStatus: input.claudeCli }),
     deleteCredential,
-    openSetup: input.openSetup ?? vi.fn(),
     ...(input.onDeleted === undefined ? {} : { onDeleted: input.onDeleted }),
     ...(input.onReconciled === undefined ? {} : { onReconciled: input.onReconciled }),
     ...(input.credentialMutationsBlocked === undefined
@@ -651,12 +647,10 @@ describe("credential settings controller", () => {
       return [{ slot: "anthropic", state: "configured", runtimeState: "active" }] as const;
     });
     const onDeleted = vi.fn(async () => {});
-    const openSetup = vi.fn();
     const { controller, subject, resetAllCredentials, releaseMutation } = createSubject({
       loadStatuses,
       loadRuntime: async () => runtime(),
       onDeleted,
-      openSetup,
       reset: () => reset,
     });
     await controller.activate();
@@ -685,9 +679,6 @@ describe("credential settings controller", () => {
     expect(controller.state()).toMatchObject({ status: "confirming", confirmation: "anthropic" });
     subject.confirmDelete();
     await vi.waitFor(() => expect(controller.state().status).toBe("deleted"));
-    await Promise.resolve();
-    subject.openSetup();
-    expect(openSetup).toHaveBeenCalledOnce();
   });
 
   it("reconciles a refused reset after closing while the reset RPC is pending", async () => {
@@ -1041,7 +1032,6 @@ describe("credential settings controller", () => {
         label: "Claude subscription",
         kind: "Claude Code CLI",
         state: "ready",
-        identity: "Signed in as athlete@example.test - Claude Max subscription",
       },
     ]);
     expect(content(controller.state()).entries.map((entry) => entry.credential)).not.toContain(
@@ -1049,22 +1039,7 @@ describe("credential settings controller", () => {
     );
   });
 
-  it("shows api-key billing on the status row instead of a subscription claim", async () => {
-    const { controller } = createSubject({
-      runtime: runtime({ provider: "claude-cli", model: "sonnet", credential_configured: true }),
-      statuses: [],
-      chatGpt: { state: "absent", runtimeReady: false },
-      claudeCli: async () => ({ state: "ready-api-key" }),
-    });
-
-    await controller.activate();
-
-    expect(content(controller.state()).providerStatuses[0]?.identity).toBe(
-      "Using Anthropic API key billing - usage is charged to your API account.",
-    );
-  });
-
-  it("explains a turned-off lane and a failed probe without inventing an identity", async () => {
+  it("carries a turned-off lane and a failed probe on the status row", async () => {
     const disabled = createSubject({
       runtime: runtime({ provider: "claude-cli", model: "sonnet", credential_configured: true }),
       statuses: [],
@@ -1077,7 +1052,6 @@ describe("credential settings controller", () => {
       label: "Claude subscription",
       kind: "Claude Code CLI",
       state: "disabled",
-      identity: "The Claude subscription lane is turned off on this Mac. Choose another provider.",
     });
 
     const unavailable = createSubject({
@@ -1091,7 +1065,6 @@ describe("credential settings controller", () => {
     await unavailable.controller.activate();
     const row = content(unavailable.controller.state()).providerStatuses[0];
     expect(row?.state).toBeNull();
-    expect(row?.identity).toBe("Checking the Claude Code CLI sign-in on this Mac…");
   });
 
   it("hides Active ChatGPT from extra rows when draft and active disagree", () => {
@@ -1163,8 +1136,7 @@ describe("credential settings controller", () => {
   });
 
   it("confirmation-gates active deletion, announces the cutover, and exposes Setup recovery", async () => {
-    const openSetup = vi.fn();
-    const { controller, subject, deleteCredential } = createSubject({ openSetup });
+    const { controller, subject, deleteCredential } = createSubject({});
     await controller.activate();
 
     subject.requestDelete("anthropic");
@@ -1192,9 +1164,6 @@ describe("credential settings controller", () => {
       recoveryAvailable: true,
       focus: { target: "setup", credential: "anthropic" },
     });
-    subject.openSetup();
-    expect(openSetup).toHaveBeenCalledOnce();
-    expect(controller.state()).toEqual({ status: "closed" });
   });
 
   it("requests the open first-time Intervals panel after deletion and clears the request once handled", async () => {

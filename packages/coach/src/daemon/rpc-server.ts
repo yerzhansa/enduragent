@@ -833,15 +833,9 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
       void enqueueSerialized(state, ordinaryError(generic.data.id, -32601, "Method not found"));
       return;
     }
-    if (
-      generic.data.method === "chat" ||
-      generic.data.method === "resetSession" ||
-      generic.data.method === "hasSession" ||
-      isChatRpcMethod(generic.data.method)
-    ) {
+    if (generic.data.method === "chat" || isChatRpcMethod(generic.data.method)) {
       const chatId = (params.data as { readonly chatId: string }).chatId;
       if (
-        chatId.startsWith("telegram:") ||
         ((generic.data.method === "admitChatAttachment" ||
           generic.data.method === "admitPastedChatAttachment") &&
           chatId !== "desktop") ||
@@ -919,20 +913,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 forwardTurn,
               );
               break;
-            case "resetSession": {
-              const request = COACH_RPC_METHOD_REGISTRY.resetSession.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.engine.resetSession(request);
-              break;
-            }
-            case "hasSession": {
-              const request = COACH_RPC_METHOD_REGISTRY.hasSession.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.engine.hasSession(request);
-              break;
-            }
             case "getTimelinePage":
             case "getConversationHistory":
             case "deleteConversationHistory":
@@ -1211,9 +1191,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
       registry.wireName === "getCoachDecision" ||
       registry.wireName === "answerCoachDecision" ||
       registry.wireName === "skipCoachDecision" ||
-      registry.wireName === "resumeCoachDecision" ||
-      registry.wireName === "resetSession" ||
-      registry.wireName === "hasSession"
+      registry.wireName === "resumeCoachDecision"
         ? (params.data as { readonly chatId: string }).chatId
         : undefined;
     let task: Promise<void>;

@@ -1,7 +1,6 @@
 import type { LanguageTag, SpendCapMode, UnitsPreference } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
 import type { DesktopCredentialId } from "../onboarding/bridge";
-import type { AthleteSettingsState } from "../settings/athlete-controller";
 import {
   closedCredentialSettings,
   type CredentialSettingsState,
@@ -35,14 +34,6 @@ export interface CredentialSettingsPort {
   cancelDelete(): void;
   confirmDelete(): void;
   setupOpened(): void;
-  openSetup(): void;
-}
-
-export interface AthleteSettingsPort {
-  retry(): void;
-  change(value: string): void;
-  save(): void;
-  openSetup(): void;
 }
 
 export interface ConversationSettingsPort {
@@ -74,17 +65,11 @@ interface SettingsPorts {
   readonly panes: SettingsPanesPort;
   readonly coach: CoachSettingsPort;
   readonly credentials: CredentialSettingsPort;
-  readonly athlete: AthleteSettingsPort;
   readonly conversation: ConversationSettingsPort;
   readonly spend: SpendSettingsPort;
   readonly update: UpdateSettingsPort;
   readonly units: UnitsSettingsPort;
   readonly language: LanguageSettingsPort;
-  openSetup(): void;
-}
-
-export interface SpendSurfaceState extends SpendMeterState {
-  readonly warning: string | null;
 }
 
 export interface UpdateSurfaceState {
@@ -96,20 +81,14 @@ interface SettingsSurfaceState {
   readonly savingOwners: readonly string[];
   readonly coach: ProviderModelSettingsState;
   readonly credentials: CredentialSettingsState;
-  readonly athlete: AthleteSettingsState;
   readonly conversation: SessionSettingsState;
-  readonly spend: SpendSurfaceState;
+  readonly spend: SpendMeterState;
   readonly update: UpdateSurfaceState;
   readonly units: UnitsPreferenceViewState;
   readonly language: LanguagePreferenceViewState;
 }
 
 export const CLOSED_PANE = Object.freeze({ status: "closed" } as const);
-
-const EMPTY_SPEND_SURFACE: SpendSurfaceState = Object.freeze({
-  ...INITIAL_SPEND_METER_STATE,
-  warning: null,
-});
 
 const EMPTY_UPDATE_SURFACE: UpdateSurfaceState = Object.freeze({
   state: Object.freeze({ status: "idle" as const }),
@@ -120,9 +99,8 @@ export const EMPTY_SETTINGS_SURFACE: SettingsSurfaceState = Object.freeze({
   savingOwners: Object.freeze([]),
   coach: CLOSED_PANE,
   credentials: CLOSED_PANE,
-  athlete: CLOSED_PANE,
   conversation: CLOSED_PANE,
-  spend: EMPTY_SPEND_SURFACE,
+  spend: INITIAL_SPEND_METER_STATE,
   update: EMPTY_UPDATE_SURFACE,
   language: Object.freeze({ status: "loading" as const, value: null }),
   units: Object.freeze({
@@ -139,7 +117,6 @@ export interface SettingsSlice {
   patchSettings: (patch: Partial<SettingsSurfaceState>) => void;
   beginSettingsMutation: (owner: string) => (() => void) | null;
   closeSettingsPanes: () => void;
-  leaveSettings: () => void;
 }
 
 export function settingsMutationActive(state: Pick<SettingsSurfaceState, "savingOwners">): boolean {
@@ -182,12 +159,8 @@ export const createSettingsSlice: StateCreator<EnduragentState, [], [], Settings
         ...get().settings,
         coach: CLOSED_PANE,
         credentials,
-        athlete: CLOSED_PANE,
         conversation: CLOSED_PANE,
       },
     });
-  },
-  leaveSettings() {
-    set({ activeView: "chat" });
   },
 });

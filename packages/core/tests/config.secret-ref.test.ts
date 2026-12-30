@@ -19,7 +19,6 @@ const MANAGED_ENV = [
   "LLM_BASE_URL",
   "INTERVALS_API_KEY",
   "INTERVALS_ATHLETE_ID",
-  "TELEGRAM_BOT_TOKEN",
   "LLM_PROVIDER",
   "LLM_MODEL",
   "CONTEXT_WINDOW_TOKENS",
@@ -67,13 +66,11 @@ describe("config — SecretRef integration", () => {
     seed({
       llm: { provider: "anthropic", api_key: "sk-plain", model: "claude-sonnet-4-6" },
       intervals: { api_key: "iv-plain", athlete_id: "i1" },
-      telegram: { bot_token: "tg-plain" },
     });
     const { loadConfig, resolveConfigSecrets } = await import("../src/config.js");
     const cfg = await resolveConfigSecrets(loadConfig());
     expect(cfg.llm.apiKey).toBe("sk-plain");
     expect(cfg.intervals.apiKey).toBe("iv-plain");
-    expect(cfg.telegram.botToken).toBe("tg-plain");
   });
 
   it("SecretRef YAML + printf sk-test resolves to 'sk-test'", async () => {
@@ -164,17 +161,36 @@ describe("config — SecretRef integration", () => {
     expect((caught as Error).message).toContain("llm.api_key");
   });
 
-  it("empty YAML preserves '' fall-through for optional intervals/telegram", async () => {
+  it("empty YAML preserves '' fall-through for optional intervals", async () => {
     seed({
       llm: { provider: "anthropic", api_key: "sk", model: "claude-sonnet-4-6" },
     });
     const { loadConfig, resolveConfigSecrets } = await import("../src/config.js");
     const cfg = await resolveConfigSecrets(loadConfig());
     expect(cfg.intervals.apiKey).toBe("");
-    expect(cfg.telegram.botToken).toBe("");
   });
 
-  it("resolves SecretRefs on all three fields together", async () => {
+  it.each([
+    { block: "a plain token", telegram: { bot_token: "123456:made-up" } },
+    {
+      block: "a command that cannot run",
+      telegram: { bot_token: { source: "exec", command: "/no/such/command" } },
+    },
+    { block: "a variable that is not set", telegram: { bot_token: { source: "env", var: "X_Y" } } },
+    { block: "a broken token", telegram: { bot_token: { source: "exec" } } },
+    { block: "no object", telegram: "off" },
+  ])("loads an old config whose telegram block has $block", async ({ telegram }) => {
+    seed({
+      llm: { provider: "anthropic", api_key: "sk", model: "claude-sonnet-4-6" },
+      telegram,
+    });
+    const { loadConfig, resolveConfigSecrets } = await import("../src/config.js");
+    const cfg = await resolveConfigSecrets(loadConfig());
+    expect(cfg.llm.apiKey).toBe("sk");
+    expect(cfg).not.toHaveProperty("telegram");
+  });
+
+  it("resolves SecretRefs on both fields together", async () => {
     seed({
       llm: {
         provider: "anthropic",
@@ -185,21 +201,16 @@ describe("config — SecretRef integration", () => {
         api_key: { source: "exec", command: "printf", args: ["iv-key"] },
         athlete_id: "i1",
       },
-      telegram: {
-        bot_token: { source: "exec", command: "printf", args: ["tg-key"] },
-      },
     });
     const { loadConfig, resolveConfigSecrets } = await import("../src/config.js");
     const cfg = await resolveConfigSecrets(loadConfig());
     expect(cfg.llm.apiKey).toBe("llm-key");
     expect(cfg.intervals.apiKey).toBe("iv-key");
-    expect(cfg.telegram.botToken).toBe("tg-key");
   });
 
-  it("env-source SecretRef on all three fields resolves from process.env", async () => {
+  it("env-source SecretRef on both fields resolves from process.env", async () => {
     process.env.MY_LLM_KEY = "llm-from-env";
     process.env.MY_IV_KEY = "iv-from-env";
-    process.env.MY_TG_KEY = "tg-from-env";
     try {
       seed({
         llm: {
@@ -211,19 +222,14 @@ describe("config — SecretRef integration", () => {
           api_key: { source: "env", var: "MY_IV_KEY" },
           athlete_id: "i1",
         },
-        telegram: {
-          bot_token: { source: "env", var: "MY_TG_KEY" },
-        },
       });
       const { loadConfig, resolveConfigSecrets } = await import("../src/config.js");
       const cfg = await resolveConfigSecrets(loadConfig());
       expect(cfg.llm.apiKey).toBe("llm-from-env");
       expect(cfg.intervals.apiKey).toBe("iv-from-env");
-      expect(cfg.telegram.botToken).toBe("tg-from-env");
     } finally {
       delete process.env.MY_LLM_KEY;
       delete process.env.MY_IV_KEY;
-      delete process.env.MY_TG_KEY;
     }
   });
 

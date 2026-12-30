@@ -38,6 +38,7 @@ export {
   type UsageLedgerReadResult,
 } from "./usage-ledger.js";
 export { usageLedgerPort } from "./usage-ledger-port.js";
+export { atomicWriteFileSync } from "./io/atomic-write-file-sync.js";
 export { atomicWriteJson } from "./io/atomic-write-json.js";
 export {
   MODEL_CATALOG_ENDPOINT,
@@ -113,14 +114,6 @@ export type { IntervalsClient } from "./intervals.js";
 export { CoachAgent } from "./agent/coach-agent.js";
 export { createCoachEngine } from "./agent/coach-engine.js";
 export type { LegacyEngineOverrides, LocalCoachEngine } from "./agent/coach-engine.js";
-export {
-  ConfirmationGate,
-  GATED_TOOL_NAMES,
-  PROPOSAL_TTL_MS,
-  createProposalSummarizers,
-  createToolConfirmationPort,
-} from "./agent/confirmation-gate.js";
-export type { ConfirmOutcome, ProposalSummarizer, Summarized } from "./agent/confirmation-gate.js";
 export { ChatStore } from "./agent/chat-store.js";
 export {
   ConversationRecoveryError,
@@ -140,8 +133,11 @@ export {
   withoutClaim,
   withoutHold,
   withoutItem,
+  withReplyEnd,
+  withSavedNote,
   type ChatQueueItem,
   type ChatQueueRecord,
+  type ReplyEnd,
 } from "./agent/chat-queue-record.js";
 export {
   MAX_TRANSCRIPT_RECORD_BYTES,
@@ -304,33 +300,6 @@ export {
   recordIntervalsCredentialResponse,
 } from "./intervals-credential-health.js";
 
-export { createTelegramBot } from "./channels/telegram.js";
-export type {
-  CreateTelegramChannelInput,
-  TelegramChannelRuntime,
-  TelegramDrainSnapshot,
-} from "./channels/telegram.js";
-export { deleteTelegramWebhook, inspectTelegramCredential } from "./channels/telegram-setup.js";
-export type {
-  TelegramCredentialInspectionResult,
-  TelegramSetupApi,
-  TelegramSetupDependencies,
-} from "./channels/telegram-setup.js";
-export type {
-  TelegramAccessCapabilities,
-  TelegramAuthorizationCapabilities,
-  TelegramConfirmationCapabilities,
-  TelegramDiagnosticsCapabilities,
-  TelegramHostCapabilities,
-  TelegramInvocationCapabilities,
-  TelegramInvocationReservation,
-  TelegramOperationsCapabilities,
-  TelegramReleaseBase,
-  TelegramReleaseCapabilities,
-  TelegramUsageCapabilities,
-} from "./channels/telegram-host.js";
-export { senderIsAllowed } from "./channels/telegram-host.js";
-
 export {
   CONFIG_DIR,
   CONFIG_FILE,
@@ -424,30 +393,6 @@ export type {
   PlatformCalendarMutations,
   StoredDataFreshness,
 } from "./athlete-data.js";
-export {
-  addSecondarySender,
-  AllowedSendersCommitUncertainError,
-  claimPrimaryOperator,
-  listDesktopAllowedSenders,
-  loadAllowedSendersFromFile,
-  loadAllowedSendersWithSource,
-  MAX_ALLOWED_SENDERS_FILE_BYTES,
-  removeSecondarySender,
-  resetDesktopAllowedSenders,
-  bindDesktopTelegramAccess,
-  SENDER_ID_RE,
-} from "./channels/allowed-senders.js";
-export type {
-  AddSecondarySenderResult,
-  AllowedSendersStorageOptions,
-  ClaimPrimaryOperatorResult,
-  DesktopAllowedSender,
-  RemoveSecondarySenderResult,
-} from "./channels/allowed-senders.js";
-export { createAuthMiddleware } from "./channels/telegram-access.js";
-export { escapeHtmlText } from "./channels/html-escape.js";
-export type { CreateAuthMiddlewareOpts } from "./channels/telegram-access.js";
-
 export * from "./usage-events/index.js";
 
 export { openDesktopWorkoutSet } from "./workout-change-sets/desktop.js";

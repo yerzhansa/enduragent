@@ -60,6 +60,7 @@ export interface DesktopResidencyInput {
   ) => void;
   readonly observe?: (event: DesktopResidencyEvent) => void;
   readonly onTrayItem?: (item: DesktopTrayItem) => void;
+  readonly holdMainWindow?: () => boolean;
 }
 
 export type DesktopTrayItem = "open" | "settings" | "start-at-login" | "quit";
@@ -101,7 +102,11 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
   const manageMainWindow = (window: BrowserWindow): void => {
     if (platform !== "win32" || managedWindows.has(window)) return;
     managedWindows.add(window);
+    window.webContents.on("before-input-event", (event) => {
+      if (input.holdMainWindow?.() === true) event.preventDefault();
+    });
     window.on("close", (event) => {
+      if (input.holdMainWindow?.() === true) return event.preventDefault();
       if (closed || quitRequested) return;
       event.preventDefault();
       window.hide();
@@ -291,6 +296,7 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
     close() {
       if (closePromise !== undefined) return closePromise;
       closed = true;
+      if (input.holdMainWindow?.() === true) input.mainWindow.current()?.setMenu(null);
       disposeIpc?.();
       closePromise = loginItemMutation;
       if (tray !== undefined) {

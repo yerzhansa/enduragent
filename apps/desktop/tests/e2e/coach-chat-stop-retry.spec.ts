@@ -11,9 +11,9 @@ const LATER = "And what about next week";
 const WRITTEN = "Two rest days give your legs time";
 const FULL = "Your legs get stronger while you rest.";
 const STOPPED = "Response stopped, and the part already written is kept.";
-const KEPT_AT_STOP = "Only the part saved when you pressed Stop is kept.";
+const CUT = "The reply was cut off before its end.";
 const RETRY_TEXT = "Rest lets you";
-const NOTHING_SAVED = "The reply was cut off before any of it was saved.";
+const NO_ANSWER = "The coach couldn’t respond.";
 const WAITS = "Sends after you retry or discard the earlier message.";
 
 let answer: (body: string) => StubReply;
@@ -103,7 +103,7 @@ test("after a quit the reply is stopped and the later message waits", async ({ a
   await expect(newChatPage(app.page).waitingItems).toContainText([LATER]);
 
   const chat = newChatPage(await app.relaunch());
-  await expect(chat.notice).toContainText(NOTHING_SAVED);
+  await expect(chat.notice).toContainText(NO_ANSWER);
   await expect(chat.athleteMessages).toContainText([ASKED]);
   await expect(chat.log).not.toContainText(WRITTEN);
   await app.page.screenshot({ path: testInfo.outputPath("quit-nothing-saved.png") });
@@ -122,7 +122,8 @@ async function stopThenRetry(app: { page: Page }): Promise<void> {
 }
 
 async function expectOnlyStopPart(chat: NewChatPage): Promise<void> {
-  await expect(chat.notice).toContainText(KEPT_AT_STOP, { timeout: 30_000 });
+  await expect(chat.notice).toContainText(CUT, { timeout: 30_000 });
+  await expect(chat.notice).toHaveRole("status");
   await expect(chat.coachMessages).toContainText(WRITTEN);
   await expect(chat.log).not.toContainText(RETRY_TEXT);
 }
@@ -157,7 +158,7 @@ test("Retry replaces the stopped reply after a restart", async ({ app }) => {
   await expect(newChatPage(app.page).notice).toContainText(STOPPED);
 
   const chat = newChatPage(await app.relaunch());
-  await expect(chat.notice).toContainText(KEPT_AT_STOP);
+  await expect(chat.notice).toContainText(STOPPED);
   await expect(chat.retry).toBeEnabled();
   answer = () => FULL;
   await chat.retry.click();

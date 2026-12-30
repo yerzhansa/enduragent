@@ -109,6 +109,7 @@ export interface FakeCodexOptions {
   version?: string;
   script?: string;
   scriptSequence?: readonly string[];
+  stderr?: string;
 }
 
 export interface FakeCodex {
@@ -189,6 +190,7 @@ if (argv.includes("--version")) {
   fs.writeFileSync(path.join(STUB_DIR, "env." + index + ".json"), JSON.stringify(process.env, null, 2));
   fs.writeFileSync(framesInPath, "");
   fs.writeFileSync(repliesPath, "");
+  process.stderr.write(readPointer("stderr", ""));
 
   const sequenceRaw = process.env.FAKE_CODEX_SCRIPT_SEQUENCE || readPointer("script-sequence", "");
   const sequence = sequenceRaw.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
@@ -400,6 +402,7 @@ export async function createFakeCodex(options: FakeCodexOptions = {}): Promise<F
   await writeFile(join(dir, "version"), options.version ?? DEFAULT_FAKE_CODEX_VERSION);
   await writeFile(join(dir, "script"), options.script ?? DEFAULT_FAKE_CODEX_SCRIPT);
   await writeFile(join(dir, "script-sequence"), (options.scriptSequence ?? []).join(","));
+  await writeFile(join(dir, "stderr"), options.stderr ?? "");
 
   const readLines = async (name: string): Promise<Array<Record<string, unknown>>> => {
     let raw: string;

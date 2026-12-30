@@ -129,13 +129,6 @@ const spendMeter: SpendMeterService = {
   },
 };
 
-const confirmations: LocalCoachLifecycle["confirmations"] = {
-  peek: () => undefined,
-  confirm: async () => ({ status: "none" }),
-  cancel: () => "none",
-  clear: () => {},
-};
-
 interface Deferred<T> {
   readonly promise: Promise<T>;
   resolve(value: T): void;
@@ -191,12 +184,6 @@ function mockEngine(
   readonly chat: ReturnType<typeof vi.fn<CoachEngine["chat"]>>;
 } {
   const chat = vi.fn<CoachEngine["chat"]>(implementation);
-  const resetSession = vi.fn<CoachEngine["resetSession"]>(async () => ({
-    memoryFlushed: true,
-  }));
-  const hasSession = vi.fn<CoachEngine["hasSession"]>(async () => ({
-    hasSession: false,
-  }));
   const getAthleteState = vi.fn<CoachEngine["getAthleteState"]>(async () => state);
   return {
     engine: {
@@ -211,8 +198,6 @@ function mockEngine(
       resumeCoachDecision: async () => {
         throw new Error("Coach decisions are not used in this test.");
       },
-      resetSession,
-      hasSession,
       getAthleteState,
     },
     chat,
@@ -659,7 +644,6 @@ describe("enduragent executable composition", () => {
       language: createTestCoachLanguage(),
       operations,
       spendMeter,
-      confirmations,
       listener: inertWriterProtocolListener,
       async startInitialRefresh() {},
       close: async () => {
@@ -746,7 +730,6 @@ describe("enduragent executable composition", () => {
               language: createTestCoachLanguage(),
               operations,
               spendMeter,
-              confirmations,
               listener: inertWriterProtocolListener,
               async startInitialRefresh() {},
               async close() {},
@@ -991,7 +974,6 @@ describe("enduragent executable composition", () => {
         language: createTestCoachLanguage(),
         operations,
         spendMeter,
-        confirmations,
         listener: inertWriterProtocolListener,
         async startInitialRefresh() {},
         close: async () => {
@@ -1105,7 +1087,6 @@ describe("enduragent executable composition", () => {
                 language: createTestCoachLanguage(),
                 operations,
                 spendMeter,
-                confirmations,
                 listener: inertWriterProtocolListener,
                 async startInitialRefresh() {},
                 async close() {},

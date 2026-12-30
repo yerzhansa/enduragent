@@ -132,6 +132,11 @@ export type ModelStreamActivity =
   | { readonly type: "tool_start"; readonly toolCallId: string }
   | { readonly type: "tool_end"; readonly toolCallId: string };
 
+export interface ReplyStep {
+  readonly text: string;
+  readonly toolCallIds: readonly string[];
+}
+
 export interface GenerateResult {
   text: string;
   toolCalls: Array<{
@@ -141,9 +146,12 @@ export interface GenerateResult {
     input: unknown;
   }>;
   finishReason: FinishReason;
+  rawFinishReason?: string;
+  endMark?: boolean;
   usage: LanguageModelUsage;
   totalUsage?: LanguageModelUsage;
   steps?: number;
+  replySteps?: readonly ReplyStep[];
   answeredByFallback?: string;
   providerReportedCostUsd?: number;
   catalogRevision?: number;
@@ -236,6 +244,7 @@ export {
   isRealDateKey,
   parseDateKeyMs,
 } from "./sport/date-keys.js";
+export { keepsEveryLine, wordsOfLine } from "./sport/shown-sections.js";
 export { DATE_KEY_RE, dateKeySchema, validateWorkoutCreationDate } from "./sport/date-schema.js";
 export { getEffectiveSections } from "./sport/effective-sections.js";
 export { createMemorySnapshot } from "./sport/memory-snapshot.js";
@@ -254,8 +263,6 @@ export {
   buildCoachExternalId,
   isCoachOwnedEvent,
 } from "./sport/event-provenance.js";
-export { guardDeletableEvent, guardUpdatableEvent, toTypedError } from "./sport/event-guards.js";
-export type { IntervalsEventRuntime } from "./sport/event-guards.js";
 export type { SourceProvenance } from "./provenance.js";
 export {
   createCoreToolsWithSportConfig,

@@ -1,6 +1,6 @@
 import type { AiFailedHold, FreeCoachFailure, StoppedReply } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
-import type { ChatNotice } from "../../coach-chat/notice";
+import { noticeTellsOfPart, type ChatNotice } from "../../coach-chat/notice";
 import { freeCoachUsedUp } from "../../free-coach/terms";
 import { FREE_COACH_COPY, freeCoachCountCopy, freeCoachNotSavedReason } from "../free-coach/copy";
 
@@ -56,6 +56,8 @@ export interface NoticeNames {
 }
 
 const OPENROUTER = { provider: "OpenRouter" } as const;
+
+const FAILED = msg("coachChat.notice.failed");
 
 const FREE_COACH_UNAVAILABLE: NoticeView = {
   text: FREE_COACH_COPY.unavailable,
@@ -119,28 +121,42 @@ function keyView({ errorKind, provider }: AiFailedHold, names: NoticeNames): Not
   return { text, danger: true, info, buttons };
 }
 
-function stoppedView(
-  reason: StoppedReply["reason"],
-  keptAtStop: boolean,
-  names: NoticeNames,
-): NoticeView {
+const REPLY_CUT: NoticeView = {
+  text: msg("coach.error.replyCut"),
+  danger: true,
+  info: { title: msg("coach.error.replyCutInfoLabel"), body: msg("coach.error.replyCutInfo") },
+  buttons: ["retry", "discard"],
+};
+
+function noteView(cause: NoticeView, isCut: boolean): NoticeView {
+  const text = isCut ? msg("coach.error.noteSavedReplyCut") : msg("coach.error.noteSaved");
+  const isKnown = cause.text.key !== FAILED.key && cause !== REPLY_CUT;
+  if (!isKnown) return { text, danger: true, buttons: REPLY_CUT.buttons };
+  const info = { title: msg("coach.error.noteSavedInfoLabel"), body: cause.text };
+  return { text, danger: true, info, buttons: cause.buttons };
+}
+
+function stoppedView(stopped: StoppedReply, names: NoticeNames): NoticeView {
+  const { reason, savedNote } = stopped;
+  const isCut = noticeTellsOfPart(stopped);
+  const cause = causeView(reason, names);
+  if (reason === "stopped" || reason === "not-saved") return cause;
+  if (savedNote === true) return noteView(cause, isCut);
+  if (!isCut) return cause;
+  const mayBeStopped = reason === "app-closed" || reason === "detached";
+  return { ...REPLY_CUT, danger: !mayBeStopped };
+}
+
+function causeView(reason: StoppedReply["reason"], names: NoticeNames): NoticeView {
   const buttons = ["retry", "discard"] as const;
   const { activeProvider } = names;
-  const failed = msg("coachChat.notice.failed");
   const name = { provider: activeProvider === null ? "" : names.provider(activeProvider) };
-  const named = (text: Message): Message => (activeProvider === null ? failed : text);
+  const named = (text: Message): Message => (activeProvider === null ? FAILED : text);
   switch (reason) {
     case "stopped":
       return { text: msg("coachChat.notice.stopped"), danger: false, buttons };
-    case "app-closed":
-    case "detached":
-      return {
-        text: keptAtStop
-          ? msg("coachChat.notice.keptAtStop")
-          : msg("coachChat.notice.interruptedNothingSaved"),
-        danger: false,
-        buttons,
-      };
+    case "reply-cut":
+      return REPLY_CUT;
     case "not-saved":
       return { text: msg("coachChat.notice.notSaved", PRODUCT), danger: true, buttons };
     case "rate_limit":
@@ -196,7 +212,7 @@ function stoppedView(
         buttons: ["openPrivacy", "addCredits", ...buttons],
       };
     default:
-      return { text: failed, danger: true, buttons: [...buttons, "changeAiLast"] };
+      return { text: FAILED, danger: true, buttons: [...buttons, "changeAiLast"] };
   }
 }
 
@@ -247,7 +263,7 @@ export function noticeView(notice: ChatNotice, names: NoticeNames): NoticeView {
       return { text: msg("coachChat.notice.capWaits", amount), danger: true, info, buttons };
     }
     case "stopped":
-      return stoppedView(notice.stopped.reason, notice.keptAtStop, names);
+      return stoppedView(notice.stopped, names);
     case "free-model":
       return {
         text: msg("coachChat.notice.freeModel", OPENROUTER),
@@ -260,14 +276,23 @@ export function noticeView(notice: ChatNotice, names: NoticeNames): NoticeView {
       };
     case "ai-check": {
       const provider = names.provider(notice.provider);
-      return {
-        text:
-          notice.status === "unreachable"
-            ? msg("coachChat.notice.check.unreachable", { ...PRODUCT, provider })
-            : msg("coachChat.notice.check.notAnswering", { provider }),
-        danger: false,
-        buttons: ["changeAi", "checkAgain"],
-      };
+      const buttons = ["changeAi", "checkAgain"] as const;
+      switch (notice.status) {
+        case "unreachable": {
+          const text = msg("coachChat.notice.check.unreachable", { ...PRODUCT, provider });
+          return { text, danger: false, buttons };
+        }
+        case "not-answering": {
+          const text = msg("coachChat.notice.check.notAnswering", { provider });
+          return { text, danger: false, buttons };
+        }
+        case "checking":
+          return { text: msg("setup.ai.check.checking", { provider }), danger: false, buttons };
+        case "refused": {
+          const text = msg("coachChat.notice.check.refused", { provider });
+          return { text, danger: false, buttons: ["changeAi"] };
+        }
+      }
     }
     case "connecting":
       return { text: msg("coachChat.notice.connecting"), danger: false, buttons: [] };

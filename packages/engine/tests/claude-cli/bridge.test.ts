@@ -3,15 +3,17 @@ import { tool, zodSchema, type ToolSet } from "ai";
 import { z } from "zod";
 
 import {
-  CLAUDE_CLI_TOOL_PREFIX,
-  buildCanUseTool,
-  buildCoachToolDefinitions,
   claudeCliGenerateText,
   mapUsage,
   renderPrompt,
   tokenTotalsFromResult,
   type ClaudeCliBridgePorts,
 } from "../../src/agent/claude-cli/bridge.js";
+import {
+  CLAUDE_CLI_TOOL_PREFIX,
+  buildCanUseTool,
+  buildCoachToolDefinitions,
+} from "../../src/agent/claude-cli/coach-tools.js";
 import { NOT_SIGNED_IN_MESSAGE } from "../../src/agent/claude-cli/errors.js";
 import {
   type ClaudeLaunchPurpose,

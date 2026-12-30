@@ -125,22 +125,6 @@ class MemoryReconciliationRepository implements PlanReconciliationRepository {
     return undefined;
   }
 
-  async claim(
-    id: string,
-    nowMs: number,
-    leaseMs: number,
-  ): Promise<PlanReconciliationJobRecord | undefined> {
-    const job = this.jobs.get(id);
-    if (
-      job === undefined ||
-      job.status === "verified" ||
-      (job.status === "running" && job.updatedAtMs + leaseMs > nowMs)
-    ) {
-      return undefined;
-    }
-    return this.beginAttempt(id, nowMs);
-  }
-
   async readLatestJobsForLibrary(): Promise<readonly PlanReconciliationJobRecord[]> {
     const latest = new Map<string, PlanReconciliationJobRecord>();
     for (const job of [...this.jobs.values()].sort(
@@ -174,20 +158,6 @@ class MemoryReconciliationRepository implements PlanReconciliationRepository {
       if (job.kind === "cleanup" && job.status === "failed")
         await this.reopenJob(job.id, updatedAtMs);
     }
-  }
-
-  async readLatestJobByWindow(
-    planId: string,
-    kind: PlanReconciliationKind,
-  ): Promise<PlanReconciliationJobRecord | undefined> {
-    return [...this.jobs.values()]
-      .filter((job) => job.planId === planId && job.kind === kind)
-      .sort(
-        (left, right) =>
-          right.windowStartDateKey - left.windowStartDateKey ||
-          right.windowEndDateKey - left.windowEndDateKey ||
-          right.id.localeCompare(left.id),
-      )[0];
   }
 
   async failJob(
@@ -272,18 +242,6 @@ class MemoryReconciliationRepository implements PlanReconciliationRepository {
       ...current,
       status: "running" as const,
       attemptCount: current.attemptCount + 1,
-      lastErrorCode: null,
-      updatedAtMs,
-      completedAtMs: null,
-    };
-    this.items.set(id, item);
-    return item;
-  }
-
-  async markItemCreated(id: string, updatedAtMs: number): Promise<PlanReconciliationItemRecord> {
-    const item = {
-      ...this.items.get(id)!,
-      status: "created" as const,
       lastErrorCode: null,
       updatedAtMs,
       completedAtMs: null,

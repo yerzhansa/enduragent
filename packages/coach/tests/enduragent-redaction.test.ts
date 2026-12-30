@@ -113,8 +113,6 @@ function engine(readFailure: () => unknown): CoachEngine {
     resumeCoachDecision: async () => {
       throw readFailure();
     },
-    resetSession: async () => ({ memoryFlushed: true }),
-    hasSession: async () => ({ hasSession: false }),
     getAthleteState: async () => state,
   };
 }
@@ -214,12 +212,6 @@ describe.skipIf(!hasLoopback)("local CLI redaction boundary", () => {
             }),
           },
           spendMeter,
-          confirmations: {
-            peek: () => undefined,
-            confirm: async () => ({ status: "none" }),
-            cancel: () => "none",
-            clear: () => {},
-          },
           listener: context.listener,
           startInitialRefresh: async () => {},
           close: async () => {},

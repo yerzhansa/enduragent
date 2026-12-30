@@ -86,9 +86,6 @@ function captureWithFirstStreamStatus(status: number) {
       async readArtifact() {
         throw new Error("unused");
       },
-      async readSnapshot() {
-        throw new Error("unused");
-      },
       async has() {
         return false;
       },

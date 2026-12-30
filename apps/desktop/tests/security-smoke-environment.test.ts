@@ -22,7 +22,6 @@ const sourceEnvironment = {
   OPENROUTER_API_KEY: "sentinel-openrouter-api-key",
   LLM_API_KEY: "sentinel-llm-api-key",
   INTERVALS_API_KEY: "sentinel-intervals-api-key",
-  TELEGRAM_BOT_TOKEN: "sentinel-telegram-bot-token",
   LLM_MODEL: "sentinel-llm-model",
   LLM_FLUSH_MODEL: "sentinel-llm-flush-model",
   LLM_COMPACT_MODEL: "sentinel-llm-compact-model",

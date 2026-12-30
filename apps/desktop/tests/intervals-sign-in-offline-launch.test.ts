@@ -21,8 +21,10 @@ import {
 import {
   assertRuntimeAthleteOwner,
   resolveIntervalsStoreOwnerFingerprint,
+  storeOwnerFingerprint,
 } from "../../../packages/coach/src/account-identity.js";
 import {
+  applyExplicitCredentialToRuntime,
   createConnectionRuntimeAuthority,
   createCredentialRuntimeApplication,
   readSelectedLlmProvider,
@@ -34,17 +36,21 @@ import {
   type DesktopCredentialSlot,
 } from "../src/main/credential-vault.js";
 import { createIntervalsSignInRetry } from "../src/main/intervals-sign-in-retry.js";
+import { runtimeConfigurationForCredential } from "../src/main/onboarding-ipc.js";
 import { createTrainingSyncCoordinator } from "../../desktop-renderer/src/training-sync";
 import { toManualSyncViewState } from "../../desktop-renderer/src/training-context/manual-sync";
 import type { DesktopCoachClient } from "../../desktop-renderer/src/coach-client";
 
 const STORED_KEY = "intervals-oauth:synthetic-stored-token";
+const NEW_KEY = "intervals-oauth:synthetic-new-token";
+const OUTDATED_ATHLETE_ID = "synthetic-outdated";
 const NOT_IN_USE_COPY =
   "Intervals.icu isn’t connected right now, so nothing was synced. Enduragent will try again when your network is back.";
 const roots: string[] = [];
 const closers: Array<() => Promise<void>> = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const close of closers.splice(0).reverse()) await close().catch(() => undefined);
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
@@ -73,6 +79,9 @@ function network() {
     if (!online) throw new TypeError("fetch failed");
     requestsWhileOnline += 1;
     const url = new URL(input instanceof Request ? input.url : input.toString());
+    if (url.pathname.startsWith(`/api/v1/athlete/${OUTDATED_ATHLETE_ID}`)) {
+      return new Response(null, { status: 403 });
+    }
     if (url.pathname !== "/api/v1/athlete/0") {
       return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
     }
@@ -95,7 +104,15 @@ function network() {
   };
 }
 
-async function startCoach(baseFetch: typeof globalThis.fetch): Promise<LocalCoachComposition> {
+interface CoachStart {
+  readonly athleteId?: string;
+  readonly reply?: Promise<void>;
+}
+
+async function startCoach(
+  baseFetch: typeof globalThis.fetch,
+  { athleteId = "", reply = Promise.resolve() }: CoachStart,
+): Promise<LocalCoachComposition> {
   const root = await mkdtemp(join(await realpath(tmpdir()), "intervals-offline-launch-"));
   roots.push(root);
   const home = {
@@ -109,11 +126,15 @@ async function startCoach(baseFetch: typeof globalThis.fetch): Promise<LocalCoac
   await mkdir(home.storeDir, { recursive: true });
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
   await runMigrations(store, MIGRATIONS);
+  if (athleteId !== "") {
+    await store.run("INSERT INTO store_owner (singleton, account_fingerprint) VALUES (1, ?)", [
+      storeOwnerFingerprint("synthetic-owner"),
+    ]);
+  }
   const config: Config = {
     dataSource: "store",
     llm: { provider: "anthropic", model: "synthetic", apiKey: "" },
-    intervals: { apiKey: "", athleteId: "" },
-    telegram: { botToken: "" },
+    intervals: { apiKey: "", athleteId },
     session: {
       historyTokenBudgetRatio: 0.3,
       idleMinutes: 0,
@@ -144,7 +165,10 @@ async function startCoach(baseFetch: typeof globalThis.fetch): Promise<LocalCoac
       }),
       createBackend: () =>
         ({
-          chat: async () => ({ text: "ok" }),
+          chat: async () => {
+            await reply;
+            return { text: "ok" };
+          },
           getCoachDecision: async () => ({ decision: null }),
         }) as never,
       createRepository: () => ({
@@ -190,9 +214,9 @@ function inProcessClient(
   } as CoachClient;
 }
 
-async function launch() {
+async function launch(start: CoachStart = {}) {
   const net = network();
-  const coach = await startCoach(net.fetch);
+  const coach = await startCoach(net.fetch, start);
   const observed = { configureRuntime: [] as ConfigureRuntimeRpcResult[] };
   const authority = createConnectionRuntimeAuthority(
     {
@@ -221,14 +245,18 @@ async function launch() {
     root: vaultRoot,
     encryption: encryption(),
     runtimeState,
-    applyCredential: async () => {
-      throw new TypeError("not used: the key was stored in an earlier session");
-    },
-    reapplyCredential(slot, value, stored) {
-      return signInRetry.observe(slot, () =>
-        credentials.reapplyStoredCredential(slot, value, stored),
-      );
-    },
+    applyCredential: (slot, value, _selection, _catalog, approval) =>
+      signInRetry.observeFirstSend(slot, () =>
+        applyExplicitCredentialToRuntime(
+          credentials,
+          runtimeConfigurationForCredential(slot, value),
+          approval,
+        ),
+      ),
+    reapplyCredential: (slot, value, stored) =>
+      signInRetry.observe(slot, value, (approval) =>
+        credentials.reapplyStoredCredential(slot, value, stored, approval),
+      ),
     clearCredential: (slot) => credentials.clearCredential(slot),
   });
   const shutdown = new AbortController();
@@ -237,6 +265,7 @@ async function launch() {
       vault,
       net,
       powerMonitor: new EventEmitter(),
+      check: authority.verifyIntervalsCredential,
       delaysMs: [50, 50, 50],
       offlineRecheckMs: 20,
     },
@@ -248,7 +277,7 @@ async function launch() {
   ).resolves.toMatchObject({ slot: "intervals-icu", status: "configured" });
   const intervalsStatus = async () =>
     (await vault.credentialStatuses()).find((entry) => entry.slot === "intervals-icu");
-  return { net, coach, observed, vault, intervalsStatus };
+  return { net, coach, observed, vault, authority, intervalsStatus };
 }
 
 describe("intervals.icu sign-in after a launch without network", () => {
@@ -353,5 +382,41 @@ describe("intervals.icu sign-in after a launch without network", () => {
       message: NOT_IN_USE_COPY,
     });
     coordinator.dispose();
+  });
+});
+
+describe("intervals.icu sign-in during a reply, with a saved athlete ID that is refused", () => {
+  it("connects by itself after the reply", async () => {
+    let endReply = (): void => undefined;
+    const reply = new Promise<void>((done) => (endReply = done));
+    const app = await launch({ athleteId: OUTDATED_ATHLETE_ID, reply });
+    app.net.goOnline();
+    vi.spyOn(globalThis, "fetch").mockImplementation(app.net.fetch);
+    const chat = app.coach.engine.chat({ chatId: "desktop", message: "Hello" } as never);
+
+    const answer = await app.authority.verifyIntervalsCredential(NEW_KEY);
+    if (!("approval" in answer)) throw new Error(`the check says ${answer.reason}`);
+    await expect(
+      app.vault.writeCredential(
+        { slot: "intervals-icu", value: NEW_KEY },
+        { rollbackOnRuntimeRefusal: true, verificationApproval: answer.approval },
+      ),
+    ).resolves.toMatchObject({ status: "configured", runtimeReady: false });
+    expect(app.observed.configureRuntime).toEqual([
+      { schemaVersion: 3, status: "refused", reason: "busy-replying" },
+    ]);
+
+    endReply();
+    await chat;
+    await app.vault.retryFailed();
+    expect(app.observed.configureRuntime.slice(1)).toEqual([
+      { schemaVersion: 3, status: "refused", reason: "ownership-unavailable" },
+      expect.objectContaining({ status: "applied" }),
+    ]);
+    expect((await app.intervalsStatus())?.runtimeState).toBe("active");
+    expect((await app.coach.operations.getRuntimeConfig({})).intervals).toMatchObject({
+      athlete_id: "0",
+      credential_configured: true,
+    });
   });
 });

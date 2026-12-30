@@ -157,11 +157,18 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "RecoverIntentPreservesFlushPending",
-        says: "conversation-store.ts recoverIntent() preserves flushPending from resetConversation when finishing an interrupted reset",
+        says: "conversation-store.ts marks the archive of a stale reset as flush-pending: resetConversation() asks for it in a live reset, recoverIntent() after a crash, and finishReset() hands flushPending to the archive unchanged",
         read: (s) => {
+          const live = s.code(s.block(CONVERSATION_STORE, "resetConversation("));
           const recover = s.code(s.block(CONVERSATION_STORE, "private recoverIntent("));
-          const reset = s.code(s.block(CONVERSATION_STORE, "resetConversation("));
-          return /\bflushPending\b/.test(recover) && /\bflushPending\b/.test(reset);
+          const finish = s.code(s.block(CONVERSATION_STORE, "private finishReset("));
+          return (
+            /\bfinishReset\(\s*intent\s*,\s*\{\s*flushPending:\s*(?:true|intent\.reason\s*===\s*"stale-reset")\s*,?\s*\}/.test(
+              live,
+            ) &&
+            /\bfinishReset\(\s*intent\s*,\s*\{\s*flushPending:\s*true\s*,?\s*\}/.test(recover) &&
+            /\barchiveAndResetDurably\([^;]*[{,]\s*flushPending\s*[,}]/.test(finish)
+          );
         },
       },
     ],
@@ -211,7 +218,7 @@ export const MODELS: readonly ModelSpec[] = [
             when: (f) => !f.RecoverIntentPreservesFlushPending,
             fixedWith: { RecoverIntentPreservesFlushPending: true },
             because:
-              "conversation-store.ts recoverIntent() calls finishReset(intent) without preserving flushPending from an interrupted explicit reset",
+              "conversation-store.ts archives a stale reset without the flush-pending mark: in the live resetConversation(), in recoverIntent() after a crash, or because finishReset() does not hand the value on",
           },
         ],
         breakWith: [
@@ -263,7 +270,7 @@ export const MODELS: readonly ModelSpec[] = [
       StaleResetArchivesDisk: "Stale session reset archives remaining messages to .reset .flush-pending on disk",
       RecoveryFlushRuns: "Next turn runs recovery flush over RAM pendingFlushMessages and disk archive",
       PreCompactionTurnFails: "Pre-compaction flush runs with [userTurnMessage], then the turn fails before appendTurn",
-      ExplicitResetCrashesMidIntent: "Explicit resetSession fails pre-reset flush, writes reset intent, and crashes before finishReset",
+      StaleResetCrashesMidIntent: "A turn resets a stale session, writes the reset intent, and crashes before finishReset",
       CloseStarts: "The coach shuts down (engine.settle -> drainSessionLocks)",
       ProcessExits: "The drain settles and the process exits",
       Reboot: "The next start runs conversation-store.ts recoverIntent",
@@ -345,7 +352,7 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "RefreshReauthUsesFreshDiskToken",
         says: "When Process 2 hits reauth because Process 1 already rotated the OAuth token on disk, refreshWithReauthConfirmation adopts the fresh disk token instead of re-rotating the freshly written refresh token.",
-        harm: "Process 2 consumes Process 1's brand-new single-use refresh token, causing redundant token rotations and cascading RefreshTokenReusedError failures across concurrent CLI/Desktop/Telegram processes.",
+        harm: "Process 2 consumes Process 1's brand-new single-use refresh token, causing redundant token rotations and cascading RefreshTokenReusedError failures across concurrent CLI and Desktop processes.",
         breaksWhen: [
           {
             when: (f) => !f.ReauthChecksDiskSnapshot,
@@ -512,14 +519,14 @@ export const COVERED: readonly Covered[] = [
   {
     file: COACH_AGENT,
     kind: "block",
-    needle: "async resetSession(chatId: string)",
-    models: "SchedulerMemoryFlush: ExplicitResetCrashesMidIntent",
+    needle: 'if (!fresh && !deferDaily && chatId !== "desktop") {',
+    models: "SchedulerMemoryFlush: StaleResetArchivesDisk, StaleResetCrashesMidIntent",
   },
   {
     file: CONVERSATION_STORE,
     kind: "block",
     needle: "resetConversation(",
-    models: "SchedulerMemoryFlush: StaleResetArchivesDisk, ExplicitResetCrashesMidIntent",
+    models: "SchedulerMemoryFlush: StaleResetArchivesDisk, StaleResetCrashesMidIntent",
   },
   {
     file: CONVERSATION_STORE,

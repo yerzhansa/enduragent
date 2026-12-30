@@ -39,6 +39,7 @@ interface EnduragentAuth {
   onIntervalsSignInProgress(
     listener: (phase: "waiting-for-browser" | "completing-sign-in") => void,
   ): () => void;
+  onIntervalsSignInSettled(listener: () => void): () => void;
   openRouterSignIn(input: OpenRouterSignInInput): Promise<OpenRouterSignInResult>;
   startOpenRouterCodeSignIn(input: OpenRouterSignInInput): Promise<OpenRouterSignInResult>;
   useCopiedOpenRouterCode(operationId: string): Promise<OpenRouterSignInResult>;
@@ -80,6 +81,7 @@ interface EnduragentAuth {
   onDroppedImportFiles(listener: (paths: readonly string[]) => void): () => void;
   getUpdateState(): Promise<DesktopUpdateState>;
   checkForUpdates(): Promise<DesktopUpdateState>;
+  downloadUpdate(): Promise<DesktopUpdateState>;
   restartToUpdate(): Promise<DesktopUpdateState>;
   readStartAtLogin(): Promise<import("./calendar/settings-controller").StartAtLoginReply>;
   setStartAtLogin(
@@ -100,6 +102,7 @@ interface EnduragentAuth {
 }
 
 type DesktopPlatformProjection = import("./platform-copy").DesktopPlatformProjection;
+type UnusableKeyFolder = import("@enduragent/coach-contract").UnusableKeyFolder;
 type DesktopAttachmentAdmission = import("@enduragent/coach-contract").AttachmentAdmissionReadModel;
 type DesktopDroppedChatAttachmentEvent =
   | { readonly phase: "started"; readonly operationId: string }
@@ -120,19 +123,12 @@ type FreeCoachSignInAnswer = import("./free-coach/bridge").FreeCoachSignInAnswer
 type FreeCoachSignOutAnswer = import("./free-coach/bridge").FreeCoachSignOutAnswer;
 type FreeCoachDeleteAnswer = import("./free-coach/bridge").FreeCoachDeleteAnswer;
 
-type DesktopTrainingExportRequest =
-  | {
-      readonly kind: "activity";
-      readonly canonicalActivityId: string;
-      readonly localDate: string;
-      readonly format: "fit" | "gpx";
-    }
-  | {
-      readonly kind: "workout-archive";
-      readonly oldest: string;
-      readonly newest: string;
-      readonly format: "zwo" | "mrc" | "erg" | "fit";
-    };
+type DesktopTrainingExportRequest = {
+  readonly kind: "workout-archive";
+  readonly oldest: string;
+  readonly newest: string;
+  readonly format: "zwo" | "mrc" | "erg" | "fit";
+};
 
 type DesktopTrainingExportRefusalReason =
   | "not-configured"
@@ -153,26 +149,7 @@ type DesktopTrainingExportResult =
   | { readonly status: "saved"; readonly byteLength: number }
   | { readonly status: "refused"; readonly reason: DesktopTrainingExportRefusalReason };
 
-interface DesktopUpdateDownloadProgress {
-  readonly percent: number;
-  readonly transferredBytes: number;
-  readonly totalBytes: number;
-  readonly bytesPerSecond: number;
-}
-
-type DesktopUpdateState =
-  | { readonly status: "disabled" | "idle" | "checking" | "current" }
-  | {
-      readonly status: "downloading";
-      readonly version: string;
-      readonly progress?: DesktopUpdateDownloadProgress;
-    }
-  | {
-      readonly status: "preparing" | "downloaded" | "installing";
-      readonly version: string;
-    }
-  | { readonly status: "restart-required"; readonly stage: "check" | "download" }
-  | { readonly status: "failed"; readonly stage: "check" | "download" };
+type DesktopUpdateState = import("./update/controller").DesktopUpdateState;
 
 type DesktopCredentialSlot =
   | "anthropic"
@@ -252,7 +229,7 @@ type OnboardingLlmSelectionResult =
     };
 
 type CredentialState = "missing" | "configured" | "re-prompt";
-type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
+type CredentialRuntimeState = "active" | "waiting" | "stored-inactive" | "failed" | "retired";
 
 interface CredentialSlotStatus {
   readonly slot: DesktopCredentialSlot;
@@ -335,6 +312,7 @@ type CredentialWriteResult =
         | "encryption-unavailable"
         | "unsafe-backend"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "training-account-mismatch";
     }
@@ -364,6 +342,7 @@ type CredentialDeleteResult =
         | "managed-by-environment"
         | "encryption-unavailable"
         | "storage-failed"
+        | UnusableKeyFolder
         | "runtime-unavailable"
         | "runtime-state-diverged";
     }
@@ -396,6 +375,7 @@ type DesktopIntervalsCredentialMutationRefusalReason =
   | "encryption-unavailable"
   | "unsafe-backend"
   | "storage-failed"
+  | UnusableKeyFolder
   | "runtime-unavailable";
 
 type DesktopIntervalsCredentialMutationResult =

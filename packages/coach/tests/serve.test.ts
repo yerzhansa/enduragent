@@ -66,8 +66,6 @@ const engine: CoachEngine = {
   resumeCoachDecision: async () => {
     throw new Error("Coach decisions are not used in this test.");
   },
-  resetSession: async () => ({ memoryFlushed: true }),
-  hasSession: async () => ({ hasSession: false }),
   getAthleteState: async () => state,
 };
 
@@ -189,12 +187,6 @@ function harness(
     spendMeter: {
       getSpendSummary: vi.fn(async () => spendSummary),
       setDailySpendCap: vi.fn(async () => spendSummary),
-    },
-    confirmations: {
-      peek: vi.fn(),
-      confirm: vi.fn(),
-      cancel: vi.fn(),
-      clear: vi.fn(),
     },
     listener,
     startInitialRefresh,

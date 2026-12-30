@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { LanguageTagSchema, type LanguageTag } from "../packages/coach-contract/src/language.js";
 import { describeLanguage } from "../packages/i18n/src/registry.js";
-import { runGateCli } from "./lint-fs.js";
+import { collectFiles, ext, runGateCli, TS_EXTS } from "./lint-fs.js";
 
 export interface CatalogFindings {
   missing: string[];
@@ -47,6 +47,12 @@ export const UnshippedFlagsSchema = z
   .strict();
 export type UnshippedFlags = z.infer<typeof UnshippedFlagsSchema>;
 const translatedTags = LanguageTagSchema.options.filter((tag) => tag !== "en");
+const RUNTIME_BUILT_PREFIXES = [
+  "coachChat.message.",
+  "coachChat.reply.",
+  "coachChat.waiting.",
+  "coachChat.workout.",
+];
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/u;
 
 function pluralBase(key: string): string | undefined {
@@ -250,6 +256,38 @@ export function checkCatalogCoverage({
   return { report, errors };
 }
 
+function productionSourceDirectories(): string[] {
+  return ["apps", "packages"].flatMap((root) =>
+    readdirSync(root).map((project) => join(root, project, "src")),
+  );
+}
+
+export function unusedTexts({
+  catalogDirectory = DEFAULT_CATALOG_DIRECTORY,
+  sourceDirectories = productionSourceDirectories(),
+}: {
+  catalogDirectory?: string;
+  sourceDirectories?: readonly string[];
+} = {}): string[] {
+  const files: string[] = [];
+  for (const directory of sourceDirectories) collectFiles(directory, files);
+  const named = new Set<string>();
+  for (const file of files) {
+    if (!TS_EXTS.has(ext(file)) || file.endsWith("catalog-keys.generated.ts")) continue;
+    for (const [, name] of readFileSync(file, "utf8").matchAll(/(?<=["'`])([\w.-]+)(?=["'`])/gu)) {
+      named.add(name);
+    }
+  }
+  return [...readCatalog(join(catalogDirectory, "en.json"), []).keys()]
+    .filter(
+      (key) =>
+        !named.has(key) &&
+        !named.has(pluralBase(key) ?? key) &&
+        !RUNTIME_BUILT_PREFIXES.some((prefix) => key.startsWith(prefix)),
+    )
+    .sort();
+}
+
 export function main(argv: readonly string[]): number {
   const unknownArguments = argv.filter((argument) => argument !== "--report");
   if (unknownArguments.length > 0) {
@@ -262,6 +300,13 @@ export function main(argv: readonly string[]): number {
       keys.map((key: string) => `${tag}: ${category}: ${key}`),
     ),
   );
+  const unused = unusedTexts();
+  if (unused.length > 0) {
+    console.error(
+      "WARNING: check-catalog-coverage: texts that no production code uses (warn-only):",
+    );
+    for (const key of unused) console.error(`  ${key}`);
+  }
   if (argv.includes("--report")) console.log(JSON.stringify(report, null, 2));
   if (errors.length > 0 || findings.length > 0) {
     console.error("check-catalog-coverage: catalog findings:");

@@ -15,7 +15,6 @@ const MAX_FLUSH_ATTEMPTS = 2;
 
 export type MemoryFlushTrigger =
   | "stale-reset"
-  | "explicit-reset"
   | "trim"
   | "pre-compaction"
   | "overflow-recovery"

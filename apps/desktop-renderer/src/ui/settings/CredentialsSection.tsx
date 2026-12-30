@@ -1,5 +1,5 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { claudeCliBadgeMessage, claudeCliIdentityMessage } from "../onboarding/copy";
+import { claudeCliBadgeMessage } from "../onboarding/copy";
 import { Fragment, useEffect, useRef, type ReactElement, type RefObject } from "react";
 import { Button } from "@enduragent/ui";
 import type { DesktopCredentialId } from "../../onboarding/bridge";
@@ -19,6 +19,7 @@ import {
 import { repairRetrying } from "../../settings/credential-repair";
 import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
+import { MessageWithHelp, unusableKeyFolderMessage } from "../key-folder-message";
 import { SetupRow } from "../onboarding/SetupRow";
 import { InlineConfirmation } from "@enduragent/ui";
 import {
@@ -264,7 +265,6 @@ export function AdditionalCredentialRows(props: {
       ))}
       {providerStatuses.map((entry) => {
         const badge = say(claudeCliBadgeMessage(entry.state));
-        const identity = entry.identity === null ? null : claudeCliIdentityMessage(entry.identity);
         return (
           <SetupRow
             key={entry.provider}
@@ -279,15 +279,6 @@ export function AdditionalCredentialRows(props: {
             subtitle={
               <>
                 {entry.kind} · {badge}
-                {entry.identity === null ? null : (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <span data-provider-identity="">
-                      {identity === null ? entry.identity : say(identity)}
-                    </span>
-                  </>
-                )}
               </>
             }
           />
@@ -333,6 +324,7 @@ export function CredentialSettingsFeedback(): ReactElement | null {
         : loading
           ? say("settings.credentials.loading")
           : "";
+  const unusableFolder = current?.unusableFolder;
   const revokeFailed =
     "announcement" in state &&
     state.announcement.startsWith(INTERVALS_DISCONNECT_COPY.revokeFailed);
@@ -374,7 +366,11 @@ export function CredentialSettingsFeedback(): ReactElement | null {
             aria-live="polite"
             aria-atomic="true"
           >
-            {announcement}
+            {unusableFolder === undefined ? (
+              announcement
+            ) : (
+              <MessageWithHelp message={unusableKeyFolderMessage(unusableFolder)} />
+            )}
           </p>
         )}
         {loadError || repairRequired !== null || canRetryRecovery || canReset ? (

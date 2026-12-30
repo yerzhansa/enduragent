@@ -12,7 +12,6 @@ function bindExport() {
   const exportWorkoutArchive = vi.fn(async () => undefined);
   useEnduragentStore.setState({
     trainingExportActions: {
-      exportActivity: vi.fn(async () => undefined),
       exportWorkoutArchive,
     },
   });

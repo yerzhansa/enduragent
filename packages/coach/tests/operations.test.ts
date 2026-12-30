@@ -12,6 +12,7 @@ import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { createCoachOperations } from "../src/operations.js";
 import { recordIntervalsCredentialResponse } from "@enduragent/core";
 import { encodeIntervalsOAuthCredential } from "../../core/src/intervals-credential.js";
+import { holdsNoStoreLane } from "../src/store-runtime.js";
 
 const home: AthleteHome = {
   root: "/synthetic/athlete",
@@ -87,15 +88,17 @@ function operationRuntime(
   };
   return {
     runExclusive,
-    runOutsideWindow: runExclusive,
+    runOutsideWindow: (work) => runExclusive((signal) => work(signal, holdsNoStoreLane)),
     abortActiveWindow: () => () => {},
     runActivityWrite: async (work) => ({
-      value: await runExclusive(work),
+      value: await runExclusive((signal) => work(signal, holdsNoStoreLane)),
       activityReadAvailable: true,
     }),
     runWindowAfter: (work) =>
       runExclusive(async () => {
-        const result = await runWindowAfter((signal) => work(signal, globalThis.fetch));
+        const result = await runWindowAfter((signal) =>
+          work(signal, globalThis.fetch, holdsNoStoreLane),
+        );
         return {
           ...result,
           droppedActivities: result.droppedActivities ?? EMPTY_DROPPED_ACTIVITIES,
@@ -331,7 +334,7 @@ describe("coach operations", () => {
           ...base,
           async runActivityWrite(work) {
             return {
-              value: await base.runExclusive(work),
+              value: await base.runExclusive((signal) => work(signal, holdsNoStoreLane)),
               activityReadAvailable: false,
             };
           },
@@ -1049,32 +1052,33 @@ describe("coach operations", () => {
     expect(backfill).toHaveBeenCalledWith(expect.objectContaining({ apiKey: signedIn }));
   });
 
+  const unconfigured = {
+    schemaVersion: 3 as const,
+    llm: { provider: "openai" as const, model: "model-a", credential_configured: true },
+    intervals: {
+      athlete_id: "",
+      credential_configured: false,
+      managedByEnvironment: { athleteId: false },
+    },
+    session: {
+      historyTokenBudgetRatio: 0.3,
+      idleMinutes: 0,
+      dailyResetHour: 4,
+      resetArchiveRetentionDays: 0,
+      timezone: "UTC",
+      managedByEnvironment: {
+        historyTokenBudgetRatio: false,
+        idleMinutes: false,
+        dailyResetHour: false,
+        resetArchiveRetentionDays: false,
+        timezone: false,
+      },
+    },
+  };
+
   it("reports a refused offered intervals.icu sign-in until it is replaced or removed", async () => {
     const refusedOffer = encodeIntervalsOAuthCredential("fixture-refused-offer");
     const replacement = encodeIntervalsOAuthCredential("fixture-replacement-offer");
-    const unconfigured = {
-      schemaVersion: 3 as const,
-      llm: { provider: "openai" as const, model: "model-a", credential_configured: true },
-      intervals: {
-        athlete_id: "",
-        credential_configured: false,
-        managedByEnvironment: { athleteId: false },
-      },
-      session: {
-        historyTokenBudgetRatio: 0.3,
-        idleMinutes: 0,
-        dailyResetHour: 4,
-        resetArchiveRetentionDays: 0,
-        timezone: "UTC",
-        managedByEnvironment: {
-          historyTokenBudgetRatio: false,
-          idleMinutes: false,
-          dailyResetHour: false,
-          resetArchiveRetentionDays: false,
-          timezone: false,
-        },
-      },
-    };
     const operations = createCoachOperations({
       home,
       context: context(),
@@ -1118,6 +1122,40 @@ describe("coach operations", () => {
     ).resolves.toMatchObject({ status: "applied" });
     await expect(operations.getRuntimeConfig({})).resolves.toEqual(unconfigured);
   });
+
+  it.each([
+    ["replaced", { api_key: encodeIntervalsOAuthCredential("fixture-new-offer") }, "busy-replying"],
+    ["removed", { clear_credential: true }, "credential-required"],
+  ] as const)(
+    "stops reporting a refused offered intervals.icu sign-in when it is %s during a reply",
+    async (_name, change, reason) => {
+      const refusedOffer = encodeIntervalsOAuthCredential("fixture-refused-before-reply");
+      let replying = false;
+      const operations = createCoachOperations({
+        home,
+        context: context(),
+        runtime: operationRuntime(),
+        intervalsCredentials: intervalsCredentials(""),
+        historyNewestDate: () => "1998-07-18",
+        calendarTimeZone: () => "UTC",
+        refuseWhileReplying: () => (replying ? reason : undefined),
+        applyRuntimeConfig: async () => "ownership-unavailable",
+        readRuntimeConfig: () => unconfigured,
+      });
+      await operations.configureRuntime({ intervals: { api_key: refusedOffer } });
+      recordIntervalsCredentialResponse(refusedOffer, 401);
+      await expect(operations.getRuntimeConfig({})).resolves.toMatchObject({
+        intervals: { credential_rejected: true },
+      });
+
+      replying = true;
+      await expect(operations.configureRuntime({ intervals: change })).resolves.toMatchObject({
+        status: "refused",
+        reason,
+      });
+      await expect(operations.getRuntimeConfig({})).resolves.toEqual(unconfigured);
+    },
+  );
 
   it("reads runtime configuration while a store sync is blocked", async () => {
     const syncStarted = promiseGate();

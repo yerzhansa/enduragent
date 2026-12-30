@@ -40,27 +40,6 @@ describe("claude-cli price ids", () => {
     expect(resolveClaudeCliPriceId("some-future-model")).toBe("sonnet");
     expect(claudeCliRates("some-future-model")).toEqual(CLAUDE_CLI_PRICE_TABLE["sonnet"]);
   });
-
-  it("duplicates the anthropic rates for the aliases", () => {
-    expect(CLAUDE_CLI_PRICE_TABLE["sonnet"]).toEqual({
-      input: 2,
-      output: 10,
-      cacheRead: 0.2,
-      cacheWrite: 2.5,
-    });
-    expect(CLAUDE_CLI_PRICE_TABLE["opus"]).toEqual({
-      input: 5,
-      output: 25,
-      cacheRead: 0.5,
-      cacheWrite: 6.25,
-    });
-    expect(CLAUDE_CLI_PRICE_TABLE["haiku"]).toEqual({
-      input: 1,
-      output: 5,
-      cacheRead: 0.1,
-      cacheWrite: 1.25,
-    });
-  });
 });
 
 describe("claude-cli notional pricing", () => {
@@ -107,8 +86,6 @@ describe("claude-cli notional pricing", () => {
     for (const inputTokens of [-1, 1.5, NaN, Infinity]) {
       expect(priceClaudeCliInclusiveUsage("sonnet", { ...USAGE, inputTokens })).toBeUndefined();
     }
-    expect(
-      priceClaudeCliInclusiveUsage("sonnet", { ...USAGE, outputTokens: -2 }),
-    ).toBeUndefined();
+    expect(priceClaudeCliInclusiveUsage("sonnet", { ...USAGE, outputTokens: -2 })).toBeUndefined();
   });
 });

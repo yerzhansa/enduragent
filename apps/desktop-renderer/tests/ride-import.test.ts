@@ -6,7 +6,6 @@ import type {
 import { describe, expect, it, vi } from "vitest";
 import {
   createRideImportController,
-  rideImportStatusCopy,
   rideFileCountMessage,
   rideImportStatusMessage,
   subscribeToDroppedRideImports,
@@ -314,17 +313,13 @@ describe("ride import controller", () => {
     await expect(imports.importPaths("resident", ["/synthetic/archive.fit"])).resolves.toBe(
       "succeeded",
     );
-    expect(rideImportStatusCopy(imports.state())).toBe(
-      "Local library import: 2 ride files imported. 1 ride file quarantined. Coaching access to activities and streams is available.",
-    );
+    expect(imports.state()).toMatchObject({ status: "succeeded", result: result(2, 1) });
     expect(imports.importedFileCount()).toBe(2);
 
     await expect(imports.importPaths("resident", ["/synthetic/repeated.fit"])).resolves.toBe(
       "succeeded",
     );
-    expect(rideImportStatusCopy(imports.state())).toBe(
-      "Local library import: 1 ride file imported. 0 ride files quarantined. Coaching access to activities and streams is available.",
-    );
+    expect(imports.state()).toMatchObject({ status: "succeeded", result: result(1, 0, 0) });
     expect(imports.importedFileCount()).toBe(3);
 
     const beforeZeroImport = states.length;
@@ -342,12 +337,6 @@ describe("ride import controller", () => {
       progress: null,
       result: result(0, 3),
     });
-    expect(rideImportStatusCopy(imports.state())).toBe(
-      "Local library import failed. 0 ride files imported. 3 ride files quarantined. No new ride files are available for coaching.",
-    );
-    expect(rideImportStatusCopy(imports.state())).not.toContain(
-      "Coaching access to activities and streams is available.",
-    );
     expect(imports.importedFileCount()).toBe(3);
 
     await expect(imports.importPaths("resident", ["/synthetic/rejected.fit"])).resolves.toBe(
@@ -359,11 +348,6 @@ describe("ride import controller", () => {
       progress: null,
       result: null,
     });
-    const failureCopy = rideImportStatusCopy(imports.state());
-    expect(failureCopy).toBe(
-      "Local library import failed. The result could not be confirmed; check the library before trying again.",
-    );
-    expect(failureCopy).not.toContain("Import completed");
     expect(
       states.filter((state) => state.status === "failed").every((state) => state.progress === null),
     ).toBe(true);
@@ -390,9 +374,6 @@ describe("ride import controller", () => {
         },
       },
     });
-    expect(rideImportStatusCopy(imports.state())).toBe(
-      "Local library import: 1 ride file imported. 0 ride files quarantined. Coaching access to activities and streams is temporarily unavailable; retry the import.",
-    );
 
     await expect(imports.importPaths("resident", ["/synthetic/retry.fit"])).resolves.toBe(
       "succeeded",
@@ -408,9 +389,6 @@ describe("ride import controller", () => {
         },
       },
     });
-    expect(rideImportStatusCopy(imports.state())).toBe(
-      "Local library import: 0 ride files imported. 0 ride files quarantined. Coaching access to activities and streams is available.",
-    );
   });
 });
 
@@ -429,8 +407,10 @@ describe("dropped ride import routing", () => {
     };
     const resident = { importDroppedFiles: vi.fn() };
 
+    let windowTaken = false;
     const disposeRouter = subscribeToDroppedRideImports({
       subscribe,
+      windowTaken: () => windowTaken,
       onboarding,
       resident,
     });
@@ -445,6 +425,13 @@ describe("dropped ride import routing", () => {
     expect(resident.importDroppedFiles).toHaveBeenCalledWith(["/synthetic/resident.gpx"]);
     expect(onboarding.importDroppedFiles).toHaveBeenCalledOnce();
 
+    windowTaken = true;
+    listener?.(["/synthetic/during-an-install.fit"]);
+    wizardOwnsDrop = true;
+    listener?.(["/synthetic/during-an-install.fit"]);
+    expect(resident.importDroppedFiles).toHaveBeenCalledOnce();
+    expect(onboarding.importDroppedFiles).toHaveBeenCalledOnce();
+
     disposeRouter();
     expect(dispose).toHaveBeenCalledOnce();
   });
@@ -454,7 +441,15 @@ function shownImportCopy(
   state: RideImportState,
   counts: { readonly imported: string; readonly quarantined: string },
 ): string {
-  if (state.result === null) return rideImportStatusCopy(state);
+  if (state.status === "idle") return "";
+  if (state.status === "running") {
+    return state.stage === "choosing"
+      ? "Waiting for ride file selection…"
+      : "Importing ride files…";
+  }
+  if (state.result === null) {
+    return "Local library import failed. The result could not be confirmed; check the library before trying again.";
+  }
   const { imported, quarantined } = counts;
   if (state.status === "failed") {
     return `Import failed: ${imported} imported and ${quarantined} set aside. No new rides reach the coach.`;
