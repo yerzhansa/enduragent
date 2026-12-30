@@ -1035,6 +1035,7 @@
         "aiNoCredits": "Trener-KI: {{provider}}, ingen kreditter ennå",
         "aiChecking": "Sjekker trener-KI: {{provider}}…",
         "aiNotAnswering": "Trener-KI: {{provider}} svarte ikke på en testmelding",
+        "aiRefused": "Trener-KI: {{provider}} avviste den siste meldingen din",
         "aiUnreachable": "Trener-KI: fikk ikke kontakt med {{provider}}"
       },
       "rides": {
@@ -1850,7 +1851,13 @@
       "freeCoachCredits": "De gratis kredittene dine er brukt opp. Åpne {{product}} på datamaskinen din for å velge en annen KI.",
       "freeCoachNotEnough": "Det er ikke nok gratis kreditter igjen til et svar. Åpne {{product}} på datamaskinen din for å velge en annen KI.",
       "freeCoachOtherDevice": "Free Coach er pålogget på en annen enhet. Åpne {{product}} på datamaskinen din for å logge på igjen.",
-      "providerRefused": "{{provider}} avviste forespørselen. Velg en annen modell eller KI i Innstillinger, og send meldingen på nytt."
+      "noteSaved": "Treneren lagret et notat, men meldingen din fikk ikke noe svar.",
+      "noteSavedInfoLabel": "Hva som gikk galt",
+      "noteSavedReplyCut": "Treneren lagret et notat, men svaret ble avbrutt.",
+      "providerRefused": "{{provider}} avviste forespørselen. Velg en annen modell eller KI i Innstillinger, og send meldingen på nytt.",
+      "replyCut": "Svaret ble avbrutt før det var ferdig.",
+      "replyCutInfo": "Prøv igjen skriver et nytt svar i stedet, og Forkast beholder det som står her.",
+      "replyCutInfoLabel": "Hva Prøv igjen og Forkast gjør"
     },
     "fallback": {
       "stepLimit": "Jeg nådde grensen for antall steg mens jeg samlet data — be meg fortsette, så tar jeg opp tråden der jeg slapp.",
@@ -2126,6 +2133,7 @@
       "refused": "{{provider}} avviste denne forespørselen.",
       "check": {
         "notAnswering": "{{provider}} svarte ikke på en testmelding, så svar kan mislykkes.",
+        "refused": "{{provider}} avviste den siste meldingen din, så send en ny for å prøve igjen.",
         "unreachable": "{{product}} fikk ikke kontakt med {{provider}}, så svar kan mislykkes."
       }
     },
@@ -2582,6 +2590,7 @@
       "spendCap": "Den daglige kostnadsgrensen er nådd, så den sendes i morgen eller når du hever grensen."
     },
     "reply": {
+      "notComplete": "Dette svaret er ikke fullstendig.",
       "readingData": "Sjekker treningsdataene dine…",
       "stopFailed": "Kunne ikke stoppe svaret. Trykk på Stopp igjen.",
       "thinking": "Treneren svarer…"

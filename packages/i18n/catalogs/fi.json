@@ -1035,6 +1035,7 @@
         "aiNoCredits": "Valmentajan tekoäly: {{provider}}, ei vielä krediittejä",
         "aiChecking": "Tarkistetaan valmentajan tekoälyä: {{provider}}…",
         "aiNotAnswering": "Valmentajan tekoäly: {{provider}} ei vastannut testiviestiin",
+        "aiRefused": "Valmentajan tekoäly: {{provider}} hylkäsi viimeisimmän viestisi",
         "aiUnreachable": "Valmentajan tekoäly: palveluun {{provider}} ei saatu yhteyttä"
       },
       "rides": {
@@ -1850,7 +1851,13 @@
       "freeCoachCredits": "Ilmaiset krediittisi on käytetty. Avaa {{product}} tietokoneellasi ja valitse toinen tekoäly.",
       "freeCoachNotEnough": "Ilmaisia krediittejä ei ole enää tarpeeksi vastaukseen. Avaa {{product}} tietokoneellasi ja valitse toinen tekoäly.",
       "freeCoachOtherDevice": "Free Coach on kirjautuneena toisella laitteella. Avaa {{product}} tietokoneellasi ja kirjaudu uudelleen.",
-      "providerRefused": "{{provider}} hylkäsi pyynnön. Valitse Asetuksissa toinen malli tai tekoäly ja lähetä viestisi sitten uudelleen."
+      "noteSaved": "Valmentaja tallensi muistiinpanon, mutta viestisi jäi ilman vastausta.",
+      "noteSavedInfoLabel": "Mikä meni vikaan",
+      "noteSavedReplyCut": "Valmentaja tallensi muistiinpanon, mutta vastaus katkesi.",
+      "providerRefused": "{{provider}} hylkäsi pyynnön. Valitse Asetuksissa toinen malli tai tekoäly ja lähetä viestisi sitten uudelleen.",
+      "replyCut": "Vastaus katkesi ennen loppuaan.",
+      "replyCutInfo": "Yritä uudelleen kirjoittaa tilalle uuden vastauksen, ja Hylkää säilyttää sen, mitä tässä on.",
+      "replyCutInfoLabel": "Mitä Yritä uudelleen ja Hylkää tekevät"
     },
     "fallback": {
       "stepLimit": "Tietojen keräämiseen varatut vaiheet loppuivat. Pyydä minua jatkamaan, niin jatkan siitä, mihin jäin.",
@@ -2126,6 +2133,7 @@
       "refused": "{{provider}} hylkäsi tämän pyynnön.",
       "check": {
         "notAnswering": "{{provider}} ei vastannut testiviestiin, joten vastaukset voivat epäonnistua.",
+        "refused": "{{provider}} hylkäsi viimeisimmän viestisi, joten yritä uudelleen lähettämällä uusi.",
         "unreachable": "{{product}} ei saanut yhteyttä palveluun {{provider}}, joten vastaukset voivat epäonnistua."
       }
     },
@@ -2582,6 +2590,7 @@
       "spendCap": "Päivittäinen kulutusraja täyttyi, joten se lähtee huomenna tai kun nostat rajaa."
     },
     "reply": {
+      "notComplete": "Tämä vastaus ei ole valmis.",
       "readingData": "Tarkistetaan harjoitustietojasi…",
       "stopFailed": "Vastausta ei voitu pysäyttää. Paina Pysäytä uudelleen.",
       "thinking": "Valmentaja vastaa…"

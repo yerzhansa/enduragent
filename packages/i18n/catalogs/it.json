@@ -1035,6 +1035,7 @@
         "aiNoCredits": "IA del coach: {{provider}}, ancora nessun credito",
         "aiChecking": "Verifica dell’IA del coach: {{provider}}…",
         "aiNotAnswering": "IA del coach: {{provider}} non ha risposto a un messaggio di prova",
+        "aiRefused": "IA del coach: {{provider}} ha rifiutato il tuo ultimo messaggio",
         "aiUnreachable": "IA del coach: impossibile raggiungere {{provider}}"
       },
       "rides": {
@@ -1850,7 +1851,13 @@
       "freeCoachCredits": "I tuoi crediti gratuiti sono finiti. Apri {{product}} sul tuo computer per scegliere un’altra IA.",
       "freeCoachNotEnough": "Non restano abbastanza crediti gratuiti per una risposta. Apri {{product}} sul tuo computer per scegliere un’altra IA.",
       "freeCoachOtherDevice": "Free Coach ha l’accesso attivo su un altro dispositivo. Apri {{product}} sul tuo computer per accedere di nuovo.",
-      "providerRefused": "{{provider}} ha rifiutato la richiesta. Scegli un altro modello o un’altra IA in Impostazioni, poi invia di nuovo il messaggio."
+      "noteSaved": "Il coach ha salvato una nota, ma il tuo messaggio è rimasto senza risposta.",
+      "noteSavedInfoLabel": "Che cosa è andato storto",
+      "noteSavedReplyCut": "Il coach ha salvato una nota, ma la risposta si è interrotta.",
+      "providerRefused": "{{provider}} ha rifiutato la richiesta. Scegli un altro modello o un’altra IA in Impostazioni, poi invia di nuovo il messaggio.",
+      "replyCut": "La risposta si è interrotta prima della fine.",
+      "replyCutInfo": "Riprova scrive una nuova risposta al suo posto, e Scarta conserva ciò che c’è qui.",
+      "replyCutInfoLabel": "Che cosa fanno Riprova e Scarta"
     },
     "fallback": {
       "stepLimit": "Ho raggiunto il limite di passaggi durante la raccolta dei dati. Chiedimi di continuare e riprenderò da dove mi sono fermato.",
@@ -2091,7 +2098,7 @@
       "capWarns": "Hai raggiunto il limite di spesa di oggi di {{amount}}, ma puoi continuare a scrivere.",
       "chatGptSignIn": "Accedi con ChatGPT",
       "connecting": "La chat si sta ancora collegando: i nuovi messaggi aspettano e poi partono da soli.",
-      "discard": "Elimina",
+      "discard": "Scarta",
       "failed": "Il coach non è riuscito a rispondere.",
       "freeBlocked": "Le impostazioni sulla privacy di {{provider}} bloccano i suoi modelli gratuiti.",
       "freeBlockedInfo": "Nelle impostazioni sulla privacy di {{provider}}, consenti i fornitori gratuiti che possono registrare i prompt, poi scegli Riprova.",
@@ -2126,6 +2133,7 @@
       "refused": "{{provider}} ha rifiutato questa richiesta.",
       "check": {
         "notAnswering": "{{provider}} non ha risposto a un messaggio di prova, quindi le risposte potrebbero non riuscire.",
+        "refused": "{{provider}} ha rifiutato il tuo ultimo messaggio, quindi inviane un altro per riprovare.",
         "unreachable": "{{product}} non è riuscito a raggiungere {{provider}}, quindi le risposte potrebbero non riuscire."
       }
     },
@@ -2582,6 +2590,7 @@
       "spendCap": "Limite di spesa giornaliero raggiunto: l’invio avverrà domani o quando alzi il limite."
     },
     "reply": {
+      "notComplete": "Questa risposta non è completa.",
       "readingData": "Verifica dei tuoi dati di allenamento…",
       "stopFailed": "Impossibile interrompere la risposta. Premi di nuovo Interrompi.",
       "thinking": "Il coach sta rispondendo…"

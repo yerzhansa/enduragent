@@ -9395,6 +9395,42 @@
     "plan.calendar.day.notPicked": {
       "sourceHash": "a3119b361571e1f062c962915994f62c935b7473c924b6803e0636571e960371",
       "translatedBy": "model"
+    },
+    "coach.error.replyCut": {
+      "sourceHash": "db4ce91cf76d88fcea060b5c92c195396a8074316a42feb3d741d37bcf3e42e6",
+      "translatedBy": "model"
+    },
+    "coach.error.noteSaved": {
+      "sourceHash": "28bba971b2d7789576a1c24b04ad2681c0a7e082141164aed97cbaf84cf9c314",
+      "translatedBy": "model"
+    },
+    "coach.error.noteSavedReplyCut": {
+      "sourceHash": "5df9e2295301cc2ef49eb12ab9c90fb74aeb68e17eb766458f352b88808be528",
+      "translatedBy": "model"
+    },
+    "coach.error.replyCutInfoLabel": {
+      "sourceHash": "5498f9727d41fa2a1f394f4a9abd4cc50678717eab44f4e4a24e4b3dcddade4e",
+      "translatedBy": "model"
+    },
+    "coach.error.replyCutInfo": {
+      "sourceHash": "757cb3d7b1fea283027272a15e651c5bd4b6b1c917141fd64445cdf5ae38661a",
+      "translatedBy": "model"
+    },
+    "coach.error.noteSavedInfoLabel": {
+      "sourceHash": "dd336b10f72a7e632901a2b509212ee7c3215f816865f60d34dbc017102bc3c8",
+      "translatedBy": "model"
+    },
+    "coachChat.reply.notComplete": {
+      "sourceHash": "9d2881ff110c09979303d3055dff818cc331cec76efad64d526e1f6b72b1c45d",
+      "translatedBy": "model"
+    },
+    "coachChat.notice.check.refused": {
+      "sourceHash": "e372d663d23e35cc8a19f030f685ffeb500853254c3ed05353722a7848ce2f78",
+      "translatedBy": "model"
+    },
+    "setup.coach.receipt.aiRefused": {
+      "sourceHash": "5fd9b506c30c8dd6059e88a6f7981526f7edde271f885293ee91217ef33a22d2",
+      "translatedBy": "model"
     }
   }
 }

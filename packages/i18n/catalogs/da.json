@@ -1035,6 +1035,7 @@
         "aiNoCredits": "Træner-AI: {{provider}}, ingen kreditter endnu",
         "aiChecking": "Kontrollerer træner-AI: {{provider}}…",
         "aiNotAnswering": "Træner-AI: {{provider}} svarede ikke på en testbesked",
+        "aiRefused": "Træner-AI: {{provider}} afviste din seneste besked",
         "aiUnreachable": "Træner-AI: {{provider}} kunne ikke nås"
       },
       "rides": {
@@ -1850,7 +1851,13 @@
       "freeCoachCredits": "Dine gratis kreditter er brugt op. Åbn {{product}} på din computer for at vælge en anden AI.",
       "freeCoachNotEnough": "Der er ikke nok gratis kreditter tilbage til et svar. Åbn {{product}} på din computer for at vælge en anden AI.",
       "freeCoachOtherDevice": "Free Coach er logget ind på en anden enhed. Åbn {{product}} på din computer for at logge ind igen.",
-      "providerRefused": "{{provider}} afviste anmodningen. Vælg en anden model eller AI i Indstillinger, og send derefter din besked igen."
+      "noteSaved": "Træneren gemte en note, men din besked fik intet svar.",
+      "noteSavedInfoLabel": "Hvad gik galt",
+      "noteSavedReplyCut": "Træneren gemte en note, men svaret blev afbrudt.",
+      "providerRefused": "{{provider}} afviste anmodningen. Vælg en anden model eller AI i Indstillinger, og send derefter din besked igen.",
+      "replyCut": "Svaret blev afbrudt, før det var færdigt.",
+      "replyCutInfo": "Prøv igen skriver et nyt svar i stedet, og Kassér beholder det, der står her.",
+      "replyCutInfoLabel": "Hvad Prøv igen og Kassér gør"
     },
     "fallback": {
       "stepLimit": "Jeg nåede grænsen for antal trin, mens jeg hentede data — bed mig om at fortsætte, så tager jeg fat, hvor jeg slap.",
@@ -2126,6 +2133,7 @@
       "refused": "{{provider}} afviste denne anmodning.",
       "check": {
         "notAnswering": "{{provider}} svarede ikke på en testbesked, så svar kan mislykkes.",
+        "refused": "{{provider}} afviste din seneste besked, så send en ny for at prøve igen.",
         "unreachable": "{{product}} kunne ikke nå {{provider}}, så svar kan mislykkes."
       }
     },
@@ -2582,6 +2590,7 @@
       "spendCap": "Den daglige forbrugsgrænse er nået, så den sendes i morgen, eller når du hæver grænsen."
     },
     "reply": {
+      "notComplete": "Dette svar er ikke færdigt.",
       "readingData": "Kontrollerer dine træningsdata…",
       "stopFailed": "Kunne ikke stoppe svaret. Tryk på Stop igen.",
       "thinking": "Træneren svarer…"

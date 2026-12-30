@@ -1049,6 +1049,7 @@
         "aiNoCredits": "AI trenera: {{provider}}, jeszcze brak środków",
         "aiChecking": "Sprawdzanie AI trenera: {{provider}}…",
         "aiNotAnswering": "AI trenera: {{provider}} nie odpowiedział na wiadomość testową",
+        "aiRefused": "AI trenera: {{provider}} odrzucił twoją ostatnią wiadomość",
         "aiUnreachable": "AI trenera: nie udało się połączyć z {{provider}}"
       },
       "rides": {
@@ -1958,7 +1959,13 @@
       "freeCoachCredits": "Twoje darmowe kredyty się skończyły. Otwórz {{product}} na komputerze, aby wybrać inne AI.",
       "freeCoachNotEnough": "Zostało za mało darmowych kredytów na odpowiedź. Otwórz {{product}} na komputerze, aby wybrać inne AI.",
       "freeCoachOtherDevice": "Free Coach jest zalogowany na innym urządzeniu. Otwórz {{product}} na komputerze, aby zalogować się ponownie.",
-      "providerRefused": "{{provider}} odrzucił żądanie. Wybierz inny model lub inne AI w Ustawieniach, a potem wyślij wiadomość ponownie."
+      "noteSaved": "Trener zapisał notatkę, ale twoja wiadomość została bez odpowiedzi.",
+      "noteSavedInfoLabel": "Co poszło nie tak",
+      "noteSavedReplyCut": "Trener zapisał notatkę, ale odpowiedź się urwała.",
+      "providerRefused": "{{provider}} odrzucił żądanie. Wybierz inny model lub inne AI w Ustawieniach, a potem wyślij wiadomość ponownie.",
+      "replyCut": "Odpowiedź urwała się przed końcem.",
+      "replyCutInfo": "Spróbuj ponownie pisze w to miejsce nową odpowiedź, a Odrzuć zostawia to, co tu jest.",
+      "replyCutInfoLabel": "Co robią Spróbuj ponownie i Odrzuć"
     },
     "fallback": {
       "stepLimit": "Podczas zbierania danych zabrakło mi kroków — poproś mnie o kontynuację, a wrócę do miejsca, w którym przerwałem.",
@@ -2234,6 +2241,7 @@
       "refused": "{{provider}} odrzucił to żądanie.",
       "check": {
         "notAnswering": "{{provider}} nie odpowiedział na wiadomość testową, więc odpowiedzi mogą się nie udać.",
+        "refused": "{{provider}} odrzucił twoją ostatnią wiadomość, więc wyślij kolejną, aby spróbować ponownie.",
         "unreachable": "{{product}} nie mógł połączyć się z {{provider}}, więc odpowiedzi mogą się nie udać."
       }
     },
@@ -2732,6 +2740,7 @@
       "spendCap": "Osiągnięto dzienny limit wydatków, więc wyślemy to jutro albo po podniesieniu limitu."
     },
     "reply": {
+      "notComplete": "Ta odpowiedź nie jest pełna.",
       "readingData": "Sprawdzanie twoich danych treningowych…",
       "stopFailed": "Nie udało się zatrzymać odpowiedzi. Naciśnij Zatrzymaj jeszcze raz.",
       "thinking": "Trener odpowiada…"
