@@ -294,6 +294,20 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
       expectStoredOnce(HISTORY, HILLS_IN_NEW_WORDS, KNEE);
     });
 
+    it("when the AI sends the date line of the section with Windows line ends in two saves", async () => {
+      storeWithTheCutAt(KNEE, `${HILLS}\n${KNEE}`);
+      const withADate = { section: HISTORY, dropsWhatItSaw: true };
+
+      await flush({
+        saves: [
+          { ...withADate, fact: `_updated: 1998-06-08\r\n${BACK}` },
+          { ...withADate, fact: `_updated: 1998-06-08\r\n${SADDLE}` },
+        ],
+      });
+
+      expectStoredOnce(HISTORY, SADDLE, KNEE);
+    });
+
     it("when the AI writes its own heading in two saves", async () => {
       storeWithTheCutAt(KNEE, `${HILLS}\n${KNEE}`);
       const underAHeading = { section: HISTORY, dropsWhatItSaw: true };
