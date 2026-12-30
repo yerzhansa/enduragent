@@ -93,7 +93,7 @@ export function HandOffCard(
 }
 
 export function OwedCardLine(
-  props: Omit<ComponentProps<typeof CardLine>, "line"> & { readonly lineKey: string },
+  props: Omit<ComponentProps<typeof CardLine>, "line" | "action"> & { readonly lineKey: string },
 ): ReactElement {
   const { lineKey, ...line } = props;
   const owner = useRef<HTMLParagraphElement>(null);

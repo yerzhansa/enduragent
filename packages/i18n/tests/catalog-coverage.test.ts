@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { checkCatalogCoverage } from "../../../tools/check-catalog-coverage.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LanguageTagSchema } from "../../coach-contract/src/language.js";
+import { checkCatalogCoverage, main, unusedTexts } from "../../../tools/check-catalog-coverage.js";
 
 const english = { common: { cancel: "Cancel", detail: "Use {{operatingSystem}}" } };
 const directories: string[] = [];
@@ -396,5 +397,119 @@ describe("unshipped feature flags", () => {
       report: { pl: { missing: [], extra: [], behind: [], placeholderMismatch: [] } },
       errors: [],
     });
+  });
+});
+
+describe("texts that no production code uses", () => {
+  const originalDirectory = process.cwd();
+
+  afterEach(() => {
+    process.chdir(originalDirectory);
+    vi.restoreAllMocks();
+  });
+
+  function unused(catalog: unknown, source: string): string[] {
+    const directory = mkdtempSync(join(tmpdir(), "i18n-unused-texts-"));
+    directories.push(directory);
+    const sourceDirectory = join(directory, "src");
+    mkdirSync(sourceDirectory);
+    writeJson(directory, "en.json", catalog);
+    writeFileSync(join(sourceDirectory, "view.ts"), source);
+    return unusedTexts({ catalogDirectory: directory, sourceDirectories: [sourceDirectory] });
+  }
+
+  function repository(source: string, italian: unknown): void {
+    const directory = mkdtempSync(join(tmpdir(), "i18n-unused-repository-"));
+    directories.push(directory);
+    const catalogs = join(directory, "packages/i18n/catalogs");
+    mkdirSync(catalogs, { recursive: true });
+    mkdirSync(join(directory, "apps/window/src"), { recursive: true });
+    writeFileSync(join(directory, "apps/window/src/view.ts"), source);
+    writeJson(catalogs, "en.json", { common: { cancel: "Cancel" } });
+    const tags = LanguageTagSchema.options.filter((tag) => tag !== "en");
+    for (const tag of tags) {
+      writeJson(catalogs, `${tag}.json`, tag === "it" ? italian : { common: { cancel: "X" } });
+      writeJson(catalogs, `${tag}.meta.json`, {
+        keys: {
+          "common.cancel": {
+            sourceHash: createHash("sha256").update("Cancel").digest("hex"),
+            translatedBy: "model",
+          },
+        },
+      });
+    }
+    process.chdir(directory);
+  }
+
+  it("names a text that no source names", () => {
+    expect(
+      unused(
+        { common: { cancel: "Cancel", close: "Close", save: "Save" } },
+        "say(\"common.cancel\"); say('common.save'); // common.close",
+      ),
+    ).toEqual(["common.close"]);
+  });
+
+  it("does not take a longer name for a use of the shorter one", () => {
+    expect(unused({ setup: { ai: "AI", aiDetail: "Detail" } }, 'say("setup.aiDetail");')).toEqual([
+      "setup.ai",
+    ]);
+  });
+
+  it("finds two names that share a quote mark between them", () => {
+    expect(
+      unused({ common: { cancel: "Cancel", save: "Save" } }, '["common.cancel","common.save"]'),
+    ).toEqual([]);
+  });
+
+  it("knows the names that the code builds while it runs", () => {
+    expect(
+      unused(
+        {
+          coachChat: {
+            message: { sent: "Sent" },
+            reply: { thinking: "Thinking" },
+            waiting: { unread: "Unread" },
+            workout: { unsure: "Unsure" },
+            replyTitle: "Reply",
+          },
+        },
+        "",
+      ),
+    ).toEqual(["coachChat.replyTitle"]);
+  });
+
+  it("accepts plural forms when the code names the text without its form", () => {
+    expect(
+      unused(
+        {
+          training: { rides_one: "One ride", rides_other: "Rides" },
+          plan: { weeks_one: "One week", weeks_other: "Weeks" },
+        },
+        'say("training.rides", { count });',
+      ),
+    ).toEqual(["plan.weeks_one", "plan.weeks_other"]);
+  });
+
+  it("only warns about an unused text", () => {
+    repository("", { common: { cancel: "Annulla" } });
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main([])).toBe(0);
+    expect(error.mock.calls.flat()).toEqual([
+      "WARNING: check-catalog-coverage: texts that no production code uses (warn-only):",
+      "  common.cancel",
+    ]);
+  });
+
+  it.each([
+    ["missing", {}],
+    ["extra", { common: { cancel: "Annulla", save: "Salva" } }],
+    ["changed placeholder", { common: { cancel: "Annulla {{name}}" } }],
+  ])("still fails on a catalog problem (%s) next to an unused text", (_label, italian) => {
+    repository("", italian);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main([])).toBe(1);
   });
 });

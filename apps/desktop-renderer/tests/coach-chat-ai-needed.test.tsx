@@ -3,7 +3,6 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenRouterSignInResult } from "../src/onboarding/bridge";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
 import { SetupCard } from "../src/ui/coach-chat/SetupCard";
@@ -18,6 +17,7 @@ import {
   TEST_LLM_CONFIGURATION,
   type TestBridge,
 } from "./onboarding-harness";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const FIRST = "How should I train this week?";
 const WAITING: ChatState["waiting"] = [
@@ -469,7 +469,6 @@ describe("the waiting message in the new Chat", () => {
       activeView: "chat",
       onboarding: {
         ...READY_ONBOARDING,
-        open: true,
         readiness: { provider: false, trainingData: false },
       },
     });

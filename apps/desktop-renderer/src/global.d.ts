@@ -121,19 +121,12 @@ type FreeCoachSignInAnswer = import("./free-coach/bridge").FreeCoachSignInAnswer
 type FreeCoachSignOutAnswer = import("./free-coach/bridge").FreeCoachSignOutAnswer;
 type FreeCoachDeleteAnswer = import("./free-coach/bridge").FreeCoachDeleteAnswer;
 
-type DesktopTrainingExportRequest =
-  | {
-      readonly kind: "activity";
-      readonly canonicalActivityId: string;
-      readonly localDate: string;
-      readonly format: "fit" | "gpx";
-    }
-  | {
-      readonly kind: "workout-archive";
-      readonly oldest: string;
-      readonly newest: string;
-      readonly format: "zwo" | "mrc" | "erg" | "fit";
-    };
+type DesktopTrainingExportRequest = {
+  readonly kind: "workout-archive";
+  readonly oldest: string;
+  readonly newest: string;
+  readonly format: "zwo" | "mrc" | "erg" | "fit";
+};
 
 type DesktopTrainingExportRefusalReason =
   | "not-configured"

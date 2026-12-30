@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_CHAT } from "../src/coach-chat/state";
 import { IDLE_FIRST_SYNC } from "../src/state/sync-slice";
 import { restoreManualSyncFocus, setManualSyncFocusTarget } from "../src/state/manual-sync-focus";
-import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { IDLE_MANUAL_SYNC } from "../src/state/sync-slice";
@@ -16,6 +16,7 @@ import {
 } from "../src/training-context/manual-sync";
 import { Sidebar } from "../src/ui/sidebar/Sidebar";
 import { clearTrainingRestrictionFocusRequest } from "../src/ui/settings/restriction-focus";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 function update(patch: Partial<Parameters<typeof useEnduragentStore.setState>[0]>): void {
   act(() => {
@@ -243,7 +244,7 @@ describe("sidebar update action", () => {
           pendingAction: "none",
         },
       },
-      onboarding: { ...CLOSED_ONBOARDING, open: true },
+      onboarding: CLOSED_ONBOARDING,
     });
     expect(announcement).toHaveTextContent("Restart to update to version 1998.7.7");
     expect(

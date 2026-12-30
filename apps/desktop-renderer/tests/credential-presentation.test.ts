@@ -2,47 +2,24 @@ import { describe, expect, it } from "vitest";
 import { CLAUDE_CLI_STATES } from "../src/onboarding/constants";
 import {
   claudeCliIdentityLine,
-  claudeCliPresentation,
-  credentialPresentation,
+  credentialRetryable,
 } from "../src/onboarding/credential-presentation";
-import type { CredentialSlotStatus } from "../src/onboarding/machine";
+import type { CredentialRuntimeState, CredentialSlotStatus } from "../src/onboarding/machine";
 
 describe("credential status presentation", () => {
-  it("presents active, stored inactive, and failed credentials as distinct states", () => {
-    const status = (
-      runtimeState: "active" | "stored-inactive" | "failed",
-    ): CredentialSlotStatus => ({ slot: "anthropic", state: "configured", runtimeState });
-
-    expect(credentialPresentation(status("active"))).toEqual({
-      className: "configured",
-      copy: "Configured",
-      retryable: false,
-    });
-    expect(credentialPresentation(status("stored-inactive"))).toEqual({
-      className: "stored-inactive",
-      copy: "Saved · Not in use",
-      retryable: false,
-    });
-    expect(credentialPresentation(status("failed"))).toEqual({
-      className: "failed",
-      copy: "Saved · Retry",
-      retryable: true,
-    });
-  });
-
-  it("keeps a dormant API key non-alarming while ChatGPT is active", () => {
-    const chatGpt = { state: "configured" as const, runtimeReady: true };
-    const dormant: CredentialSlotStatus = {
+  it("offers a retry only for a saved credential whose runtime failed", () => {
+    const status = (runtimeState: CredentialRuntimeState): CredentialSlotStatus => ({
       slot: "anthropic",
       state: "configured",
-      runtimeState: "stored-inactive",
-    };
-    const presentation = credentialPresentation(dormant);
+      runtimeState,
+    });
 
-    expect(chatGpt).toEqual({ state: "configured", runtimeReady: true });
-    expect(presentation.copy).toBe("Saved · Not in use");
-    expect(presentation.retryable).toBe(false);
-    expect(presentation.copy).not.toMatch(/error|failed|retry/iu);
+    expect(credentialRetryable(status("failed"))).toBe(true);
+    expect(credentialRetryable(status("active"))).toBe(false);
+    expect(credentialRetryable(status("stored-inactive"))).toBe(false);
+    expect(credentialRetryable(status("retired"))).toBe(false);
+    expect(credentialRetryable({ ...status("failed"), state: "missing" })).toBe(false);
+    expect(credentialRetryable({ ...status("failed"), state: "re-prompt" })).toBe(false);
   });
 });
 
@@ -74,23 +51,5 @@ describe("claude subscription status presentation", () => {
         claudeCliIdentityLine({ state, email: "athlete@example.test", plan: "Max" }),
       ).toBeNull();
     }
-  });
-
-  it("gives every state a badge, and a detail only when the lane cannot coach", () => {
-    for (const state of CLAUDE_CLI_STATES) {
-      const presentation = claudeCliPresentation(state);
-      expect(presentation.badge.length).toBeGreaterThan(0);
-      if (state === "ready" || state === "ready-api-key") {
-        expect(presentation.runtimeState).toBe("active");
-        expect(presentation.detail).toBeNull();
-      } else {
-        expect(presentation.runtimeState).not.toBe("active");
-        expect(presentation.detail).not.toBeNull();
-      }
-    }
-    expect(claudeCliPresentation("disabled").runtimeState).toBe("stored-inactive");
-    expect(claudeCliPresentation(null).detail).toBe(
-      "Checking the Claude Code CLI sign-in on this Mac…",
-    );
   });
 });

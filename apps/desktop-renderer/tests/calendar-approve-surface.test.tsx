@@ -12,11 +12,11 @@ import type {
   CalendarApproveActions,
   CalendarSettingsActions,
 } from "../src/state/calendar-approve-slice";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { CalendarView } from "../src/ui/calendar/CalendarView";
 import { CalendarSection } from "../src/ui/settings/CalendarSection";
 import { calendarRead, plan, week, workout } from "./calendar-fixture";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const MONDAY = 19980105;
 

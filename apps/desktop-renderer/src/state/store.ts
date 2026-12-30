@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { ViewId } from "../app/views";
-import { applyPalette, resolveTheme, type Appearance, type ResolvedTheme } from "@enduragent/ui";
+import { applyPalette, type Appearance } from "@enduragent/ui";
 import { publishNativeAppearance } from "../theme/nativeAppearance";
 import { paletteById } from "@enduragent/ui";
 import {
@@ -31,7 +31,6 @@ import {
 } from "./conversation-history-slice";
 import { createOnboardingSlice, type OnboardingSlice } from "./onboarding-slice";
 import { createPlanSlice, type PlanSlice } from "./plan-slice";
-import { createRideImportSlice, type RideImportSlice } from "./ride-import-slice";
 import { createSettingsSlice, settingsMutationActive, type SettingsSlice } from "./settings-slice";
 import { createSyncSlice, type SyncSlice } from "./sync-slice";
 import { createTrainingSlice, type TrainingSlice } from "./training-slice";
@@ -57,25 +56,21 @@ export interface EnduragentState
     PlanSlice,
     TrainingExportSlice,
     SyncSlice,
-    RideImportSlice,
     OnboardingSlice,
     UsageSlice,
     FreeCoachSlice {
   readonly activeView: ViewId;
   readonly paletteId: string;
   readonly appearance: Appearance;
-  readonly theme: ResolvedTheme;
-  readonly runtimeReady: boolean;
   setActiveView: (view: ViewId) => void;
   setPaletteId: (paletteId: string) => void;
   setAppearance: (appearance: Appearance) => void;
   refreshTheme: () => void;
-  markRuntimeReady: () => void;
 }
 
-function stamp(paletteId: string, appearance: Appearance): ResolvedTheme {
-  if (typeof document === "undefined") return resolveTheme(appearance);
-  return applyPalette({
+function stamp(paletteId: string, appearance: Appearance): void {
+  if (typeof document === "undefined") return;
+  applyPalette({
     root: document.documentElement,
     palette: paletteById(paletteId),
     appearance,
@@ -99,15 +94,12 @@ export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
   ...createPlanSlice(set, get, api),
   ...createTrainingExportSlice(set, get, api),
   ...createSyncSlice(set, get, api),
-  ...createRideImportSlice(set, get, api),
   ...createOnboardingSlice(set, get, api),
   ...createUsageSlice(set, get, api),
   ...createFreeCoachSlice(set, get, api),
   activeView: "chat",
   paletteId: readStoredPaletteId(),
   appearance: readStoredAppearance(),
-  theme: resolveTheme(readStoredAppearance()),
-  runtimeReady: false,
   setActiveView(view) {
     const current = get();
     if (current.activeView === "settings" && settingsMutationActive(current.settings)) return;
@@ -118,26 +110,23 @@ export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
   },
   setPaletteId(paletteId) {
     writeStoredPaletteId(paletteId);
-    set({ paletteId, theme: stamp(paletteId, get().appearance) });
+    stamp(paletteId, get().appearance);
+    set({ paletteId });
   },
   setAppearance(appearance) {
     writeStoredAppearance(appearance);
     publishNativeAppearance(appearance);
-    set({ appearance, theme: stamp(get().paletteId, appearance) });
+    stamp(get().paletteId, appearance);
+    set({ appearance });
   },
   refreshTheme() {
     const { paletteId, appearance } = get();
-    set({ theme: stamp(paletteId, appearance) });
-  },
-  markRuntimeReady() {
-    set({ runtimeReady: true });
+    stamp(paletteId, appearance);
   },
 }));
 
-export function bootTheme(): ResolvedTheme {
+export function bootTheme(): void {
   const { paletteId, appearance } = useEnduragentStore.getState();
   publishNativeAppearance(appearance);
-  const theme = stamp(paletteId, appearance);
-  useEnduragentStore.setState({ theme });
-  return theme;
+  stamp(paletteId, appearance);
 }

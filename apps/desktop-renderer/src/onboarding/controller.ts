@@ -35,7 +35,6 @@ import {
   chatGptOperationActive,
   chatGptSignedIn,
   chatGptStatusFor,
-  chatGptUiPhase,
   createOnboardingState,
   hasTrainingData,
   selectedProviderReady,
@@ -50,7 +49,6 @@ import {
   withCredentialStatuses,
   withError,
   withImportedRideFileCount,
-  type ChatGptUiPhase,
   type CredentialSlotStatus,
   type OnboardingErrorCode,
   type OnboardingState,
@@ -65,7 +63,6 @@ export interface OnboardingReadiness {
 }
 
 export interface OnboardingSurfaceState {
-  readonly open: boolean;
   readonly initialized: boolean;
   readonly loading: boolean;
   readonly loadUnavailable: boolean;
@@ -78,7 +75,6 @@ export interface OnboardingSurfaceState {
   readonly focusSeq: number;
   readonly readiness: OnboardingReadiness;
   readonly lastCommit: SetupCommit;
-  readonly actionStatus: OnboardingActionStatus;
   readonly intervalsSignIn: IntervalsSignInSurface;
   readonly openRouter: OpenRouterSignInView;
 }
@@ -86,14 +82,6 @@ export interface OnboardingSurfaceState {
 export function onboardingCredentialMutationActive(surface: OnboardingSurfaceState): boolean {
   return surface.loading || surface.loadUnavailable || setupOperationRunning(surface);
 }
-
-export type OnboardingActionStatus =
-  | "working"
-  | Extract<
-      ChatGptUiPhase,
-      "waiting-for-browser" | "completing-sign-in" | "signed-in" | "activating-coach" | "ready"
-    >
-  | null;
 
 export interface OnboardingView {
   render(surface: OnboardingSurfaceState): void;
@@ -105,7 +93,6 @@ export interface OnboardingActions {
   cancelIntervalsSignIn(): void;
   reopenIntervalsSignIn(): void;
   readonly openRouter: OpenRouterSignInActions;
-  dismiss(): void;
   retrySavedKeys(): void;
   startChatGptLogin(): void;
   cancelChatGptLogin(): void;
@@ -124,7 +111,6 @@ export interface OnboardingController extends OnboardingActions {
   open(): Promise<void>;
   refresh(moveFocus?: boolean): Promise<void>;
   refreshSignInStatus(): void;
-  close(): void;
   dispose(): void;
   state(): OnboardingState;
   ownsDroppedImportFiles(): boolean;
@@ -136,8 +122,6 @@ export interface OnboardingControllerOptions {
   readonly credentials: CredentialDraftPort;
   readonly view: OnboardingView;
   readonly rideImports?: RideImportController;
-  readonly onRideImportPresentationChange?: (presenting: boolean) => void;
-  readonly focusOpener?: () => void;
   readonly onActiveSelectionChanged?: () => void;
   readonly ownsDroppedImportFiles?: () => boolean;
   readonly credentialMutationsBlocked?: () => boolean;
@@ -146,7 +130,6 @@ export interface OnboardingControllerOptions {
   readonly codexAgentSupported?: boolean;
 }
 
-export const CHATGPT_PROGRESS_DETAIL_DELAY_MS = 3_000;
 export const CHATGPT_ACTIVATION_TRANSPORT_TIMEOUT_MS = 12_000;
 
 export function createOnboardingController(
@@ -166,14 +149,11 @@ export function createOnboardingController(
   let opening = false;
   let visit = 0;
   let focusSeq = 0;
-  let presentingRideImports = false;
   const choice = createLlmChoice();
   let lastCommit: SetupCommit = null;
-  let actionStatus: OnboardingActionStatus = null;
   let intervalsSignIn: IntervalsSignInSurface = { phase: "idle", athleteName: null };
   let authGeneration = 0;
   let statusRefreshGeneration = 0;
-  let progressDetailTimer: ReturnType<typeof setTimeout> | undefined;
   let cancelScheduledActivation: (() => void) | undefined;
   let cancellingOperationId: string | undefined;
 
@@ -217,7 +197,6 @@ export function createOnboardingController(
   const publish = (): void => {
     const readiness = currentReadiness();
     options.view.render({
-      open: presenting,
       initialized,
       loading,
       loadUnavailable,
@@ -230,18 +209,11 @@ export function createOnboardingController(
       focusSeq,
       readiness,
       lastCommit,
-      actionStatus,
       intervalsSignIn,
       openRouter: openRouter.view(),
     });
     signInStatus.catchUp();
     if (!setupLocked("ride-import") && !credentialMutationsBlocked()) void rideImports.importHeld();
-  };
-
-  const clearProgressDetailTimer = (): void => {
-    if (progressDetailTimer === undefined) return;
-    clearTimeout(progressDetailTimer);
-    progressDetailTimer = undefined;
   };
 
   const clearScheduledActivation = (): void => {
@@ -261,12 +233,6 @@ export function createOnboardingController(
 
   const focusTitle = (): void => {
     focusSeq += 1;
-  };
-
-  const setRideImportPresentation = (next: boolean): void => {
-    if (presentingRideImports === next) return;
-    presentingRideImports = next;
-    options.onRideImportPresentationChange?.(next);
   };
 
   const setFixedError = (fixedError: OnboardingErrorCode | null): void => {
@@ -318,23 +284,6 @@ export function createOnboardingController(
   const cancelActiveIntervalsSignIn = (): void => {
     if (intervalsSignIn.phase !== "waiting-for-browser") return;
     void options.bridge.cancelIntervalsSignIn().catch(() => false);
-  };
-
-  const close = (): void => {
-    cancelActiveChatGptLogin();
-    cancelActiveIntervalsSignIn();
-    openRouter.reset();
-    clearProgressDetailTimer();
-    clearScheduledActivation();
-    authGeneration += 1;
-    statusRefreshGeneration += 1;
-    actionStatus = null;
-    visit += 1;
-    options.credentials.clear();
-    presenting = false;
-    setRideImportPresentation(false);
-    publish();
-    options.focusOpener?.();
   };
 
   const refreshStatuses = async (expectedVisit: number): Promise<boolean> => {
@@ -457,7 +406,6 @@ export function createOnboardingController(
     if (setupLocked() || credentialMutationsBlocked()) return;
     const submitVisit = visit;
     lastCommit = "provider";
-    actionStatus = null;
     state = withBusy(state, true);
     publish();
     const parsedSelection = llmSelectionFromDraft(choice.draft());
@@ -509,7 +457,6 @@ export function createOnboardingController(
   const checkClaudeCliForSelection = (forceRecheck: boolean): void => {
     if (setupLocked()) return;
     const expectedVisit = visit;
-    actionStatus = null;
     state = withBusy(state, true);
     publish();
     const request = forceRecheck
@@ -538,7 +485,6 @@ export function createOnboardingController(
     if (setupLocked() || credentialMutationsBlocked()) return;
     const submitVisit = visit;
     lastCommit = "training";
-    actionStatus = null;
     state = withBusy(state, true);
     intervalsSignIn = { ...intervalsSignIn, phase: "waiting-for-browser" };
     publish();
@@ -584,7 +530,6 @@ export function createOnboardingController(
     clearScheduledActivation();
     const activationGeneration = ++authGeneration;
     state = withChatGptActivationPending(state);
-    actionStatus = "activating-coach";
     publish();
     void settleWithin(
       options.bridge.applyLlmSelection(selection),
@@ -604,13 +549,9 @@ export function createOnboardingController(
       state = withChatGptActivationResult(state, ready);
       if (ready) {
         recordActiveSelection(selection);
-        actionStatus = "ready";
-      } else {
-        if (result.status === "fulfilled" && result.value.status === "stale-draft") {
-          state = { ...state, fixedError: "configuration-unavailable" };
-          void followCatalog(expectedVisit);
-        }
-        actionStatus = null;
+      } else if (result.status === "fulfilled" && result.value.status === "stale-draft") {
+        state = { ...state, fixedError: "configuration-unavailable" };
+        void followCatalog(expectedVisit);
       }
       focusTitle();
       publish();
@@ -646,12 +587,6 @@ export function createOnboardingController(
     const previous = state;
     state = withChatGptProgress(state, progress);
     if (state === previous) return;
-    if (progress.phase === "completing-sign-in") {
-      clearProgressDetailTimer();
-      actionStatus = "completing-sign-in";
-    } else if (actionStatus !== "working") {
-      actionStatus = "waiting-for-browser";
-    }
     publish();
   });
 
@@ -696,16 +631,13 @@ export function createOnboardingController(
     const openVisit = ++visit;
     authGeneration += 1;
     statusRefreshGeneration += 1;
-    clearProgressDetailTimer();
     clearScheduledActivation();
     lastCommit = null;
-    actionStatus = null;
     const finishUnavailableLoad = (): void => {
       loadUnavailable = true;
       state = withImportedRideFileCount(state, rideImports.importedFileCount());
       initialized = true;
       loading = false;
-      setRideImportPresentation(true);
       if (moveFocus) focusTitle();
       publish();
       opening = false;
@@ -738,16 +670,12 @@ export function createOnboardingController(
       intervalsSignIn.phase !== "idle",
     );
     durableTrainingData = setupResult.value.durableTrainingData;
-    if (chatGptUiPhase(state) === "signed-in") {
-      actionStatus = "signed-in";
-    }
     if (choice.draft() === undefined) state = withError(state, "configuration-unavailable");
     state = withImportedRideFileCount(state, rideImports.importedFileCount());
     loadUnavailable = false;
     hasSuccessfulLoad = true;
     initialized = true;
     loading = false;
-    setRideImportPresentation(true);
     if (moveFocus) focusTitle();
     publish();
     openRouter.refreshCredit();
@@ -765,21 +693,17 @@ export function createOnboardingController(
       return load(false, moveFocus);
     },
     refreshSignInStatus: signInStatus.refresh,
-    close,
     dispose(): void {
       cancelActiveChatGptLogin();
       cancelActiveIntervalsSignIn();
       openRouter.dispose();
-      clearProgressDetailTimer();
       clearScheduledActivation();
       disposed = true;
       authGeneration += 1;
       statusRefreshGeneration += 1;
       visit += 1;
-      actionStatus = null;
       options.credentials.clear();
       presenting = false;
-      setRideImportPresentation(false);
       publish();
       disposeChatGptProgress();
       disposeIntervalsProgress();
@@ -810,13 +734,11 @@ export function createOnboardingController(
       void options.bridge.reopenIntervalsSignIn().catch(() => false);
     },
     openRouter: openRouter.actions,
-    dismiss: close,
     retrySavedKeys(): void {
       if (setupLocked() || credentialMutationsBlocked()) return;
       const retryVisit = visit;
       const retryAuthGeneration = authGeneration;
       lastCommit = "training";
-      actionStatus = null;
       state = withBusy(state, true);
       focusTitle();
       publish();
@@ -868,22 +790,6 @@ export function createOnboardingController(
       const operationId = createOperationId();
       authGeneration += 1;
       state = withChatGptPending(state, operationId);
-      actionStatus = "working";
-      clearProgressDetailTimer();
-      progressDetailTimer = setTimeout(() => {
-        progressDetailTimer = undefined;
-        if (
-          disposed ||
-          visit !== loginVisit ||
-          !presenting ||
-          state.chatGptOperationId !== operationId ||
-          state.chatGptLoginPhase === "idle"
-        ) {
-          return;
-        }
-        actionStatus = state.chatGptLoginPhase;
-        publish();
-      }, CHATGPT_PROGRESS_DETAIL_DELAY_MS);
       publish();
       void chatGptLogin(options.bridge, { operationId, selection: parsedSelection.selection }).then(
         (result) => {
@@ -896,14 +802,8 @@ export function createOnboardingController(
           ) {
             return;
           }
-          clearProgressDetailTimer();
           authGeneration += 1;
           state = withChatGptLoginResult(state, result);
-          if (result.status === "stored") {
-            actionStatus = "signed-in";
-          } else {
-            actionStatus = null;
-          }
           focusTitle();
           publish();
           if (result.status === "stale-draft") void followCatalog(loginVisit);
@@ -919,14 +819,12 @@ export function createOnboardingController(
           ) {
             return;
           }
-          clearProgressDetailTimer();
           authGeneration += 1;
           state = withChatGptLoginResult(state, {
             status: "refused",
             operationId,
             reason: "exchange-failed",
           });
-          actionStatus = null;
           focusTitle();
           publish();
         },

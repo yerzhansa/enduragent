@@ -8,7 +8,6 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPlanCreation } from "../src/coach-chat/plan-creation";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
 import { Composer } from "../src/ui/coach-chat/Composer";
@@ -20,6 +19,7 @@ import { FreeCoachRow } from "../src/ui/free-coach/FreeCoachRow";
 import { renderLocalized } from "./language-harness";
 import { TEST_LLM_CONFIGURATION } from "./onboarding-harness";
 import { HISTORY_WEEK, planCreationCard } from "./plan-creation-fixtures";
+import { READY_ONBOARDING } from "./onboarding-fixture";
 
 const DAY = "2031-05-14";
 const SECRETS = [

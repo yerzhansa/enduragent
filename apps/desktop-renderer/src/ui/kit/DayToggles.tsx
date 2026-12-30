@@ -1,5 +1,4 @@
 import type { ReactElement } from "react";
-import type { UsageControlId } from "../../usage-events/control-ids";
 
 export interface DayToggle {
   readonly value: number;
@@ -11,18 +10,15 @@ export function DayToggles(props: {
   readonly days: readonly DayToggle[];
   readonly selected: readonly number[];
   readonly onToggle: (value: number) => void;
-  readonly label?: string;
   readonly labelledBy?: string;
   readonly disabled?: boolean;
   readonly locked?: (value: number) => boolean;
   readonly compact?: boolean;
-  readonly usage?: UsageControlId;
   readonly "data-parity"?: string;
 }): ReactElement {
   return (
     <div
       role="group"
-      aria-label={props.label}
       aria-labelledby={props.labelledBy}
       data-parity={props["data-parity"]}
       className={props.compact === true ? "flex justify-between" : "flex gap-1"}
@@ -31,7 +27,7 @@ export function DayToggles(props: {
         const pressed = props.selected.includes(day.value);
         return (
           <button
-            data-usage={props.usage ?? "kit.day-toggles.day"}
+            data-usage="kit.day-toggles.day"
             key={day.value}
             type="button"
             aria-pressed={pressed}

@@ -1,4 +1,3 @@
-import type { AthleteSettingsState, AthleteSettingsView } from "../../settings/athlete-controller";
 import type {
   CredentialSettingsState,
   CredentialSettingsView,
@@ -10,7 +9,6 @@ import type {
 import type { SessionSettingsState, SessionSettingsView } from "../../settings/session-controller";
 import {
   CLOSED_PANE,
-  type AthleteSettingsPort,
   type CoachSettingsPort,
   type ConversationSettingsPort,
   type CredentialSettingsPort,
@@ -24,11 +22,6 @@ export interface CoachSettingsAdapter {
 export interface CredentialSettingsAdapter {
   readonly view: CredentialSettingsView;
   readonly port: CredentialSettingsPort;
-}
-
-export interface AthleteSettingsAdapter {
-  readonly view: AthleteSettingsView;
-  readonly port: AthleteSettingsPort;
 }
 
 export interface ConversationSettingsAdapter {
@@ -45,7 +38,6 @@ export function createCoachSettingsAdapter(input: {
       bind(next) {
         handlers = next;
       },
-      open() {},
       close() {
         input.publish(CLOSED_PANE);
       },
@@ -92,33 +84,6 @@ export function createCredentialSettingsAdapter(input: {
       cancelDelete: () => handlers?.onCancelDelete(),
       confirmDelete: () => handlers?.onConfirmDelete(),
       setupOpened: () => handlers?.onSetupOpened(),
-      openSetup: () => handlers?.onOpenSetup(),
-    },
-  };
-}
-
-export function createAthleteSettingsAdapter(input: {
-  readonly publish: (state: AthleteSettingsState) => void;
-}): AthleteSettingsAdapter {
-  let handlers: Parameters<AthleteSettingsView["bind"]>[0] | undefined;
-  return {
-    view: {
-      bind(next) {
-        handlers = next;
-      },
-      render(state) {
-        input.publish(state);
-      },
-      dispose() {
-        handlers = undefined;
-        input.publish(CLOSED_PANE);
-      },
-    },
-    port: {
-      retry: () => handlers?.onRetry(),
-      change: (value) => handlers?.onChange(value),
-      save: () => handlers?.onSave(),
-      openSetup: () => handlers?.onOpenSetup(),
     },
   };
 }

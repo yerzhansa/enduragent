@@ -141,7 +141,6 @@ export interface CredentialSettingsView {
     readonly onCancelDelete: () => void;
     readonly onConfirmDelete: () => void;
     readonly onSetupOpened: () => void;
-    readonly onOpenSetup: () => void;
   }): void;
   render(state: CredentialSettingsState): void;
   dispose(): void;
@@ -167,7 +166,6 @@ export function createCredentialSettingsController(input: {
   readonly deleteCredential: (input: {
     readonly credential: DesktopCredentialId;
   }) => Promise<CredentialDeleteResult>;
-  readonly openSetup: () => void;
   readonly onDeleted?: () => Promise<void> | void;
   readonly onReconciled?: (moveFocus: boolean) => Promise<void> | void;
   readonly credentialMutationsBlocked?: () => boolean;
@@ -702,20 +700,6 @@ export function createCredentialSettingsController(input: {
     return pending;
   };
 
-  const openSetup = (): void => {
-    const content = contentState();
-    if (
-      disposed ||
-      operation !== undefined ||
-      currentState.resetUncertain === true ||
-      content?.recoveryAvailable !== true
-    ) {
-      return;
-    }
-    currentState = { status: "closed" };
-    input.openSetup();
-  };
-
   const setupOpened = (): void => {
     const content = contentState();
     if (content === null || content.focus?.target !== "setup-open") return;
@@ -745,7 +729,6 @@ export function createCredentialSettingsController(input: {
     onCancelDelete: cancelDelete,
     onConfirmDelete: () => void confirmDelete(),
     onSetupOpened: setupOpened,
-    onOpenSetup: openSetup,
   });
 
   return {
