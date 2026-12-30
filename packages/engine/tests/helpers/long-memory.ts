@@ -3,11 +3,15 @@ import { expect } from "vitest";
 import type { Memory } from "../../../core/src/memory/store.js";
 import { runMemoryFlush } from "../../src/agent/memory-flush.js";
 import { markUntrustedResult } from "../../src/agent/prompt-fence.js";
-import { ATHLETE_CONTEXT_MAX_CHARS } from "../../src/agent/system-prompt.js";
+import {
+  ATHLETE_CONTEXT_MAX_CHARS,
+  sectionsCutInInstructions,
+} from "../../src/agent/system-prompt.js";
 import type { LLM } from "../../src/llm.js";
 import type { GenerateOpts } from "../../src/llm-types.js";
 import type { MemorySectionSpec } from "../../src/sport.js";
 import { createMemoryTools } from "../../src/sport/memory-tools.js";
+import { recordCutSections } from "../../src/sport/shown-sections.js";
 import { linesStoredIn, RepeatingAi } from "./repeating-ai.js";
 import {
   replyThroughClaudeCli,
@@ -65,10 +69,12 @@ export async function replyThrough(
   } as ToolSet;
   const left = [...messagesOfTheAi];
   const answers: string[] = [];
+  const context = {};
+  recordCutSections(context, sectionsCutInInstructions(memory.getContext()));
   await run({
     tools,
     messages: [{ role: "user", content: "Something new happened on the ride." }],
-    context: {},
+    context,
     model: {
       sessionIsShortened: () => false,
       write: () => left.shift() ?? [],
