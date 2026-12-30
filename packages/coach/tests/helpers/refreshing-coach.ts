@@ -25,6 +25,7 @@ import { firstState } from "./old-desktop-homes.js";
 
 export const INTERVALS_KEY = "synthetic-intervals-key";
 export const REPLY_MUST_END_MS = 5_000;
+export const SILENT_ADDRESS = "https://silent.invalid/";
 const usage = {
   inputTokens: 1,
   outputTokens: 1,
@@ -68,6 +69,13 @@ export function gate() {
     open = resolve;
   });
   return { open, opened };
+}
+
+export function aborted(signal: AbortSignal | null | undefined): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    if (signal?.aborted === true) reject(signal.reason);
+    signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
 }
 
 export async function afterAllReadyWork(): Promise<void> {
@@ -224,7 +232,8 @@ export async function openCoach({
           }
           return undefined as never;
         },
-        fetch: async (address) => {
+        fetch: async (address, request) => {
+          if (address === SILENT_ADDRESS) return aborted(request?.signal);
           const asked = downloads.find((_download, index) => address === downloadAddress(index));
           if (asked === undefined) throw new Error("only a download asks intervals.icu");
           await download(asked);
@@ -272,6 +281,22 @@ export async function openCoach({
     configFile: join(home.configDir, "config.yaml"),
     closeStoreAtTheSwap: () => {
       whenBuilt = () => void runtime?.close();
+    },
+    whileTheNextSettingsAreBuilt: (act: () => void) => {
+      whenBuilt = () => {
+        whenBuilt = () => undefined;
+        act();
+      };
+    },
+    beforeTheNext: (turn: "runExclusive" | "runWindowAfter", act: () => void) => {
+      if (runtime === undefined) throw new Error("the store runtime is missing");
+      const asked = runtime;
+      const method = turn as "runExclusive";
+      const ask = asked[method];
+      vi.spyOn(asked, method).mockImplementationOnce((work) => {
+        act();
+        return ask.call(asked, work);
+      });
     },
     holdStoreLane: () => {
       const lane = gate();

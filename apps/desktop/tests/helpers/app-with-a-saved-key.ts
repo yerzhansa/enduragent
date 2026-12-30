@@ -62,12 +62,14 @@ const encryption = {
   decryptString: (value: Buffer) => Buffer.from(value).reverse().toString(),
 };
 
-const SAVED_KEYS = {
+export const SAVED_KEYS = {
   "intervals-icu": "intervals-oauth:synthetic-saved-token",
   anthropic: "synthetic-saved-anthropic-key",
 } as const;
 
 export type SavedKey = keyof typeof SAVED_KEYS;
+
+export const NEW_KEY = "intervals-oauth:synthetic-new-token";
 
 function kindOf({ intervals, llm }: ConfigureRuntimeRpcParams, slot: SavedKey): string {
   const change = slot === "intervals-icu" ? intervals : llm;
@@ -184,7 +186,7 @@ export async function appWithASavedKey(slot: SavedKey) {
   const catalog = acceptModelCatalogSnapshot(BUNDLED_MODEL_CATALOG);
   if (catalog === undefined) throw new TypeError("bundled catalog is invalid");
   const handlers = new Map<string, Handler>();
-  const revoke = vi.fn(async () => "revoked" as const);
+  const revoke = vi.fn(async (_key: string) => "revoked" as const);
   const never = vi.fn();
   registerOnboardingIpc({
     ipcMain: {
@@ -299,6 +301,8 @@ export async function appWithASavedKey(slot: SavedKey) {
       const { intervals, llm } = await running.operations.getRuntimeConfig({});
       return (slot === "intervals-icu" ? intervals : llm).credential_configured;
     },
+    saveANewKey: () => vault.writeCredential({ slot, value: NEW_KEY }),
+    savedValue: () => vault.readCredential(slot),
     savedKey: async () =>
       (await vault.credentialStatuses()).find((saved) => saved.slot === slot)?.state,
   };

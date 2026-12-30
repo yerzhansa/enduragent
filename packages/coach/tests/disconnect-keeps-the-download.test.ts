@@ -7,6 +7,8 @@ import { CLOCK_STEP_MS, pass, useCoachClock } from "./helpers/coach-clock.js";
 import {
   INTERVALS_KEY,
   REPLY_MUST_END_MS,
+  SILENT_ADDRESS,
+  aborted,
   afterAllReadyWork,
   closeCoachesAfterEachTest,
   gate,
@@ -19,6 +21,8 @@ type HistoryDownload = NonNullable<CoachOperationsDependencies["backfill"]>;
 
 const SOON_MS = 10_000;
 const NEW_KEY = "synthetic-new-key";
+const NEW_RIDES = "new rides";
+const OLDER_DATA = "older data";
 const disconnect = { intervals: { clear_credential: true } } as const;
 const applied = { status: "applied" } as const;
 const refused = (reason: string) => ({ schemaVersion: 3, status: "refused", reason });
@@ -48,22 +52,34 @@ const HISTORY_COMPLETE_LONG_AGO = JSON.stringify({
 useCoachClock();
 closeCoachesAfterEachTest();
 
-function aborted(signal: AbortSignal | undefined): Promise<never> {
-  return new Promise((_resolve, reject) => {
-    if (signal?.aborted === true) reject(signal.reason);
-    signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
-  });
-}
-
 async function openWithHeldDownload(options: CoachOptions = {}) {
   const provider = gate();
-  const downloads = { hold: false, holdAll: false, mostAtOnce: 0 };
+  const downloads = {
+    hold: false,
+    holdAll: false,
+    mostAtOnce: 0,
+    ofOlderData: 0,
+    order: [] as string[],
+  };
+  const starts = (what: string): void => {
+    const ofNewRides = app.downloadLog.filter(({ end }) => end === "runs").length;
+    downloads.mostAtOnce = Math.max(downloads.mostAtOnce, ofNewRides + downloads.ofOlderData);
+    downloads.order.push(what);
+  };
+  const { downloadHistory = async () => HISTORY_DOWNLOADED } = options;
   const app = await openCoach({
-    downloadHistory: async () => HISTORY_DOWNLOADED,
     ...options,
+    downloadHistory: async (request) => {
+      downloads.ofOlderData += 1;
+      starts(OLDER_DATA);
+      try {
+        return await downloadHistory(request);
+      } finally {
+        downloads.ofOlderData -= 1;
+      }
+    },
     download: async ({ signal }) => {
-      const running = app.downloadLog.filter(({ end }) => end === "runs").length;
-      downloads.mostAtOnce = Math.max(downloads.mostAtOnce, running);
+      starts(NEW_RIDES);
       if (!downloads.hold) return;
       downloads.hold = downloads.holdAll;
       await Promise.race([provider.opened, aborted(signal)]);
@@ -236,6 +252,20 @@ describe("a disconnect that does not succeed", { timeout: 30_000 }, () => {
     expect(downloads.mostAtOnce).toBe(1);
   }
 
+  it("runs out of time while the new settings are built, and the key stays", async () => {
+    const persistRuntimeConfig = vi.fn();
+    const { app } = await openWithHeldDownload({ persistRuntimeConfig });
+    await app.refresh();
+    const built = vi.fn(() => vi.advanceTimersByTime(RUNTIME_CONFIGURATION_DEADLINE_MS));
+    app.whileTheNextSettingsAreBuilt(built);
+    await expect(app.coach.operations.configureRuntime(disconnect)).rejects.toThrow(
+      "time limit passed",
+    );
+    expect(built).toHaveBeenCalledOnce();
+    expect(await intervalsSettings(app)).toMatchObject({ credential_configured: true });
+    expect(persistRuntimeConfig, "the settings file is not touched").not.toHaveBeenCalled();
+  });
+
   it("runs the download again when two disconnects in a row fail", async () => {
     const held = await openWithHeldDownload(fullDisk);
     await firstDownload(held);
@@ -395,19 +425,145 @@ describe(
           throw error;
         }
       };
-      const { app } = await openWithHeldDownload({ ...fullDisk, downloadHistory });
+      const { app, downloads } = await openWithHeldDownload({ ...fullDisk, downloadHistory });
       void Promise.allSettled([start(app)]);
       await vi.waitFor(() => expect(ends).toEqual(["runs"]), { timeout: REPLY_MUST_END_MS });
+      const before = downloads.order.length;
       await cannotWriteTheSettings(app);
       provider.open();
       await soon(() =>
         expect(ends, "the download of the older training data goes on").toContain("done"),
       );
+      expect(downloads.order.slice(before, before + 2), "the new rides come first").toEqual([
+        NEW_RIDES,
+        OLDER_DATA,
+      ]);
+      await pass(SOON_MS);
+      expect(ends, "the older data is asked for once more").toEqual(["stopped", "done"]);
+      expect(downloads.mostAtOnce).toBe(1);
     });
 
     const historyIsDone: HistoryDownload = async () => HISTORY_DOWNLOADED;
     const historyFails: HistoryDownload = () =>
       Promise.reject(new Error("synthetic history failure"));
+    const historyTakesLong: HistoryDownload = async ({ signal, baseFetch = fetch }) => {
+      await baseFetch(SILENT_ADDRESS, { signal: signal ?? null });
+      return HISTORY_DOWNLOADED;
+    };
+
+    describe.each([
+      ["fails", historyFails],
+      ["takes long", historyTakesLong],
+    ])("does not hold back new rides when it is unfinished and %s", (_name, history) => {
+      it.each([
+        ["the first download after the start, and a reply", firstDownload, meetsAReply],
+        [
+          "the first download of a new key, and a full disk",
+          firstDownloadOfANewKey,
+          cannotWriteTheSettings,
+        ],
+      ] as const)("%s", async (_situation, start, fails) => {
+        let full = false;
+        const held = await openWithHeldDownload({
+          downloadHistory: history,
+          persistRuntimeConfig: () => {
+            if (full) diskIsFull();
+          },
+        });
+        const { app, provider, downloads } = held;
+        const key = await start(held);
+        await historyIs(app, HISTORY_IN_PROGRESS);
+        const stopped = app.downloads() - 1;
+        const before = downloads.order.length;
+        full = true;
+        await fails(app);
+        provider.open();
+        await soon(() =>
+          expect(finishedSince(app, stopped), "the new rides arrive").toEqual([key]),
+        );
+        await soon(() =>
+          expect(downloads.order.slice(before, before + 2), "then the older data").toEqual([
+            NEW_RIDES,
+            OLDER_DATA,
+          ]),
+        );
+        expect(downloads.mostAtOnce).toBe(1);
+      });
+    });
+
+    describe.each([
+      ["when the coach looks for older data", "runExclusive"],
+      ["when the older data asks for its turn", "runWindowAfter"],
+    ] as const)("after the new rides, %s", (_name, turn) => {
+      async function happens(
+        act: (app: Coach, disk: { full: boolean }) => void,
+        options: CoachOptions = {},
+      ): Promise<Held> {
+        const disk = { full: true };
+        const held = await openWithHeldDownload({
+          ...options,
+          persistRuntimeConfig: () => {
+            if (disk.full) diskIsFull();
+          },
+        });
+        held.downloads.holdAll = true;
+        await firstDownload(held);
+        await historyIs(held.app, HISTORY_IN_PROGRESS);
+        await cannotWriteTheSettings(held.app);
+        await downloadsStarted(held.app, 2);
+        const acts = vi.fn(() => {
+          expect(held.downloads.order).toEqual([NEW_RIDES, NEW_RIDES]);
+          act(held.app, disk);
+        });
+        held.app.beforeTheNext(turn, acts);
+        held.provider.open();
+        await soon(() => expect(acts).toHaveReturned());
+        return held;
+      }
+
+      it("a second disconnect succeeds: nothing more is downloaded", async () => {
+        let second: Promise<unknown> | undefined;
+        const { app, downloads } = await happens((coach, disk) => {
+          disk.full = false;
+          second = coach.coach.operations.configureRuntime(disconnect);
+        });
+        await expect(second).resolves.toMatchObject(applied);
+        await pass(SOON_MS);
+        expect(await intervalsSettings(app)).toMatchObject({ credential_configured: false });
+        expect(downloads.order).toEqual([NEW_RIDES, NEW_RIDES]);
+      });
+
+      it("a second disconnect fails: the older data still goes on, once", async () => {
+        let second: Promise<void> | undefined;
+        const { app, downloads } = await happens((coach) => {
+          second = cannotWriteTheSettings(coach);
+        });
+        await second;
+        await soon(() => expect(downloads.order).toContain(OLDER_DATA));
+        await pass(SOON_MS);
+        expect(downloads.order.filter((what) => what === OLDER_DATA)).toHaveLength(1);
+        expect(downloads.mostAtOnce).toBe(1);
+        expect(app.downloadLog.at(-1)?.end).toBe("done");
+      });
+
+      it("the coach closes: nothing more is downloaded", async () => {
+        const hostAdapters = gate();
+        let closed: Promise<void> | undefined;
+        try {
+          const { downloads } = await happens(
+            (coach) => {
+              closed = coach.coach.close();
+            },
+            { closeHostAdapters: () => hostAdapters.opened },
+          );
+          await pass(SOON_MS);
+          expect(downloads.order, "while the coach closes").toEqual([NEW_RIDES, NEW_RIDES]);
+        } finally {
+          hostAdapters.open();
+        }
+        await closed;
+      });
+    });
 
     it.each([
       ["was done", historyIsDone],

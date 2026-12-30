@@ -3,6 +3,8 @@ import { COACH_RPC_CALL_TIMEOUT_MS } from "../../../packages/coach-client/src/ca
 import { RUNTIME_CONFIGURATION_DEADLINE_MS } from "../../../packages/coach/src/operations.js";
 import { pass } from "../../../packages/coach/tests/helpers/coach-clock.js";
 import {
+  NEW_KEY,
+  SAVED_KEYS,
   appWithASavedKey,
   aRemovalIsNeverUndone,
   closeAppsAfterEachTest,
@@ -24,7 +26,10 @@ async function keyIsRemovedAndTheAnswerWaits(app: AppWithASavedKey): Promise<() 
   };
   app.pressDisconnect();
   await vi.waitFor(() => expect(lane).toBeDefined());
-  return () => lane?.open();
+  return () => {
+    expect(app.revoke, "the access ends only after the answer").not.toHaveBeenCalled();
+    lane?.open();
+  };
 }
 
 async function answersTooLate(app: AppWithASavedKey): Promise<void> {
@@ -98,6 +103,14 @@ describe("Disconnect of intervals.icu in Settings", { timeout: 30_000 }, () => {
       await staysDisconnected(app);
     });
 
+    it("ends the access of the removed key at intervals.icu, once", async () => {
+      const app = await appWithASavedKey("intervals-icu");
+      await app.settings.activate();
+      await goesWrong(app);
+      await hasEnded(app);
+      expect(app.revoke.mock.calls).toEqual([[SAVED_KEYS["intervals-icu"]]]);
+    });
+
     it("does not say that the credential was not deleted", async () => {
       const app = await appWithASavedKey("intervals-icu");
       await app.settings.activate();
@@ -155,6 +168,27 @@ describe("Disconnect of intervals.icu in Settings", { timeout: 30_000 }, () => {
       },
     );
   });
+
+  it.each([
+    ["in time", 1_000],
+    ["too late", RUNTIME_CONFIGURATION_DEADLINE_MS],
+  ])(
+    "leaves a new key alone that is saved while it waits for the answer, which comes %s",
+    async (_name, answerAfterMs) => {
+      const app = await appWithASavedKey("intervals-icu");
+      await app.settings.activate();
+      const answer = await keyIsRemovedAndTheAnswerWaits(app);
+      app.writeSettings.atDisconnect = () => undefined;
+      const saved = app.saveANewKey();
+      await pass(answerAfterMs);
+      answer();
+      await expect(saved).resolves.toMatchObject({ status: "configured", runtimeReady: true });
+      await hasEnded(app);
+      expect(await app.savedValue()).toBe(NEW_KEY);
+      expect(await app.coachHasTheKey()).toBe(true);
+      expect(app.revoke.mock.calls).toEqual([[SAVED_KEYS["intervals-icu"]]]);
+    },
+  );
 
   it("ends before a new coach process gets the saved keys", async () => {
     const app = await appWithASavedKey("intervals-icu");
