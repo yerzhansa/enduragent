@@ -24,11 +24,17 @@ const TIMEOUT_MS = 60_000;
 const NAMES = ["Left knee", "Right knee", "Now", "Healed"] as const;
 const FACTS = ["hurts", "fine", "swollen", "scan ok", "pills"] as const;
 const MARKER = /^### (?:Added \d{4}-\d{2}-\d{2}|Earlier notes)$/u;
-const LONG_RIDE = `- ${"steady legs and a light wind ".repeat(420)}`;
+const rides = (count: number): string =>
+  [
+    "### Rides",
+    ...Array.from({ length: count }, (_, ride) => `- ${ride}: steady legs all the way`),
+  ].join("\n");
+const STORED_RIDES = rides(400);
+const COPIED_RIDES = rides(40);
 
 const group = fc.record({
   name: fc.constantFrom(...NAMES),
-  style: fc.constantFrom("heading", "label", "bold"),
+  style: fc.constantFrom("heading", "label", "bold", "item"),
   facts: fc.array(fc.constantFrom(...FACTS), { minLength: 1, maxLength: 3 }),
   isList: fc.boolean(),
 });
@@ -39,7 +45,9 @@ const notes = fc
     [
       ...top.map((fact) => `- ${fact}`),
       ...groups.flatMap(({ name, style, facts, isList }) => [
-        { heading: `### ${name}`, label: `${name}:`, bold: `**${name}**` }[style],
+        { heading: `### ${name}`, label: `${name}:`, bold: `**${name}**`, item: `- ${name}` }[
+          style
+        ],
         ...facts.map((fact) => (isList ? `- ${fact}` : fact)),
       ]),
     ].join("\n"),
@@ -79,10 +87,15 @@ describe("a save to a section that is too long to show in Chat", () => {
   it(
     "keeps the stored text byte for byte, and each new fact under its name",
     async () => {
-      const property = fc.asyncProperty(notes, notes, notes, async (stored, first, second) => {
+      const saves = fc.array(fc.record({ text: notes, isLong: fc.boolean() }), {
+        minLength: 2,
+        maxLength: 2,
+      });
+      const property = fc.asyncProperty(notes, saves, async (stored, sentInOrder) => {
         await inAMemory(async (memory) => {
-          memory.writeSection(HISTORY, `${stored}\n${LONG_RIDE}`);
-          for (const sent of [first, second]) {
+          memory.writeSection(HISTORY, `${stored}\n${STORED_RIDES}`);
+          for (const { text, isLong } of sentInOrder) {
+            const sent = isLong ? `${text}\n${COPIED_RIDES}` : text;
             const before = bodyOf(memory, HISTORY);
 
             await replyThrough(throughTheCodexApp, memory, [[saveTo(HISTORY, [sent])]]);

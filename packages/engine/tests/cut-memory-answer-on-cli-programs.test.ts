@@ -183,11 +183,13 @@ describe("a memory answer that is too long for the program", () => {
       expect(linesStoredIn(memory, HISTORY).filter((line) => line === BACK)).toHaveLength(1);
     });
 
-    it("stores each line once", async () => {
+    it("keeps the stored lines in one piece below what it added", async () => {
+      const before = linesStoredIn(memory, HISTORY);
+
       await reply({ firstMessages: [[read]], saves: [BACK_IS_NEW] }, program);
 
-      const stored = linesStoredIn(memory, HISTORY);
-      expect(stored).toEqual([...new Set(stored)]);
+      const after = linesStoredIn(memory, HISTORY);
+      expect(after.slice(-before.length - 1)).toEqual([EARLIER, ...before]);
     });
   });
 
@@ -291,15 +293,15 @@ describe("a memory answer that is too long for the program", () => {
     it("and names each line that it did not add", async () => {
       store(["### Left knee", "- hurts"]);
 
-      const [answer = ""] = await save(["### Left knee", "- hurts", "- swollen"]);
+      const [answer = ""] = await save(["### Left knee", "- hurts", "### Right knee", "- hurts"]);
 
       const { data } = JSON.parse(answer);
-      expect(data).toMatchObject({ saved: true, notAdded: ["- hurts"] });
+      expect(data).toMatchObject({ saved: true, notAdded: ["### Left knee", "- hurts"] });
       expect(data.note).toContain("The lines in notAdded were left out");
       expect(storedWithoutRides()).toEqual([
         ADDED,
-        "### Left knee",
-        "- swollen",
+        "### Right knee",
+        "- hurts",
         EARLIER,
         "### Left knee",
         "- hurts",
@@ -309,11 +311,11 @@ describe("a memory answer that is too long for the program", () => {
     it("and says how many lines it did not add when the names do not fit", async () => {
       store([]);
 
-      const [answer = ""] = await save([...rides(count).slice(1), BACK]);
+      const [answer = ""] = await save([...rides(count).slice(1), "### Back", BACK]);
 
       expect(program.cut(answer)).toBe(answer);
       expect(JSON.parse(answer).data).toMatchObject({ saved: true, notAddedCount: count - 1 });
-      expect(storedWithoutRides()).toEqual([ADDED, BACK, EARLIER]);
+      expect(storedWithoutRides()).toEqual([ADDED, "### Back", BACK, EARLIER]);
     });
   });
 

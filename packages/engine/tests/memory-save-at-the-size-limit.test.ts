@@ -4,7 +4,14 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Memory } from "../../core/src/memory/store.js";
 import type { TurnContext } from "../src/agent/turn-context.js";
-import { API_KEY, chatThrough, CODEX_API, type ChatRoute } from "./helpers/coach-routes.js";
+import {
+  API_KEY,
+  chatThrough,
+  CLAUDE_CLI,
+  CODEX_API,
+  CODEX_APP,
+  type ChatRoute,
+} from "./helpers/coach-routes.js";
 import { FLUSH_ROUTES } from "./helpers/flush-routes.js";
 import { HISTORY, MEDICAL, rides, saveBeforeASummary, saveTo } from "./helpers/long-memory.js";
 import { linesStoredIn, RepeatingAi } from "./helpers/repeating-ai.js";
@@ -79,6 +86,21 @@ describe.each([API_KEY, CODEX_API])("a save in Chat through $route", (route) => 
 
     expect(answers[1]).toMatch(/saved\W+true/u);
     expect(memory.getContext()).toContain(BACK);
+    expect(turn.turnWrites).toMatchObject({ writesCommitted: 1, notesSaved: 1 });
+  });
+});
+
+describe.each([CODEX_APP, CLAUDE_CLI])("a save in Chat through $route", (route) => {
+  it.each([
+    { kind: "a section that is never in the instructions", section: HISTORY },
+    { kind: "a section that was cut in the instructions", section: MEDICAL },
+  ])("has no size limit: it adds to $kind of more than 60,000 characters", async ({ section }) => {
+    storeALongSection(section);
+
+    const { answers, turn } = await chat(route, [[saveTo(section, [BACK])]]);
+
+    expect(answers).toEqual([expect.stringMatching(/saved\W+true/u)]);
+    expect(linesStoredIn(memory, section).slice(1)).toEqual([BACK, "### Earlier notes", ...LONG]);
     expect(turn.turnWrites).toMatchObject({ writesCommitted: 1, notesSaved: 1 });
   });
 });

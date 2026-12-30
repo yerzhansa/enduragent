@@ -176,21 +176,6 @@ describe.each(PROGRAMS)("a save to a section that is too long for $program", (pr
     ]);
   });
 
-  it("does not store a long list again when the AI changes only the line above it", async () => {
-    memory.writeSection(HISTORY, ["Weight 70 kg", "", ...rides(program.rides)].join("\n"));
-    const sent = ["Weight 71 kg", "", ...rides(100)];
-
-    await replyThrough(program, memory, [[saveTo(HISTORY, sent)]]);
-
-    const after = linesStoredIn(memory, HISTORY);
-    expect(withoutRides(after).slice(1)).toEqual([
-      "Weight 71 kg",
-      "### Earlier notes",
-      "Weight 70 kg",
-    ]);
-    expect(after).toHaveLength(4 + program.rides);
-  });
-
   it("does not put a new line of the left knee under the right knee", async () => {
     await save(
       ["### Left knee", "- hurts", "### Right knee", "- fine"],
