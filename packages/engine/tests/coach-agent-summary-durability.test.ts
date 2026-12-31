@@ -89,6 +89,8 @@ const FIVE_SECTION_SUMMARY = [
 ].join("\n");
 
 const FRESH_TS = new Date().toISOString();
+const BEFORE_IDLE_LIMIT = "1998-06-15T12:05:00.000Z";
+const AFTER_IDLE_LIMIT = "1998-06-15T12:07:00.000Z";
 const bigHistory = Array.from({ length: 30 }, (_, i) => ({
   role: i % 2 === 0 ? "user" : "assistant",
   content: `MARK-${i} ` + "x".repeat(2_400),
@@ -178,6 +180,7 @@ describe("compaction summary durability into daily notes", () => {
   });
 
   it("a persisted summary survives a stale reset and is found via the dated read path", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(BEFORE_IDLE_LIMIT) });
     const complete = vi.fn(async (params: { system?: string }) => {
       const sys = params.system ?? "";
       if (sys.includes(FLUSH_MARKER)) return mkAssistant("facts noted");
@@ -186,12 +189,15 @@ describe("compaction summary durability into daily notes", () => {
     });
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { agent, memory } = await setupAgent(complete, 1);
-    seedSession("reset", bigHistory);
+    seedSession(
+      "reset",
+      bigHistory.map((line) => ({ ...line, ts: BEFORE_IDLE_LIMIT })),
+    );
 
     await agent.chat("reset", "hello");
     const dateKey = dateKeyForToday();
 
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 60_000 });
+    vi.setSystemTime(new Date(AFTER_IDLE_LIMIT));
     expect(await agent.chat("reset", "after a break")).toContain("Started a fresh session");
 
     const recovered = memory.readDailyNotesInRange(dateKey, dateKey);
