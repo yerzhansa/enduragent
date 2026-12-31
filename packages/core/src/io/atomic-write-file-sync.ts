@@ -1,11 +1,4 @@
-import {
-  closeSync,
-  fdatasyncSync,
-  openSync,
-  renameSync,
-  unlinkSync,
-  writeSync,
-} from "node:fs";
+import { closeSync, fdatasyncSync, openSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import {
   classifyWindowsPrivatePathFailure,

@@ -2,10 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type {
-  MemoryStorePort,
-  PlatformCalendarMutationsPort,
-} from "@enduragent/engine/sport";
+import type { MemoryStorePort, PlatformCalendarMutationsPort } from "@enduragent/engine/sport";
 import type { IntervalsClient } from "intervals-icu-api";
 import {
   buildSystemPrompt,
@@ -200,8 +197,13 @@ describe("cycling prescription posture", () => {
             ["execute", "inputSchema"].includes(node.name.getText()),
         ),
       ).toBe(false);
-      const conditionals = collectNodes(toolsSource, ts.isConditionalExpression) as ts.ConditionalExpression[];
-      expect(conditionals.some((conditional) => isWithin(occurrence, conditional.condition))).toBe(false);
+      const conditionals = collectNodes(
+        toolsSource,
+        ts.isConditionalExpression,
+      ) as ts.ConditionalExpression[];
+      expect(conditionals.some((conditional) => isWithin(occurrence, conditional.condition))).toBe(
+        false,
+      );
     }
 
     const sportSource = parseSource(sportPath);
@@ -209,7 +211,9 @@ describe("cycling prescription posture", () => {
       sportSource,
       (node) => ts.isIdentifier(node) && node.text === "CYCLING_PRESCRIPTION_CAPABILITY",
     );
-    expect(sportOccurrences.filter((node) => hasAncestor(node, ts.isImportDeclaration))).toHaveLength(1);
+    expect(
+      sportOccurrences.filter((node) => hasAncestor(node, ts.isImportDeclaration)),
+    ).toHaveLength(1);
     expect(
       sportOccurrences.filter((node) =>
         hasAncestor(
@@ -233,9 +237,14 @@ describe("cycling prescription posture", () => {
         ts.isIdentifier(node.name) &&
         node.name.text === "cyclingSport",
     )[0] as ts.VariableDeclaration;
-    const objectLiteral = collectNodes(cyclingObject.initializer!, ts.isObjectLiteralExpression)[0] as ts.ObjectLiteralExpression;
+    const objectLiteral = collectNodes(
+      cyclingObject.initializer!,
+      ts.isObjectLiteralExpression,
+    )[0] as ts.ObjectLiteralExpression;
     const propertyNames = objectLiteral.properties.map((property) => property.name?.getText());
-    expect(propertyNames.indexOf("prescriptionCapability")).toBe(propertyNames.indexOf("skills") + 1);
+    expect(propertyNames.indexOf("prescriptionCapability")).toBe(
+      propertyNames.indexOf("skills") + 1,
+    );
   });
 
   it("keeps the authored branch activation-compatible", () => {
