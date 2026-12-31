@@ -19,8 +19,10 @@
   }
 
   /* An open list sets the height of this frame and measures it at once, so the frame must not animate. */
-  :has(> [data-slot="select-content"]) {
-    transition-property: none;
+  @media (prefers-reduced-motion: reduce) {
+    :has(> [data-slot="select-content"]) {
+      transition-property: none;
+    }
   }
 }
 
