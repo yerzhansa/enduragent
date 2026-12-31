@@ -93,7 +93,6 @@ describe("the state of the desktop Chat", () => {
       turnId: "turn-3",
       messages: [{ messageId: "message-b", text: "Message b", attachments: [] }],
       text: "I am",
-      activity: "thinking",
       stopError: false,
     };
     h.now.stopReason = "rate_limit";

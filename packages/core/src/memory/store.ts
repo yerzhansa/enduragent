@@ -50,17 +50,6 @@ function injectableDailyLines(daily: string): Array<{ line: string; index: numbe
   });
 }
 
-function sectionBodies(parts: readonly string[]): Map<string, string> {
-  const sections = new Map<string, string>();
-  for (const block of parts) {
-    if (!block.startsWith("## ")) continue;
-    const nl = block.indexOf("\n");
-    const name = block.slice(3, nl === -1 ? undefined : nl);
-    if (!sections.has(name)) sections.set(name, canonicalSectionBody(block));
-  }
-  return sections;
-}
-
 // Drop the sections named in `excludeSections` (spec'd sections whose
 // `inject === false`, e.g. `notes`) from the rendered memory. Orphans — section
 // headers no spec declares — are never in the exclude set, so they inject
@@ -116,37 +105,11 @@ function hasLogicalSectionContent(stamped: string): boolean {
   return nl !== -1 && stamped.slice(nl + 1).trim() !== "";
 }
 
-type RenameOutcome = "renamed" | "noop" | "merged";
-
 export interface MemoryOptions {
   readonly platform?: NodeJS.Platform;
   readonly persistPlan?: (plan: unknown) => Promise<void>;
   readonly planWriteGate?: () => Promise<string | null>;
   readonly planReadGate?: () => Promise<string | null>;
-}
-
-/**
- * Apply a single section rename to `parts` IN PLACE. Shared between
- * `renameSection` (one rename + write) and `renameSections` (chain of
- * renames + single write); the in-place contract lets `renameSections`
- * chain without copying the array between iterations.
- */
-function applyRename(parts: string[], from: string, to: string): RenameOutcome {
-  const fromMarker = markerOf(from);
-  const toMarker = markerOf(to);
-  const fromIdx = parts.findIndex((p) => p.startsWith(fromMarker + "\n"));
-  if (fromIdx < 0) return "noop";
-
-  const toIdx = parts.findIndex((p) => p.startsWith(toMarker + "\n"));
-
-  if (toIdx >= 0) {
-    parts[toIdx] = `${toMarker}\n${bodyOf(parts[toIdx])}\n${bodyOf(parts[fromIdx])}`;
-    parts.splice(fromIdx, 1);
-    return "merged";
-  }
-
-  parts[fromIdx] = `${toMarker}\n${bodyOf(parts[fromIdx])}`;
-  return "renamed";
 }
 
 export class Memory implements MemoryStore {
@@ -189,59 +152,6 @@ export class Memory implements MemoryStore {
     return provenance ?? this.writeProvenance.getStore() ?? UNKNOWN_PROVENANCE;
   }
 
-  private applySectionRenames(
-    parts: string[],
-    renames: ReadonlyArray<readonly [string, string]>,
-  ): {
-    outcomes: RenameOutcome[];
-    metadataEntries: Array<{
-      key: string;
-      content: string;
-      provenance: SourceProvenance;
-    }>;
-    metadataDeletes: string[];
-  } {
-    const initialBodies = sectionBodies(parts);
-    const provenanceBySection = new Map<string, SourceProvenance>();
-    for (const [name, body] of initialBodies) {
-      provenanceBySection.set(name, this.provenance.read(`memory:${name}`, body));
-    }
-
-    const outcomes: RenameOutcome[] = [];
-    const changedSections = new Set<string>();
-    for (const [from, to] of renames) {
-      const fromProvenance = provenanceBySection.get(from) ?? UNKNOWN_PROVENANCE;
-      const toProvenance = provenanceBySection.get(to);
-      const outcome = applyRename(parts, from, to);
-      outcomes.push(outcome);
-      if (outcome === "noop") continue;
-
-      changedSections.add(from);
-      changedSections.add(to);
-      provenanceBySection.delete(from);
-      provenanceBySection.set(
-        to,
-        outcome === "merged"
-          ? unionProvenance(toProvenance ?? UNKNOWN_PROVENANCE, fromProvenance)
-          : fromProvenance,
-      );
-    }
-
-    const finalBodies = sectionBodies(parts);
-    const metadataEntries = [...changedSections]
-      .filter((name) => finalBodies.has(name))
-      .map((name) => ({
-        key: `memory:${name}`,
-        content: finalBodies.get(name)!,
-        provenance: provenanceBySection.get(name) ?? UNKNOWN_PROVENANCE,
-      }));
-    return {
-      outcomes,
-      metadataEntries,
-      metadataDeletes: [...changedSections].map((name) => `memory:${name}`),
-    };
-  }
-
   // ── Long-term memory ──────────────────────────────────────────────────
 
   readMemory(): string {
@@ -250,7 +160,7 @@ export class Memory implements MemoryStore {
     // Normalize CRLF → LF so section parsing works for files authored on
     // Windows or pasted from sources like Word/Notion. The marker check
     // `parts[idx].startsWith(marker + "\n")` would otherwise miss CRLF
-    // headers and silently no-op every rename / read.
+    // headers and silently miss every section.
     return readFileSync(path, "utf-8").replace(/\r\n/g, "\n");
   }
 
@@ -325,70 +235,6 @@ export class Memory implements MemoryStore {
   ): SourceProvenance {
     if (content === "") return EMPTY_PROVENANCE;
     return this.provenance.read(`memory:${section}`, content.trimEnd());
-  }
-
-  renameSection(
-    from: string,
-    to: string,
-    source: MemoryWriteSource = "unattributed",
-  ): RenameOutcome {
-    const path = join(this.memoryDir, "MEMORY.md");
-    const content = this.readMemory();
-    if (!content) return "noop";
-
-    const parts = content.split(SECTION_SPLIT);
-    const { outcomes, metadataEntries, metadataDeletes } = this.applySectionRenames(parts, [
-      [from, to],
-    ]);
-    const outcome = outcomes[0];
-    if (outcome === "noop") return outcome;
-
-    const updated = parts.join("");
-    this.provenance.replaceMany(metadataEntries, metadataDeletes);
-    appendJournalEntry(this.memoryDir, {
-      ts: new Date().toISOString(),
-      op: "rename-sections",
-      section: null,
-      oldBody: content,
-      newBody: updated,
-      source,
-    });
-    atomicWriteFileSync(path, updated, { platform: this.platform });
-    return outcome;
-  }
-
-  /**
-   * Apply multiple section renames as a single read + single atomic write.
-   * Used by the cycling-coach legacy migration so a partial migration cannot
-   * be observed by Reference initialization. Returns the per-rename outcomes
-   * in the same order as `renames`.
-   */
-  renameSections(
-    renames: ReadonlyArray<readonly [string, string]>,
-    source: MemoryWriteSource = "unattributed",
-  ): RenameOutcome[] {
-    const path = join(this.memoryDir, "MEMORY.md");
-    const content = this.readMemory();
-    if (!content) return renames.map(() => "noop" as const);
-
-    const parts = content.split(SECTION_SPLIT);
-    const { outcomes, metadataEntries, metadataDeletes } = this.applySectionRenames(parts, renames);
-    const mutated = outcomes.some((outcome) => outcome !== "noop");
-
-    if (mutated) {
-      const updated = parts.join("");
-      this.provenance.replaceMany(metadataEntries, metadataDeletes);
-      appendJournalEntry(this.memoryDir, {
-        ts: new Date().toISOString(),
-        op: "rename-sections",
-        section: null,
-        oldBody: content,
-        newBody: updated,
-        source,
-      });
-      atomicWriteFileSync(path, updated, { platform: this.platform });
-    }
-    return outcomes;
   }
 
   // ── Daily notes ────────────────────────────────────────────────────────
@@ -555,11 +401,6 @@ export class Memory implements MemoryStore {
   }
 
   // ── Full context for system prompt ─────────────────────────────────────
-
-  reload(): void {
-    // No-op — Memory reads from disk on every access.
-    // Explicit sync point for post-compaction and future caching.
-  }
 
   getContext(opts?: { excludeSections?: readonly string[] }): string {
     const parts: string[] = [];

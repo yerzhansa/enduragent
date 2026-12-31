@@ -323,14 +323,6 @@ describe("TurnEvent", () => {
   it("accepts every variant", () => {
     const samples = [
       { type: "turn-start", turnId: TURN_ID, chatId: "telegram:12345" },
-      { type: "tool-start", turnId: TURN_ID, toolName: "intervals_create_workout" },
-      {
-        type: "tool-end",
-        turnId: TURN_ID,
-        toolName: "intervals_create_workout",
-        summary: "created a workout on the calendar",
-      },
-      { type: "step-text", turnId: TURN_ID, text: "Looking at your recent rides..." },
       { type: "final-text", turnId: TURN_ID, text: "Here is this week's plan." },
       errorEvent,
       { type: "text_delta", turnId: TURN_ID, delta: "wor" },
@@ -341,7 +333,8 @@ describe("TurnEvent", () => {
   });
 
   it("rejects an unknown tag", () => {
-    expect(TurnEventSchema.safeParse({ type: "turn-end", turnId: "x" }).success).toBe(false);
+    for (const type of ["turn-end", "tool-start", "tool-end", "step-text"])
+      expect(TurnEventSchema.safeParse({ type, turnId: "x" }).success, type).toBe(false);
   });
 
   it("variants are closed (strict)", () => {

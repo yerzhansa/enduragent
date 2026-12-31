@@ -2528,7 +2528,6 @@
     },
     "reply": {
       "notComplete": "이 답변은 완성되지 않았습니다.",
-      "readingData": "훈련 데이터 확인 중…",
       "stopFailed": "답변을 중지할 수 없습니다. 중지를 다시 누르세요.",
       "thinking": "코치가 답변 중…"
     },

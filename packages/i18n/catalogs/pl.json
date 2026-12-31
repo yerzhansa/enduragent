@@ -2753,7 +2753,6 @@
     },
     "reply": {
       "notComplete": "Ta odpowiedź nie jest pełna.",
-      "readingData": "Sprawdzanie twoich danych treningowych…",
       "stopFailed": "Nie udało się zatrzymać odpowiedzi. Naciśnij Zatrzymaj jeszcze raz.",
       "thinking": "Trener odpowiada…"
     },

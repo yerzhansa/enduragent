@@ -5,7 +5,6 @@ import {
   ChatQueueRunResultSchema,
   SetDailySpendCapRpcParamsSchema,
   TurnRefusalSchema,
-  COACH_RPC_METHOD_REGISTRY,
   CoachDecisionReadModelSchema,
   CoachTurnEventNotificationEnvelopeSchema,
   GetTimelinePageRpcResultSchema,
@@ -75,15 +74,7 @@ describe("coach decision wire contract", () => {
     ).toBe("skipped");
   });
 
-  it("registers explicit decision RPCs and validates option answers", () => {
-    expect(Object.keys(COACH_RPC_METHOD_REGISTRY)).toEqual(
-      expect.arrayContaining([
-        "getCoachDecision",
-        "answerCoachDecision",
-        "skipCoachDecision",
-        "resumeCoachDecision",
-      ]),
-    );
+  it("validates option answers", () => {
     expect(
       AnswerCoachDecisionRpcParamsSchema.parse({
         chatId: decision.chatId,
@@ -102,16 +93,20 @@ describe("coach decision wire contract", () => {
     ).toBe(false);
   });
 
-  it("streams chat, answer, and resume turns including a follow-up decision", () => {
+  it("streams the events of a chat turn only, including a question", () => {
     const event = { type: "turn-start", turnId: "turn-1", chatId: "desktop" } as const;
-    for (const requestMethod of ["chat", "answerCoachDecision", "resumeCoachDecision"] as const) {
+    for (const [requestMethod, allowed] of [
+      ["chat", true],
+      ["answerCoachDecision", false],
+      ["resumeCoachDecision", false],
+    ] as const) {
       expect(
         CoachTurnEventNotificationEnvelopeSchema.safeParse({
           jsonrpc: "2.0",
           method: "coach.turnEvent",
           params: { requestId: 1, requestMethod, turnId: "turn-1", event },
         }).success,
-      ).toBe(true);
+      ).toBe(allowed);
     }
     expect(
       CoachTurnEventNotificationEnvelopeSchema.safeParse({
@@ -119,7 +114,7 @@ describe("coach decision wire contract", () => {
         method: "coach.turnEvent",
         params: {
           requestId: 1,
-          requestMethod: "answerCoachDecision",
+          requestMethod: "chat",
           turnId: "turn-1",
           event: { type: "decision-requested", turnId: "turn-1", chatId: "desktop", decision },
         },
@@ -159,8 +154,8 @@ describe("coach decision wire contract", () => {
     expect(GetTimelinePageRpcResultSchema.parse(page)).toEqual(page);
   });
 
-  it("projects resume completion explicitly at protocol 43", () => {
-    expect(PROTOCOL_VERSION).toBe(43);
+  it("projects resume completion explicitly at protocol 44", () => {
+    expect(PROTOCOL_VERSION).toBe(44);
     expect(
       ResumeCoachDecisionRpcResultSchema.parse({
         resumed: true,

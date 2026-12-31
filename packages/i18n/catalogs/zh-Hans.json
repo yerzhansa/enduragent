@@ -2528,7 +2528,6 @@
     },
     "reply": {
       "notComplete": "这条回复不完整。",
-      "readingData": "正在检查训练数据…",
       "stopFailed": "无法停止回复，请再按一次“停止”。",
       "thinking": "教练正在回复…"
     },

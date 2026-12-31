@@ -109,12 +109,12 @@ describe("desktop coach client lifecycle", () => {
           admitted.resolve({ id: frame.id, socket });
           return;
         }
-        if (frame.method === "getCoachDecision" && frame.id !== undefined) {
+        if (frame.method === "getUnitsPreference" && frame.id !== undefined) {
           socket.send(
             serializeCoachRpcEnvelope({
               jsonrpc: "2.0",
               id: frame.id,
-              result: { decision: null },
+              result: { value: "metric", source: "default" },
             }),
           );
         }
@@ -148,8 +148,9 @@ describe("desktop coach client lifecycle", () => {
 
       const replacement = await clients.reconnect();
       expect(replacement).not.toBe(first);
-      await expect(replacement.call("getCoachDecision", { chatId: "desktop" })).resolves.toEqual({
-        decision: null,
+      await expect(replacement.call("getUnitsPreference", {})).resolves.toEqual({
+        value: "metric",
+        source: "default",
       });
       expect(connectionCount).toBe(2);
       expect(syncRequests).toBe(1);

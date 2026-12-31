@@ -8272,10 +8272,6 @@
       "sourceHash": "f8de657480eac995b79ca065f2e8edbf38dd2daf063868a72dd68a851b9152c7",
       "translatedBy": "model"
     },
-    "coachChat.reply.readingData": {
-      "sourceHash": "407ed67619c4072fe7b495baf1ccb238bd0d6fe5debe9974ec9e52175b45df92",
-      "translatedBy": "model"
-    },
     "coachChat.reply.stopFailed": {
       "sourceHash": "69a048eb5cabeae30f2d7e4f7011926e599d580ff9d88f850ec0eb3ad000d6ee",
       "translatedBy": "model"

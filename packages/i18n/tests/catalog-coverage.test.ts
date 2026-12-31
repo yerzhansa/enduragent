@@ -471,12 +471,12 @@ describe("texts that no production code uses", () => {
             reply: { thinking: "Thinking" },
             waiting: { unread: "Unread" },
             workout: { unsure: "Unsure" },
-            replyTitle: "Reply",
+            messageTitle: "Message",
           },
         },
         "",
       ),
-    ).toEqual(["coachChat.replyTitle"]);
+    ).toEqual(["coachChat.messageTitle", "coachChat.reply.thinking"]);
   });
 
   it("accepts plural forms when the code names the text without its form", () => {

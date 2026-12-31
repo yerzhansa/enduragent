@@ -260,7 +260,6 @@ export async function runMemoryFlush(params: {
     ...(params.onStepFinish === undefined ? {} : { onStepUsage: () => params.onStepFinish?.() }),
   });
 
-  params.memory.reload();
   scanForStuckChronic(params.memory);
   warnOrphanSections(params.memory, params.memorySections);
 

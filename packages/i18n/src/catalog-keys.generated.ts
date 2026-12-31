@@ -1043,7 +1043,6 @@ export type CatalogKey =
   | "coachChat.question.skipped"
   | "coachChat.question.spendCap"
   | "coachChat.reply.notComplete"
-  | "coachChat.reply.readingData"
   | "coachChat.reply.stopFailed"
   | "coachChat.reply.thinking"
   | "coachChat.setup.aiBody"

@@ -13,7 +13,7 @@ import {
   scriptedEngine,
 } from "./helpers/free-coach-engine.js";
 
-const TELEGRAM_CHAT = "424242";
+const OTHER_CHAT = "424242";
 const OUT_OF_CREDITS =
   "Your free credits are used up. Open Enduragent on your computer to choose another AI.";
 const OTHER_DEVICE =
@@ -24,7 +24,7 @@ const USUAL_FAILURE = "Sorry, something went wrong. Please try again.";
 
 afterEach(removeScriptedEngineHomes);
 
-describe("Free Coach in a Telegram chat", () => {
+describe("Free Coach in a chat outside the desktop app", () => {
   it("answers used up with the exact text at 0 credits", async () => {
     const { port } = recordingFreeCoachPort({ payment: "used-up" });
     const { chat } = scriptedEngine({
@@ -32,7 +32,7 @@ describe("Free Coach in a Telegram chat", () => {
       answer: () => refusal(402),
       freeCoach: port,
     });
-    const { error } = await chat(TELEGRAM_CHAT);
+    const { error } = await chat(OTHER_CHAT);
     expect(error).toMatchObject({ kind: "free-coach-credits", athleteMessage: OUT_OF_CREDITS });
   });
 
@@ -43,7 +43,7 @@ describe("Free Coach in a Telegram chat", () => {
       answer: () => refusal(402),
       freeCoach: port,
     });
-    const { error } = await chat(TELEGRAM_CHAT);
+    const { error } = await chat(OTHER_CHAT);
     expect(error).toMatchObject({ kind: "free-coach-credits", athleteMessage: NOT_ENOUGH });
   });
 
@@ -54,7 +54,7 @@ describe("Free Coach in a Telegram chat", () => {
       answer: () => refusal(401),
       freeCoach: port,
     });
-    const { error } = await chat(TELEGRAM_CHAT);
+    const { error } = await chat(OTHER_CHAT);
     expect(error).toMatchObject({ kind: "free-coach-other-device", athleteMessage: OTHER_DEVICE });
     expect(calls).toContainEqual({ kind: "key-refused", value: { key: "synthetic-placeholder" } });
   });
@@ -66,7 +66,7 @@ describe("Free Coach in a Telegram chat", () => {
       answer: () => refusal(402),
       freeCoach: port,
     });
-    const { error } = await chat(TELEGRAM_CHAT);
+    const { error } = await chat(OTHER_CHAT);
     expect(error).toMatchObject({
       kind: "free-coach-unavailable",
       athleteMessage: USUAL_FAILURE,
@@ -81,7 +81,7 @@ describe("Free Coach in a Telegram chat", () => {
         answer: () => refusal(404, { message: "No endpoints found for vendor/free-coach-model." }),
         freeCoach: port,
       });
-      const { error } = await chat(TELEGRAM_CHAT);
+      const { error } = await chat(OTHER_CHAT);
       expect(error?.athleteMessage).toBe(USUAL_FAILURE);
       expect(error).toMatchObject({
         kind: model === "changed" ? "model-unavailable" : "free-coach-unavailable",
@@ -90,14 +90,14 @@ describe("Free Coach in a Telegram chat", () => {
     }
   });
 
-  it("never tells a Telegram athlete to pick another model", async () => {
+  it("never tells the athlete to pick another model", async () => {
     const { port } = recordingFreeCoachPort({ model: "changed" });
     const { chat } = scriptedEngine({
       provider: "enduragent-free",
       answer: () => refusal(403, { message: "This request was blocked." }),
       freeCoach: port,
     });
-    const { error } = await chat(TELEGRAM_CHAT);
+    const { error } = await chat(OTHER_CHAT);
     expect(error?.kind).toBe("model-unavailable");
     expect(error?.athleteMessage).toBe(USUAL_FAILURE);
     expect(error?.athleteMessage).not.toMatch(/model/iu);
@@ -110,21 +110,21 @@ describe("Free Coach in a Telegram chat", () => {
       answer: () => reply(FREE_COACH_TEST_MODEL, 0.0004),
       freeCoach: port,
     });
-    const { outcome } = await chat(TELEGRAM_CHAT);
+    const { outcome } = await chat(OTHER_CHAT);
     expect(outcome.ok).toBe(true);
     expect(calls).toContainEqual({ kind: "reply", value: { costUsd: 0.0004 } });
   });
 
   it("maps a 402 to unavailable and a 401 to another device with no Free Coach port", async () => {
     const payment = scriptedEngine({ provider: "enduragent-free", answer: () => refusal(402) });
-    const paid = await payment.chat(TELEGRAM_CHAT);
+    const paid = await payment.chat(OTHER_CHAT);
     expect(paid.error).toMatchObject({
       kind: "free-coach-unavailable",
       athleteMessage: USUAL_FAILURE,
     });
     removeScriptedEngineHomes();
     const auth = scriptedEngine({ provider: "enduragent-free", answer: () => refusal(401) });
-    const refused = await auth.chat(TELEGRAM_CHAT);
+    const refused = await auth.chat(OTHER_CHAT);
     expect(refused.error).toMatchObject({
       kind: "free-coach-other-device",
       athleteMessage: OTHER_DEVICE,
@@ -156,7 +156,7 @@ describe("the size of the request behind a Free Coach 402 (P3-9)", () => {
       answer: () => refusal(402),
       freeCoach: port,
     });
-    await chat(TELEGRAM_CHAT, "How should I ride today?");
+    await chat(OTHER_CHAT, "How should I ride today?");
     const payment = calls.find(({ kind }) => kind === "payment")?.value as
       | { promptTokens: number }
       | undefined;

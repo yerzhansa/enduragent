@@ -228,7 +228,7 @@ export function createNewChatFeed(start: Partial<ChatState> = {}): NewChatFeed {
           (item) => item.kind !== "message" || !started.has(item.submissionId),
         ),
         stopped: null,
-        reply: { turnId, messages, text, activity: "thinking", stopError: false },
+        reply: { turnId, messages, text, stopError: false },
       });
       return turnId;
     },
