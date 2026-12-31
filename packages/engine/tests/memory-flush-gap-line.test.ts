@@ -61,6 +61,14 @@ const NESTED_LIST = [
   "- Left knee",
   ...KNEE_HURTS.map(nestedItem),
 ];
+const NAME_BELOW_A_NAME = [
+  "- Must not take",
+  "  - Painkillers",
+  ...Array.from(
+    { length: 12 },
+    (_, at) => `    - Medicine ${at + 1}, gave a rash that stayed for more than a week`,
+  ),
+];
 const LABEL_BELOW_A_PLAIN_NAME = [
   "### Healed",
   "Broken arm in 1999",
@@ -186,6 +194,17 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         stored: NESTED_LIST,
         cutAt: NESTED_LIST.at(-1),
         kept: ["### Healed", item(GAP), "- Left knee", nestedItem(GAP), ...NESTED_LIST.slice(-6)],
+      },
+      {
+        notes: "a nested list, below the name of its name",
+        stored: NAME_BELOW_A_NAME,
+        cutAt: NAME_BELOW_A_NAME.at(-1),
+        kept: [
+          "- Must not take",
+          "  - Painkillers",
+          `    - ${GAP}`,
+          ...NAME_BELOW_A_NAME.slice(-5),
+        ],
       },
       {
         notes: "a label that can belong to a plain name above it",

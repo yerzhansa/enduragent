@@ -220,6 +220,24 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
 
       expectStored(HISTORY, HILLS, KNEE, BACK);
     });
+
+    it("when another chat saved a note after the text was shown, and two saves follow", async () => {
+      const note = ["### Knees", KNEE, "- Swollen after the last race", "- Ice helps"];
+      store([[HISTORY, HILLS]]);
+      const onlyNew = { section: HISTORY, dropsWhatItSaw: true };
+
+      await flush(
+        {
+          saves: [
+            { ...onlyNew, fact: BACK },
+            { ...onlyNew, fact: SADDLE },
+          ],
+        },
+        () => store([[HISTORY, [HILLS, ...note].join("\n")]]),
+      );
+
+      expectStoredLines(SADDLE, ADDED, HILLS, ...note);
+    });
   });
 
   describe("keeps the part that it did not show below the text of the AI", () => {
