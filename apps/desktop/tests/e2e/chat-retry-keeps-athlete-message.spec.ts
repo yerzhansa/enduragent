@@ -25,7 +25,7 @@ test("retrying a saved stopped reply keeps the athlete's message in Chat", async
 
   feed.answer(({ kind }) => {
     if (kind !== "retry") return undefined;
-    const reply = { turnId: "turn-1", messages, text: "", activity: "thinking" } as const;
+    const reply = { turnId: "turn-1", messages, text: "" } as const;
     feed.show({ stopped: null, reply: { ...reply, stopError: false } });
     return { status: "accepted" };
   });

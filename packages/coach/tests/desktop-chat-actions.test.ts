@@ -243,7 +243,7 @@ describe("the actions of the window, in the real coach process", () => {
       heard.push([turnId, outcome, (JSON.parse(queue) as ChatQueueRecord).claim?.turnId]);
     };
     const stop = async () => {
-      const { reply } = await live.until((state) => state.reply?.activity, "thinking");
+      const { reply } = await live.until((state) => state.reply !== null, true);
       const turnId = reply?.turnId ?? "";
       await live.act({ kind: "stop", turnId });
       await live.quiet();

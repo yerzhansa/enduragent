@@ -12,7 +12,7 @@ if (typeof process !== "undefined" && (process.versions?.node || process.version
   });
 }
 
-const DEFAULT_CODEX_BASE_URL = "https://chatgpt.com/backend-api";
+const CODEX_RESPONSES_URL = "https://chatgpt.com/backend-api/codex/responses";
 
 const CODEX_RESPONSE_STATUSES = new Set([
   "completed",
@@ -22,8 +22,6 @@ const CODEX_RESPONSE_STATUSES = new Set([
   "queued",
   "in_progress",
 ]);
-
-export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
 export type CodexStopReason = "stop" | "length" | "toolUse" | "error" | "unfinished";
 
@@ -86,13 +84,7 @@ export interface CodexResponsesParams {
   tools?: ToolSet;
   accessToken: string;
   sessionId?: string;
-  reasoningEffort?: ReasoningEffort;
-  reasoningSummary?: string;
-  textVerbosity?: "low" | "medium" | "high";
-  temperature?: number;
-  serviceTier?: string;
   signal?: AbortSignal;
-  baseUrl?: string;
   onTextDelta?: (delta: string) => void;
 }
 
@@ -229,50 +221,20 @@ async function convertResponsesTools(tools: ToolSet): Promise<unknown[]> {
   return out;
 }
 
-function clampReasoningEffort(modelId: string, effort: ReasoningEffort): string {
-  const id = modelId.includes("/") ? (modelId.split("/").pop() as string) : modelId;
-  if (
-    (id.startsWith("gpt-5.2") || id.startsWith("gpt-5.3") || id.startsWith("gpt-5.4")) &&
-    effort === "minimal"
-  )
-    return "low";
-  if (id === "gpt-5.1" && effort === "xhigh") return "high";
-  if (id === "gpt-5.1-codex-mini")
-    return effort === "high" || effort === "xhigh" ? "high" : "medium";
-  return effort;
-}
-
 async function buildRequestBody(params: CodexResponsesParams): Promise<Record<string, unknown>> {
-  const body: Record<string, unknown> = {
+  return {
     model: params.modelId,
     store: false,
     stream: true,
     instructions: params.system === undefined ? undefined : sanitizeSurrogates(params.system),
     input: convertMessagesToInput(params.messages),
-    text: { verbosity: params.textVerbosity ?? "medium" },
+    text: { verbosity: "medium" },
     include: ["reasoning.encrypted_content"],
     prompt_cache_key: params.sessionId,
     tool_choice: "auto",
     parallel_tool_calls: true,
+    tools: params.tools ? await convertResponsesTools(params.tools) : [],
   };
-  if (params.temperature !== undefined) body.temperature = params.temperature;
-  if (params.serviceTier !== undefined) body.service_tier = params.serviceTier;
-  body.tools = params.tools ? await convertResponsesTools(params.tools) : [];
-  if (params.reasoningEffort !== undefined) {
-    body.reasoning = {
-      effort: clampReasoningEffort(params.modelId, params.reasoningEffort),
-      summary: params.reasoningSummary ?? "auto",
-    };
-  }
-  return body;
-}
-
-function resolveCodexUrl(baseUrl?: string): string {
-  const raw = baseUrl && baseUrl.trim().length > 0 ? baseUrl : DEFAULT_CODEX_BASE_URL;
-  const normalized = raw.replace(/\/+$/, "");
-  if (normalized.endsWith("/codex/responses")) return normalized;
-  if (normalized.endsWith("/codex")) return `${normalized}/responses`;
-  return `${normalized}/codex/responses`;
 }
 
 function buildSSEHeaders(accountId: string, token: string, sessionId?: string): Headers {
@@ -615,7 +577,7 @@ export async function codexResponses(params: CodexResponsesParams): Promise<Code
 
   let response: Response;
   try {
-    response = await fetch(resolveCodexUrl(params.baseUrl), {
+    response = await fetch(CODEX_RESPONSES_URL, {
       method: "POST",
       headers,
       body: bodyJson,

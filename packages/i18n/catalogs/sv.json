@@ -2603,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Det här svaret är inte fullständigt.",
-      "readingData": "Kontrollerar dina träningsdata…",
       "stopFailed": "Det gick inte att stoppa svaret. Tryck på Stoppa igen.",
       "thinking": "Tränaren svarar…"
     },

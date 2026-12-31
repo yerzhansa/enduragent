@@ -37,11 +37,6 @@ export interface ChatSender extends ChatReplies {
   open(failed: (error: unknown) => void): () => void;
 }
 
-function activityOf(toolName: string): RunningReply["activity"] {
-  if (toolName === "request_plan_change") return "checking-plan";
-  return toolName.endsWith("_workout_changes") ? "preparing-workout" : "reading-data";
-}
-
 export function createChatSender(ports: () => DesktopChatPorts, workouts: WorkoutCard): ChatSender {
   let reply: RunningReply | null = null;
   let started: ClaimedTurn["started"] = "new";
@@ -106,8 +101,6 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
     const { turnId } = reply;
     if (event.type === "error") end(turnId, event.kind);
     if (event.type === "interrupted") end(turnId, "stopped");
-    if (event.type === "tool-start") show({ ...reply, activity: activityOf(event.toolName) });
-    if (event.type === "tool-end") show({ ...reply, activity: "thinking" });
     if (event.type === "text_delta") show({ ...reply, text: reply.text + event.delta });
     if (event.type === "text-reset") show({ ...reply, text: "" });
   };
@@ -166,7 +159,7 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
     ended = null;
     stopping = false;
     update(() => next);
-    show({ turnId, messages, text: "", activity: "thinking", stopError: false });
+    show({ turnId, messages, text: "", stopError: false });
     void run(turnId, items).catch(failed);
   };
   const wake = () => {

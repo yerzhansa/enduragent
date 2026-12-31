@@ -28,7 +28,6 @@ import type {
   PlanCreationOperations,
   PlanChangeRpcOperations,
   PlanningReadOperations,
-  PlanningRequestOperations,
 } from "@enduragent/coach-contract";
 import { acquireWriteLock } from "../../../../packages/kernel-node/src/lock/index.js";
 import { createHealthzRequestHandler } from "../../../../packages/coach/src/daemon/healthz-server.js";
@@ -364,11 +363,6 @@ export async function launchDesktopFixture(input: {
         ReturnType<CoachEngine["chat"]>
       >;
     },
-    async stopChat(request) {
-      return finalFrame(await invoke("stopChat", request)) as Awaited<
-        ReturnType<NonNullable<CoachEngine["stopChat"]>>
-      >;
-    },
     async getChatQueue(request) {
       return finalFrame(await invoke("getChatQueue", request)) as Awaited<
         ReturnType<NonNullable<CoachEngine["getChatQueue"]>>
@@ -383,33 +377,15 @@ export async function launchDesktopFixture(input: {
         40,
       )) as Awaited<ReturnType<NonNullable<CoachEngine["resumeChatQueue"]>>>;
     },
-    async getCoachDecision(request) {
-      return finalFrame(await invoke("getCoachDecision", request)) as Awaited<
-        ReturnType<CoachEngine["getCoachDecision"]>
-      >;
+    getCoachDecision: async () => ({ decision: null }),
+    answerCoachDecision: async () => {
+      throw new Error("The fixture answers no question.");
     },
-    async answerCoachDecision(request, onEvent) {
-      return (await scriptedStream(
-        input.script,
-        "answerCoachDecision",
-        request,
-        onEvent,
-        0,
-      )) as Awaited<ReturnType<CoachEngine["answerCoachDecision"]>>;
+    skipCoachDecision: async () => {
+      throw new Error("The fixture answers no question.");
     },
-    async skipCoachDecision(request) {
-      return finalFrame(await invoke("skipCoachDecision", request)) as Awaited<
-        ReturnType<CoachEngine["skipCoachDecision"]>
-      >;
-    },
-    async resumeCoachDecision(request, onEvent) {
-      return (await scriptedStream(
-        input.script,
-        "resumeCoachDecision",
-        request,
-        onEvent,
-        0,
-      )) as Awaited<ReturnType<CoachEngine["resumeCoachDecision"]>>;
+    resumeCoachDecision: async () => {
+      throw new Error("The fixture answers no question.");
     },
     async getAthleteState() {
       return finalFrame(await invoke("getAthleteState", {})) as Awaited<
@@ -418,9 +394,8 @@ export async function launchDesktopFixture(input: {
     },
   };
   const operations: CoachOperations &
-    CoachTimelineOperations &
+    Omit<CoachTimelineOperations, "getConversationMigration"> &
     PlanningReadOperations &
-    PlanningRequestOperations &
     PlanCreationOperations &
     PlanChangeRpcOperations &
     PlanCalendarRpcService = {
@@ -453,11 +428,6 @@ export async function launchDesktopFixture(input: {
     async deleteConversationHistory(request) {
       return DeleteConversationHistoryRpcResultSchema.parse(
         finalFrame(await invoke("deleteConversationHistory", request)),
-      );
-    },
-    async getConversationMigration(request) {
-      return ConversationMigrationRpcResultSchema.parse(
-        finalFrame(await invoke("getConversationMigration", request)),
       );
     },
     async retryConversationMigration(request) {
@@ -534,11 +504,6 @@ export async function launchDesktopFixture(input: {
               ReturnType<NonNullable<CoachOperations["selectChatAttachmentWorkout"]>>
             >;
           },
-          async clearChatAttachmentDraft(request) {
-            return finalFrame(await invoke("clearChatAttachmentDraft", request)) as Awaited<
-              ReturnType<NonNullable<CoachOperations["clearChatAttachmentDraft"]>>
-            >;
-          },
         }
       : {}),
     ...(input.routeChatAttachmentOperations === true
@@ -573,11 +538,6 @@ export async function launchDesktopFixture(input: {
               ReturnType<NonNullable<CoachOperations["selectChatAttachmentWorkout"]>>
             >;
           },
-          async clearChatAttachmentDraft(request) {
-            return finalFrame(await invoke("clearChatAttachmentDraft", request)) as Awaited<
-              ReturnType<NonNullable<CoachOperations["clearChatAttachmentDraft"]>>
-            >;
-          },
         }
       : {}),
     async setUnitsPreference(request) {
@@ -585,11 +545,6 @@ export async function launchDesktopFixture(input: {
         value: "metric" | "imperial";
         source: "cycling";
       };
-    },
-    async listPlanningRequests(request) {
-      return finalFrame(await invoke("listPlanningRequests", request)) as Awaited<
-        ReturnType<NonNullable<PlanningRequestOperations["listPlanningRequests"]>>
-      >;
     },
     async "plan.list"(request) {
       return ListPlansResultSchema.parse(finalFrame(await invoke("plan.list", request)));

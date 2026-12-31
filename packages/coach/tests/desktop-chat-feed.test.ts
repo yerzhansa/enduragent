@@ -23,7 +23,6 @@ const REPLY: RunningReply = {
   turnId: "turn-1",
   messages: [{ messageId: "message-1", text: "Can I ride?", attachments: [] }],
   text: "",
-  activity: "thinking",
   stopError: false,
 };
 
@@ -165,7 +164,7 @@ describe("the feed of the desktop Chat", () => {
       REPLY,
       { ...REPLY, text: "Ride" },
       { ...REPLY, text: "Ride easy" },
-      { ...REPLY, text: "Ride easy", activity: "reading-data" as const },
+      { ...REPLY, text: "Ride easy", stopError: true },
       null,
     ]) {
       h.now.reply = reply;
@@ -176,7 +175,7 @@ describe("the feed of the desktop Chat", () => {
       { kind: "reply", reply: REPLY },
       { kind: "reply-text", turnId: "turn-1", from: 0, text: "Ride" },
       { kind: "reply-text", turnId: "turn-1", from: 4, text: " easy" },
-      { kind: "reply", reply: { ...REPLY, text: "Ride easy", activity: "reading-data" } },
+      { kind: "reply", reply: { ...REPLY, text: "Ride easy", stopError: true } },
       { kind: "reply", reply: null },
     ]);
   });

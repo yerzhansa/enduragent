@@ -76,20 +76,14 @@ function createFirstRunScript(): DesktopFixtureScript {
             reachedStart: true,
             reachedEnd: true,
           });
-        case "getConversationMigration":
-          return response({ schemaVersion: 1, status: "empty" });
         case "getConversationHistory":
           return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
         case "getUnitsPreference":
           return response({ value: "metric", source: "default" });
         case "getLanguagePreference":
           return response({ value: null });
-        case "getCoachDecision":
-          return response({ decision: null });
         case "getChatQueue":
           return response({ schemaVersion: 1, revision: 0, items: [] });
-        case "listPlanningRequests":
-          return response({ deliveries: [], planCreation: null });
         default:
           throw new Error(`Unexpected Coach request: ${request.method}`);
       }

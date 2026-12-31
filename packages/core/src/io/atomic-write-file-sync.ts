@@ -1,11 +1,4 @@
-import {
-  closeSync,
-  fdatasyncSync,
-  openSync,
-  renameSync,
-  unlinkSync,
-  writeSync,
-} from "node:fs";
+import { closeSync, fdatasyncSync, openSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import {
   classifyWindowsPrivatePathFailure,
@@ -18,7 +11,7 @@ import {
  * unlinked and the target at `path` (if any) is left untouched.
  *
  * Sync because the existing `MemoryStore` API surface is sync (writeSection,
- * renameSection, appendDailyNote). The Reference module uses the async
+ * appendDailyNote). The Reference module uses the async
  * `atomicWriteJson` helper for its persisted state.
  */
 export function atomicWriteFileSync(

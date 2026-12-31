@@ -166,7 +166,6 @@ const STATE: ChatState = {
     turnId: "turn-2",
     messages: [MESSAGE],
     text: "I am",
-    activity: "reading-data",
     stopError: false,
   },
   stopped: {

@@ -1,9 +1,10 @@
 import {
   COACH_RPC_METHOD_REGISTRY,
+  type COACH_TIMELINE_RPC_METHOD_NAMES,
   type CoachTimelineOperations,
 } from "@enduragent/coach-contract";
 
-export type ConversationRpcMethod = keyof CoachTimelineOperations;
+export type ConversationRpcMethod = (typeof COACH_TIMELINE_RPC_METHOD_NAMES)[number];
 
 export type ConversationRpcOperations = Partial<CoachTimelineOperations>;
 
@@ -31,10 +32,6 @@ export async function callConversationMethod(
     case "deleteConversationHistory":
       return required(operations.deleteConversationHistory)(
         registry.deleteConversationHistory.requestSchema.parse(params),
-      );
-    case "getConversationMigration":
-      return required(operations.getConversationMigration)(
-        registry.getConversationMigration.requestSchema.parse(params),
       );
     case "retryConversationMigration":
       return required(operations.retryConversationMigration)(

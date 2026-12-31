@@ -7,11 +7,7 @@ import {
 } from "./desktop-fixture.js";
 import type { NewChatFeed } from "./new-chat-feed.js";
 import { recordScreencast } from "./screencast.js";
-import {
-  DONE_CONVERSATION_MIGRATION,
-  EMPTY_CONVERSATION_HISTORY,
-  EMPTY_TIMELINE_PAGE,
-} from "./timeline-pages.js";
+import { EMPTY_CONVERSATION_HISTORY, EMPTY_TIMELINE_PAGE } from "./timeline-pages.js";
 
 export interface ChatRpcRequest {
   readonly method: string;
@@ -66,20 +62,14 @@ export function chatRpcDefault(request: ChatRpcRequest): readonly string[] {
     case "getChatAttachmentComposer":
     case "saveChatAttachmentDraftText":
       return rpcReply(emptyAttachmentComposer);
-    case "getCoachDecision":
-      return rpcReply({ decision: null });
     case "getChatQueue":
       return rpcReply({ schemaVersion: 1, revision: 0, items: [] });
     case "getTimelinePage":
       return rpcReply(EMPTY_TIMELINE_PAGE);
-    case "getConversationMigration":
-      return rpcReply(DONE_CONVERSATION_MIGRATION);
     case "getConversationHistory":
       return rpcReply(EMPTY_CONVERSATION_HISTORY);
     case "resumePlanningRequests":
       return rpcReply({ deliveries: [] });
-    case "listPlanningRequests":
-      return rpcReply({ deliveries: [], planCreation: null });
     case "getRuntimeConfig":
       return rpcReply({
         schemaVersion: 3,

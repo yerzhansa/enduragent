@@ -2603,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Tämä vastaus ei ole valmis.",
-      "readingData": "Tarkistetaan harjoitustietojasi…",
       "stopFailed": "Vastausta ei voitu pysäyttää. Paina Pysäytä uudelleen.",
       "thinking": "Valmentaja vastaa…"
     },

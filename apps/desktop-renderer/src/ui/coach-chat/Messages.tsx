@@ -155,7 +155,6 @@ function Reply({
 }): ReactElement {
   const { say } = usePhrasebook();
   const coachText = running === null ? text : withoutUnfinishedBlock(text);
-  const doing = running?.activity === "reading-data" ? "readingData" : "thinking";
   return (
     <div
       aria-busy={running === null ? undefined : true}
@@ -170,7 +169,7 @@ function Reply({
             aria-hidden="true"
             className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
           />
-          {say(`coachChat.reply.${doing}`)}
+          {say("coachChat.reply.thinking")}
         </p>
       )}
       {running?.stopError ? (

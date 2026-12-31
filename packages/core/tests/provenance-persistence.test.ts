@@ -471,46 +471,6 @@ describe("memory, daily-note, plan, and ledger digest binding", () => {
     }
   });
 
-  it("moves and unions section provenance through chained renames", () => {
-    const dir = tempDir("cc-memory-rename-provenance-");
-    try {
-      const memory = new Memory(dir, "UTC");
-      memory.writeSection("legacy-profile", "Garmin fact", "chat-tool", GARMIN);
-      memory.writeSection("profile", "Polar fact", "chat-tool", {
-        garmin: false,
-        nonGarmin: true,
-        unknown: false,
-      });
-
-      expect(
-        memory.renameSections([
-          ["legacy-profile", "profile"],
-          ["profile", "athlete-profile"],
-        ]),
-      ).toEqual(["merged", "renamed"]);
-      expect(memory.getContextWithProvenance().provenance).toEqual({
-        garmin: true,
-        nonGarmin: true,
-        unknown: false,
-      });
-
-      const metadata = readFileSync(join(dir, "memory", ".source-provenance.jsonl"), "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line) as { op: string; key: string });
-      const activeKeys = new Set<string>();
-      for (const record of metadata) {
-        if (record.op === "delete") activeKeys.delete(record.key);
-        else activeKeys.add(record.key);
-      }
-      expect(activeKeys.has("memory:legacy-profile")).toBe(false);
-      expect(activeKeys.has("memory:profile")).toBe(false);
-      expect(activeKeys.has("memory:athlete-profile")).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
   it("does not count a metadata-bearing section hidden by the context cap", () => {
     const dir = tempDir("cc-memory-context-cap-");
     try {
@@ -625,29 +585,6 @@ describe("memory, daily-note, plan, and ledger digest binding", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-
-  it.each(["single", "batch"])(
-    "leaves memory unchanged when a %s rename cannot persist provenance",
-    (kind) => {
-      const dir = tempDir(`cc-memory-rename-sidecar-failure-${kind}-`);
-      try {
-        const memory = new Memory(dir, "UTC");
-        const path = join(dir, "memory", "MEMORY.md");
-        const original = "## legacy-profile\nOriginal body\n";
-        writeFileSync(path, original);
-        mkdirSync(join(dir, "memory", ".source-provenance.jsonl"));
-
-        expect(() =>
-          kind === "single"
-            ? memory.renameSection("legacy-profile", "profile")
-            : memory.renameSections([["legacy-profile", "profile"]]),
-        ).toThrow();
-        expect(readFileSync(path, "utf8")).toBe(original);
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    },
-  );
 
   it("degrades daily-note, plan, and ledger mismatches independently", async () => {
     const dir = tempDir("cc-memory-artifacts-");

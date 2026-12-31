@@ -795,7 +795,6 @@ export class CoachAgent {
             this.persistSummaryToDailyNote(compacted.summary, compacted.summaryProvenance);
           }
           compactions++;
-          this.memory.reload();
         };
 
         const cacheKey = sha256_16(chatId);
