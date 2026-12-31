@@ -1,17 +1,5 @@
 import { assertValidAddress } from "../archive/paths.js";
-import { sortKeys } from "../store/canonical-json.js";
 import type { RawFileRow, Row, SourceRecordRow, SqlReadStore, SqlStore } from "../store/ports.js";
-import {
-  DEFAULT_REPAIR_FIXER_SETTINGS,
-  REPAIR_FIXERS,
-  normalizeRepairFixerSettings,
-  type RepairFixer,
-  type RepairFixerSettings,
-} from "./repair/types.js";
-
-function canonical(value: unknown): string {
-  return JSON.stringify(sortKeys(value));
-}
 
 function integer(value: unknown, name: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
@@ -228,53 +216,4 @@ LEFT JOIN source_record_revision AS r ON r.source_record_id = sr.id
 LEFT JOIN source_artifact AS a ON a.artifact_key = r.artifact_key
 WHERE sr.source = 'intervals-icu'
 ORDER BY sr.id COLLATE BINARY ASC, r.revision_id COLLATE BINARY ASC`);
-}
-
-interface RepairFixerSettingsRow {
-  readonly fixer: RepairFixer;
-  readonly enabled: 1;
-}
-
-export interface RepairFixerSettingsSnapshot {
-  readonly rows: readonly RepairFixerSettingsRow[];
-  readonly settings: RepairFixerSettings;
-  readonly canonicalRows: string;
-}
-
-export async function readRepairFixerSettingsSnapshot(
-  store: SqlStore,
-): Promise<RepairFixerSettingsSnapshot> {
-  const selected = await store.all(`SELECT fixer, enabled
-FROM repair_fixer_settings
-ORDER BY fixer COLLATE BINARY ASC`);
-  if (selected.length > REPAIR_FIXERS.length) {
-    throw new TypeError("invalid repair fixer settings row");
-  }
-  const mutableSettings: Record<RepairFixer, boolean> = {
-    ...DEFAULT_REPAIR_FIXER_SETTINGS,
-  };
-  const seen = new Set<RepairFixer>();
-  const rows: RepairFixerSettingsRow[] = [];
-  for (const row of selected) {
-    const fixer = row.fixer;
-    if (
-      typeof fixer !== "string" ||
-      !REPAIR_FIXERS.includes(fixer as RepairFixer) ||
-      row.enabled !== 1 ||
-      seen.has(fixer as RepairFixer)
-    ) {
-      throw new TypeError("invalid repair fixer settings row");
-    }
-    const validFixer = fixer as RepairFixer;
-    seen.add(validFixer);
-    mutableSettings[validFixer] = true;
-    rows.push(Object.freeze({ fixer: validFixer, enabled: 1 }));
-  }
-  const frozenRows = Object.freeze(rows);
-  const settings = normalizeRepairFixerSettings(mutableSettings);
-  return Object.freeze({ rows: frozenRows, settings, canonicalRows: canonical(frozenRows) });
-}
-
-export async function readRepairFixerSettings(store: SqlStore): Promise<RepairFixerSettings> {
-  return (await readRepairFixerSettingsSnapshot(store)).settings;
 }

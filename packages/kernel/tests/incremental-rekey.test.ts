@@ -168,7 +168,6 @@ function prepared(artifact: ImportArtifact): PrepareFileResult {
           file_id_time_created_utc: null,
         },
       ],
-      repair_events: [],
     },
   };
 }
@@ -258,7 +257,6 @@ function numberedPrepared(artifact: ImportArtifact): PrepareFileResult {
           file_id_time_created_utc: null,
         },
       ],
-      repair_events: [],
     },
   };
 }
@@ -330,7 +328,6 @@ function scenarioPrepared(scenarios: Readonly<Record<number, readonly ScenarioSe
           file_id_serial: session.serial ?? null,
           file_id_time_created_utc: null,
         })),
-        repair_events: [],
       },
     };
   };
@@ -664,7 +661,7 @@ archive_rel_path,archive_epoch_s FROM source_artifact`),
     }
   });
 
-  it("full oracle and incremental dumps are byte-identical under a permuted order with settings and confirmation", async () => {
+  it("full oracle and incremental dumps are byte-identical under a permuted order with settings", async () => {
     const prepare = scenarioPrepared({
       1: [{ start: 0, sport: "cycling", serial: 1 }],
       2: [{ start: 50, sport: "cycling", serial: 2 }],
@@ -673,18 +670,12 @@ archive_rel_path,archive_epoch_s FROM source_artifact`),
     const oracle = await harness(prepare),
       incremental = await harness(prepare);
     try {
-      const members = [digest(scenarioFile(1).bytes), digest(scenarioFile(2).bytes)].sort();
       for (const value of [oracle, incremental]) {
         await value.store.run(
           `INSERT INTO sport_settings
 (id,sport,session_cluster_conventions_json,preferred_units,activity_type_map_json,device_id,hlc_physical_ms,hlc_counter)
 VALUES(?,?,?,?,?,?,?,?)`,
           ["1".repeat(26), "cycling", '{"transition_window_s":1500}', null, null, "device", 1, 0],
-        );
-        await value.store.run(
-          `INSERT INTO dedup_confirmation
-(id,member_a,member_b,verdict,device_id,hlc_physical_ms,hlc_counter) VALUES(?,?,?,?,?,?,?)`,
-          ["0".repeat(26), members[0], members[1], "merge", "device", 1, 0],
         );
       }
       await importArtifactsWithReport(

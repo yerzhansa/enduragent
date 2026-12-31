@@ -1,4 +1,3 @@
-import type { DedupConfirmationRow } from "../store/ports.js";
 import { planBrickAdjacency, type SportSettingInput } from "./brick-adjacency.js";
 import type { Candidate } from "./canonical-pick.js";
 import { planDedup, type DedupCandidateSummary, type DedupPlan } from "./dedup.js";
@@ -7,7 +6,6 @@ import type {
   ImportReportDeps,
   PlannedCluster,
   PlannedLogicalSession,
-  PreparedRepairEvent,
 } from "./import-report.js";
 import {
   buildIncrementalClusterTopologies,
@@ -24,23 +22,8 @@ function present<T>(value: T | null | undefined, what: string): T {
   return value;
 }
 
-function repairEventsForSession(
-  pick: ReturnType<ImportReportDeps["canonicalPick"]>,
-  eventsByCandidate: ReadonlyMap<string, readonly PreparedRepairEvent[]>,
-): PreparedRepairEvent[] {
-  const result: PreparedRepairEvent[] = [];
-  for (const winner of pick.winners) {
-    if (!winner.concern.startsWith("stream:")) continue;
-    const channel = winner.concern.slice(7);
-    for (const event of eventsByCandidate.get(winner.candidateId) ?? [])
-      if (event.channel === channel) result.push(event);
-  }
-  return result.sort((a, b) => compareText(a.channel, b.channel) || compareText(a.fixer, b.fixer));
-}
-
 export interface ClusterPlanningResult {
   readonly dedup: DedupPlan;
-  readonly bricks: ReturnType<typeof planBrickAdjacency>;
   readonly planned: readonly PlannedCluster[];
   readonly clusterReports: readonly ClusterReport[];
   readonly finalKeyByCandidate: ReadonlyMap<
@@ -54,15 +37,13 @@ export async function planClusters(
   input: {
     readonly candidates: readonly Candidate[];
     readonly summaries: readonly DedupCandidateSummary[];
-    readonly confirmations: readonly DedupConfirmationRow[];
     readonly settings: readonly SportSettingInput[];
-    readonly eventsByCandidate: ReadonlyMap<string, readonly PreparedRepairEvent[]>;
     readonly materializeClusterIds?: ReadonlySet<string>;
     readonly dedup?: DedupPlan;
   },
   deps: Pick<ImportReportDeps, "hashKey" | "canonicalPick">,
 ): Promise<ClusterPlanningResult> {
-  const dedup = input.dedup ?? planDedup(input.candidates, input.summaries, input.confirmations);
+  const dedup = input.dedup ?? planDedup(input.candidates, input.summaries);
   const bricks = planBrickAdjacency(dedup, input.settings);
   const sessionById = new Map(dedup.sessions.map((session) => [session.group.id, session]));
   const planned: PlannedCluster[] = [];
@@ -100,7 +81,6 @@ export async function planClusters(
         session_seq: index,
         group: session.group,
         pick,
-        repair_events: repairEventsForSession(pick, input.eventsByCandidate),
       });
     }
     planned.push({ cluster_id: clusterId, workout_key: workoutKey, sessions: plannedSessions });
@@ -118,7 +98,6 @@ export async function planClusters(
   clusterReports.sort((a, b) => compareText(a.cluster_id, b.cluster_id));
   return {
     dedup,
-    bricks,
     planned,
     clusterReports,
     finalKeyByCandidate,
