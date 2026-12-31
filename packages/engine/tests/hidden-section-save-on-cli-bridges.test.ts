@@ -17,6 +17,7 @@ const KNEE = "- Left knee hurts above 90 rpm";
 const BACK = "- Lower back hurts on long climbs";
 const SORES = "- Saddle sores after four hours";
 const SAVED = '{"saved":true}';
+const ADDED = "Your text now stands above it";
 
 type Program = (reply: ScriptedReply) => Promise<string>;
 type Message = readonly ScriptedCall[] | "session is shortened";
@@ -90,11 +91,11 @@ describe.each(PROGRAMS)("a save to a hidden memory section through $program", ({
     expect(stored()).toContain(KNEE);
   });
 
-  it("is refused twice when both saves were written in the same message", async () => {
+  it("is refused once when two saves were written in the same message, and the second is added on top", async () => {
     const answers = await reply(run, [[save(BACK), save(SORES)]]);
 
-    expect(answers).toEqual([expect.stringContaining(KNEE), expect.stringContaining(KNEE)]);
-    expect(stored()).toContain(KNEE);
+    expect(answers).toEqual([expect.stringContaining(KNEE), expect.stringContaining(ADDED)]);
+    expect(stored()).toMatch(new RegExp(`${SORES}\n### Earlier notes\n${KNEE}`, "u"));
   });
 
   it("keeps the first of two saves to an empty section in one message", async () => {
@@ -174,8 +175,8 @@ describe.each(PROGRAMS)("a save to a hidden memory section through $program", ({
 
     const answers = await reply(run, [[save("- 75 kg", "person")], [save(BACK)]], context);
 
-    expect(answers).toEqual([SAVED, expect.stringContaining(KNEE)]);
-    expect(stored()).toContain(KNEE);
+    expect(answers).toEqual([SAVED, expect.stringContaining(ADDED)]);
+    expect(stored()).toMatch(new RegExp(`${BACK}\n### Earlier notes\n${KNEE}`, "u"));
   });
 });
 
@@ -192,18 +193,18 @@ describe.each(PROGRAMS_WITHOUT_A_REPORT)(
     it("saves a new fact when every old line stays, right after a refusal", async () => {
       const answers = await reply(run, [[save(BACK)], [save(`${KNEE}\n${BACK}`)]]);
 
-      expect(answers).toEqual([expect.stringContaining("keep every line"), SAVED]);
+      expect(answers).toEqual([expect.stringContaining(KNEE), SAVED]);
       expect(stored()).toContain(`${KNEE}\n${BACK}`);
     });
 
-    it("does not take out an old line, and says how to add the correction", async () => {
+    it("does not take out an old line, and adds the correction above it after one refusal", async () => {
       const answers = await reply(run, [[read], [save(BACK)], [save(BACK)]]);
 
       expect(answers.slice(1)).toEqual([
-        expect.stringContaining("keep every line"),
-        expect.stringContaining("keep every line"),
+        expect.stringContaining(KNEE),
+        expect.stringContaining(ADDED),
       ]);
-      expect(stored()).toContain(KNEE);
+      expect(stored()).toMatch(new RegExp(`${BACK}\n### Earlier notes\n${KNEE}`, "u"));
     });
   },
 );

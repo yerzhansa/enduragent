@@ -1,4 +1,4 @@
-import { ToolCallLog } from "../tool-call-log.js";
+import { CODEX_APP_ROUTE, ToolCallLog } from "../tool-call-log.js";
 import { markTurnToolFailure } from "../turn-context.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -67,7 +67,7 @@ function toolInputSchema(tool: ToolSet[string]): z.ZodType {
 export function buildCoachMcpToolDefinitions(
   options: CoachMcpEndpointOptions,
 ): CoachMcpToolDefinition[] {
-  const log = options.log ?? new ToolCallLog("codex-agent", []);
+  const log = options.log ?? new ToolCallLog(CODEX_APP_ROUTE, []);
   return Object.entries(options.tools).map(([name, tool]) => ({
     name,
     description: tool.description ?? name,
@@ -91,8 +91,7 @@ export function buildCoachMcpToolDefinitions(
       }
       try {
         const result = await tool.execute(validation.value, {
-          toolCallId,
-          messages: log.seenByModel(),
+          ...log.callOptions(toolCallId),
           abortSignal: options.abortSignal,
           experimental_context: options.ctx,
         });

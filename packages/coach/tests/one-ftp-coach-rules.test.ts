@@ -321,6 +321,34 @@ describe("the desktop coach's one-FTP rules", () => {
       ["Time trial bike", `- ${SHOWN}`],
       ["Time trial bike", "- FTP 282W"],
     ],
+    [
+      "an old line that the coach copied with the mark for an unknown date",
+      ["- FTP 282W in the ramp test"],
+      [`- ${SHOWN} in the ramp test (date not known)`],
+      ["- FTP 282W in the ramp test (date not known)"],
+    ],
+    [
+      "a line that was stored with the mark",
+      ["- FTP 282W in the ramp test (date not known)"],
+      [`- ${SHOWN} in the ramp test (date not known)`, "- Knee hurts"],
+      ["- FTP 282W in the ramp test (date not known)", "- Knee hurts"],
+    ],
+    [
+      "two lines that look the same, both copied with the mark",
+      ["Road bike", "- FTP 282W", "Time trial bike", "- FTP 260W"],
+      [
+        "Road bike",
+        `- ${SHOWN} (date not known)`,
+        "Time trial bike",
+        `- ${SHOWN} (date not known)`,
+      ],
+      [
+        "Road bike",
+        "- FTP 282W (date not known)",
+        "Time trial bike",
+        "- FTP 260W (date not known)",
+      ],
+    ],
   ])("puts a stored FTP back into its own line: %s", async (_what, stored, content, expected) => {
     expect(await savedLines(stored, content)).toEqual(expected);
   });

@@ -26,6 +26,8 @@ type StepsDetail = Extract<RidePlanDetail, { kind: "steps" }>;
 type RaceDetail = Extract<RidePlanDetail, { kind: "race" }>;
 import { createFakeLLM } from "./helpers/fake-llm.js";
 
+const THE_LATER_DATE_COUNTS = "the one with the later date is right, wherever it stands";
+
 const WARM_UP = {
   part: "warm-up",
   seconds: 600,
@@ -687,9 +689,11 @@ describe("the coach's morning check writer", () => {
     expect(sent?.system).toContain("Never change the Plan");
   });
 
-  it("says when nothing is saved about the athlete, and refuses a note over 1,000 characters", async () => {
+  it("says when nothing is saved about the athlete and which saved note counts, and refuses a note over 1,000 characters", async () => {
     const empty = morningCheckPrompt(morning, "", english);
     expect(empty.system).toContain("You have saved nothing about the athlete yet.");
+    expect(empty.system).not.toContain(THE_LATER_DATE_COUNTS);
+    expect(morningCheckPrompt(morning, "- 70 kg", english).system).toContain(THE_LATER_DATE_COUNTS);
     const writer = createCoachTextWriter({
       model: createFakeLLM(["x".repeat(MORNING_CHECK_MAX_CHARS + 1)]),
       language: language(),
@@ -743,9 +747,11 @@ describe("the coach's week review writer", () => {
     expect(sent?.system).toContain("Never change the Plan");
   });
 
-  it("says when nothing is saved about the athlete, and refuses a note over 1,500 characters", async () => {
+  it("says when nothing is saved about the athlete and which saved note counts, and refuses a note over 1,500 characters", async () => {
     const empty = weekReviewPrompt(week, "", english);
     expect(empty.system).toContain("You have saved nothing about the athlete yet.");
+    expect(empty.system).not.toContain(THE_LATER_DATE_COUNTS);
+    expect(weekReviewPrompt(week, "- 70 kg", english).system).toContain(THE_LATER_DATE_COUNTS);
     const writer = createCoachTextWriter({
       model: createFakeLLM(["x".repeat(WEEK_REVIEW_MAX_CHARS + 1)]),
       language: language(),
