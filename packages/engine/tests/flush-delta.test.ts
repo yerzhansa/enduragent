@@ -95,12 +95,14 @@ function seedSession(chatId: string, lines: Array<{ role: string; content: strin
 }
 
 const FRESH_TS = new Date().toISOString();
+const BEFORE_IDLE_LIMIT = "1998-06-15T12:05:00.000Z";
+const AFTER_IDLE_LIMIT = "1998-06-15T12:07:00.000Z";
 
-function markedLines(prefix: string, count: number) {
+function markedLines(prefix: string, count: number, ts = FRESH_TS) {
   return Array.from({ length: count }, (_, i) => ({
     role: i % 2 === 0 ? "user" : "assistant",
     content: `${prefix}-${i} ` + "x".repeat(2_400),
-    ts: FRESH_TS,
+    ts,
   }));
 }
 
@@ -249,6 +251,7 @@ describe("memory flush sends only what changed since the last successful flush",
   });
 
   it("a stale reset after a failed trim flush still flushes the turns written since compaction", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(BEFORE_IDLE_LIMIT) });
     let flushAttempts = 0;
     const complete = vi.fn(async (params: Call) => {
       const sys = params.system ?? "";
@@ -261,13 +264,13 @@ describe("memory flush sends only what changed since the last successful flush",
       return mkAssistant("trim-reply");
     });
     const agent = await setupAgent(complete, 120_000, 1);
-    seedSession("trim-stale", markedLines("TRIM", 30));
+    seedSession("trim-stale", markedLines("TRIM", 30, BEFORE_IDLE_LIMIT));
 
     expect(await agent.chat("trim-stale", "hello-before-reset")).toBe("trim-reply");
     expect(complete.mock.calls.filter(isCompaction)).toHaveLength(1);
     expect(flushCalls(complete).some((flush) => flush.includes("hello-before-reset"))).toBe(false);
 
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 60_000 });
+    vi.setSystemTime(new Date(AFTER_IDLE_LIMIT));
     expect(await agent.chat("trim-stale", "after-idle")).toContain("trim-reply");
     await drain("trim-stale");
 
