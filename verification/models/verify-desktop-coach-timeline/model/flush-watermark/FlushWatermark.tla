@@ -9,9 +9,16 @@
  * memory_write or ledger_append tool inside runMemoryFlush; the flush can make
  * more model calls after its first write.
  *
+ * Every episode ends a part of the chat. A part whose flush has to wait stays
+ * above the watermark when its episode is committed, so a later job can find
+ * several parts. It flushes them one after another, the oldest first, and its
+ * summary then takes from the same maintenance calls.
+ *
  * Mirrors:
  *   packages/engine/src/agent/compaction-job.ts
- *     runCompactionJob, flushThrough, chargedFlush, summarizeRange
+ *     runCompactionJob, flushEachPart, flushThrough, chargedFlush, summarizeRange
+ *   packages/engine/src/agent/episode-summary.ts
+ *     summarizeEpisode (EPISODE_SUMMARY_MAX_CALLS)
  *   packages/engine/src/agent/memory-flush.ts
  *     runMemoryFlush (onWrite inside the write tools)
  *   packages/engine/src/agent/compaction-scheduler.ts
@@ -59,6 +66,11 @@ CONSTANTS
   ExhaustedBudgetKeepsWatermark,           \* Holding guard (TRUE in current code)
   SaveWithTooFewCallsWaits,                \* Holding guard (TRUE in current code)
   FlushWindowStartsAtWatermark,            \* Holding guard (TRUE in current code)
+  EachPartHasItsOwnFlush,                  \* Holding guard (TRUE in current code)
+  OldestPartFlushesFirst,                  \* Holding guard (TRUE in current code)
+  FirstWriteMovesWatermarkToPartEnd,       \* Holding guard (TRUE in current code)
+  StoppedPartHoldsNewerParts,              \* Holding guard (TRUE in current code)
+  FurtherFlushKeepsSummaryCalls,           \* Holding guard (TRUE in current code)
   FlushWindowSkipsLegacyFlushed,           \* Holding guard (TRUE in current code)
   DesktopTurnsSkipInRamFlusher,            \* Holding guard (TRUE in current code)
   WatermarkMovesAtFirstWrite,              \* Fixed TL-3 guard (TRUE in current code)
@@ -79,11 +91,16 @@ Kinds == {"none", "pending", "legacyDone", "boundary", "migratedCur", "model", "
           "erased"}
 NeedsFlush == {"pending", "migratedCur", "model", "liveNoModel"}
 
-\* Maintenance model calls left today: "full" is enough for every step of a
-\* flush (FLUSH_MAX_STEPS), "few" is at least one but not enough, "none" is zero.
-CallsLeft == {"none", "few", "full"}
+\* Maintenance model calls left today, in units. A whole flush (FLUSH_MAX_STEPS,
+\* 5 calls) is two units, a whole summary (EPISODE_SUMMARY_MAX_CALLS, 2 calls) is
+\* one, and a day (12 calls) is two whole flushes and one summary.
+FlushCalls == 2
+SummaryCalls == 1
+CallsADay == 5
+CallsLeft == 0..CallsADay
 
 Max(a, b) == IF a >= b THEN a ELSE b
+Min(a, b) == IF a <= b THEN a ELSE b
 MaxOf(S) == CHOOSE x \in S : \A y \in S : y <= x
 MinOf(S) == CHOOSE x \in S : \A y \in S : x <= y
 
@@ -92,9 +109,11 @@ VARIABLES db, run, bad, saw
 vars == <<db, run, bad, saw>>
 
 FreshRun == [
-  job |-> "idle",      \* "idle" | "flushing" | "wrote" | "summarizing"
-  lo |-> 0,            \* window is (lo, cut]
-  cut |-> 0,
+  job |-> "idle",      \* "idle" | "choosing" | "flushing" | "wrote" | "summarizing"
+  lo |-> 0,            \* the flush window is (lo, end], and lo moves from part to part
+  end |-> 0,
+  cut |-> 0,           \* the end of the newest part, which this job summarizes
+  flushes |-> 0,       \* flushes this job has started
   short |-> FALSE,     \* the flush started with too few calls for all its steps
   aborted |-> FALSE,
   turn |-> "idle",     \* "idle" | "running"
@@ -136,14 +155,16 @@ TypeOK ==
   /\ db.top \in 0..MaxSeq
   /\ db.origin \in 1..(MaxSeq + 1)
   /\ db.flushed \in 0..MaxSeq
-  /\ db.episodeLast \in 0..MaxSeq
+  /\ db.ends \subseteq Seqs
   /\ db.budget \in CallsLeft
   /\ db.turns \in 0..MaxTurns
   /\ db.restarts \in 0..MaxRestarts
   /\ db.deletes \in 0..1
-  /\ run.job \in {"idle", "flushing", "wrote", "summarizing"}
+  /\ run.job \in {"idle", "choosing", "flushing", "wrote", "summarizing"}
   /\ run.lo \in 0..MaxSeq
+  /\ run.end \in 0..MaxSeq
   /\ run.cut \in 0..MaxSeq
+  /\ run.flushes \in 0..MaxSeq
   /\ run.short \in BOOLEAN
   /\ run.aborted \in BOOLEAN
   /\ run.turn \in {"idle", "running"}
@@ -152,7 +173,8 @@ TypeOK ==
 ----------------------------------------------------------------------------
 
 \* context-port read(): afterSeq = max(originSeq - 1, newest episode lastSeq).
-TailStart == Max(db.origin - 1, db.episodeLast)
+EpisodeLast == MaxOf(db.ends \cup {0})
+TailStart == Max(db.origin - 1, EpisodeLast)
 
 Live(s) == ~db.ent[s].migrated /\ db.ent[s].kind \notin {"none", "erased"}
 
@@ -176,6 +198,11 @@ InWindow(s, lo, cut) ==
 
 Window(lo, cut) == {s \in Seqs : InWindow(s, lo, cut)}
 
+\* The end of the part that holds entry s, as far as the episodes still show it.
+\* Delete history drops them, and the parts before it are then one.
+PartEnd(s, cut) == MinOf({e \in db.ends \cup {cut} : e >= s})
+SeveralParts(win, cut) == \E a, b \in win : PartEnd(a, cut) # PartEnd(b, cut)
+
 \* One flush run writes memory over the window. A short one stops at its last
 \* call with facts still unsaved, so its entries stay unseen.
 WriteMemory(win, short) ==
@@ -190,30 +217,30 @@ ReadMemory(win) ==
 ----------------------------------------------------------------------------
 
 Init ==
-  /\ \E start \in {FirstTry, RetryAfterLive, RetryAfterInterrupted} :
+  /\ \E start \in {FirstTry, RetryAfterLive, RetryAfterInterrupted}, left \in CallsLeft :
        db = [ent |-> start,
              mem |-> [s \in Seqs |-> IF start[s].kind = "legacyDone"
                                        THEN Mem("yes", TRUE) ELSE Mem("no", FALSE)],
              top |-> IF start = FirstTry THEN 3 ELSE 4,
              origin |-> IF start = FirstTry THEN 3 ELSE 1,
              flushed |-> 0,
-             episodeLast |-> 0,
-             budget |-> "full",
+             ends |-> {},
+             budget |-> left,
              turns |-> 0,
              restarts |-> 0,
              deletes |-> 0]
   /\ run = FreshRun
-  /\ bad = [doubleWithinRun |-> FALSE, doubleAcrossRestart |-> FALSE]
+  /\ bad = [doubleWithinRun |-> FALSE, doubleAcrossRestart |-> FALSE,
+            sharedFlush |-> FALSE]
   /\ saw = [flushedPendingSegment |-> FALSE,
             flushedAfterRestart |-> FALSE,
-            skippedLegacyFlushed |-> FALSE]
+            skippedLegacyFlushed |-> FALSE,
+            flushedSecondPart |-> FALSE]
 
-\* Some or all of the 12 maintenance calls of the day are used, or a new day
-\* starts and all 12 are back.
-BudgetChanges ==
-  /\ \E left \in CallsLeft \ {db.budget} :
-       /\ ~(db.budget = "none" /\ left = "few")
-       /\ db' = [db EXCEPT !.budget = left]
+\* A new day starts, and all 12 maintenance calls are back.
+NewDay ==
+  /\ db.budget # CallsADay
+  /\ db' = [db EXCEPT !.budget = CallsADay]
   /\ UNCHANGED <<run, bad, saw>>
 
 \* The daemon dies at any step; only db survives. A write that neither the
@@ -233,9 +260,22 @@ Restart ==
 ----------------------------------------------------------------------------
 (* runCompactionJob *)
 
-\* read(); tailBudget(); chooseCompactionRange(); flushThrough(): readFlushWindow,
-\* then advance at once (empty window), wait for a new day (not enough calls left
-\* for every step), or flush. The summary may still use the calls that are left.
+JobStops == [FreshRun EXCEPT !.turn = run.turn, !.ramFlushed = run.ramFlushed]
+
+\* flushEachPart after a part whose flush is done, or that had no messages: the
+\* job stops if the signal was aborted meanwhile, else the next part starts.
+AfterPart(end) ==
+  IF run.aborted THEN JobStops
+  ELSE [run EXCEPT !.job = IF end >= run.cut THEN "summarizing" ELSE "choosing",
+                   !.lo = end, !.end = end, !.short = FALSE]
+
+\* flushEachPart after a part that has to wait or whose flush failed.
+AfterStoppedPart(end) ==
+  IF run.aborted THEN JobStops
+  ELSE IF StoppedPartHoldsNewerParts THEN [run EXCEPT !.job = "summarizing"]
+  ELSE AfterPart(end)
+
+\* read(); tailBudget(); chooseCompactionRange().
 JobStarts ==
   /\ run.job = "idle"
   /\ run.turn = "idle"
@@ -243,78 +283,94 @@ JobStarts ==
        /\ db.ent[cut].kind = "model"
        /\ cut > TailStart
        /\ LET lo == IF FlushWindowStartsAtWatermark THEN db.flushed ELSE TailStart
-              win == Window(lo, cut)
-          IN \/ /\ lo >= cut
-                /\ run' = [run EXCEPT !.job = "summarizing", !.lo = lo, !.cut = cut,
-                                      !.aborted = FALSE]
-                /\ UNCHANGED db
-             \/ /\ lo < cut
-                /\ win = {}
-                /\ db' = [db EXCEPT !.flushed = Max(@, cut)]
-                /\ run' = [run EXCEPT !.job = "summarizing", !.lo = lo, !.cut = cut,
-                                      !.aborted = FALSE]
-             \/ /\ lo < cut
-                /\ win # {}
-                /\ (db.budget = "none" \/ (db.budget = "few" /\ SaveWithTooFewCallsWaits))
-                /\ db' = IF ExhaustedBudgetKeepsWatermark THEN db
-                         ELSE [db EXCEPT !.flushed = Max(@, cut)]
-                /\ run' = [run EXCEPT !.job = "summarizing", !.lo = lo, !.cut = cut,
-                                      !.aborted = FALSE]
-             \/ /\ lo < cut
-                /\ win # {}
-                /\ (db.budget = "full" \/ (db.budget = "few" /\ ~SaveWithTooFewCallsWaits))
-                /\ run' = [run EXCEPT !.job = "flushing", !.lo = lo, !.cut = cut,
-                                      !.short = (db.budget = "few"),
-                                      !.aborted = FALSE]
-                /\ UNCHANGED db
+          IN run' = [JobStops EXCEPT !.job = IF lo >= cut THEN "summarizing" ELSE "choosing",
+                                     !.lo = lo, !.end = lo, !.cut = cut]
+  /\ UNCHANGED <<db, bad, saw>>
+
+\* flushThrough() for the next part: readFlushWindow, then advance at once (empty
+\* window), wait for a new day (not enough calls left), or flush. A first flush
+\* needs the calls for every step, a further one also those of the summary.
+PartStarts ==
+  /\ run.job = "choosing"
+  /\ LET borders == {e \in db.ends : run.lo < e /\ e < run.cut}
+         end == IF EachPartHasItsOwnFlush /\ OldestPartFlushesFirst
+                  THEN MinOf(borders \cup {run.cut}) ELSE run.cut
+         lo == IF EachPartHasItsOwnFlush /\ ~OldestPartFlushesFirst
+                 THEN MaxOf(borders \cup {run.lo}) ELSE run.lo
+         needed == FlushCalls + IF run.flushes > 0 /\ FurtherFlushKeepsSummaryCalls
+                                  THEN SummaryCalls ELSE 0
+     IN IF Window(lo, end) = {}
+          THEN /\ db' = [db EXCEPT !.flushed = Max(@, end)]
+               /\ run' = AfterPart(end)
+        ELSE IF db.budget = 0 \/ (db.budget < needed /\ SaveWithTooFewCallsWaits)
+          THEN /\ db' = IF ExhaustedBudgetKeepsWatermark THEN db
+                        ELSE [db EXCEPT !.flushed = Max(@, end)]
+               /\ run' = AfterStoppedPart(end)
+        ELSE /\ run' = [run EXCEPT !.job = "flushing", !.lo = lo, !.end = end,
+                                   !.flushes = @ + 1,
+                                   !.short = (db.budget < FlushCalls)]
+             /\ UNCHANGED db
   /\ UNCHANGED <<bad, saw>>
 
 \* The first memory_write or ledger_append of this flush.
 FlushWrites ==
   /\ run.job = "flushing"
-  /\ LET win == Window(run.lo, run.cut)
+  /\ LET win == Window(run.lo, run.end)
      IN /\ db' = [db EXCEPT !.mem = WriteMemory(win, run.short),
-                            !.flushed = IF WatermarkMovesAtFirstWrite
-                                          THEN Max(@, run.cut) ELSE @]
+                            !.flushed = IF ~WatermarkMovesAtFirstWrite THEN @
+                                        ELSE IF FirstWriteMovesWatermarkToPartEnd
+                                          THEN Max(@, run.end) ELSE Max(@, run.cut)]
         /\ bad' = [bad EXCEPT !.doubleWithinRun = @ \/ DoubleWithin(win),
-                              !.doubleAcrossRestart = @ \/ DoubleAcross(win)]
+                              !.doubleAcrossRestart = @ \/ DoubleAcross(win),
+                              !.sharedFlush = @ \/ SeveralParts(win, run.cut)]
         /\ saw' = [saw EXCEPT
                      !.flushedPendingSegment = @ \/ \E s \in win : db.ent[s].kind = "pending",
                      !.flushedAfterRestart = @ \/ db.restarts > 0,
                      !.skippedLegacyFlushed = @ \/ \E s \in Seqs :
-                                                   /\ run.lo < s /\ s <= run.cut
+                                                   /\ run.lo < s /\ s <= run.end
                                                    /\ db.ent[s].kind = "legacyDone"
-                                                   /\ s \notin win]
+                                                   /\ s \notin win,
+                     !.flushedSecondPart = @ \/ run.flushes > 1]
   /\ run' = [run EXCEPT !.job = "wrote"]
 
-\* runMemoryFlush returns; flushThrough advances the watermark to the cut;
-\* runCompactionJob stops if the signal was aborted meanwhile.
+\* chargedFlush: a flush takes the calls it made from the day, at most a whole flush.
+AfterFlushCalls(used) == db.budget - Min(used, db.budget)
+
+\* runMemoryFlush returns, and flushThrough advances the watermark to the end of
+\* the part.
 FlushReturns ==
   /\ run.job \in {"flushing", "wrote"}
-  /\ db' = [db EXCEPT !.flushed = Max(@, run.cut),
-                      !.mem = IF run.job = "wrote" \/ run.short
-                                THEN @ ELSE ReadMemory(Window(run.lo, run.cut))]
-  /\ run' = [run EXCEPT !.job = IF run.aborted THEN "idle" ELSE "summarizing"]
-  /\ UNCHANGED <<bad, saw>>
+  /\ LET win == Window(run.lo, run.end)
+     IN /\ \E used \in 0..FlushCalls :
+             db' = [db EXCEPT !.flushed = Max(@, run.end),
+                              !.budget = AfterFlushCalls(used),
+                              !.mem = IF run.job = "wrote" \/ run.short
+                                        THEN @ ELSE ReadMemory(win)]
+        /\ bad' = [bad EXCEPT !.sharedFlush = @ \/ SeveralParts(win, run.cut)]
+  /\ run' = AfterPart(run.end)
+  /\ UNCHANGED saw
 
 \* runMemoryFlush throws: a provider error, or the abort from a new athlete
-\* message. catch: if (wrote) advance; if (signal.aborted) return.
+\* message. catch: if (wrote) advance. No newer part is flushed in this job.
 FlushThrows ==
   /\ run.job \in {"flushing", "wrote"}
   /\ LET advance == IF run.job = "wrote"
                       THEN FailedFlushAfterWriteAdvancesWatermark
                       ELSE ~FlushFailureWithoutWriteKeepsWatermark
-     IN db' = IF advance THEN [db EXCEPT !.flushed = Max(@, run.cut)] ELSE db
-  /\ run' = [run EXCEPT !.job = IF run.aborted THEN "idle" ELSE "summarizing"]
+     IN \E used \in 0..FlushCalls :
+          db' = [db EXCEPT !.flushed = IF advance THEN Max(@, run.end) ELSE @,
+                           !.budget = AfterFlushCalls(used)]
+  /\ run' = AfterStoppedPart(run.end)
   /\ UNCHANGED <<bad, saw>>
 
 \* summarizeRange and commitEpisode, or the summary fails, is aborted or is stale.
 JobEnds ==
   /\ run.job = "summarizing"
-  /\ \/ /\ ~run.aborted
-        /\ db' = [db EXCEPT !.episodeLast = Max(@, run.cut)]
-     \/ UNCHANGED db
-  /\ run' = [run EXCEPT !.job = "idle"]
+  /\ \E used \in 0..Min(SummaryCalls, db.budget), committed \in BOOLEAN :
+       /\ committed => ~run.aborted
+       /\ db' = [db EXCEPT !.budget = @ - used,
+                           !.ends = IF committed THEN @ \cup {run.cut} ELSE @]
+  /\ run' = JobStops
   /\ UNCHANGED <<bad, saw>>
 
 ----------------------------------------------------------------------------
@@ -375,16 +431,17 @@ DeleteHistory ==
        IN db' = [db EXCEPT !.ent = ent2,
                            !.origin = origin2,
                            !.flushed = Max(@, raised),
-                           !.episodeLast = IF \E s \in gone : s <= db.episodeLast THEN 0 ELSE @,
+                           !.ends = IF \E s \in gone : s <= EpisodeLast THEN {} ELSE @,
                            !.deletes = 1]
   /\ UNCHANGED <<run, bad, saw>>
 
 ----------------------------------------------------------------------------
 
 Next ==
-  \/ BudgetChanges
+  \/ NewDay
   \/ Restart
   \/ JobStarts
+  \/ PartStarts
   \/ FlushWrites
   \/ FlushReturns
   \/ FlushThrows
@@ -409,9 +466,18 @@ NoDoubleFlushAcrossRestart == ~bad.doubleAcrossRestart
 NoSkippedTurn ==
   \A s \in Seqs : (s <= db.flushed /\ db.ent[s].kind \in NeedsFlush) => db.mem[s].seen
 
+\* No flush reads two parts whose border an episode still shows.
+NoFlushSharedByParts == ~bad.sharedFlush
+
+\* A job that flushed more than one part still has every call its summary can use.
+SummaryKeepsItsCalls ==
+  (run.job = "summarizing" /\ run.flushes > 1) => db.budget >= SummaryCalls
+
 (* Witnesses: each must be violated, or its rule may be vacuous. *)
 WitnessLegacyFlushedSkipped == ~saw.skippedLegacyFlushed
 WitnessFlushAfterRestart == ~saw.flushedAfterRestart
 WitnessPendingSegmentFlushed == ~saw.flushedPendingSegment
+WitnessSecondPartFlushed == ~saw.flushedSecondPart
+WitnessSummaryAfterTwoFlushes == ~(run.job = "summarizing" /\ run.flushes > 1)
 
 =============================================================================

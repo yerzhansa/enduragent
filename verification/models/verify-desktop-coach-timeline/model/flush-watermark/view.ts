@@ -20,6 +20,7 @@ const memory = (v: Vars): string => {
 };
 
 export const state = (v: Vars) => {
+  if (v.run.job === "choosing") return "Choosing the next part to flush";
   if (v.run.job === "flushing") return "Flush running, nothing written yet";
   if (v.run.job === "wrote") return "Flush wrote memory, watermark not moved yet";
   if (v.run.job === "summarizing") return "Summarizing the range";
@@ -40,9 +41,10 @@ export const colors = {
 };
 
 const STEP: Record<string, string> = {
-  BudgetChanges: "calls of the daily budget are used, or it renews",
+  NewDay: "a new day renews the daily budget",
   Restart: "the daemon is killed and starts again",
-  JobStarts: "compaction reads what to flush",
+  JobStarts: "compaction chooses its range",
+  PartStarts: "compaction reads the next part to flush",
   FlushWrites: "the flush saves its first memory line",
   FlushReturns: "the flush finishes and the watermark moves",
   FlushThrows: "the flush fails or is aborted",
