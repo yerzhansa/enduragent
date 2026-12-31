@@ -438,6 +438,12 @@ const OLDEST: [number, number] = [1, 10];
 const MIDDLE: [number, number] = [11, 20];
 const NEWEST: [number, number] = [21, 30];
 
+function leaveNoMessagesInTheOldest(port: MemoryConversation): void {
+  const read = port.readFlushWindow.bind(port);
+  port.readFlushWindow = async (afterSeq, throughSeq) =>
+    throughSeq === OLDEST[1] ? [] : read(afterSeq, throughSeq);
+}
+
 describe("a background compaction job with parts that wait for their save", () => {
   it("saves each part by itself, the oldest first, and passes only that part at its first write", async () => {
     const port = await conversationWithTwoWaitingParts();
@@ -494,9 +500,7 @@ describe("a background compaction job with parts that wait for their save", () =
 
   it("passes a part without messages and needs no call for it", async () => {
     const port = await conversationWithTwoWaitingParts();
-    const read = port.readFlushWindow.bind(port);
-    port.readFlushWindow = async (afterSeq, throughSeq) =>
-      throughSeq === OLDEST[1] ? [] : read(afterSeq, throughSeq);
+    leaveNoMessagesInTheOldest(port);
     const { saves, flush } = recordingSaves(async () => ({ steps: 5 }));
 
     await runCompactionJob(job(port, { run: dayWith(5), flush }));
@@ -686,6 +690,21 @@ describe("a shortening that needs a second job", () => {
       [9, 10],
     ]);
     expect(port.committed).toMatchObject([{ firstSeq: 1, lastSeq: 10 }]);
+  });
+
+  it("asks only for the calls of one save when the older part had no messages", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    leaveNoMessagesInTheOldest(port);
+    const { saves } = await firstJobOf(port, 7, {
+      firstSave: async () => {
+        throw new Error("flush provider down");
+      },
+    });
+    expect(port.flushedThroughSeq).toBe(OLDEST[1]);
+
+    await triesAgain();
+
+    expect(saves).toEqual([MIDDLE, MIDDLE]);
   });
 
   it("asks only for the calls of one save again on a new day", async () => {
