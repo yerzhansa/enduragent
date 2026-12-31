@@ -17,6 +17,7 @@ import { linesStoredIn } from "./helpers/repeating-ai.js";
 vi.mock("../src/agent/codex/responses.js", () => ({ codexResponses: vi.fn() }));
 
 const EARLIER = "### Earlier notes";
+const GAP = "Some lines are left out here, so the name above may not fit the lines below.";
 const FLUSHES = 20;
 const LINE_CHARS = 60;
 const MAX_CHARS_KEPT_ABOVE_THE_CUT = 300;
@@ -87,7 +88,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         block: "a block of plain lines below a heading",
         stored: ["### Knees", ...RIGHT],
         cutAt: RIGHT[6],
-        kept: ["### Knees", ...RIGHT.slice(2)],
+        kept: ["### Knees", GAP, ...RIGHT.slice(2)],
       },
       {
         block: "a block with two names in it, and never the name of the first part",
@@ -99,13 +100,13 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         block: "a list below a plain line",
         stored: ["Takes now", ...PILLS],
         cutAt: PILLS[10],
-        kept: ["Takes now", ...PILLS.slice(6)],
+        kept: ["Takes now", `- ${GAP}`, ...PILLS.slice(6)],
       },
       {
         block: "a list below the second plain line of a block",
         stored: ["Takes no more", "- Aspirin", "Takes now", ...PILLS],
         cutAt: PILLS[10],
-        kept: ["Takes now", ...PILLS.slice(6)],
+        kept: ["Takes now", `- ${GAP}`, ...PILLS.slice(6)],
       },
       {
         block: "a block with only a short part above the cut",
@@ -146,6 +147,7 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         kept: [
           "### Knees",
           "- Left knee",
+          `  - ${GAP}`,
           LEFT_ITEMS.map(indented)[5],
           "- Right knee",
           ...RIGHT_ITEMS.map(indented),

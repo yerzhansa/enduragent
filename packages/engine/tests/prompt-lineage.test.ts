@@ -29,7 +29,7 @@ const base: PromptLineageInput = {
 describe("computePromptLineage", () => {
   it("pins lineage for the default rule-block set", () => {
     const lineage = computePromptLineage({ ...base, ruleBlocks: staticRuleBlocks() });
-    expect(lineage.templateHash).toBe("672f3cd3172cc047");
+    expect(lineage.templateHash).toBe("a7be129764b42ecc");
   });
 
   it("is deterministic and produces sha256-16 hashes", () => {

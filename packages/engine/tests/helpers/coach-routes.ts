@@ -107,6 +107,7 @@ export async function chatThrough(
   { llm, answer }: ChatRoute,
   { root, memory }: { readonly root: string; readonly memory: Memory },
   model: ScriptedModel,
+  chatId = "chat-1",
 ): Promise<string> {
   let instructions = "";
   const agent = new CoachAgent(sport, {
@@ -116,6 +117,6 @@ export async function chatThrough(
       generate: ({ options }) => answer(model, options, (text) => void (instructions = text)),
     }),
   });
-  await agent.chat("chat-1", "Something new happened.");
+  await agent.chat(chatId, "Something new happened.");
   return instructions;
 }
