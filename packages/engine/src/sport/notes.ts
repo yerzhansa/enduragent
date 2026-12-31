@@ -100,8 +100,11 @@ function needsAGapLine(
 ): boolean {
   if (above === undefined || rowBelow(above) === line.row) return false;
   if (!line.isHeadingOrLabel) return true;
-  const leftOut = stored.filter(({ row }) => row > above.row && row < line.row);
-  return leftOut.some((other) => !other.isHeadingOrLabel && parentOf(other) === parentOf(line));
+  const canNameTheLine = (other: PlacedLine): boolean =>
+    !other.isHeadingOrLabel && (other.level <= line.level || parentOf(other) === parentOf(line));
+  return stored.some(
+    (other) => other.row > above.row && other.row < line.row && canNameTheLine(other),
+  );
 }
 
 export interface RestOfTheNotes {
