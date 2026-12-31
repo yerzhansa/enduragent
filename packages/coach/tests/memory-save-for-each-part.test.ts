@@ -1,0 +1,226 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { API_KEY } from "../../engine/tests/helpers/coach-routes.js";
+import { FLUSH_ROUTES } from "../../engine/tests/helpers/flush-routes.js";
+import {
+  ChatOnADailyLimit,
+  fiveNewFacts,
+  notesOf,
+  type NewFact,
+  type SaveRoute,
+} from "./helpers/chat-on-a-daily-limit.js";
+import { episodes, episodeText, tempRoot } from "./helpers/continuous-coach.js";
+
+vi.mock("../../engine/src/agent/codex/responses.js", () => ({ codexResponses: vi.fn() }));
+
+const FIRST = fiveNewFacts("my knee", "medical-history");
+const SECOND = fiveNewFacts("my back", "cycling-history");
+const THIRD = fiveNewFacts("my stomach", "notes");
+
+const cleanups: (() => void | Promise<void>)[] = [];
+
+beforeEach(() => {
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+type Part = readonly NewFact[];
+
+async function chatWithWaitingParts(
+  parts: readonly Part[],
+  { callsLeft = 0, route }: { readonly callsLeft?: number; readonly route?: SaveRoute } = {},
+): Promise<ChatOnADailyLimit> {
+  const chat = new ChatOnADailyLimit(tempRoot(cleanups), parts.flat(), route);
+  cleanups.push(() => chat.close());
+  chat.leaveCallsForToday(callsLeft);
+  await chat.start();
+  const [first = [], ...later] = parts;
+  await chat.aLongChatStartsWith(first);
+  for (const part of later) {
+    await chat.athleteSays(part);
+    await chat.isShortened();
+  }
+  expect(chat.savesTried()).toBe(0);
+  chat.nextDay();
+  return chat;
+}
+
+const partsInEachSave = (chat: ChatOnADailyLimit, parts: readonly Part[]): number[][] =>
+  chat
+    .textsOfTheSaves()
+    .map((text) =>
+      parts.flatMap((part, index) =>
+        part.some(({ said }) => text.includes(said)) ? [index + 1] : [],
+      ),
+    );
+
+const inAnyOrder = (lines: readonly string[]): string[] => [...lines].sort();
+
+describe("two parts of the chat that wait for their save", { timeout: 30_000 }, () => {
+  const TWO_PARTS = [FIRST, SECOND];
+
+  it.each(FLUSH_ROUTES.flatMap((route) => [1, 2, 3, 4].map((callsLeft) => ({ route, callsLeft }))))(
+    "each get a save of their own on the next day, and no fact is lost, with $callsLeft calls left on the first day, through $route.route",
+    async ({ route, callsLeft }) => {
+      const chat = await chatWithWaitingParts(TWO_PARTS, { callsLeft, route });
+
+      const summaries = await chat.isShortened();
+
+      expect(chat.notesKept()).toEqual(notesOf(TWO_PARTS.flat()));
+      expect(partsInEachSave(chat, TWO_PARTS)).toEqual([[1], [2]]);
+      expect(await chat.savedUpTo()).toBe(await chat.replacedUpTo());
+      expect(summaries).toEqual(["summary"]);
+    },
+  );
+
+  it("do not store a fact twice that the athlete said in both", async () => {
+    const saidTwice = FIRST.slice(3);
+    const chat = await chatWithWaitingParts([saidTwice, saidTwice]);
+
+    await chat.isShortened();
+
+    const saves = chat.textsOfTheSaves();
+    const [, allergy] = notesOf(saidTwice);
+    expect(partsInEachSave(chat, [saidTwice])).toEqual([[1], [1]]);
+    expect(saves.map((text) => text.includes(String(allergy)))).toEqual([false, true]);
+    expect(chat.notesLineByLine()).toEqual(notesOf(saidTwice));
+  });
+
+  it("are both done when the first has nothing to save", async () => {
+    const parts = [[], SECOND];
+    const chat = await chatWithWaitingParts(parts);
+
+    await chat.isShortened();
+
+    expect(partsInEachSave(chat, parts)).toEqual([[], [2]]);
+    expect(chat.notesKept()).toEqual(notesOf(SECOND));
+    expect(await chat.savedUpTo()).toBe(await chat.replacedUpTo());
+  });
+
+  it("the second is still saved when the athlete deletes the first", async () => {
+    const chat = new ChatOnADailyLimit(tempRoot(cleanups), TWO_PARTS.flat());
+    cleanups.push(() => chat.close());
+    chat.leaveCallsForToday(0);
+    await chat.start();
+    await chat.aLongChatStartsWith(FIRST);
+    await chat.isShortened();
+    chat.daysLater(100);
+    chat.leaveCallsForToday(0);
+    await chat.aLongChatStartsWith(SECOND);
+    await chat.isShortened();
+    expect(await episodes(chat.coach.repository)).toHaveLength(2);
+    expect(await chat.savedUpTo()).toBe(0);
+
+    await chat.coach.timeline.operations.deleteConversationHistory({
+      scope: "older-than-90-days",
+    });
+    chat.nextDay();
+    await chat.isShortened();
+
+    expect(partsInEachSave(chat, TWO_PARTS)).toEqual([[2]]);
+    expect(chat.notesKept()).toEqual(notesOf(SECOND));
+  });
+});
+
+describe("three full parts that wait, with calls for two of them", { timeout: 30_000 }, () => {
+  it("the oldest two are saved, the third waits for a later day, and no fact is lost", async () => {
+    const parts = [FIRST, SECOND, THIRD];
+    const chat = await chatWithWaitingParts(parts);
+    const secondPart = await chat.replacedUpTo();
+
+    const summaries = await chat.isShortened();
+
+    expect(partsInEachSave(chat, parts)).toEqual([[1], [2]]);
+    expect(chat.notesKept()).toEqual(notesOf([...FIRST, ...SECOND]));
+    expect(await chat.savedUpTo()).toBe(secondPart);
+    expect(summaries).toEqual(["summary"]);
+
+    chat.nextDay();
+    await chat.isShortened();
+
+    expect(partsInEachSave(chat, parts)).toEqual([[1], [2], [3], []]);
+    expect(chat.notesKept()).toEqual(notesOf(parts.flat()));
+  });
+});
+
+describe("the summary of a day that catches up", { timeout: 30_000 }, () => {
+  it.each([
+    { waiting: "two full parts", callsLeft: 10, parts: [FIRST, SECOND], savedToday: [[1]] },
+    { waiting: "two full parts", callsLeft: 11, parts: [FIRST, SECOND], savedToday: [[1]] },
+    { waiting: "two full parts", callsLeft: 12, parts: [FIRST, SECOND], savedToday: [[1], [2]] },
+    {
+      waiting: "two short parts and a full one",
+      callsLeft: 12,
+      parts: [FIRST.slice(3), SECOND.slice(3), THIRD],
+      savedToday: [[1], [2]],
+    },
+  ])(
+    "is written by the AI, also when its form is wrong once, with $waiting and $callsLeft calls left",
+    async ({ callsLeft, parts, savedToday }) => {
+      const chat = await chatWithWaitingParts(parts);
+      chat.leaveCallsForToday(callsLeft);
+      const summaries = ["A summary without its headings."];
+      chat.provider.answers.compact = () => summaries.shift() ?? episodeText("My rides.");
+
+      const kinds = await chat.isShortened();
+
+      expect(kinds).toEqual(["summary"]);
+      expect(chat.provider.calls("compact")).toHaveLength(2);
+      expect(partsInEachSave(chat, parts)).toEqual(savedToday);
+
+      chat.nextDay();
+      await chat.isShortened();
+
+      expect(chat.notesKept()).toEqual(notesOf(parts.flat()));
+    },
+  );
+});
+
+describe("a stop while two waiting parts are saved", { timeout: 30_000 }, () => {
+  const STOPS = [
+    {
+      stop: "the program stops",
+      happens: (chat: ChatOnADailyLimit) => chat.isKilledAndStartsAgain(),
+    },
+    {
+      stop: "the athlete writes",
+      happens: async (chat: ChatOnADailyLimit) => {
+        await chat.athleteAsks("Good morning.", API_KEY);
+      },
+    },
+  ];
+
+  it.each(STOPS)(
+    "before the second one has written: every fact is saved once, when $stop",
+    async ({ happens }) => {
+      const chat = await chatWithWaitingParts([FIRST, SECOND]);
+      await chat.isShortenedUntilASaveHangs({ save: 2, savedBefore: [] });
+
+      await happens(chat);
+      await chat.isShortened();
+
+      expect(inAnyOrder(chat.notesLineByLine())).toEqual(
+        inAnyOrder(notesOf([...FIRST, ...SECOND])),
+      );
+    },
+  );
+
+  it.each(STOPS)(
+    "after the second one has written once: only the rest of that part is missing, when $stop",
+    async ({ happens }) => {
+      const chat = await chatWithWaitingParts([FIRST, SECOND]);
+      const savedBefore = SECOND.slice(0, 1);
+      await chat.isShortenedUntilASaveHangs({ save: 2, savedBefore });
+
+      await happens(chat);
+      await chat.isShortened();
+
+      expect(inAnyOrder(chat.notesLineByLine())).toEqual(
+        inAnyOrder(notesOf([...FIRST, ...savedBefore])),
+      );
+    },
+  );
+});

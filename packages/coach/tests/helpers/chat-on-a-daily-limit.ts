@@ -11,6 +11,7 @@ import type {
   ScriptedModel,
 } from "../../../engine/tests/helpers/scripted-cli-programs.js";
 import {
+  abortable,
   DAY_MS,
   episodes,
   FIRST_DAY_MS,
@@ -99,10 +100,17 @@ class MakesOneCallInEachStep implements ScriptedModel {
   }
 }
 
+export interface HangingSave {
+  readonly save: number;
+  readonly savedBefore: readonly NewFact[];
+}
+
 class SavingProvider extends StubProvider {
   answerInChat:
     | ((options: ModelTransportRequest["options"]) => Promise<GenerateResult>)
     | undefined;
+  hangsIn: HangingSave | undefined;
+  hangs = false;
 
   constructor(
     public route: SaveRoute,
@@ -119,7 +127,21 @@ class SavingProvider extends StubProvider {
     }
     if (options.caller !== "flush") return super.generate(request);
     this.requests.push(request);
+    if (this.calls("flush").length === this.hangsIn?.save) {
+      return this.hang(options, this.hangsIn.savedBefore);
+    }
     return this.route.llmFor(new SavesOneFactInEachStep(this.facts)).generate(options);
+  }
+
+  private async hang(
+    { tools, signal }: ModelTransportRequest["options"],
+    savedBefore: readonly NewFact[],
+  ): Promise<GenerateResult> {
+    for (const { call } of savedBefore) {
+      await tools?.[call.name]?.execute?.(call.input, { toolCallId: call.name, messages: [] });
+    }
+    this.hangs = true;
+    return abortable(signal);
   }
 }
 
@@ -127,6 +149,7 @@ export class ChatOnADailyLimit {
   readonly provider: SavingProvider;
   readonly clock: Clock = { ms: FIRST_DAY_MS };
   private running: ContinuousCoach | undefined;
+  private readonly killed: ContinuousCoach[] = [];
 
   constructor(
     private readonly root: string,
@@ -155,6 +178,12 @@ export class ChatOnADailyLimit {
     const { running } = this;
     this.running = undefined;
     await running?.close();
+    for (const coach of this.killed.splice(0)) await coach.close();
+  }
+
+  async isKilledAndStartsAgain(): Promise<void> {
+    this.killed.push(this.coach);
+    await this.start();
   }
 
   async restart(route: SaveRoute = this.provider.route): Promise<void> {
@@ -164,6 +193,7 @@ export class ChatOnADailyLimit {
   }
 
   leaveCallsForToday(left: number): void {
+    if (left === CALLS_A_DAY) return;
     usageLedgerPort(this.root).append({
       ts: this.clock.ms,
       kind: "generate",
@@ -229,6 +259,21 @@ export class ChatOnADailyLimit {
     );
     await timeline.compaction.settled();
     return (await episodes(repository)).slice(before).map(({ kind }) => kind);
+  }
+
+  async isShortenedUntilASaveHangs(hangsIn: HangingSave): Promise<void> {
+    const { provider } = this;
+    const { repository, timeline } = this.coach;
+    const before = (await episodes(repository)).length;
+    provider.hangsIn = hangsIn;
+    await this.goesOn(TURNS_THAT_FILL_THE_CHAT_AGAIN);
+    timeline.compaction.request();
+    await vi.waitFor(
+      async () => expect(provider.hangs || (await episodes(repository)).length > before).toBe(true),
+      { timeout: 20_000 },
+    );
+    expect(this.savesTried()).toBe(hangsIn.save);
+    provider.hangsIn = undefined;
   }
 
   async replacedUpTo(): Promise<number> {

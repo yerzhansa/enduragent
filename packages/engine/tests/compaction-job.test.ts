@@ -383,3 +383,168 @@ describe("background compaction job", () => {
     expect(charged).toEqual([3]);
   });
 });
+
+function dayWith(calls: number, overrides: Partial<CompactionRunContext> = {}) {
+  let left = calls;
+  return run({
+    modelCallsLeft: () => left,
+    chargeModelCalls: (used) => {
+      left -= used;
+    },
+    ...overrides,
+  });
+}
+
+const TURNS_IN_A_PART = 10;
+
+async function conversationWithTwoWaitingParts(): Promise<MemoryConversation> {
+  const port = conversation(2 * TURNS_IN_A_PART);
+  for (let part = 0; part < 2; part += 1) {
+    await runCompactionJob(job(port, { run: dayWith(0) }));
+    const next = port.entries.length + 1;
+    port.entries.push(...Array.from({ length: TURNS_IN_A_PART }, (_, index) => turn(next + index)));
+  }
+  expect(port.committed.map(({ lastSeq }) => lastSeq)).toEqual([10, 20]);
+  expect(port.flushedThroughSeq).toBe(0);
+  return port;
+}
+
+function turnsIn(messages: readonly ModelMessage[]): [number, number] {
+  const turns = messages.map(({ content }) => Number(String(content).split(" ")[1]));
+  return [Math.min(...turns), Math.max(...turns)];
+}
+
+type Save = CompactionJobInput["flush"];
+
+function recordingSaves(save: Save) {
+  const saves: [number, number][] = [];
+  const flush: Save = (messages, options) => {
+    saves.push(turnsIn(messages));
+    return save(messages, options);
+  };
+  return { saves, flush };
+}
+
+const OLDEST: [number, number] = [1, 10];
+const MIDDLE: [number, number] = [11, 20];
+const NEWEST: [number, number] = [21, 30];
+
+describe("a background compaction job with parts that wait for their save", () => {
+  it("saves each part by itself, the oldest first, and passes only that part at its first write", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const atFirstWrite: number[] = [];
+    const { saves, flush } = recordingSaves(async (_messages, { beforeWrite }) => {
+      await beforeWrite();
+      atFirstWrite.push(port.flushedThroughSeq);
+      return { steps: 2 };
+    });
+
+    const outcome = await runCompactionJob(job(port, { run: dayWith(12), flush }));
+
+    expect(saves).toEqual([OLDEST, MIDDLE, NEWEST]);
+    expect(atFirstWrite).toEqual([10, 20, 30]);
+    expect(outcome).toMatchObject({ status: "committed", kind: "summary" });
+  });
+
+  it.each([
+    { calls: 4, steps: 5, saved: [] },
+    { calls: 5, steps: 5, saved: [OLDEST] },
+    { calls: 6, steps: 5, saved: [OLDEST] },
+    { calls: 7, steps: 1, saved: [OLDEST] },
+    { calls: 8, steps: 1, saved: [OLDEST, MIDDLE] },
+    { calls: 10, steps: 5, saved: [OLDEST] },
+    { calls: 11, steps: 5, saved: [OLDEST] },
+    { calls: 12, steps: 5, saved: [OLDEST, MIDDLE] },
+    { calls: 12, steps: 3, saved: [OLDEST, MIDDLE] },
+    { calls: 12, steps: 2, saved: [OLDEST, MIDDLE, NEWEST] },
+  ])(
+    "asks before each part if a whole save fits, and after the first save also the two calls of the summary: $calls calls, $steps in each save",
+    async ({ calls, steps, saved }) => {
+      const port = await conversationWithTwoWaitingParts();
+      const { saves, flush } = recordingSaves(async () => ({ steps }));
+
+      await runCompactionJob(job(port, { run: dayWith(calls), flush }));
+
+      expect(saves).toEqual(saved);
+      expect(port.flushedThroughSeq).toBe(saved.length * TURNS_IN_A_PART);
+    },
+  );
+
+  it("goes on after a part with nothing to save", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves, flush } = recordingSaves(async (messages, { beforeWrite }) => {
+      if (turnsIn(messages)[0] !== OLDEST[0]) await beforeWrite();
+      return { steps: 1 };
+    });
+
+    await runCompactionJob(job(port, { run: dayWith(12), flush }));
+
+    expect(saves).toEqual([OLDEST, MIDDLE, NEWEST]);
+    expect(port.flushedThroughSeq).toBe(30);
+  });
+
+  it("passes a part without messages and needs no call for it", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const read = port.readFlushWindow.bind(port);
+    port.readFlushWindow = async (afterSeq, throughSeq) =>
+      throughSeq === OLDEST[1] ? [] : read(afterSeq, throughSeq);
+    const { saves, flush } = recordingSaves(async () => ({ steps: 5 }));
+
+    await runCompactionJob(job(port, { run: dayWith(5), flush }));
+
+    expect(saves).toEqual([MIDDLE]);
+    expect(port.flushedThroughSeq).toBe(20);
+  });
+
+  it.each([
+    { when: "before it has written", writes: false, savedThrough: 0 },
+    { when: "after it has written", writes: true, savedThrough: 10 },
+  ])(
+    "tries no newer part when the save of the oldest fails $when",
+    async ({ writes, savedThrough }) => {
+      const port = await conversationWithTwoWaitingParts();
+      const { saves, flush } = recordingSaves(async (_messages, { beforeWrite }) => {
+        if (writes) await beforeWrite();
+        throw new Error("flush provider down");
+      });
+
+      const outcome = await runCompactionJob(job(port, { run: dayWith(12), flush }));
+
+      expect(saves).toEqual([OLDEST]);
+      expect(port.flushedThroughSeq).toBe(savedThrough);
+      expect(outcome).toMatchObject({ status: "committed", kind: "summary" });
+    },
+  );
+
+  it("starts no further save once the athlete has written", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const controller = new AbortController();
+    const { saves, flush } = recordingSaves(async () => {
+      controller.abort();
+      return { steps: 1 };
+    });
+
+    const outcome = await runCompactionJob(
+      job(port, { run: dayWith(12, { signal: controller.signal }), flush }),
+    );
+
+    expect(saves).toEqual([OLDEST]);
+    expect(port.flushedThroughSeq).toBe(10);
+    expect(outcome).toEqual({ status: "aborted" });
+  });
+
+  it("reads parts together, and skips none, where it no longer knows the border between them", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const read = port.read.bind(port);
+    port.read = async () => {
+      const snapshot = await read();
+      return { ...snapshot, episodes: snapshot.episodes.slice(-1) };
+    };
+    const { saves, flush } = recordingSaves(async () => ({ steps: 1 }));
+
+    await runCompactionJob(job(port, { run: dayWith(12), flush }));
+
+    expect(saves).toEqual([[1, 20], NEWEST]);
+    expect(port.flushedThroughSeq).toBe(30);
+  });
+});
