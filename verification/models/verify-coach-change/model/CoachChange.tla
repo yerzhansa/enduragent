@@ -20,9 +20,11 @@
 (*   ChatGPT activation 10 s (apps/desktop/src/main/chatgpt-auth.ts:26)    *)
 (*   coach deadline 25 s     (packages/coach/src/operations.ts:165-168)    *)
 (*   configureRuntime 30 s   (packages/coach-client/src/call-timeouts.ts:35) *)
-(*   Stop (chat.act) and getRuntimeConfig 30 s, started after the change   *)
-(*   (packages/coach-client/src/call-timeouts.ts:16,37), so they fire      *)
-(*   only after the coach deadline.                                        *)
+(*   getRuntimeConfig 30 s, started after the change                       *)
+(*   (packages/coach-client/src/call-timeouts.ts:37), so it fires only     *)
+(*   after the coach deadline.                                             *)
+(* Stop has no timer here: packages/coach/src/desktop-chat/sender.ts asks  *)
+(* the active bundle, so Stop never waits behind a change.                 *)
 (*                                                                         *)
 (* Each design constant is one fix point. FALSE is the code at the sync    *)
 (* commit in ../SKILL.md. A fix flips its constant in CoachChange.cfg.     *)
@@ -32,7 +34,7 @@ EXTENDS Naturals, TLC
 CONSTANTS
     ChangeKinds,               \* subset of {"model-change", "key-delete", "chatgpt-activation",
                                \*   "intervals-disconnect"}
-    StopBypassesAdmission,     \* stopChat runs on the active bundle without awaiting admission
+    StopBypassesAdmission,     \* Stop runs on the active bundle without awaiting admission
     RuntimeConfigReadOffLane,  \* getRuntimeConfig does not wait on the serialized lane
     ReplaceHonoursDeadline,    \* replace() stops waiting for the drain when the change's signal aborts
     DeadlineRefusesBusy,       \* a change dropped at its deadline answers busy-replying, not an error
@@ -46,9 +48,8 @@ VARIABLES
     reply,          \* the chat call: "absent", "admitting", "streaming", "stopping", "stopped", "finished"
     replyCapture,   \* the admission the chat call captured when it started: "open" or "barrier"
     replyBundle,    \* the bundle the reply runs on: "none", "old", "new"
-    stop,           \* "absent", "admitting", "reached", "missed", "timed-out"
+    stop,           \* "absent", "admitting", "reached", "missed"
     stopCapture,
-    stopGaveUp,     \* history: Stop timed out while the reply was still in progress
     replyOutranStop,\* history: the reply ended on its own after Stop was pressed
     change,         \* "absent", "queued", "building", "draining", "committing", "applied", "failed", "refused"
     kind,           \* "none" or one of ChangeKinds
@@ -67,7 +68,7 @@ VARIABLES
     storedKey,      \* the key file: "present", "removed"
     screen          \* the window: "app" or "setup-gate"
 
-vars == <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, change, kind,
+vars == <<reply, replyCapture, replyBundle, stop, stopCapture, replyOutranStop, change, kind,
           aborted, deadlineFired, clientGaveUp, barrier, cfgRead, active, catalogSession, engineConfig, profilesFile, configFile,
           desktop, slot, storedKey, screen>>
 
@@ -166,7 +167,7 @@ DesktopSeesSuccess ==
 ReplyArrives ==   \* a chat RPC reaches runtime-bundle.ts:78 and captures admission
     /\ Settled /\ reply = "absent"
     /\ reply' = "admitting" /\ replyCapture' = Capture
-    /\ UNCHANGED <<replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, change, kind, aborted,
+    /\ UNCHANGED <<replyBundle, stop, stopCapture, replyOutranStop, change, kind, aborted,
                    deadlineFired, clientGaveUp, barrier, cfgRead, coachParts,
                    desktop, windowParts>>
 
@@ -174,14 +175,14 @@ ReplyFinishes ==  \* the provider stream ends on its own; runtime-bundle.ts:58-6
     /\ Settled /\ reply = "streaming"
     /\ reply' = "finished"
     /\ replyOutranStop' = (replyOutranStop \/ stop \in {"admitting", "missed"})
-    /\ UNCHANGED <<replyCapture, replyBundle, stop, stopCapture, stopGaveUp, change, kind, aborted,
+    /\ UNCHANGED <<replyCapture, replyBundle, stop, stopCapture, change, kind, aborted,
                    deadlineFired, clientGaveUp, barrier, cfgRead, coachParts,
                    desktop, windowParts>>
 
 ReplyStops ==     \* the aborted turn unwinds (coach-agent.ts stopChat aborted its controller)
     /\ Settled /\ reply = "stopping"
     /\ reply' = "stopped"
-    /\ UNCHANGED <<replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, change, kind,
+    /\ UNCHANGED <<replyCapture, replyBundle, stop, stopCapture, replyOutranStop, change, kind,
                    aborted, deadlineFired, clientGaveUp, barrier, cfgRead, coachParts,
                    desktop, windowParts>>
 
@@ -191,18 +192,7 @@ StopArrives ==
     /\ Settled /\ stop = "absent" /\ reply = "streaming"
     /\ stop' = "admitting"
     /\ stopCapture' = IF StopBypassesAdmission THEN "open" ELSE Capture
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stopGaveUp, replyOutranStop, change, kind, aborted,
-                   deadlineFired, clientGaveUp, barrier, cfgRead, coachParts,
-                   desktop, windowParts>>
-
-StopTimesOut ==   \* 30 s client timeout of chat.act; the window never resends Stop by itself
-    \* chat.act answers only after desktop-chat/sender.ts stop has awaited stopChat.
-    \* Settled with stop "admitting" means Stop waits behind the barrier. Only
-    \* the drain holds the barrier long enough, and Stop started after the change.
-    /\ Settled /\ stop = "admitting" /\ change = "draining" /\ deadlineFired
-    /\ stop' = "timed-out"
-    /\ stopGaveUp' = (stopGaveUp \/ reply \in {"admitting", "streaming"})
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stopCapture, replyOutranStop, change, kind, aborted,
+    /\ UNCHANGED <<reply, replyCapture, replyBundle, replyOutranStop, change, kind, aborted,
                    deadlineFired, clientGaveUp, barrier, cfgRead, coachParts,
                    desktop, windowParts>>
 
@@ -213,7 +203,7 @@ ChangeArrives(k) == \* configureRuntime reaches operations.ts and joins the lane
          THEN change' = "refused" /\ DesktopSeesRefusal(k)
          ELSE /\ change' = "queued" /\ desktop' = "waiting"
               /\ UNCHANGED <<slot, storedKey, screen>>
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, aborted,
+    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, replyOutranStop, aborted,
                    deadlineFired, clientGaveUp, barrier, cfgRead, coachParts>>
 
 BuildIoDone ==    \* buildBundle's awaited I/O returns (composition.ts:1247), the rest of prepare runs
@@ -225,14 +215,14 @@ BuildIoDone ==    \* buildBundle's awaited I/O returns (composition.ts:1247), th
     /\ engineConfig' = IF ~PrepareIsPure THEN "new" ELSE engineConfig
     \* runtime-bundle.ts:137-139: wait for running calls, with no signal
     /\ change' = IF ActiveCalls > 0 THEN "draining" ELSE "committing"
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, kind,
+    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, replyOutranStop, kind,
                    aborted, deadlineFired, clientGaveUp, barrier, cfgRead,
                    active, catalogSession, configFile, desktop, windowParts>>
 
 DeadlineFires ==  \* operations.ts:348 AbortSignal.timeout(25 s) while the change waits for the reply
     /\ Settled /\ change = "draining" /\ ~deadlineFired
     /\ deadlineFired' = TRUE /\ aborted' = TRUE
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, change,
+    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, replyOutranStop, change,
                    kind, clientGaveUp, barrier, cfgRead, coachParts, desktop, windowParts>>
 
 ClientGivesUp ==  \* the desktop's call times out, closes its connection, the coach detaches
@@ -240,20 +230,20 @@ ClientGivesUp ==  \* the desktop's call times out, closes its connection, the co
     /\ (kind = "chatgpt-activation" \/ deadlineFired)
     /\ clientGaveUp' = TRUE /\ aborted' = TRUE
     /\ DesktopSeesError
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, change,
+    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, replyOutranStop, change,
                    kind, deadlineFired, barrier, cfgRead, coachParts>>
 
 CfgReadArrives == \* getRuntimeConfig, operations.ts:405-416
     /\ Settled /\ cfgRead = "absent"
     /\ cfgRead' = IF RuntimeConfigReadOffLane THEN "answered" ELSE "queued"
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, change,
+    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, replyOutranStop, change,
                    kind, aborted, deadlineFired, clientGaveUp, barrier,
                    coachParts, desktop, windowParts>>
 
 CfgReadTimesOut == \* onboarding-ipc.ts then reports active as null: Coach shows "Not configured"
     /\ Settled /\ cfgRead = "queued" /\ deadlineFired
     /\ cfgRead' = "timed-out"
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, change,
+    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, replyOutranStop, change,
                    kind, aborted, deadlineFired, clientGaveUp, barrier,
                    coachParts, desktop, windowParts>>
 
@@ -263,23 +253,23 @@ CfgReadTimesOut == \* onboarding-ipc.ts then reports active as null: Coach shows
 ReplyAdmitted ==  \* runtime-bundle.ts:54-57 selects the active bundle
     /\ ReplyReady
     /\ reply' = "streaming" /\ replyBundle' = active
-    /\ UNCHANGED <<replyCapture, stop, stopCapture, stopGaveUp, replyOutranStop, change, kind, aborted,
+    /\ UNCHANGED <<replyCapture, stop, stopCapture, replyOutranStop, change, kind, aborted,
                    deadlineFired, clientGaveUp, barrier, cfgRead, coachParts,
                    desktop, windowParts>>
 
-StopAdmitted ==   \* desktop-chat/sender.ts stop, runtime-bundle.ts stopChat, then coach-agent.ts stopChat on the selected bundle
+StopAdmitted ==   \* desktop-chat/sender.ts stop, then coach-agent.ts stopChat on the active bundle
     /\ StopReady
     /\ IF reply = "streaming" /\ replyBundle = active
          THEN reply' = "stopping" /\ stop' = "reached"
          ELSE UNCHANGED reply /\ stop' = "missed"
-    /\ UNCHANGED <<replyCapture, replyBundle, stopCapture, stopGaveUp, replyOutranStop, change, kind, aborted,
+    /\ UNCHANGED <<replyCapture, replyBundle, stopCapture, replyOutranStop, change, kind, aborted,
                    deadlineFired, clientGaveUp, barrier, cfgRead, coachParts,
                    desktop, windowParts>>
 
 CfgReadRuns ==
     /\ CfgReady
     /\ cfgRead' = "answered"
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, change,
+    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, replyOutranStop, change,
                    kind, aborted, deadlineFired, clientGaveUp, barrier,
                    coachParts, desktop, windowParts>>
 
@@ -304,7 +294,7 @@ ChangeStarts ==
                    IF PinnedBeforeReplace \/ (ChangesModel /\ ~PrepareIsPure)
                      THEN "new" ELSE catalogSession
               /\ UNCHANGED <<desktop, windowParts>>
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, kind,
+    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, replyOutranStop, kind,
                    aborted, deadlineFired, clientGaveUp, cfgRead,
                    active, engineConfig, profilesFile, configFile>>
 
@@ -329,7 +319,7 @@ ChangeFinishes ==
                         /\ profilesFile' = IF ChangesModel THEN "new" ELSE profilesFile
                    ELSE UNCHANGED <<catalogSession, engineConfig, profilesFile>>
               /\ DesktopSeesSuccess
-    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, stopGaveUp, replyOutranStop, kind,
+    /\ UNCHANGED <<reply, replyCapture, replyBundle, stop, stopCapture, replyOutranStop, kind,
                    aborted, deadlineFired, clientGaveUp, cfgRead>>
 
 -----------------------------------------------------------------------------
@@ -337,7 +327,7 @@ ChangeFinishes ==
 Init ==
     /\ reply = "absent" /\ replyCapture = "open" /\ replyBundle = "none"
     /\ stop = "absent" /\ stopCapture = "open"
-    /\ stopGaveUp = FALSE /\ replyOutranStop = FALSE
+    /\ replyOutranStop = FALSE
     /\ change = "absent" /\ kind = "none"
     /\ aborted = FALSE /\ deadlineFired = FALSE /\ clientGaveUp = FALSE
     /\ barrier = "none"
@@ -348,7 +338,7 @@ Init ==
 
 Step ==
     \/ ReplyArrives \/ ReplyFinishes \/ ReplyStops
-    \/ StopArrives \/ StopTimesOut
+    \/ StopArrives
     \/ \E k \in ChangeKinds : ChangeArrives(k)
     \/ BuildIoDone \/ DeadlineFires \/ ClientGivesUp
     \/ CfgReadArrives \/ CfgReadTimesOut
@@ -374,7 +364,7 @@ TypeOK ==
     /\ reply \in {"absent", "admitting", "streaming", "stopping", "stopped", "finished"}
     /\ replyCapture \in {"open", "barrier"} /\ stopCapture \in {"open", "barrier"}
     /\ replyBundle \in {"none", "old", "new"}
-    /\ stop \in {"absent", "admitting", "reached", "missed", "timed-out"}
+    /\ stop \in {"absent", "admitting", "reached", "missed"}
     /\ change \in {"absent", "queued", "building", "draining", "committing",
                    "applied", "failed", "refused"}
     /\ kind \in ChangeKinds \cup {"none"}
@@ -385,10 +375,8 @@ TypeOK ==
     /\ slot \in {"active", "failed", "deleted"} /\ storedKey \in {"present", "removed"}
     /\ screen \in {"app", "setup-gate"}
 
-\* 1. Stop is always admitted while a reply runs: a Stop pressed while the
-\*    reply is in progress reaches that reply before its client timeout (1a)
-\*    and before the reply ends on its own (1b).
-StopNeverGivesUpDuringAReply == ~stopGaveUp
+\* 1. A Stop pressed while a reply runs reaches that reply before the reply
+\*    ends on its own.
 StopReachesReplyBeforeItEnds == ~replyOutranStop
 
 \* 2. A coach change never blocks the runtime-config read past its deadline.

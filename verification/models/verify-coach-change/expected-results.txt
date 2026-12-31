@@ -1,5 +1,4 @@
 CoachChange TypeOK holds
-CoachChange StopNeverGivesUpDuringAReply holds
 CoachChange StopReachesReplyBeforeItEnds holds
 CoachChange ReadsNotBlockedPastDeadline holds
 CoachChange FailedChangeLeavesCoachUnchanged holds

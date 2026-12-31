@@ -14,7 +14,6 @@ const stopLabel = {
   admitting: "Stop waiting",
   reached: "Stop reached the reply",
   missed: "Stop found nothing to stop",
-  "timed-out": "Stop gave up",
 };
 
 const changeLabel = (v) => {
@@ -84,8 +83,6 @@ export const step = (action, from, to) => {
       return "the athlete presses Stop";
     case "StopAdmitted":
       return to.stop === "reached" ? "Stop reaches the reply" : "Stop finds no reply";
-    case "StopTimesOut":
-      return "Stop times out after 30 s";
     case "ChangeArrives":
       return kindWords[to.kind] ?? "a coach change arrives";
     case "ChangeStarts":
