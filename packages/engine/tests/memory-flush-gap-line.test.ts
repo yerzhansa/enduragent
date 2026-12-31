@@ -424,14 +424,14 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
       expect(linesKept()).toEqual(stored);
     });
 
-    it("a longer note, between the name and the notes that stay, like each other note", async () => {
-      const stored = ["Takes now", NOTE_WITH_THESE_WORDS, third, ...others];
-      store(stored);
-      cutTheShownTextAt(memory, others[1] ?? "");
+    it("a longer note, first of the notes above the cut, below a line about left out lines", async () => {
+      const notes = [...TAKES_NOW.slice(0, 3), NOTE_WITH_THESE_WORDS, ...TAKES_NOW.slice(3)];
+      store(["Takes now:", ...notes]);
+      cutTheShownTextAt(memory, TAKES_NOW[6] ?? "");
 
       await save("Low iron");
 
-      expect(linesKept()).toEqual(stored);
+      expect(linesKept()).toEqual(["Takes now:", GAP, ...notes.slice(3)]);
     });
 
     it("exactly this line, further above the cut, as one line about left out lines", async () => {
