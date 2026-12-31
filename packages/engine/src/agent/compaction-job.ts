@@ -76,7 +76,7 @@ async function flushThrough(
   flushedThroughSeq: number,
   cut: number,
   callsToKeep: number,
-): Promise<"flushed" | "no-messages" | "stopped"> {
+): Promise<"flushed" | "broken-off" | "no-messages" | "stopped"> {
   const { port, run } = input;
   let wrote = false;
   let advancing: Promise<void> | undefined;
@@ -100,22 +100,25 @@ async function flushThrough(
   } catch (error) {
     if (wrote) await port.advanceFlushWatermark(cut);
     if (!run.signal.aborted) input.log.warn("conversation_flush_failed", error);
-    return "stopped";
+    return wrote ? "broken-off" : "stopped";
   }
 }
 
 async function flushEachPart(
   input: CompactionJobInput,
   { episodes, flushedThroughSeq }: ConversationContextSnapshot,
-  newestCut: number,
+  range: CompactionRange,
 ): Promise<void> {
+  const { run } = input;
   let from = flushedThroughSeq;
-  let callsToKeep = 0;
-  for (const cut of [...episodes.map(({ lastSeq }) => lastSeq), newestCut]) {
+  let callsToKeep = run.hasSavedOlderPart(range.firstSeq) ? EPISODE_SUMMARY_MAX_CALLS : 0;
+  for (const cut of [...episodes.map(({ lastSeq }) => lastSeq), range.lastSeq]) {
     if (cut <= from) continue;
     const result = await flushThrough(input, from, cut, callsToKeep);
-    if (result === "stopped" || input.run.signal.aborted) return;
-    if (result === "flushed") callsToKeep = EPISODE_SUMMARY_MAX_CALLS;
+    const saved = result === "flushed" || result === "broken-off";
+    if (saved && cut < range.firstSeq) run.rememberOlderPart(range.firstSeq);
+    if (result === "stopped" || result === "broken-off" || run.signal.aborted) return;
+    if (saved) callsToKeep = EPISODE_SUMMARY_MAX_CALLS;
     from = cut;
   }
 }
@@ -170,7 +173,7 @@ export async function runCompactionJob(input: CompactionJobInput): Promise<Compa
   if (!needsCompaction(snapshot, tailBudget)) return { status: "idle" };
   const range = chooseCompactionRange(snapshot, tailBudget);
   if (range === undefined) return { status: "idle" };
-  await flushEachPart(input, snapshot, range.lastSeq);
+  await flushEachPart(input, snapshot, range);
   if (run.signal.aborted) return { status: "aborted" };
   const summary = await summarizeRange(input, range);
   if (summary === "aborted") return { status: "aborted" };

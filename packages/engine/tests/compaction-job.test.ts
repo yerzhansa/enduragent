@@ -89,6 +89,8 @@ function run(overrides: Partial<CompactionRunContext> = {}): CompactionRunContex
   return {
     signal: new AbortController().signal,
     failuresFor: () => 0,
+    hasSavedOlderPart: () => false,
+    rememberOlderPart: () => undefined,
     modelCallsLeft: () => 12,
     chargeModelCalls: () => undefined,
     ...overrides,

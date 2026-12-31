@@ -13,6 +13,8 @@ export type CompactionOutcome =
 export interface CompactionRunContext {
   readonly signal: AbortSignal;
   failuresFor(firstSeq: number): number;
+  hasSavedOlderPart(firstSeq: number): boolean;
+  rememberOlderPart(firstSeq: number): void;
   modelCallsLeft(): number;
   chargeModelCalls(calls: number): void;
 }
@@ -34,6 +36,12 @@ export interface CompactionSchedulerOptions {
 
 type Timer = ReturnType<typeof setTimeout>;
 
+interface DayOfCalls {
+  readonly day: string;
+  readonly count: number;
+  readonly savedOlderPartFor?: number;
+}
+
 export class ConversationCompactionScheduler implements CompactionControl {
   private runner: CompactionRunner | undefined;
   private timer: Timer | undefined;
@@ -43,12 +51,13 @@ export class ConversationCompactionScheduler implements CompactionControl {
   private turns = 0;
   private requested = false;
   private readonly failures = new Map<number, number>();
-  private calls = { day: "", count: 0 };
+  private calls: DayOfCalls = { day: "", count: 0 };
 
   constructor(private readonly options: CompactionSchedulerOptions) {}
 
   attach(runner: CompactionRunner): void {
     this.runner = runner;
+    this.calls = { ...this.calls, savedOlderPartFor: undefined };
     if (this.requested) this.schedule(0);
   }
 
@@ -115,8 +124,16 @@ export class ConversationCompactionScheduler implements CompactionControl {
       outcome = await runner({
         signal: controller.signal,
         failuresFor: (firstSeq) => this.failures.get(firstSeq) ?? 0,
-        modelCallsLeft: () => this.modelCallsLeft(),
-        chargeModelCalls: (calls) => this.chargeModelCalls(calls),
+        hasSavedOlderPart: (firstSeq) => this.callsToday().savedOlderPartFor === firstSeq,
+        rememberOlderPart: (firstSeq) => {
+          this.calls = { ...this.callsToday(), savedOlderPartFor: firstSeq };
+        },
+        modelCallsLeft: () =>
+          Math.max(0, MAINTENANCE_MODEL_CALLS_PER_DAY - this.callsToday().count),
+        chargeModelCalls: (calls) => {
+          const today = this.callsToday();
+          this.calls = { ...today, count: today.count + calls };
+        },
       });
     } catch (error) {
       this.options.onError(error);
@@ -134,14 +151,9 @@ export class ConversationCompactionScheduler implements CompactionControl {
     if (delay !== undefined && this.turns === 0) this.schedule(delay);
   }
 
-  private modelCallsLeft(): number {
+  private callsToday(): DayOfCalls {
     const day = this.options.localDay();
     if (this.calls.day !== day) this.calls = { day, count: this.options.modelCallsOn?.(day) ?? 0 };
-    return Math.max(0, MAINTENANCE_MODEL_CALLS_PER_DAY - this.calls.count);
-  }
-
-  private chargeModelCalls(calls: number): void {
-    this.modelCallsLeft();
-    this.calls = { ...this.calls, count: this.calls.count + calls };
+    return this.calls;
   }
 }
