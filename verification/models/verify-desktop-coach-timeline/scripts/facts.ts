@@ -40,7 +40,7 @@ export type WatermarkFlag =
   | "OnlyOlderPartsAreRemembered"
   | "OlderPartMemoryNamesItsStretch"
   | "NewDayForgetsOlderPart"
-  | "NewCoachForgetsOlderPart"
+  | "NewCoachKeepsOlderPart"
   | "FlushWindowSkipsLegacyFlushed"
   | "DesktopTurnsSkipInRamFlusher"
   | "WatermarkMovesAtFirstWrite"
@@ -1012,12 +1012,9 @@ export const MODELS: readonly ModelSpec[] = [
           ),
       },
       {
-        name: "NewCoachForgetsOlderPart",
-        says: "compaction-scheduler.ts attach clears what it remembers when a new coach attaches its runner",
-        read: (s) =>
-          /this\.calls\s*=\s*\{\s*\.\.\.this\.calls\s*,\s*savedOlderPartFor\s*:\s*undefined\s*\}\s*;/.test(
-            s.code(s.block(SCHEDULER, ATTACH)),
-          ),
+        name: "NewCoachKeepsOlderPart",
+        says: "compaction-scheduler.ts attach leaves the calls of the day, and with them the older part it remembers, as they are when a new coach attaches its runner",
+        read: (s) => !/\bthis\.calls\b|savedOlderPartFor/.test(s.code(s.block(SCHEDULER, ATTACH))),
       },
       {
         name: "FlushWindowSkipsLegacyFlushed",
@@ -1230,7 +1227,7 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "SummaryKeepsItsCalls",
-        says: "A job that flushed after an older part of the same stretch was flushed, by this job or by an earlier one of the same day, coach and daemon run, still has every maintenance call that its summary can use.",
+        says: "A job that flushed after an older part of the same stretch was flushed, by this job or by an earlier one of the same day and daemon run, still has every maintenance call that its summary can use.",
         harm: "Catching up uses the calls of the summary, so the coach keeps a digest without AI instead of a summary.",
         breaksWhen: [
           {
@@ -1239,8 +1236,15 @@ export const MODELS: readonly ModelSpec[] = [
             because: "a further flush starts with calls for its own steps only.",
           },
           {
-            when: (f) => !f.LaterJobKeepsSummaryCalls || !f.BrokenOffFlushIsRemembered,
-            fixedWith: { LaterJobKeepsSummaryCalls: true, BrokenOffFlushIsRemembered: true },
+            when: (f) =>
+              !f.LaterJobKeepsSummaryCalls ||
+              !f.BrokenOffFlushIsRemembered ||
+              !f.NewCoachKeepsOlderPart,
+            fixedWith: {
+              LaterJobKeepsSummaryCalls: true,
+              BrokenOffFlushIsRemembered: true,
+              NewCoachKeepsOlderPart: true,
+            },
             because:
               "a job that follows a failed or aborted one does not know that an older part was flushed today, so its first flush starts with calls for its own steps only.",
           },
@@ -1249,12 +1253,13 @@ export const MODELS: readonly ModelSpec[] = [
           { FurtherFlushKeepsSummaryCalls: false },
           { LaterJobKeepsSummaryCalls: false },
           { BrokenOffFlushIsRemembered: false },
+          { NewCoachKeepsOlderPart: false },
         ],
         witness: "WitnessSummaryAfterCatchUpInAnEarlierJob",
       },
       {
         name: "NoFlushHeldBackWithoutCatchUp",
-        says: "The first flush of a job waits with calls for all its steps left only when an earlier job of the same day, coach and daemon run flushed an older part of the same stretch.",
+        says: "The first flush of a job waits with calls for all its steps left only when an earlier job of the same day and daemon run flushed an older part of the same stretch.",
         harm: "New facts reach the notes a day later than they need to, also in a chat where no part ever waited.",
         breaksWhen: [
           {
@@ -1263,24 +1268,16 @@ export const MODELS: readonly ModelSpec[] = [
             because: "the flush of the newest part counts as catching up.",
           },
           {
-            when: (f) =>
-              !f.OlderPartMemoryNamesItsStretch ||
-              !f.NewDayForgetsOlderPart ||
-              !f.NewCoachForgetsOlderPart,
-            fixedWith: {
-              OlderPartMemoryNamesItsStretch: true,
-              NewDayForgetsOlderPart: true,
-              NewCoachForgetsOlderPart: true,
-            },
+            when: (f) => !f.OlderPartMemoryNamesItsStretch || !f.NewDayForgetsOlderPart,
+            fixedWith: { OlderPartMemoryNamesItsStretch: true, NewDayForgetsOlderPart: true },
             because:
-              "what the scheduler remembers outlives its stretch, its day or its coach, and holds back a flush that has its calls.",
+              "what the scheduler remembers outlives its stretch or its day, and holds back a flush that has its calls.",
           },
         ],
         breakWith: [
           { OnlyOlderPartsAreRemembered: false },
           { OlderPartMemoryNamesItsStretch: false },
           { NewDayForgetsOlderPart: false },
-          { NewCoachForgetsOlderPart: false },
         ],
         witness: "WitnessFirstFlushWaitsAfterCatchUp",
       },

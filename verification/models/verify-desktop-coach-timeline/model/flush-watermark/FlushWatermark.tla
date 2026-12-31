@@ -29,7 +29,7 @@
  *   packages/engine/src/agent/compaction-scheduler.ts
  *     turnStarted (abort), fire (no job while a turn runs), run
  *     (hasSavedOlderPart, rememberOlderPart), callsToday (a new day), attach
- *     (a new coach)
+ *     (a new coach, which keeps what the scheduler remembers)
  *   packages/engine/src/agent/coach-agent.ts
  *     flushHandled = conversation !== undefined (no in-RAM flush for the desktop)
  *   packages/engine/src/agent/chat-memory-flusher.ts
@@ -83,7 +83,7 @@ CONSTANTS
   OnlyOlderPartsAreRemembered,             \* Holding guard (TRUE in current code)
   OlderPartMemoryNamesItsStretch,          \* Holding guard (TRUE in current code)
   NewDayForgetsOlderPart,                  \* Holding guard (TRUE in current code)
-  NewCoachForgetsOlderPart,                \* Holding guard (TRUE in current code)
+  NewCoachKeepsOlderPart,                  \* Holding guard (TRUE in current code)
   FlushWindowSkipsLegacyFlushed,           \* Holding guard (TRUE in current code)
   DesktopTurnsSkipInRamFlusher,            \* Holding guard (TRUE in current code)
   WatermarkMovesAtFirstWrite,              \* Fixed TL-3 guard (TRUE in current code)
@@ -263,22 +263,20 @@ Init ==
             skippedLegacyFlushed |-> FALSE,
             flushedSecondPart |-> FALSE]
 
-\* The scheduler remembers an older part, or one really was flushed today.
-OlderPartToForget == run.saved # 0 \/ run.caught # 0
-
 \* A new day starts, and all 12 maintenance calls are back. callsToday() replaces
 \* the record of the day, and with it what the scheduler remembers.
 NewDay ==
-  /\ db.budget # CallsADay \/ OlderPartToForget
+  /\ db.budget # CallsADay \/ run.saved # 0 \/ run.caught # 0
   /\ db' = [db EXCEPT !.budget = CallsADay]
   /\ run' = [run EXCEPT !.saved = IF NewDayForgetsOlderPart THEN 0 ELSE @, !.caught = 0]
   /\ UNCHANGED <<bad, saw>>
 
-\* The athlete changes the coach or the AI: attach() gets a new runner. A job
-\* that runs goes on with the old one.
+\* The athlete changes the coach or the AI: attach() gets a new runner. The calls
+\* of the day stay used, so what the scheduler remembers stays with them. A job
+\* that runs goes on with the old runner.
 CoachChanges ==
-  /\ OlderPartToForget
-  /\ run' = [run EXCEPT !.saved = IF NewCoachForgetsOlderPart THEN 0 ELSE @, !.caught = 0]
+  /\ run.saved # 0
+  /\ run' = [run EXCEPT !.saved = IF NewCoachKeepsOlderPart THEN @ ELSE 0]
   /\ UNCHANGED <<db, bad, saw>>
 
 \* The daemon dies at any step; only db survives. A write that neither the
@@ -532,8 +530,8 @@ NoSkippedTurn ==
 NoFlushSharedByParts == ~bad.sharedFlush
 
 \* A job that flushed after an older part of the same stretch was flushed, by this
-\* job or by an earlier one of the same day, coach and daemon run, still has every
-\* call its summary can use.
+\* job or by an earlier one of the same day and daemon run, still has every call
+\* its summary can use.
 FlushedAfterAnOlderPart == run.flushes > 1 \/ (run.flushes > 0 /\ run.later)
 SummaryKeepsItsCalls ==
   (run.job = "summarizing" /\ FlushedAfterAnOlderPart) => db.budget >= SummaryCalls
