@@ -131,7 +131,7 @@ describe("codex-agent compaction MUST-PRESERVE regression proxy (AC-15)", () => 
   );
 
   it(
-    "returns a memory-flush artifact byte-for-byte and never streams it",
+    "returns a one-shot answer byte-for-byte and never streams it",
     async () => {
       const staged = await createFakeCodex({ script: "flush-artifact" });
       fake = staged;
@@ -141,9 +141,9 @@ describe("codex-agent compaction MUST-PRESERVE regression proxy (AC-15)", () => 
       const result = await codexAgentGenerateText(
         {
           modelId: MODEL,
-          caller: "flush",
-          system: "Return the memory artifact and nothing else.",
-          messages: [{ role: "user", content: "flush the profile section" }],
+          caller: "compact",
+          system: "Return the artifact and nothing else.",
+          messages: [{ role: "user", content: "write the profile section" }],
           onTextDelta: (delta: string) => deltas.push(delta),
         },
         statelessPorts(staged.binaryPath, record),

@@ -353,7 +353,7 @@ describe("background compaction job", () => {
     const flush = vi.fn(async () => ({ steps: 3 }));
     await runCompactionJob(
       job(port, {
-        run: run({ modelCallsLeft: () => 4, chargeModelCalls: (calls) => charged.push(calls) }),
+        run: run({ modelCallsLeft: () => 5, chargeModelCalls: (calls) => charged.push(calls) }),
         flush,
         summarize: async (_entries, _signal, chargeModelCall) => {
           chargeModelCall();
@@ -361,7 +361,7 @@ describe("background compaction job", () => {
         },
       }),
     );
-    expect(flush).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ maxSteps: 4 }));
+    expect(flush).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ maxSteps: 5 }));
     expect(charged).toEqual([3, 1]);
   });
 

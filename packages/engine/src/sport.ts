@@ -151,6 +151,7 @@ export interface GenerateResult {
   usage: LanguageModelUsage;
   totalUsage?: LanguageModelUsage;
   steps?: number;
+  toolsOffered?: readonly string[];
   replySteps?: readonly ReplyStep[];
   answeredByFallback?: string;
   providerReportedCostUsd?: number;

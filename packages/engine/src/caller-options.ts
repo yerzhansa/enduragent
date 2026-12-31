@@ -62,6 +62,10 @@ export function codexAgentEffort<Effort extends string>(
   return coachTextLowEffort("codex-agent", "", caller) ? "low" : configured;
 }
 
+export function callerCanUseTools(caller: GenerateOpts["caller"]): boolean {
+  return caller !== "compact" && caller !== "intent-translation";
+}
+
 export function keylessBridgeCaller(caller: GenerateOpts["caller"]): GenerateOpts["caller"] {
   return caller === "coach-text" || caller === "connection-check" ? "intent-translation" : caller;
 }

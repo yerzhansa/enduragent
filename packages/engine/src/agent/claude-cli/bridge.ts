@@ -5,7 +5,8 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import type { FinishReason, LanguageModelUsage, ModelMessage } from "ai";
 
-import type { GenerateOpts, GenerateResult } from "../../llm-types.js";
+import { callerCanUseTools } from "../../caller-options.js";
+import type { GenerateOpts, GenerateResult, RouteResult } from "../../llm-types.js";
 import type { ModelStreamActivity } from "../../sport.js";
 import {
   CLAUDE_CLI_MCP_SERVER_NAME,
@@ -453,6 +454,7 @@ export function buildGenerationOptions(
 }
 
 interface GenerationHooks {
+  onToolRun?: () => void;
   onSessionId?: (sessionId: string) => void;
   onCompactBoundary?: () => void;
 }
@@ -464,19 +466,22 @@ async function runGeneration(
   plan: GenerationPlan,
   hooks: GenerationHooks = {},
   launchPurpose?: ClaudeLaunchPurpose,
-): Promise<GenerateResult> {
+): Promise<RouteResult> {
   const baseEnv = ports.baseEnv ?? process.env;
   const stallMs = ports.stallMs ?? INTER_FRAME_STALL_MS;
   const initialMessages: ModelMessage[] = opts.prompt
     ? [{ role: "user", content: opts.prompt }]
     : (opts.messages ?? []);
   const surface =
-    plan.mode === "stateless" || opts.tools === undefined || Object.keys(opts.tools).length === 0
+    !callerCanUseTools(opts.caller) ||
+    opts.tools === undefined ||
+    Object.keys(opts.tools).length === 0
       ? null
       : buildCoachToolSurface(opts.tools, {
           messages: initialMessages,
           signal: opts.signal,
           context: opts.context,
+          onToolRun: hooks.onToolRun,
         });
 
   const { controller, release } = linkAbort(opts.signal);
@@ -565,6 +570,7 @@ async function runGeneration(
     usage,
     totalUsage: usage,
     steps: validToken(result.num_turns) ? result.num_turns : undefined,
+    toolsOffered: surface === null ? [] : Object.keys(opts.tools ?? {}),
     providerReportedCostUsd:
       runtime.billing === "api-key" && validCost(result.total_cost_usd)
         ? result.total_cost_usd
@@ -605,7 +611,7 @@ function postTurnHistory(split: SplitPrompt, text: string): ModelMessage[] {
 export async function claudeCliGenerateText(
   opts: ClaudeCliGenerateOpts,
   ports: ClaudeCliBridgePorts,
-): Promise<GenerateResult> {
+): Promise<RouteResult> {
   const runtime = await resolveRuntime(ports);
   const split = splitPrompt(opts);
   const pool = isStatelessCaller(opts.caller) ? undefined : ports.pool;
@@ -614,10 +620,15 @@ export async function claudeCliGenerateText(
     const plan: GenerationPlan = isStatelessCaller(opts.caller)
       ? { mode: "stateless", prompt: renderPrompt(opts) }
       : { mode: "rebuild", prompt: renderPrompt(opts) };
+    let toolHasRun = false;
+    const onToolRun = (): void => {
+      toolHasRun = true;
+    };
     try {
-      return await runGeneration(opts, ports, runtime, plan);
+      return await runGeneration(opts, ports, runtime, plan, { onToolRun });
     } catch (err) {
       if (
+        toolHasRun ||
         opts.caller === "intent-translation" ||
         !isSubprocessDeath(err) ||
         opts.signal?.aborted === true
@@ -644,7 +655,7 @@ export async function claudeCliGenerateText(
     onCompactBoundary: () => pool.markDirty(key),
   };
 
-  const settle = async (result: GenerateResult): Promise<GenerateResult> => {
+  const settle = async (result: RouteResult): Promise<RouteResult> => {
     const sessionId = observed ?? "";
     await pool.commit(key, {
       sessionId,
