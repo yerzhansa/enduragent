@@ -67,6 +67,8 @@ const OPEN = "apps/desktop/src/main/store-updates.ts";
 const RESIDENCY = "apps/desktop/src/main/residency.ts";
 const QUIT_COORDINATOR = "apps/desktop/src/main/quit-coordinator.ts";
 const MAIN_INDEX = "apps/desktop/src/main/index.ts";
+const WINDOW = "apps/desktop-renderer/src/update/controller.ts";
+const WINDOW_COPY = "apps/desktop-renderer/src/update/update-copy.ts";
 
 const flat = (text: string): string => text.replace(/\s+/g, " ");
 const file = (s: Source, path: string): string => flat(s.code(s.read(path)));
@@ -131,6 +133,37 @@ const onlyClickRestarts = (s: Source): boolean => {
   );
 };
 
+// The window sends a click on an update button to main as the request of that button. Its Settings row
+// shows the click before main answers.
+const windowSendsTheClick = (s: Source): boolean =>
+  has(
+    block(s, "const CLICK_ACTIONS", WINDOW),
+    'available: "download",',
+    'downloaded: "restart",',
+  ) &&
+  has(
+    block(s, "switch (action) {", WINDOW),
+    'case "download": return { kind: "requesting-download", send: bridge.downloadUpdate };',
+    'case "restart": return { kind: "restarting", send: bridge.restartToUpdate };',
+  ) &&
+  has(
+    block(s, "export function settingsUpdateState(", WINDOW_COPY),
+    'if (state.status === "available" && pendingAction === "requesting-download") { return { status: "asking-store",',
+    'if (state.status === "downloaded" && state.store === true && pendingAction === "restarting") { return { status: "asking-restart",',
+  );
+
+// The text of the button in Settings and in the sidebar for a state of the update.
+const windowShows = (s: Source, status: string, text: string, sidebar: string): boolean => {
+  const settings = block(s, "export function settingsUpdateCopy(", WINDOW_COPY);
+  const row = settings.split(`case "${status}": `)[1]?.split(' case "')[0] ?? "";
+  return (
+    has(row, `say("settings.application.${text}")`) &&
+    new RegExp(`case "${status}": (case "[a-z-]+": )*return ${sidebar}\\(`).test(
+      block(s, "export function sidebarUpdateCopy(", WINDOW_COPY),
+    )
+  );
+};
+
 export const STORE_ASK_FACTS: readonly StoreFact<StoreAskFlag>[] = [
   {
     name: "ReadPackages",
@@ -170,8 +203,9 @@ export const STORE_ASK_FACTS: readonly StoreFact<StoreAskFlag>[] = [
   },
   {
     name: "AskAfterClick",
-    says: "a click on an update button asks the Store for a new list first",
+    says: "a click on an update button goes to main, which asks the Store for a new list first",
     read: (s) =>
+      windowSendsTheClick(s) &&
       has(block(s, "const clickRestart ="), 'enter({ kind: "beforeRestart" }); askForList();') &&
       has(
         block(s, "const clickDownload ="),
@@ -258,7 +292,9 @@ export const STORE_ASK_FACTS: readonly StoreFact<StoreAskFlag>[] = [
   {
     name: "SilentFailGivesButton",
     says: "a failed silent download shows Download update",
-    read: (s) => has(block(s, "const failedDownload ="), 'rest({ kind: "available" }); }'),
+    read: (s) =>
+      has(block(s, "const failedDownload ="), 'rest({ kind: "available" }); }') &&
+      windowShows(s, "available", "downloadAction", "sidebarDownload"),
   },
   {
     name: "FailedCheckKeepsButton",
@@ -305,7 +341,9 @@ export const STORE_ASK_FACTS: readonly StoreFact<StoreAskFlag>[] = [
     name: "WaitForClick",
     says: "a finished download shows Restart to update and starts nothing",
     read: (s) =>
-      has(block(s, "const downloadDone ="), 'rest({ kind: "ready" }); }') && onlyClickRestarts(s),
+      has(block(s, "const downloadDone ="), 'rest({ kind: "ready" }); }') &&
+      windowShows(s, "downloaded", "restartAction", "sidebarRestart") &&
+      onlyClickRestarts(s),
   },
   {
     name: "SkipStepOneOnce",
@@ -569,6 +607,10 @@ export const STORE_INSTALL_FACTS: readonly StoreFact<StoreInstallFlag>[] = [
       has(
         block(s, "export function projectStoreUpdate(", PHASE),
         'return { status: "installing", ...version, installCall: phase.how };',
+      ) &&
+      has(
+        block(s, "export function storeInstallCall(", WINDOW),
+        'return state.status === "installing" && "installCall" in state ? state.installCall : null;',
       ),
   },
   {
@@ -702,5 +744,43 @@ export const STORE_COVERED: readonly Covered[] = [
     file: MAIN_INDEX,
     needle: "const updateController =",
     models: "which update controller runs",
+  },
+  {
+    kind: "block",
+    file: WINDOW,
+    needle: "const CLICK_ACTIONS",
+    models:
+      "StoreAsk CheckIsDue, ClickDownload, ClickRestart, UpdateDownload AthleteClicksCheck, AthleteClicksRestart",
+  },
+  {
+    kind: "block",
+    file: WINDOW,
+    needle: "switch (action) {",
+    models:
+      "StoreAsk CheckIsDue, ClickDownload, ClickRestart, UpdateDownload AthleteClicksCheck, AthleteClicksRestart",
+  },
+  {
+    kind: "block",
+    file: WINDOW,
+    needle: "export function storeInstallCall(",
+    models: "StoreInstall line2",
+  },
+  {
+    kind: "block",
+    file: WINDOW_COPY,
+    needle: "export function settingsUpdateState(",
+    models: "StoreAsk ClickDownload, ClickRestart",
+  },
+  {
+    kind: "block",
+    file: WINDOW_COPY,
+    needle: "export function settingsUpdateCopy(",
+    models: "StoreAsk Buttons, msg",
+  },
+  {
+    kind: "block",
+    file: WINDOW_COPY,
+    needle: "export function sidebarUpdateCopy(",
+    models: "StoreAsk Buttons",
   },
 ];
