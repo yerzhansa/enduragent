@@ -1,4 +1,3 @@
-import { sortKeys } from "../store/canonical-json.js";
 import type { ConcernValue, LapConcern, SwimLengthConcern } from "./canonical-pick.js";
 import type { ImportReportDeps, PlannedLogicalSession } from "./import-report.js";
 import { rescalePoolDistances } from "./pool-size-rescale.js";
@@ -6,9 +5,6 @@ import { encodeStream } from "./stream-codec.js";
 
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-function canonical(value: unknown): string {
-  return JSON.stringify(sortKeys(value));
 }
 
 function present<T>(value: T | null | undefined, what: string): T {
@@ -216,61 +212,6 @@ export function createMaterializeClusterInTransaction(
           "INSERT INTO stream (stream_key,session_key,channel,encoding,sample_rate,n,data) VALUES (?,?,?,?,?,?,?)",
           [streamKey, sessionKey, channel, encoded.encoding, null, encoded.n, encoded.data],
         );
-      }
-      for (const event of session.repair_events) {
-        const candidate = session.group.candidates.find((entry) => entry.id === event.candidate_id);
-        if (!candidate || candidate.origin.kind !== "file")
-          throw new Error("repair event source is invalid");
-        const changed = JSON.parse(event.changed_indices_json) as unknown;
-        const params = JSON.parse(event.params_json) as unknown;
-        if (
-          !Array.isArray(changed) ||
-          changed.length !== event.changed_count ||
-          params === null ||
-          typeof params !== "object" ||
-          Array.isArray(params)
-        ) {
-          throw new Error("repair event payload is invalid");
-        }
-        const repairKey = await hashKey([
-          "repair_log",
-          candidate.origin.rawSha256,
-          sessionKey,
-          event.channel,
-          event.fixer,
-        ]);
-        await store.run(
-          "INSERT INTO repair_log (repair_key,raw_sha256,session_key,channel,fixer,changed_count,changed_indices_json,params_json) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
-          [
-            repairKey,
-            candidate.origin.rawSha256,
-            sessionKey,
-            event.channel,
-            event.fixer,
-            event.changed_count,
-            event.changed_indices_json,
-            event.params_json,
-          ],
-        );
-        const selected = await store.get(
-          "SELECT repair_key,raw_sha256,session_key,channel,fixer,changed_count,changed_indices_json,params_json FROM repair_log WHERE repair_key=?",
-          [repairKey],
-        );
-        if (
-          !selected ||
-          canonical(selected) !==
-            canonical({
-              repair_key: repairKey,
-              raw_sha256: candidate.origin.rawSha256,
-              session_key: sessionKey,
-              channel: event.channel,
-              fixer: event.fixer,
-              changed_count: event.changed_count,
-              changed_indices_json: event.changed_indices_json,
-              params_json: event.params_json,
-            })
-        )
-          throw new Error("repair log invariant mismatch");
       }
     }
   };

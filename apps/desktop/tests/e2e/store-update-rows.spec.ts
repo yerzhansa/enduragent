@@ -170,14 +170,14 @@ const DOWNLOAD_ROWS: readonly Row[] = [
 const RESTART_ROWS: readonly Row[] = [
   {
     row: "10 downloaded",
-    state: { status: "downloaded" },
+    state: { status: "downloaded", store: true },
     sidebar: RESTART,
     text: "An update is ready",
     button: RESTART,
   },
   {
     row: "10 downloaded, with a version",
-    state: { status: "downloaded", version },
+    state: { status: "downloaded", version, store: true },
     sidebar: RESTART,
     text: "Restart to update to version 0.18.0",
     button: RESTART,
@@ -198,14 +198,14 @@ const RESTART_ROWS: readonly Row[] = [
   },
   {
     row: "14 not installed, after the next check",
-    state: { status: "downloaded", notice: "not-installed" },
+    state: { status: "downloaded", notice: "not-installed", store: true },
     sidebar: RESTART,
     text: "The update was not installed",
     button: RESTART,
   },
   {
     row: "17b no answer after a click",
-    state: { status: "downloaded", notice: "not-started" },
+    state: { status: "downloaded", notice: "not-started", store: true },
     sidebar: RESTART,
     text: "The update did not start. Try again",
     button: RESTART,
@@ -261,8 +261,8 @@ test("a click on each button sends its own message, and a button that is off sen
     [{ status: "available" }, "download", [button, sidebar]],
     [{ status: "available", notice: "download-failed" }, "download", [button, sidebar]],
     [{ status: "available", notice: "not-installed" }, "download", [button, sidebar]],
-    [{ status: "downloaded" }, "restart", [button, sidebar]],
-    [{ status: "downloaded", notice: "not-installed" }, "restart", [button, sidebar]],
+    [{ status: "downloaded", store: true }, "restart", [button, sidebar]],
+    [{ status: "downloaded", notice: "not-installed", store: true }, "restart", [button, sidebar]],
   ];
   const sent: UpdateRequest[] = [];
   for (const [state, request, places] of clicks) {
@@ -302,9 +302,9 @@ test("the focus stays on a button that turns off, and goes to the menu when the 
       { status: "asking-permission" },
       { status: "downloading", afterClick: true },
       { status: "downloading", afterClick: true, progress: PROGRESS },
-      { status: "downloaded" },
+      { status: "downloaded", store: true },
       { status: "asking-restart" },
-      { status: "downloaded", notice: "not-started" },
+      { status: "downloaded", notice: "not-started", store: true },
     ] satisfies readonly PreloadUpdateState[]) {
       await update.publish(state);
       await expect(place, JSON.stringify(state)).toBeFocused();
@@ -317,9 +317,14 @@ test("the focus stays on a button that turns off, and goes to the menu when the 
 
   const feedback = app.page.getByRole("button", { name: "Feedback", exact: true });
   await feedback.focus();
-  for (const status of ["available", "current", "downloaded", "current"] as const) {
-    await update.publish({ status });
-    await expect(sidebar).toHaveCount(status === "current" ? 0 : 1);
-    await expect(feedback, status).toBeFocused();
+  for (const state of [
+    { status: "available" },
+    { status: "current" },
+    { status: "downloaded", store: true },
+    { status: "current" },
+  ] satisfies readonly PreloadUpdateState[]) {
+    await update.publish(state);
+    await expect(sidebar).toHaveCount(state.status === "current" ? 0 : 1);
+    await expect(feedback, state.status).toBeFocused();
   }
 });

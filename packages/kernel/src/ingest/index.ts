@@ -3,7 +3,6 @@ export * from "./fit-row-mapper.js";
 export * from "./stream-codec.js";
 export { deleteAllDerivedRowsInTransaction } from "./rebuild.js";
 export * from "./pool-size-rescale.js";
-export * from "./repair/index.js";
 export * from "./xml-types.js";
 export * from "./tcx.js";
 export * from "./gpx.js";

@@ -12,14 +12,12 @@ import {
   type ConcernValue,
   type ImportArtifact,
   type PlatformImportArtifact,
-  type PreparedFile,
   type PrepareFileResult,
 } from "../src/ingest/index.js";
 import type { ArchiveManager } from "../src/archive/index.js";
 import {
   DERIVED_TABLES,
   sortKeys,
-  type DedupConfirmationRow,
   type Row,
   type SourceRecordRow,
   type SqlStore,
@@ -34,7 +32,6 @@ class MemoryStore implements SqlStore {
   metadata = 2;
   raw = new Map<string, Row>();
   source = new Map<string, SourceRecordRow>();
-  confirmations: DedupConfirmationRow[] = [];
   strokeOverlays: Row[] = [];
   poolOverlays: Row[] = [];
   fieldOverlays: Row[] = [];
@@ -74,7 +71,6 @@ class MemoryStore implements SqlStore {
     else if (sql.startsWith("INSERT INTO session")) this.events.push("insert:session");
     else if (sql.startsWith("INSERT INTO lap")) this.events.push("insert:lap");
     else if (sql.startsWith("INSERT INTO swim_length")) this.events.push("insert:swim_length");
-    else if (sql.startsWith("INSERT INTO repair_log")) this.events.push("insert:repair_log");
   }
   async get(sql: string, params: readonly SqlValue[] = []): Promise<Row | undefined> {
     if (sql.startsWith("INSERT INTO raw_file")) {
@@ -117,7 +113,6 @@ class MemoryStore implements SqlStore {
         (row) => row.source === params[0] && row.external_id === params[1],
       ) as unknown as Row | undefined;
     if (sql.startsWith("SELECT corrected_pool_length_m")) return undefined;
-    if (sql.startsWith("SELECT repair_key")) return undefined;
     return undefined;
   }
   async all(sql: string): Promise<Row[]> {
@@ -137,9 +132,7 @@ class MemoryStore implements SqlStore {
       })) as unknown as Row[];
     }
     if (sql.includes("FROM source_record AS sr") && sql.includes("current_revision_id")) return [];
-    if (sql.includes("FROM dedup_confirmation")) return this.confirmations as unknown as Row[];
     if (sql.includes("FROM sport_settings")) return [];
-    if (sql.includes("FROM repair_fixer_settings")) return [];
     if (sql.includes("FROM workout")) return [];
     if (sql.includes("FROM stroke_correction_overlay")) {
       if (this.failOrphans) throw new Error("orphan enumeration failed");
@@ -251,7 +244,6 @@ function prepared(artifact: ImportArtifact): PrepareFileResult {
           file_id_time_created_utc: null,
         },
       ],
-      repair_events: [],
     },
   };
 }
@@ -318,10 +310,8 @@ describe("global replan invariant", () => {
       throw new Error("fixture preparation failed");
     const candidates = [...left.value.candidates, ...right.value.candidates];
     const summaries = [...left.value.summaries, ...right.value.summaries];
-    const oracle = planDedup(candidates, summaries, []);
-    expect(planDedupFromPairStates(candidates, summaries, [], dedupPairStates(oracle))).toEqual(
-      oracle,
-    );
+    const oracle = planDedup(candidates, summaries);
+    expect(planDedupFromPairStates(candidates, summaries, dedupPairStates(oracle))).toEqual(oracle);
   });
   it("[PR05-INV2-001] completes preparation and planning before writes", async () => {
     const store = new MemoryStore(),
@@ -404,7 +394,7 @@ describe("global replan invariant", () => {
       persistedQualityRank: 300,
     });
   });
-  it("[PR05-INV2-005] recomputes later merges and authored distinct splits", async () => {
+  it("[PR05-INV2-005] keeps a merge when one of its files comes again", async () => {
     const store = new MemoryStore(),
       a = archive(),
       first = deps(store, a);
@@ -415,18 +405,6 @@ describe("global replan invariant", () => {
     expect(
       (await importArtifactsWithReport({ files, platform_records: [] }, first.value)).clusters,
     ).toHaveLength(1);
-    const ids = [...store.raw.keys()].sort();
-    store.confirmations = [
-      {
-        id: "0".repeat(26),
-        member_a: ids[0]!,
-        member_b: ids[1]!,
-        verdict: "distinct",
-        device_id: "d",
-        hlc_physical_ms: 1,
-        hlc_counter: 0,
-      },
-    ];
     const second = deps(store, a);
     expect(
       (
@@ -438,23 +416,11 @@ describe("global replan invariant", () => {
           second.value,
         )
       ).clusters,
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
   it("[PR05-INV2-006] retains authored sources and overlays with exact orphan mappings", async () => {
     const store = new MemoryStore(),
-      a = archive(),
-      missing = "f".repeat(64);
-    store.confirmations = [
-      {
-        id: "0".repeat(26),
-        member_a: "e".repeat(64),
-        member_b: missing,
-        verdict: "merge",
-        device_id: "d",
-        hlc_physical_ms: 1,
-        hlc_counter: 0,
-      },
-    ];
+      a = archive();
     store.strokeOverlays = [{ id: "stroke", target_length_key: "missing-length" }];
     store.poolOverlays = [{ id: "pool", target_session_key: "missing-session" }];
     store.fieldOverlays = [
@@ -462,7 +428,6 @@ describe("global replan invariant", () => {
       { id: "field-unsupported", target_table: "athlete", target_key: "missing-athlete" },
     ];
     const retained = {
-      confirmations: structuredClone(store.confirmations),
       stroke: structuredClone(store.strokeOverlays),
       pool: structuredClone(store.poolOverlays),
       field: structuredClone(store.fieldOverlays),
@@ -477,7 +442,6 @@ describe("global replan invariant", () => {
       );
     expect(store.source.size).toBe(1);
     expect({
-      confirmations: store.confirmations,
       stroke: store.strokeOverlays,
       pool: store.poolOverlays,
       field: store.fieldOverlays,
@@ -485,26 +449,7 @@ describe("global replan invariant", () => {
     expect(store.events.filter((event) => event.startsWith("delete:"))).toEqual(
       DERIVED_TABLES.map((table) => `delete:${table}`),
     );
-    expect(value.applied_confirmations).toEqual([
-      expect.objectContaining({
-        id: "0".repeat(26),
-        result: "orphaned",
-        reason: "confirmation_member_missing",
-      }),
-    ]);
     expect(value.orphaned_overlays).toEqual([
-      {
-        id: "0".repeat(26),
-        target_kind: "dedup_confirmation:member",
-        target_key: "e".repeat(64),
-        reason: "confirmation_member_missing",
-      },
-      {
-        id: "0".repeat(26),
-        target_kind: "dedup_confirmation:member",
-        target_key: missing,
-        reason: "confirmation_member_missing",
-      },
       {
         id: "field-unsupported",
         target_kind: "field_merge_override_overlay:athlete",
@@ -531,7 +476,7 @@ describe("global replan invariant", () => {
       },
     ]);
   });
-  it("[PR05-INV2-007] owns one outer transaction and passes atomic concerns to materialization with empty PreparedRepairEvent carry", async () => {
+  it("[PR05-INV2-007] owns one outer transaction and passes atomic concerns to materialization", async () => {
     const store = new MemoryStore(),
       a = archive(),
       d = deps(store, a);
@@ -540,7 +485,6 @@ describe("global replan invariant", () => {
     const selectedPower = { timestamps: [1_000, 1_050, 1_100], values: [101, 202, 303] };
     const lowerTime = { timestamps: [1_001, 1_051, 1_101], values: [1_001, 1_051, 1_101] };
     const lowerPower = { timestamps: [1_001, 1_051, 1_101], values: [901, 902, 903] };
-    const preparedRepairEvents: PreparedFile["repair_events"][] = [];
     const competingPrepared = (artifact: ImportArtifact): PrepareFileResult => {
       const result = prepared(artifact);
       if (result.outcome !== "prepared") throw new Error("fixture preparation failed");
@@ -563,7 +507,6 @@ describe("global replan invariant", () => {
         candidates: [candidate],
         summaries: [{ ...baseSummary, candidate_id: candidate.id, source_kind: artifact.ext }],
       };
-      preparedRepairEvents.push(value.repair_events);
       return { outcome: "prepared", value };
     };
     await importArtifactsWithReport(
@@ -599,8 +542,6 @@ describe("global replan invariant", () => {
       { channel: "time", n: 3 },
       { channel: "power", n: 3 },
     ]);
-    expect(preparedRepairEvents).toEqual([[], []]);
-    expect(store.events.filter((event) => event === "insert:repair_log")).toEqual([]);
     const persisted = (channel: "time" | "power") => {
       const row = store.streamWrites.find((entry) => entry.channel === channel);
       if (!row) throw new Error(`missing persisted ${channel} stream`);
@@ -668,7 +609,6 @@ describe("global replan invariant", () => {
             session_seq: 0,
             group,
             pick,
-            repair_events: [],
           },
         ],
       };
