@@ -171,7 +171,12 @@ describe("background compaction job", () => {
 
     port.entries.push(...Array.from({ length: 10 }, (_, index) => turn(index + 21)));
     await runCompactionJob(job(port));
-    expect(port.flushWindows.at(-1)).toEqual([0, port.committed.at(-1)!.lastSeq]);
+    const [waiting, newest] = port.committed.map(({ lastSeq }) => lastSeq);
+    expect(port.flushWindows.slice(1)).toEqual([
+      [0, waiting],
+      [waiting, newest],
+    ]);
+    expect(port.flushedThroughSeq).toBe(newest);
   });
 
   it("does not flush messages the watermark already covers", async () => {
@@ -531,6 +536,26 @@ describe("a background compaction job with parts that wait for their save", () =
     expect(saves).toEqual([OLDEST]);
     expect(port.flushedThroughSeq).toBe(10);
     expect(outcome).toEqual({ status: "aborted" });
+  });
+
+  it("starts inside a part when an earlier job saved its beginning and wrote no summary", async () => {
+    const port = conversation(14);
+    const summaryFails = async () => {
+      throw new EpisodeSummaryFailedError("audit");
+    };
+    await runCompactionJob(job(port, { run: dayWith(12), summarize: summaryFails }));
+    expect(port.committed).toEqual([]);
+    expect(port.flushedThroughSeq).toBe(8);
+    port.entries.push(...Array.from({ length: 6 }, (_, index) => turn(15 + index)));
+    await runCompactionJob(job(port, { run: dayWith(0) }));
+    port.entries.push(...Array.from({ length: 10 }, (_, index) => turn(21 + index)));
+    expect(port.committed).toMatchObject([{ firstSeq: 1, lastSeq: 10 }]);
+    const { saves, flush } = recordingSaves(async () => ({ steps: 5 }));
+
+    await runCompactionJob(job(port, { run: dayWith(12), flush }));
+
+    expect(saves).toEqual([[9, 10], MIDDLE]);
+    expect(port.flushedThroughSeq).toBe(20);
   });
 
   it("reads parts together, and skips none, where it no longer knows the border between them", async () => {
