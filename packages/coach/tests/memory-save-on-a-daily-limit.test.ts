@@ -45,6 +45,9 @@ async function chatThatStartsWithTheFacts(callsLeft: number, route?: SaveRoute) 
   return chat;
 }
 
+const watchJobs = (chat: ChatOnADailyLimit) =>
+  vi.spyOn(chat.coach.timeline.repository, "readContextState");
+
 describe("a memory save with no AI call left today", () => {
   it("waits, and the chat is shortened all the same", async () => {
     const chat = await chatThatStartsWithTheFacts(0);
@@ -122,10 +125,12 @@ describe("a memory save that waits for a new day", () => {
       event: "the day changes and the app keeps running for three days",
       jobs: 0,
       happens: async (chat: ChatOnADailyLimit) => {
+        const jobsThatRun = watchJobs(chat);
         for (let day = 0; day < 3; day += 1) {
           chat.nextDay();
           await vi.advanceTimersByTimeAsync(DAY_MS);
         }
+        return jobsThatRun;
       },
     },
     {
@@ -134,6 +139,7 @@ describe("a memory save that waits for a new day", () => {
       happens: async (chat: ChatOnADailyLimit) => {
         chat.nextDay();
         await chat.restart();
+        return watchJobs(chat);
       },
     },
     {
@@ -142,6 +148,7 @@ describe("a memory save that waits for a new day", () => {
       happens: async (chat: ChatOnADailyLimit) => {
         chat.nextDay();
         await chat.coach.engine.chat({ chatId: "desktop", message: "Good morning." });
+        return watchJobs(chat);
       },
     },
   ])("is not tried when $event, only with the next shortening", async ({ jobs, happens }) => {
@@ -151,8 +158,7 @@ describe("a memory save that waits for a new day", () => {
     await vi.advanceTimersByTimeAsync(1);
     await chat.coach.timeline.compaction.settled();
 
-    await happens(chat);
-    const jobsThatRun = vi.spyOn(chat.coach.timeline.repository, "readContextState");
+    const jobsThatRun = await happens(chat);
     await vi.advanceTimersByTimeAsync(30_000);
     await vi.waitFor(() => expect(jobsThatRun).toHaveBeenCalledTimes(jobs));
     await chat.coach.timeline.compaction.settled();
