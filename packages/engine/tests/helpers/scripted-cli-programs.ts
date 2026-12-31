@@ -34,6 +34,8 @@ export interface ScriptedReply {
   readonly tools: ToolSet;
   readonly messages: ModelMessage[];
   readonly context: object;
+  readonly system?: string;
+  readonly readInstructions?: (instructions: string) => void;
 }
 
 export type ClaudeHooks = "work" | "answer-is-lost" | "fail" | "are-off";
@@ -41,6 +43,14 @@ export type ClaudeHooks = "work" | "answer-is-lost" | "fail" | "are-off";
 const CLAUDE_TOOL_PREFIX = "mcp__coach__";
 const SCRIPTED_SECOND_MS = 5;
 const SUMMARY = "summary of the session";
+const CLAUDE_ANSWER_MAX_CHARS = 50_000;
+const CLAUDE_PREVIEW_CHARS = 2_000;
+
+export function previewOfALongAnswer(answer: string): string {
+  if (answer.length <= CLAUDE_ANSWER_MAX_CHARS) return answer;
+  const preview = answer.slice(0, CLAUDE_PREVIEW_CHARS);
+  return `<persisted-output>\nOutput too large. Full output saved to: /scripted/answer.txt\n\nPreview:\n${preview}\n...\n</persisted-output>`;
+}
 
 async function connect(transport: Transport): Promise<Client> {
   const client = new Client({ name: "scripted-program", version: "1.0.0" });
@@ -102,7 +112,7 @@ async function* claudeSession(
       yield { type: "assistant", session_id, message: { id: `msg_${message}`, content } };
     }
     for (const { call, id } of written) {
-      const answer = await callTool(client, call);
+      const answer = previewOfALongAnswer(await callTool(client, call));
       model.read(call, answer);
       context.push({ call, answer });
       const content = [{ type: "tool_result", tool_use_id: id, content: answer }];
@@ -115,13 +125,15 @@ async function* claudeSession(
 }
 
 export async function replyThroughClaudeCli(
-  { model, tools, messages, context }: ScriptedReply,
+  { model, tools, messages, context, system, readInstructions }: ScriptedReply,
   hooks: ClaudeHooks = "work",
 ): Promise<string> {
-  const query = ({ prompt, options }: { prompt: unknown; options: Options }) =>
-    claudeSession(prompt, options, model, hooks);
+  const query = ({ prompt, options }: { prompt: unknown; options: Options }) => {
+    readInstructions?.(String(options.systemPrompt));
+    return claudeSession(prompt, options, model, hooks);
+  };
   const { text } = await claudeCliGenerateText(
-    { modelId: "haiku", caller: "chat", messages, tools, context },
+    { modelId: "haiku", caller: "chat", system, messages, tools, context },
     {
       runtime: { binaryPath: "/scripted/claude", billing: "subscription" },
       workingArea: fixedClaudeWorkingArea("/scripted"),
@@ -133,6 +145,14 @@ export async function replyThroughClaudeCli(
 }
 
 const TOKEN_COUNT_WAITS_FOR_TOOLS_SINCE = 131;
+
+export function cutInTheMiddle(answer: string, maxBytes: number): string {
+  const bytes = Buffer.from(JSON.stringify(answer), "utf8");
+  if (bytes.length <= maxBytes) return answer;
+  const half = Math.floor(maxBytes / 2);
+  const ends = [bytes.subarray(0, half), bytes.subarray(bytes.length - half)];
+  return ends.map((end) => end.toString("utf8").replaceAll("\uFFFD", "")).join("…truncated…");
+}
 
 function countsTokensWhileToolsWait(version: string): boolean {
   return Number(version.split(".")[1]) < TOKEN_COUNT_WAITS_FOR_TOOLS_SINCE;
@@ -163,6 +183,7 @@ function codexConfig(configArgs: readonly string[], bearerEnvName: string): obje
 async function codexTurn(
   model: ScriptedModel,
   countsTokensEarly: boolean,
+  answerMaxBytes: number,
   prompt: string,
   transport: Transport,
   notify: (method: string, params: object) => void,
@@ -188,7 +209,7 @@ async function codexTurn(
     for (const [index, call] of calls.entries()) {
       const started = { type: "mcpToolCall", id: `call_${message}_${index}`, tool: call.name };
       item("started", started);
-      const answer = await callTool(client, call);
+      const answer = cutInTheMiddle(await callTool(client, call), answerMaxBytes);
       model.read(call, answer);
       context.push({ call, answer });
       item("completed", { ...started, arguments: call.input });
@@ -203,8 +224,9 @@ async function codexTurn(
 }
 
 export async function replyThroughCodexApp(
-  { model, tools, messages, context }: ScriptedReply,
+  { model, tools, messages, context, system, readInstructions }: ScriptedReply,
   version = "0.146.0",
+  answerMaxBytes = Number.POSITIVE_INFINITY,
 ): Promise<string> {
   const startSession = async (
     input: Parameters<typeof startAppServer>[0],
@@ -223,6 +245,9 @@ export async function replyThroughCodexApp(
     createInterface({ input: requests }).on("line", (line) => {
       const { id, method, params } = JSON.parse(line) as Record<string, unknown>;
       toApp({ id, result: answers[String(method)] ?? {} });
+      if (method === "thread/start") {
+        readInstructions?.((params as { developerInstructions: string }).developerInstructions);
+      }
       if (method !== "turn/start") return;
       const transport = new StreamableHTTPClientTransport(
         new URL(endpoint[CODEX_MCP_SERVER_NAME]?.url ?? ""),
@@ -231,6 +256,7 @@ export async function replyThroughCodexApp(
       void codexTurn(
         model,
         countsTokensWhileToolsWait(version),
+        answerMaxBytes,
         JSON.stringify(params),
         transport,
         (name, values) => toApp({ method: name, params: values }),
@@ -251,7 +277,7 @@ export async function replyThroughCodexApp(
     } as unknown as Awaited<ReturnType<typeof startAppServer>>;
   };
   const { text } = await codexAgentGenerateText(
-    { modelId: "gpt-6.2-sol", caller: "chat", messages, tools, context },
+    { modelId: "gpt-6.2-sol", caller: "chat", system, messages, tools, context },
     {
       runtime: { enabled: true, binaryPath: "/scripted/codex" },
       platform: "darwin",

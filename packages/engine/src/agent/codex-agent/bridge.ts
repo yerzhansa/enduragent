@@ -3,7 +3,7 @@ import type { FinishReason, LanguageModelUsage, ModelMessage } from "ai";
 import type { GenerateOpts, GenerateResult } from "../../llm-types.js";
 import { isProviderAuthFailure } from "../../provider-auth-failure.js";
 import type { ModelStreamActivity } from "../../sport.js";
-import { ToolCallLog } from "../tool-call-log.js";
+import { CODEX_APP_ROUTE, ToolCallLog } from "../tool-call-log.js";
 import {
   buildConfigOverrideArgs,
   CODEX_MCP_SERVER_NAME,
@@ -734,7 +734,7 @@ export async function codexAgentGenerateText(
   const startEndpoint = ports.startEndpoint ?? startCoachMcpEndpoint;
   const historyMessages: ModelMessage[] =
     opts.prompt === undefined ? (opts.messages ?? []) : [{ role: "user", content: opts.prompt }];
-  const log = new ToolCallLog("codex-agent", historyMessages);
+  const log = new ToolCallLog(CODEX_APP_ROUTE, historyMessages);
   const endpoint =
     stateless || tools === undefined || Object.keys(tools).length === 0
       ? null
