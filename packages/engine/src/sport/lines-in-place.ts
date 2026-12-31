@@ -61,11 +61,12 @@ function levelOf(text: string, words: string): number {
   return indent > 0 || LIST_ITEM.test(text) ? LIST_LEVEL + indent : PLAIN_LEVEL;
 }
 
-function rankedLines(body: string): RankedLine[] {
+function rankedLines(body: string, leftOut?: string): RankedLine[] {
   const lines: RankedLine[] = [];
   let nextRank = 0;
   for (const { row, text } of rowsWithWords(body).reverse()) {
     const words = shownWords(text);
+    if (words === leftOut) continue;
     const level = levelOf(text, words);
     const isHeadingOrLabel = level < PLAIN_LEVEL || LABEL.test(words);
     const hasDeeperLines = nextRank > level;
@@ -98,9 +99,11 @@ function keysOf(lines: readonly RankedLine[]): string[] {
   return keys;
 }
 
-export function linesIn(body: string, ...otherForms: readonly string[]): PlacedLine[] {
-  const ranked = rankedLines(body);
-  const forms = [ranked, ...otherForms.map(rankedLines)]
+function placedLines(
+  ranked: readonly RankedLine[],
+  otherForms: readonly (readonly RankedLine[])[] = [],
+): PlacedLine[] {
+  const forms = [ranked, ...otherForms]
     .filter(({ length }) => length === ranked.length)
     .map(keysOf);
   const parents = indexesOfParents(ranked);
@@ -110,6 +113,17 @@ export function linesIn(body: string, ...otherForms: readonly string[]): PlacedL
     lines.push({ ...line, parent: lines[parents[at] ?? -1], keys });
   }
   return lines;
+}
+
+export function linesIn(body: string, ...otherForms: readonly string[]): PlacedLine[] {
+  return placedLines(
+    rankedLines(body),
+    otherForms.map((form) => rankedLines(form)),
+  );
+}
+
+export function linesWithout(leftOut: string, body: string): PlacedLine[] {
+  return placedLines(rankedLines(body, leftOut));
 }
 
 export function keepsEveryLineInPlace(

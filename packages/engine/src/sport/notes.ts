@@ -1,4 +1,4 @@
-import { linesIn, LIST_LEVEL, type PlacedLine } from "./lines-in-place.js";
+import { linesWithout, LIST_LEVEL, type PlacedLine } from "./lines-in-place.js";
 import { GAP_LINE, gapLineAbove } from "./memory-parts.js";
 
 const NO_WORDS = /^[^\p{L}]*$/u;
@@ -9,13 +9,6 @@ const MAX_CHARS_KEPT_ABOVE_A_CUT = 300;
 interface Note {
   readonly names: readonly PlacedLine[];
   readonly lines: readonly PlacedLine[];
-}
-
-const isGapLine = ({ words }: PlacedLine): boolean => words === GAP_LINE;
-
-function parentOf(line: PlacedLine | undefined): PlacedLine | undefined {
-  const parent = line?.parent;
-  return parent !== undefined && isGapLine(parent) ? parentOf(parent) : parent;
 }
 
 const isListLine = ({ level, words }: PlacedLine): boolean =>
@@ -44,9 +37,9 @@ function namesAbove(lines: readonly PlacedLine[], at: number): PlacedLine[] {
     const isFull = names.filter((name) => !name.isParent).length >= MAX_NAMES_WITHOUT_A_LABEL;
     const isNamed =
       above !== undefined &&
-      parentOf(above) === parentOf(lines[place]) &&
+      above.parent === lines[place]?.parent &&
       namesTheNextLine(above, lines[place - 2]);
-    const name = isNamed && !isFull ? above : parentOf(lines[place]);
+    const name = isNamed && !isFull ? above : lines[place]?.parent;
     if (name !== undefined) names.unshift(name);
     place = name === undefined ? -1 : lines.indexOf(name);
   }
@@ -85,7 +78,7 @@ function startAFewLinesAbove(lines: readonly PlacedLine[], cut: number): number 
 }
 
 function parentsInside(lines: readonly PlacedLine[], line: PlacedLine | undefined): PlacedLine[] {
-  const parent = parentOf(line);
+  const parent = line?.parent;
   if (parent === undefined || !lines.includes(parent)) return [];
   const names = namesAbove(lines, lines.indexOf(parent));
   return [...names.filter((name) => lines.includes(name)), parent];
@@ -93,19 +86,8 @@ function parentsInside(lines: readonly PlacedLine[], line: PlacedLine | undefine
 
 const rowBelow = ({ row, text }: PlacedLine): number => row + text.split("\n").length;
 
-function needsAGapLine(
-  above: PlacedLine | undefined,
-  line: PlacedLine,
-  stored: readonly PlacedLine[],
-): boolean {
-  if (above === undefined || rowBelow(above) === line.row) return false;
-  if (!line.isHeadingOrLabel) return true;
-  const canNameTheLine = (other: PlacedLine): boolean =>
-    !other.isHeadingOrLabel && (other.level <= line.level || parentOf(other) === parentOf(line));
-  return stored.some(
-    (other) => other.row > above.row && other.row < line.row && canNameTheLine(other),
-  );
-}
+const needsAGapLine = (above: PlacedLine | undefined, line: PlacedLine): boolean =>
+  above !== undefined && rowBelow(above) !== line.row;
 
 export interface RestOfTheNotes {
   readonly linesAbove: readonly string[];
@@ -113,8 +95,7 @@ export interface RestOfTheNotes {
 }
 
 export function restOfTheNotes(text: string, cutRow: number): RestOfTheNotes {
-  const stored = linesIn(text);
-  const notes = withWholeLists(notesIn(stored.filter((line) => !isGapLine(line))));
+  const notes = withWholeLists(notesIn(linesWithout(GAP_LINE, text)));
   const note = notes.filter(({ lines }) => (lines[0]?.row ?? 0) <= cutRow).at(-1);
   if (note === undefined) return { linesAbove: [], firstRow: 0 };
   const cut = note.lines.filter(({ row }) => row <= cutRow).length - 1;
@@ -122,9 +103,7 @@ export function restOfTheNotes(text: string, cutRow: number): RestOfTheNotes {
   const first = note.lines.slice(start, start + 1);
   const written = [...note.names, ...parentsInside(note.lines, first[0]), ...first];
   const texts = written.flatMap((line, at) =>
-    needsAGapLine(written[at - 1], line, stored)
-      ? [gapLineAbove(line.text), line.text]
-      : [line.text],
+    needsAGapLine(written[at - 1], line) ? [gapLineAbove(line.text), line.text] : [line.text],
   );
   return { linesAbove: texts.slice(0, -1), firstRow: first[0]?.row ?? 0 };
 }
