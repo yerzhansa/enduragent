@@ -569,7 +569,9 @@ async function runGeneration(
     finishReason: mapFinishReason(result),
     usage,
     totalUsage: usage,
-    steps: validToken(result.num_turns) ? result.num_turns : undefined,
+    steps: validToken(result.num_turns)
+      ? Math.min(result.num_turns, options.maxTurns ?? Number.POSITIVE_INFINITY)
+      : undefined,
     toolsOffered: surface === null ? [] : Object.keys(opts.tools ?? {}),
     providerReportedCostUsd:
       runtime.billing === "api-key" && validCost(result.total_cost_usd)
