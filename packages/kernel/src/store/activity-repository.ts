@@ -1,4 +1,3 @@
-import type { RepairFixer } from "../ingest/repair/types.js";
 import type { PoolLengthDistanceInput } from "../ingest/pool-size-rescale.js";
 
 export interface WorkoutRow {
@@ -57,13 +56,6 @@ export interface StreamRow {
   readonly n: number;
   readonly data: Uint8Array;
 }
-export interface RepairLogFact {
-  readonly sessionKey: string;
-  readonly fixer: RepairFixer;
-  readonly channel: string;
-  readonly changedIndices: readonly number[];
-  readonly params: Readonly<Record<string, unknown>>;
-}
 export interface PoolSessionInput {
   readonly sessionKey: string;
   readonly sourceSessionDistanceM: number | null;
@@ -75,6 +67,5 @@ export interface ActivityRows {
   readonly laps: readonly LapRow[];
   readonly swimLengths: readonly SwimLengthRow[];
   readonly streams: readonly StreamRow[];
-  readonly repairLogs: readonly RepairLogFact[];
   readonly poolSessions: readonly PoolSessionInput[];
 }

@@ -5,7 +5,6 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp, rm } from "node:fs/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_REPAIR_FIXER_SETTINGS } from "@enduragent/kernel/ingest";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { runMigrations } from "@enduragent/kernel/store";
 import {
@@ -77,10 +76,7 @@ describe("managed activity readers", () => {
     ["fallback-cycling.gpx", "gpx"],
   ] as const)("prepares %s through the canonical decoder", async (name, extension) => {
     const bytes = await fixture(name);
-    const result = await reader(bytes).read(
-      source(bytes, extension),
-      DEFAULT_REPAIR_FIXER_SETTINGS,
-    );
+    const result = await reader(bytes).read(source(bytes, extension));
     expect(result).toMatchObject({
       outcome: "prepared",
       projection: {
@@ -95,7 +91,7 @@ describe("managed activity readers", () => {
 
   it("feeds only worker-prepared data into the canonical importer and replays without duplicates", async () => {
     const bytes = await fixture("brick-cycling.fit");
-    const prepared = await reader(bytes).read(source(bytes, "fit"), DEFAULT_REPAIR_FIXER_SETTINGS);
+    const prepared = await reader(bytes).read(source(bytes, "fit"));
     expect(prepared.outcome).toBe("prepared");
     if (prepared.outcome !== "prepared") throw new Error("fixture was quarantined");
     const root = await mkdtemp(join(tmpdir(), "activity-reader-"));
@@ -116,19 +112,15 @@ describe("managed activity readers", () => {
 
   it("quarantines malformed activity content and isolates timeouts and managed-byte failures", async () => {
     const malformed = new Uint8Array([12, 0, 0, 0, 0, 0, 0, 0, 46, 70, 73, 84]);
-    await expect(
-      reader(malformed).read(source(malformed, "fit"), DEFAULT_REPAIR_FIXER_SETTINGS),
-    ).resolves.toMatchObject({ outcome: "quarantined", code: expect.stringMatching(/^fit:/u) });
+    await expect(reader(malformed).read(source(malformed, "fit"))).resolves.toMatchObject({
+      outcome: "quarantined",
+      code: expect.stringMatching(/^fit:/u),
+    });
 
     const bytes = await fixture("brick-cycling.fit");
     const stalled = new URL("data:text/javascript,setInterval(() => {}, 1000)");
     expect(
-      await failure(
-        reader(bytes, { ...LIMITS, parserMs: 20 }, stalled).read(
-          source(bytes, "fit"),
-          DEFAULT_REPAIR_FIXER_SETTINGS,
-        ),
-      ),
+      await failure(reader(bytes, { ...LIMITS, parserMs: 20 }, stalled).read(source(bytes, "fit"))),
     ).toBe("parser_timeout");
     const broken = createManagedActivityReader({
       objects: {
@@ -138,8 +130,6 @@ describe("managed activity readers", () => {
       },
       limits: LIMITS,
     });
-    expect(await failure(broken.read(source(bytes, "fit"), DEFAULT_REPAIR_FIXER_SETTINGS))).toBe(
-      "integrity_mismatch",
-    );
+    expect(await failure(broken.read(source(bytes, "fit")))).toBe("integrity_mismatch");
   });
 });

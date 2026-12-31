@@ -274,47 +274,56 @@ describe("global version and overlay recompute", () => {
     expect(transactions()).toBe(1);
     expect((await store.get("SELECT count(*) AS count FROM raw_file"))?.count).toBe(1);
   });
-  it("prevents a stale global plan from deleting a concurrently committed import", async () => {
-    await store.close();
-    const databasePath = join(dir, "race.db");
-    store = openSqliteStorage(databasePath);
-    await runMigrations(store, MIGRATIONS);
-    const competing = openSqliteStorage(databasePath);
-    await runMigrations(competing, MIGRATIONS);
-    try {
-      await importFilesWithReport({ inputPaths: [path("brick-cycling.fit")], archiveDir, store });
-      let reached!: () => void;
-      let release!: () => void;
-      const planningComplete = new Promise<void>((resolveReached) => {
-        reached = resolveReached;
-      });
-      const continueTransaction = new Promise<void>((resolveRelease) => {
-        release = resolveRelease;
-      });
-      const original = store.transaction.bind(store);
-      store.transaction = async (fn) => {
-        reached();
-        await continueTransaction;
-        return original(fn);
-      };
-      const stale = importFilesWithReport({
-        inputPaths: [path("brick-cycling.fit")],
-        archiveDir,
-        store,
-      });
-      await planningComplete;
-      await importFilesWithReport({
-        inputPaths: [path("brick-running.fit")],
-        archiveDir,
-        store: competing,
-      });
-      const beforeStaleTransaction = await dumpStore(competing);
-      release();
-      await expect(stale).rejects.toThrow("ingest inputs changed during planning");
-      expect(await dumpStore(competing)).toBe(beforeStaleTransaction);
-      expect((await competing.get("SELECT count(*) AS count FROM raw_file"))?.count).toBe(2);
-    } finally {
-      await competing.close();
-    }
-  });
+  it.each([
+    { way: "short path", fullRebuild: false },
+    { way: "full rebuild", fullRebuild: true },
+  ])(
+    "prevents a stale global plan from deleting a concurrently committed import ($way)",
+    async ({ fullRebuild }) => {
+      await store.close();
+      const databasePath = join(dir, "race.db");
+      store = openSqliteStorage(databasePath);
+      await runMigrations(store, MIGRATIONS);
+      const competing = openSqliteStorage(databasePath);
+      await runMigrations(competing, MIGRATIONS);
+      try {
+        await importFilesWithReport({ inputPaths: [path("brick-cycling.fit")], archiveDir, store });
+        if (fullRebuild) {
+          await store.run("UPDATE ingest_incremental_state SET initialized=0 WHERE singleton=1");
+        }
+        let reached!: () => void;
+        let release!: () => void;
+        const planningComplete = new Promise<void>((resolveReached) => {
+          reached = resolveReached;
+        });
+        const continueTransaction = new Promise<void>((resolveRelease) => {
+          release = resolveRelease;
+        });
+        const original = store.transaction.bind(store);
+        store.transaction = async (fn) => {
+          reached();
+          await continueTransaction;
+          return original(fn);
+        };
+        const stale = importFilesWithReport({
+          inputPaths: [path("brick-cycling.fit")],
+          archiveDir,
+          store,
+        });
+        await planningComplete;
+        await importFilesWithReport({
+          inputPaths: [path("brick-running.fit")],
+          archiveDir,
+          store: competing,
+        });
+        const beforeStaleTransaction = await dumpStore(competing);
+        release();
+        await expect(stale).rejects.toThrow("ingest inputs changed during planning");
+        expect(await dumpStore(competing)).toBe(beforeStaleTransaction);
+        expect((await competing.get("SELECT count(*) AS count FROM raw_file"))?.count).toBe(2);
+      } finally {
+        await competing.close();
+      }
+    },
+  );
 });

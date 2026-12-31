@@ -8,10 +8,9 @@ import {
   type Candidate,
   type ImportArtifact,
   type PrepareFileResult,
-  type RepairFixerSettings,
 } from "../src/ingest/index.js";
 import type { ArchiveManager } from "../src/archive/index.js";
-import type { DedupConfirmationRow, Row, SqlStore, SqlValue } from "../src/store/index.js";
+import type { Row, SqlStore, SqlValue } from "../src/store/index.js";
 
 const reportJson = (report: unknown) => `${JSON.stringify(report, null, 2)}\n`;
 
@@ -21,7 +20,6 @@ const hashKey = async (fields: readonly (string | number)[]) =>
 
 class ReportStore implements SqlStore {
   readonly raw = new Map<string, Row>();
-  confirmations: DedupConfirmationRow[] = [];
   strokeOverlays: Row[] = [];
   poolOverlays: Row[] = [];
   fieldOverlays: Row[] = [];
@@ -57,8 +55,6 @@ class ReportStore implements SqlStore {
       return [...this.raw.values()].sort((a, b) =>
         String(a.sha256).localeCompare(String(b.sha256)),
       );
-    if (sql.includes("FROM dedup_confirmation")) return this.confirmations as unknown as Row[];
-    if (sql.includes("FROM repair_fixer_settings")) return [];
     if (sql.includes("FROM stroke_correction_overlay")) return this.strokeOverlays;
     if (sql.includes("FROM pool_size_correction_overlay")) return this.poolOverlays;
     if (sql.includes("FROM field_merge_override_overlay")) return this.fieldOverlays;
@@ -160,7 +156,6 @@ function prepare(artifact: ImportArtifact): PrepareFileResult {
         file_id_serial: serial,
         file_id_time_created_utc: null,
       })),
-      repair_events: [],
     },
   };
 }
@@ -173,8 +168,7 @@ function harness(store = new ReportStore(), rawArchive = archive()) {
       store,
       archive: rawArchive,
       hashKey,
-      prepareFile: async (artifact: ImportArtifact, _repairSettings: RepairFixerSettings) =>
-        prepare(artifact),
+      prepareFile: async (artifact: ImportArtifact) => prepare(artifact),
       canonicalPick,
       materializeClusterInTransaction: async () => {},
       ingestVersion: 4 as const,
@@ -191,28 +185,6 @@ const run = async (files: readonly ImportArtifact[], value = harness()) => ({
   value,
   report: await importArtifactsWithReport({ files, platform_records: [] }, value.deps),
 });
-function confirmation(
-  id: string,
-  leftByte: number,
-  rightByte: number,
-  verdict: "merge" | "distinct",
-  physical = 1,
-): DedupConfirmationRow {
-  const [member_a, member_b] = [
-    digest(new Uint8Array([leftByte])),
-    digest(new Uint8Array([rightByte])),
-  ].sort();
-  return {
-    id: id.repeat(26),
-    member_a: member_a!,
-    member_b: member_b!,
-    verdict,
-    device_id: "device",
-    hlc_physical_ms: physical,
-    hlc_counter: 0,
-  };
-}
-
 describe("stable import report", () => {
   it("runs the full-oracle transaction finalizer exactly once with unchanged report counts", async () => {
     const value = harness();
@@ -241,37 +213,7 @@ describe("stable import report", () => {
     const { report } = await run([file("a.fit", 1), file("b.fit", 2)]);
     const near = (await run([file("near-a.fit", 9), file("near-b.fit", 10)])).report;
     const quarantined = (await run([file("bad.fit", 0)])).report;
-    const brick = (await run([file("bike.fit", 12), file("run.fit", 13)])).report;
-    const mergeStore = new ReportStore();
-    mergeStore.confirmations = [confirmation("0", 1, 2, "merge")];
-    const merged = (
-      await run([file("merge-a.fit", 1), file("merge-b.fit", 2)], harness(mergeStore))
-    ).report;
-    const historyStore = new ReportStore();
-    historyStore.confirmations = [
-      confirmation("1", 1, 2, "distinct", 2),
-      confirmation("0", 1, 2, "merge", 1),
-    ];
-    const history = (
-      await run([file("history-a.fit", 1), file("history-b.fit", 2)], harness(historyStore))
-    ).report;
-    const staleStore = new ReportStore();
-    staleStore.confirmations = [confirmation("0", 1, 11, "merge")];
-    const stale = (
-      await run([file("stale-a.fit", 1), file("stale-b.fit", 11)], harness(staleStore))
-    ).report;
     const orphanStore = new ReportStore();
-    orphanStore.confirmations = [
-      {
-        id: "0".repeat(26),
-        member_a: "e".repeat(64),
-        member_b: "f".repeat(64),
-        verdict: "merge",
-        device_id: "device",
-        hlc_physical_ms: 1,
-        hlc_counter: 0,
-      },
-    ];
     orphanStore.strokeOverlays = [{ id: "stroke", target_length_key: "missing-length" }];
     orphanStore.poolOverlays = [{ id: "pool", target_session_key: "missing-session" }];
     orphanStore.fieldOverlays = [
@@ -288,10 +230,6 @@ describe("stable import report", () => {
       "updates",
       "clusters",
       "threshold_near_misses",
-      "overlap_watchlist",
-      "confirm_queue",
-      "applied_confirmations",
-      "brick_groups",
       "orphaned_overlays",
     ]);
     expect(Object.keys(report.effective)).toEqual(["tier3", "transition_window_s"]);
@@ -325,7 +263,7 @@ describe("stable import report", () => {
       "candidate_id",
       "rank",
     ]);
-    expect(Object.keys(report.confirm_queue[0]!)).toEqual([
+    expect(Object.keys(near.threshold_near_misses[0]!)).toEqual([
       "member_a",
       "member_b",
       "candidate_a",
@@ -340,43 +278,6 @@ describe("stable import report", () => {
       "containment",
       "distance_untested",
       "reason",
-    ]);
-    expect(Object.keys(near.overlap_watchlist[0]!)).toEqual([
-      "member_a",
-      "member_b",
-      "candidate_a",
-      "candidate_b",
-      "serial_a",
-      "serial_b",
-      "start_delta_s",
-      "duration_ratio",
-      "duration_ratio_failed",
-      "distance_ratio",
-      "distance_ratio_state",
-      "containment",
-      "distance_untested",
-      "reason",
-      "expanded_a",
-      "expanded_b",
-    ]);
-    expect(Object.keys(near.overlap_watchlist[0]!.expanded_a)).toEqual(["start_utc", "end_utc"]);
-    expect(Object.keys(near.overlap_watchlist[0]!.expanded_b)).toEqual(["start_utc", "end_utc"]);
-    expect(Object.keys(merged.applied_confirmations[0]!)).toEqual([
-      "id",
-      "member_a",
-      "member_b",
-      "verdict",
-      "hlc_physical_ms",
-      "hlc_counter",
-      "device_id",
-      "result",
-      "reason",
-    ]);
-    expect(Object.keys(brick.brick_groups[0]!)).toEqual([
-      "members",
-      "families",
-      "gap_s",
-      "effective_transition_window_s",
     ]);
     expect(Object.keys(orphaned.orphaned_overlays[0]!)).toEqual([
       "id",
@@ -386,26 +287,12 @@ describe("stable import report", () => {
     ]);
     expect(Object.keys(quarantined.files[0]!.quarantine!)).toEqual(["code", "message"]);
     const actualReasons = [
-      report.confirm_queue[0]!.reason,
       near.threshold_near_misses[0]!.reason,
-      near.overlap_watchlist[0]!.reason,
-      merged.applied_confirmations[0]!.reason,
-      history.applied_confirmations.find((row) => row.result === "cannot_link_applied")!.reason,
-      stale.applied_confirmations[0]!.reason,
-      history.applied_confirmations.find((row) => row.result === "superseded")!.reason,
-      orphaned.applied_confirmations[0]!.reason,
       orphaned.orphaned_overlays.find((row) => row.reason === "unsupported_target_kind")!.reason,
       orphaned.orphaned_overlays.find((row) => row.reason === "target_missing_after_rekey")!.reason,
     ];
     expect(actualReasons).toEqual([
-      "tier3_serial_confirmation_required",
       "tier3_threshold_near_miss",
-      "expanded_overlap_unmerged",
-      "effective_merge_confirmation",
-      "effective_distinct_confirmation",
-      "effective_merge_no_matching_candidate_edge",
-      "superseded_confirmation",
-      "confirmation_member_missing",
       "unsupported_target_kind",
       "target_missing_after_rekey",
     ]);
@@ -485,10 +372,6 @@ describe("stable import report", () => {
   },
   "clusters": [],
   "threshold_near_misses": [],
-  "overlap_watchlist": [],
-  "confirm_queue": [],
-  "applied_confirmations": [],
-  "brick_groups": [],
   "orphaned_overlays": []
 }
 `;
