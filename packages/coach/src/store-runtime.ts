@@ -117,6 +117,8 @@ async function fetchWholeResponse(
   });
 }
 
+type WindowStop = (controller: AbortController) => void;
+
 export interface StoreRuntimeDependencies {
   readonly capture?: (...input: Parameters<typeof runReferenceCapture>) => Promise<WindowCapture>;
   readonly refreshCurves?: typeof runAnalyticsCurveRefresh;
@@ -162,7 +164,7 @@ export class StoreRuntime {
   private readonly storeLane: Lane = { held: false, waiting: [] };
   private readonly admissionControllers = new Set<AbortController>();
   private readonly windowControllers = new Set<AbortController>();
-  private readonly windowAborts = new Set<Error>();
+  private readonly windowStops = new Set<WindowStop>();
   private readonly admissionDrainWaiters = new Set<() => void>();
   private closePromise: Promise<void> | undefined;
   private closed = false;
@@ -328,11 +330,16 @@ export class StoreRuntime {
     return this.admit([this.windowLane, this.storeLane], work);
   }
 
-  abortActiveWindow(reason: Error): () => void {
-    this.windowAborts.add(reason);
-    for (const controller of this.windowControllers) controller.abort(reason);
+  abortActiveWindow(reason: Error, onStopped?: () => void): () => void {
+    const stop: WindowStop = (controller) => {
+      if (controller.signal.aborted) return;
+      controller.abort(reason);
+      onStopped?.();
+    };
+    this.windowStops.add(stop);
+    for (const controller of this.windowControllers) stop(controller);
     return () => {
-      this.windowAborts.delete(reason);
+      this.windowStops.delete(stop);
     };
   }
 
@@ -375,8 +382,7 @@ export class StoreRuntime {
         this.admissionControllers.add(controller);
         if (kind === "window") {
           this.windowControllers.add(controller);
-          const pending = this.windowAborts.values().next();
-          if (!pending.done) controller.abort(pending.value);
+          for (const stop of this.windowStops) stop(controller);
         }
         let task: Promise<T>;
         try {
