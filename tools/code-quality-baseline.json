@@ -283,7 +283,7 @@
     "packages/core/src/agent/chat-store.ts": 1332,
     "packages/core/src/agent/transcript-store.ts": 2114,
     "packages/engine/src/agent/claude-cli/working-area.ts": 829,
-    "packages/engine/src/agent/coach-agent.ts": 1273,
+    "packages/engine/src/agent/coach-agent.ts": 1272,
     "packages/kernel-node/src/service/launchd-plist.ts": 803,
     "packages/kernel/src/chat-attachments/repository.ts": 832,
     "packages/kernel/src/planning/request-repository.ts": 1049,
