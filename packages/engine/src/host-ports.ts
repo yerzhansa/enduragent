@@ -91,16 +91,6 @@ export interface MemoryStorePort {
   ): void;
   readSection(section: string): string | null;
   provenanceForSection?(section: string, content?: string): SourceProvenance;
-  renameSection(
-    from: string,
-    to: string,
-    source?: MemoryWriteSource,
-  ): "renamed" | "noop" | "merged";
-  renameSections(
-    renames: ReadonlyArray<readonly [string, string]>,
-    source?: MemoryWriteSource,
-  ): Array<"renamed" | "noop" | "merged">;
-  readDailyNotes(date?: string): string;
   appendDailyNote(note: string, date?: string, provenance?: SourceProvenance): void;
   readDailyNotesInRange(from: string, to: string): Array<{ date: string; text: string }>;
   readEventsRaw(): string;
