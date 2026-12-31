@@ -86,6 +86,7 @@ export interface CreateCoachOperationsInput {
     read(): Promise<Readonly<{ apiKey: string; athleteId: string }>>;
   }>;
   readonly intervalsVerificationPending?: () => boolean;
+  readonly closing?: AbortSignal;
   readonly historyNewestDate: () => string;
   readonly calendarTimeZone: () => string;
   readonly refuseWhileReplying?: (
@@ -178,26 +179,63 @@ export function createCoachOperations(
   const intervalsCredentialInUse = (applied: string): string =>
     applied.length > 0 ? applied : offeredIntervalsCredential;
 
-  const downloadHistory = (
+  let historyWasCutOff = false;
+  const downloadHistory = async (
     credentials: Readonly<{ apiKey: string; athleteId: string }>,
     signal: AbortSignal,
     fetchOffStoreLane: typeof globalThis.fetch,
-  ) =>
-    backfill({
-      home: input.home,
-      store,
-      apiKey: credentials.apiKey,
-      athleteId: credentials.athleteId === "" ? "0" : credentials.athleteId,
-      historyNewestDate: input.historyNewestDate(),
-      calendarTimeZone: input.calendarTimeZone(),
-      signal,
-      baseFetch: fetchOffStoreLane,
-    });
+  ): Promise<void> => {
+    try {
+      await backfill({
+        home: input.home,
+        store,
+        apiKey: credentials.apiKey,
+        athleteId: credentials.athleteId === "" ? "0" : credentials.athleteId,
+        historyNewestDate: input.historyNewestDate(),
+        calendarTimeZone: input.calendarTimeZone(),
+        signal,
+        baseFetch: fetchOffStoreLane,
+      });
+      historyWasCutOff = false;
+    } catch (error) {
+      historyWasCutOff = signal.aborted;
+      throw error;
+    }
+  };
   const resumableHistoryCredentials = async (signal: AbortSignal) => {
     signal.throwIfAborted();
     const credentials = await input.intervalsCredentials.read();
     if (!isIntervalsCredentialUsable(credentials.apiKey)) return undefined;
-    return (await readBackfillState(store)).kind === "in-progress" ? credentials : undefined;
+    const isUnfinished =
+      historyWasCutOff || (await readBackfillState(store)).kind === "in-progress";
+    return isUnfinished ? credentials : undefined;
+  };
+  const resumeHistoryDownload = async (signal: AbortSignal): Promise<void> => {
+    try {
+      const pending = await input.runtime.runExclusive(() => resumableHistoryCredentials(signal));
+      if (pending === undefined) return;
+      await input.runtime.runWindowAfter(async (windowSignal, fetchOffStoreLane) => {
+        const resumeSignal = AbortSignal.any([signal, windowSignal]);
+        const credentials = await resumableHistoryCredentials(resumeSignal);
+        if (credentials === undefined) return;
+        await downloadHistory(credentials, resumeSignal, fetchOffStoreLane);
+      });
+    } catch (error) {
+      if (signal.aborted) return;
+      createSubsystemLogger("sync", input.home.root).error("history_download_resume_failed", error);
+    }
+  };
+  const closing = input.closing ?? new AbortController().signal;
+  const downloadAgain = async (): Promise<void> => {
+    try {
+      if (closing.aborted) return;
+      if (!isIntervalsCredentialUsable((await input.intervalsCredentials.read()).apiKey)) return;
+      await input.runtime.runWindowAfter(async () => closing.throwIfAborted());
+      await resumeHistoryDownload(closing);
+    } catch (error) {
+      if (closing.aborted) return;
+      createSubsystemLogger("sync", input.home.root).error("stopped_download_failed_again", error);
+    }
   };
 
   const deliver = (
@@ -283,24 +321,7 @@ export function createCoachOperations(
           return result;
         });
     },
-    async resumeHistoryDownload(signal): Promise<void> {
-      try {
-        const pending = await input.runtime.runExclusive(() => resumableHistoryCredentials(signal));
-        if (pending === undefined) return;
-        await input.runtime.runWindowAfter(async (windowSignal, fetchOffStoreLane) => {
-          const resumeSignal = AbortSignal.any([signal, windowSignal]);
-          const credentials = await resumableHistoryCredentials(resumeSignal);
-          if (credentials === undefined) return;
-          await downloadHistory(credentials, resumeSignal, fetchOffStoreLane);
-        });
-      } catch (error) {
-        if (signal.aborted) return;
-        createSubsystemLogger("sync", input.home.root).error(
-          "history_download_resume_failed",
-          error,
-        );
-      }
-    },
+    resumeHistoryDownload,
     getSetupStatus(request: GetSetupStatusRpcParams): Promise<GetSetupStatusRpcResult> {
       GetSetupStatusRpcParamsSchema.parse(request);
       return input.runtime.runExclusive(async () => {
@@ -338,10 +359,13 @@ export function createCoachOperations(
         callerSignal === undefined
           ? deadlineSignal
           : AbortSignal.any([deadlineSignal, callerSignal]);
-      const releaseWindow =
+      let stoppedADownload = false;
+      const letDownloadsIn =
         parsedRequest.intervals?.clear_credential === true
-          ? input.runtime.abortActiveWindow(new Error("intervals.icu credential cleared"))
-          : undefined;
+          ? input.runtime.abortActiveWindow(new Error("intervals.icu credential cleared"), () => {
+              stoppedADownload = true;
+            })
+          : () => undefined;
       const configured = enqueueRuntimeConfiguration(async () => {
         const apply = async (
           admissionSignal: AbortSignal | undefined,
@@ -354,7 +378,6 @@ export function createCoachOperations(
           signal.throwIfAborted();
           offerIntervalsCredential();
           const refusal = await input.applyRuntimeConfig(parsedRequest, signal, offStoreLane);
-          releaseWindow?.();
           if (refusal === undefined && parsedRequest.intervals?.clear_credential === true) {
             offeredIntervalsCredential = "";
           }
@@ -372,9 +395,14 @@ export function createCoachOperations(
         };
         return parsedRequest.intervals === undefined
           ? apply(undefined, holdsNoStoreLane)
-          : input.runtime.runOutsideWindow(apply);
+          : input.runtime.runOutsideWindow((admissionSignal, offStoreLane) =>
+              apply(admissionSignal, offStoreLane).finally(letDownloadsIn),
+            );
       });
-      return releaseWindow === undefined ? configured : configured.finally(releaseWindow);
+      return configured.finally(() => {
+        letDownloadsIn();
+        if (stoppedADownload) void downloadAgain();
+      });
     },
     verify_intervals_credential(
       request: VerifyIntervalsCredentialRpcParams,
