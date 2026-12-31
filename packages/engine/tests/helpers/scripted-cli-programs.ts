@@ -46,6 +46,7 @@ const SCRIPTED_SECOND_MS = 5;
 const SUMMARY = "summary of the session";
 const CLAUDE_ANSWER_MAX_CHARS = 50_000;
 const CLAUDE_PREVIEW_CHARS = 2_000;
+const TURNS_ABOVE_THE_LIMIT_IN_A_LIVE_RUN_OF_SDK_0_3_220 = 1;
 
 export function previewOfALongAnswer(answer: string): string {
   if (answer.length <= CLAUDE_ANSWER_MAX_CHARS) return answer;
@@ -101,7 +102,7 @@ async function* claudeSession(
   for (; ; message += 1) {
     if (message > (options.maxTurns ?? Number.POSITIVE_INFINITY)) {
       await client.close();
-      const num_turns = message - 1;
+      const num_turns = message - 1 + TURNS_ABOVE_THE_LIMIT_IN_A_LIVE_RUN_OF_SDK_0_3_220;
       yield { type: "result", subtype: "error_max_turns", is_error: true, session_id, num_turns };
       return;
     }

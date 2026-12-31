@@ -8,6 +8,7 @@ import type { ContextEntry } from "./conversation-context.js";
 export const EPISODE_PROMPT_VERSION = 1;
 export const EPISODE_MAX_CHARS = 4_000;
 export const EPISODE_SUMMARY_TIMEOUT_MS = 120_000;
+export const EPISODE_SUMMARY_MAX_CALLS = 2;
 export const DIGEST_ATHLETE_TEXT_CHARS = 160;
 
 const TRUNCATED_MARKER = "\n[Truncated]";
@@ -83,17 +84,16 @@ export async function summarizeEpisode(input: {
     });
     return capEpisodeText(text);
   };
-  const first = await generate(
-    `Summarize these conversation messages.\n\n${episodeTranscript(input.entries)}`,
-  );
-  const audit = auditSummaryQuality(first);
-  if (audit.ok) return first;
-  const second = await generate(
-    `Restructure this summary so it has ALL required headings (${audit.missing.join(", ")}), keeping every fact and date.\n\n${first}`,
-  );
-  if (second === "") throw new EpisodeSummaryFailedError("empty");
-  if (!auditSummaryQuality(second).ok) throw new EpisodeSummaryFailedError("audit");
-  return second;
+  let request = `Summarize these conversation messages.\n\n${episodeTranscript(input.entries)}`;
+  for (let call = 1; ; call += 1) {
+    const summary = await generate(request);
+    const audit = auditSummaryQuality(summary);
+    if (audit.ok) return summary;
+    if (call === EPISODE_SUMMARY_MAX_CALLS) {
+      throw new EpisodeSummaryFailedError(summary === "" ? "empty" : "audit");
+    }
+    request = `Restructure this summary so it has ALL required headings (${audit.missing.join(", ")}), keeping every fact and date.\n\n${summary}`;
+  }
 }
 
 function digestLines(entry: ContextEntry): string[] {

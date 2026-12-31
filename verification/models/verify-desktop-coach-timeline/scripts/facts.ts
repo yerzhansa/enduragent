@@ -30,6 +30,17 @@ export type WatermarkFlag =
   | "ExhaustedBudgetKeepsWatermark"
   | "SaveWithTooFewCallsWaits"
   | "FlushWindowStartsAtWatermark"
+  | "EachPartHasItsOwnFlush"
+  | "OldestPartFlushesFirst"
+  | "FirstWriteMovesWatermarkToPartEnd"
+  | "StoppedPartHoldsNewerParts"
+  | "FurtherFlushKeepsSummaryCalls"
+  | "LaterJobKeepsSummaryCalls"
+  | "BrokenOffFlushIsRemembered"
+  | "OnlyOlderPartsAreRemembered"
+  | "OlderPartMemoryNamesItsStretch"
+  | "NewDayForgetsOlderPart"
+  | "NewCoachKeepsOlderPart"
   | "FlushWindowSkipsLegacyFlushed"
   | "DesktopTurnsSkipInRamFlusher"
   | "WatermarkMovesAtFirstWrite"
@@ -98,6 +109,7 @@ const REPOSITORY = "packages/kernel/src/coach-timeline/repository.ts";
 const SQLITE = "packages/kernel-node/src/sqlite/database.ts";
 const SCHEDULER = "packages/engine/src/agent/compaction-scheduler.ts";
 const JOB = "packages/engine/src/agent/compaction-job.ts";
+const SUMMARY = "packages/engine/src/agent/episode-summary.ts";
 const MEMORY_FLUSH = "packages/engine/src/agent/memory-flush.ts";
 const FLUSHER = "packages/engine/src/agent/chat-memory-flusher.ts";
 const AGENT = "packages/engine/src/agent/coach-agent.ts";
@@ -150,6 +162,20 @@ const resumeWritersReleasesBoth = (s: Source): boolean => {
     /compaction\.turnEnded\s*\(\s*\)/.test(resume) && /cardWrites\.release\s*\(\s*\)/.test(resume)
   );
 };
+
+const FLUSH_EACH_PART = "async function flushEachPart(";
+const SUMMARIZE_EPISODE = "export async function summarizeEpisode(";
+const SUMMARY_MAX_CALLS = "export const EPISODE_SUMMARY_MAX_CALLS =";
+
+const SAVED_PART =
+  /const\s+saved\s*=\s*result\s*===\s*"flushed"\s*\|\|\s*result\s*===\s*"broken-off"\s*;/;
+const ATTACH = "attach(runner: CompactionRunner): void {";
+const SCHEDULER_RUN = "private async run(";
+const CALLS_TODAY = "private callsToday(): DayOfCalls {";
+
+const flushEachPart = (s: Source): string => s.code(s.block(JOB, FLUSH_EACH_PART));
+
+const schedulerRun = (s: Source): string => s.code(s.block(SCHEDULER, SCHEDULER_RUN));
 
 const flushThrough = (s: Source): string => s.code(s.block(JOB, "async function flushThrough("));
 
@@ -287,7 +313,13 @@ export const COVERED: readonly Covered[] = [
     needle: "settled(): Promise<void> {",
     models: "timeline-writers",
   },
+  { file: SCHEDULER, kind: "block", needle: ATTACH, models: "flush-watermark" },
+  { file: SCHEDULER, kind: "block", needle: SCHEDULER_RUN, models: "flush-watermark" },
+  { file: SCHEDULER, kind: "block", needle: CALLS_TODAY, models: "flush-watermark" },
   { file: JOB, kind: "block", needle: "async function flushThrough(", models: "flush-watermark" },
+  { file: JOB, kind: "block", needle: FLUSH_EACH_PART, models: "flush-watermark" },
+  { file: SUMMARY, kind: "statement", needle: SUMMARY_MAX_CALLS, models: "flush-watermark" },
+  { file: SUMMARY, kind: "block", needle: SUMMARIZE_EPISODE, models: "flush-watermark" },
   {
     file: JOB,
     kind: "block",
@@ -842,7 +874,7 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const body = flushTry(s);
           const stop = body.search(
-            /if\s*\(\s*(maxSteps\s*===\s*0|run\.modelCallsLeft\s*\(\s*\)\s*<\s*maxSteps)\s*\)\s*return\s*;/,
+            /if\s*\(\s*(maxSteps\s*===\s*0|run\.modelCallsLeft\s*\(\s*\)\s*<\s*maxSteps(\s*\+\s*callsToKeep)?)\s*\)\s*return\s+"stopped"\s*;/,
           );
           const advance = body.indexOf("advanceFlushWatermark(");
           return stop !== -1 && advance > stop;
@@ -852,22 +884,137 @@ export const MODELS: readonly ModelSpec[] = [
         name: "SaveWithTooFewCallsWaits",
         says: "compaction-job.ts flushThrough starts no flush when fewer maintenance model calls are left today than the steps of a whole flush (FLUSH_MAX_STEPS)",
         read: (s) =>
-          /const\s+maxSteps\s*=\s*FLUSH_MAX_STEPS\s*;\s*if\s*\(\s*run\.modelCallsLeft\s*\(\s*\)\s*<\s*maxSteps\s*\)\s*return\s*;\s*await\s+chargedFlush\s*\(/.test(
+          /const\s+maxSteps\s*=\s*FLUSH_MAX_STEPS\s*;\s*if\s*\(\s*run\.modelCallsLeft\s*\(\s*\)\s*<\s*maxSteps(\s*\+\s*callsToKeep)?\s*\)\s*return\s+"stopped"\s*;\s*await\s+chargedFlush\s*\(/.test(
             flushTry(s),
           ),
       },
       {
         name: "FlushWindowStartsAtWatermark",
-        says: "runCompactionJob flushes from snapshot.flushedThroughSeq, and flushThrough reads readFlushWindow(flushedThroughSeq, cut)",
+        says: "runCompactionJob gives flushEachPart the snapshot, flushEachPart starts from its flushedThroughSeq, and flushThrough reads readFlushWindow(flushedThroughSeq, cut)",
         read: (s) => {
           const job = s.code(s.block(JOB, "export async function runCompactionJob("));
           return (
-            /flushThrough\s*\(\s*input\s*,\s*snapshot\.flushedThroughSeq\s*,\s*range\.lastSeq\s*\)/.test(
-              job,
+            /flushEachPart\s*\(\s*input\s*,\s*snapshot\s*,\s*range\s*\)/.test(job) &&
+            /\{\s*episodes\s*,\s*flushedThroughSeq\s*\}\s*:\s*ConversationContextSnapshot/.test(
+              flushEachPart(s),
             ) &&
+            /let\s+from\s*=\s*flushedThroughSeq\s*;/.test(flushEachPart(s)) &&
+            /flushThrough\s*\(\s*input\s*,\s*from\s*,/.test(flushEachPart(s)) &&
             /port\.readFlushWindow\s*\(\s*flushedThroughSeq\s*,\s*cut\s*\)/.test(flushThrough(s))
           );
         },
+      },
+      {
+        name: "EachPartHasItsOwnFlush",
+        says: "compaction-job.ts flushEachPart calls flushThrough once for the end of each episode above the watermark and once for the new range, and each call starts where the one before ended",
+        read: (s) =>
+          /for\s*\(\s*const\s+cut\s+of\s+\[\s*\.\.\.episodes\.map\(\s*\(\{\s*lastSeq\s*\}\)\s*=>\s*lastSeq\s*\)\s*,\s*range\.lastSeq\s*\][^{]*\{\s*if\s*\(\s*cut\s*<=\s*from\s*\)\s*continue\s*;[\s\S]*flushThrough\s*\(\s*input\s*,\s*from\s*,\s*cut\s*,[\s\S]*\bfrom\s*=\s*cut\s*;\s*\}/.test(
+            flushEachPart(s),
+          ),
+      },
+      {
+        name: "OldestPartFlushesFirst",
+        says: "context-port.ts read returns the newest episodes with the oldest first, and flushEachPart takes them in that order with the new range last",
+        read: (s) =>
+          /readNewestEpisodes\s*\([^)]*\)\s*\)\s*\.reverse\s*\(\s*\)/.test(
+            s.code(s.block(CONTEXT_PORT, "async read(options) {")),
+          ) &&
+          /for\s*\(\s*const\s+cut\s+of\s+\[\s*\.\.\.episodes\.map\([^\]]*,\s*range\.lastSeq\s*\]\s*\)\s*\{/.test(
+            flushEachPart(s),
+          ),
+      },
+      {
+        name: "FirstWriteMovesWatermarkToPartEnd",
+        says: "compaction-job.ts flushThrough's beforeWrite advances the watermark to the cut that flushEachPart gave it, which is the end of that part",
+        read: (s) =>
+          /\badvancing\s*\?\?=\s*port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(flushTry(s)) &&
+          /flushThrough\s*\(\s*input\s*,\s*from\s*,\s*cut\s*,/.test(flushEachPart(s)),
+      },
+      {
+        name: "StoppedPartHoldsNewerParts",
+        says: 'compaction-job.ts flushThrough returns "stopped" when the part has to wait, and "broken-off" or "stopped" when its flush throws, and flushEachPart then flushes no newer part',
+        read: (s) =>
+          /return\s+(wrote\s*\?\s*"broken-off"\s*:\s*)?"stopped"\s*;\s*\}\s*\}\s*$/.test(
+            flushCatch(s),
+          ) &&
+          /const\s+result\s*=\s*await\s+flushThrough\s*\([^)]*\)\s*;[^{}]*if\s*\(\s*result\s*===\s*"stopped"\s*\|\|\s*result\s*===\s*"broken-off"\s*\|\|\s*run\.signal\.aborted\s*\)\s*return\s*;[^{}]*\bfrom\s*=\s*cut\s*;/.test(
+            flushEachPart(s),
+          ),
+      },
+      {
+        name: "FurtherFlushKeepsSummaryCalls",
+        says: "after a flush that ran, compaction-job.ts flushEachPart asks flushThrough to leave EPISODE_SUMMARY_MAX_CALLS calls, and episode-summary.ts summarizeEpisode never makes more than that",
+        read: (s) =>
+          /run\.modelCallsLeft\s*\(\s*\)\s*<\s*maxSteps\s*\+\s*callsToKeep\s*\)\s*return\s+"stopped"/.test(
+            flushTry(s),
+          ) &&
+          /return\s+messages\.length\s*>\s*0\s*\?\s*"flushed"\s*:\s*"no-messages"\s*;/.test(
+            flushTry(s),
+          ) &&
+          /flushThrough\s*\(\s*input\s*,\s*from\s*,\s*cut\s*,\s*callsToKeep\s*\)/.test(
+            flushEachPart(s),
+          ) &&
+          SAVED_PART.test(flushEachPart(s)) &&
+          /if\s*\(\s*saved\s*\)\s*callsToKeep\s*=\s*EPISODE_SUMMARY_MAX_CALLS\s*;/.test(
+            flushEachPart(s),
+          ) &&
+          /if\s*\(\s*call\s*===\s*EPISODE_SUMMARY_MAX_CALLS\s*\)\s*\{\s*throw\s/.test(
+            s.code(s.block(SUMMARY, SUMMARIZE_EPISODE)),
+          ),
+      },
+      {
+        name: "LaterJobKeepsSummaryCalls",
+        says: "compaction-job.ts flushEachPart remembers for the range's firstSeq that it saved an older part, and starts with EPISODE_SUMMARY_MAX_CALLS calls to keep when compaction-scheduler.ts still has that",
+        read: (s) =>
+          /let\s+callsToKeep\s*=\s*run\.hasSavedOlderPart\s*\(\s*range\.firstSeq\s*\)\s*\?\s*EPISODE_SUMMARY_MAX_CALLS\s*:\s*0\s*;/.test(
+            flushEachPart(s),
+          ) &&
+          /if\s*\(\s*saved\b[^)]*\)\s*run\.rememberOlderPart\s*\(/.test(flushEachPart(s)) &&
+          /rememberOlderPart\s*:\s*\(\s*firstSeq\s*\)\s*=>\s*\{\s*this\.calls\s*=\s*\{\s*\.\.\.this\.callsToday\s*\(\s*\)\s*,\s*savedOlderPartFor\s*:\s*firstSeq\s*\}\s*;\s*\}/.test(
+            schedulerRun(s),
+          ),
+      },
+      {
+        name: "BrokenOffFlushIsRemembered",
+        says: 'compaction-job.ts flushThrough returns "broken-off" when a flush throws after its first write, and flushEachPart remembers such a part, and one whose flush ended in an aborted job, before it stops',
+        read: (s) =>
+          /return\s+wrote\s*\?\s*"broken-off"\s*:\s*"stopped"\s*;\s*\}\s*\}\s*$/.test(
+            flushCatch(s),
+          ) &&
+          SAVED_PART.test(flushEachPart(s)) &&
+          /const\s+saved\s*=[^;]*;\s*if\s*\(\s*saved\b[^)]*\)\s*run\.rememberOlderPart\s*\([^)]*\)\s*;\s*if\s*\(\s*result\s*===\s*"stopped"/.test(
+            flushEachPart(s),
+          ),
+      },
+      {
+        name: "OnlyOlderPartsAreRemembered",
+        says: "compaction-job.ts flushEachPart remembers a part only when it ends before the range that this job summarizes",
+        read: (s) =>
+          /if\s*\(\s*saved\s*&&\s*cut\s*<\s*range\.firstSeq\s*\)\s*run\.rememberOlderPart\s*\(/.test(
+            flushEachPart(s),
+          ),
+      },
+      {
+        name: "OlderPartMemoryNamesItsStretch",
+        says: "compaction-job.ts gives the firstSeq of its range to rememberOlderPart, and compaction-scheduler.ts hasSavedOlderPart answers only for that firstSeq",
+        read: (s) =>
+          /run\.rememberOlderPart\s*\(\s*range\.firstSeq\s*\)/.test(flushEachPart(s)) &&
+          /hasSavedOlderPart\s*:\s*\(\s*firstSeq\s*\)\s*=>\s*this\.callsToday\s*\(\s*\)\.savedOlderPartFor\s*===\s*firstSeq\s*,/.test(
+            schedulerRun(s),
+          ),
+      },
+      {
+        name: "NewDayForgetsOlderPart",
+        says: "compaction-scheduler.ts callsToday replaces the whole record of the day when the local day changed",
+        read: (s) =>
+          /if\s*\(\s*this\.calls\.day\s*!==\s*day\s*\)\s*this\.calls\s*=\s*\{\s*day\s*,\s*count\s*:[^,{}]*\}\s*;/.test(
+            s.code(s.block(SCHEDULER, CALLS_TODAY)),
+          ),
+      },
+      {
+        name: "NewCoachKeepsOlderPart",
+        says: "compaction-scheduler.ts attach leaves the calls of the day, and with them the older part it remembers, as they are when a new coach attaches its runner",
+        read: (s) => !/\bthis\.calls\b|savedOlderPartFor/.test(s.code(s.block(SCHEDULER, ATTACH))),
       },
       {
         name: "FlushWindowSkipsLegacyFlushed",
@@ -896,13 +1043,13 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "WatermarkMovesAtFirstWrite",
-        says: "compaction-job.ts passes chargedFlush a beforeWrite that advances the watermark to the cut, continuous-conversation and runMemoryFlush pass it on, and memory_write and ledger_append await it before they write",
+        says: "compaction-job.ts passes chargedFlush a beforeWrite that advances the watermark, continuous-conversation and runMemoryFlush pass it on, and memory_write and ledger_append await it before they write",
         read: (s) => {
           const body = flushTry(s);
           const at = body.indexOf("chargedFlush(");
           return (
             at !== -1 &&
-            /^chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{[^}]*\badvancing\s*\?\?=\s*port\.advanceFlushWatermark\s*\(\s*cut\s*\)[\s\S]*?\breturn\s+advancing\s*;\s*\}\s*\)/.test(
+            /^chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{[^}]*\badvancing\s*\?\?=\s*port\.advanceFlushWatermark\s*\(\s*[\w.]+\s*\)[\s\S]*?\breturn\s+advancing\s*;\s*\}\s*\)/.test(
               body.slice(at),
             ) &&
             beforeWriteReachesTools(s)
@@ -1038,6 +1185,19 @@ export const MODELS: readonly ModelSpec[] = [
             because:
               "a flush that starts with fewer calls than its steps stops at the last one with facts still unsaved, and the watermark moves to the cut as if it had saved them all.",
           },
+          {
+            when: (f) =>
+              !f.OldestPartFlushesFirst ||
+              !f.FirstWriteMovesWatermarkToPartEnd ||
+              !f.StoppedPartHoldsNewerParts,
+            fixedWith: {
+              OldestPartFlushesFirst: true,
+              FirstWriteMovesWatermarkToPartEnd: true,
+              StoppedPartHoldsNewerParts: true,
+            },
+            because:
+              "with several parts waiting, a newer part is flushed while an older one still waits, or the first write moves the watermark past parts that no flush has read.",
+          },
         ],
         breakWith: [
           { EraseKeepsUnflushedWindow: false },
@@ -1045,19 +1205,95 @@ export const MODELS: readonly ModelSpec[] = [
           { ExhaustedBudgetKeepsWatermark: false },
           { SaveWithTooFewCallsWaits: false },
           { FlushWindowStartsAtWatermark: false },
+          { OldestPartFlushesFirst: false },
+          { FirstWriteMovesWatermarkToPartEnd: false },
+          { StoppedPartHoldsNewerParts: false },
         ],
         witness: "WitnessPendingSegmentFlushed",
+      },
+      {
+        name: "NoFlushSharedByParts",
+        says: "No flush reads entries of two parts of the chat while an episode still shows the border between them.",
+        harm: "Two parts share the steps of one flush, so facts of the newer part are lost when the AI saves them one by one.",
+        breaksWhen: [
+          {
+            when: (f) => !f.EachPartHasItsOwnFlush,
+            fixedWith: { EachPartHasItsOwnFlush: true },
+            because: "one flush reads every part above the watermark, up to the new cut.",
+          },
+        ],
+        breakWith: [{ EachPartHasItsOwnFlush: false }],
+        witness: "WitnessSecondPartFlushed",
+      },
+      {
+        name: "SummaryKeepsItsCalls",
+        says: "A job that flushed after an older part of the same stretch was flushed, by this job or by an earlier one of the same day and daemon run, still has every maintenance call that its summary can use.",
+        harm: "Catching up uses the calls of the summary, so the coach keeps a digest without AI instead of a summary.",
+        breaksWhen: [
+          {
+            when: (f) => !f.FurtherFlushKeepsSummaryCalls,
+            fixedWith: { FurtherFlushKeepsSummaryCalls: true },
+            because: "a further flush starts with calls for its own steps only.",
+          },
+          {
+            when: (f) =>
+              !f.LaterJobKeepsSummaryCalls ||
+              !f.BrokenOffFlushIsRemembered ||
+              !f.NewCoachKeepsOlderPart,
+            fixedWith: {
+              LaterJobKeepsSummaryCalls: true,
+              BrokenOffFlushIsRemembered: true,
+              NewCoachKeepsOlderPart: true,
+            },
+            because:
+              "a job that follows a failed or aborted one does not know that an older part was flushed today, so its first flush starts with calls for its own steps only.",
+          },
+        ],
+        breakWith: [
+          { FurtherFlushKeepsSummaryCalls: false },
+          { LaterJobKeepsSummaryCalls: false },
+          { BrokenOffFlushIsRemembered: false },
+          { NewCoachKeepsOlderPart: false },
+        ],
+        witness: "WitnessSummaryAfterCatchUpInAnEarlierJob",
+      },
+      {
+        name: "NoFlushHeldBackWithoutCatchUp",
+        says: "The first flush of a job waits with calls for all its steps left only when an earlier job of the same day and daemon run flushed an older part of the same stretch.",
+        harm: "New facts reach the notes a day later than they need to, also in a chat where no part ever waited.",
+        breaksWhen: [
+          {
+            when: (f) => !f.OnlyOlderPartsAreRemembered,
+            fixedWith: { OnlyOlderPartsAreRemembered: true },
+            because: "the flush of the newest part counts as catching up.",
+          },
+          {
+            when: (f) => !f.OlderPartMemoryNamesItsStretch || !f.NewDayForgetsOlderPart,
+            fixedWith: { OlderPartMemoryNamesItsStretch: true, NewDayForgetsOlderPart: true },
+            because:
+              "what the scheduler remembers outlives its stretch or its day, and holds back a flush that has its calls.",
+          },
+        ],
+        breakWith: [
+          { OnlyOlderPartsAreRemembered: false },
+          { OlderPartMemoryNamesItsStretch: false },
+          { NewDayForgetsOlderPart: false },
+        ],
+        witness: "WitnessFirstFlushWaitsAfterCatchUp",
       },
     ],
     steps: {
       Initial:
         "The timeline right after the move: first try with a flush-pending segment, or Try again after a live turn, with or without model text",
-      BudgetChanges:
-        "Some or all of the day's maintenance calls are used, or a new day starts and all are back",
+      NewDay: "A new day starts, and all maintenance calls are back",
+      CoachChanges: "The athlete changes the coach or the AI, and a new runner attaches",
       Restart: "The daemon is killed and starts again (a normal quit aborts the job first)",
-      JobStarts: "A compaction job reads the context state and the flush window",
+      JobStarts: "A compaction job reads the context state and chooses its range",
+      PartStarts:
+        "The job reads the flush window of the next part, and its flush starts, has to wait, or has nothing to read",
       FlushWrites: "The memory flush's first memory_write or ledger_append lands",
-      FlushReturns: "runMemoryFlush returns and flushThrough advances the watermark to the cut",
+      FlushReturns:
+        "runMemoryFlush returns and flushThrough advances the watermark to the end of the part",
       FlushThrows: "runMemoryFlush throws (provider error, or the abort from a new message)",
       JobEnds: "The job summarizes and commits the episode, or stops",
       TurnStarts: "The athlete sends a message; the turn aborts the job",

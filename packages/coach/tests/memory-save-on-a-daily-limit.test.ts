@@ -62,10 +62,12 @@ describe("a memory save with no AI call left today", () => {
   it.each([
     {
       when: "the app keeps running",
+      newestPartWaits: false,
       untilTheNextDay: async (chat: ChatOnADailyLimit) => chat.nextDay(),
     },
     {
       when: "the app starts again on the same day",
+      newestPartWaits: true,
       untilTheNextDay: async (chat: ChatOnADailyLimit) => {
         await chat.restart();
         expect(await chat.isShortened()).toEqual(["digest"]);
@@ -76,6 +78,7 @@ describe("a memory save with no AI call left today", () => {
     },
     {
       when: "the app starts again on the next day",
+      newestPartWaits: false,
       untilTheNextDay: async (chat: ChatOnADailyLimit) => {
         chat.nextDay();
         await chat.restart();
@@ -83,7 +86,7 @@ describe("a memory save with no AI call left today", () => {
     },
   ])(
     "saves every fact with the next shortening on a new day, when $when",
-    async ({ untilTheNextDay }) => {
+    async ({ untilTheNextDay, newestPartWaits }) => {
       const chat = await chatThatStartsWithTheFacts(0);
       await chat.isShortened();
 
@@ -92,10 +95,16 @@ describe("a memory save with no AI call left today", () => {
       await chat.isShortened();
 
       expect(replaced).toBeGreaterThanOrEqual(FACTS.length);
-      expect(chat.savesTried()).toBe(1);
-      expect(chat.textOfTheLastSave()).toContain(FACTS[0]?.said);
+      expect(chat.savesTried()).toBe(2);
+      expect(chat.textsOfTheSaves()[0]).toContain(FACTS[0]?.said);
       expect(chat.notesKept()).toEqual(notesOf(FACTS));
-      expect(await chat.savedUpTo()).toBeGreaterThan(replaced);
+      expect(await chat.savedUpTo()).toBe(newestPartWaits ? replaced : await chat.replacedUpTo());
+
+      chat.nextDay();
+      await chat.isShortened();
+
+      expect(await chat.savedUpTo()).toBe(await chat.replacedUpTo());
+      expect(chat.notesKept()).toEqual(notesOf(FACTS));
     },
   );
 });
@@ -114,7 +123,8 @@ describe("a memory save with 1 to 4 AI calls left today", () => {
       expect(chat.notesKept()).toEqual(notesOf(FACTS));
       expect(today).toEqual({ saves: 0, savedUpTo: 0 });
       expect(summaries).toEqual(["summary"]);
-      expect(chat.savesTried()).toBe(1);
+      expect(chat.savesTried()).toBe(2);
+      expect(await chat.savedUpTo()).toBe(await chat.replacedUpTo());
     },
   );
 });
@@ -168,7 +178,7 @@ describe("a memory save that waits for a new day", () => {
 
     await chat.isShortened();
 
-    expect(chat.savesTried()).toBe(1);
+    expect(chat.savesTried()).toBe(2);
     expect(chat.notesKept()).toEqual(notesOf(FACTS));
   });
 });
@@ -196,7 +206,7 @@ describe("the 12 AI calls of a day", () => {
       chat.nextDay();
       await chat.isShortened();
 
-      expect(chat.savesTried()).toBe(3);
+      expect(chat.savesTried()).toBe(4);
       expect(chat.notesKept()).toEqual(notesOf([...first, ...second, ...third]));
     },
   );

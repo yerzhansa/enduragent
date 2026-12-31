@@ -142,20 +142,25 @@ describe("a save that waits through several shortenings", { timeout: 30_000 }, (
     return chat;
   }
 
-  async function expectEachFactOnce(chat: ChatOnADailyLimit) {
+  async function expectEachFactOnce(chat: ChatOnADailyLimit, { newestPartWaits = false } = {}) {
+    const replaced = await chat.replacedUpTo();
     await chat.isShortened();
-    expect(chat.savesTried()).toBe(1);
+    expect(chat.savesTried()).toBe(4);
     expect(chat.notesLineByLine()).toEqual(notesOf(FACTS));
+    expect(await chat.savedUpTo()).toBe(newestPartWaits ? replaced : await chat.replacedUpTo());
 
     chat.nextDay();
     await chat.isShortened();
 
     const saves = chat.textsOfTheSaves();
-    expect(saves).toHaveLength(2);
-    for (const { said } of FACTS) {
-      expect(saves.map((text) => text.split(said).length - 1)).toEqual([1, 0]);
-    }
+    expect(saves).toHaveLength(newestPartWaits ? 6 : 5);
+    const savesThatRead = ({ said }: NewFact) =>
+      saves.flatMap((text, save) =>
+        Array.from({ length: text.split(said).length - 1 }, () => save),
+      );
+    expect(FACTS.map(savesThatRead)).toEqual([[0], [2], [3]]);
     expect(chat.notesLineByLine()).toEqual(notesOf(FACTS));
+    expect(await chat.savedUpTo()).toBe(await chat.replacedUpTo());
   }
 
   it("saves the fact of each part once, with the first shortening of the next day", async () => {
@@ -179,7 +184,7 @@ describe("a save that waits through several shortenings", { timeout: 30_000 }, (
       expect(chat.notesLineByLine()).toEqual([]);
       chat.nextDay();
 
-      await expectEachFactOnce(chat);
+      await expectEachFactOnce(chat, { newestPartWaits: true });
     },
   );
 
@@ -217,7 +222,8 @@ describe("the app starts again with another AI while a save waits", () => {
       chat.nextDay();
       await chat.isShortened();
 
-      expect(chat.savesTried()).toBe(1);
+      expect(chat.savesTried()).toBe(3);
+      expect(await chat.savedUpTo()).toBe(await chat.replacedUpTo());
       expect(chat.notesLineByLine()).toEqual(notesOf(FACTS));
     },
   );

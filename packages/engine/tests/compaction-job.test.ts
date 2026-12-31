@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runCompactionJob, type CompactionJobInput } from "../src/agent/compaction-job.js";
 import {
   ConversationCompactionScheduler,
+  MAINTENANCE_MODEL_CALLS_PER_DAY,
   type CompactionRunContext,
+  type CompactionRunner,
 } from "../src/agent/compaction-scheduler.js";
 import type {
   ContextEntry,
@@ -87,6 +89,8 @@ function run(overrides: Partial<CompactionRunContext> = {}): CompactionRunContex
   return {
     signal: new AbortController().signal,
     failuresFor: () => 0,
+    hasSavedOlderPart: () => false,
+    rememberOlderPart: () => undefined,
     modelCallsLeft: () => 12,
     chargeModelCalls: () => undefined,
     ...overrides,
@@ -171,7 +175,12 @@ describe("background compaction job", () => {
 
     port.entries.push(...Array.from({ length: 10 }, (_, index) => turn(index + 21)));
     await runCompactionJob(job(port));
-    expect(port.flushWindows.at(-1)).toEqual([0, port.committed.at(-1)!.lastSeq]);
+    const [waiting, newest] = port.committed.map(({ lastSeq }) => lastSeq);
+    expect(port.flushWindows.slice(1)).toEqual([
+      [0, waiting],
+      [waiting, newest],
+    ]);
+    expect(port.flushedThroughSeq).toBe(newest);
   });
 
   it("does not flush messages the watermark already covers", async () => {
@@ -381,5 +390,357 @@ describe("background compaction job", () => {
       }),
     );
     expect(charged).toEqual([3]);
+  });
+});
+
+function dayWith(calls: number, overrides: Partial<CompactionRunContext> = {}) {
+  let left = calls;
+  return run({
+    modelCallsLeft: () => left,
+    chargeModelCalls: (used) => {
+      left -= used;
+    },
+    ...overrides,
+  });
+}
+
+const TURNS_IN_A_PART = 10;
+
+async function conversationWithTwoWaitingParts(): Promise<MemoryConversation> {
+  const port = conversation(2 * TURNS_IN_A_PART);
+  for (let part = 0; part < 2; part += 1) {
+    await runCompactionJob(job(port, { run: dayWith(0) }));
+    const next = port.entries.length + 1;
+    port.entries.push(...Array.from({ length: TURNS_IN_A_PART }, (_, index) => turn(next + index)));
+  }
+  expect(port.committed.map(({ lastSeq }) => lastSeq)).toEqual([10, 20]);
+  expect(port.flushedThroughSeq).toBe(0);
+  return port;
+}
+
+function turnsIn(messages: readonly ModelMessage[]): [number, number] {
+  const turns = messages.map(({ content }) => Number(String(content).split(" ")[1]));
+  return [Math.min(...turns), Math.max(...turns)];
+}
+
+type Save = CompactionJobInput["flush"];
+
+function recordingSaves(save: Save) {
+  const saves: [number, number][] = [];
+  const flush: Save = (messages, options) => {
+    saves.push(turnsIn(messages));
+    return save(messages, options);
+  };
+  return { saves, flush };
+}
+
+const OLDEST: [number, number] = [1, 10];
+const MIDDLE: [number, number] = [11, 20];
+const NEWEST: [number, number] = [21, 30];
+
+function leaveNoMessagesInTheOldest(port: MemoryConversation): void {
+  const read = port.readFlushWindow.bind(port);
+  port.readFlushWindow = async (afterSeq, throughSeq) =>
+    throughSeq === OLDEST[1] ? [] : read(afterSeq, throughSeq);
+}
+
+describe("a background compaction job with parts that wait for their save", () => {
+  it("saves each part by itself, the oldest first, and passes only that part at its first write", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const atFirstWrite: number[] = [];
+    const { saves, flush } = recordingSaves(async (_messages, { beforeWrite }) => {
+      await beforeWrite();
+      atFirstWrite.push(port.flushedThroughSeq);
+      return { steps: 2 };
+    });
+
+    const outcome = await runCompactionJob(job(port, { run: dayWith(12), flush }));
+
+    expect(saves).toEqual([OLDEST, MIDDLE, NEWEST]);
+    expect(atFirstWrite).toEqual([10, 20, 30]);
+    expect(outcome).toMatchObject({ status: "committed", kind: "summary" });
+  });
+
+  it.each([
+    { calls: 4, steps: 5, saved: [] },
+    { calls: 5, steps: 5, saved: [OLDEST] },
+    { calls: 6, steps: 5, saved: [OLDEST] },
+    { calls: 7, steps: 1, saved: [OLDEST] },
+    { calls: 8, steps: 1, saved: [OLDEST, MIDDLE] },
+    { calls: 10, steps: 5, saved: [OLDEST] },
+    { calls: 11, steps: 5, saved: [OLDEST] },
+    { calls: 12, steps: 5, saved: [OLDEST, MIDDLE] },
+    { calls: 12, steps: 3, saved: [OLDEST, MIDDLE] },
+    { calls: 12, steps: 2, saved: [OLDEST, MIDDLE, NEWEST] },
+  ])(
+    "asks before each part if a whole save fits, and after the first save also the two calls of the summary: $calls calls, $steps in each save",
+    async ({ calls, steps, saved }) => {
+      const port = await conversationWithTwoWaitingParts();
+      const { saves, flush } = recordingSaves(async () => ({ steps }));
+
+      await runCompactionJob(job(port, { run: dayWith(calls), flush }));
+
+      expect(saves).toEqual(saved);
+      expect(port.flushedThroughSeq).toBe(saved.length * TURNS_IN_A_PART);
+    },
+  );
+
+  it("goes on after a part with nothing to save", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves, flush } = recordingSaves(async (messages, { beforeWrite }) => {
+      if (turnsIn(messages)[0] !== OLDEST[0]) await beforeWrite();
+      return { steps: 1 };
+    });
+
+    await runCompactionJob(job(port, { run: dayWith(12), flush }));
+
+    expect(saves).toEqual([OLDEST, MIDDLE, NEWEST]);
+    expect(port.flushedThroughSeq).toBe(30);
+  });
+
+  it("passes a part without messages and needs no call for it", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    leaveNoMessagesInTheOldest(port);
+    const { saves, flush } = recordingSaves(async () => ({ steps: 5 }));
+
+    await runCompactionJob(job(port, { run: dayWith(5), flush }));
+
+    expect(saves).toEqual([MIDDLE]);
+    expect(port.flushedThroughSeq).toBe(20);
+  });
+
+  it.each([
+    { when: "before it has written", writes: false, savedThrough: 0 },
+    { when: "after it has written", writes: true, savedThrough: 10 },
+  ])(
+    "tries no newer part when the save of the oldest fails $when",
+    async ({ writes, savedThrough }) => {
+      const port = await conversationWithTwoWaitingParts();
+      const { saves, flush } = recordingSaves(async (_messages, { beforeWrite }) => {
+        if (writes) await beforeWrite();
+        throw new Error("flush provider down");
+      });
+
+      const outcome = await runCompactionJob(job(port, { run: dayWith(12), flush }));
+
+      expect(saves).toEqual([OLDEST]);
+      expect(port.flushedThroughSeq).toBe(savedThrough);
+      expect(outcome).toMatchObject({ status: "committed", kind: "summary" });
+    },
+  );
+
+  it("starts no further save once the athlete has written", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const controller = new AbortController();
+    const { saves, flush } = recordingSaves(async () => {
+      controller.abort();
+      return { steps: 1 };
+    });
+
+    const outcome = await runCompactionJob(
+      job(port, { run: dayWith(12, { signal: controller.signal }), flush }),
+    );
+
+    expect(saves).toEqual([OLDEST]);
+    expect(port.flushedThroughSeq).toBe(10);
+    expect(outcome).toEqual({ status: "aborted" });
+  });
+
+  it("starts inside a part when an earlier job saved its beginning and wrote no summary", async () => {
+    const port = conversation(14);
+    const summaryFails = async () => {
+      throw new EpisodeSummaryFailedError("audit");
+    };
+    await runCompactionJob(job(port, { run: dayWith(12), summarize: summaryFails }));
+    expect(port.committed).toEqual([]);
+    expect(port.flushedThroughSeq).toBe(8);
+    port.entries.push(...Array.from({ length: 6 }, (_, index) => turn(15 + index)));
+    await runCompactionJob(job(port, { run: dayWith(0) }));
+    port.entries.push(...Array.from({ length: 10 }, (_, index) => turn(21 + index)));
+    expect(port.committed).toMatchObject([{ firstSeq: 1, lastSeq: 10 }]);
+    const { saves, flush } = recordingSaves(async () => ({ steps: 5 }));
+
+    await runCompactionJob(job(port, { run: dayWith(12), flush }));
+
+    expect(saves).toEqual([[9, 10], MIDDLE]);
+    expect(port.flushedThroughSeq).toBe(20);
+  });
+
+  it("reads parts together, and skips none, where it no longer knows the border between them", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const read = port.read.bind(port);
+    port.read = async () => {
+      const snapshot = await read();
+      return { ...snapshot, episodes: snapshot.episodes.slice(-1) };
+    };
+    const { saves, flush } = recordingSaves(async () => ({ steps: 1 }));
+
+    await runCompactionJob(job(port, { run: dayWith(12), flush }));
+
+    expect(saves).toEqual([[1, 20], NEWEST]);
+    expect(port.flushedThroughSeq).toBe(30);
+  });
+});
+
+describe("a shortening that needs a second job", () => {
+  const wholeSave: Save = async () => ({ steps: 5 });
+  const breaksOffAfterItHasWritten: Save = async (_messages, options) => {
+    await options.beforeWrite();
+    for (let step = 0; step < 4; step += 1) options.onStepFinish();
+    throw new Error("flush provider down");
+  };
+  const endsWhenTheAthleteWrites: Save = async () => {
+    scheduler.turnStarted();
+    return { steps: 5 };
+  };
+  const failsOnce = [false];
+  let today = { date: "1998-03-02", calls: 12 };
+  let scheduler: ConversationCompactionScheduler;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+
+  afterEach(() => {
+    scheduler.stop();
+  });
+
+  async function firstJobOf(
+    port: MemoryConversation,
+    calls: number,
+    { firstSave = wholeSave, summaries = failsOnce } = {},
+  ) {
+    today = { date: "1998-03-02", calls };
+    scheduler = new ConversationCompactionScheduler({
+      localDay: () => today.date,
+      modelCallsOn: () => MAINTENANCE_MODEL_CALLS_PER_DAY - today.calls,
+      onError: vi.fn(),
+    });
+    const summariesWork = [...summaries];
+    const { saves, flush } = recordingSaves((messages, options) =>
+      (saves.length === 1 ? firstSave : wholeSave)(messages, options),
+    );
+    const coach: CompactionRunner = (context) =>
+      runCompactionJob(
+        job(port, {
+          run: context,
+          flush,
+          summarize: async (_entries, _signal, chargeModelCall) => {
+            if (!chargeModelCall()) throw new MaintenanceBudgetExhaustedError();
+            if (summariesWork.shift() === false) throw new EpisodeSummaryFailedError("audit");
+            return { text: "## Athlete Profile\n- summary", model: "stub-compact" };
+          },
+        }),
+      );
+    scheduler.attach(coach);
+    scheduler.request();
+    await vi.advanceTimersByTimeAsync(0);
+    return { saves, coach };
+  }
+
+  const triesAgain = () => vi.advanceTimersByTimeAsync(60_000);
+
+  it.each([
+    { when: "saved an older part", calls: 11, firstSave: wholeSave },
+    {
+      when: "broke off the save of an older part after it had written",
+      calls: 11,
+      firstSave: breaksOffAfterItHasWritten,
+    },
+  ])(
+    "keeps the calls of the summary when the first job $when and its summary failed",
+    async ({ calls, firstSave }) => {
+      const port = await conversationWithTwoWaitingParts();
+      const { saves } = await firstJobOf(port, calls, { firstSave });
+      expect(port.committed).toHaveLength(2);
+
+      await triesAgain();
+
+      expect(saves).toEqual([OLDEST]);
+      expect(port.flushedThroughSeq).toBe(10);
+      expect(port.committed[2]).toMatchObject({ lastSeq: 30, kind: "summary" });
+    },
+  );
+
+  it("keeps the calls of the summary when the athlete wrote just when the save of an older part ended", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves } = await firstJobOf(port, 10, {
+      firstSave: endsWhenTheAthleteWrites,
+      summaries: [],
+    });
+    expect(port.committed).toHaveLength(2);
+
+    scheduler.turnEnded();
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(saves).toEqual([OLDEST]);
+    expect(port.committed[2]).toMatchObject({ lastSeq: 30, kind: "summary" });
+  });
+
+  it("keeps the calls of the summary after a change of the coach", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves, coach } = await firstJobOf(port, 11);
+    scheduler.attach(coach);
+
+    await triesAgain();
+
+    expect(saves).toEqual([OLDEST]);
+    expect(port.committed[2]).toMatchObject({ lastSeq: 30, kind: "summary" });
+  });
+
+  it("saves the rest with the calls of one save when no part had waited", async () => {
+    const port = conversation(14);
+    const { saves } = await firstJobOf(port, 11);
+    expect(saves).toEqual([[1, 8]]);
+    port.entries.push(...Array.from({ length: 6 }, (_, index) => turn(15 + index)));
+
+    await triesAgain();
+
+    expect(saves).toEqual([
+      [1, 8],
+      [9, 10],
+    ]);
+    expect(port.committed).toMatchObject([{ firstSeq: 1, lastSeq: 10 }]);
+  });
+
+  it("asks only for the calls of one save when the older part had no messages", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    leaveNoMessagesInTheOldest(port);
+    const { saves } = await firstJobOf(port, 7, {
+      firstSave: async () => {
+        throw new Error("flush provider down");
+      },
+    });
+    expect(port.flushedThroughSeq).toBe(OLDEST[1]);
+
+    await triesAgain();
+
+    expect(saves).toEqual([MIDDLE, MIDDLE]);
+  });
+
+  it("asks only for the calls of one save again on a new day", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves } = await firstJobOf(port, 11);
+    today = { date: "1998-03-03", calls: 5 };
+
+    await triesAgain();
+
+    expect(saves).toEqual([OLDEST, MIDDLE]);
+  });
+
+  it("asks only for the calls of one save again in the next shortening of the same day", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves } = await firstJobOf(port, 12, {
+      firstSave: async () => ({ steps: 1 }),
+      summaries: [],
+    });
+    expect(saves).toEqual([OLDEST, MIDDLE]);
+    expect(port.committed).toHaveLength(3);
+    port.entries.push(...Array.from({ length: TURNS_IN_A_PART }, (_, index) => turn(31 + index)));
+
+    scheduler.request();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(saves).toEqual([OLDEST, MIDDLE, NEWEST]);
   });
 });

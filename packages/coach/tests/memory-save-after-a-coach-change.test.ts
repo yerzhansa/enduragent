@@ -197,13 +197,16 @@ async function expectTheSaveToWaitToday(app: App): Promise<void> {
   expect(app.chat.notesLineByLine()).toEqual([]);
 }
 
-async function expectEveryFactSavedOnceBy(app: App, ai: object): Promise<void> {
+async function expectEveryFactSavedOnceBy(app: App, ai: object, steps: number): Promise<void> {
   const before = app.requests.length;
   await app.isShortened();
   const saves = app.requests.slice(before).filter(({ caller }) => caller === "save");
-  expect(saves).toEqual([1, 2, 3].map(() => ({ caller: "save", ...ai })));
+  expect(saves).toEqual(Array.from({ length: steps }, () => ({ caller: "save", ...ai })));
   expect(app.chat.notesLineByLine()).toEqual(notesOf(FACTS));
 }
+
+const STEPS_FOR_THE_FACTS = FACTS.length + 1;
+const STEPS_FOR_THREE_PARTS = STEPS_FOR_THE_FACTS + 2;
 
 const LIMIT = { timeout: 30_000 };
 
@@ -221,18 +224,28 @@ describe("a save that waits when the athlete changes the coach in the running ap
       await expectTheSaveToWaitToday(app);
       app.chat.nextDay();
 
-      await expectEveryFactSavedOnceBy(app, { ...ai, key });
+      await expectEveryFactSavedOnceBy(app, { ...ai, key }, STEPS_FOR_THREE_PARTS);
     },
   );
 });
 
 describe("a save that waits when the athlete removes the AI key", LIMIT, () => {
   it.each([
-    { change: "a new key on the same day", ai: FIRST_AI, days: 0 },
-    { change: "another provider on the next day", ai: OTHER_PROVIDER, days: 1 },
+    {
+      change: "a new key on the same day",
+      ai: FIRST_AI,
+      days: 0,
+      steps: STEPS_FOR_THE_FACTS,
+    },
+    {
+      change: "another provider on the next day",
+      ai: OTHER_PROVIDER,
+      days: 1,
+      steps: STEPS_FOR_THREE_PARTS,
+    },
   ])(
     "still waits after a shortening without any AI, and is done after $change",
-    async ({ ai, days }) => {
+    async ({ ai, days, steps }) => {
       const app = await appWithAWaitingSave();
       app.chat.nextDay();
 
@@ -253,7 +266,7 @@ describe("a save that waits when the athlete removes the AI key", LIMIT, () => {
       await app.configure({ ...ai, api_key: NEW_KEY });
       app.chat.daysLater(days);
 
-      await expectEveryFactSavedOnceBy(app, { ...ai, key: NEW_KEY });
+      await expectEveryFactSavedOnceBy(app, { ...ai, key: NEW_KEY }, steps);
     },
   );
 });

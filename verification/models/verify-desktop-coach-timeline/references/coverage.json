@@ -1,5 +1,5 @@
 {
-  "syncCommit": "c52ea861c",
+  "syncCommit": "2d12e1332",
   "fingerprints": {
     "packages/coach/src/coach-timeline/wiring.ts :: function createWriteHold() {": "e40781c8a1b3",
     "packages/coach/src/coach-timeline/wiring.ts :: const writeOnceMoved = <T>(": "5dd210fc9c80",
@@ -26,8 +26,14 @@
     "packages/engine/src/agent/compaction-scheduler.ts :: turnStarted(): void {": "d2a290476960",
     "packages/engine/src/agent/compaction-scheduler.ts :: private fire(): void {": "d994dad635e8",
     "packages/engine/src/agent/compaction-scheduler.ts :: settled(): Promise<void> {": "308d164d604c",
-    "packages/engine/src/agent/compaction-job.ts :: async function flushThrough(": "2e3705627d2a",
-    "packages/engine/src/agent/compaction-job.ts :: export async function runCompactionJob(": "ff9e53948989",
+    "packages/engine/src/agent/compaction-scheduler.ts :: attach(runner: CompactionRunner): void {": "53774764f400",
+    "packages/engine/src/agent/compaction-scheduler.ts :: private async run(": "6877949d4f90",
+    "packages/engine/src/agent/compaction-scheduler.ts :: private callsToday(): DayOfCalls {": "0cac7931d0b2",
+    "packages/engine/src/agent/compaction-job.ts :: async function flushThrough(": "790983afcef7",
+    "packages/engine/src/agent/compaction-job.ts :: async function flushEachPart(": "94a20b0b9601",
+    "packages/engine/src/agent/episode-summary.ts :: export const EPISODE_SUMMARY_MAX_CALLS =": "787202b3a7b6",
+    "packages/engine/src/agent/episode-summary.ts :: export async function summarizeEpisode(": "1572d6d79f32",
+    "packages/engine/src/agent/compaction-job.ts :: export async function runCompactionJob(": "2d17211b9121",
     "packages/engine/src/agent/memory-flush.ts :: function createFlushMemoryWriteTool(": "a110394a568a",
     "packages/engine/src/agent/memory-flush.ts :: const beforeWrite = async (): Promise<void> =>": "7eccf8b563bd",
     "packages/coach/src/coach-timeline/context-port.ts :: async read(options) {": "4ea68093e3c0",
