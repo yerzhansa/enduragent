@@ -153,6 +153,7 @@ describe("a save that waits through several shortenings", { timeout: 30_000 }, (
     await chat.isShortened();
 
     const saves = chat.textsOfTheSaves();
+    expect(saves).toHaveLength(newestPartWaits ? 6 : 5);
     const savesThatRead = ({ said }: NewFact) =>
       saves.flatMap((text, save) =>
         Array.from({ length: text.split(said).length - 1 }, () => save),
