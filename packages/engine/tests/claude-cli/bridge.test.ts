@@ -435,6 +435,40 @@ describe("the turn limit", () => {
   });
 });
 
+describe("the steps of a run", () => {
+  function programThatReports(num_turns: number | undefined, stopsAtItsLimit: boolean) {
+    const end = stopsAtItsLimit
+      ? { subtype: "error_max_turns", is_error: true }
+      : { subtype: "success", is_error: false, result: "Done." };
+    return async function* () {
+      yield { type: "result", session_id: "scripted-session", num_turns, ...end };
+    } as unknown as NonNullable<ClaudeCliBridgePorts["query"]>;
+  }
+
+  it.each([
+    { run: "reports one more than its limit", stepLimit: 5, reported: 6, steps: 5 },
+    { run: "reports the limit itself", stepLimit: 5, reported: 5, steps: 5 },
+    { run: "has the limit of 10 of the app", reported: 11, steps: 10 },
+  ])(
+    "are not more than its limit, when it stops there and $run",
+    async ({ stepLimit, reported, steps }) => {
+      const harness = ports([], { query: programThatReports(reported, true) });
+      const result = await claudeCliGenerateText(generateOpts({ stepLimit }), harness.ports);
+      expect(result.steps).toBe(steps);
+    },
+  );
+
+  it.each([
+    { run: "ends by itself below its limit", stepLimit: 5, reported: 3 },
+    { run: "has no limit", stepLimit: Number.POSITIVE_INFINITY, reported: 14 },
+    { run: "reports no count", stepLimit: 5, reported: undefined },
+  ])("are the reported ones, when it $run", async ({ stepLimit, reported }) => {
+    const harness = ports([], { query: programThatReports(reported, false) });
+    const result = await claudeCliGenerateText(generateOpts({ stepLimit }), harness.ports);
+    expect(result.steps).toBe(reported);
+  });
+});
+
 describe("subprocess death", () => {
   it("keeps intent translation stateless with no tools and no subprocess retry", async () => {
     const area = recordingWorkingArea();

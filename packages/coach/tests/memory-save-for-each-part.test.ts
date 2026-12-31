@@ -348,4 +348,22 @@ describe("a stop while two waiting parts are saved", { timeout: 30_000 }, () => 
       );
     },
   );
+
+  it.each(FLUSH_ROUTES)(
+    "after one full save: the program starts again and has 7 calls left, for another full save and two tries of the summary, through $route",
+    async (route) => {
+      const chat = await chatWithWaitingParts([FIRST, SECOND], { route });
+      await chat.isShortenedUntilASaveHangs({ save: 2, savedBefore: [] });
+      expect(chat.notesKept()).toEqual(notesOf(FIRST));
+      const summaries = ["A summary without its headings."];
+      chat.provider.answers.compact = () => summaries.shift() ?? episodeText("My rides.");
+
+      await chat.isKilledAndStartsAgain();
+      const kinds = await chat.isShortened();
+
+      expect(kinds).toEqual(["summary"]);
+      expect(chat.provider.calls("compact")).toHaveLength(2);
+      expect(chat.notesKept()).toEqual(notesOf([...FIRST, ...SECOND]));
+    },
+  );
 });
