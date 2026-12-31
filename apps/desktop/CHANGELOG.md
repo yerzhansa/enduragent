@@ -1,5 +1,118 @@
 # @enduragent/desktop
 
+## 0.18.0
+
+### Minor Changes
+
+- 162fd25: User-facing: The app no longer connects to Telegram. If you paired a bot, it stops answering, and its saved token, command menus and usage session and the list of Telegram users you allowed are deleted from this computer. The bot stays in your Telegram account until you delete it with BotFather.
+
+  User-facing: If you run your own Enduragent bot from the same folder and also connected a bot in the app, pair your own bot again after this update.
+
+### Patch Changes
+
+- 29ee2d8: Send the coach's Plan reading tool with one object as its input form, so that a provider that accepts only object forms no longer answers HTTP 400 to every message. Remember a refused reply until a reply completes, so that a passed connection check alone no longer counts as proof that replies work.
+
+  User-facing: Fixed a cause of "ChatGPT refused this request." that could stop every reply with ChatGPT sign-in or your own AI key.
+  User-facing: After a refused reply, the app now keeps warning that replies may fail until a reply goes through again.
+
+- 1c92ce1: Delete the old menu bar popup, which nothing has opened since the native menu replaced it, and refuse every address that ends in `.html` except the main window's.
+- 6c6ca91: After the delete of an AI provider's key that ended with an error, ask the coach once, for at most 10 seconds, if it still has a key for that provider. When it has none, the delete worked and the saved key is deleted. Until now the app sent the saved key again.
+
+  User-facing: A deleted AI provider key no longer comes back by itself when the app missed the coach's answer.
+
+- 6c6ca91: Start the download of training data again when a Disconnect of intervals.icu stopped it and then did not go through: a reply had started, the settings file could not be written, or the 25 seconds passed. The new rides come first, and then the download of the older training data goes on. A sync that waits behind such a Disconnect is no longer stopped.
+
+  User-facing: If disconnecting intervals.icu does not go through, the sync that it interrupted now runs again by itself, so your new rides still arrive.
+
+- 6c6ca91: After a Disconnect of intervals.icu that ended with an error, ask the coach once, for at most 10 seconds, if it still has a key. When it has none, the Disconnect worked: the access is revoked and the saved key is deleted. Until now the app sent the saved key again.
+
+  User-facing: Disconnecting intervals.icu no longer connects it again by itself when the coach removed the connection but answered too late.
+
+- 534b55b: User-facing: When the coach catches up on saving new facts from a long chat to its notes, it now takes the chat part by part. Until now it could lose the newer facts.
+- faf7cb7: User-facing: The coach no longer calls a goal achievable when it could not check it. It is told what is missing, such as your weight for a goal in W/kg. When you give one goal in watts and one in W/kg, it checks both.
+- 9bfe91e: User-facing: Mac: the keyboard focus now stays on the update button when it turns off, for example while an update downloads.
+- faf7cb7: User-facing: The coach no longer loses an older injury, equipment detail or note when you tell it about a new one in a later message.
+- 868758c: User-facing: Your note and the coach's verdict now come back with a ride that left the app for a moment. Before, a download that ended late could hide them.
+- 1680372: On a Mac, when the app cannot use its key folder, find that cause in the main process and hand it to the window as a typed reason. Every place that saves, reads or removes a key names the folder and says what to do. Windows keeps its old messages, because a Store install does not know the real path of the folder.
+
+  User-facing: On a Mac, when Enduragent can't use the folder where it keeps your keys, it now names that folder and says how to fix it. Before, it blamed macOS encryption or told you to try again.
+
+- bf7cd0d: Set the mode of the credential folder back to 0700 at the start when the folder belongs to the athlete, is a real folder and only its mode is wrong. Do the same for the old Telegram folder, whose mode locked every key too.
+
+  User-facing: Saved keys open again after another tool changed the permissions of their folder, for example during a restore. Before, every key said "Enter again" and could not be saved or removed.
+
+- fc5535d: Stop the frame of an open list from animating its height. With Reduce Motion on, the UI kit gives every element a transition of 0.01 ms, so the list measured its old height and kept its scroll arrow over the last row.
+
+  User-facing: With Reduce Motion on, the scroll arrow in a list no longer stays over the last choice.
+
+- 75783a6: User-facing: When your saved notes are long, the coach no longer loses an older injury, health detail or other note that it was not shown when it saves a new one.
+  User-facing: With ChatGPT sign-in, Free Coach or your own AI key, old notes that the coach was not shown also stay saved when it sums up a long chat.
+  User-facing: With Claude Code or Codex as your AI, the coach no longer drops the middle of a very long group of notes. It can add to such a group until the group is full, and then saves to today's notes. It can no longer take an old line out of it.
+- 8d55902: User-facing: With Claude Code or Codex as your AI, the coach now saves new facts from a long chat to its notes before it shortens the chat. Until now it could forget them.
+  User-facing: On a day with a lot of chat, the coach now waits for a later day when it cannot finish saving new facts to its notes. Until now it stopped halfway and could lose some of them.
+- ea251a8: User-facing: Rides that an older version put on the wrong day go back to the day you rode them at the next sync. If you confirmed the workout of the wrong day for such a ride, it keeps that workout and now shows it as moved.
+- 192443d: User-facing: When you make a Plan, limits that you typed but did not add are now read before the next step, and you see them in the list first.
+  User-facing: If no working AI can read the limits that you typed, that step of Plan creation now says so.
+  User-facing: If your race comes after the Plan ends, the Draft is now called a base Plan and shows both dates.
+  User-facing: If your ride days change from week to week, the app now says that you pick your rides day by day in Chat, and it no longer calls open days rest days.
+- 4ce25ff: Store what today's planner gets from the plan scorecard as a baseline, so that a worse plan turns a test red, and show that the scorecard rejects five useless planners. The planner does not change.
+- 8466c3c: Show the plans of a few fixed athletes week by week on a local page, with the scorecard rules that each plan breaks, and explain in a guide how to run the scorecard and add a check. The planner does not change, and the page does not ship with the app.
+- 4d6e00b: Score a cycling plan for copied weeks, progress, recovery, taper and other training rules, and prove that each rule catches the fault it is meant to catch.
+- 47b29a7: Add the update logic for a Microsoft Store install. It is switched off.
+- 7065387: Delete eight requests of the coach process that nothing sends, the reply states that nothing shows, and coach code that nothing uses. Six requests of the main process are now refused when the window sends them. The protocol number goes from 43 to 44, so an app of this version replaces an older coach process that still runs.
+- 2cff380: Delete code of the desktop process that nothing uses: a start-up check that no workflow starts, two bridge members, the export of one activity, unused scripts and five texts in 17 languages.
+- d98f1d2: Delete the unused file import package and store code that no part of the app calls. Every saved file still opens.
+- 09f8f20: Delete tests that prove nothing, old reference pictures, unused test helpers and one state model that never reads the code.
+- c1bc503: Delete window code that nothing uses, and 207 texts in 17 languages that no screen shows. The catalog check now also warns about a text that no production code uses.
+- db9b6fd: Delete two parts of the ride import that nothing in the app could switch on: the repair of ride streams, and the merging of rides by a saved answer. Every ride is stored as before, in every store that the app could make.
+- 612cc03: Delete the two requests that only the Telegram bot sent: the one that started a new conversation, and the one that asked if a conversation exists.
+- 89777cc: Delete the code, texts and verification models that only the Telegram bot used.
+- 3cdce05: Keep in the saved message how its reply ended and which notes it saved. A reply that the AI ends without a proper end is a cut reply, and one without text is a failed reply.
+
+  User-facing: When a reply is cut off before its end, Chat now says so and offers Retry and Discard, also after a restart.
+  User-facing: When the coach saves a note and then fails to answer, Chat now says that the note was saved, and Retry no longer saves the same note again.
+  User-facing: When the coach answers and saves a note at the same time, Chat now keeps the answer. Before, "I ran out of steps…" could take its place.
+  User-facing: After your AI refuses a message, Chat and Settings now say that it refused, not that it didn't answer a test message.
+
+- dcd5a75: fix(coach): never wait for a running reply while holding the store lane, so a settings swap at the app start or a later try of it cannot block Chat
+
+  User-facing: A message sent right after the app opens now gets a reply that ends. Before, Stop could stay on and hold back every later message until you quit the app.
+
+- 6673e27: User-facing: Mac: when an update is ready, the button in the sidebar now says “Restart to update”.
+
+  User-facing: Windows: Settings now says that the Microsoft Store updates Enduragent. Before, it said “Updates unavailable”.
+
+- beb3b57: After Retry, write every save of the coach, except the same note as one that an earlier try of the reply saved. The request names the saved notes, so that the AI does not save them again.
+
+  User-facing: When you press Retry after the coach saved a note, every new fact that it saves then is kept. A note that it repeats in other words can stand twice.
+
+- 868758c: User-facing: A ride now stays on the day you rode it when its file has no local time, and the app suggests that day's workout for it. Before, an evening or an early ride could move to the next day or to the day before.
+- 81b4ed6: Six state models of the repository now share one runner, and two runs of these models at the same time no longer use the same temp files.
+- bf7cd0d: Refuse every change of the intervals.icu connection at once with `busy-replying` while a reply runs, and send the saved sign-in again every 5 seconds until the reply has ended, for 10 minutes at most. Do the same after a restart of the coach process. When intervals.icu refuses the saved athlete ID after the reply, check the key again and send it with the new approval, because the first approval went with the refused call. Show the sign-in as "Completing sign-in…" while it waits, and read its state again when the wait ends, whichever part of the app ended it. Sync once from the window when a new sign-in replaced a refused one and the last sync had failed.
+
+  User-facing: An Intervals.icu sign-in made while the coach is replying now connects by itself when the reply ends.
+  User-facing: Settings no longer says that an Intervals.icu sign-in failed while the app still works on it, or after it has connected.
+  User-facing: The sidebar no longer stays at "Sync needs attention" after a new Intervals.icu sign-in replaces one that stopped working.
+
+- e5cedc0: Replace the check that keeps real rides and athlete IDs out of the repository with a much smaller one, and delete tool code and root dependencies that nothing uses.
+- 11fe104: Correct sentences in the README, the notices and the guides that no longer matched the app.
+- dbe37cb: Close the open review findings of the Microsoft Store update path, which stays switched off. Main now says that a downloaded update comes from the Store, a download report with an impossible size is ignored, and an end-to-end test follows a Store install from the click to its answer in the real app.
+- e4dd3eb: fix(coach): let a new app version take over from a running coach process with an older protocol number
+
+  User-facing: After an update, Enduragent opens even if the previous version's coach is still running in the background.
+
+- 43023f8: User-facing: With Claude Code or Codex as your AI, the coach no longer replaces an older injury, equipment detail or note that it had not read yet when it saves a new one.
+  User-facing: With Codex 0.130 or older, the coach can still add notes about injuries, equipment and other facts, but can no longer take an old line out until you update Codex.
+  User-facing: When the coach changes its notes, an old FTP number no longer moves to a line with different words.
+- 522e8f4: fix(settings): say what usage data holds at the "Share usage data" switch, instead of "anonymous counts", and read that line to screen readers
+
+  User-facing: Settings now says plainly what "Share usage data" sends and what it never sends.
+
+- b19d33a: Add a native Windows module for Microsoft Store updates, checked from the installed Store package in CI. The app does not use it yet.
+- Updated dependencies [47b29a7]
+  - @enduragent/core@0.4.7
+  - @enduragent/coach@0.6.3
+
 ## 0.17.0
 
 ### Minor Changes

@@ -1,5 +1,15 @@
 # @enduragent/coach
 
+## 0.6.3
+
+### Patch Changes
+
+- Updated dependencies [7f72784]
+- Updated dependencies [20980a7]
+- Updated dependencies [47b29a7]
+  - @enduragent/sport-cycling@0.1.16
+  - @enduragent/core@0.4.7
+
 ## 0.6.2
 
 ### Patch Changes
