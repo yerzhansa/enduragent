@@ -1,7 +1,6 @@
 import { readImportArtifact } from "./import-report.js";
 import { assertValidAddress } from "../archive/paths.js";
 import { sortKeys } from "../store/canonical-json.js";
-import { createDedupConfirmationRepository } from "../store/dedup-confirmation-repository.js";
 import { createIntervalsSourceRepository, createRawFileRepository, createSourceRecordRepository } from "../store/source-repository.js";
 import type { RawFileRow, Row, SqlValue } from "../store/ports.js";
 import type { Candidate } from "./canonical-pick.js";
@@ -22,7 +21,6 @@ import {
   incrementalSessionCacheRows,
   orphanReports,
   planClusters,
-  readRepairFixerSettings,
   readSelectedSourceRows,
   sourcePresentationRow,
   type IncrementalCandidateCacheRow,
@@ -32,7 +30,7 @@ import { DEFAULT_TRANSITION_WINDOW_S } from "./brick-adjacency.js";
 import { DEFAULT_TIER3_THRESHOLDS } from "./dedup.js";
 import { FIT_INGEST_VERSION } from "./types.js";
 import { qualityRankForFile, QUALITY_RANK } from "./quality-rank.js";
-import type { FileReport, ImportBatch, ImportReport, ImportReportDeps, PreparedFile, PreparedRepairEvent } from "./import-report.js";
+import type { FileReport, ImportBatch, ImportReport, ImportReportDeps, PreparedFile } from "./import-report.js";
 
 function compareText(a: string, b: string): number { return a < b ? -1 : a > b ? 1 : 0; }
 function canonical(value: unknown): string { return JSON.stringify(sortKeys(value)); }
@@ -107,7 +105,7 @@ function pairStateFromCache(row: Row): DedupPairState {
   const candidateA = nonempty(row.candidate_a, "pair candidate A"), candidateB = nonempty(row.candidate_b, "pair candidate B");
   if (candidateA >= candidateB) throw new Error("dedup pair cache disagreement");
   const edge = row.edge_tier;
-  if (edge !== null && edge !== "tier2" && edge !== "tier3" && edge !== "confirmation") {
+  if (edge !== null && edge !== "tier2" && edge !== "tier3") {
     throw new Error("dedup pair cache disagreement");
   }
   const source = { ...row, candidate_a: candidateA, candidate_b: candidateB };
@@ -146,7 +144,7 @@ function cacheRowValues(row: IncrementalCandidateCacheRow): readonly SqlValue[] 
 
 async function snapshotInputs(deps: ImportReportDeps): Promise<string> {
   const tables = ["ingest_metadata", "ingest_incremental_state", "raw_file", "source_artifact", "source_record",
-    "source_record_revision", "source_record_current", "dedup_confirmation", "sport_settings", "repair_fixer_settings",
+    "source_record_revision", "source_record_current", "sport_settings",
     "ingest_candidate_index", "ingest_dedup_pair_state", "ingest_dedup_session_state", "ingest_cluster_state"];
   const values: Record<string, readonly Row[]> = {};
   for (const table of tables) values[table] = await deps.store.all(`SELECT * FROM ${table} ORDER BY rowid ASC`);
@@ -167,8 +165,9 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
     if (counts.some((row) => row === undefined || typeof row.n !== "number")) throw new Error("input count invariant mismatch");
     if (counts.some((row) => row!.n !== 0)) return importArtifactsWithReport(batch, deps);
   }
+  const mergedByOldVerdict = await deps.store.get("SELECT 1 AS found FROM ingest_dedup_pair_state WHERE edge_tier='confirmation' LIMIT 1");
+  if (mergedByOldVerdict !== undefined) return importArtifactsWithReport(batch, deps);
 
-  const settings = await readRepairFixerSettings(deps.store);
   const inputPaths = new Set<string>();
   const incomingAddresses = new Map<string, PreparedAddress>();
   const fileReports: { readonly report: FileReport; readonly address: string }[] = [];
@@ -176,7 +175,7 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
     const file = await readImportArtifact(input);
     if (typeof file.input_path !== "string" || file.input_path.length === 0 || inputPaths.has(file.input_path)) throw new TypeError("duplicate or invalid input path");
     inputPaths.add(file.input_path);
-    const result = await phase(deps, "archive-decode", () => deps.prepareFile({ ...file, bytes: new Uint8Array(file.bytes) }, settings));
+    const result = await phase(deps, "archive-decode", () => deps.prepareFile({ ...file, bytes: new Uint8Array(file.bytes) }));
     if (result.outcome === "quarantined") {
       const archived = await phase(deps, "archive-decode", () =>
         deps.archive.quarantine(file.bytes, file.ext, `${canonical(result.quarantine)}\n`));
@@ -223,12 +222,8 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
   }
   const incomingCandidates: Candidate[] = [];
   const incomingSummaries: DedupCandidateSummary[] = [];
-  const eventsByCandidate = new Map<string, readonly PreparedRepairEvent[]>();
   for (const [address, entry] of incomingAddresses) {
-    for (const candidate of entry.prepared.candidates) {
-      incomingCandidates.push(candidate);
-      eventsByCandidate.set(candidate.id, entry.prepared.repair_events.filter((event) => event.candidate_id === candidate.id));
-    }
+    for (const candidate of entry.prepared.candidates) incomingCandidates.push(candidate);
     for (const summary of entry.prepared.summaries) incomingSummaries.push(summary);
     const existing = await deps.store.get("SELECT * FROM raw_file WHERE sha256=?", [address]);
     if (existing !== undefined && canonical(rawRow(existing)) !== canonical(entry.row)) throw new Error("incoming raw artifact conflicts with persisted source");
@@ -250,7 +245,6 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
   const allCandidateById = new Map<string, Candidate>([...cachedCandidates.values()].map(({ candidate }) => [candidate.id, candidate]));
   for (const summary of incomingSummaries) allSummaryById.set(summary.candidate_id, summary);
   for (const candidate of incomingCandidates) allCandidateById.set(candidate.id, candidate);
-  const confirmations = await createDedupConfirmationRepository(deps.store).readAll();
   const sportSettings = (await deps.store.all("SELECT sport, session_cluster_conventions_json FROM sport_settings ORDER BY sport COLLATE BINARY ASC"))
     .map((row): SportSettingInput => ({ sport: nonempty(row.sport, "setting sport"),
       session_cluster_conventions_json: row.session_cluster_conventions_json === null ? null : nonempty(row.session_cluster_conventions_json, "setting conventions") }));
@@ -260,7 +254,6 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
   const persistedDedup = planDedupFromPairStates(
     [...cachedCandidates.values()].map(({ candidate }) => candidate),
     [...cachedCandidates.values()].map(({ summary }) => summary),
-    confirmations,
     persistedPairStates,
   );
   const storedSessions = await deps.store.all(
@@ -280,14 +273,14 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
     if (typeof reportJson !== "string") return true;
     try { return canonical(JSON.parse(reportJson)) !== reportJson; } catch { return true; }
   })) throw new Error("cluster cache disagreement");
-  const evaluatedPairs = evaluateIncrementalDedupPairs([...allSummaryById.values()], confirmations, newIds);
+  const evaluatedPairs = evaluateIncrementalDedupPairs([...allSummaryById.values()], newIds);
   const pairStates = persistedPairStates.filter((state) => {
     const left = allSummaryById.get(state.candidate_a), right = allSummaryById.get(state.candidate_b);
     if (left === undefined || right === undefined) throw new Error("dedup pair cache disagreement");
     return !evaluatedPairs.affected_members.has(left.member_id) && !evaluatedPairs.affected_members.has(right.member_id);
   }).concat(evaluatedPairs.pair_states);
   const topology = await phase(deps, "topology", async () => {
-    const dedup = planDedupFromPairStates([...allCandidateById.values()], [...allSummaryById.values()], confirmations, pairStates);
+    const dedup = planDedupFromPairStates([...allCandidateById.values()], [...allSummaryById.values()], pairStates);
     const bricks = planBrickAdjacencyFromTopology(dedup, sportSettings);
     const shapes = await buildIncrementalClusterShapes(dedup, bricks, deps.hashKey);
     return { dedup, bricks, shapes };
@@ -307,15 +300,13 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
       if (raw === undefined) throw new Error("cached raw artifact is absent");
       const row = rawRow(raw), bytes = await phase(deps, "archive-decode", () => deps.archive.readArtifact(row.path!));
       const prepared = await phase(deps, "archive-decode", () => deps.prepareFile({ input_path: row.path!, bytes,
-        ext: row.ext as "fit" | "tcx" | "gpx" }, settings));
+        ext: row.ext as "fit" | "tcx" | "gpx" }));
       if (prepared.outcome !== "prepared" || prepared.value.expected_address !== row.sha256) throw new Error("persisted raw artifact invariant mismatch");
       for (const candidate of prepared.value.candidates) hydrated.set(candidate.id, candidate);
       for (const summary of prepared.value.summaries) {
         const cachedSummary = allSummaryById.get(summary.candidate_id);
         if (cachedSummary === undefined || canonical(cachedSummary) !== canonical(summary)) throw new Error("candidate cache disagreement");
       }
-      for (const candidate of prepared.value.candidates) eventsByCandidate.set(candidate.id,
-        prepared.value.repair_events.filter((event) => event.candidate_id === candidate.id));
     } else {
       const selected = selectedSources.get(nonempty(cache.row.artifact_id, "source candidate artifact"));
       if (selected === undefined) throw new Error("cached source artifact is absent");
@@ -328,10 +319,10 @@ export async function importArtifactsIncrementally(batch: ImportBatch, deps: Imp
   }
   for (const id of allCandidateById.keys()) if (hydrateIds.has(id)) allCandidateById.set(id, hydrated.get(id)!);
   const hydratedDedup = await phase(deps, "topology", async () => planDedupFromPairStates(
-    [...allCandidateById.values()], [...allSummaryById.values()], confirmations, dedupPairStates(topology.dedup),
+    [...allCandidateById.values()], [...allSummaryById.values()], dedupPairStates(topology.dedup),
   ));
   const clusterPlan = await phase(deps, "topology", () => planClusters({ candidates: [...allCandidateById.values()],
-    summaries: [...allSummaryById.values()], confirmations, settings: sportSettings, eventsByCandidate,
+    summaries: [...allSummaryById.values()], settings: sportSettings,
     materializeClusterIds: newAffected, dedup: hydratedDedup }, deps));
   const unchangedReports = oldClusters.filter((row) => !oldAffected.includes(row) && !newAffected.has(String(row.cluster_id)))
     .map((row) => JSON.parse(nonempty(row.cluster_report_json, "cluster report")) as ImportReport["clusters"][number]);
@@ -427,7 +418,7 @@ AND (workout_key IS NOT ? OR session_key IS NOT ?) RETURNING id`, [keys.workout,
     }
     await deps.store.run("UPDATE ingest_metadata SET ingest_version=? WHERE singleton=1", [deps.ingestVersion]);
     await deps.store.run("UPDATE ingest_incremental_state SET initialized=1 WHERE singleton=1");
-    orphans = await orphanReports(deps.store, new Set([...allSummaryById.values()].map((summary) => summary.member_id)));
+    orphans = await orphanReports(deps.store);
     await deps.finalizeBatchInTransaction?.(deps.store, { source_artifact_inserted: sourceArtifactInserted,
       raw_file_inserted: [...insertedRaw.values()].filter(Boolean).length,
       source_record_inserted: [...insertedSource.values()].filter(Boolean).length, source_record_updated: sourceUpdates,
@@ -444,7 +435,5 @@ AND (workout_key IS NOT ? OR session_key IS NOT ?) RETURNING id`, [keys.workout,
     effective: { tier3: DEFAULT_TIER3_THRESHOLDS, transition_window_s: DEFAULT_TRANSITION_WINDOW_S }, files: reports,
     inserts: { raw_file: [...insertedRaw.values()].filter(Boolean).length, source_record: [...insertedSource.values()].filter(Boolean).length },
     updates: { source_record: sourceUpdates, relinked_source_records: relinked }, clusters: allClusterReports,
-    threshold_near_misses: clusterPlan.dedup.threshold_near_misses, overlap_watchlist: clusterPlan.dedup.overlap_watchlist,
-    confirm_queue: clusterPlan.dedup.confirm_queue, applied_confirmations: clusterPlan.dedup.applied_confirmations,
-    brick_groups: clusterPlan.bricks.brick_groups, orphaned_overlays: orphans };
+    threshold_near_misses: clusterPlan.dedup.threshold_near_misses, orphaned_overlays: orphans };
 }

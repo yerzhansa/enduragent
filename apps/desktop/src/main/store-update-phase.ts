@@ -62,7 +62,7 @@ export function projectStoreUpdate(view: StoreUpdateView): DesktopUpdateState {
       };
     }
     case "ready":
-      return { status: "downloaded", ...version, ...notice };
+      return { status: "downloaded", ...version, ...notice, store: true };
     case "beforeRestart":
     case "stepOne":
     case "waiting":

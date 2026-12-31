@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { CryptoPort } from "../src/ports/crypto.js";
 import {
-  ALL_REPAIR_FIXERS_ENABLED,
   FitSourceError,
   mapFitArtifact,
   type DecodedActivity,
@@ -11,7 +10,6 @@ import {
   type DecodedLength,
   type DecodedRecord,
   type DecodedSession,
-  type RepairFixerSettings,
 } from "../src/ingest/index.js";
 import { decodeStream } from "../src/ingest/stream-codec.js";
 
@@ -131,14 +129,13 @@ const decoded = (
   developerDataIds: [],
   ...overrides,
 });
-const map = (d: DecodedFitFile, repairSettings?: RepairFixerSettings) =>
+const map = (d: DecodedFitFile) =>
   mapFitArtifact({
     crypto,
     rawSha256: "01".repeat(32),
     rawByteLength: 10,
     archivePath: null,
     decoded: d,
-    repairSettings,
   });
 const error = async (promise: Promise<unknown>, code: string) =>
   expect(promise).rejects.toMatchObject({ code });
@@ -383,23 +380,16 @@ describe("FIT row mapper", () => {
       1, 3,
     ]);
   });
-  it("keeps repair-producing streams unchanged by default and repairs them when all fixers are on", async () => {
+  it("keeps a gap in the recording as it is", async () => {
     const source = decoded(
       [session(0, 0, 3, { totalElapsedTime: 3 })],
       [record(0, 0, { power: 100 }), record(1, 3, { power: 130 })],
     );
-    const off = await map(source);
-    const offTime = off.activity.streams.find((row) => row.channel === "time")!;
-    const offPower = off.activity.streams.find((row) => row.channel === "power")!;
-    expect(decodeStream({ ...offTime, kind: "time" })).toEqual([0, 3]);
-    expect(decodeStream({ ...offPower, kind: "value" })).toEqual([100, 130]);
-    expect(off.activity.repairLogs).toEqual([]);
-    const on = await map(source, ALL_REPAIR_FIXERS_ENABLED);
-    const onTime = on.activity.streams.find((row) => row.channel === "time")!;
-    const onPower = on.activity.streams.find((row) => row.channel === "power")!;
-    expect(decodeStream({ ...onTime, kind: "time" })).toEqual([0, 1, 2, 3]);
-    expect(decodeStream({ ...onPower, kind: "value" })).toEqual([100, 110, 120, 130]);
-    expect(on.activity.repairLogs.length).toBeGreaterThan(0);
+    const mapped = await map(source);
+    const time = mapped.activity.streams.find((row) => row.channel === "time")!;
+    const power = mapped.activity.streams.find((row) => row.channel === "power")!;
+    expect(decodeStream({ ...time, kind: "time" })).toEqual([0, 3]);
+    expect(decodeStream({ ...power, kind: "value" })).toEqual([100, 130]);
   });
   it("uses positive elapsed time for a single-session zero-width source range", async () => {
     const source = session(0, 0, 0, { totalElapsedTime: 1.1 });
@@ -841,6 +831,5 @@ describe("FIT row mapper", () => {
       },
     ]);
     expect(out.activity.streams).toEqual([]);
-    expect(out.activity.repairLogs).toEqual([]);
   });
 });

@@ -1,5 +1,4 @@
 import type { Candidate, LogicalSessionGroup } from "./canonical-pick.js";
-import type { DedupConfirmationRow } from "../store/ports.js";
 import { sortKeys } from "../store/canonical-json.js";
 
 export const DEFAULT_TIER3_THRESHOLDS = {
@@ -45,18 +44,6 @@ export interface PairDiagnostic {
 export interface OverlapDiagnostic extends PairDiagnostic {
   readonly expanded_a: { readonly start_utc: number; readonly end_utc: number };
   readonly expanded_b: { readonly start_utc: number; readonly end_utc: number };
-}
-
-export interface AppliedConfirmationReport {
-  readonly id: string;
-  readonly member_a: string;
-  readonly member_b: string;
-  readonly verdict: "merge" | "distinct";
-  readonly hlc_physical_ms: number;
-  readonly hlc_counter: number;
-  readonly device_id: string;
-  readonly result: "edge_authorized" | "cannot_link_applied" | "no_matching_candidate_edge" | "orphaned" | "superseded";
-  readonly reason: string;
 }
 
 export type RatioDelta =
@@ -122,7 +109,7 @@ interface PairEvaluation {
 export interface DedupPairState {
   readonly candidate_a: string;
   readonly candidate_b: string;
-  readonly edge_tier: "tier2" | "tier3" | "confirmation" | null;
+  readonly edge_tier: "tier2" | "tier3" | null;
   readonly threshold_near_miss: PairDiagnostic | null;
   readonly overlap_watchlist: OverlapDiagnostic | null;
   readonly confirm_queue: PairDiagnostic | null;
@@ -222,24 +209,17 @@ class DisjointSet {
   }
 }
 
-function confirmationOrder(left: DedupConfirmationRow, right: DedupConfirmationRow): number {
-  return right.hlc_physical_ms - left.hlc_physical_ms
-    || right.hlc_counter - left.hlc_counter
-    || compareText(right.device_id, left.device_id)
-    || compareText(right.id, left.id);
-}
-
 export interface DedupSessionPlan {
   readonly group: LogicalSessionGroup;
   readonly summaries: readonly DedupCandidateSummary[];
   readonly members: readonly string[];
-  readonly edge_tiers: readonly ("tier2" | "tier3" | "confirmation")[];
+  readonly edge_tiers: readonly ("tier2" | "tier3")[];
 }
 
 export interface DedupWorkoutPlan {
   readonly session_group_ids: readonly string[];
   readonly members: readonly string[];
-  readonly edge_tiers: readonly ("tier2" | "tier3" | "confirmation")[];
+  readonly edge_tiers: readonly ("tier2" | "tier3")[];
 }
 
 export interface DedupPlan {
@@ -248,14 +228,12 @@ export interface DedupPlan {
   readonly threshold_near_misses: readonly PairDiagnostic[];
   readonly overlap_watchlist: readonly OverlapDiagnostic[];
   readonly confirm_queue: readonly PairDiagnostic[];
-  readonly applied_confirmations: readonly AppliedConfirmationReport[];
-  readonly effective_distinct_pairs: ReadonlySet<string>;
 }
 
 interface SelectedEdge {
   readonly a: DedupCandidateSummary;
   readonly b: DedupCandidateSummary;
-  readonly tier: "tier2" | "tier3" | "confirmation";
+  readonly tier: "tier2" | "tier3";
   readonly diagnostic: PairDiagnostic;
 }
 
@@ -267,7 +245,6 @@ function pairDiagnosticOrder(left: PairDiagnostic, right: PairDiagnostic): numbe
 export function planDedup(
   candidateValues: readonly Candidate[],
   summaryValues: readonly DedupCandidateSummary[],
-  confirmations: readonly DedupConfirmationRow[],
 ): DedupPlan {
   const summaryByCandidate = new Map<string, DedupCandidateSummary>();
   const candidateById = new Map<string, Candidate>();
@@ -293,19 +270,6 @@ export function planDedup(
   const candidates = [...candidateById.values()].sort((a, b) =>
     canonicalCandidateOrder(summaryByCandidate.get(a.id)!, summaryByCandidate.get(b.id)!));
   const summaries = candidates.map((candidate) => summaryByCandidate.get(candidate.id)!);
-  const memberSet = new Set(summaries.map((summary) => summary.member_id));
-  const histories = new Map<string, DedupConfirmationRow[]>();
-  for (const row of confirmations) {
-    const key = pairKey(row.member_a, row.member_b);
-    const values = histories.get(key) ?? [];
-    values.push(row);
-    histories.set(key, values);
-  }
-  for (const values of histories.values()) values.sort(confirmationOrder);
-  const effective = new Map<string, DedupConfirmationRow>();
-  for (const [key, values] of histories) effective.set(key, values[0]!);
-  const distinctPairs = new Set([...effective].filter(([, row]) => row.verdict === "distinct").map(([key]) => key));
-
   const selected: SelectedEdge[] = [];
   const queued: PairDiagnostic[] = [];
   const byMemberPair = new Map<string, { readonly left: DedupCandidateSummary; readonly right: DedupCandidateSummary; readonly eval: PairEvaluation }[]>();
@@ -317,7 +281,7 @@ export function planDedup(
     values.push({ left: a, right: b, eval: evaluatePair(a, b) });
     byMemberPair.set(pairKey(a.member_id, b.member_id), values);
   }
-  for (const [key, pairs] of [...byMemberPair].sort(([a], [b]) => compareText(a, b))) {
+  for (const [, pairs] of [...byMemberPair].sort(([a], [b]) => compareText(a, b))) {
     const tier2 = pairs.filter(({ left, right }) => left.source_kind === "fit" && right.source_kind === "fit"
       && left.file_id_manufacturer !== null && right.file_id_manufacturer !== null
       && left.file_id_serial !== null && right.file_id_serial !== null
@@ -344,31 +308,21 @@ export function planDedup(
       if (used.has(pair.left.candidate_id) || used.has(pair.right.candidate_id)) continue;
       used.add(pair.left.candidate_id); used.add(pair.right.candidate_id); accepted.push(pair);
     }
-    const effectiveRow = effective.get(key);
     const differing = accepted.filter((pair) => pair.left.source_kind === "fit"
       && pair.right.source_kind === "fit"
       && pair.left.file_id_serial !== null
       && pair.right.file_id_serial !== null
       && pair.left.file_id_serial !== pair.right.file_id_serial);
     for (const pair of accepted) {
-      const needsTwoFitSerialConfirmation = pair.left.source_kind === "fit"
-        && pair.right.source_kind === "fit"
-        && pair.left.file_id_serial !== null
-        && pair.right.file_id_serial !== null
-        && pair.left.file_id_serial !== pair.right.file_id_serial;
-      if (!needsTwoFitSerialConfirmation) {
-        selected.push({ a: pair.left, b: pair.right, tier: "tier3", diagnostic: pair.eval.diagnostic });
-      } else if (effectiveRow?.verdict === "merge") {
-        selected.push({ a: pair.left, b: pair.right, tier: "confirmation", diagnostic: pair.eval.diagnostic });
-      }
+      if (!differing.includes(pair)) selected.push({ a: pair.left, b: pair.right, tier: "tier3", diagnostic: pair.eval.diagnostic });
     }
-    if (differing.length > 0 && effectiveRow?.verdict !== "merge") {
+    if (differing.length > 0) {
       const pair = differing.sort((a, b) => compareText(a.left.candidate_id, b.left.candidate_id)
         || compareText(a.right.candidate_id, b.right.candidate_id))[0]!;
       queued.push({ ...pair.eval.diagnostic, reason: "tier3_serial_confirmation_required" });
     }
   }
-  const tierOrder = { tier2: 0, tier3: 1, confirmation: 2 } as const;
+  const tierOrder = { tier2: 0, tier3: 1 } as const;
   selected.sort((left, right) => compareText(left.a.member_id, right.a.member_id)
     || compareText(left.b.member_id, right.b.member_id)
     || compareText(left.a.candidate_id, right.a.candidate_id)
@@ -377,18 +331,11 @@ export function planDedup(
 
   const dsu = new DisjointSet();
   for (const candidate of candidates) dsu.add(candidate.id);
-  const memberByCandidate = new Map(summaries.map((summary) => [summary.candidate_id, summary.member_id]));
-  const edgeTierByRootCandidate = new Map<string, Set<"tier2" | "tier3" | "confirmation">>();
-  const membersForRoot = (root: string): Set<string> => new Set((dsu.groups().get(root) ?? []).map((id) => memberByCandidate.get(id)!));
-  const blocked = (leftRoot: string, rightRoot: string): boolean => {
-    const left = membersForRoot(leftRoot), right = membersForRoot(rightRoot);
-    for (const a of left) for (const b of right) if (a !== b && distinctPairs.has(pairKey(a, b))) return true;
-    return false;
-  };
+  const edgeTierByRootCandidate = new Map<string, Set<"tier2" | "tier3">>();
   const appliedSelected: SelectedEdge[] = [];
   for (const edge of selected) {
     const leftRoot = dsu.find(edge.a.candidate_id), rightRoot = dsu.find(edge.b.candidate_id);
-    if (leftRoot === rightRoot || blocked(leftRoot, rightRoot)) continue;
+    if (leftRoot === rightRoot) continue;
     const inherited = new Set([...(edgeTierByRootCandidate.get(leftRoot) ?? []), ...(edgeTierByRootCandidate.get(rightRoot) ?? []), edge.tier]);
     dsu.union(leftRoot, rightRoot);
     appliedSelected.push(edge);
@@ -420,7 +367,6 @@ export function planDedup(
   });
   const workoutDsu = new DisjointSet();
   for (const session of sessionPlans) workoutDsu.add(session.group.id);
-  const sessionByGroupId = new Map(sessionPlans.map((session) => [session.group.id, session]));
   const sessionsByMember = new Map<string, string[]>();
   for (const session of sessionPlans) for (const member of session.members) {
     const values = sessionsByMember.get(member) ?? [];
@@ -435,17 +381,9 @@ export function planDedup(
       workoutEdges.set(pairKey(edge[0], edge[1]), edge);
     }
   }
-  const workoutMembersForRoot = (root: string): Set<string> => new Set(
-    (workoutDsu.groups().get(root) ?? []).flatMap((id) => sessionByGroupId.get(id)!.members),
-  );
-  const workoutBlocked = (leftRoot: string, rightRoot: string): boolean => {
-    const left = workoutMembersForRoot(leftRoot), right = workoutMembersForRoot(rightRoot);
-    for (const a of left) for (const b of right) if (a !== b && distinctPairs.has(pairKey(a, b))) return true;
-    return false;
-  };
   for (const [left, right] of [...workoutEdges.values()].sort((a, b) => compareText(a[0], b[0]) || compareText(a[1], b[1]))) {
     const leftRoot = workoutDsu.find(left), rightRoot = workoutDsu.find(right);
-    if (leftRoot !== rightRoot && !workoutBlocked(leftRoot, rightRoot)) workoutDsu.union(leftRoot, rightRoot);
+    if (leftRoot !== rightRoot) workoutDsu.union(leftRoot, rightRoot);
   }
   const workouts: DedupWorkoutPlan[] = [...workoutDsu.groups().values()].map((sessionIds) => {
     const sessions = sessionIds.map((id) => sessionPlans.find((entry) => entry.group.id === id)!);
@@ -471,36 +409,12 @@ export function planDedup(
       });
     }
   }
-  const selectedConfirmationPairs = new Set(selected.filter((edge) => edge.tier === "confirmation").map((edge) => pairKey(edge.a.member_id, edge.b.member_id)));
-  const applied: AppliedConfirmationReport[] = [];
-  for (const [key, rows] of histories) for (let index = 0; index < rows.length; index += 1) {
-    const row = rows[index]!;
-    let result: AppliedConfirmationReport["result"], reason: string;
-    if (!memberSet.has(row.member_a) || !memberSet.has(row.member_b)) {
-      result = "orphaned"; reason = "confirmation_member_missing";
-    } else if (index > 0) {
-      result = "superseded"; reason = "superseded_confirmation";
-    } else if (row.verdict === "distinct") {
-      result = "cannot_link_applied"; reason = "effective_distinct_confirmation";
-    } else if (selectedConfirmationPairs.has(key)) {
-      result = "edge_authorized"; reason = "effective_merge_confirmation";
-    } else {
-      result = "no_matching_candidate_edge"; reason = "effective_merge_no_matching_candidate_edge";
-    }
-    applied.push({ id: row.id, member_a: row.member_a, member_b: row.member_b, verdict: row.verdict,
-      hlc_physical_ms: row.hlc_physical_ms, hlc_counter: row.hlc_counter, device_id: row.device_id, result, reason });
-  }
-  applied.sort((a, b) => compareText(a.member_a, b.member_a) || compareText(a.member_b, b.member_b)
-    || b.hlc_physical_ms - a.hlc_physical_ms || b.hlc_counter - a.hlc_counter
-    || compareText(b.device_id, a.device_id) || compareText(b.id, a.id));
   const plan: DedupPlan = {
     sessions: sessionPlans,
     workouts,
     threshold_near_misses: nearMisses.sort(pairDiagnosticOrder),
     overlap_watchlist: overlaps.sort(pairDiagnosticOrder),
     confirm_queue: queued.sort(pairDiagnosticOrder),
-    applied_confirmations: applied,
-    effective_distinct_pairs: distinctPairs,
   };
   const pairState = new Map<string, DedupPairState>();
   const ensurePair = (left: string, right: string): DedupPairState => {
@@ -571,7 +485,6 @@ function pairStateMap(): {
  */
 export function evaluateIncrementalDedupPairs(
   summaryValues: readonly DedupCandidateSummary[],
-  confirmations: readonly DedupConfirmationRow[],
   newCandidateIds: ReadonlySet<string>,
 ): IncrementalDedupPairEvaluation {
   const summaryByCandidate = new Map<string, DedupCandidateSummary>();
@@ -588,21 +501,12 @@ export function evaluateIncrementalDedupPairs(
   for (const id of newCandidateIds) if (!summaryByCandidate.has(id)) throw new Error("new dedup candidate summary missing");
   const affectedMembers = new Set([...newCandidateIds].map((id) => summaryByCandidate.get(id)!.member_id));
 
-  const histories = new Map<string, DedupConfirmationRow[]>();
-  for (const row of confirmations) {
-    const key = pairKey(row.member_a, row.member_b), values = histories.get(key) ?? [];
-    values.push(row); histories.set(key, values);
-  }
-  for (const values of histories.values()) values.sort(confirmationOrder);
-  const effective = new Map<string, DedupConfirmationRow>();
-  for (const [key, values] of histories) effective.set(key, values[0]!);
   const canonicalCandidateOrder = (left: DedupCandidateSummary, right: DedupCandidateSummary): number =>
     left.start_utc - right.start_utc || compareText(left.member_id, right.member_id)
       || left.source_session_seq - right.source_session_seq || compareText(left.candidate_id, right.candidate_id);
   const states = pairStateMap();
   for (const newMember of affectedMembers) for (const otherMember of summariesByMember.keys()) {
     if (newMember === otherMember || (affectedMembers.has(otherMember) && otherMember < newMember)) continue;
-    const key = pairKey(newMember, otherMember);
     const [memberA, memberB] = newMember < otherMember ? [newMember, otherMember] : [otherMember, newMember];
     const pairs: { readonly left: DedupCandidateSummary; readonly right: DedupCandidateSummary; readonly eval: PairEvaluation }[] = [];
     for (const leftValue of summariesByMember.get(memberA) ?? []) for (const rightValue of summariesByMember.get(memberB) ?? []) {
@@ -635,19 +539,14 @@ export function evaluateIncrementalDedupPairs(
       if (used.has(pair.left.candidate_id) || used.has(pair.right.candidate_id)) continue;
       used.add(pair.left.candidate_id); used.add(pair.right.candidate_id); accepted.push(pair);
     }
-    const effectiveRow = effective.get(key);
     const differing = accepted.filter((pair) => pair.left.source_kind === "fit" && pair.right.source_kind === "fit"
       && pair.left.file_id_serial !== null && pair.right.file_id_serial !== null
       && pair.left.file_id_serial !== pair.right.file_id_serial);
     for (const pair of accepted) {
-      const needsTwoFitSerialConfirmation = pair.left.source_kind === "fit" && pair.right.source_kind === "fit"
-        && pair.left.file_id_serial !== null && pair.right.file_id_serial !== null
-        && pair.left.file_id_serial !== pair.right.file_id_serial;
-      if (!needsTwoFitSerialConfirmation) selected.push({ a: pair.left, b: pair.right, tier: "tier3", diagnostic: pair.eval.diagnostic });
-      else if (effectiveRow?.verdict === "merge") selected.push({ a: pair.left, b: pair.right, tier: "confirmation", diagnostic: pair.eval.diagnostic });
+      if (!differing.includes(pair)) selected.push({ a: pair.left, b: pair.right, tier: "tier3", diagnostic: pair.eval.diagnostic });
     }
     let queued: PairDiagnostic | null = null;
-    if (differing.length > 0 && effectiveRow?.verdict !== "merge") {
+    if (differing.length > 0) {
       const pair = differing.sort((a, b) => compareText(a.left.candidate_id, b.left.candidate_id)
         || compareText(a.right.candidate_id, b.right.candidate_id))[0]!;
       queued = { ...pair.eval.diagnostic, reason: "tier3_serial_confirmation_required" };
@@ -673,7 +572,6 @@ export function evaluateIncrementalDedupPairs(
 export function planDedupFromPairStates(
   candidateValues: readonly Candidate[],
   summaryValues: readonly DedupCandidateSummary[],
-  confirmations: readonly DedupConfirmationRow[],
   pairStateValues: readonly DedupPairState[],
 ): DedupPlan {
   const summaryByCandidate = new Map<string, DedupCandidateSummary>(), candidateById = new Map<string, Candidate>();
@@ -694,15 +592,6 @@ export function planDedupFromPairStates(
     left.start_utc - right.start_utc || compareText(left.member_id, right.member_id)
       || left.source_session_seq - right.source_session_seq || compareText(left.candidate_id, right.candidate_id);
   const candidates = [...candidateById.values()].sort((a, b) => canonicalCandidateOrder(summaryByCandidate.get(a.id)!, summaryByCandidate.get(b.id)!));
-  const summaries = candidates.map((candidate) => summaryByCandidate.get(candidate.id)!);
-  const memberSet = new Set(summaries.map((summary) => summary.member_id));
-  const histories = new Map<string, DedupConfirmationRow[]>();
-  for (const row of confirmations) { const key = pairKey(row.member_a, row.member_b), values = histories.get(key) ?? [];
-    values.push(row); histories.set(key, values); }
-  for (const values of histories.values()) values.sort(confirmationOrder);
-  const effective = new Map<string, DedupConfirmationRow>();
-  for (const [key, values] of histories) effective.set(key, values[0]!);
-  const distinctPairs = new Set([...effective].filter(([, row]) => row.verdict === "distinct").map(([key]) => key));
   const selected: SelectedEdge[] = [];
   const seenPairStates = new Set<string>();
   for (const state of pairStateValues) {
@@ -722,16 +611,15 @@ export function planDedupFromPairStates(
       expanded_a: { start_utc: a.start_utc - 600, end_utc: a.start_utc + a.duration_s + 600 },
       expanded_b: { start_utc: b.start_utc - 600, end_utc: b.start_utc + b.duration_s + 600 },
     }))) throw new Error("dedup pair cache disagreement");
-    const needsTwoFitSerialConfirmation = a.source_kind === "fit" && b.source_kind === "fit"
+    const differentFitSerials = a.source_kind === "fit" && b.source_kind === "fit"
       && a.file_id_serial !== null && b.file_id_serial !== null
       && a.file_id_serial !== b.file_id_serial;
-    if (state.confirm_queue !== null && (!evaluation.strict || !needsTwoFitSerialConfirmation
-      || effective.get(pairKey(a.member_id, b.member_id))?.verdict === "merge"
+    if (state.confirm_queue !== null && (!evaluation.strict || !differentFitSerials
       || canonical(state.confirm_queue) !== canonical({ ...evaluation.diagnostic, reason: "tier3_serial_confirmation_required" }))) {
       throw new Error("dedup pair cache disagreement");
     }
     if (state.edge_tier !== null) {
-      if (state.edge_tier !== "tier2" && state.edge_tier !== "tier3" && state.edge_tier !== "confirmation") throw new Error("dedup pair cache disagreement");
+      if (state.edge_tier !== "tier2" && state.edge_tier !== "tier3") throw new Error("dedup pair cache disagreement");
       const tier2 = a.source_kind === "fit" && b.source_kind === "fit"
         && a.file_id_manufacturer !== null && b.file_id_manufacturer !== null
         && a.file_id_serial !== null && b.file_id_serial !== null
@@ -740,28 +628,20 @@ export function planDedupFromPairStates(
         && a.file_id_time_created_utc === b.file_id_time_created_utc
         && a.source_session_seq === b.source_session_seq && a.sport_family === b.sport_family;
       if ((state.edge_tier === "tier2" && !tier2)
-        || (state.edge_tier === "tier3" && (!evaluation.strict || needsTwoFitSerialConfirmation))
-        || (state.edge_tier === "confirmation" && (!evaluation.strict || !needsTwoFitSerialConfirmation
-          || effective.get(pairKey(a.member_id, b.member_id))?.verdict !== "merge"))) throw new Error("dedup pair cache disagreement");
+        || (state.edge_tier === "tier3" && (!evaluation.strict || differentFitSerials))) throw new Error("dedup pair cache disagreement");
       selected.push({ a, b, tier: state.edge_tier, diagnostic: evaluatePair(a, b).diagnostic });
     }
   }
-  const tierOrder = { tier2: 0, tier3: 1, confirmation: 2 } as const;
+  const tierOrder = { tier2: 0, tier3: 1 } as const;
   selected.sort((left, right) => compareText(left.a.member_id, right.a.member_id) || compareText(left.b.member_id, right.b.member_id)
     || compareText(left.a.candidate_id, right.a.candidate_id) || compareText(left.b.candidate_id, right.b.candidate_id)
     || tierOrder[left.tier] - tierOrder[right.tier]);
   const dsu = new DisjointSet(); for (const candidate of candidates) dsu.add(candidate.id);
-  const memberByCandidate = new Map(summaries.map((summary) => [summary.candidate_id, summary.member_id]));
-  const edgeTierByRootCandidate = new Map<string, Set<"tier2" | "tier3" | "confirmation">>();
-  const membersForRoot = (root: string): Set<string> => new Set((dsu.groups().get(root) ?? []).map((id) => memberByCandidate.get(id)!));
-  const blocked = (leftRoot: string, rightRoot: string): boolean => {
-    for (const a of membersForRoot(leftRoot)) for (const b of membersForRoot(rightRoot)) if (a !== b && distinctPairs.has(pairKey(a, b))) return true;
-    return false;
-  };
+  const edgeTierByRootCandidate = new Map<string, Set<"tier2" | "tier3">>();
   const appliedSelected: SelectedEdge[] = [];
   for (const edge of selected) {
     const leftRoot = dsu.find(edge.a.candidate_id), rightRoot = dsu.find(edge.b.candidate_id);
-    if (leftRoot === rightRoot || blocked(leftRoot, rightRoot)) continue;
+    if (leftRoot === rightRoot) continue;
     const inherited = new Set([...(edgeTierByRootCandidate.get(leftRoot) ?? []), ...(edgeTierByRootCandidate.get(rightRoot) ?? []), edge.tier]);
     dsu.union(leftRoot, rightRoot); appliedSelected.push(edge);
     edgeTierByRootCandidate.delete(leftRoot); edgeTierByRootCandidate.delete(rightRoot);
@@ -788,15 +668,9 @@ export function planDedupFromPairStates(
     const left = sessionIds[i]!, right = sessionIds[j]!, edge: readonly [string, string] = left < right ? [left, right] : [right, left];
     workoutEdges.set(pairKey(edge[0], edge[1]), edge);
   }
-  const workoutMembersForRoot = (root: string): Set<string> => new Set((workoutDsu.groups().get(root) ?? [])
-    .flatMap((id) => sessionByGroupId.get(id)!.members));
-  const workoutBlocked = (leftRoot: string, rightRoot: string): boolean => {
-    for (const a of workoutMembersForRoot(leftRoot)) for (const b of workoutMembersForRoot(rightRoot)) if (a !== b && distinctPairs.has(pairKey(a, b))) return true;
-    return false;
-  };
   for (const [left, right] of [...workoutEdges.values()].sort((a, b) => compareText(a[0], b[0]) || compareText(a[1], b[1]))) {
     const leftRoot = workoutDsu.find(left), rightRoot = workoutDsu.find(right);
-    if (leftRoot !== rightRoot && !workoutBlocked(leftRoot, rightRoot)) workoutDsu.union(leftRoot, rightRoot);
+    if (leftRoot !== rightRoot) workoutDsu.union(leftRoot, rightRoot);
   }
   const workouts: DedupWorkoutPlan[] = [...workoutDsu.groups().values()].map((sessionIds) => {
     const sessions = sessionIds.map((id) => sessionByGroupId.get(id)!);
@@ -812,24 +686,8 @@ export function planDedupFromPairStates(
     }
     if (state.confirm_queue !== null) queued.push(state.confirm_queue);
   }
-  const selectedConfirmationPairs = new Set(selected.filter((edge) => edge.tier === "confirmation").map((edge) => pairKey(edge.a.member_id, edge.b.member_id)));
-  const applied: AppliedConfirmationReport[] = [];
-  for (const [key, rows] of histories) for (let index = 0; index < rows.length; index += 1) {
-    const row = rows[index]!; let result: AppliedConfirmationReport["result"], reason: string;
-    if (!memberSet.has(row.member_a) || !memberSet.has(row.member_b)) { result = "orphaned"; reason = "confirmation_member_missing"; }
-    else if (index > 0) { result = "superseded"; reason = "superseded_confirmation"; }
-    else if (row.verdict === "distinct") { result = "cannot_link_applied"; reason = "effective_distinct_confirmation"; }
-    else if (selectedConfirmationPairs.has(key)) { result = "edge_authorized"; reason = "effective_merge_confirmation"; }
-    else { result = "no_matching_candidate_edge"; reason = "effective_merge_no_matching_candidate_edge"; }
-    applied.push({ id: row.id, member_a: row.member_a, member_b: row.member_b, verdict: row.verdict,
-      hlc_physical_ms: row.hlc_physical_ms, hlc_counter: row.hlc_counter, device_id: row.device_id, result, reason });
-  }
-  applied.sort((a, b) => compareText(a.member_a, b.member_a) || compareText(a.member_b, b.member_b)
-    || b.hlc_physical_ms - a.hlc_physical_ms || b.hlc_counter - a.hlc_counter
-    || compareText(b.device_id, a.device_id) || compareText(b.id, a.id));
   const plan: DedupPlan = { sessions: sessionPlans, workouts, threshold_near_misses: nearMisses.sort(pairDiagnosticOrder),
-    overlap_watchlist: overlaps.sort(pairDiagnosticOrder), confirm_queue: queued.sort(pairDiagnosticOrder),
-    applied_confirmations: applied, effective_distinct_pairs: distinctPairs };
+    overlap_watchlist: overlaps.sort(pairDiagnosticOrder), confirm_queue: queued.sort(pairDiagnosticOrder) };
   const output = pairStateMap();
   for (const edge of appliedSelected) output.replace(output.ensure(edge.a.candidate_id, edge.b.candidate_id), { edge_tier: edge.tier });
   for (const diagnostic of plan.threshold_near_misses) output.replace(output.ensure(diagnostic.candidate_a, diagnostic.candidate_b), { threshold_near_miss: diagnostic });
@@ -838,5 +696,3 @@ export function planDedupFromPairStates(
   pairStatesByPlan.set(plan, [...output.values.values()].sort((a, b) => compareText(a.candidate_a, b.candidate_a) || compareText(a.candidate_b, b.candidate_b)));
   return plan;
 }
-
-export function dedupPairKey(left: string, right: string): string { return pairKey(left, right); }

@@ -29,6 +29,7 @@ export type DesktopUpdateState =
       readonly status: "downloaded";
       readonly version?: string;
       readonly notice?: "not-started" | "not-installed";
+      readonly store?: true;
     }
   | { readonly status: "installing"; readonly version: string }
   | {

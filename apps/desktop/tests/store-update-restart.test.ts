@@ -14,7 +14,7 @@ import {
   toReady,
 } from "./helpers/fake-store-updates.js";
 
-const NOT_STARTED = { status: "downloaded", notice: "not-started" };
+const NOT_STARTED = { status: "downloaded", notice: "not-started", store: true };
 
 async function toStepOne(update = LISTED): Promise<[StoreSubject, FakeStoreCall]> {
   const subject = openStoreApp();
@@ -119,7 +119,11 @@ describe("the second silent download", () => {
     expect(subject.disk.kept()).toEqual({ downloaded: false });
     expect(subject.controller.state()).toMatchObject({ status: "downloading", afterClick: true });
     await stepOne.answer("done");
-    expect(subject.controller.state()).toEqual({ status: "downloaded", version: "0.19.0" });
+    expect(subject.controller.state()).toEqual({
+      status: "downloaded",
+      version: "0.19.0",
+      store: true,
+    });
     expect(subject.disk.kept()).toEqual({ downloaded: true });
     expect(subject.steps).toEqual([]);
     await clickRestart(subject, true, NEWER);

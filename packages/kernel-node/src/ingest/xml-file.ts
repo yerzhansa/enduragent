@@ -114,7 +114,6 @@ export async function prepareXmlFile(
     },
     candidates,
     summaries,
-    repair_events: [],
   };
   return { outcome: "prepared", value };
 }

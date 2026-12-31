@@ -32,22 +32,22 @@ describe("the state that a listener gets", () => {
     await toReady(subject);
     subject.restart();
     await subject.fake.call("list").answer({ kind: "failed" });
-    expectListenerGets(subject, { status: "downloaded", notice: "not-started" });
+    expectListenerGets(subject, { status: "downloaded", notice: "not-started", store: true });
   });
 
   it.each([
-    [true, "downloaded"],
-    [false, "available"],
+    [true, { status: "downloaded", store: true }],
+    [false, { status: "available" }],
   ])(
     "says that the update was not installed, with a kept download: %s",
-    async (downloaded, status) => {
+    async (downloaded, shown) => {
       const subject = openStoreApp({
         disk: createFakeRecord({ downloaded, install: "failed" }),
       });
       await subject.advance(MINUTE);
       await subject.fake.call("list").answer(NEWER);
       if (!downloaded) await subject.fake.call("silent-allowed").answer(false);
-      expectListenerGets(subject, { status, version: "0.19.0", notice: "not-installed" });
+      expectListenerGets(subject, { ...shown, version: "0.19.0", notice: "not-installed" });
     },
   );
 
