@@ -278,6 +278,13 @@ describe("store work during a sync that waits on intervals.icu", () => {
   it("lets a sync queued behind Disconnect run once the sign-in is cleared", async () => {
     const coach = await syncingCoach();
     try {
+      let clearSignIn = (): void => {};
+      coach.applyRuntimeConfig.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            clearSignIn = resolve;
+          }),
+      );
       const first = coach.operations.sync({}).then(
         () => "finished" as const,
         () => "stopped" as const,
@@ -291,6 +298,8 @@ describe("store work during a sync that waits on intervals.icu", () => {
         () => "finished" as const,
         () => "stopped" as const,
       );
+      expect(coach.applyRuntimeConfig).toHaveBeenCalledTimes(1);
+      clearSignIn();
       await expect(disconnect).resolves.toMatchObject({ status: "applied" });
       (await coach.provider.nextRequest()).answer();
       (await coach.provider.nextRequest()).answer();
