@@ -189,31 +189,43 @@ describe("the summary of a day that catches up in two jobs", { timeout: 30_000 }
     {
       stop: "the AI answers the first summary with an error",
       parts: [FIRST, [], SECOND],
+      callsLeft: 12,
       firstJob: { summary: "fails" },
       meanwhile: nothing,
     },
     {
       stop: "the athlete writes during the first summary",
       parts: [FIRST, [], SECOND],
+      callsLeft: 12,
       firstJob: { summary: "hangs" },
       meanwhile: theAthleteWrites,
     },
     {
       stop: "the AI fails for the second save and the first summary",
       parts: [FIRST, SECOND],
+      callsLeft: 12,
       firstJob: { secondSave: "fails", summary: "fails" },
       meanwhile: nothing,
     },
     {
       stop: "the athlete writes during the second save",
       parts: [FIRST, SECOND],
+      callsLeft: 12,
       firstJob: { secondSave: "hangs" },
+      meanwhile: theAthleteWrites,
+    },
+    {
+      stop: "the athlete writes just when the first save ends, with 10 calls left",
+      parts: [FIRST, SECOND],
+      callsLeft: 10,
+      firstJob: { firstSave: "ends when the athlete writes" },
       meanwhile: theAthleteWrites,
     },
   ] as const)(
     "is written by the AI, also when its form is wrong once, when $stop",
-    async ({ parts, firstJob, meanwhile }) => {
+    async ({ parts, callsLeft, firstJob, meanwhile }) => {
       const chat = await chatWithWaitingParts(parts);
+      chat.leaveCallsForToday(callsLeft);
 
       const kinds = await chat.isShortenedInASecondJob(
         firstJob,
@@ -235,14 +247,59 @@ describe("the summary of a day that catches up in two jobs", { timeout: 30_000 }
   );
 });
 
+describe("a chat where no part waits, shortened in two jobs", { timeout: 30_000 }, () => {
+  it.each([
+    { stop: "the AI answers the first summary with an error", summary: "fails" },
+    { stop: "the athlete writes during the first summary", summary: "hangs" },
+  ] as const)("saves what is new in the second job on the same day, when $stop", async (first) => {
+    const chat = new ChatOnADailyLimit(tempRoot(cleanups), [...FIRST, ...SECOND]);
+    cleanups.push(() => chat.close());
+    await chat.start();
+    await chat.athleteSays(FIRST);
+    await chat.goesOn(24);
+
+    const kinds = await chat.isShortenedInASecondJob(
+      { summary: first.summary },
+      [episodeText("My rides.")],
+      async () => {
+        expect(chat.notesKept()).toEqual(notesOf(FIRST));
+        await chat.athleteAsks("Good morning.", API_KEY);
+        await chat.athleteSays(SECOND);
+        await chat.goesOn(35);
+      },
+    );
+
+    expect(kinds).toEqual(["summary"]);
+    expect(partsInEachSave(chat, [FIRST, SECOND])).toEqual([[1], [2]]);
+    expect(chat.notesKept()).toEqual(notesOf([...FIRST, ...SECOND]));
+  });
+});
+
+describe("a new chat after the athlete has deleted the old one", { timeout: 30_000 }, () => {
+  it("is saved on the same day, although the old one had begun to catch up", async () => {
+    const chat = await chatWithWaitingParts([FIRST, SECOND]);
+    await chat.isShortenedUntilASaveHangs({ save: 2, savedBefore: [] });
+    await chat.coach.timeline.operations.deleteConversationHistory({ scope: "everything" });
+    expect(await episodes(chat.coach.repository)).toEqual([]);
+
+    await chat.aLongChatStartsWith(THIRD);
+    await chat.isShortened();
+
+    expect(partsInEachSave(chat, [FIRST, SECOND, THIRD])).toEqual([[1], [2], [3]]);
+    expect(await chat.savedUpTo()).toBe(await chat.replacedUpTo());
+  });
+});
+
 describe("a stop while two waiting parts are saved", { timeout: 30_000 }, () => {
   const STOPS = [
     {
       stop: "the program stops",
+      savedToday: [...FIRST, ...SECOND],
       happens: (chat: ChatOnADailyLimit) => chat.isKilledAndStartsAgain(),
     },
     {
       stop: "the athlete writes",
+      savedToday: FIRST,
       happens: async (chat: ChatOnADailyLimit) => {
         await chat.athleteAsks("Good morning.", API_KEY);
       },
@@ -251,11 +308,16 @@ describe("a stop while two waiting parts are saved", { timeout: 30_000 }, () => 
 
   it.each(STOPS)(
     "before the second one has written: every fact is saved once, when $stop",
-    async ({ happens }) => {
+    async ({ happens, savedToday }) => {
       const chat = await chatWithWaitingParts([FIRST, SECOND]);
       await chat.isShortenedUntilASaveHangs({ save: 2, savedBefore: [] });
 
       await happens(chat);
+      await chat.isShortened();
+
+      expect(inAnyOrder(chat.notesLineByLine())).toEqual(inAnyOrder(notesOf(savedToday)));
+
+      chat.nextDay();
       await chat.isShortened();
 
       expect(inAnyOrder(chat.notesLineByLine())).toEqual(

@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runCompactionJob, type CompactionJobInput } from "../src/agent/compaction-job.js";
 import {
   ConversationCompactionScheduler,
+  MAINTENANCE_MODEL_CALLS_PER_DAY,
   type CompactionRunContext,
+  type CompactionRunner,
 } from "../src/agent/compaction-scheduler.js";
 import type {
   ContextEntry,
@@ -571,5 +573,152 @@ describe("a background compaction job with parts that wait for their save", () =
 
     expect(saves).toEqual([[1, 20], NEWEST]);
     expect(port.flushedThroughSeq).toBe(30);
+  });
+});
+
+describe("a shortening that needs a second job", () => {
+  const wholeSave: Save = async () => ({ steps: 5 });
+  const breaksOffAfterItHasWritten: Save = async (_messages, options) => {
+    await options.beforeWrite();
+    for (let step = 0; step < 4; step += 1) options.onStepFinish();
+    throw new Error("flush provider down");
+  };
+  const endsWhenTheAthleteWrites: Save = async () => {
+    scheduler.turnStarted();
+    return { steps: 5 };
+  };
+  const failsOnce = [false];
+  let today = { date: "1998-03-02", calls: 12 };
+  let scheduler: ConversationCompactionScheduler;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+
+  afterEach(() => {
+    scheduler.stop();
+  });
+
+  async function firstJobOf(
+    port: MemoryConversation,
+    calls: number,
+    { firstSave = wholeSave, summaries = failsOnce } = {},
+  ) {
+    today = { date: "1998-03-02", calls };
+    scheduler = new ConversationCompactionScheduler({
+      localDay: () => today.date,
+      modelCallsOn: () => MAINTENANCE_MODEL_CALLS_PER_DAY - today.calls,
+      onError: vi.fn(),
+    });
+    const summariesWork = [...summaries];
+    const { saves, flush } = recordingSaves((messages, options) =>
+      (saves.length === 1 ? firstSave : wholeSave)(messages, options),
+    );
+    const coach: CompactionRunner = (context) =>
+      runCompactionJob(
+        job(port, {
+          run: context,
+          flush,
+          summarize: async (_entries, _signal, chargeModelCall) => {
+            if (!chargeModelCall()) throw new MaintenanceBudgetExhaustedError();
+            if (summariesWork.shift() === false) throw new EpisodeSummaryFailedError("audit");
+            return { text: "## Athlete Profile\n- summary", model: "stub-compact" };
+          },
+        }),
+      );
+    scheduler.attach(coach);
+    scheduler.request();
+    await vi.advanceTimersByTimeAsync(0);
+    return { saves, coach };
+  }
+
+  const triesAgain = () => vi.advanceTimersByTimeAsync(60_000);
+
+  it.each([
+    { when: "saved an older part", calls: 11, firstSave: wholeSave },
+    {
+      when: "broke off the save of an older part after it had written",
+      calls: 11,
+      firstSave: breaksOffAfterItHasWritten,
+    },
+  ])(
+    "keeps the calls of the summary when the first job $when and its summary failed",
+    async ({ calls, firstSave }) => {
+      const port = await conversationWithTwoWaitingParts();
+      const { saves } = await firstJobOf(port, calls, { firstSave });
+      expect(port.committed).toHaveLength(2);
+
+      await triesAgain();
+
+      expect(saves).toEqual([OLDEST]);
+      expect(port.flushedThroughSeq).toBe(10);
+      expect(port.committed[2]).toMatchObject({ lastSeq: 30, kind: "summary" });
+    },
+  );
+
+  it("keeps the calls of the summary when the athlete wrote just when the save of an older part ended", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves } = await firstJobOf(port, 10, {
+      firstSave: endsWhenTheAthleteWrites,
+      summaries: [],
+    });
+    expect(port.committed).toHaveLength(2);
+
+    scheduler.turnEnded();
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(saves).toEqual([OLDEST]);
+    expect(port.committed[2]).toMatchObject({ lastSeq: 30, kind: "summary" });
+  });
+
+  it("saves the rest with the calls of one save when no part had waited", async () => {
+    const port = conversation(14);
+    const { saves } = await firstJobOf(port, 11);
+    expect(saves).toEqual([[1, 8]]);
+    port.entries.push(...Array.from({ length: 6 }, (_, index) => turn(15 + index)));
+
+    await triesAgain();
+
+    expect(saves).toEqual([
+      [1, 8],
+      [9, 10],
+    ]);
+    expect(port.committed).toMatchObject([{ firstSeq: 1, lastSeq: 10 }]);
+  });
+
+  it("asks only for the calls of one save again on a new day", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves } = await firstJobOf(port, 11);
+    today = { date: "1998-03-03", calls: 5 };
+
+    await triesAgain();
+
+    expect(saves).toEqual([OLDEST, MIDDLE]);
+  });
+
+  it("asks only for the calls of one save again after a change of the coach", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves, coach } = await firstJobOf(port, 11);
+    scheduler.attach(coach);
+
+    await triesAgain();
+
+    expect(saves).toEqual([OLDEST, MIDDLE]);
+  });
+
+  it("asks only for the calls of one save again in the next shortening of the same day", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves } = await firstJobOf(port, 12, {
+      firstSave: async () => ({ steps: 1 }),
+      summaries: [],
+    });
+    expect(saves).toEqual([OLDEST, MIDDLE]);
+    expect(port.committed).toHaveLength(3);
+    port.entries.push(...Array.from({ length: TURNS_IN_A_PART }, (_, index) => turn(31 + index)));
+
+    scheduler.request();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(saves).toEqual([OLDEST, MIDDLE, NEWEST]);
   });
 });

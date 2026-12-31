@@ -106,6 +106,7 @@ export interface HangingSave {
 }
 
 export interface FirstJob {
+  readonly firstSave?: "ends when the athlete writes";
   readonly secondSave?: "fails" | "hangs";
   readonly summary?: "fails" | "hangs";
 }
@@ -115,7 +116,7 @@ class SavingProvider extends StubProvider {
     | ((options: ModelTransportRequest["options"]) => Promise<GenerateResult>)
     | undefined;
   hangsIn: HangingSave | undefined;
-  stopsInSecondSave: FirstJob["secondSave"];
+  firstJob: FirstJob = {};
   hangs = false;
 
   constructor(
@@ -136,12 +137,18 @@ class SavingProvider extends StubProvider {
     if (this.calls("flush").length === this.hangsIn?.save) {
       return this.hang(options, this.hangsIn.savedBefore);
     }
-    if (this.calls("flush").length === 2 && this.stopsInSecondSave !== undefined) {
-      return this.stopsInSecondSave === "hangs"
+    const { firstSave, secondSave } = this.firstJob;
+    if (this.calls("flush").length === 2 && secondSave !== undefined) {
+      return secondSave === "hangs"
         ? this.hang(options, [])
         : Promise.reject(new Error("The AI is overloaded."));
     }
-    return this.route.llmFor(new SavesOneFactInEachStep(this.facts)).generate(options);
+    const answer = this.route.llmFor(new SavesOneFactInEachStep(this.facts)).generate(options);
+    if (this.calls("flush").length > 1 || firstSave === undefined) return answer;
+    return answer.then(async (saved) => {
+      await this.hang(options, []).catch(() => undefined);
+      return saved;
+    });
   }
 
   private async hang(
@@ -309,7 +316,7 @@ export class ChatOnADailyLimit {
       failed = firstJob.summary === "fails";
       return stops(firstJob.summary, options.signal);
     };
-    provider.stopsInSecondSave = firstJob.secondSave;
+    provider.firstJob = firstJob;
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     try {
       await this.goesOn(TURNS_THAT_FILL_THE_CHAT_AGAIN);
@@ -326,7 +333,7 @@ export class ChatOnADailyLimit {
       await timeline.compaction.settled();
     } finally {
       vi.useRealTimers();
-      provider.stopsInSecondSave = undefined;
+      provider.firstJob = {};
       provider.answers.compact = undefined;
     }
     return (await episodes(repository)).slice(before).map(({ kind }) => kind);
