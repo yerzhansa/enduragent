@@ -1,5 +1,5 @@
 {
-  "syncCommit": "9a189d2b1",
+  "syncCommit": "2d12e1332",
   "fingerprints": {
     "packages/coach/src/coach-timeline/wiring.ts :: function createWriteHold() {": "e40781c8a1b3",
     "packages/coach/src/coach-timeline/wiring.ts :: const writeOnceMoved = <T>(": "5dd210fc9c80",
@@ -26,7 +26,7 @@
     "packages/engine/src/agent/compaction-scheduler.ts :: turnStarted(): void {": "d2a290476960",
     "packages/engine/src/agent/compaction-scheduler.ts :: private fire(): void {": "d994dad635e8",
     "packages/engine/src/agent/compaction-scheduler.ts :: settled(): Promise<void> {": "308d164d604c",
-    "packages/engine/src/agent/compaction-scheduler.ts :: attach(runner: CompactionRunner): void {": "f3ef73890e4d",
+    "packages/engine/src/agent/compaction-scheduler.ts :: attach(runner: CompactionRunner): void {": "53774764f400",
     "packages/engine/src/agent/compaction-scheduler.ts :: private async run(": "6877949d4f90",
     "packages/engine/src/agent/compaction-scheduler.ts :: private callsToday(): DayOfCalls {": "0cac7931d0b2",
     "packages/engine/src/agent/compaction-job.ts :: async function flushThrough(": "790983afcef7",
