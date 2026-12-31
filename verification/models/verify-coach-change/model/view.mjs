@@ -40,11 +40,8 @@ const changeLabel = (v) => {
 };
 
 const readsLabel = (v) => {
-  const reads = [v.cfgRead, v.pageRead, v.queueCall];
-  if (reads.includes("timed-out")) return "A read gave up";
-  if (v.cfgRead === "queued" || v.pageRead === "admitting" || v.queueCall === "admitting")
-    return "A read is waiting";
-  return "Reads answered";
+  if (v.cfgRead === "timed-out") return "A read gave up";
+  return v.cfgRead === "queued" ? "A read is waiting" : "Reads answered";
 };
 
 const windowLabel = (v) => {
@@ -88,7 +85,7 @@ export const step = (action, from, to) => {
     case "StopAdmitted":
       return to.stop === "reached" ? "Stop reaches the reply" : "Stop finds no reply";
     case "StopTimesOut":
-      return "Stop times out after 10 s";
+      return "Stop times out after 30 s";
     case "ChangeArrives":
       return kindWords[to.kind] ?? "a coach change arrives";
     case "ChangeStarts":
@@ -109,18 +106,6 @@ export const step = (action, from, to) => {
       return "the route read answers";
     case "CfgReadTimesOut":
       return "the route read times out";
-    case "PageReadArrives":
-      return "Chat reads the transcript";
-    case "PageReadAdmitted":
-      return "the transcript read answers";
-    case "PageReadTimesOut":
-      return "the transcript read times out";
-    case "QueueCallArrives":
-      return "Chat reads its message queue";
-    case "QueueCallAdmitted":
-      return "the queue read answers";
-    case "QueueCallTimesOut":
-      return "the queue read times out";
     case "Done":
       return null;
     default:

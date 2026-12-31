@@ -143,9 +143,7 @@ export const MODELS: readonly ModelSpec[] = [
         says: "the window makes no Plan creation request of its own after a sync: it only reads the card the feed sends",
         read: (s) =>
           ![PLAN_CREATION, FLOW_CARD].some((file) =>
-            /listPlanningRequests|plan_creation\.read\b|refreshPlanCreation/.test(
-              s.code(s.read(file)),
-            ),
+            /plan_creation\.read\b|refreshPlanCreation/.test(s.code(s.read(file))),
           ),
       },
       {
