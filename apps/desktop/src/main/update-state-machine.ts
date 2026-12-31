@@ -31,9 +31,15 @@ export type DesktopUpdateState =
     }
   | { readonly status: "preparing"; readonly version: string }
   | {
-      readonly status: "available" | "downloaded";
+      readonly status: "available";
       readonly version?: string;
       readonly notice?: DesktopUpdateNotice;
+    }
+  | {
+      readonly status: "downloaded";
+      readonly version?: string;
+      readonly notice?: DesktopUpdateNotice;
+      readonly store?: true;
     }
   | {
       readonly status: "asking-store" | "asking-permission" | "asking-restart";
@@ -229,11 +235,17 @@ export function copyDesktopUpdateState(state: DesktopUpdateState): DesktopUpdate
     case "preparing":
       return { status: "preparing", version: state.version };
     case "available":
-    case "downloaded":
       return {
-        status: state.status,
+        status: "available",
         ...version,
         ...(state.notice === undefined ? {} : { notice: state.notice }),
+      };
+    case "downloaded":
+      return {
+        status: "downloaded",
+        ...version,
+        ...(state.notice === undefined ? {} : { notice: state.notice }),
+        ...(state.store === true ? { store: true } : {}),
       };
     case "asking-store":
     case "asking-permission":

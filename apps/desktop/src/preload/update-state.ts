@@ -31,6 +31,7 @@ export type PreloadUpdateState =
       readonly status: "downloaded";
       readonly version?: string;
       readonly notice?: "not-started" | "not-installed";
+      readonly store?: true;
     }
   | { readonly status: "installing"; readonly version: string }
   | {
@@ -148,11 +149,13 @@ export function parseUpdateState(value: unknown): PreloadUpdateState {
       onlyFields(value, ["status", "version"]);
       return { status, version: parseVersion(value.version) };
     case "downloaded":
-      onlyFields(value, ["status"], ["version", "notice"]);
+      onlyFields(value, ["status"], ["version", "notice", "store"]);
+      if (Object.hasOwn(value, "store") && value.store !== true) throw new TypeError();
       return {
         status,
         ...parseOptionalVersion(value),
         ...parseOptionalNotice(value, ["not-started", "not-installed"]),
+        ...(value.store === true ? { store: true } : {}),
       };
     case "installing":
       if (!Object.hasOwn(value, "installCall")) {
