@@ -68,6 +68,22 @@ const LABEL_BELOW_A_PLAIN_NAME = [
   "Left knee:",
   ...KNEE_HURTS.map(item),
 ];
+const LABEL_BELOW_THE_NOTES_OF_A_LABEL = [
+  "### Must not take",
+  "Painkillers:",
+  "Aspirin",
+  "Takes now",
+  "Morning:",
+  ...TAKES_NOW,
+];
+const LABEL_ITEM_BELOW_THE_ITEMS_OF_A_LABEL = [
+  "### Healed",
+  "- Arm:",
+  "- Broken in 1999",
+  "- Current",
+  "- Left knee:",
+  ...KNEE_HURTS.map(item),
+];
 const LABELS = ["### Knees", "Left:", "- swollen", "Right:", ...KNEE_HURTS.map(item)];
 
 let root: string;
@@ -146,6 +162,24 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         stored: LABEL_BELOW_A_PLAIN_NAME,
         cutAt: LABEL_BELOW_A_PLAIN_NAME.at(-1),
         kept: ["### Healed", GAP, "Left knee:", item(GAP), ...LABEL_BELOW_A_PLAIN_NAME.slice(-6)],
+      },
+      {
+        notes: "a label that can belong to a plain name below another label",
+        stored: LABEL_BELOW_THE_NOTES_OF_A_LABEL,
+        cutAt: TAKES_NOW[7],
+        kept: ["### Must not take", GAP, "Morning:", GAP, ...TAKES_NOW.slice(2)],
+      },
+      {
+        notes: "a label in a list that can belong to an item below another label",
+        stored: LABEL_ITEM_BELOW_THE_ITEMS_OF_A_LABEL,
+        cutAt: LABEL_ITEM_BELOW_THE_ITEMS_OF_A_LABEL.at(-1),
+        kept: [
+          "### Healed",
+          item(GAP),
+          "- Left knee:",
+          item(GAP),
+          ...LABEL_ITEM_BELOW_THE_ITEMS_OF_A_LABEL.slice(-6),
+        ],
       },
     ])("$notes", async ({ stored, cutAt, kept }) => {
       store(stored);
@@ -253,6 +287,16 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
       {
         notes: "a label below a plain name",
         stored: LABEL_BELOW_A_PLAIN_NAME,
+        gapLines: [1, 1, 1, 2, 2],
+      },
+      {
+        notes: "a label below the plain notes of another label",
+        stored: LABEL_BELOW_THE_NOTES_OF_A_LABEL,
+        gapLines: [1, 1, 2, 2, 2],
+      },
+      {
+        notes: "a label in a list below the items of another label",
+        stored: LABEL_ITEM_BELOW_THE_ITEMS_OF_A_LABEL,
         gapLines: [1, 1, 1, 2, 2],
       },
       {
