@@ -7,7 +7,7 @@ import { withTestModelProfiles } from "./helpers/model-profiles.js";
 import { cyclingSport } from "@enduragent/sport-cycling";
 import { COMPACTION_SUMMARY_MARKER } from "../src/agent/compaction-note.js";
 import { Memory } from "../../core/src/memory/store.js";
-import type { EngineHostPorts, MemoryStorePort } from "../src/host-ports.js";
+import type { EngineHostPorts } from "../src/host-ports.js";
 import type { Sport } from "../src/sport.js";
 
 let tempHome: string;
@@ -49,7 +49,7 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>, idleMinutes = 0) {
   };
   return {
     agent: new CoachAgent(cyclingSport as unknown as Sport, ports),
-    memory: ports.memory as MemoryStorePort,
+    memory: ports.memory as Memory,
   };
 }
 
