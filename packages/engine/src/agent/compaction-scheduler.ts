@@ -57,7 +57,6 @@ export class ConversationCompactionScheduler implements CompactionControl {
 
   attach(runner: CompactionRunner): void {
     this.runner = runner;
-    this.calls = { ...this.calls, savedOlderPartFor: undefined };
     if (this.requested) this.schedule(0);
   }
 
