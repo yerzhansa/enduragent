@@ -179,6 +179,62 @@ describe("the summary of a day that catches up", { timeout: 30_000 }, () => {
   );
 });
 
+describe("the summary of a day that catches up in two jobs", { timeout: 30_000 }, () => {
+  const nothing = async () => undefined;
+  const theAthleteWrites = async (chat: ChatOnADailyLimit) => {
+    await chat.athleteAsks("Good morning.", API_KEY);
+  };
+
+  it.each([
+    {
+      stop: "the AI answers the first summary with an error",
+      parts: [FIRST, [], SECOND],
+      firstJob: { summary: "fails" },
+      meanwhile: nothing,
+    },
+    {
+      stop: "the athlete writes during the first summary",
+      parts: [FIRST, [], SECOND],
+      firstJob: { summary: "hangs" },
+      meanwhile: theAthleteWrites,
+    },
+    {
+      stop: "the AI fails for the second save and the first summary",
+      parts: [FIRST, SECOND],
+      firstJob: { secondSave: "fails", summary: "fails" },
+      meanwhile: nothing,
+    },
+    {
+      stop: "the athlete writes during the second save",
+      parts: [FIRST, SECOND],
+      firstJob: { secondSave: "hangs" },
+      meanwhile: theAthleteWrites,
+    },
+  ] as const)(
+    "is written by the AI, also when its form is wrong once, when $stop",
+    async ({ parts, firstJob, meanwhile }) => {
+      const chat = await chatWithWaitingParts(parts);
+
+      const kinds = await chat.isShortenedInASecondJob(
+        firstJob,
+        ["A summary without its headings.", episodeText("My rides.")],
+        () => meanwhile(chat),
+      );
+
+      expect(kinds).toEqual(["summary"]);
+      expect(chat.notesKept()).toEqual(notesOf(FIRST));
+
+      chat.nextDay();
+      await chat.isShortened();
+
+      expect(inAnyOrder(chat.notesLineByLine())).toEqual(
+        inAnyOrder(notesOf([...FIRST, ...SECOND])),
+      );
+      expect(await chat.savedUpTo()).toBe(await chat.replacedUpTo());
+    },
+  );
+});
+
 describe("a stop while two waiting parts are saved", { timeout: 30_000 }, () => {
   const STOPS = [
     {

@@ -105,11 +105,17 @@ export interface HangingSave {
   readonly savedBefore: readonly NewFact[];
 }
 
+export interface FirstJob {
+  readonly secondSave?: "fails" | "hangs";
+  readonly summary?: "fails" | "hangs";
+}
+
 class SavingProvider extends StubProvider {
   answerInChat:
     | ((options: ModelTransportRequest["options"]) => Promise<GenerateResult>)
     | undefined;
   hangsIn: HangingSave | undefined;
+  stopsInSecondSave: FirstJob["secondSave"];
   hangs = false;
 
   constructor(
@@ -129,6 +135,11 @@ class SavingProvider extends StubProvider {
     this.requests.push(request);
     if (this.calls("flush").length === this.hangsIn?.save) {
       return this.hang(options, this.hangsIn.savedBefore);
+    }
+    if (this.calls("flush").length === 2 && this.stopsInSecondSave !== undefined) {
+      return this.stopsInSecondSave === "hangs"
+        ? this.hang(options, [])
+        : Promise.reject(new Error("The AI is overloaded."));
     }
     return this.route.llmFor(new SavesOneFactInEachStep(this.facts)).generate(options);
   }
@@ -274,6 +285,51 @@ export class ChatOnADailyLimit {
     );
     expect(this.savesTried()).toBe(hangsIn.save);
     provider.hangsIn = undefined;
+  }
+
+  async isShortenedInASecondJob(
+    firstJob: FirstJob,
+    summaries: readonly string[],
+    meanwhile: () => Promise<void>,
+  ): Promise<string[]> {
+    const { provider } = this;
+    const { repository, timeline } = this.coach;
+    const before = (await episodes(repository)).length;
+    const stops = async (how: "fails" | "hangs", signal: AbortSignal | undefined) => {
+      provider.hangs = how === "hangs";
+      if (how === "hangs") return abortable<never>(signal);
+      throw new Error("The AI is overloaded.");
+    };
+    let failed = false;
+    const later = [...summaries];
+    provider.answers.compact = async ({ options }) => {
+      if (firstJob.summary === undefined || provider.calls("compact").length > 1) {
+        return later.shift() ?? "";
+      }
+      failed = firstJob.summary === "fails";
+      return stops(firstJob.summary, options.signal);
+    };
+    provider.stopsInSecondSave = firstJob.secondSave;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+      await this.goesOn(TURNS_THAT_FILL_THE_CHAT_AGAIN);
+      timeline.compaction.request();
+      await vi.waitFor(() => expect(provider.hangs || failed).toBe(true), { timeout: 20_000 });
+      await meanwhile();
+      await vi.waitFor(
+        async () => {
+          await vi.advanceTimersByTimeAsync(5_000);
+          expect((await episodes(repository)).length).toBeGreaterThan(before);
+        },
+        { timeout: 20_000 },
+      );
+      await timeline.compaction.settled();
+    } finally {
+      vi.useRealTimers();
+      provider.stopsInSecondSave = undefined;
+      provider.answers.compact = undefined;
+    }
+    return (await episodes(repository)).slice(before).map(({ kind }) => kind);
   }
 
   async replacedUpTo(): Promise<number> {
