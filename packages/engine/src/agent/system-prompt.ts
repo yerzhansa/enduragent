@@ -5,8 +5,8 @@ import { LAYER_3_PROMPT_RULES } from "@enduragent/kernel/reference/validation";
 import { describeLanguage, type LanguageResolution } from "@enduragent/i18n";
 import {
   HOW_TO_COPY_A_NOTE,
+  HOW_TO_READ_THE_NOTES,
   SEND_ONLY_WHAT_IS_NEW,
-  WHICH_NOTE_COUNTS,
 } from "../sport/memory-parts.js";
 import {
   fitsInToolAnswer,
@@ -114,7 +114,7 @@ You cannot save, activate, replace, end, or mutate a Plan, and you cannot create
 export function planCoachRuleBlocks(): string[] {
   return [
     UNTRUSTED_DATA_RULES,
-    `# Stored Notes\n\n${WHICH_NOTE_COUNTS}`,
+    `# Stored Notes\n\n${HOW_TO_READ_THE_NOTES}`,
     crossSportVoiceRules(false),
     COACH_DECISION_RULES,
   ];
@@ -189,7 +189,7 @@ been climbing") rather than manufacturing a figure.
 
 const MEMORY_RECALL_RULES = `# Recall Before Answering
 
-${WHICH_NOTE_COUNTS}
+${HOW_TO_READ_THE_NOTES}
 
 ${HOW_TO_COPY_A_NOTE}
 

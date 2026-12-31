@@ -16,8 +16,8 @@ import {
 } from "../provenance.js";
 import {
   HOW_TO_COPY_A_NOTE,
+  HOW_TO_READ_THE_NOTES,
   SEND_ONLY_WHAT_IS_NEW,
-  WHICH_NOTE_COUNTS,
 } from "../sport/memory-parts.js";
 import { todayInTZ } from "../sport/user-time.js";
 import { wrapAthleteContextFence } from "./prompt-fence.js";
@@ -130,7 +130,7 @@ Dating discipline for durable facts:
 - Never write "_updated:" lines yourself; the system stamps each section's
   update date automatically.
 
-${WHICH_NOTE_COUNTS}
+${HOW_TO_READ_THE_NOTES}
 
 ${HOW_TO_COPY_A_NOTE}
 
