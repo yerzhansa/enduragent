@@ -81,6 +81,7 @@ describe("episode summaries", () => {
     await expect(
       summarizeEpisode({ ...broken, entries, signal, chargeModelCall: () => true }),
     ).rejects.toBeInstanceOf(EpisodeSummaryFailedError);
+    expect(broken.calls).toHaveLength(2);
   });
 
   it("charges every model call and stops when the day's calls are spent", async () => {
