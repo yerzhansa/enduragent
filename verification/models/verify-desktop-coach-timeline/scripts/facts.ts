@@ -28,6 +28,7 @@ export type WatermarkFlag =
   | "FailedFlushAfterWriteAdvancesWatermark"
   | "FlushFailureWithoutWriteKeepsWatermark"
   | "ExhaustedBudgetKeepsWatermark"
+  | "SaveWithTooFewCallsWaits"
   | "FlushWindowStartsAtWatermark"
   | "FlushWindowSkipsLegacyFlushed"
   | "DesktopTurnsSkipInRamFlusher"
@@ -840,10 +841,20 @@ export const MODELS: readonly ModelSpec[] = [
         says: "compaction-job.ts flushThrough returns without advancing when no maintenance model call is left today",
         read: (s) => {
           const body = flushTry(s);
-          const stop = body.search(/if\s*\(\s*maxSteps\s*===\s*0\s*\)\s*return\s*;/);
+          const stop = body.search(
+            /if\s*\(\s*(maxSteps\s*===\s*0|run\.modelCallsLeft\s*\(\s*\)\s*<\s*maxSteps)\s*\)\s*return\s*;/,
+          );
           const advance = body.indexOf("advanceFlushWatermark(");
           return stop !== -1 && advance > stop;
         },
+      },
+      {
+        name: "SaveWithTooFewCallsWaits",
+        says: "compaction-job.ts flushThrough starts no flush when fewer maintenance model calls are left today than the steps of a whole flush (FLUSH_MAX_STEPS)",
+        read: (s) =>
+          /const\s+maxSteps\s*=\s*FLUSH_MAX_STEPS\s*;\s*if\s*\(\s*run\.modelCallsLeft\s*\(\s*\)\s*<\s*maxSteps\s*\)\s*return\s*;\s*await\s+chargedFlush\s*\(/.test(
+            flushTry(s),
+          ),
       },
       {
         name: "FlushWindowStartsAtWatermark",
@@ -999,7 +1010,7 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "NoSkippedTurn",
-        says: "flushed_through_seq never passes an entry that still needs a flush before a flush has read it.",
+        says: "flushed_through_seq never passes an entry that still needs a flush before a flush with calls for all its steps has read it.",
         harm: "Facts from those turns never reach memory, and once compaction summarizes them the coach keeps only the summary.",
         breaksWhen: [
           {
@@ -1021,11 +1032,18 @@ export const MODELS: readonly ModelSpec[] = [
             because:
               "a failed or skipped flush advances the watermark, or the flush window starts after the watermark.",
           },
+          {
+            when: (f) => !f.SaveWithTooFewCallsWaits,
+            fixedWith: { SaveWithTooFewCallsWaits: true },
+            because:
+              "a flush that starts with fewer calls than its steps stops at the last one with facts still unsaved, and the watermark moves to the cut as if it had saved them all.",
+          },
         ],
         breakWith: [
           { EraseKeepsUnflushedWindow: false },
           { FlushFailureWithoutWriteKeepsWatermark: false },
           { ExhaustedBudgetKeepsWatermark: false },
+          { SaveWithTooFewCallsWaits: false },
           { FlushWindowStartsAtWatermark: false },
         ],
         witness: "WitnessPendingSegmentFlushed",
@@ -1034,7 +1052,8 @@ export const MODELS: readonly ModelSpec[] = [
     steps: {
       Initial:
         "The timeline right after the move: first try with a flush-pending segment, or Try again after a live turn, with or without model text",
-      BudgetChanges: "The daily maintenance budget runs out, or a new day starts",
+      BudgetChanges:
+        "Some or all of the day's maintenance calls are used, or a new day starts and all are back",
       Restart: "The daemon is killed and starts again (a normal quit aborts the job first)",
       JobStarts: "A compaction job reads the context state and the flush window",
       FlushWrites: "The memory flush's first memory_write or ledger_append lands",
