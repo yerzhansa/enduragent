@@ -40,7 +40,7 @@ export const colors = {
 };
 
 const STEP: Record<string, string> = {
-  BudgetChanges: "the daily budget runs out or renews",
+  BudgetChanges: "calls of the daily budget are used, or it renews",
   Restart: "the daemon is killed and starts again",
   JobStarts: "compaction reads what to flush",
   FlushWrites: "the flush saves its first memory line",

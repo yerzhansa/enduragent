@@ -13,7 +13,6 @@ import type { TrustedActivitySourceResolver } from "@enduragent/kernel/store";
 import type { ApiError, BinaryDownload, IntervalsClient, Result } from "intervals-icu-api";
 import { awaitWithSignal } from "./abortable-operation.js";
 
-export const MAX_ACTIVITY_EXPORT_BYTES = 128 * 1_024 * 1_024;
 export const MAX_WORKOUT_ARCHIVE_EXPORT_BYTES = 256 * 1_024 * 1_024;
 export const TRAINING_EXPORT_REQUEST_TIMEOUT_MS = 60_000;
 
@@ -39,7 +38,7 @@ export type TrainingExportClientFactory = (input: {
   readonly athleteId: string;
   readonly signal: AbortSignal;
   readonly baseFetch: typeof globalThis.fetch;
-}) => Pick<IntervalsClient, "activities" | "workouts">;
+}) => Pick<IntervalsClient, "workouts">;
 
 function refused(reason: TrainingExportRefusalReason): ExportTrainingFileRpcResult {
   return { status: "refused", reason };
@@ -65,43 +64,25 @@ function resultMetadata(value: BinaryDownload): {
   };
 }
 
-function contentTypeMatches(request: ExportTrainingFileRpcParams, value: string | null): boolean {
+function isZipContentType(value: string | null): boolean {
   if (value === null) return true;
   const mediaType = value.split(";", 1)[0]!.trim().toLowerCase();
-  if (mediaType === "application/octet-stream") return true;
-  if (request.kind === "workout-archive") {
-    return mediaType === "application/zip" || mediaType === "application/x-zip-compressed";
-  }
-  if (request.format === "fit") {
-    return ["application/vnd.ant.fit", "application/fit", "application/x-fit"].includes(mediaType);
-  }
-  return ["application/gpx+xml", "application/xml", "text/xml"].includes(mediaType);
+  return ["application/octet-stream", "application/zip", "application/x-zip-compressed"].includes(
+    mediaType,
+  );
 }
 
 function hasPrefix(bytes: Uint8Array, prefix: readonly number[]): boolean {
   return prefix.every((value, index) => bytes[index] === value);
 }
 
-function contentBytesMatch(request: ExportTrainingFileRpcParams, bytes: Uint8Array): boolean {
-  if (request.kind === "workout-archive") {
-    return (
-      bytes.byteLength >= 4 &&
-      (hasPrefix(bytes, [0x50, 0x4b, 0x03, 0x04]) ||
-        hasPrefix(bytes, [0x50, 0x4b, 0x05, 0x06]) ||
-        hasPrefix(bytes, [0x50, 0x4b, 0x07, 0x08]))
-    );
-  }
-  if (request.format === "fit") {
-    const headerSize = bytes[0] ?? 0;
-    return (
-      bytes.byteLength >= 12 &&
-      headerSize >= 12 &&
-      headerSize <= bytes.byteLength &&
-      hasPrefix(bytes.subarray(8), [0x2e, 0x46, 0x49, 0x54])
-    );
-  }
-  const prefix = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.byteLength, 65_536)));
-  return /<gpx(?:\s|>)/iu.test(prefix);
+function hasZipSignature(bytes: Uint8Array): boolean {
+  return (
+    bytes.byteLength >= 4 &&
+    (hasPrefix(bytes, [0x50, 0x4b, 0x03, 0x04]) ||
+      hasPrefix(bytes, [0x50, 0x4b, 0x05, 0x06]) ||
+      hasPrefix(bytes, [0x50, 0x4b, 0x07, 0x08]))
+  );
 }
 
 function providerRefusal(
@@ -249,24 +230,6 @@ export function createDurableTrainingExportWriter(input?: {
   });
 }
 
-function downloadActivity(
-  client: Pick<IntervalsClient, "activities">,
-  providerActivityId: string,
-  format: "fit" | "gpx",
-): Promise<Result<BinaryDownload>> {
-  return format === "fit"
-    ? client.activities.downloadFitFile(providerActivityId, {
-        includeMetadata: true,
-        power: true,
-        hr: true,
-      })
-    : client.activities.downloadGpxFile(providerActivityId, {
-        includeMetadata: true,
-        power: true,
-        hr: true,
-      });
-}
-
 export function createTrainingExportService(input: {
   readonly credentials: {
     read(): Promise<{ readonly apiKey: string; readonly athleteId: string }>;
@@ -275,16 +238,13 @@ export function createTrainingExportService(input: {
   readonly writer?: TrainingExportWriter;
   readonly createClient?: TrainingExportClientFactory;
   readonly baseFetch?: typeof globalThis.fetch;
-  readonly maximumActivityBytes?: number;
   readonly maximumWorkoutArchiveBytes?: number;
   readonly requestTimeoutMs?: number;
 }): TrainingExportService {
   const writer = input.writer ?? createDurableTrainingExportWriter();
-  const maximumActivityBytes = input.maximumActivityBytes ?? MAX_ACTIVITY_EXPORT_BYTES;
-  const maximumWorkoutArchiveBytes =
-    input.maximumWorkoutArchiveBytes ?? MAX_WORKOUT_ARCHIVE_EXPORT_BYTES;
+  const maximumBytes = input.maximumWorkoutArchiveBytes ?? MAX_WORKOUT_ARCHIVE_EXPORT_BYTES;
   const requestTimeoutMs = input.requestTimeoutMs ?? TRAINING_EXPORT_REQUEST_TIMEOUT_MS;
-  for (const value of [maximumActivityBytes, maximumWorkoutArchiveBytes, requestTimeoutMs]) {
+  for (const value of [maximumBytes, requestTimeoutMs]) {
     if (!Number.isSafeInteger(value) || value < 1) {
       throw new TypeError("training export limit is invalid");
     }
@@ -312,25 +272,6 @@ export function createTrainingExportService(input: {
         return refused("timeout");
       };
       operationSignal.throwIfAborted();
-      let providerActivityId: string | undefined;
-      if (request.kind === "activity") {
-        let resolution;
-        try {
-          resolution = await awaitWithSignal(
-            input.sources.resolve({ canonicalActivityId: request.canonicalActivityId }),
-            operationSignal,
-          );
-        } catch (error) {
-          if (operationSignal.aborted) return preCommitAbort(error);
-          throw error;
-        }
-        if (resolution.kind === "unavailable") {
-          return refused(
-            resolution.reason === "ambiguous" ? "ambiguous-source" : "source-not-found",
-          );
-        }
-        providerActivityId = resolution.providerActivityId;
-      }
       let credentials;
       try {
         credentials = await awaitWithSignal(input.credentials.read(), operationSignal);
@@ -338,14 +279,9 @@ export function createTrainingExportService(input: {
         if (operationSignal.aborted) return preCommitAbort(error);
         throw error;
       }
-      if (
-        credentials.apiKey.length === 0 ||
-        (request.kind === "workout-archive" && credentials.athleteId.length === 0)
-      ) {
+      if (credentials.apiKey.length === 0 || credentials.athleteId.length === 0) {
         return refused("not-configured");
       }
-      const maximumBytes =
-        request.kind === "activity" ? maximumActivityBytes : maximumWorkoutArchiveBytes;
       let responseLimitExceeded = false;
       const client = createClient({
         apiKey: credentials.apiKey,
@@ -361,21 +297,15 @@ export function createTrainingExportService(input: {
       });
       let result: Result<BinaryDownload>;
       try {
-        result =
-          request.kind === "activity"
-            ? await awaitWithSignal(
-                downloadActivity(client, providerActivityId!, request.format),
-                operationSignal,
-              )
-            : await awaitWithSignal(
-                client.workouts.downloadZip({
-                  format: request.format,
-                  oldest: request.oldest,
-                  newest: request.newest,
-                  includeMetadata: true,
-                }),
-                operationSignal,
-              );
+        result = await awaitWithSignal(
+          client.workouts.downloadZip({
+            format: request.format,
+            oldest: request.oldest,
+            newest: request.newest,
+            includeMetadata: true,
+          }),
+          operationSignal,
+        );
       } catch (error) {
         if (operationSignal.aborted) return preCommitAbort(error);
         return refused(responseLimitExceeded ? "response-too-large" : "provider-unavailable");
@@ -395,14 +325,14 @@ export function createTrainingExportService(input: {
           result.value.bytes.byteLength > maximumBytes ? "response-too-large" : "invalid-response",
         );
       }
-      if (!contentTypeMatches(request, result.value.contentType)) {
+      if (!isZipContentType(result.value.contentType)) {
         return refused("invalid-response");
       }
       const metadata = resultMetadata(result.value);
       const bytes = new Uint8Array(result.value.bytes);
       let writerOwnsBytes = false;
       try {
-        if (!contentBytesMatch(request, bytes)) return refused("invalid-response");
+        if (!hasZipSignature(bytes)) return refused("invalid-response");
         let outcome: TrainingExportWriteOutcome;
         try {
           operationSignal.throwIfAborted();

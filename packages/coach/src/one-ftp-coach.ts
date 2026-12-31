@@ -6,6 +6,7 @@ import {
 } from "@enduragent/engine";
 import {
   createMemoryTools,
+  DATE_NOT_KNOWN,
   getEffectiveSections,
   keepsEveryLine,
   wordsOfLine,
@@ -82,8 +83,10 @@ function redactQueryResult(result: unknown): unknown {
   return provenance === undefined ? redacted : bindToolResult(redacted, provenance);
 }
 
+const withoutMark = (text: string): string => text.replaceAll(` ${DATE_NOT_KNOWN}`, "");
+
 function sameWordsKey(line: string): string {
-  return wordsOfLine(redactFtpValue(line)).toLowerCase();
+  return wordsOfLine(withoutMark(redactFtpValue(line))).toLowerCase();
 }
 
 function withStoredFtp(content: string, stored: string): string {
@@ -93,8 +96,9 @@ function withStoredFtp(content: string, stored: string): string {
   });
   const lines = content.split("\n");
   const keys = lines.map(sameWordsKey);
-  const shown = stored.split("\n").map(redactFtpValue).join("\n");
-  const isEveryLineKept = keepsEveryLine(stored, shown, content);
+  const unmarked = withoutMark(stored);
+  const shown = unmarked.split("\n").map(redactFtpValue).join("\n");
+  const isEveryLineKept = keepsEveryLine(unmarked, shown, withoutMark(content));
 
   const provenFtps = (at: number): string[] => {
     const isSameKey = (key: string): boolean => key === keys[at];
@@ -178,6 +182,7 @@ export function withOneFtpCoachRules<T extends Sport>(sport: T): T {
     tools: (deps) => {
       const memoryTools = createMemoryTools(deps.memory, getEffectiveSections(desktop), {
         bindProvenance: deps.bindMemoryToolProvenance,
+        tz: deps.tz,
       });
       const write = memoryTools.memory_write;
       const query = memoryTools.memory_query;

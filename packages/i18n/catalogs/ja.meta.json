@@ -2056,24 +2056,12 @@
       "sourceHash": "8f5272cec1d855645d8f783cc4a4ef182a4c827f791003521fc8e70177a0e8e9",
       "translatedBy": "model"
     },
-    "desktop.credentials.macUnavailable": {
-      "sourceHash": "63c437d752bdcceec20124691f80378650e6557d9ab2af72f990ad8f2b888436",
-      "translatedBy": "model"
-    },
     "desktop.credentials.windowsIdentityFailed": {
       "sourceHash": "d952137f57b9cccb4242698e0d7659a9b86c1a0d8209bb836003b1c8cba9e890",
       "translatedBy": "model"
     },
-    "desktop.credentials.windowsUnavailable": {
-      "sourceHash": "6f47f08c65d096eb1c97db0c661978fc0d4b7dbb85ea290c724f70b9050d207a",
-      "translatedBy": "model"
-    },
     "desktop.credentials.windowsUserDataFailed": {
       "sourceHash": "d6f01aca62287d717574f77fd942056951316a2721315de6a334e10338aa4d10",
-      "translatedBy": "model"
-    },
-    "desktop.filePicker.activityFormat": {
-      "sourceHash": "9bc8468252d714d73583ec7700ba718e13a6f9d1785a8bf6a6f3d60e0e22ff43",
       "translatedBy": "model"
     },
     "desktop.filePicker.attach": {
@@ -2082,10 +2070,6 @@
     },
     "desktop.filePicker.attachTitle": {
       "sourceHash": "7dfd56d5ea8a6ebf5df9f6b383f11e4e17c3367f41d719664d2b748df03df14f",
-      "translatedBy": "model"
-    },
-    "desktop.filePicker.exportRideTitle": {
-      "sourceHash": "b0eaa4df28c29993fb7795ecb8231d734db63106c63f5154730271f8586f2e14",
       "translatedBy": "model"
     },
     "desktop.filePicker.exportWorkoutsTitle": {
@@ -2098,10 +2082,6 @@
     },
     "desktop.filePicker.rideFiles": {
       "sourceHash": "05c30ee83da8ae0e0ff9526800abb1da62224439dbef4279a2adea406412b13a",
-      "translatedBy": "model"
-    },
-    "desktop.filePicker.rideImportDescription": {
-      "sourceHash": "3618fe2f81d8e95ac0351b5db308b36d09373069e499808167290f12dfd6b447",
       "translatedBy": "model"
     },
     "desktop.filePicker.supportedFiles": {
@@ -7428,10 +7408,6 @@
       "sourceHash": "f8de657480eac995b79ca065f2e8edbf38dd2daf063868a72dd68a851b9152c7",
       "translatedBy": "model"
     },
-    "coachChat.reply.readingData": {
-      "sourceHash": "407ed67619c4072fe7b495baf1ccb238bd0d6fe5debe9974ec9e52175b45df92",
-      "translatedBy": "model"
-    },
     "coachChat.reply.stopFailed": {
       "sourceHash": "69a048eb5cabeae30f2d7e4f7011926e599d580ff9d88f850ec0eb3ad000d6ee",
       "translatedBy": "model"
@@ -9082,6 +9058,62 @@
     },
     "setup.coach.receipt.aiRefused": {
       "sourceHash": "5fd9b506c30c8dd6059e88a6f7981526f7edde271f885293ee91217ef33a22d2",
+      "translatedBy": "model"
+    },
+    "sidebar.update.availableVersion": {
+      "sourceHash": "2c5892d56bd89020eccb41db893bd5e7ea5403e9e222c0829dbb8fc1f675b9ca",
+      "translatedBy": "model"
+    },
+    "settings.application.available": {
+      "sourceHash": "caa6a5920fe47df911eb3479515e79852139f088d53202e956f8fabea42a898e",
+      "translatedBy": "model"
+    },
+    "settings.application.confirmDownload": {
+      "sourceHash": "65e62e31402059e368753ff13c93f82372005eab4dfb0c262cb5c2b3eaaeb866",
+      "translatedBy": "model"
+    },
+    "settings.application.downloadAction": {
+      "sourceHash": "4f494b22379bf88e6e399e933a674acaf405908d344104ec50f86743208087d4",
+      "translatedBy": "model"
+    },
+    "settings.application.downloadingUpdate": {
+      "sourceHash": "01436823867550f9c6a8ef3f27f9e82ac2cd78b60f55a57ace8981ec4f08d518",
+      "translatedBy": "model"
+    },
+    "settings.application.downloadingUpdateMilestone": {
+      "sourceHash": "e1dfce308d436dab848d1e71ca46cb3cd46c9955beed0dc4c63bb97c658926de",
+      "translatedBy": "model"
+    },
+    "settings.application.downloadingUpdateProgress": {
+      "sourceHash": "7eb91c67bda0fb440bf76ceacde7d26325c037e8e858dcf21b61b3af3cbd3890",
+      "translatedBy": "model"
+    },
+    "settings.application.downloadingUpdateProgressWithSpeed": {
+      "sourceHash": "19ce23619ad0af32d76b782ba2d16d92e977b3c1912494393bd3347a5385b869",
+      "translatedBy": "model"
+    },
+    "settings.application.installWindowDetail": {
+      "sourceHash": "72c5345ed24dc4e10ae52e3593ced555ddce6b2761108f518789337bc631dcaa",
+      "translatedBy": "model"
+    },
+    "settings.application.notInstalled": {
+      "sourceHash": "906d860f71e195673e7628e045ab0a2a147f3db087e2ede0823a79f1d4d756db",
+      "translatedBy": "model"
+    },
+    "settings.application.notStarted": {
+      "sourceHash": "c66f39eaca56ee9eb22e72c7e93b4ea291bde3ed9c69cd3a778d3896c4fe509e",
+      "translatedBy": "model"
+    },
+    "settings.application.ready": {
+      "sourceHash": "73b06945e9b8e1e5327b460ef0ee5c498b1e1e8853d2ca61179fc8866ebf4378",
+      "translatedBy": "model"
+    },
+    "settings.application.restartingUpdate": {
+      "sourceHash": "95736feb96839512096f19ca010c61e7b1f22bdcaeb409f170cfe1347f572a3b",
+      "translatedBy": "model"
+    },
+    "sidebar.update.downloadVersion": {
+      "sourceHash": "de7eb7ed79a0779ce620f943b3d1dbad22b3a0e9100ecb76b704a84461654559",
       "translatedBy": "model"
     }
   }

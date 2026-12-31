@@ -568,7 +568,19 @@
       "title": "App",
       "unavailable": "Oppdateringer er utilgjengelige",
       "version": "Versjon {{version}}",
-      "versionUnknown": "ukjent"
+      "versionUnknown": "ukjent",
+      "available": "En oppdatering er tilgjengelig",
+      "confirmDownload": "Windows ber deg bekrefte nedlastingen",
+      "downloadAction": "Last ned oppdatering",
+      "downloadingUpdate": "Laster ned oppdatering",
+      "downloadingUpdateMilestone": "Laster ned oppdatering — {{percent}}%",
+      "downloadingUpdateProgress": "Laster ned oppdatering — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Laster ned oppdatering — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Dette kan ta noen minutter, og Windows kan be deg om å bekrefte.",
+      "notInstalled": "Oppdateringen ble ikke installert",
+      "notStarted": "Oppdateringen startet ikke. Prøv igjen",
+      "ready": "En oppdatering er klar",
+      "restartingUpdate": "Starter på nytt for å installere oppdateringen"
     },
     "athlete": {
       "futurePrefix": "For fremtidige turer — ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Start på nytt for å oppdatere til versjon {{version}}",
       "restarting": "Starter på nytt…",
-      "restartingVersion": "Starter på nytt for å installere oppdatering til versjon {{version}}"
+      "restartingVersion": "Starter på nytt for å installere oppdatering til versjon {{version}}",
+      "availableVersion": "Oppdatering til versjon {{version}} er tilgjengelig",
+      "downloadVersion": "Last ned oppdatering {{version}}"
     },
     "views": {
       "activityReview": "Aktivitetsgjennomgang",
@@ -1887,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "Kryptering i {{operatingSystem}} er ikke tilgjengelig. Sørg for at Nøkkelring er tilgjengelig, og prøv igjen.",
       "windowsIdentityFailed": "Tilknytning av skrivebordsappens identitet i {{operatingSystem}} mislyktes",
-      "windowsUnavailable": "Kryptering av tilgangsopplysninger (DPAPI) i {{operatingSystem}} er ikke tilgjengelig. Avslutt og åpne {{product}} på nytt, og prøv igjen.",
       "windowsUserDataFailed": "Tilknytning av brukerdata i {{operatingSystem}} mislyktes"
     },
     "filePicker": {
-      "activityFormat": "{{format}}-aktivitet",
       "attach": "Legg ved",
       "attachTitle": "Legg ved filer i Chat",
-      "exportRideTitle": "Eksporter tur som {{format}}",
       "exportWorkoutsTitle": "Eksporter planlagte treningsøkter som {{format}}",
       "pastedImage": "Innlimt bilde{{extension}}",
       "rideFiles": "Turfiler",
-      "rideImportDescription": "Legg til FIT-, TCX- eller GPX-filer fra {{computer}}. Du kan også dra dem inn i vinduet.",
       "supportedFiles": "Støttede filer",
       "workoutArchive": "Treningsarkiv"
     },
@@ -2594,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Dette svaret er ikke fullstendig.",
-      "readingData": "Sjekker treningsdataene dine…",
       "stopFailed": "Kunne ikke stoppe svaret. Trykk på Stopp igjen.",
       "thinking": "Treneren svarer…"
     },

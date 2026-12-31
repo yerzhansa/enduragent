@@ -1,15 +1,5 @@
 import { z } from "zod";
 import {
-  AnswerCoachDecisionRpcParamsSchema,
-  AnswerCoachDecisionRpcResultSchema,
-  GetCoachDecisionRpcParamsSchema,
-  GetCoachDecisionRpcResultSchema,
-  ResumeCoachDecisionRpcParamsSchema,
-  ResumeCoachDecisionRpcResultSchema,
-  SkipCoachDecisionRpcParamsSchema,
-  SkipCoachDecisionRpcResultSchema,
-} from "./coach-decision.js";
-import {
   ChatActParamsSchema,
   ChatActResultSchema,
   ChatWatchEventSchema,
@@ -23,19 +13,13 @@ import {
 } from "./desktop-chat.js";
 import type { CoachEngine } from "./engine.js";
 
-export const CHAT_DECISION_RPC_METHOD_NAMES = [
-  "getCoachDecision",
-  "answerCoachDecision",
-  "skipCoachDecision",
-  "resumeCoachDecision",
-] as const;
-
 export const CHAT_FEED_RPC_METHOD_NAMES = ["chat.watch", "chat.act"] as const;
 
-export const CHAT_TURN_RPC_METHOD_NAMES = ["answerCoachDecision", "resumeCoachDecision"] as const;
-
 export type ChatDecisionOperations = Partial<
-  Pick<CoachEngine, (typeof CHAT_DECISION_RPC_METHOD_NAMES)[number]>
+  Pick<
+    CoachEngine,
+    "getCoachDecision" | "answerCoachDecision" | "skipCoachDecision" | "resumeCoachDecision"
+  >
 >;
 
 export interface ChatFeedOperations {
@@ -53,38 +37,6 @@ function chatMethod<
   Event extends z.ZodType,
 >(wireName: Name, requestSchema: Request, responseSchema: Response, eventSchema: Event) {
   return { wireName, requestSchema, responseSchema, eventSchema } as const;
-}
-
-export function chatDecisionRpcRegistry<Turn extends z.ZodType, None extends z.ZodType>(
-  turnEvent: Turn,
-  noEvent: None,
-) {
-  return {
-    getCoachDecision: chatMethod(
-      "getCoachDecision",
-      GetCoachDecisionRpcParamsSchema,
-      GetCoachDecisionRpcResultSchema,
-      noEvent,
-    ),
-    answerCoachDecision: chatMethod(
-      "answerCoachDecision",
-      AnswerCoachDecisionRpcParamsSchema,
-      AnswerCoachDecisionRpcResultSchema,
-      turnEvent,
-    ),
-    skipCoachDecision: chatMethod(
-      "skipCoachDecision",
-      SkipCoachDecisionRpcParamsSchema,
-      SkipCoachDecisionRpcResultSchema,
-      noEvent,
-    ),
-    resumeCoachDecision: chatMethod(
-      "resumeCoachDecision",
-      ResumeCoachDecisionRpcParamsSchema,
-      ResumeCoachDecisionRpcResultSchema,
-      turnEvent,
-    ),
-  } as const;
 }
 
 export function chatFeedRpcRegistry<None extends z.ZodType>(noEvent: None) {

@@ -1,9 +1,6 @@
-import { mkdtemp, realpath, rm } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
-import { tmpdir } from "node:os";
-import { DatabaseSync } from "node:sqlite";
+import { isAbsolute } from "node:path";
 import { Readable, Writable } from "node:stream";
-import { EXIT_AGENT_ERROR, type ExitCode } from "@enduragent/coach-contract";
+import { EXIT_AGENT_ERROR } from "@enduragent/coach-contract";
 import {
   runAppSupervisedEnduragent,
   type AppSupervisedEnduragentResult,
@@ -91,36 +88,7 @@ async function postTerminalAndWait(result: AppSupervisedEnduragentResult): Promi
   });
 }
 
-async function runtimeSmoke(): Promise<ExitCode> {
-  const base = await realpath(tmpdir());
-  const directory = await mkdtemp(join(base, "enduragent-desktop-runtime-"));
-  try {
-    const database = new DatabaseSync(join(directory, "runtime.db"));
-    database.exec(
-      "PRAGMA journal_mode=WAL; CREATE VIRTUAL TABLE notes USING fts5(body); INSERT INTO notes(body) VALUES ('tempo threshold');",
-    );
-    const row = database.prepare("SELECT body FROM notes WHERE notes MATCH 'tempo'").get() as {
-      readonly body: string;
-    };
-    database.close();
-    await new Promise<void>((resolveWrite) => {
-      process.stdout.write(
-        `DESKTOP_RUNTIME_SMOKE ${JSON.stringify({ electron: process.versions.electron, node: process.versions.node, sqlite: process.versions.sqlite, result: row.body, directory })}\n`,
-        () => resolveWrite(),
-      );
-    });
-    return 0;
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-}
-
 async function run(): Promise<void> {
-  if (process.argv.includes("--desktop-runtime-smoke")) {
-    const exitCode: ExitCode = await runtimeSmoke().catch(() => EXIT_AGENT_ERROR);
-    await postTerminalAndWait({ exitCode });
-    process.exit(exitCode);
-  }
   const controller = new AbortController();
   let started = false;
   let finished = false;

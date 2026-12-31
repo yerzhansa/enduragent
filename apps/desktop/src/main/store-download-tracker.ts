@@ -24,11 +24,16 @@ export interface StoreDownloadTracker {
 }
 
 function hasLastByte(progress: StoreProgress): boolean {
-  return progress.packageBytes > 0 && progress.downloadedBytes === progress.packageBytes;
+  return knowsItsSize(progress) && progress.downloadedBytes === progress.packageBytes;
 }
 
 function knowsItsSize(progress: StoreProgress): boolean {
-  return progress.packageBytes > 0 && progress.packageBytes !== progress.downloadedBytes + 1;
+  const size = Math.round(progress.packageBytes);
+  return (
+    size >= 1 &&
+    Number.isSafeInteger(size) &&
+    progress.packageBytes !== progress.downloadedBytes + 1
+  );
 }
 
 export function createStoreDownloadTracker(now: () => number): StoreDownloadTracker {

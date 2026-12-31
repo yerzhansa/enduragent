@@ -275,7 +275,7 @@ const replaySkipsStoreEvidence = async (): Promise<void> => undefined;
 function dummyArchive(): ArchiveManager {
   const unavailable = async (): Promise<never> => { throw new TypeError("archive access is unavailable"); };
   return { writeArtifact: unavailable, writeSnapshot: unavailable, quarantine: unavailable,
-    readArtifact: unavailable, readSnapshot: unavailable, has: unavailable };
+    readArtifact: unavailable, has: unavailable };
 }
 
 function replaySource(manifest: ReferenceCaptureManifest): IntervalsIcuCaptureSource {

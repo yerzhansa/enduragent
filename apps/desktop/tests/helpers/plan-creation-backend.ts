@@ -30,7 +30,6 @@ import {
   type PlanCreationLimits,
   type PlanCreationOverrides,
   type PlanCreationWeek,
-  type PlanningRequestDelivery,
   type ChatAttachmentComposerItem,
   type PlanReferenceSelection,
   type TranscriptPageTurn,
@@ -217,7 +216,6 @@ export class PlanCreationBackend {
     readonly result: PlanChangeApplyRpcResult;
   }[] = [];
   readonly planListRequests: ScriptRequest[] = [];
-  readonly oldPlanRequests: PlanningRequestDelivery[] = [];
   readonly verdictRequests: CoachTextFacts[] = [];
   readonly verdictReplies: string[] = [];
   readonly morningCheckRequests: MorningCheckWriterFacts[] = [];
@@ -263,7 +261,6 @@ export class PlanCreationBackend {
   planStateReadFails = false;
   planListReadFails = false;
   activateAnswersLost = 0;
-  planningRequestsReadFails = false;
   syncFails = false;
   syncs = 0;
   syncCapture: ((store: SqlStore & MigratorStore) => Promise<void>) | null = null;
@@ -404,8 +401,7 @@ export class PlanCreationBackend {
           (!coexistence && request.method === "saveChatAttachmentDraftText") ||
           request.method === "removeChatAttachment" ||
           request.method === "retryChatAttachment" ||
-          request.method === "selectChatAttachmentWorkout" ||
-          request.method === "clearChatAttachmentDraft"
+          request.method === "selectChatAttachmentWorkout"
         ) {
           return response(emptyAttachmentComposer);
         }
@@ -419,15 +415,6 @@ export class PlanCreationBackend {
         }
         if (!coexistence && request.method === "getTimelinePage") {
           return response(await this.timelinePage(request.params));
-        }
-        if (request.method === "listPlanningRequests") {
-          if (this.planningRequestsReadFails) {
-            throw new Error("Synthetic Plan request read failure");
-          }
-          return response({
-            deliveries: this.oldPlanRequests,
-            planCreation: await this.requireHost().readCard(),
-          });
         }
         if (this.planStateReadFails && request.method === "getPlanningReadModel") {
           return response({

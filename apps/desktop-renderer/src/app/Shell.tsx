@@ -8,6 +8,9 @@ import { Sidebar } from "../ui/sidebar/Sidebar";
 import { REACT_CHAT_REGION, VIEWS } from "./views";
 import { languageCheckPending, languageRequired, languageSaveFailed } from "../language";
 import { LanguageGate } from "../ui/onboarding/LanguageGate";
+import { rendererPlatformProjection } from "../platform-copy";
+import { storeInstallCall } from "../update/controller";
+import { InstallWindow } from "./InstallWindow";
 
 export function ViewLoading(props: { readonly text: string }): ReactElement {
   const line = useRef<HTMLParagraphElement>(null);
@@ -26,9 +29,16 @@ export function Shell(props: { readonly onReady: () => void }): ReactElement {
   const needsLanguage = useEnduragentStore(languageRequired);
   const languagePending = useEnduragentStore(languageCheckPending);
   const onboardingStartupSettled = useEnduragentStore((state) => state.onboardingStartupSettled);
+  const installCall = useEnduragentStore((state) => storeInstallCall(state.settings.update.state));
+  const opening = useEnduragentStore(
+    (state) =>
+      state.settings.update.pendingAction === "hydrating" &&
+      rendererPlatformProjection().platform === "win32",
+  );
   const onReady = props.onReady;
   const onboardingState = onboardingStartupSettled ? "settled" : "pending";
-  const shell = needsLanguage ? "language" : languagePending ? "unknown" : "app";
+  const page = needsLanguage ? "language" : languagePending ? "unknown" : "app";
+  const shell = installCall !== null ? "installing" : opening ? "opening" : page;
 
   useEffect(() => {
     onReady();
@@ -49,7 +59,9 @@ export function Shell(props: { readonly onReady: () => void }): ReactElement {
       data-onboarding={onboardingState}
       data-shell={shell}
     >
-      {shell === "unknown" ? (
+      {installCall !== null ? (
+        <InstallWindow installCall={installCall} />
+      ) : shell === "opening" ? null : shell === "unknown" ? (
         <div
           className="col-span-full flex items-center justify-center text-sm text-ink-2"
           role="status"

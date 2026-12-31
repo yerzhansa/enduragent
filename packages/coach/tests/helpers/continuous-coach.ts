@@ -1,6 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { PlanReferenceSelection } from "@enduragent/coach-contract";
 import {
   createConversationStore,
   createStoreAthleteDataReader,
@@ -208,10 +209,20 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
 export interface SeedTurn {
   readonly athlete: string;
   readonly coach: string;
+  readonly planReference?: PlanReferenceSelection;
+}
+
+export interface SeededCoach {
+  readonly timeline: {
+    readonly conversation: Pick<
+      CoachTimelineWiring["conversation"],
+      "appendTurn" | "appendTurnRecord"
+    >;
+  };
 }
 
 export async function seedTurns(
-  coach: ContinuousCoach,
+  coach: SeededCoach,
   clock: Clock,
   turns: readonly SeedTurn[],
   label: string,
@@ -237,6 +248,7 @@ export async function seedTurns(
       completedAt,
       athleteText: turn.athlete,
       coachText: turn.coach,
+      ...(turn.planReference === undefined ? {} : { planReference: turn.planReference }),
     });
     clock.ms += 60_000;
   }

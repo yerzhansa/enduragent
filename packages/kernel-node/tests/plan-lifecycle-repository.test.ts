@@ -123,6 +123,18 @@ describe("Plan lifecycle repository", () => {
     await start();
     await repository.activate(activationInput());
   };
+  const latestRevision = async () => {
+    const row = await store.get(
+      `SELECT revision_number,fingerprint,snapshot_json FROM plan_revision
+      WHERE plan_id=? ORDER BY revision_number DESC LIMIT 1`,
+      [id("11")],
+    );
+    return {
+      revisionNumber: row?.revision_number,
+      fingerprint: row?.fingerprint,
+      snapshot: JSON.parse(String(row?.snapshot_json)),
+    };
+  };
   const preview = () =>
     store.run(
       `INSERT INTO plan_change (
@@ -487,7 +499,7 @@ describe("Plan lifecycle repository", () => {
       });
       expect(await store.all("SELECT * FROM planning_command")).toEqual(commands);
       expect(await store.all("SELECT * FROM plan_revision")).toEqual(revisions);
-      expect((await lifecycle.readClosedDetail(id("11")))?.revision.snapshot).toEqual(snapshot);
+      expect((await latestRevision()).snapshot).toEqual(snapshot);
       const before = await dumpStore(store);
       await expect(
         lifecycle.completeExpired({ todayDateKey: 19990101, nowMs: nowMs + 200 }),
@@ -496,7 +508,7 @@ describe("Plan lifecycle repository", () => {
     },
   );
 
-  it("returns the final applied revision rather than the activation snapshot", async () => {
+  it("keeps the final applied revision when the Plan closes", async () => {
     await activate();
     await preview();
     const finalSnapshot = {
@@ -529,13 +541,11 @@ describe("Plan lifecycle repository", () => {
       command: stamp("close-1", 80),
       closedAtMs: nowMs + 80,
     });
-    const before = await dumpStore(store);
-    expect((await lifecycle.readClosedDetail(id("11")))?.revision).toEqual({
+    expect(await latestRevision()).toEqual({
       revisionNumber: 2,
       fingerprint: "e".repeat(64),
       snapshot: finalSnapshot,
     });
-    expect(await dumpStore(store)).toBe(before);
   });
 
   it("returns the existing cleanup job when its window is already recorded", async () => {
@@ -551,42 +561,5 @@ describe("Plan lifecycle repository", () => {
       { id: id("51") },
       { id: id("90") },
     ]);
-  });
-
-  it("reads immutable closed details including undated Workouts and cleanup state", async () => {
-    await expect(lifecycle.readClosedDetail(id("11"))).resolves.toBeNull();
-    await activate();
-    await expect(lifecycle.readClosedDetail(id("11"))).resolves.toBeNull();
-    await lifecycle.close(closeInput());
-    const before = await dumpStore(store);
-    const detail = await lifecycle.readClosedDetail(id("11"));
-    expect(detail).toEqual({
-      plan: {
-        planId: id("11"),
-        name: "Improve fitness",
-        startDateKey: 19980101,
-        totalWeeks: 2,
-        status: "closed",
-        closeReason: "stopped",
-        closedAtMs: nowMs + 50,
-        activatedAtMs: nowMs + 12,
-        version: 2,
-        creationId: id("1"),
-      },
-      closeActor: "athlete",
-      revision: { revisionNumber: 1, fingerprint, snapshot: draft },
-      cleanup: "pending",
-    });
-    expect(await dumpStore(store)).toBe(before);
-    await store.run(
-      "UPDATE plan_reconciliation_job SET status='verified',completed_at_ms=updated_at_ms",
-    );
-    expect((await lifecycle.readClosedDetail(id("11")))?.cleanup).toBe("complete");
-    await store.run(
-      "UPDATE plan_reconciliation_job SET status='failed',completed_at_ms=NULL,last_error_code='calendar-delete-failed'",
-    );
-    expect((await lifecycle.readClosedDetail(id("11")))?.cleanup).toBe("failed");
-    await store.run("DELETE FROM plan_reconciliation_job");
-    expect((await lifecycle.readClosedDetail(id("11")))?.cleanup).toBe("none");
   });
 });

@@ -7,7 +7,7 @@ description: "Formally model-checks LLM turn execution, retries, workout prepara
 
 Formal TLA+ (TLC) verification of `CoachAgent.chat` retries, `WorkoutPreparationTurns` staging and settlement, `verifyWorkoutReply`, and correction prompt transport across `openai-codex`, `claude-cli`, and `codex-agent`.
 
-- **Sync commit:** `ba49122e4`
+- **Sync commit:** `52fca1622`
 - **Model:** `verification/models/verify-workout-preparation-turns/model/WorkoutPreparationTurns.tla`
 - **View:** `verification/models/verify-workout-preparation-turns/model/view.ts`
 - **Fact extractor:** `verification/models/verify-workout-preparation-turns/scripts/facts.ts`
@@ -43,7 +43,7 @@ Exit codes:
 - `0` — live code facts, committed `.cfg`, holding rules, reachability witnesses, broken-variant mutants, and coverage fingerprints all agree.
 - `1` — a regression, unexpected hold/break, cfg drift, witness/mutant failure, or TLC error.
 - `2` — Java or TLC 1.7.4 could not be found/fetched.
-- `3` — covered TypeScript code changed since sync commit `ba49122e4` (re-read the changed functions against the model, update `facts.ts`/model/cfg if needed, then run `--confirm`).
+- `3` — covered TypeScript code changed since sync commit `52fca1622` (re-read the changed functions against the model, update `facts.ts`/model/cfg if needed, then run `--confirm`).
 
 Always read TLC results and state graphs with the `/statechart` skill so every counterexample or passing chart is presented in plain English using `model/view.ts`.
 
@@ -67,6 +67,7 @@ Workout checks (`assessWorkoutPreparation`, `assessDeclinedWorkoutReply`) send `
 - **Bounded single-turn scope:** Models one chat turn with `workoutSession` enabled (non-`plan:` chats), at most one retryable error recovery loop, at most one committed replay-unsafe write, and one correction pass across all three providers (`openai-codex`, `claude-cli`, `codex-agent`).
 - **Retry from an untouched session only:** `RetryableLlmError` fires only while `prepPhase = "untouched"`. A retry after preparation is tainted by `failAttempt()` and abandons; the model does not explore that path.
 - **Abstracted away:** Token/compaction math, backoff sleep timing, deadline clock arithmetic (`turnBudget.remainingMs()`), multi-turn approval UI state, and `plan:` chats where `workoutSession` is `undefined`.
+- **Notes that an earlier try saved:** The request names them, and the app does not write the same note again (`saved-notes.ts`). This is not in the model. The answer for such a note does not count as a write, so a later error can still be retried. When the turn saved only notes, an error after them ends as a failed turn and not with `TAINTED_BY_WRITES_MESSAGE`. The model has one outcome for both, `tainted-write-error`: in both the staged set is abandoned.
 - **Deadlock freedom:** TLC verifies `TypeOK` and `NoDeadlock` (via the terminal `Done` stuttering step) across the full reachable state space.
 
 ## Telling a real bug from a modeling error
@@ -77,7 +78,7 @@ Workout checks (`assessWorkoutPreparation`, `assessDeclinedWorkoutReply`) send `
 2. **If `TypeOK` or TLC fails cleanly with an unexpected violation:** Inspect the trace with `--trace <Rule>` and `/statechart`. Check whether the transition sequence is reachable in live TypeScript:
    - If every step in the trace is possible in live code, it is a **real bug** (do not weaken the invariant).
    - If a step in the trace cannot happen in live code because of a guard missing from `WorkoutPreparationTurns.tla`, add the code-backed guard with its exact `file:line` anchor.
-3. **If exit code is `3` (`STALE`):** Covered product code changed since `ba49122e4`. Re-read each reported block against `WorkoutPreparationTurns.tla` and `scripts/facts.ts`.
+3. **If exit code is `3` (`STALE`):** Covered product code changed since `52fca1622`. Re-read each reported block against `WorkoutPreparationTurns.tla` and `scripts/facts.ts`.
 
 ## Updating after an intended change or fix
 

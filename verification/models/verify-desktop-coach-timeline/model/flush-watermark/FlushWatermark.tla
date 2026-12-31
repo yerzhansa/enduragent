@@ -57,6 +57,7 @@ CONSTANTS
   FailedFlushAfterWriteAdvancesWatermark,  \* Holding guard (TRUE in current code)
   FlushFailureWithoutWriteKeepsWatermark,  \* Holding guard (TRUE in current code)
   ExhaustedBudgetKeepsWatermark,           \* Holding guard (TRUE in current code)
+  SaveWithTooFewCallsWaits,                \* Holding guard (TRUE in current code)
   FlushWindowStartsAtWatermark,            \* Holding guard (TRUE in current code)
   FlushWindowSkipsLegacyFlushed,           \* Holding guard (TRUE in current code)
   DesktopTurnsSkipInRamFlusher,            \* Holding guard (TRUE in current code)
@@ -78,6 +79,10 @@ Kinds == {"none", "pending", "legacyDone", "boundary", "migratedCur", "model", "
           "erased"}
 NeedsFlush == {"pending", "migratedCur", "model", "liveNoModel"}
 
+\* Maintenance model calls left today: "full" is enough for every step of a
+\* flush (FLUSH_MAX_STEPS), "few" is at least one but not enough, "none" is zero.
+CallsLeft == {"none", "few", "full"}
+
 Max(a, b) == IF a >= b THEN a ELSE b
 MaxOf(S) == CHOOSE x \in S : \A y \in S : y <= x
 MinOf(S) == CHOOSE x \in S : \A y \in S : x <= y
@@ -90,6 +95,7 @@ FreshRun == [
   job |-> "idle",      \* "idle" | "flushing" | "wrote" | "summarizing"
   lo |-> 0,            \* window is (lo, cut]
   cut |-> 0,
+  short |-> FALSE,     \* the flush started with too few calls for all its steps
   aborted |-> FALSE,
   turn |-> "idle",     \* "idle" | "running"
   ramFlushed |-> FALSE]
@@ -117,7 +123,8 @@ RetryAfterInterrupted == [RetryAfterLive EXCEPT ![1] = Entry("liveNoModel", FALS
 \*        | "yes"  a flush wrote memory for it, and nothing lost that fact
 \*        | "lost" a flush wrote memory for it, then the daemon died before the
 \*                 watermark passed it, so the timeline cannot tell
-\*   seen:  a flush has read it and finished or written (so the watermark may pass it)
+\*   seen:  a flush that could make all its steps has read it and finished or
+\*          written (so the watermark may pass it)
 Mem(wrote, seen) == [wrote |-> wrote, seen |-> seen]
 
 TypeOK ==
@@ -130,13 +137,14 @@ TypeOK ==
   /\ db.origin \in 1..(MaxSeq + 1)
   /\ db.flushed \in 0..MaxSeq
   /\ db.episodeLast \in 0..MaxSeq
-  /\ db.budget \in BOOLEAN
+  /\ db.budget \in CallsLeft
   /\ db.turns \in 0..MaxTurns
   /\ db.restarts \in 0..MaxRestarts
   /\ db.deletes \in 0..1
   /\ run.job \in {"idle", "flushing", "wrote", "summarizing"}
   /\ run.lo \in 0..MaxSeq
   /\ run.cut \in 0..MaxSeq
+  /\ run.short \in BOOLEAN
   /\ run.aborted \in BOOLEAN
   /\ run.turn \in {"idle", "running"}
   /\ run.ramFlushed \in BOOLEAN
@@ -168,9 +176,10 @@ InWindow(s, lo, cut) ==
 
 Window(lo, cut) == {s \in Seqs : InWindow(s, lo, cut)}
 
-\* One flush run writes memory over the window.
-WriteMemory(win) ==
-  [s \in Seqs |-> IF s \in win THEN Mem("yes", TRUE) ELSE db.mem[s]]
+\* One flush run writes memory over the window. A short one stops at its last
+\* call with facts still unsaved, so its entries stay unseen.
+WriteMemory(win, short) ==
+  [s \in Seqs |-> IF s \in win THEN Mem("yes", ~short \/ db.mem[s].seen) ELSE db.mem[s]]
 DoubleWithin(win) == \E s \in win : db.mem[s].wrote = "yes"
 DoubleAcross(win) == \E s \in win : db.mem[s].wrote = "lost"
 
@@ -189,7 +198,7 @@ Init ==
              origin |-> IF start = FirstTry THEN 3 ELSE 1,
              flushed |-> 0,
              episodeLast |-> 0,
-             budget |-> TRUE,
+             budget |-> "full",
              turns |-> 0,
              restarts |-> 0,
              deletes |-> 0]
@@ -199,9 +208,12 @@ Init ==
             flushedAfterRestart |-> FALSE,
             skippedLegacyFlushed |-> FALSE]
 
-\* The daily budget of 12 maintenance calls runs out, or a new day starts.
+\* Some or all of the 12 maintenance calls of the day are used, or a new day
+\* starts and all 12 are back.
 BudgetChanges ==
-  /\ db' = [db EXCEPT !.budget = ~@]
+  /\ \E left \in CallsLeft \ {db.budget} :
+       /\ ~(db.budget = "none" /\ left = "few")
+       /\ db' = [db EXCEPT !.budget = left]
   /\ UNCHANGED <<run, bad, saw>>
 
 \* The daemon dies at any step; only db survives. A write that neither the
@@ -222,7 +234,8 @@ Restart ==
 (* runCompactionJob *)
 
 \* read(); tailBudget(); chooseCompactionRange(); flushThrough(): readFlushWindow,
-\* then advance at once (empty window), stop (no budget left), or flush.
+\* then advance at once (empty window), wait for a new day (not enough calls left
+\* for every step), or flush. The summary may still use the calls that are left.
 JobStarts ==
   /\ run.job = "idle"
   /\ run.turn = "idle"
@@ -242,15 +255,16 @@ JobStarts ==
                                       !.aborted = FALSE]
              \/ /\ lo < cut
                 /\ win # {}
-                /\ ~db.budget
+                /\ (db.budget = "none" \/ (db.budget = "few" /\ SaveWithTooFewCallsWaits))
                 /\ db' = IF ExhaustedBudgetKeepsWatermark THEN db
                          ELSE [db EXCEPT !.flushed = Max(@, cut)]
                 /\ run' = [run EXCEPT !.job = "summarizing", !.lo = lo, !.cut = cut,
                                       !.aborted = FALSE]
              \/ /\ lo < cut
                 /\ win # {}
-                /\ db.budget
+                /\ (db.budget = "full" \/ (db.budget = "few" /\ ~SaveWithTooFewCallsWaits))
                 /\ run' = [run EXCEPT !.job = "flushing", !.lo = lo, !.cut = cut,
+                                      !.short = (db.budget = "few"),
                                       !.aborted = FALSE]
                 /\ UNCHANGED db
   /\ UNCHANGED <<bad, saw>>
@@ -259,7 +273,7 @@ JobStarts ==
 FlushWrites ==
   /\ run.job = "flushing"
   /\ LET win == Window(run.lo, run.cut)
-     IN /\ db' = [db EXCEPT !.mem = WriteMemory(win),
+     IN /\ db' = [db EXCEPT !.mem = WriteMemory(win, run.short),
                             !.flushed = IF WatermarkMovesAtFirstWrite
                                           THEN Max(@, run.cut) ELSE @]
         /\ bad' = [bad EXCEPT !.doubleWithinRun = @ \/ DoubleWithin(win),
@@ -278,7 +292,8 @@ FlushWrites ==
 FlushReturns ==
   /\ run.job \in {"flushing", "wrote"}
   /\ db' = [db EXCEPT !.flushed = Max(@, run.cut),
-                      !.mem = IF run.job = "wrote" THEN @ ELSE ReadMemory(Window(run.lo, run.cut))]
+                      !.mem = IF run.job = "wrote" \/ run.short
+                                THEN @ ELSE ReadMemory(Window(run.lo, run.cut))]
   /\ run' = [run EXCEPT !.job = IF run.aborted THEN "idle" ELSE "summarizing"]
   /\ UNCHANGED <<bad, saw>>
 
@@ -321,7 +336,7 @@ TurnFlushesInRam ==
   /\ ~run.ramFlushed
   /\ LET win == {s \in Seqs : s > TailStart /\ db.ent[s].kind = "model"}
      IN /\ win # {}
-        /\ db' = [db EXCEPT !.mem = WriteMemory(win)]
+        /\ db' = [db EXCEPT !.mem = WriteMemory(win, FALSE)]
         /\ bad' = [bad EXCEPT !.doubleWithinRun = @ \/ DoubleWithin(win),
                               !.doubleAcrossRestart = @ \/ DoubleAcross(win)]
   /\ run' = [run EXCEPT !.ramFlushed = TRUE]

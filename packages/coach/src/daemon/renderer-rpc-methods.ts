@@ -1,20 +1,13 @@
-import {
-  CHAT_FEED_RPC_METHOD_NAMES,
-  COACH_TIMELINE_RPC_METHOD_NAMES,
-  type CoachRpcMethodName,
-} from "@enduragent/coach-contract";
+import { CHAT_FEED_RPC_METHOD_NAMES, type CoachRpcMethodName } from "@enduragent/coach-contract";
 
 export const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   ...CHAT_FEED_RPC_METHOD_NAMES,
-  "getChatAttachmentComposer",
   "saveChatAttachmentDraftText",
   "removeChatAttachment",
   "retryChatAttachment",
   "selectChatAttachmentWorkout",
-  "clearChatAttachmentDraft",
-  ...COACH_TIMELINE_RPC_METHOD_NAMES,
+  "answerCoachCard",
   "getAthleteState",
-  "getPlanningReadModel",
   "plan.list",
   "plan.close",
   "plan.calendar",
@@ -34,7 +27,6 @@ export const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "getSpendSummary",
   "setDailySpendCap",
   "selfTest",
-  "listPlanningRequests",
   "plan_creation.start",
   "plan_creation.set",
   "plan_creation.quick_change",

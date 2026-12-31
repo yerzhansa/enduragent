@@ -347,7 +347,7 @@ describe.skipIf(!ENABLED)("real codex app-server", () => {
   );
 
   it(
-    "preserves the must-preserve tokens through a real compaction and a real memory flush",
+    "preserves the must-preserve tokens through a real compaction and a real one-shot answer",
     async () => {
       const binaryPath = await resolveBinaryPath();
       const llm = new LLM(codexAgentConfig(binaryPath), llmTestPorts());
@@ -385,7 +385,7 @@ describe.skipIf(!ENABLED)("real codex app-server", () => {
           bridgePorts(binaryPath),
         ),
         240_000,
-        "real memory flush",
+        "real one-shot answer",
       );
 
       const artifact = JSON.parse(

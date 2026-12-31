@@ -187,7 +187,7 @@ describe("the sender, in the real coach process", () => {
     live = await liveChat("plan-check");
     void live.invocations.invoke({ key: "desktop" }, () => other.opened);
     await live.send("One");
-    const { reply } = await live.until((state) => state.reply?.activity, "thinking");
+    const { reply } = await live.until((state) => state.reply !== null, true);
     await live.spendsMoreThan(CAP_USD);
     other.open();
     const state = await live.quiet();

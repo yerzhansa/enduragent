@@ -563,7 +563,19 @@
       "title": "應用程式",
       "unavailable": "無法使用更新",
       "version": "版本 {{version}}",
-      "versionUnknown": "未知"
+      "versionUnknown": "未知",
+      "available": "有更新可用",
+      "confirmDownload": "Windows 正在等待你確認下載",
+      "downloadAction": "下載更新",
+      "downloadingUpdate": "正在下載更新",
+      "downloadingUpdateMilestone": "正在下載更新 — {{percent}}%",
+      "downloadingUpdateProgress": "正在下載更新 — {{percent}}%（{{transferred}} / {{total}} MB）",
+      "downloadingUpdateProgressWithSpeed": "正在下載更新 — {{percent}}%（{{transferred}} / {{total}} MB · {{speed}} MB/s）",
+      "installWindowDetail": "這可能需要幾分鐘，Windows 可能會要求確認。",
+      "notInstalled": "未能安裝更新",
+      "notStarted": "更新未開始。請重試",
+      "ready": "更新已準備就緒",
+      "restartingUpdate": "正在重新啟動以安裝更新"
     },
     "athlete": {
       "futurePrefix": "日後的騎乘 — ",
@@ -1238,7 +1250,9 @@
     "update": {
       "installVersion": "重新啟動並更新至 {{version}} 版",
       "restarting": "正在重新啟動…",
-      "restartingVersion": "正在重新啟動以安裝 {{version}} 版更新"
+      "restartingVersion": "正在重新啟動以安裝 {{version}} 版更新",
+      "availableVersion": "有 {{version}} 版更新可用",
+      "downloadVersion": "下載更新 {{version}}"
     },
     "views": {
       "activityReview": "活動回顧",
@@ -1833,20 +1847,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "無法使用 {{operatingSystem}} 加密。請確認鑰匙圈可用後再試。",
       "windowsIdentityFailed": "{{operatingSystem}} 桌面應用程式身分繫結失敗",
-      "windowsUnavailable": "無法使用 {{operatingSystem}} 憑證加密（DPAPI）。請結束並重新開啟 {{product}} 後再試。",
       "windowsUserDataFailed": "{{operatingSystem}} 使用者資料繫結失敗"
     },
     "filePicker": {
-      "activityFormat": "{{format}} 活動",
       "attach": "附加",
       "attachTitle": "將檔案附加至聊天",
-      "exportRideTitle": "將騎乘匯出為 {{format}}",
       "exportWorkoutsTitle": "將已安排的訓練課表匯出為 {{format}}",
       "pastedImage": "貼上的圖片{{extension}}",
       "rideFiles": "騎乘檔案",
-      "rideImportDescription": "從 {{computer}} 新增 FIT、TCX 或 GPX 檔案。也可以將檔案拖放至視窗中。",
       "supportedFiles": "支援的檔案",
       "workoutArchive": "訓練課表壓縮檔"
     },
@@ -2519,7 +2528,6 @@
     },
     "reply": {
       "notComplete": "這則回覆不完整。",
-      "readingData": "正在檢查訓練資料…",
       "stopFailed": "無法停止回覆，請再按一次「停止」。",
       "thinking": "教練正在回覆…"
     },

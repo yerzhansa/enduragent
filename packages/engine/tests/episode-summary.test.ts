@@ -128,6 +128,45 @@ describe("digest episodes", () => {
     ]);
   });
 
+  it("drops what the coach said, the results of tools and the end of a long message", () => {
+    const rideDay = entry(1, "1998-03-02", `${"long ".repeat(40)}and my knee hurts`);
+    const digest = buildDigest([
+      {
+        ...rideDay,
+        messages: [
+          ...rideDay.messages,
+          {
+            role: "tool",
+            content: [
+              {
+                type: "tool-result",
+                toolCallId: "call-1",
+                toolName: "get_activity",
+                output: { type: "text", value: "Ride of 84 km" },
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    expect(digest.split("\n").slice(1)).toEqual([
+      "[1998-03-02]",
+      `- Athlete: ${"long ".repeat(32)}`,
+    ]);
+  });
+
+  it("drops the newest lines first when it is full", () => {
+    const digest = buildDigest(
+      Array.from({ length: 60 }, (_, index) =>
+        entry(index + 1, "1998-03-02", `Message ${index} ${"word ".repeat(40)}`),
+      ),
+    );
+    const named = [...digest.matchAll(/Athlete: Message (\d+) /gu)].map(([, at]) => Number(at));
+
+    expect(named).toEqual(Array.from({ length: 22 }, (_, index) => index));
+  });
+
   it("stays within 4,000 characters and says how many lines it left out", () => {
     const many = Array.from({ length: 200 }, (_, index) =>
       entry(index + 1, "1998-03-02", `Message ${index} ${"word ".repeat(30)}`),

@@ -568,7 +568,19 @@
       "title": "Applicazione",
       "unavailable": "Aggiornamenti non disponibili",
       "version": "Versione {{version}}",
-      "versionUnknown": "sconosciuta"
+      "versionUnknown": "sconosciuta",
+      "available": "È disponibile un aggiornamento",
+      "confirmDownload": "Windows ti chiede di confermare il download",
+      "downloadAction": "Scarica l’aggiornamento",
+      "downloadingUpdate": "Download dell’aggiornamento",
+      "downloadingUpdateMilestone": "Download dell’aggiornamento — {{percent}}%",
+      "downloadingUpdateProgress": "Download dell’aggiornamento — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Download dell’aggiornamento — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Può richiedere qualche minuto e Windows potrebbe chiederti conferma.",
+      "notInstalled": "L’aggiornamento non è stato installato",
+      "notStarted": "L’aggiornamento non è iniziato. Riprova",
+      "ready": "È pronto un aggiornamento",
+      "restartingUpdate": "Riavvio per installare l’aggiornamento"
     },
     "athlete": {
       "futurePrefix": "Per le uscite future: ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Riavvia per aggiornare alla versione {{version}}",
       "restarting": "Riavvio…",
-      "restartingVersion": "Riavvio per installare l’aggiornamento alla versione {{version}}"
+      "restartingVersion": "Riavvio per installare l’aggiornamento alla versione {{version}}",
+      "availableVersion": "È disponibile l’aggiornamento alla versione {{version}}",
+      "downloadVersion": "Scarica l’aggiornamento {{version}}"
     },
     "views": {
       "activityReview": "Revisione attività",
@@ -1887,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "La crittografia di {{operatingSystem}} non è disponibile. Assicurati che il portachiavi sia accessibile, poi riprova.",
       "windowsIdentityFailed": "Associazione dell'identità dell'app desktop non riuscita su {{operatingSystem}}",
-      "windowsUnavailable": "La crittografia delle credenziali di {{operatingSystem}} (DPAPI) non è disponibile. Chiudi e riapri {{product}}, poi riprova.",
       "windowsUserDataFailed": "Associazione dei dati utente non riuscita su {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "Attività {{format}}",
       "attach": "Allega",
       "attachTitle": "Allega file alla chat",
-      "exportRideTitle": "Esporta uscita in formato {{format}}",
       "exportWorkoutsTitle": "Esporta allenamenti pianificati in formato {{format}}",
       "pastedImage": "Immagine incollata{{extension}}",
       "rideFiles": "File delle uscite",
-      "rideImportDescription": "Aggiungi file FIT, TCX o GPX da {{computer}}. Puoi anche trascinarli nella finestra.",
       "supportedFiles": "File supportati",
       "workoutArchive": "Archivio di allenamenti"
     },
@@ -2594,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Questa risposta non è completa.",
-      "readingData": "Verifica dei tuoi dati di allenamento…",
       "stopFailed": "Impossibile interrompere la risposta. Premi di nuovo Interrompi.",
       "thinking": "Il coach sta rispondendo…"
     },

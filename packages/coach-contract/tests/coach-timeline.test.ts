@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AnswerCoachCardRpcParamsSchema,
   ConversationMigrationRpcResultSchema,
   DeleteConversationHistoryRpcParamsSchema,
   DeleteConversationHistoryRpcResultSchema,
@@ -138,5 +139,22 @@ describe("coach timeline RPC schemas", () => {
         failureCode: "Here are my notes from the weekend rides.",
       }),
     ).toThrow();
+  });
+
+  it("takes only the two card answers and refuses free text beside them", () => {
+    const planned = { answer: "ride-as-planned", localDay: "1998-07-06" };
+    const notNow = { answer: "not-now", changeId: "0".repeat(26) };
+    for (const answer of [planned, notNow]) {
+      expect(AnswerCoachCardRpcParamsSchema.parse(answer)).toEqual(answer);
+      expect(
+        AnswerCoachCardRpcParamsSchema.safeParse({ ...answer, text: "Easier please" }).success,
+      ).toBe(false);
+    }
+    for (const refused of [
+      { ...planned, answer: "make-it-easier" },
+      { ...notNow, changeId: "change" },
+    ]) {
+      expect(AnswerCoachCardRpcParamsSchema.safeParse(refused).success).toBe(false);
+    }
   });
 });

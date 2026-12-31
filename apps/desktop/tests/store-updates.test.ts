@@ -90,15 +90,6 @@ describe("the switch of the Windows Store updates", () => {
   });
 });
 
-describe("the main window during a Store install", () => {
-  it("is held by the controller of the Store updates", () => {
-    const source = readFileSync(new URL("../src/main/index.ts", import.meta.url), "utf8");
-    const start = source.indexOf("residency = createDesktopResidency({");
-    const wiring = source.slice(start, source.indexOf("\n    });", start));
-    expect(wiring).toContain("holdMainWindow: storeUpdates?.isInstallRequested,");
-  });
-});
-
 describe("the updates of a Store install", () => {
   it("load the module of the package and ask with the main window as the owner", async () => {
     vi.useFakeTimers();
@@ -143,11 +134,19 @@ describe("the updates of a Store install", () => {
       expect(updates?.state()).toEqual({ status: "available", version: "0.19.0" });
       updates?.download?.();
       await vi.advanceTimersByTimeAsync(0);
-      expect(updates?.state()).toEqual({ status: "downloaded", version: "0.19.0" });
+      expect(updates?.state()).toEqual({
+        status: "downloaded",
+        version: "0.19.0",
+        store: true,
+      });
       expect(subject.app.quit).not.toHaveBeenCalled();
       updates?.restart();
       await vi.advanceTimersByTimeAsync(0);
-      expect(updates?.state()).toEqual({ status: "installing", version: "0.19.0", mayAsk: true });
+      expect(updates?.state()).toEqual({
+        status: "installing",
+        version: "0.19.0",
+        installCall: "window",
+      });
       expect(subject.window.restore).toHaveBeenCalledTimes(minimized ? 1 : 0);
       expect(subject.window.show).toHaveBeenCalledOnce();
       expect(subject.app.quit).toHaveBeenCalledOnce();

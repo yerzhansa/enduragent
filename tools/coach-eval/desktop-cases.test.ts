@@ -1,5 +1,5 @@
 import { asSchema, type Tool } from "ai";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import type { ModelTransport, ModelTransportRequest } from "@enduragent/engine";
 import type { GenerateResult } from "@enduragent/engine/sport";
 import { PlanningReadModelSchema } from "@enduragent/coach-contract";
@@ -18,6 +18,13 @@ import {
   createPlanChangeCheckTool,
   createPlanChangeRequestTool,
 } from "../../packages/engine/src/agent/plan-change-request-tool.js";
+
+vi.hoisted(function fixTheClockBeforeTheCasesLoad() {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("1998-03-03T10:30:00.000Z") });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 const HANG_LIMIT_MS = 100_000;
 

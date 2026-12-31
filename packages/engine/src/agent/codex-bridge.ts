@@ -4,7 +4,7 @@ import { asSchema, safeValidateTypes } from "@ai-sdk/provider-utils";
 import type { FinishReason, LanguageModelUsage, ModelMessage, ToolSet } from "ai";
 
 import type { FailureReason, LoggerPort } from "../host-ports.js";
-import type { GenerateOpts, GenerateResult } from "../llm-types.js";
+import type { GenerateOpts, GenerateResult, RouteResult } from "../llm-types.js";
 import { lastTextIn } from "../reply-end.js";
 import type { ReplyStep } from "../sport.js";
 import { markProviderAuthFailure } from "../provider-auth-failure.js";
@@ -344,7 +344,7 @@ export async function codexGenerateText(
     classifyFailure: (error: unknown) => FailureReason;
     logger?: LoggerPort;
   },
-): Promise<GenerateResult> {
+): Promise<RouteResult> {
   if (isAstraModelId(opts.modelId)) {
     throw new Error("GPT-6 Astra is not enabled for this connection; use the public OpenAI API.");
   }
@@ -514,6 +514,7 @@ export async function codexGenerateText(
     usage: mapUsage(lastResult.usage),
     totalUsage: accumulated === null ? undefined : mapUsage(accumulated),
     steps: replySteps.length,
+    toolsOffered: Object.keys(opts.tools ?? {}),
     replySteps,
     cost:
       accumulated === null

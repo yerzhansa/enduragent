@@ -22,14 +22,6 @@ vi.mock("@enduragent/coach-contract", async (original) => {
 
 const TOKEN = "a".repeat(43);
 const CHAT_FEED = new Set(["chat.watch", "chat.act"]);
-const DESKTOP_CHAT_OWNED = new Set([
-  "chat",
-  "stopChat",
-  "getCoachDecision",
-  "answerCoachDecision",
-  "skipCoachDecision",
-  "resumeCoachDecision",
-]);
 const METHODS = Object.keys(COACH_RPC_METHOD_REGISTRY).filter((name) => !CHAT_FEED.has(name));
 
 describe("a request whose operation fails", () => {
@@ -75,7 +67,7 @@ describe("a request whose operation fails", () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     };
     for (const method of METHODS) {
-      const params = { chatId: DESKTOP_CHAT_OWNED.has(method) ? "cli" : "desktop" };
+      const params = { chatId: method === "chat" ? "cli" : "desktop" };
       socket.send(JSON.stringify({ jsonrpc: "2.0", id: method, method, params }));
     }
     return answers;

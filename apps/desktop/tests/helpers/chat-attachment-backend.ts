@@ -164,13 +164,7 @@ export class ChatAttachmentBackend {
             ),
           );
         }
-        if (request.method === "clearChatAttachmentDraft") {
-          return response(await this.requireComposer().clear(String(request.params.chatId)));
-        }
         if (request.method === "resumePlanningRequests") return response({ deliveries: [] });
-        if (request.method === "listPlanningRequests") {
-          return response({ deliveries: [], planCreation: null });
-        }
         return base.onRequest(value);
       },
     };

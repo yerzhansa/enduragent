@@ -52,8 +52,6 @@ export type EvalData =
 
 const RECORDED_MEMORY_WRITES: ReadonlySet<string> = new Set([
   "writeSection",
-  "renameSection",
-  "renameSections",
   "appendDailyNote",
   "appendEvent",
   "savePlan",

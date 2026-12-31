@@ -1,7 +1,6 @@
 import { readImportArtifact } from "./import-report.js";
 import { assertValidAddress } from "../archive/paths.js";
 import { sortKeys } from "../store/canonical-json.js";
-import { createDedupConfirmationRepository } from "../store/dedup-confirmation-repository.js";
 import { deleteAllDerivedRowsInTransaction } from "./rebuild.js";
 import {
   createIntervalsSourceRepository,
@@ -19,7 +18,6 @@ import {
   type PlatformPresentation,
 } from "./source-ledger.js";
 import { FIT_INGEST_VERSION } from "./types.js";
-import { REPAIR_FIXERS, normalizeRepairFixerSettings, type RepairFixer } from "./repair/types.js";
 import type {
   FileReport,
   ImportBatch,
@@ -27,14 +25,12 @@ import type {
   ImportReportDeps,
   OrphanReport,
   PreparedFile,
-  PreparedRepairEvent,
 } from "./import-report.js";
 import { writeIncrementalCachesInTransaction } from "./incremental-cache.js";
 import { planClusters } from "./cluster-plan.js";
 import { orphanReports } from "./orphan-reports.js";
 import {
   rawRow,
-  readRepairFixerSettingsSnapshot,
   readSelectedSourceRows,
   readSourceRevisionState,
   sourcePresentationRow,
@@ -71,7 +67,6 @@ export { planClusters, type ClusterPlanningResult } from "./cluster-plan.js";
 export { createMaterializeClusterInTransaction } from "./materialize-cluster.js";
 export { orphanReports } from "./orphan-reports.js";
 export {
-  readRepairFixerSettings,
   readSelectedGenericRows,
   readSelectedSourceRows,
   readSourceArtifactRows,
@@ -126,27 +121,12 @@ function sameEnvelopeSemantics(left: string, right: string): boolean {
   );
 }
 
-export interface RepairFixerSettingChange {
-  readonly fixer: RepairFixer;
-  readonly enabled: boolean;
-}
-
-export interface RepairFixerSettingChangeResult {
-  readonly changed: boolean;
-  readonly rebuilt: boolean;
-  readonly from: boolean;
-  readonly to: boolean;
-  readonly ingest_version: typeof FIT_INGEST_VERSION;
-}
-
 type GlobalReplanRequest =
   | { readonly kind: "import"; readonly batch: ImportBatch }
-  | { readonly kind: "repair-fixer-setting"; readonly change: RepairFixerSettingChange }
   | { readonly kind: "upstream-window"; readonly window: UpstreamActivityWindow };
 
 type GlobalReplanResult =
   | { readonly kind: "import"; readonly report: ImportReport }
-  | { readonly kind: "repair-fixer-setting"; readonly result: RepairFixerSettingChangeResult }
   | { readonly kind: "upstream-window"; readonly result: UpstreamActivityWindowResult };
 
 function exactPrepared(left: PreparedFile, right: PreparedFile): boolean {
@@ -182,34 +162,6 @@ async function runGlobalReplan(
   if (metadata.length !== 1) throw new Error("ingest metadata invariant mismatch");
   const storedVersion = integer(metadata[0]?.ingest_version, "ingest version");
   if (storedVersion > deps.ingestVersion) throw new Error("store uses newer ingest semantics");
-  const repairSnapshot = await readRepairFixerSettingsSnapshot(deps.store);
-  let targetSettings = repairSnapshot.settings;
-  let settingFrom: boolean | undefined;
-  let settingChanged = false;
-  if (request.kind === "repair-fixer-setting") {
-    if (!REPAIR_FIXERS.includes(request.change.fixer)) throw new TypeError("invalid repair fixer");
-    if (typeof request.change.enabled !== "boolean") {
-      throw new TypeError("repair fixer enabled must be boolean");
-    }
-    settingFrom = repairSnapshot.settings[request.change.fixer];
-    settingChanged = settingFrom !== request.change.enabled;
-    targetSettings = normalizeRepairFixerSettings({
-      ...repairSnapshot.settings,
-      [request.change.fixer]: request.change.enabled,
-    });
-    if (!settingChanged && storedVersion === FIT_INGEST_VERSION) {
-      return {
-        kind: "repair-fixer-setting",
-        result: {
-          changed: false,
-          rebuilt: false,
-          from: settingFrom,
-          to: settingFrom,
-          ingest_version: FIT_INGEST_VERSION,
-        },
-      };
-    }
-  }
   const persistedSourceRows = await readSelectedSourceRows(deps.store);
   const retirementRows = await readRetirementRows(deps.store);
   const retirement = planRetirement(
@@ -265,7 +217,7 @@ async function runGlobalReplan(
   const incomingAddresses = new Map<string, PreparedAddress>();
   for (const input of files) {
     const file = await readImportArtifact(input);
-    const result = await measure("archive-decode", () => deps.prepareFile(file, targetSettings));
+    const result = await measure("archive-decode", () => deps.prepareFile(file));
     if (result.outcome === "quarantined") {
       const archived = await measure("archive-decode", () =>
         deps.archive.quarantine(file.bytes, file.ext, `${canonical(result.quarantine)}\n`),
@@ -326,10 +278,7 @@ ORDER BY sha256 COLLATE BINARY ASC`)
     const bytes = await measure("archive-decode", () => deps.archive.readArtifact(path));
     if (bytes.byteLength !== row.bytes) throw new Error("persisted raw byte count mismatch");
     const result = await measure("archive-decode", () =>
-      deps.prepareFile(
-        { input_path: path, bytes, ext: row.ext as "fit" | "tcx" | "gpx" },
-        targetSettings,
-      ),
+      deps.prepareFile({ input_path: path, bytes, ext: row.ext as "fit" | "tcx" | "gpx" }),
     );
     if (result.outcome !== "prepared") throw new Error("persisted raw artifact is quarantined");
     if (
@@ -408,18 +357,12 @@ ORDER BY sha256 COLLATE BINARY ASC`)
 
   const candidates: Candidate[] = [];
   const summaries: DedupCandidateSummary[] = [];
-  const eventsByCandidate = new Map<string, readonly PreparedRepairEvent[]>();
   for (const { prepared, row } of [...allAddresses.values()].sort((a, b) =>
     compareText(a.row.sha256, b.row.sha256),
   )) {
     if (retiredRawFiles.has(row.sha256)) continue;
     candidates.push(...prepared.candidates);
     summaries.push(...prepared.summaries);
-    for (const candidate of prepared.candidates)
-      eventsByCandidate.set(
-        candidate.id,
-        prepared.repair_events.filter((event) => event.candidate_id === candidate.id),
-      );
   }
   for (const presentation of [...allPlatforms.values()].sort((a, b) =>
     compareText(a.row.id, b.row.id),
@@ -428,7 +371,6 @@ ORDER BY sha256 COLLATE BINARY ASC`)
     candidates.push(presentation.candidate);
     summaries.push(presentation.summary);
   }
-  const confirmations = await createDedupConfirmationRepository(deps.store).readAll();
   const settingRows = (
     await deps.store.all(
       "SELECT sport, session_cluster_conventions_json FROM sport_settings ORDER BY sport COLLATE BINARY ASC",
@@ -442,19 +384,12 @@ ORDER BY sha256 COLLATE BINARY ASC`)
   }));
   const plannedRawState = canonical(persistedRawRows);
   const plannedSourceState = canonical({ selected: persistedSourceRows, revisions: revisionState });
-  const plannedConfirmationState = canonical(confirmations);
   const plannedSettingState = canonical(settingRows);
-  const plannedRepairSettingState = repairSnapshot.canonicalRows;
   const plannedRetirementState = retirementState(retirementRows, retiredRawFiles);
   const clusterPlan = await measure("topology", () =>
-    planClusters(
-      { candidates, summaries, confirmations, settings: settingRows, eventsByCandidate },
-      deps,
-    ),
+    planClusters({ candidates, summaries, settings: settingRows }, deps),
   );
-  const { dedup, bricks, planned, clusterReports, finalKeyByCandidate, incrementalClusters } =
-    clusterPlan;
-  const members = new Set(summaries.map((summary) => summary.member_id));
+  const { dedup, planned, clusterReports, finalKeyByCandidate, incrementalClusters } = clusterPlan;
   const incomingRows = [...incomingAddresses.values()].sort((a, b) =>
     compareText(a.row.sha256, b.row.sha256),
   );
@@ -480,7 +415,6 @@ ORDER BY sha256 COLLATE BINARY ASC`)
       ).map(rawRow);
       const currentSourceRows = await readSelectedSourceRows(deps.store);
       const currentRevisionState = await readSourceRevisionState(deps.store);
-      const currentConfirmations = await createDedupConfirmationRepository(deps.store).readAll();
       const currentSettings = (
         await deps.store.all(
           "SELECT sport, session_cluster_conventions_json FROM sport_settings ORDER BY sport COLLATE BINARY ASC",
@@ -492,7 +426,6 @@ ORDER BY sha256 COLLATE BINARY ASC`)
             ? null
             : string(row.session_cluster_conventions_json, "setting conventions"),
       }));
-      const currentRepairSettings = await readRepairFixerSettingsSnapshot(deps.store);
       const currentRetirementState = retirementState(
         await readRetirementRows(deps.store),
         await readRetiredRawFiles(deps.store, retirement.retiredExternalIds),
@@ -503,28 +436,10 @@ ORDER BY sha256 COLLATE BINARY ASC`)
         canonical(currentRawRows) !== plannedRawState ||
         canonical({ selected: currentSourceRows, revisions: currentRevisionState }) !==
           plannedSourceState ||
-        canonical(currentConfirmations) !== plannedConfirmationState ||
         canonical(currentSettings) !== plannedSettingState ||
-        currentRepairSettings.canonicalRows !== plannedRepairSettingState ||
         currentRetirementState !== plannedRetirementState
       ) {
         throw new Error("ingest inputs changed during planning");
-      }
-      if (request.kind === "repair-fixer-setting" && settingChanged) {
-        if (request.change.enabled) {
-          await deps.store.run(
-            "INSERT INTO repair_fixer_settings (fixer, enabled) VALUES (?, 1) ON CONFLICT(fixer) DO NOTHING",
-            [request.change.fixer],
-          );
-        } else {
-          await deps.store.run("DELETE FROM repair_fixer_settings WHERE fixer = ?", [
-            request.change.fixer,
-          ]);
-        }
-        const updatedRepairSettings = await readRepairFixerSettingsSnapshot(deps.store);
-        if (canonical(updatedRepairSettings.settings) !== canonical(targetSettings)) {
-          throw new Error("repair fixer settings update mismatch");
-        }
       }
       const rideStateBefore =
         request.kind === "import" ? null : await readSessionCandidates(deps.store, deps.hashKey);
@@ -633,7 +548,7 @@ ORDER BY sha256 COLLATE BINARY ASC`)
         final[0]?.ingest_version !== deps.ingestVersion
       )
         throw new Error("ingest metadata update failed");
-      orphans = await orphanReports(deps.store, members);
+      orphans = await orphanReports(deps.store);
       await deps.finalizeBatchInTransaction?.(deps.store, {
         source_artifact_inserted: sourceArtifactInserted,
         raw_file_inserted: [...insertedRaw.values()].filter(Boolean).length,
@@ -647,19 +562,6 @@ ORDER BY sha256 COLLATE BINARY ASC`)
   if (request.kind === "upstream-window") {
     return { kind: "upstream-window", result: retirementResult(retirement, true) };
   }
-  if (request.kind === "repair-fixer-setting") {
-    return {
-      kind: "repair-fixer-setting",
-      result: {
-        changed: settingChanged,
-        rebuilt: true,
-        from: present(settingFrom, "repair fixer setting"),
-        to: request.change.enabled,
-        ingest_version: FIT_INGEST_VERSION,
-      },
-    };
-  }
-
   const ownerByAddress = new Map<string, string>();
   for (const work of fileWork.filter((entry) => entry.report.outcome === "imported")) {
     const owner = ownerByAddress.get(work.address);
@@ -692,10 +594,6 @@ ORDER BY sha256 COLLATE BINARY ASC`)
       updates: { source_record: sourceUpdates, relinked_source_records: relinked },
       clusters: clusterReports,
       threshold_near_misses: dedup.threshold_near_misses,
-      overlap_watchlist: dedup.overlap_watchlist,
-      confirm_queue: dedup.confirm_queue,
-      applied_confirmations: dedup.applied_confirmations,
-      brick_groups: bricks.brick_groups,
       orphaned_overlays: orphans,
     },
   };
@@ -710,16 +608,6 @@ export async function importArtifactsWithReport(
   const result = await runGlobalReplan({ kind: "import", batch }, deps);
   if (result.kind !== "import") throw new Error("global replan result invariant mismatch");
   return result.report;
-}
-
-export async function applyRepairFixerSettingWithRebuild(
-  change: RepairFixerSettingChange,
-  deps: ImportReportDeps,
-): Promise<RepairFixerSettingChangeResult> {
-  const result = await runGlobalReplan({ kind: "repair-fixer-setting", change }, deps);
-  if (result.kind !== "repair-fixer-setting")
-    throw new Error("global replan result invariant mismatch");
-  return result.result;
 }
 
 export async function reconcileUpstreamActivityWindow(

@@ -9,6 +9,11 @@ function tokenCountWaitsForTools(userAgent: string): boolean {
   return version !== undefined && compareVersions(version, CODEX_TOKEN_COUNT_WAITS_FOR_TOOLS) >= 0;
 }
 
+export function modelMessageEnds(userAgent: string): (notification: CodexNotification) => boolean {
+  const reportsMessageEnd = tokenCountWaitsForTools(userAgent);
+  return ({ method }) => reportsMessageEnd && method === "thread/tokenUsage/updated";
+}
+
 function startsCompaction({ method, params }: CodexNotification): boolean {
   const { item } = (params ?? {}) as { item?: { type?: unknown } };
   return method === "item/started" && item?.type === "contextCompaction";
@@ -18,11 +23,9 @@ export function noteSeenAnswers(
   log: ToolCallLog,
   userAgent: string,
 ): (notification: CodexNotification) => void {
-  const reportsMessageEnd = tokenCountWaitsForTools(userAgent);
+  const endsMessage = modelMessageEnds(userAgent);
   return (notification) => {
     if (startsCompaction(notification)) log.sessionShortened();
-    if (reportsMessageEnd && notification.method === "thread/tokenUsage/updated") {
-      log.messageEnded();
-    }
+    if (endsMessage(notification)) log.messageEnded();
   };
 }

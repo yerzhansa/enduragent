@@ -523,7 +523,19 @@
       "title": "Aplicação",
       "unavailable": "Atualizações indisponíveis",
       "version": "Versão {{version}}",
-      "versionUnknown": "desconhecida"
+      "versionUnknown": "desconhecida",
+      "available": "Há uma atualização disponível",
+      "confirmDownload": "O Windows está a pedir-te que confirmes que queres descarregar a atualização",
+      "downloadAction": "Descarregar atualização",
+      "downloadingUpdate": "A descarregar a atualização",
+      "downloadingUpdateMilestone": "A descarregar a atualização — {{percent}}%",
+      "downloadingUpdateProgress": "A descarregar a atualização — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "A descarregar a atualização — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Isto pode demorar alguns minutos, e o Windows pode pedir-te que confirmes.",
+      "notInstalled": "A atualização não foi instalada",
+      "notStarted": "A atualização não foi iniciada. Tenta novamente",
+      "ready": "Há uma atualização pronta a instalar",
+      "restartingUpdate": "A reiniciar para instalar a atualização"
     },
     "athlete": {
       "futurePrefix": "Para voltas futuras: ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Reiniciar para atualizar para a versão {{version}}",
       "restarting": "A reiniciar…",
-      "restartingVersion": "A reiniciar para instalar a atualização para a versão {{version}}"
+      "restartingVersion": "A reiniciar para instalar a atualização para a versão {{version}}",
+      "availableVersion": "Está disponível a atualização para a versão {{version}}",
+      "downloadVersion": "Descarregar atualização {{version}}"
     },
     "views": {
       "activityReview": "Revisão de atividades",
@@ -1887,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "A encriptação de {{operatingSystem}} está indisponível. Confirma que o porta-chaves está disponível e tenta novamente.",
       "windowsIdentityFailed": "Falha na associação da identidade da aplicação de computador em {{operatingSystem}}",
-      "windowsUnavailable": "A encriptação de credenciais (DPAPI) de {{operatingSystem}} está indisponível. Encerra e volta a abrir {{product}} e tenta novamente.",
       "windowsUserDataFailed": "Falha na associação dos dados do utilizador em {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "Atividade {{format}}",
       "attach": "Anexar",
       "attachTitle": "Anexar ficheiros à conversa",
-      "exportRideTitle": "Exportar volta como {{format}}",
       "exportWorkoutsTitle": "Exportar treinos planeados como {{format}}",
       "pastedImage": "Imagem colada{{extension}}",
       "rideFiles": "Ficheiros de voltas",
-      "rideImportDescription": "Adiciona ficheiros FIT, TCX ou GPX a partir de {{computer}}. Também os podes largar na janela.",
       "supportedFiles": "Ficheiros suportados",
       "workoutArchive": "Arquivo de treinos"
     },
@@ -2594,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Esta resposta não está completa.",
-      "readingData": "A verificar os teus dados de treino…",
       "stopFailed": "Não foi possível parar a resposta. Carrega outra vez em Parar.",
       "thinking": "O treinador está a responder…"
     },

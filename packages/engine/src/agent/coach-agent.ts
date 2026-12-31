@@ -32,12 +32,14 @@ import type {
 } from "../host-ports.js";
 import type { Sport } from "../sport.js";
 import { getEffectiveSections } from "../sport/effective-sections.js";
+import { holdsText, recordNotShown } from "../sport/shown-sections.js";
 import {
   ATHLETE_CONTEXT_MAX_CHARS,
   buildPlanCoachSystemPrompt,
   buildSystemPrompt,
   PLAN_COACH_AUTHORITY_RULES,
   planCoachRuleBlocks,
+  sectionsNotShown,
   staticRuleBlocks,
   type WorkoutRuleOptions,
 } from "./system-prompt.js";
@@ -45,6 +47,7 @@ import { computeTemplateHash, sha256_16 } from "./prompt-lineage.js";
 import { keepInterruptedTurn, turnLineage } from "./interrupted-turn.js";
 import { drainSessionLocks, withSessionLock } from "./session-lock.js";
 import { createTurnContext } from "./turn-context.js";
+import { nameSavedNotes } from "./saved-notes.js";
 import {
   ATTACHMENT_TEXT_MAX_CHARS,
   ATTACHMENT_TEXT_TRUNCATION_NOTICE,
@@ -144,8 +147,6 @@ const RATE_LIMIT_FALLBACK_BASE_MS = 5_000;
 const RATE_LIMIT_FALLBACK_MULTIPLIER = 2;
 const RATE_LIMIT_FALLBACK_MAX_MS = 30_000;
 const RATE_LIMIT_MAX_WAIT_MS = 120_000;
-
-const SECTION_UPDATED_STAMP = "_updated: ";
 
 function archiveMarker(archivedAt: string): string {
   return `Previous session archived at ${archivedAt}. The athlete is already shown a fresh-session notice; answer directly.`;
@@ -298,25 +299,17 @@ export class CoachAgent {
   }
 
   private toolsForTurn({ tools }: ChatTools): ToolSet {
-    if (!("memory_read" in tools) || this.hasUnshownMemorySection()) return tools;
+    const hidden = this.excludedSectionNames.map((name) => this.memory.readSection(name));
+    if (!("memory_read" in tools) || hidden.some(holdsText)) return tools;
     const { memory_read: _unshown, ...rest } = tools;
     return rest;
-  }
-
-  private hasUnshownMemorySection(): boolean {
-    return this.excludedSectionNames.some((name) => {
-      const body = this.memory.readSection(name);
-      if (body === null) return false;
-      if (!body.startsWith(SECTION_UPDATED_STAMP)) return body.trim() !== "";
-      const stampEnd = body.indexOf("\n");
-      return stampEnd !== -1 && body.slice(stampEnd + 1).trim() !== "";
-    });
   }
 
   async buildChatSystemPrompt(
     chatId: string,
     language: LanguageResolution | undefined,
     rules: WorkoutRuleOptions,
+    reply?: object,
   ): Promise<{ systemPrompt: string; athleteSnapshot: string | undefined }> {
     const planGate = this.memory.refreshPlanReadGate
       ? await this.memory.refreshPlanReadGate()
@@ -352,6 +345,10 @@ export class CoachAgent {
           cache: this.trainingContext,
         })
       : await loadAthleteSnapshotBlock(read);
+    const context = this.memory.getContext({ excludeSections: this.excludedSectionNames });
+    const { provider } = this.config.models.chat;
+    const notShown = sectionsNotShown(this.memory, context, this.excludedSectionNames, provider);
+    if (reply !== undefined) recordNotShown(reply, notShown);
     const systemPrompt = buildSystemPrompt(
       this.sport,
       this.memory,
@@ -360,6 +357,8 @@ export class CoachAgent {
       {
         outputLanguage: language,
         excludeSections: this.excludedSectionNames,
+        context,
+        onlyAddedTo: notShown.onlyAddedTo,
         ...rules,
         athleteSnapshot: athleteSnapshot ?? ATHLETE_SNAPSHOT_FALLBACK,
         planNone,
@@ -575,6 +574,7 @@ export class CoachAgent {
           chatId,
           ctx.language,
           chatTools.rules,
+          ctx,
         );
         const turnTools = this.toolsForTurn(chatTools);
         const contextProvenance = unionProvenance(
@@ -729,7 +729,7 @@ export class CoachAgent {
         const withNativeMedia = (): ModelMessage[] =>
           attachNativeMediaToCurrentUserMessage(
             messages,
-            providerUserMessage,
+            nameSavedNotes(providerUserMessage, ctx.savedNotes.before),
             turn?.nativeMedia ?? [],
           );
 
@@ -795,7 +795,6 @@ export class CoachAgent {
             this.persistSummaryToDailyNote(compacted.summary, compacted.summaryProvenance);
           }
           compactions++;
-          this.memory.reload();
         };
 
         const cacheKey = sha256_16(chatId);
@@ -831,7 +830,6 @@ export class CoachAgent {
             }
 
             let attemptObservedText = false;
-            ctx.savedNotes.told.clear();
             ctx.acted.clear();
             classifiedTerminalFailure = undefined;
             const onAttemptTextDelta = (delta: string): void => {

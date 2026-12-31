@@ -77,8 +77,8 @@ async function flushThrough(input: CompactionJobInput, flushedThroughSeq: number
   try {
     const messages = await port.readFlushWindow(flushedThroughSeq, cut);
     if (messages.length > 0) {
-      const maxSteps = Math.min(FLUSH_MAX_STEPS, run.modelCallsLeft());
-      if (maxSteps === 0) return;
+      const maxSteps = FLUSH_MAX_STEPS;
+      if (run.modelCallsLeft() < maxSteps) return;
       await chargedFlush(input, messages, maxSteps, () => {
         wrote = true;
         advancing ??= port.advanceFlushWatermark(cut).catch((error: unknown) => {

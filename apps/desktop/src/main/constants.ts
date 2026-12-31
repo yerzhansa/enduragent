@@ -9,11 +9,9 @@ export const DESKTOP_DOCUMENT_REGISTRATION_CHANNEL =
 export const DESKTOP_INITIAL_SETUP_STATUS_SETTLED_CHANNEL =
   "desktop:initial-setup-status-settled" as const;
 export const DESKTOP_TIMELINE_PAGE_CHANNEL = "desktop:get-timeline-page" as const;
-export const DESKTOP_ANSWER_COACH_CARD_CHANNEL = "desktop:answer-coach-card" as const;
 export const DESKTOP_CONVERSATION_HISTORY_CHANNEL = "desktop:get-conversation-history" as const;
 export const DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL =
   "desktop:delete-conversation-history" as const;
-export const DESKTOP_CONVERSATION_MIGRATION_CHANNEL = "desktop:get-conversation-migration" as const;
 export const DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL =
   "desktop:retry-conversation-migration" as const;
 export const DESKTOP_PLANNING_READ_CHANNEL = "desktop:planning:read" as const;
@@ -25,6 +23,7 @@ export const DESKTOP_CHAT_ATTACHMENT_SELECTION_LIMIT = 20;
 export const DESKTOP_ATHLETE_FEEDBACK_CHANNEL = "desktop:athlete-feedback" as const;
 export const DESKTOP_UPDATE_GET_CHANNEL = "desktop:update:get" as const;
 export const DESKTOP_UPDATE_CHECK_CHANNEL = "desktop:update:check" as const;
+export const DESKTOP_UPDATE_DOWNLOAD_CHANNEL = "desktop:update:download" as const;
 export const DESKTOP_UPDATE_RESTART_CHANNEL = "desktop:update:restart" as const;
 export const DESKTOP_UPDATE_STATE_CHANNEL = "desktop:update:state" as const;
 export const DESKTOP_INTERVALS_SIGN_IN_CHANNEL = "desktop:intervals:sign-in" as const;

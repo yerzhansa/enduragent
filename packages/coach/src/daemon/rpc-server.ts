@@ -44,6 +44,7 @@ import {
   type JsonRpcId,
   type SetDailySpendCapRpcParams,
   type SpendSummary,
+  type TurnEvent,
 } from "@enduragent/coach-contract";
 import { PlanCreationStoreError } from "@enduragent/kernel/planning";
 import { createRpcConnectionLog, withRpcMethod } from "../rpc-diagnostics.js";
@@ -70,7 +71,6 @@ import {
   isChatRpcMethod,
   refusedForDesktopChat,
   turnEventNotification,
-  type ChatTurnForwarder,
 } from "./chat-rpc.js";
 import { callConversationMethod, type ConversationRpcOperations } from "./conversation-rpc.js";
 import type { ChatWatch } from "../desktop-chat/feed.js";
@@ -863,10 +863,10 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
       let eventFailure: { readonly error: unknown } | undefined;
       let deliveryDetached = false;
       let result: unknown;
-      const forwardTurn: ChatTurnForwarder = (method, event) => {
+      const forwardTurn = (event: TurnEvent) => {
         if (eventFailure !== undefined) return;
         try {
-          void enqueueSerialized(state, turnEventNotification(generic.data.id, method, event));
+          void enqueueSerialized(state, turnEventNotification(generic.data.id, event));
         } catch (error) {
           eventFailure = { error };
         }
@@ -894,7 +894,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               const request = COACH_RPC_METHOD_REGISTRY.chat.requestSchema.parse(
                 generic.data.params,
               );
-              result = await input.engine.chat(request, (event) => forwardTurn("chat", event));
+              result = await input.engine.chat(request, forwardTurn);
               break;
             }
             case "chat.watch":
@@ -908,15 +908,12 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               result = await callChatMethod(
                 registry.wireName,
                 generic.data.params,
-                input.engine,
                 input.operations,
-                forwardTurn,
               );
               break;
             case "getTimelinePage":
             case "getConversationHistory":
             case "deleteConversationHistory":
-            case "getConversationMigration":
             case "retryConversationMigration":
             case "answerCoachCard": {
               const method = registry.wireName;
@@ -1038,7 +1035,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 generic.data.params,
               );
               if (input.operations.getLanguagePreference === undefined) {
-                throw new TypeError("Units preference operation is unavailable.");
+                throw new TypeError("Language preference operation is unavailable.");
               }
               result = await input.operations.getLanguagePreference(request);
               break;
@@ -1048,7 +1045,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 generic.data.params,
               );
               if (input.operations.setLanguagePreference === undefined) {
-                throw new TypeError("Units preference operation is unavailable.");
+                throw new TypeError("Language preference operation is unavailable.");
               }
               result = await input.operations.setLanguagePreference(request);
               break;
@@ -1091,16 +1088,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               COACH_RPC_METHOD_REGISTRY.selfTest.requestSchema.parse(generic.data.params);
               result = await input.selfTestOperations.selfTest((event) =>
                 forwardProgress("selfTest", event),
-              );
-              break;
-            case "listPlanningRequests":
-              if (input.operations.listPlanningRequests === undefined) {
-                throw new TypeError("Planning request list is unavailable.");
-              }
-              result = await input.operations.listPlanningRequests(
-                COACH_RPC_METHOD_REGISTRY.listPlanningRequests.requestSchema.parse(
-                  generic.data.params,
-                ),
               );
               break;
             case "plan_creation.start":
@@ -1187,11 +1174,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
       }
     };
     const invocationKey =
-      registry.wireName === "chat" ||
-      registry.wireName === "getCoachDecision" ||
-      registry.wireName === "answerCoachDecision" ||
-      registry.wireName === "skipCoachDecision" ||
-      registry.wireName === "resumeCoachDecision"
+      registry.wireName === "chat"
         ? (params.data as { readonly chatId: string }).chatId
         : undefined;
     let task: Promise<void>;

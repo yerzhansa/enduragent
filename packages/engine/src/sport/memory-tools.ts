@@ -2,6 +2,7 @@ import { tool, zodSchema } from "ai";
 import { z } from "zod";
 import type { MemorySectionSpec } from "../sport.js";
 import type { MemoryStorePort } from "../host-ports.js";
+import { getTurnContext } from "../agent/turn-context.js";
 import { isRealDateKey, parseDateKeyMs, MS_PER_DAY } from "./date-keys.js";
 import { truncateUtf16Safe } from "../text-truncate.js";
 import { DATE_KEY_RE } from "./date-schema.js";
@@ -14,14 +15,24 @@ import {
 } from "./ledger-event.js";
 import type { SourceProvenance } from "../provenance.js";
 import { UNKNOWN_PROVENANCE, unionProvenance } from "../provenance.js";
+import { withoutStamp } from "./lines-in-place.js";
+import { above, asOldPart, ownTextOf, SEND_ONLY_WHAT_IS_NEW } from "./memory-parts.js";
 import {
   dropsUnseenText,
   fitsInToolAnswer,
+  forgetTextWithoutItsAnswer,
+  isCutInInstructions,
+  isOnlyAddedTo,
+  recordGrown,
+  recordRefused,
   recordSaved,
   recordShown,
+  refusalToReplace,
   textForCoach,
+  wasRefusedInReply,
   type ToolCall,
 } from "./shown-sections.js";
+import { todayInTZ } from "./user-time.js";
 
 function bindMemoryToolResult(
   memory: MemoryStorePort,
@@ -39,34 +50,63 @@ function bindMemoryToolResult(
 function buildMemoryWriteDescription(sections: readonly MemorySectionSpec[]): string {
   const sectionList = sections.map((s) => `${s.name} (${s.hint ?? s.description})`).join("; ");
   return (
-    "Write to long-term memory (replaces section content) or daily notes. " +
+    "Write to long-term memory or daily notes. " +
     "If saved: false, save again and keep the currentContent facts that still hold. " +
     `Sections: ${sectionList}.`
   );
 }
 
-function refuseUnseenSave(
-  memory: MemoryStorePort,
-  section: string,
-  call: ToolCall,
-  bindProvenance: boolean,
-): unknown {
-  const currentContent = textForCoach(memory, section);
-  if (currentContent === undefined || !fitsInToolAnswer(currentContent)) {
-    return {
-      saved: false,
-      reason: `Nothing was replaced: "${section}" cannot be shown here in full. Save the new fact with type='daily'.`,
-    };
+interface UnseenSave {
+  readonly memory: MemoryStorePort;
+  readonly section: string;
+  readonly content: string;
+  readonly call: ToolCall;
+}
+
+const refusalOfATooLongSection = (section: string) => ({
+  saved: false,
+  reason: `Nothing was saved to "${section}": with this text it cannot be shown here in full. Save the new fact with type='daily'.`,
+});
+
+function addOnTop({ memory, section, content, call }: UnseenSave, today: string): unknown {
+  if (ownTextOf(content) === "") {
+    return { saved: false, reason: "This save has no text, so nothing was saved." };
   }
-  recordShown(memory, [section], "memory_write", call);
-  const refusal = {
-    saved: false,
-    reason:
-      `Nothing was replaced: "${section}" holds facts that you had not seen when you wrote this save. ` +
-      "Save again with the facts that still hold. " +
-      "If that is refused too, keep every line of currentContent in its order and add what changed.",
-    currentContent,
+  forgetTextWithoutItsAnswer(memory, section, call);
+  const stored = memory.readSection(section) ?? "";
+  const old = asOldPart(withoutStamp(stored));
+  const text = above(content, old, today);
+  if (text === old) {
+    const note = `This text stands on top of "${section}" already, so it was not written again.`;
+    return { saved: true, note };
+  }
+  if (!fitsInToolAnswer(text)) return refusalOfATooLongSection(section);
+  const provenance = unionProvenance(
+    memory.provenanceForSection?.(section),
+    getTurnContext(call)?.provenance.value ?? UNKNOWN_PROVENANCE,
+  );
+  memory.writeSection(section, text, "chat-tool", provenance);
+  recordGrown(memory, section, stored, call);
+  return {
+    saved: true,
+    note: `No stored text of "${section}" was changed or removed. Your text now stands above it. Next time ${SEND_ONLY_WHAT_IS_NEW}.`,
   };
+}
+
+function refuseOrAddOnTop(
+  save: UnseenSave,
+  { today, bindProvenance }: { today: string; bindProvenance: boolean },
+): unknown {
+  const { memory, section, call } = save;
+  const currentContent = textForCoach(memory, section);
+  const refusal = refusalToReplace(section, currentContent);
+  if (call.answerFits?.(refusal) === false) return addOnTop(save, today);
+  if (currentContent === undefined || !fitsInToolAnswer(currentContent)) {
+    return refusalOfATooLongSection(section);
+  }
+  if (wasRefusedInReply(section, call)) return addOnTop(save, today);
+  recordRefused(section, call);
+  recordShown(memory, [section], "memory_write", call);
   return bindProvenance
     ? bindToolResult(refusal, memory.provenanceForSection?.(section) ?? UNKNOWN_PROVENANCE)
     : refusal;
@@ -81,7 +121,7 @@ export function buildMemoryWriteInputSchema(sectionNames: [string, ...string[]])
       .enum(sectionNames)
       .optional()
       .describe(
-        "Memory section to write to. REQUIRED when type='memory' — the write replaces the section content.",
+        "Memory section to write to. REQUIRED when type='memory' — the write replaces the section content, unless your instructions name the section as only added to.",
       ),
     content: z.string().describe("The information to save"),
   });
@@ -298,7 +338,7 @@ export function createMemoryQueryTool(memory: MemoryStorePort, bindProvenance: b
 export function createMemoryTools(
   memory: MemoryStorePort,
   sections: readonly MemorySectionSpec[],
-  opts?: { bindProvenance?: boolean; injectedSectionNames?: readonly string[] },
+  opts?: { bindProvenance?: boolean; injectedSectionNames?: readonly string[]; tz?: string },
 ) {
   if (sections.length === 0) {
     throw new Error(
@@ -340,9 +380,13 @@ export function createMemoryTools(
           };
         }
         if (input.type === "memory" && input.section !== undefined) {
-          const hidden = hiddenNames.includes(input.section);
+          const hidden =
+            hiddenNames.includes(input.section) || isCutInInstructions(input.section, call);
+          const save = { memory, section: input.section, content: input.content, call };
+          const today = todayInTZ(opts?.tz ?? "UTC");
+          if (isOnlyAddedTo(input.section, call)) return addOnTop(save, today);
           if (hidden && dropsUnseenText(memory, input.section, input.content, call)) {
-            return refuseUnseenSave(memory, input.section, call, bindProvenance);
+            return refuseOrAddOnTop(save, { today, bindProvenance });
           }
           memory.writeSection(input.section, input.content, "chat-tool");
           if (hidden) recordSaved(memory, input.section, call);

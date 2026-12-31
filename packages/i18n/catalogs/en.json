@@ -1195,7 +1195,6 @@
     },
     "reply": {
       "notComplete": "This reply is not complete.",
-      "readingData": "Checking your training data…",
       "stopFailed": "Couldn’t stop the reply. Press Stop again.",
       "thinking": "Coach is replying…"
     },
@@ -1418,20 +1417,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "{{operatingSystem}} encryption is unavailable. Make sure Keychain is available, then try again.",
       "windowsIdentityFailed": "{{operatingSystem}} desktop identity binding failed",
-      "windowsUnavailable": "{{operatingSystem}} credential encryption (DPAPI) is unavailable. Quit and reopen {{product}}, then try again.",
       "windowsUserDataFailed": "{{operatingSystem}} user data binding failed"
     },
     "filePicker": {
-      "activityFormat": "{{format}} activity",
       "attach": "Attach",
       "attachTitle": "Attach files to Chat",
-      "exportRideTitle": "Export ride as {{format}}",
       "exportWorkoutsTitle": "Export planned workouts as {{format}}",
       "pastedImage": "Pasted image{{extension}}",
       "rideFiles": "Ride files",
-      "rideImportDescription": "Add FIT, TCX or GPX files from {{computer}}. You can also drop them onto the window.",
       "supportedFiles": "Supported files",
       "workoutArchive": "Workout archive"
     },
@@ -2103,24 +2097,36 @@
       "title": "Appearance"
     },
     "application": {
+      "available": "An update is available",
       "check": "Check for updates",
       "checkFailed": "Update check failed. Try again",
       "checking": "Checking for updates",
       "checkingAction": "Checking…",
+      "confirmDownload": "Windows is asking you to confirm the download",
       "current": "{{product}} is up to date",
+      "downloadAction": "Download update",
       "downloadFailed": "Update download failed. Try again",
       "downloading": "Downloading update {{version}}",
       "downloadingAction": "Downloading…",
       "downloadingMilestone": "Downloading update {{version}} — {{percent}}%",
       "downloadingProgress": "Downloading update {{version}} — {{percent}}% ({{transferred}} / {{total}} MB)",
       "downloadingProgressWithSpeed": "Downloading update {{version}} — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "downloadingUpdate": "Downloading update",
+      "downloadingUpdateMilestone": "Downloading update — {{percent}}%",
+      "downloadingUpdateProgress": "Downloading update — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Downloading update — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
       "downloadTimedOut": "Update download timed out. Quit and reopen {{product}} to try again.",
+      "installWindowDetail": "This can take a few minutes, and Windows may ask you to confirm.",
+      "notInstalled": "The update was not installed",
+      "notStarted": "The update did not start. Try again",
       "preparing": "Preparing update {{version}}…",
       "preparingAction": "Preparing…",
+      "ready": "An update is ready",
       "restart": "Restart to update to version {{version}}",
       "restartAction": "Restart to update",
       "restarting": "Restarting to install version {{version}}",
       "restartingAction": "Restarting…",
+      "restartingUpdate": "Restarting to install the update",
       "restartRequired": "Restart {{product}} to resume updates",
       "retry": "Try update again",
       "startFailed": "Updates could not start. Quit and reopen {{product}} to try again.",
@@ -2853,6 +2859,8 @@
       }
     },
     "update": {
+      "availableVersion": "Update version {{version}} is available",
+      "downloadVersion": "Download update {{version}}",
       "installVersion": "Restart to update to version {{version}}",
       "restarting": "Restarting…",
       "restartingVersion": "Restarting to install update version {{version}}"

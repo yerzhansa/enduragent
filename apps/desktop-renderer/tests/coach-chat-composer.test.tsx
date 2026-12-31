@@ -13,7 +13,6 @@ const REPLY: ChatState["reply"] = {
   turnId: "turn",
   messages: [],
   text: "",
-  activity: "thinking",
   stopError: false,
 };
 
@@ -197,13 +196,11 @@ describe("the text box when Chat opens", () => {
     expect(screen.getByRole("textbox", { name: "Message your coach" })).toHaveFocus();
   });
 
-  it("says outside the text box what the coach is doing while it replies", async () => {
+  it("says outside the text box that the coach is replying", async () => {
     await act(() => chat.show(chatState({ reply: REPLY })));
     renderLocalized(<ChatView />);
     const log = screen.getByRole("log");
     expect(within(log).getByRole("status").textContent).toBe("Coach is replying…");
-    await act(() => chat.show(chatState({ reply: { ...REPLY, activity: "reading-data" } })));
-    expect(within(log).getByRole("status").textContent).toBe("Checking your training data…");
   });
 
   it("stays unfocused when the app opens on another page", async () => {

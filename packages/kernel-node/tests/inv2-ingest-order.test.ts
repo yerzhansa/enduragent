@@ -10,7 +10,6 @@ import {
   type ConcernValue,
   type ImportArtifact,
   type PlatformImportArtifact,
-  type RepairFixerSettings,
 } from "@enduragent/kernel/ingest";
 import type { ArchiveManager } from "@enduragent/kernel/archive";
 import {
@@ -122,6 +121,34 @@ function matchingPlatformArtifact(): PlatformImportArtifact {
   };
 }
 
+function swimArtifact(id: string, start: number): PlatformImportArtifact {
+  const activity = { id, start, duration: 4, distance: 100 };
+  return {
+    source: "intervals-icu",
+    activity_id: id,
+    activity,
+    dedup: {
+      sport_family: "swimming",
+      is_transition: false,
+      start_utc: start,
+      duration_s: 4,
+      distance_m: 100,
+    },
+    concerns: {
+      "session.sport": "swimming",
+      "session.start_utc": start,
+      "session.local_date_key": 19980705,
+      "session.elapsed_s": 4,
+      "session.distance_m": 100,
+      "session.is_transition": false,
+      "session.summary_json": JSON.stringify(sortKeys(activity)),
+      "stream:time": { timestamps: [start, start + 4], values: [start, start + 4] },
+    },
+    raw_snapshot_address: null,
+    raw_snapshot_rel_path: null,
+  };
+}
+
 const streamChannelGroups = [
   [
     "time",
@@ -160,6 +187,14 @@ async function serializedCanonicalReaderOutput(store: Pick<SqlReadStore, "all">)
   });
 }
 
+async function savedQuestions(store: Pick<SqlReadStore, "all">): Promise<number> {
+  return (
+    await store.all(
+      "SELECT 1 FROM ingest_dedup_pair_state WHERE edge_tier IS NULL AND confirm_queue_json IS NOT NULL",
+    )
+  ).length;
+}
+
 describe("real SQLite dedup ordering", () => {
   it("[PR05-SQL-001] makes forward and reverse paths converge to identical state", async () => {
     const left = await fresh(),
@@ -186,7 +221,7 @@ describe("real SQLite dedup ordering", () => {
       await right.store.close();
     }
   });
-  it("[PR05-SQL-002] associates FIT/XML presentations and confirms different FIT serials", async () => {
+  it("[PR05-SQL-002] associates FIT/XML presentations and keeps rides from two devices apart, also with a saved verdict", async () => {
     const fitXml = await fresh(),
       serials = await fresh();
     try {
@@ -196,7 +231,7 @@ describe("real SQLite dedup ordering", () => {
         archiveDir: fitXml.archiveDir,
         store: fitXml.store,
       });
-      expect(pendingFitXml.confirm_queue).toEqual([]);
+      expect(await savedQuestions(fitXml.store)).toBe(0);
       const fitXmlMembers = (
         await fitXml.store.all("SELECT sha256 FROM raw_file ORDER BY sha256")
       ).map((row) => row.sha256 as string);
@@ -212,7 +247,8 @@ describe("real SQLite dedup ordering", () => {
         archiveDir: serials.archiveDir,
         store: serials.store,
       });
-      expect(pendingSerials.confirm_queue).toHaveLength(1);
+      expect(pendingSerials.clusters).toHaveLength(2);
+      expect(await savedQuestions(serials.store)).toBe(1);
       const serialMembers = (
         await serials.store.all("SELECT sha256 FROM raw_file ORDER BY sha256")
       ).map((row) => row.sha256 as string);
@@ -228,19 +264,41 @@ describe("real SQLite dedup ordering", () => {
       await serials.store.run(
         "UPDATE ingest_incremental_state SET initialized=0 WHERE singleton=1",
       );
-      const confirmed = await importFilesWithReport({
+      const later = await importFilesWithReport({
         inputPaths: [serialPaths[0]],
         archiveDir: serials.archiveDir,
         store: serials.store,
       });
-      expect(confirmed.clusters).toHaveLength(1);
-      expect(confirmed.clusters[0]).toMatchObject({
-        members: serialMembers,
-        edge_tiers: ["confirmation"],
-      });
+      expect(later.clusters).toEqual(pendingSerials.clusters);
+      expect(await savedQuestions(serials.store)).toBe(1);
     } finally {
       await fitXml.store.close();
       await serials.store.close();
+    }
+  });
+  it("imports the next ride into a store where an old version merged two rides by a saved verdict", async () => {
+    const value = await fresh();
+    try {
+      const twoDevices = differentSerialFitPaths(value.root);
+      const options = { archiveDir: value.archiveDir, store: value.store };
+      await importFilesWithReport({ ...options, inputPaths: twoDevices });
+      const mergedByVerdict = () =>
+        value.store.all("SELECT 1 FROM ingest_dedup_pair_state WHERE edge_tier='confirmation'");
+      await value.store.run(
+        "UPDATE ingest_dedup_pair_state SET edge_tier='confirmation', confirm_queue_json=NULL WHERE confirm_queue_json IS NOT NULL",
+      );
+      expect(await mergedByVerdict()).toHaveLength(1);
+
+      const next = await importFilesWithReport({
+        ...options,
+        inputPaths: [path("brick-running.fit")],
+      });
+
+      expect(next.clusters).toHaveLength(3);
+      expect(await savedQuestions(value.store)).toBe(1);
+      expect(await mergedByVerdict()).toEqual([]);
+    } finally {
+      await value.store.close();
     }
   });
   it("SQL API plus FIT with a present serial merges without confirmation: the day from intervals.icu, the rest from the file", async () => {
@@ -276,7 +334,7 @@ describe("real SQLite dedup ordering", () => {
         [apiFirst, left],
         [fitFirst, right],
       ] as const) {
-        expect(report.confirm_queue).toEqual([]);
+        expect(await savedQuestions(value.store)).toBe(0);
         expect(report.clusters).toHaveLength(1);
         expect(report.clusters[0]).toMatchObject({ edge_tiers: ["tier3"] });
         expect(report.clusters[0]!.members).toHaveLength(2);
@@ -353,7 +411,7 @@ describe("real SQLite dedup ordering", () => {
       await value.store.close();
     }
   });
-  it("[PR05-SQL-004] applies authored distinct to split an existing merged cluster", async () => {
+  it("[PR05-SQL-004] keeps a merged cluster together, also with a saved verdict", async () => {
     const value = await fresh();
     try {
       const files = matchingXmlPaths(value.root);
@@ -387,7 +445,44 @@ describe("real SQLite dedup ordering", () => {
             store: value.store,
           })
         ).clusters,
+      ).toHaveLength(1);
+    } finally {
+      await value.store.close();
+    }
+  });
+  it("imports a ride next to a saved pair that only overlaps and a saved pair from two devices", async () => {
+    const value = await fresh();
+    try {
+      const swimStart = Date.parse("1998-07-05T05:13:20Z") / 1_000;
+      const runtime = createNodeImportRuntime(value);
+      const savedPairs = () =>
+        value.store.all(
+          "SELECT * FROM ingest_dedup_pair_state ORDER BY candidate_a ASC, candidate_b ASC",
+        );
+      await importFilesWithReport({ ...value, inputPaths: differentSerialFitPaths(value.root) });
+      await runtime.importBatchWithReport({
+        files: [],
+        platform_records: [swimArtifact("ten-minutes-later", swimStart + 600)],
+      });
+      const before = await savedPairs();
+      expect(before.filter((pair) => pair.confirm_queue_json !== null)).toHaveLength(1);
+      expect(
+        before.filter(
+          (pair) =>
+            pair.overlap_watchlist_json !== null &&
+            pair.edge_tier === null &&
+            pair.threshold_near_miss_json === null &&
+            pair.confirm_queue_json === null,
+        ),
       ).toHaveLength(2);
+
+      await runtime.importBatchWithReport({
+        files: [],
+        platform_records: [swimArtifact("twenty-minutes-later", swimStart + 1_200)],
+      });
+
+      expect(await savedPairs()).toEqual(expect.arrayContaining([...before]));
+      expect(await value.store.get("SELECT count(*) c FROM session")).toEqual({ c: 4 });
     } finally {
       await value.store.close();
     }
@@ -450,9 +545,6 @@ describe("real SQLite dedup ordering", () => {
         async writeSnapshot() {
           throw new Error("unused");
         },
-        async readSnapshot() {
-          throw new Error("unused");
-        },
         async has() {
           return false;
         },
@@ -469,7 +561,7 @@ describe("real SQLite dedup ordering", () => {
         store: value.store,
         archive: unusedArchive,
         hashKey,
-        prepareFile: async (_artifact: ImportArtifact, _repairSettings: RepairFixerSettings) => {
+        prepareFile: async (_artifact: ImportArtifact) => {
           throw new Error("unused");
         },
         canonicalPick(group: Parameters<typeof canonicalPick>[0]) {

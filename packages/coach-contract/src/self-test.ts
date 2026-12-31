@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-export const SELF_TEST_RPC_METHOD = "selfTest" as const;
 export const SELF_TEST_TERMINAL_TYPE = "self-test-terminal" as const;
 export const SELF_TEST_SCHEMA_VERSION = 1 as const;
 export const SELF_TEST_CHECKSUM_ALGORITHM = "sha256" as const;

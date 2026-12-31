@@ -35,8 +35,10 @@ interface DesktopShutdownTimerHandle {
 
 type DesktopDrainOutcome = "drained" | "failed" | "timed-out" | "cancelled";
 
-type QuitUpdateController = Pick<DesktopUpdateController, "completeInstallAfterDrain"> &
-  Partial<Pick<DesktopUpdateController, "isInstallRequested">>;
+type QuitUpdateController = Pick<
+  DesktopUpdateController,
+  "completeInstallAfterDrain" | "isInstallRequested"
+>;
 
 type QuitCoordinatorPhase =
   | { readonly kind: "running" }
@@ -104,7 +106,7 @@ export async function completeDesktopShutdown(input: {
 }): Promise<void> {
   const log = createSafeLog(input.log);
   const isAborted = (): boolean => input.signal?.aborted === true;
-  const installRequested = input.updateController.isInstallRequested?.() === true;
+  const installRequested = input.updateController.isInstallRequested();
   let relaunched = false;
   const relaunchAndExit = (code: number): void => {
     if (isAborted() || relaunched) return;
@@ -222,8 +224,7 @@ export function createDesktopQuitCoordinator(input: {
       }
       event.preventDefault();
       if (phase.kind === "draining") return "draining";
-      const intent =
-        input.updateController.isInstallRequested?.() === true ? "update-install" : "quit";
+      const intent = input.updateController.isInstallRequested() ? "update-install" : "quit";
       phase = { kind: "draining", intent };
       void completeDesktopShutdown({
         ...input,

@@ -9,6 +9,7 @@ import {
   SECOND,
   settle,
   toAvailable,
+  toPermission,
   toReady,
   toSilentDownload,
 } from "./helpers/fake-store-updates.js";
@@ -70,7 +71,7 @@ describe("when the app asks the Store", () => {
     await downloading.controller.check();
     await downloading.advance(12 * HOUR);
     expect(downloading.fake.names()).toHaveLength(calls);
-    expect(downloading.controller.state()).toEqual({ status: "downloaded" });
+    expect(downloading.controller.state()).toEqual({ status: "downloaded", store: true });
   });
 
   it("registers for a restart at the start, and goes on when Windows refuses", async () => {
@@ -127,7 +128,7 @@ describe("what the Store answers", () => {
     const subject = openStoreApp({ disk: createFakeRecord({ downloaded: true }) });
     await subject.advance(MINUTE);
     await subject.fake.call("list").answer(LISTED);
-    expect(subject.controller.state()).toEqual({ status: "downloaded" });
+    expect(subject.controller.state()).toEqual({ status: "downloaded", store: true });
     expect(subject.fake.names()).toEqual(["list"]);
   });
 
@@ -154,6 +155,18 @@ describe("a check while Download update shows", () => {
     await subject.fake.call("list").answer(answer);
     expect(subject.controller.state()).toEqual({ status: "available" });
     expect(subject.states).toHaveLength(seen);
+  });
+
+  it("still says that the download failed while the next check has no answer", async () => {
+    const subject = openStoreApp();
+    await (await toPermission(subject)).answer("failed");
+    const failed = { status: "available", notice: "download-failed" };
+    expect(subject.controller.state()).toEqual(failed);
+    const calls = subject.fake.names().length;
+    await subject.advance(6 * HOUR);
+    expect(subject.fake.names().slice(calls)).toEqual(["list"]);
+    expect(subject.controller.state()).toEqual(failed);
+    expect(subject.states.at(-1)).toEqual(failed);
   });
 
   it("starts the silent download when Windows allows it now", async () => {
@@ -286,6 +299,6 @@ describe("closing the app", () => {
     await subject.controller.start();
     subject.controller.subscribe(() => undefined)();
     expect(subject.fake.names()).toHaveLength(calls);
-    expect(subject.controller.isInstallRequested?.()).toBe(false);
+    expect(subject.controller.isInstallRequested()).toBe(false);
   });
 });

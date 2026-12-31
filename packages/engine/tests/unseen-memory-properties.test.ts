@@ -64,6 +64,14 @@ const A_FAILED_CALL_THEN_THE_SAME_IDS: Step[][] = [
     message(save("blind")),
   ],
 ];
+const A_FAILED_CALL_THEN_TWO_SAVES_TO_THE_SAME_SECTION: Step[][] = [
+  [
+    message(save("blind")),
+    { kind: "call-fails-and-starts-again" },
+    message(save("blind")),
+    message(save("blind")),
+  ],
+];
 
 async function afterAnyReplies(
   path: keyof typeof PATHS,
@@ -83,7 +91,10 @@ async function afterAnyReplies(
     await fc.assert(property, {
       seed,
       numRuns: RUNS,
-      examples: [[A_FAILED_CALL_THEN_THE_SAME_IDS]],
+      examples: [
+        [A_FAILED_CALL_THEN_THE_SAME_IDS],
+        [A_FAILED_CALL_THEN_TWO_SAVES_TO_THE_SAME_SECTION],
+      ],
     });
   }
 }

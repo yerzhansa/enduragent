@@ -65,31 +65,6 @@ export const TurnStartEventSchema = z
   })
   .strict();
 
-export const ToolStartEventSchema = z
-  .object({
-    type: z.literal("tool-start"),
-    turnId: z.string(),
-    toolName: z.string(),
-  })
-  .strict();
-
-export const ToolEndEventSchema = z
-  .object({
-    type: z.literal("tool-end"),
-    turnId: z.string(),
-    toolName: z.string(),
-    summary: z.string().optional(),
-  })
-  .strict();
-
-export const StepTextEventSchema = z
-  .object({
-    type: z.literal("step-text"),
-    turnId: z.string(),
-    text: z.string(),
-  })
-  .strict();
-
 export const FinalTextEventSchema = z
   .object({
     type: z.literal("final-text"),
@@ -182,9 +157,6 @@ export const PlanCreationOpenedEventSchema = z
 
 export const TurnEventSchema = z.discriminatedUnion("type", [
   TurnStartEventSchema,
-  ToolStartEventSchema,
-  ToolEndEventSchema,
-  StepTextEventSchema,
   FinalTextEventSchema,
   InterruptedEventSchema,
   ErrorEventSchema,

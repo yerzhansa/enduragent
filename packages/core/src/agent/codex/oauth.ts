@@ -51,7 +51,6 @@ export interface CodexLoginOptions {
   onAuth: (info: { url: string; instructions?: string; callbackAvailable?: boolean }) => void;
   onPrompt: (prompt: { message: string; signal: AbortSignal }) => Promise<string>;
   onProgress?: (phase: CodexLoginProgressPhase) => void;
-  onManualCodeInput?: (signal: AbortSignal) => Promise<string>;
   originator?: string;
   signal?: AbortSignal;
   authorizationTimeoutMs?: number;
@@ -471,24 +470,14 @@ export async function loginCodex(options: CodexLoginOptions): Promise<CodexCrede
   const authorizationSignal = options.signal
     ? AbortSignal.any([options.signal, authorizationTimeout])
     : authorizationTimeout;
-  const manualInputController = new AbortController();
-  const manualInputSignal = AbortSignal.any([authorizationSignal, manualInputController.signal]);
   const abortWait = (): void => server.cancelWait();
   authorizationSignal.addEventListener("abort", abortWait, { once: true });
   let authorizationWaitActive = true;
 
-  const cancelManualInput = (): void => {
-    if (!manualInputController.signal.aborted) {
-      manualInputController.abort(
-        new DOMException("Authorization input no longer needed", "AbortError"),
-      );
-    }
-  };
   const finishAuthorizationWait = (): void => {
     if (!authorizationWaitActive) return;
     authorizationWaitActive = false;
     authorizationSignal.removeEventListener("abort", abortWait);
-    cancelManualInput();
   };
   const throwIfAuthorizationAborted = (): void => {
     options.signal?.throwIfAborted();
@@ -547,44 +536,9 @@ export async function loginCodex(options: CodexLoginOptions): Promise<CodexCrede
       instructions: "A browser window should open. Complete login to finish.",
       callbackAvailable: server.callbackAvailable,
     });
-    if (options.onManualCodeInput) {
-      // Race the browser callback against manual paste — first to yield a code wins.
-      let manualCode: string | undefined;
-      let manualError: Error | undefined;
-      const manualPromise = options
-        .onManualCodeInput(manualInputSignal)
-        .then((input) => {
-          manualCode = input;
-          server.cancelWait();
-        })
-        .catch((err) => {
-          if (manualInputSignal.aborted) return;
-          manualError = err instanceof Error ? err : new Error(String(err));
-          server.cancelWait();
-        });
-
-      const result = await awaitAuthorizationInput(server.waitForCode());
-      throwIfAuthorizationAborted();
-      if (manualError) throw manualError;
-      if (result?.code) {
-        code = result.code;
-        cancelManualInput();
-      } else if (manualCode) {
-        applyParsedInput(manualCode);
-      }
-      if (!code) {
-        await awaitAuthorizationInput(manualPromise);
-        throwIfAuthorizationAborted();
-        if (manualError) throw manualError;
-        if (manualCode) {
-          applyParsedInput(manualCode);
-        }
-      }
-    } else {
-      const result = await awaitAuthorizationInput(server.waitForCode());
-      throwIfAuthorizationAborted();
-      if (result?.code) code = result.code;
-    }
+    const result = await awaitAuthorizationInput(server.waitForCode());
+    throwIfAuthorizationAborted();
+    if (result?.code) code = result.code;
 
     if (!code) {
       const input = await awaitAuthorizationInput(

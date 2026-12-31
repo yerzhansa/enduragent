@@ -14,8 +14,6 @@ export const EMPTY_TIMELINE_PAGE: GetTimelinePageRpcResult = Object.freeze({
   reachedEnd: true,
 });
 
-export const DONE_CONVERSATION_MIGRATION = Object.freeze({ schemaVersion: 1, status: "done" });
-
 export const EMPTY_CONVERSATION_HISTORY = Object.freeze({
   schemaVersion: 1,
   messages: 0,

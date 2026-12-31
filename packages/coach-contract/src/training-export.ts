@@ -1,11 +1,8 @@
 import { z } from "zod";
-import { CanonicalActivityIdSchema } from "./activity-analysis.js";
 import { PlatformAbsolutePathSchema } from "./platform-path.js";
 
-export const ACTIVITY_EXPORT_FORMATS = ["fit", "gpx"] as const;
 export const WORKOUT_ARCHIVE_FORMATS = ["zwo", "mrc", "erg", "fit"] as const;
 
-export const ActivityExportFormatSchema = z.enum(ACTIVITY_EXPORT_FORMATS);
 export const WorkoutArchiveFormatSchema = z.enum(WORKOUT_ARCHIVE_FORMATS);
 
 function isCivilDate(value: string): boolean {
@@ -24,54 +21,34 @@ export const TrainingExportCivilDateSchema = z
   .refine(isCivilDate, "invalid training export civil date");
 export const CivilDateSchema = TrainingExportCivilDateSchema;
 
-export const DesktopTrainingExportRequestSchema = z.discriminatedUnion("kind", [
-  z
-    .object({
-      kind: z.literal("activity"),
-      canonicalActivityId: CanonicalActivityIdSchema,
-      localDate: TrainingExportCivilDateSchema,
-      format: ActivityExportFormatSchema,
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("workout-archive"),
-      oldest: TrainingExportCivilDateSchema,
-      newest: TrainingExportCivilDateSchema,
-      format: WorkoutArchiveFormatSchema,
-    })
-    .strict()
-    .refine((value) => value.oldest <= value.newest, {
-      message: "workout export date range is invalid",
-      path: ["newest"],
-    }),
-]);
+export const DesktopTrainingExportRequestSchema = z
+  .object({
+    kind: z.literal("workout-archive"),
+    oldest: TrainingExportCivilDateSchema,
+    newest: TrainingExportCivilDateSchema,
+    format: WorkoutArchiveFormatSchema,
+  })
+  .strict()
+  .refine((value) => value.oldest <= value.newest, {
+    message: "workout export date range is invalid",
+    path: ["newest"],
+  });
 
 export const TrainingExportDestinationPathSchema = PlatformAbsolutePathSchema;
 
-export const ExportTrainingFileRpcParamsSchema = z.discriminatedUnion("kind", [
-  z
-    .object({
-      kind: z.literal("activity"),
-      canonicalActivityId: CanonicalActivityIdSchema,
-      format: ActivityExportFormatSchema,
-      destinationPath: TrainingExportDestinationPathSchema,
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("workout-archive"),
-      oldest: TrainingExportCivilDateSchema,
-      newest: TrainingExportCivilDateSchema,
-      format: WorkoutArchiveFormatSchema,
-      destinationPath: TrainingExportDestinationPathSchema,
-    })
-    .strict()
-    .refine((value) => value.oldest <= value.newest, {
-      message: "workout export date range is invalid",
-      path: ["newest"],
-    }),
-]);
+export const ExportTrainingFileRpcParamsSchema = z
+  .object({
+    kind: z.literal("workout-archive"),
+    oldest: TrainingExportCivilDateSchema,
+    newest: TrainingExportCivilDateSchema,
+    format: WorkoutArchiveFormatSchema,
+    destinationPath: TrainingExportDestinationPathSchema,
+  })
+  .strict()
+  .refine((value) => value.oldest <= value.newest, {
+    message: "workout export date range is invalid",
+    path: ["newest"],
+  });
 
 export const TrainingExportRefusalReasonSchema = z.enum([
   "not-configured",
@@ -138,7 +115,6 @@ export const DesktopTrainingExportResultSchema = z.discriminatedUnion("status", 
     .strict(),
 ]);
 
-export type ActivityExportFormat = z.infer<typeof ActivityExportFormatSchema>;
 export type WorkoutArchiveFormat = z.infer<typeof WorkoutArchiveFormatSchema>;
 export type DesktopTrainingExportRequest = z.infer<typeof DesktopTrainingExportRequestSchema>;
 export type ExportTrainingFileRpcParams = z.infer<typeof ExportTrainingFileRpcParamsSchema>;

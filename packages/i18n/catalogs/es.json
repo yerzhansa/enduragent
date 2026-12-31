@@ -568,7 +568,19 @@
       "title": "Aplicación",
       "unavailable": "Actualizaciones no disponibles",
       "version": "Versión {{version}}",
-      "versionUnknown": "desconocida"
+      "versionUnknown": "desconocida",
+      "available": "Hay una actualización disponible",
+      "confirmDownload": "Windows te pide que confirmes la descarga",
+      "downloadAction": "Descargar actualización",
+      "downloadingUpdate": "Descargando la actualización",
+      "downloadingUpdateMilestone": "Descargando la actualización — {{percent}}%",
+      "downloadingUpdateProgress": "Descargando la actualización — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Descargando la actualización — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Esto puede tardar unos minutos y es posible que Windows te pida confirmación.",
+      "notInstalled": "No se instaló la actualización",
+      "notStarted": "No se inició la actualización. Inténtalo de nuevo",
+      "ready": "La actualización está lista",
+      "restartingUpdate": "Reiniciando para instalar la actualización"
     },
     "athlete": {
       "futurePrefix": "Para futuras salidas: ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Reiniciar para actualizar a la versión {{version}}",
       "restarting": "Reiniciando…",
-      "restartingVersion": "Reiniciando para instalar la actualización a la versión {{version}}"
+      "restartingVersion": "Reiniciando para instalar la actualización a la versión {{version}}",
+      "availableVersion": "La actualización a la versión {{version}} está disponible",
+      "downloadVersion": "Descargar actualización {{version}}"
     },
     "views": {
       "activityReview": "Revisión de actividades",
@@ -1887,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "El cifrado de {{operatingSystem}} no está disponible. Comprueba que el llavero esté disponible y vuelve a intentarlo.",
       "windowsIdentityFailed": "No se pudo vincular la identidad de la aplicación de escritorio en {{operatingSystem}}",
-      "windowsUnavailable": "El cifrado de credenciales de {{operatingSystem}} (DPAPI) no está disponible. Cierra y vuelve a abrir {{product}} e inténtalo de nuevo.",
       "windowsUserDataFailed": "No se pudieron vincular los datos de usuario en {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "Actividad {{format}}",
       "attach": "Adjuntar",
       "attachTitle": "Adjuntar archivos al chat",
-      "exportRideTitle": "Exportar salida como {{format}}",
       "exportWorkoutsTitle": "Exportar entrenamientos planificados como {{format}}",
       "pastedImage": "Imagen pegada{{extension}}",
       "rideFiles": "Archivos de salidas",
-      "rideImportDescription": "Añade archivos FIT, TCX o GPX desde {{computer}}. También puedes arrastrarlos a la ventana.",
       "supportedFiles": "Archivos compatibles",
       "workoutArchive": "Archivo de entrenamientos"
     },
@@ -2594,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Esta respuesta no está completa.",
-      "readingData": "Comprobando tus datos de entrenamiento…",
       "stopFailed": "No se pudo detener la respuesta. Vuelve a pulsar Detener.",
       "thinking": "El entrenador está respondiendo…"
     },

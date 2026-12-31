@@ -94,9 +94,6 @@ function archive(writes: string[] = []): ArchiveManager {
     async readArtifact() {
       throw new Error("unused");
     },
-    async readSnapshot() {
-      throw new Error("unused");
-    },
     async quarantine() {
       throw new Error("unused");
     },

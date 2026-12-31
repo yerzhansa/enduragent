@@ -1,8 +1,4 @@
-/**
- * Exit-code contract for a future CLI/daemon surface. The currently shipped
- * binaries do not consume these constants and their existing exit behavior is
- * unchanged.
- */
+/** Exit codes of the coach process and of the terminal program (`packages/coach-cli`). */
 
 /** The command completed successfully. */
 export const EXIT_SUCCESS = 0;
