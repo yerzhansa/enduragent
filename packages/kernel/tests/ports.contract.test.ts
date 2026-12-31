@@ -8,11 +8,6 @@ import type {
   HttpPort,
   HttpRequest,
   HttpResponse,
-  LoggerPort,
-  PreparedStatement,
-  StoragePort,
-  StorageRow,
-  StorageRunResult,
 } from "../src/ports/index.js";
 
 const utf8Encoder = new TextEncoder();
@@ -65,48 +60,6 @@ class FakeClock implements ClockPort {
   }
 }
 
-class CapturingLogger implements LoggerPort {
-  readonly lines: Array<{ level: string; message: string }> = [];
-  debug(message: string): void {
-    this.lines.push({ level: "debug", message });
-  }
-  info(message: string): void {
-    this.lines.push({ level: "info", message });
-  }
-  warn(message: string): void {
-    this.lines.push({ level: "warn", message });
-  }
-  error(message: string): void {
-    this.lines.push({ level: "error", message });
-  }
-}
-
-class FakeStorage implements StoragePort {
-  private userVersion = 0;
-  async exec(sql: string): Promise<void> {
-    const match = /PRAGMA\s+user_version\s*=\s*(\d+)/i.exec(sql);
-    if (match) this.userVersion = Number(match[1]);
-  }
-  async prepare(sql: string): Promise<PreparedStatement> {
-    const uv = this.userVersion;
-    return {
-      async run(): Promise<StorageRunResult> {
-        return { changes: 0, lastInsertRowid: 0 };
-      },
-      async get(): Promise<StorageRow | undefined> {
-        return /user_version/i.test(sql) ? { user_version: uv } : undefined;
-      },
-      async all(): Promise<readonly StorageRow[]> {
-        return [];
-      },
-    };
-  }
-  async pragma(source: string): Promise<number | null> {
-    return /user_version/i.test(source) ? this.userVersion : null;
-  }
-  async close(): Promise<void> {}
-}
-
 class StubCrypto implements CryptoPort {
   async sha256(): Promise<Uint8Array> {
     return new Uint8Array(32);
@@ -151,26 +104,6 @@ describe("kernel ports", () => {
     const first = clock.monotonicNow();
     const second = clock.monotonicNow();
     expect(first).toBeLessThan(second);
-  });
-
-  it("LoggerPort captures leveled lines", () => {
-    const logger = new CapturingLogger();
-    logger.info("up");
-    logger.error("down");
-    expect(logger.lines).toEqual([
-      { level: "info", message: "up" },
-      { level: "error", message: "down" },
-    ]);
-  });
-
-  it("StoragePort exec/prepare/pragma express the user_version read/apply flow", async () => {
-    const storage: StoragePort = new FakeStorage();
-    expect(await storage.pragma("user_version")).toBe(0);
-    await storage.exec("PRAGMA user_version = 1");
-    expect(await storage.pragma("user_version")).toBe(1);
-    const stmt = await storage.prepare("PRAGMA user_version");
-    expect(await stmt.get()).toEqual({ user_version: 1 });
-    await storage.close();
   });
 
   it("CryptoPort and HttpPort are implementable with the WebCrypto-subset / fetch-shaped surface", async () => {

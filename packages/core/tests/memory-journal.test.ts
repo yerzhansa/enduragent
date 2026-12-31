@@ -95,35 +95,6 @@ describe("memory journal", () => {
     });
   });
 
-  it("renameSections journals one full-file entry and noops journal nothing", () => {
-    const memory = new Memory(dataDir);
-    memory.writeSection("profile", "FTP 247W, 72kg");
-    memory.writeSection("schedule", "Mon, Wed, Fri");
-
-    const before = readFileSync(memoryFilePath(dataDir), "utf-8");
-    memory.renameSections(
-      [
-        ["profile", "cycling-profile"],
-        ["missing", "x"],
-      ],
-      "migration",
-    );
-
-    let lines = readJournal(dataDir);
-    expect(lines).toHaveLength(3);
-    expect(lines[2]).toMatchObject({
-      op: "rename-sections",
-      section: null,
-      oldBody: before,
-      newBody: readFileSync(memoryFilePath(dataDir), "utf-8"),
-      source: "migration",
-    });
-
-    memory.renameSections([["missing", "x"]]);
-    lines = readJournal(dataDir);
-    expect(lines).toHaveLength(3);
-  });
-
   it("omitted source defaults to unattributed", () => {
     const memory = new Memory(dataDir);
     memory.writeSection("goals", "x");

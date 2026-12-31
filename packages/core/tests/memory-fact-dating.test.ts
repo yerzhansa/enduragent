@@ -83,15 +83,6 @@ describe("writeSection _updated stamp", () => {
     expect(lines[0].newBody).toBe("_updated: 2026-06-11\nFTP 252W");
     expect(lines[0].newBody).toBe(memory.readSection("goals"));
   });
-
-  it("renames preserve the original stamp untouched", () => {
-    const memory = new Memory(dataDir);
-    memory.writeSection("profile", "FTP 247W");
-    vi.setSystemTime(new Date("2026-09-01T08:00:00.000Z"));
-    memory.renameSection("profile", "cycling-profile", "migration");
-
-    expect(memory.readSection("cycling-profile")).toBe("_updated: 2026-06-11\nFTP 247W");
-  });
 });
 
 describe("flush prompt dating discipline", () => {

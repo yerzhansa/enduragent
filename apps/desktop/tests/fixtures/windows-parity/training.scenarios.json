@@ -150,15 +150,6 @@
       ]
     },
     {
-      "id": "training.export.activity-formats",
-      "surface": "training-export",
-      "expected": "The retained ride export contract sends a closed ride request, reports a saved export, and lets the trusted main process add the destination through the native save dialog.",
-      "automation": "deterministic",
-      "tests": [
-        "apps/desktop/tests/training-export-ipc.test.ts > uses the native save dialog and adds the destination only in the trusted main process"
-      ]
-    },
-    {
       "id": "training.export.workout-formats",
       "surface": "training-export",
       "expected": "The Workout archive export control lives on the Calendar workout card, offers ZWO, MRC, ERG, and FIT in a ZIP, and exports exactly that workout's day.",

@@ -105,6 +105,21 @@ describe.each(FLUSH_ROUTES)("a save to a normal memory section in Chat, through 
     expect(linesStoredIn(memory, MEDICAL)).toEqual([ASTHMA, IRON]);
   });
 
+  it("does not save at once when a line that was not shown would stand under another label", async () => {
+    memory.writeSection(FILLER, "");
+    memory.writeSection(MEDICAL, "Left knee:\n- hurts");
+    fillMemoryUntilTheLimitIs((context) => context.indexOf(`## ${MEDICAL}`));
+    const fact = "Left knee:\nRight knee:\n- hurts";
+
+    const { answers } = await chat({
+      saves: [{ section: MEDICAL, fact, dropsWhatItSaw: true }],
+      messages: 1,
+    });
+
+    expect(answers).toEqual([expect.stringContaining('"saved":false')]);
+    expect(linesStoredIn(memory, MEDICAL)).toEqual(["Left knee:", "- hurts"]);
+  });
+
   it("takes out an old fact of a cut section after the coach was shown the section", async () => {
     memory.writeSection(FILLER, "");
     memory.writeSection(MEDICAL, ASTHMA);

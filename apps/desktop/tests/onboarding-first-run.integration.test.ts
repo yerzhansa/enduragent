@@ -205,19 +205,12 @@ function makeScript(): DesktopFixtureScript {
       }
       if (request.method === "plan.calendar") return response(activityReviewReply(request.params));
       if (request.method === "getTimelinePage") return response(EMPTY_TIMELINE_PAGE);
-      if (request.method === "getConversationMigration") {
-        return response({ schemaVersion: 1, status: "empty" });
-      }
       if (request.method === "getConversationHistory") {
         return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
-      }
-      if (request.method === "listPlanningRequests") {
-        return response({ deliveries: [], planCreation: null });
       }
       if (request.method === "getUnitsPreference") {
         return response({ value: "metric", source: "default" });
       }
-      if (request.method === "getCoachDecision") return response({ decision: null });
       if (request.method === "getChatQueue") return response(queueSnapshot());
       if (request.method === "enqueueChatMessage") {
         const params = request.params as { readonly submissionId: string; readonly text: string };

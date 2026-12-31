@@ -9,7 +9,6 @@ const test = fakeCoachTest();
 const IDLE = "Message your coach";
 const DRAFT = "Ask your coach to change this Draft";
 const THINKING = "Coach is replying…";
-const READING = "Checking your training data…";
 const INK_2 = {
   light: { token: "#57636e", rgb: "rgb(87, 99, 110)" },
   dark: { token: "#93a0af", rgb: "rgb(147, 160, 175)" },
@@ -62,15 +61,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.screenshot({ path: testInfo.outputPath(`reply-running-${colorScheme}.png`) });
     await expectRunningReply(chat, IDLE, colorScheme);
 
-    const reply = feed.state().reply;
-    if (reply === null) throw new Error("the reply is not running");
-    feed.show({ reply: { ...reply, activity: "reading-data" } });
-    await expect(chat.log.getByRole("status").filter({ hasText: READING })).toBeVisible();
-    await expect(chat.box).toHaveAttribute("placeholder", IDLE);
-
     feed.finishReply("Keep it steady.");
     await expect(chat.coachMessages).toContainText(["Keep it steady."]);
-    await expect(chat.log.getByRole("status").filter({ hasText: READING })).toHaveCount(0);
+    await expect(chat.log.getByRole("status").filter({ hasText: THINKING })).toHaveCount(0);
     await expect(chat.box).toHaveAttribute("placeholder", IDLE);
   });
 }

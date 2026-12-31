@@ -636,7 +636,6 @@ describe.skipIf(
       };
     `);
     expect(state.bridgeKeys).toEqual([
-      "answerCoachCard",
       "applyLlmSelection",
       "cancelChatgptLogin",
       "cancelIntervalsSignIn",
@@ -653,6 +652,7 @@ describe.skipIf(
       "credentialStatuses",
       "deleteConversationHistory",
       "deleteCredential",
+      "downloadUpdate",
       "exportTrainingFile",
       "freeCoachCancel",
       "freeCoachDelete",
@@ -662,7 +662,6 @@ describe.skipIf(
       "freeCoachSignIn",
       "freeCoachSignOut",
       "getConversationHistory",
-      "getConversationMigration",
       "getDaemonConnection",
       "getPlanningReadModel",
       "getTimelinePage",

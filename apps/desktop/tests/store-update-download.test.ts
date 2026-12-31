@@ -31,7 +31,11 @@ describe("a click on Download update", () => {
       afterClick: true,
     });
     await download.answer("done");
-    expect(subject.controller.state()).toEqual({ status: "downloaded", version: "0.19.0" });
+    expect(subject.controller.state()).toEqual({
+      status: "downloaded",
+      version: "0.19.0",
+      store: true,
+    });
     expect(subject.disk.kept()).toEqual({ downloaded: true });
     expect(subject.steps).toEqual([]);
   });
@@ -105,7 +109,7 @@ describe("the end of a download", () => {
     const subject = openStoreApp();
     const download = await toPermission(subject);
     await download.answer("done");
-    expect(subject.controller.state()).toEqual({ status: "downloaded" });
+    expect(subject.controller.state()).toEqual({ status: "downloaded", store: true });
     expect(subject.disk.kept()).toEqual({ downloaded: true });
   });
 
@@ -270,6 +274,24 @@ describe("the progress of a download", () => {
         bytesPerSecond: 15 * MB,
       },
     });
+  });
+
+  it.each([
+    ["less than half a byte", { downloadedBytes: 0.1, packageBytes: 0.2 }],
+    ["more bytes than a number can count", { downloadedBytes: 100, packageBytes: 2 ** 53 }],
+  ])("keeps its last number when Windows reports a size of %s", async (_name, impossible) => {
+    const subject = openStoreApp();
+    const download = await toSilentDownload(subject);
+    download.report({ step: "downloading", downloadedBytes: 150, packageBytes: 300 });
+    const shown = subject.controller.state();
+    expect(shown).toMatchObject({ progress: { percent: 50, totalBytes: 300 } });
+    await subject.advance(SECOND);
+    download.report({ step: "downloading", ...impossible });
+    expect(subject.controller.state()).toEqual(shown);
+    expect(subject.states.at(-1)).toEqual(shown);
+    await subject.advance(SECOND);
+    download.report({ step: "downloading", downloadedBytes: 180, packageBytes: 300 });
+    expect(subject.states.at(-1)).toMatchObject({ progress: { percent: 60, totalBytes: 300 } });
   });
 
   it("shows no number while the size is only the bytes plus 1", async () => {

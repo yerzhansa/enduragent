@@ -1,6 +1,4 @@
 import {
-  CHAT_DECISION_RPC_METHOD_NAMES,
-  CHAT_TURN_RPC_METHOD_NAMES,
   CHAT_WATCH_NOTIFICATION_METHOD,
   COACH_RPC_METHOD_REGISTRY,
   ChatWatchNotificationEnvelopeSchema,
@@ -8,7 +6,6 @@ import {
   TurnEventSchema,
   serializeCoachRpcEnvelope,
   type ChatWatchEvent,
-  type CoachEngine,
   type CoachOperations,
   type JsonRpcId,
   type TurnEvent,
@@ -23,49 +20,27 @@ export const CHAT_ATTACHMENT_RPC_METHOD_NAMES = [
   "removeChatAttachment",
   "retryChatAttachment",
   "selectChatAttachmentWorkout",
-  "clearChatAttachmentDraft",
 ] as const;
 
-export type ChatRpcMethod =
-  | "stopChat"
-  | (typeof CHAT_DECISION_RPC_METHOD_NAMES)[number]
-  | (typeof CHAT_ATTACHMENT_RPC_METHOD_NAMES)[number];
-
-type ChatTurnRpcMethod = "chat" | (typeof CHAT_TURN_RPC_METHOD_NAMES)[number];
-
-export type ChatTurnForwarder = (method: ChatTurnRpcMethod, event: TurnEvent) => void;
-
-const DESKTOP_CHAT_OWNED: ReadonlySet<string> = new Set([
-  "chat",
-  "stopChat",
-  ...CHAT_DECISION_RPC_METHOD_NAMES,
-]);
+export type ChatRpcMethod = (typeof CHAT_ATTACHMENT_RPC_METHOD_NAMES)[number];
 
 export function refusedForDesktopChat(method: string, params: object): boolean {
-  return "chatId" in params && params.chatId === "desktop" && DESKTOP_CHAT_OWNED.has(method);
+  return "chatId" in params && params.chatId === "desktop" && method === "chat";
 }
 
-const CHAT_RPC_METHODS: ReadonlySet<string> = new Set([
-  "stopChat",
-  ...CHAT_DECISION_RPC_METHOD_NAMES,
-  ...CHAT_ATTACHMENT_RPC_METHOD_NAMES,
-]);
+const CHAT_RPC_METHODS: ReadonlySet<string> = new Set(CHAT_ATTACHMENT_RPC_METHOD_NAMES);
 
 export function isChatRpcMethod(method: string): method is ChatRpcMethod {
   return CHAT_RPC_METHODS.has(method);
 }
 
-export function turnEventNotification(
-  requestId: JsonRpcId,
-  requestMethod: ChatTurnRpcMethod,
-  event: TurnEvent,
-): string {
+export function turnEventNotification(requestId: JsonRpcId, event: TurnEvent): string {
   const parsedEvent = TurnEventSchema.parse(event);
   return serializeCoachRpcEnvelope(
     CoachTurnEventNotificationEnvelopeSchema.parse({
       jsonrpc: "2.0",
       method: "coach.turnEvent",
-      params: { requestId, requestMethod, turnId: parsedEvent.turnId, event: parsedEvent },
+      params: { requestId, requestMethod: "chat", turnId: parsedEvent.turnId, event: parsedEvent },
     }),
   );
 }
@@ -89,29 +64,13 @@ function required<T>(operation: T | undefined, unavailable: string): T {
   return operation;
 }
 
-const QUEUE_UNAVAILABLE = "Chat queue is unavailable.";
-
 export async function callChatMethod(
   method: ChatRpcMethod,
   params: unknown,
-  engine: CoachEngine,
   operations: CoachOperations,
-  onTurnEvent: ChatTurnForwarder,
 ): Promise<unknown> {
   const registry = COACH_RPC_METHOD_REGISTRY;
   switch (method) {
-    case "stopChat":
-      return engine.stopChat?.(registry.stopChat.requestSchema.parse(params)) ?? { stopped: false };
-    case "answerCoachDecision":
-    case "resumeCoachDecision":
-      required(engine[method], QUEUE_UNAVAILABLE);
-      return engine[method]?.(registry[method].requestSchema.parse(params) as never, (event) =>
-        onTurnEvent(method, event),
-      );
-    case "getCoachDecision":
-      return engine.getCoachDecision(registry.getCoachDecision.requestSchema.parse(params));
-    case "skipCoachDecision":
-      return engine.skipCoachDecision(registry.skipCoachDecision.requestSchema.parse(params));
     case "admitChatAttachment": {
       const request = registry.admitChatAttachment.requestSchema.parse(params);
       return operations.admitChatAttachment === undefined
@@ -135,7 +94,6 @@ export async function callChatMethod(
     case "removeChatAttachment":
     case "retryChatAttachment":
     case "selectChatAttachmentWorkout":
-    case "clearChatAttachmentDraft":
       required(operations[method], "Chat attachments are unavailable.");
       return operations[method]?.(registry[method].requestSchema.parse(params) as never);
   }

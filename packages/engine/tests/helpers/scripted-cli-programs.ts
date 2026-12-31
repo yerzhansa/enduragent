@@ -35,6 +35,8 @@ export interface ScriptedReply {
   readonly tools: ToolSet;
   readonly messages: ModelMessage[];
   readonly context: object;
+  readonly system?: string;
+  readonly readInstructions?: (instructions: string) => void;
 }
 
 export type ClaudeHooks = "work" | "answer-is-lost" | "fail" | "are-off";
@@ -141,9 +143,12 @@ export function generateThroughClaudeCli(
   model: ScriptedModel,
   opts: GenerateOpts,
   hooks: ClaudeHooks = "work",
+  readInstructions?: ScriptedReply["readInstructions"],
 ): Promise<GenerateResult> {
-  const query = ({ prompt, options }: { prompt: unknown; options: Options }) =>
-    claudeSession(prompt, options, model, hooks);
+  const query = ({ prompt, options }: { prompt: unknown; options: Options }) => {
+    readInstructions?.(String(options.systemPrompt));
+    return claudeSession(prompt, options, model, hooks);
+  };
   return claudeCliGenerateText(
     { ...opts, modelId: "haiku", stepLimit: opts.maxSteps },
     {
@@ -156,11 +161,11 @@ export function generateThroughClaudeCli(
 }
 
 export async function replyThroughClaudeCli(
-  { model, tools, messages, context }: ScriptedReply,
+  { model, tools, messages, context, system, readInstructions }: ScriptedReply,
   hooks: ClaudeHooks = "work",
 ): Promise<string> {
-  const opts: GenerateOpts = { caller: "chat", messages, tools, context };
-  return (await generateThroughClaudeCli(model, opts, hooks)).text;
+  const opts: GenerateOpts = { caller: "chat", system, messages, tools, context };
+  return (await generateThroughClaudeCli(model, opts, hooks, readInstructions)).text;
 }
 
 const TOKEN_COUNT_WAITS_FOR_TOOLS_SINCE = 131;
@@ -247,6 +252,7 @@ export function generateThroughCodexApp(
   opts: GenerateOpts,
   version = "0.146.0",
   answerMaxBytes = Number.POSITIVE_INFINITY,
+  readInstructions?: ScriptedReply["readInstructions"],
 ): Promise<GenerateResult> {
   const startSession = async (
     input: Parameters<typeof startAppServer>[0],
@@ -265,6 +271,9 @@ export function generateThroughCodexApp(
     createInterface({ input: requests }).on("line", (line) => {
       const { id, method, params } = JSON.parse(line) as Record<string, unknown>;
       toApp({ id, result: answers[String(method)] ?? {} });
+      if (method === "thread/start") {
+        readInstructions?.((params as { developerInstructions: string }).developerInstructions);
+      }
       if (method !== "turn/start") return;
       const transport = new StreamableHTTPClientTransport(
         new URL(endpoint[CODEX_MCP_SERVER_NAME]?.url ?? ""),
@@ -307,10 +316,11 @@ export function generateThroughCodexApp(
 }
 
 export async function replyThroughCodexApp(
-  { model, tools, messages, context }: ScriptedReply,
+  { model, tools, messages, context, system, readInstructions }: ScriptedReply,
   version?: string,
   answerMaxBytes?: number,
 ): Promise<string> {
-  const opts: GenerateOpts = { caller: "chat", messages, tools, context };
-  return (await generateThroughCodexApp(model, opts, version, answerMaxBytes)).text;
+  const opts: GenerateOpts = { caller: "chat", system, messages, tools, context };
+  const reply = generateThroughCodexApp(model, opts, version, answerMaxBytes, readInstructions);
+  return (await reply).text;
 }

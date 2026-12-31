@@ -76,6 +76,8 @@ describe("2 minutes without progress", () => {
   it.each([
     ["the bytes plus 1", { downloadedBytes: 199_680, packageBytes: 199_681 }],
     ["zero", { downloadedBytes: 0, packageBytes: 0 }],
+    ["less than half a byte", { downloadedBytes: 0.2, packageBytes: 0.2 }],
+    ["more than a number can count", { downloadedBytes: 2 ** 53, packageBytes: 2 ** 53 }],
   ])("count when the size is %s, so it is not known", async (_name, bytes) => {
     const subject = openStoreApp();
     const download = await toSilentDownload(subject);

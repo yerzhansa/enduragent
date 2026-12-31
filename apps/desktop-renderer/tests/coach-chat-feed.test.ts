@@ -153,7 +153,6 @@ describe("the feed of the Chat window", () => {
       turnId: "turn",
       messages: [{ messageId: "one", text: "Why?", attachments: [] }],
       text: "Two rest days",
-      activity: "thinking",
       stopError: false,
     };
     const stopped: StoppedReply = { ...reply, reason: "not-saved" };
@@ -256,7 +255,6 @@ describe("one change of the state", () => {
       turnId: "turn",
       messages: [],
       text: "Ride ",
-      activity: "thinking",
       stopError: false,
     };
     const text = { kind: "reply-text", turnId: "turn", from: 5, text: "easy" } as const;

@@ -1,7 +1,5 @@
 import type { IpcRenderer } from "electron";
 import {
-  AnswerCoachCardRpcParamsSchema,
-  AnswerCoachCardRpcResultSchema,
   ConversationHistoryRpcResultSchema,
   ConversationHistoryScopeSchema,
   ConversationMigrationRpcResultSchema,
@@ -10,9 +8,7 @@ import {
   GetTimelinePageRpcResultSchema,
 } from "@enduragent/coach-contract";
 import {
-  DESKTOP_ANSWER_COACH_CARD_CHANNEL,
   DESKTOP_CONVERSATION_HISTORY_CHANNEL,
-  DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
   DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
   DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL,
   DESKTOP_TIMELINE_PAGE_CHANNEL,
@@ -29,14 +25,6 @@ export function createTimelineBridge(ipcRenderer: Pick<IpcRenderer, "invoke">) {
         await ipcRenderer.invoke(DESKTOP_TIMELINE_PAGE_CHANNEL, request),
       );
     },
-    answerCoachCard: async (input: unknown, ...args: unknown[]) => {
-      requireZeroArguments(args);
-      const request = parsedResult(AnswerCoachCardRpcParamsSchema, input);
-      return parsedResult(
-        AnswerCoachCardRpcResultSchema,
-        await ipcRenderer.invoke(DESKTOP_ANSWER_COACH_CARD_CHANNEL, request),
-      );
-    },
     getConversationHistory: async (...args: unknown[]) => {
       requireZeroArguments(args);
       return parsedResult(
@@ -51,13 +39,6 @@ export function createTimelineBridge(ipcRenderer: Pick<IpcRenderer, "invoke">) {
         await ipcRenderer.invoke(DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL, {
           scope: parsedResult(ConversationHistoryScopeSchema, scope),
         }),
-      );
-    },
-    getConversationMigration: async (...args: unknown[]) => {
-      requireZeroArguments(args);
-      return parsedResult(
-        ConversationMigrationRpcResultSchema,
-        await ipcRenderer.invoke(DESKTOP_CONVERSATION_MIGRATION_CHANNEL),
       );
     },
     retryConversationMigration: async (...args: unknown[]) => {

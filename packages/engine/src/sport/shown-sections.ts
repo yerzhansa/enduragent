@@ -1,11 +1,25 @@
 import type { ToolExecutionOptions } from "ai";
 import type { MemoryStorePort } from "../host-ports.js";
+import {
+  keepsEveryLineInPlace,
+  linesIn,
+  withoutStamp,
+  withStoredHeadings,
+  wordsOfLine,
+} from "./lines-in-place.js";
+
+export { wordsOfLine };
 
 export type MemoryToolName = "memory_read" | "memory_write";
 
 export type ToolCall = Partial<ToolExecutionOptions> & {
   readonly answerFits?: (answer: unknown) => boolean;
 };
+
+export interface SectionsNotShown {
+  readonly cut: ReadonlySet<string>;
+  readonly onlyAddedTo: ReadonlySet<string>;
+}
 
 interface ShownText {
   readonly body: string;
@@ -15,19 +29,18 @@ interface ShownText {
 
 const SHOWN_TEXT_MAX_SERIALIZED_CHARS = 60_000;
 
-const UPDATED_STAMP_LINE = /^_updated: .*(?:\n|$)/u;
 const SECTION_START = /(?=^## )/mu;
-const LIST_MARK = /^[-*•] /u;
 
 const shownInReply = new WeakMap<object, Map<string, ShownText>>();
-const cutInInstructions = new WeakMap<object, ReadonlySet<string>>();
+const refusedInReply = new WeakMap<object, Set<string>>();
+const sectionsOfReply = new WeakMap<object, SectionsNotShown>();
 
 export function fitsInToolAnswer(text: string): boolean {
   return JSON.stringify(text).length <= SHOWN_TEXT_MAX_SERIALIZED_CHARS;
 }
 
 export function holdsText(body: string | null): boolean {
-  return body !== null && body.replace(UPDATED_STAMP_LINE, "").trim() !== "";
+  return body !== null && withoutStamp(body).trim() !== "";
 }
 
 export function sectionIn(context: string, section: string): string | undefined {
@@ -54,13 +67,39 @@ function shownTexts(memory: MemoryStorePort, call: ToolCall): Map<string, ShownT
   return texts;
 }
 
-export function recordCutSections(reply: object, sections: ReadonlySet<string>): void {
-  cutInInstructions.set(reply, sections);
+export function recordNotShown(reply: object, sections: SectionsNotShown): void {
+  sectionsOfReply.set(reply, sections);
+}
+
+export function recordRefused(section: string, call: ToolCall): void {
+  const reply = replyOf(call);
+  if (reply === undefined) return;
+  refusedInReply.set(reply, new Set(refusedInReply.get(reply)).add(section));
+}
+
+export function wasRefusedInReply(section: string, call: ToolCall): boolean {
+  const reply = replyOf(call);
+  return reply !== undefined && refusedInReply.get(reply)?.has(section) === true;
 }
 
 export function isCutInInstructions(section: string, call: ToolCall): boolean {
   const reply = replyOf(call);
-  return reply !== undefined && cutInInstructions.get(reply)?.has(section) === true;
+  return reply !== undefined && sectionsOfReply.get(reply)?.cut.has(section) === true;
+}
+
+export function isOnlyAddedTo(section: string, call: ToolCall): boolean {
+  const reply = replyOf(call);
+  return reply !== undefined && sectionsOfReply.get(reply)?.onlyAddedTo.has(section) === true;
+}
+
+export function refusalToReplace(section: string, currentContent: string | undefined) {
+  return {
+    saved: false,
+    reason:
+      `Nothing was replaced: "${section}" holds facts that you had not seen when you wrote this save. ` +
+      "Save again with the facts that still hold.",
+    currentContent,
+  };
 }
 
 function savesTo(section: string, input: unknown): boolean {
@@ -107,31 +146,34 @@ export function recordSaved(memory: MemoryStorePort, section: string, call: Tool
   else recordShown(memory, [section], "memory_write", call);
 }
 
-export function wordsOfLine(line: string): string {
-  return line.normalize("NFC").trim().replace(/\s+/gu, " ").replace(LIST_MARK, "");
+export function forgetTextWithoutItsAnswer(
+  memory: MemoryStorePort,
+  section: string,
+  call: ToolCall,
+): void {
+  const texts = shownTexts(memory, call);
+  const shown = texts.get(section);
+  if (shown !== undefined && !modelHasAnswer(section, shown, call)) texts.delete(section);
 }
 
-export function factLinesOf(body: string): string[] {
-  return body
-    .replace(UPDATED_STAMP_LINE, "")
-    .split("\n")
-    .filter((line) => wordsOfLine(line) !== "");
+export function recordGrown(
+  memory: MemoryStorePort,
+  section: string,
+  before: string,
+  call: ToolCall,
+): void {
+  const texts = shownTexts(memory, call);
+  const shown = texts.get(section);
+  const body = memory.readSection(section)?.trim();
+  if (replyOf(call) === undefined || body === undefined || shown?.body !== before.trim()) return;
+  texts.set(section, { ...shown, body });
 }
 
 function linesOf(text: string): string[] {
-  return factLinesOf(text).map(wordsOfLine);
-}
-
-export interface StoredLine {
-  readonly text: string;
-  readonly shownText: string;
-}
-
-export function storedLines(memory: MemoryStorePort, section: string): StoredLine[] {
-  const stored = factLinesOf(memory.readSection(section) ?? "");
-  const shown = factLinesOf(textForCoach(memory, section) ?? "");
-  const isPaired = shown.length === stored.length;
-  return stored.map((text, at) => ({ text, shownText: (isPaired ? shown[at] : text) ?? text }));
+  return withoutStamp(text)
+    .split("\n")
+    .map(wordsOfLine)
+    .filter((words) => words !== "");
 }
 
 export function keepsEveryLine(stored: string, shown: string, content: string): boolean {
@@ -150,22 +192,6 @@ export function keepsEveryLine(stored: string, shown: string, content: string): 
   });
 }
 
-export function linesNotStoredYet(
-  memory: MemoryStorePort,
-  section: string,
-  content: string,
-): string[] {
-  const stored = storedLines(memory, section).map(({ text, shownText }) =>
-    [text, shownText].map(wordsOfLine),
-  );
-  return factLinesOf(content).filter((line) => {
-    const words = wordsOfLine(line);
-    const at = stored.findIndex((forms) => forms.includes(words));
-    if (at >= 0) stored.splice(at, 1);
-    return at < 0;
-  });
-}
-
 export function dropsUnseenText(
   memory: MemoryStorePort,
   section: string,
@@ -173,7 +199,8 @@ export function dropsUnseenText(
   call: ToolCall,
 ): boolean {
   const body = memory.readSection(section)?.trim() ?? "";
-  if (keepsEveryLine(body, textForCoach(memory, section) ?? "", content)) return false;
+  const stored = linesIn(body, textForCoach(memory, section) ?? "");
+  if (keepsEveryLineInPlace(stored, linesIn(withStoredHeadings(content)))) return false;
   const shown = shownTexts(memory, call).get(section);
   return shown === undefined || shown.body !== body || !modelHasAnswer(section, shown, call);
 }

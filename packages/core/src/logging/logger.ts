@@ -22,7 +22,6 @@ export interface LogLine {
   event: string;
   chatId?: string;
   turnId?: string;
-  syncTickId?: string;
   [field: string]: unknown;
 }
 

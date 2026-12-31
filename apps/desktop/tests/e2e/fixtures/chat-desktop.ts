@@ -134,12 +134,10 @@ function createScript(options: ChatDesktopScriptOptions): DesktopFixtureScript {
         request.method === "saveChatAttachmentDraftText" ||
         request.method === "removeChatAttachment" ||
         request.method === "retryChatAttachment" ||
-        request.method === "selectChatAttachmentWorkout" ||
-        request.method === "clearChatAttachmentDraft"
+        request.method === "selectChatAttachmentWorkout"
       ) {
         return response(emptyAttachmentComposer);
       }
-      if (request.method === "getCoachDecision") return response({ decision: null });
       if (request.method === "getTimelinePage") {
         return response({
           schemaVersion: 1,
@@ -148,9 +146,6 @@ function createScript(options: ChatDesktopScriptOptions): DesktopFixtureScript {
           reachedStart: true,
           reachedEnd: true,
         });
-      }
-      if (request.method === "getConversationMigration") {
-        return response({ schemaVersion: 1, status: "empty" });
       }
       if (request.method === "getConversationHistory") {
         return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });

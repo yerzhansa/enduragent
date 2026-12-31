@@ -3,8 +3,21 @@ import type { SportPersona } from "../sport.js";
 import type { MemoryStorePort } from "../host-ports.js";
 import { LAYER_3_PROMPT_RULES } from "@enduragent/kernel/reference/validation";
 import { describeLanguage, type LanguageResolution } from "@enduragent/i18n";
-import { holdsText, sectionIn } from "../sport/shown-sections.js";
+import {
+  HOW_TO_COPY_A_NOTE,
+  HOW_TO_READ_THE_NOTES,
+  SEND_ONLY_WHAT_IS_NEW,
+} from "../sport/memory-parts.js";
+import {
+  fitsInToolAnswer,
+  holdsText,
+  refusalToReplace,
+  sectionIn,
+  textForCoach,
+  type SectionsNotShown,
+} from "../sport/shown-sections.js";
 import { sanitizeUntrustedText, wrapAthleteContextFence } from "./prompt-fence.js";
+import { answerFitsThrough } from "./tool-call-log.js";
 
 export const ATHLETE_CONTEXT_MAX_CHARS = 20_000;
 
@@ -20,20 +33,50 @@ function withPlanState(context: string, planNone: boolean | undefined): string {
 
 export function sectionsCutInInstructions(context: string): ReadonlySet<string> {
   const whole = sanitizeUntrustedText(context);
+  if (whole.length <= ATHLETE_CONTEXT_MAX_CHARS) return new Set();
   const shown = whole.slice(0, ATHLETE_CONTEXT_MAX_CHARS);
   const names = [...whole.matchAll(SECTION_HEADING)].map(([, name = ""]) => name);
   return new Set(names.filter((name) => sectionIn(shown, name) !== sectionIn(whole, name)));
 }
 
+export function sectionsNotShown(
+  memory: MemoryStorePort,
+  context: string,
+  hidden: readonly string[],
+  provider: string,
+): SectionsNotShown {
+  const cut = sectionsCutInInstructions(context);
+  const names = [...hidden.filter((name) => holdsText(memory.readSection(name))), ...cut];
+  const isOnlyAddedTo = (name: string): boolean => {
+    const text = textForCoach(memory, name) ?? "";
+    return fitsInToolAnswer(text) && !answerFitsThrough(provider, refusalToReplace(name, text));
+  };
+  return { cut, onlyAddedTo: new Set(names.filter(isOnlyAddedTo)) };
+}
+
 function hiddenSectionNote(
   memory: MemoryStorePort,
   hiddenSections: readonly string[] = [],
+  onlyAddedTo: ReadonlySet<string> = new Set(),
 ): string | undefined {
   const names = hiddenSections.filter((name) => holdsText(memory.readSection(name)));
   if (names.length === 0) return undefined;
+  const isReplaced = names.some((name) => !onlyAddedTo.has(name));
+  const exception = names.some((name) => onlyAddedTo.has(name))
+    ? " that is not named as only added to"
+    : "";
+  const beforeASave = isReplaced ? `, and before you save to one of them${exception}` : "";
   return `# Saved But Not Shown
 
-These memory sections hold facts that Athlete Context does not show: ${names.join(", ")}. Call memory_read to read them before you give advice that they can change, and before you save to one of them.`;
+These memory sections hold facts that Athlete Context does not show: ${names.join(", ")}. Call memory_read to read them before you give advice that they can change${beforeASave}.`;
+}
+
+function onlyAddedToNote(sections: ReadonlySet<string> = new Set()): string | undefined {
+  if (sections.size === 0) return undefined;
+  return `# Sections That Are Only Added To
+
+A save to one of these sections is added on top of the stored notes and removes nothing: ${[...sections].join(", ")}.
+For them, ${SEND_ONLY_WHAT_IS_NEW}.`;
 }
 
 export const SYSTEM_PROMPT_CACHE_BOUNDARY =
@@ -69,7 +112,12 @@ After each athlete reply, call record_plan_intake with every intake fact the ath
 You cannot save, activate, replace, end, or mutate a Plan, and you cannot create, update, or delete calendar workouts. Never claim that a Plan or workout was saved or sent to a calendar. The host separately resolves FTP and Race Course choice, evaluates readiness, generates the structured Draft, presents it for review, and requires explicit approval before activation.`;
 
 export function planCoachRuleBlocks(): string[] {
-  return [UNTRUSTED_DATA_RULES, crossSportVoiceRules(false), COACH_DECISION_RULES];
+  return [
+    UNTRUSTED_DATA_RULES,
+    `# Stored Notes\n\n${HOW_TO_READ_THE_NOTES}`,
+    crossSportVoiceRules(false),
+    COACH_DECISION_RULES,
+  ];
 }
 
 export const GARMIN_ATTRIBUTION_RULES = `# Data Source Attribution
@@ -141,7 +189,11 @@ been climbing") rather than manufacturing a figure.
 
 const MEMORY_RECALL_RULES = `# Recall Before Answering
 
-Long-term memory holds only CURRENT facts. The dated record of past coaching — earlier
+${HOW_TO_READ_THE_NOTES}
+
+${HOW_TO_COPY_A_NOTE}
+
+Long-term memory is for current facts. The dated record of past coaching — earlier
 decisions, plan overrides, illness and injury mentions, experiments and their outcomes,
 day-by-day notes — lives in daily notes and the event ledger, reachable only through the
 memory_query tool. Before answering any question about the past ("what did we note...",
@@ -378,6 +430,7 @@ export function buildSystemPrompt(
   opts?: {
     excludeSections?: readonly string[];
     context?: string;
+    onlyAddedTo?: ReadonlySet<string>;
     outputLanguage?: LanguageResolution;
     athleteSnapshot?: string;
     planNone?: boolean;
@@ -404,8 +457,10 @@ export function buildSystemPrompt(
         wrapAthleteContextFence({ text: context, maxChars: ATHLETE_CONTEXT_MAX_CHARS }),
     );
   }
-  const hiddenSections = hiddenSectionNote(memory, opts?.excludeSections);
+  const hiddenSections = hiddenSectionNote(memory, opts?.excludeSections, opts?.onlyAddedTo);
   if (hiddenSections !== undefined) volatileParts.push(hiddenSections);
+  const addedSections = onlyAddedToNote(opts?.onlyAddedTo);
+  if (addedSections !== undefined) volatileParts.push(addedSections);
   if (opts?.athleteSnapshot) {
     volatileParts.push(opts.athleteSnapshot);
   }

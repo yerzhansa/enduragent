@@ -17,6 +17,13 @@
     margin: 0;
     overflow: hidden;
   }
+
+  /* An open list sets the height of this frame and measures it at once, so the frame must not animate. */
+  @media (prefers-reduced-motion: reduce) {
+    :has(> [data-slot="select-content"]) {
+      transition-property: none;
+    }
+  }
 }
 
 @keyframes update-progress-sweep {

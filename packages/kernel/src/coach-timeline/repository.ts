@@ -409,14 +409,6 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
     readContextState,
     writeContextState,
 
-    async readNewestEpisode() {
-      const row = await store.get(
-        `SELECT ${EPISODE_COLUMNS} FROM coach_context_episode WHERE chat_id = ? ORDER BY last_seq DESC LIMIT 1`,
-        [COACH_TIMELINE_CHAT_ID],
-      );
-      return row === undefined ? undefined : episodeOf(row);
-    },
-
     async readNewestEpisodes(limit) {
       return (
         await store.all(

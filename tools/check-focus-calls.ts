@@ -5,7 +5,6 @@ import { TS_EXTS, collectFiles, ext, nonFlagArgs, runGateCli } from "./lint-fs.j
 
 const RENDERER_SRC = "apps/desktop-renderer/src";
 const FOCUS_OWNER = "apps/desktop-renderer/src/ui/focus-landing.ts";
-const ALLOWLIST = "tools/focus-calls-allowlist.txt";
 
 export interface DirectFocusCall {
   readonly file: string;
@@ -63,25 +62,13 @@ export function findDirectFocusCalls(root: string, files: readonly string[]): Di
   return calls;
 }
 
-export function readAllowlist(root: string): ReadonlySet<string> {
-  const path = join(root, ALLOWLIST);
-  if (!existsSync(path)) return new Set();
-  return new Set(
-    readFileSync(path, "utf8")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line !== ""),
-  );
-}
-
 export function disallowedFocusCalls(root: string): DirectFocusCall[] {
   const files: string[] = [];
   collectFiles(join(root, RENDERER_SRC), files);
-  const allowed = readAllowlist(root);
   return findDirectFocusCalls(
     root,
     files.filter((file) => TS_EXTS.has(ext(file))),
-  ).filter((call) => !allowed.has(call.file));
+  );
 }
 
 export function main(argv: readonly string[]): number {

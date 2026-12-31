@@ -199,7 +199,7 @@ describe("usage events from coach calls", () => {
   it("does not count a step again after the app reopens on an unfinished Plan creation", async () => {
     const test = tapHarness();
     const card = (step: string, creationId = "creation-a") => ({ creationId, step });
-    await test.call("listPlanningRequests", {}, { deliveries: [], planCreation: card("draft") });
+    await test.call("plan.list", {}, { changes: [], creation: card("draft") });
     await test.call(
       "plan_creation.set",
       { key: "goal", value: { kind: "focus", focus: "endurance", weeks: 12 } },
@@ -213,11 +213,7 @@ describe("usage events from coach calls", () => {
     expect(test.recorded).toEqual([]);
 
     const reopened = tapHarness();
-    await reopened.call(
-      "listPlanningRequests",
-      {},
-      { deliveries: [], planCreation: card("week", "creation-b") },
-    );
+    await reopened.call("plan.list", {}, { changes: [], creation: card("week", "creation-b") });
     await reopened.call(
       "plan_creation.set",
       { creationId: "creation-b", key: "week", value: { source: { kind: "history" } } },
@@ -233,11 +229,7 @@ describe("usage events from coach calls", () => {
       { key: "limits", value: { rules: [] } },
       { status: "set", planCreation: card("limits", "creation-b") },
     );
-    await reopened.call(
-      "listPlanningRequests",
-      {},
-      { deliveries: [], planCreation: card("limits", "creation-b") },
-    );
+    await reopened.call("plan.list", {}, { changes: [], creation: card("limits", "creation-b") });
     expect(reopened.recorded).toEqual([
       { name: "plan_creation_week_accepted", properties: { source: "history" } },
       { name: "plan_creation_step_reached", properties: { step: "limits" } },
@@ -301,16 +293,16 @@ describe("usage events from coach calls", () => {
 
   it("counts the Goal step of a Plan creation the coach opens after the app has started", async () => {
     const test = tapHarness();
-    await test.call("listPlanningRequests", {}, { deliveries: [], planCreation: null });
+    await test.call("plan.list", {}, { changes: [], creation: null });
     await test.call(
-      "listPlanningRequests",
+      "plan.list",
       {},
-      { deliveries: [], planCreation: { creationId: "creation-c", step: "goal" } },
+      { changes: [], creation: { creationId: "creation-c", step: "goal" } },
     );
     await test.call(
-      "listPlanningRequests",
+      "plan.list",
       {},
-      { deliveries: [], planCreation: { creationId: "creation-c", step: "goal" } },
+      { changes: [], creation: { creationId: "creation-c", step: "goal" } },
     );
     expect(test.recorded).toEqual([
       { name: "plan_creation_step_reached", properties: { step: "goal" } },

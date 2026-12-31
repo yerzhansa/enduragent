@@ -1,0 +1,166 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Memory } from "../../core/src/memory/store.js";
+import { HISTORY, PROGRAMS, replyThrough, rides, saveTo } from "./helpers/long-memory.js";
+import { linesStoredIn } from "./helpers/repeating-ai.js";
+
+vi.mock("../src/agent/codex/responses.js", () => ({ codexResponses: vi.fn() }));
+
+const DAY_OF_THE_OLD_NOTE = "1998-11-02";
+const THE_NEXT_DAY = "1998-11-03";
+const COPIED_RIDES = ["### Rides", ...rides(30)];
+const SIZES = [
+  { size: "short", copied: [] as readonly string[] },
+  { size: "long", copied: COPIED_RIDES },
+];
+const DAYS = [
+  { when: "on the same day", day: DAY_OF_THE_OLD_NOTE },
+  { when: "on a later day", day: THE_NEXT_DAY },
+];
+const SIZES_AND_DAYS = SIZES.flatMap((size) => DAYS.map((day) => ({ ...size, ...day })));
+
+const goTo = (day: string): void => void vi.setSystemTime(new Date(`${day}T12:00:00Z`));
+const withWords = (lines: readonly string[]): string[] => lines.filter((line) => line !== "");
+
+let root: string;
+let memory: Memory;
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "whole-list-"));
+  memory = new Memory(root);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe.each(PROGRAMS)("a list in a section that is too long for $program", (program) => {
+  const save = async (lines: readonly string[]): Promise<{ data: Record<string, unknown> }> => {
+    const [answer = ""] = await replyThrough(program, memory, [[saveTo(HISTORY, lines)]]);
+    return JSON.parse(answer);
+  };
+
+  async function storeOnTheFirstDay(lines: readonly string[]): Promise<void> {
+    goTo(DAY_OF_THE_OLD_NOTE);
+    memory.writeSection(HISTORY, ["### Rides", ...rides(program.rides)].join("\n"));
+    await save(lines);
+    const top = [`### Added ${DAY_OF_THE_OLD_NOTE}`, ...withWords(lines), "### Earlier notes"];
+    expect(linesStoredIn(memory, HISTORY).slice(0, top.length)).toEqual(top);
+  }
+
+  async function expectOnTop(
+    sent: readonly string[],
+    copied: readonly string[],
+    day: string,
+  ): Promise<void> {
+    goTo(day);
+    const before = linesStoredIn(memory, HISTORY);
+
+    const { data } = await save([...sent, ...copied]);
+
+    expect(data).toMatchObject({ saved: true });
+    expect(linesStoredIn(memory, HISTORY)).toEqual([
+      `### Added ${day}`,
+      ...withWords(sent),
+      ...copied,
+      ...before,
+    ]);
+  }
+
+  describe.each(SIZES_AND_DAYS)("in a $size save, $when", ({ copied, day }) => {
+    it.each([
+      {
+        what: "a known item below a new name",
+        stored: ["- Right knee", "- hurts"],
+        sent: ["- Left knee", "- hurts"],
+      },
+      {
+        what: "a known name and a known item that stood apart",
+        stored: ["- Right knee", "- hurts", "- Left knee", "- is fine"],
+        sent: ["- Left knee", "- hurts"],
+      },
+      {
+        what: "a known item below a new name, with an empty line between them",
+        stored: ["- Right knee", "", "- hurts"],
+        sent: ["- Left knee", "", "- hurts"],
+      },
+      {
+        what: "known items that stood apart, with empty lines between them",
+        stored: ["- Right knee", "", "- hurts", "", "- Left knee", "", "- is fine"],
+        sent: ["- Left knee", "", "- hurts"],
+      },
+      {
+        what: "known items in another order",
+        stored: ["- Left knee", "- hurts", "- Right knee", "- is fine"],
+        sent: ["- Right knee", "- is fine", "- Left knee", "- hurts"],
+      },
+      {
+        what: "a known item without the name that stood above it",
+        stored: ["- Left knee", "- hurts"],
+        sent: ["- hurts"],
+      },
+      {
+        what: "a known item above a new one",
+        stored: ["- Left knee", "- hurts"],
+        sent: ["- Left knee", "- is fine"],
+      },
+      {
+        what: "a known list below a new sentence",
+        stored: ["Right knee.", "", "- hurts"],
+        sent: ["Left knee.", "", "- hurts"],
+      },
+      {
+        what: "a known sentence below a new item",
+        stored: ["- Right knee", "", "Hurts on climbs."],
+        sent: ["- Left knee", "", "Hurts on climbs."],
+      },
+    ])("stands whole on top: $what", async ({ stored, sent }) => {
+      await storeOnTheFirstDay(stored);
+
+      await expectOnTop(sent, copied, day);
+    });
+  });
+
+  it.each([
+    {
+      what: "a new name is the first of its items",
+      stored: ["- Right knee", ...rides(40)],
+      sent: ["- Left knee", ...rides(40)],
+    },
+    {
+      what: "a name without a colon above it is new",
+      stored: ["Right knee", "", ...rides(40)],
+      sent: ["Left knee", "", ...rides(40)],
+    },
+  ])("stands whole on top when it is long and $what", async ({ stored, sent }) => {
+    await storeOnTheFirstDay(stored);
+
+    await expectOnTop(sent, [], THE_NEXT_DAY);
+  });
+
+  it("stands whole on top when only one of its known items has a date", async () => {
+    const weight = "- Weight 70 kg";
+    await storeOnTheFirstDay([weight, "- Rode 50 km (1998-06-08)"]);
+    goTo("1998-11-20");
+    await save(["- Weight 71 kg"]);
+
+    await expectOnTop([weight, "- Rode 50 km (1998-06-08)"], [], "1998-12-05");
+  });
+
+  it.each([
+    { where: "on top, from an earlier day", stored: [], day: THE_NEXT_DAY },
+    { where: "below a newer note", stored: ["- Left knee", "- is fine"], day: DAY_OF_THE_OLD_NOTE },
+  ])("stands whole on top when it is stored in one piece $where", async ({ stored, day }) => {
+    const hurts = ["- Left knee", "- hurts"];
+    await storeOnTheFirstDay(hurts);
+    if (stored.length > 0) await save(stored);
+
+    await expectOnTop(hurts, [], day);
+  });
+});

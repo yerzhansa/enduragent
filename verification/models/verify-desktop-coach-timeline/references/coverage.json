@@ -1,5 +1,5 @@
 {
-  "syncCommit": "7911aecad",
+  "syncCommit": "3b7ab1995",
   "fingerprints": {
     "packages/coach/src/coach-timeline/wiring.ts :: function createWriteHold() {": "e40781c8a1b3",
     "packages/coach/src/coach-timeline/wiring.ts :: const writeOnceMoved = <T>(": "5dd210fc9c80",
@@ -28,7 +28,7 @@
     "packages/engine/src/agent/compaction-scheduler.ts :: settled(): Promise<void> {": "308d164d604c",
     "packages/engine/src/agent/compaction-job.ts :: async function flushThrough(": "4440a775545b",
     "packages/engine/src/agent/compaction-job.ts :: export async function runCompactionJob(": "ff9e53948989",
-    "packages/engine/src/agent/memory-flush.ts :: function createFlushMemoryWriteTool(": "5e18f9bce3f2",
+    "packages/engine/src/agent/memory-flush.ts :: function createFlushMemoryWriteTool(": "a110394a568a",
     "packages/engine/src/agent/memory-flush.ts :: const beforeWrite = async (): Promise<void> =>": "7eccf8b563bd",
     "packages/coach/src/coach-timeline/context-port.ts :: async read(options) {": "4ea68093e3c0",
     "packages/kernel/src/coach-timeline/repository.ts :: async readLegacyFlushedThroughSeq() {": "a534c37e3660",
@@ -46,7 +46,7 @@
     "packages/engine/src/agent/session-lock.ts :: export async function withSessionLock<T>(": "9ea1d6c95d32",
     "packages/engine/src/agent/session-lock.ts :: export function isSessionLockHeld(": "10d05b0f771a",
     "packages/coach/src/plan-calendar-operations.ts :: createRideDebriefs({": "aa644ecd8a01",
-    "packages/engine/src/agent/memory-flush.ts :: const flushTools = {": "22992087df7e",
+    "packages/engine/src/agent/memory-flush.ts :: const flushTools = {": "11a4bf672458",
     "packages/engine/src/agent/continuous-conversation.ts :: flush: async (messages, options) =>": "fbfb0d410071",
     "packages/engine/src/agent/compaction-job.ts :: async function chargedFlush(": "8ebdeaed2b6f",
     "packages/engine/src/sport/memory-tools.ts :: export function createLedgerAppendTool(": "616463287bd8",

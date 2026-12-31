@@ -73,7 +73,7 @@ describe("Windows parity scenario manifests", () => {
         (scenario) => scenario.automation === "deterministic",
       ).length,
       vmOnly: collection.scenarios.filter((scenario) => scenario.automation === "vm-only").length,
-    }).toEqual({ total: 96, deterministic: 75, vmOnly: 21 });
+    }).toEqual({ total: 95, deterministic: 74, vmOnly: 21 });
     expect(new Set(collection.scenarios.map((scenario) => scenario.id)).size).toBe(
       collection.scenarios.length,
     );
@@ -117,7 +117,6 @@ describe("Windows parity scenario manifests", () => {
       "training.import.drop-routing",
       "training.import.progress-results",
       "training.view.context-recovery",
-      "training.export.activity-formats",
       "training.export.workout-formats",
       "training.export.cancellation-failures",
       "training.sync.lifecycle",

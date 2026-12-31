@@ -91,16 +91,6 @@ export interface MemoryStorePort {
   ): void;
   readSection(section: string): string | null;
   provenanceForSection?(section: string, content?: string): SourceProvenance;
-  renameSection(
-    from: string,
-    to: string,
-    source?: MemoryWriteSource,
-  ): "renamed" | "noop" | "merged";
-  renameSections(
-    renames: ReadonlyArray<readonly [string, string]>,
-    source?: MemoryWriteSource,
-  ): Array<"renamed" | "noop" | "merged">;
-  readDailyNotes(date?: string): string;
   appendDailyNote(note: string, date?: string, provenance?: SourceProvenance): void;
   readDailyNotesInRange(from: string, to: string): Array<{ date: string; text: string }>;
   readEventsRaw(): string;
@@ -119,7 +109,6 @@ export interface MemoryStorePort {
     visibleResult?: unknown,
     opts?: { truncated?: boolean },
   ): SourceProvenance;
-  reload(): void;
   getContext(opts?: { excludeSections?: readonly string[] }): string;
   getContextWithProvenance?(opts?: { excludeSections?: readonly string[]; maxChars?: number }): {
     text: string;
@@ -623,6 +612,8 @@ export interface LanguageResolverPort {
 export interface SavedNote {
   readonly kind: "daily" | "event" | "section";
   readonly text: string;
+  readonly date?: string;
+  readonly type?: string;
 }
 
 export interface ClaimedTurn {

@@ -523,7 +523,19 @@
       "title": "Aplicativo",
       "unavailable": "Atualizações indisponíveis",
       "version": "Versão {{version}}",
-      "versionUnknown": "desconhecida"
+      "versionUnknown": "desconhecida",
+      "available": "Há uma atualização disponível",
+      "confirmDownload": "O Windows está pedindo que você confirme o download",
+      "downloadAction": "Baixar atualização",
+      "downloadingUpdate": "Baixando atualização",
+      "downloadingUpdateMilestone": "Baixando atualização — {{percent}}%",
+      "downloadingUpdateProgress": "Baixando atualização — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Baixando atualização — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Isso pode levar alguns minutos, e o Windows pode pedir que você confirme.",
+      "notInstalled": "A atualização não foi instalada",
+      "notStarted": "A atualização não foi iniciada. Tente novamente",
+      "ready": "Há uma atualização pronta para instalar",
+      "restartingUpdate": "Reiniciando para instalar a atualização"
     },
     "athlete": {
       "futurePrefix": "Para pedaladas futuras — ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Reiniciar para atualizar para a versão {{version}}",
       "restarting": "Reiniciando…",
-      "restartingVersion": "Reiniciando para instalar a atualização para a versão {{version}}"
+      "restartingVersion": "Reiniciando para instalar a atualização para a versão {{version}}",
+      "availableVersion": "A atualização para a versão {{version}} está disponível",
+      "downloadVersion": "Baixar atualização {{version}}"
     },
     "views": {
       "activityReview": "Revisão de atividades",
@@ -1887,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "A criptografia de {{operatingSystem}} está indisponível. Confira se as Chaves estão disponíveis e tente novamente.",
       "windowsIdentityFailed": "Falha na vinculação da identidade do aplicativo de computador em {{operatingSystem}}",
-      "windowsUnavailable": "A criptografia de credenciais (DPAPI) de {{operatingSystem}} está indisponível. Encerre e reabra {{product}} e tente novamente.",
       "windowsUserDataFailed": "Falha na vinculação dos dados do usuário em {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "Atividade {{format}}",
       "attach": "Anexar",
       "attachTitle": "Anexar arquivos ao Chat",
-      "exportRideTitle": "Exportar pedalada como {{format}}",
       "exportWorkoutsTitle": "Exportar treinos planejados como {{format}}",
       "pastedImage": "Imagem colada{{extension}}",
       "rideFiles": "Arquivos de pedalada",
-      "rideImportDescription": "Adicione arquivos FIT, TCX ou GPX de {{computer}}. Você também pode soltá-los na janela.",
       "supportedFiles": "Arquivos compatíveis",
       "workoutArchive": "Arquivo de treinos"
     },
@@ -2594,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Esta resposta não está completa.",
-      "readingData": "Verificando seus dados de treinamento…",
       "stopFailed": "Não foi possível parar a resposta. Aperte Parar de novo.",
       "thinking": "O treinador está respondendo…"
     },

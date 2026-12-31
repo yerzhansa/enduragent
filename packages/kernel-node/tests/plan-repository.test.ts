@@ -3,7 +3,6 @@ import {
   PlanValidationError,
   PlanningDateError,
   createPlanRepository,
-  createPlanReconciliationRepository,
   type PlanRecord,
   type PlanWorkoutRecord,
 } from "@enduragent/kernel/planning";
@@ -14,7 +13,6 @@ import { openSqliteStorage } from "../src/sqlite/index.js";
 const PLAN_ID = `${"0".repeat(25)}1`;
 const OTHER_PLAN_ID = `${"0".repeat(25)}2`;
 const WORKOUT_ID = `${"0".repeat(25)}3`;
-const CLEANUP_JOB_ID = `${"0".repeat(25)}4`;
 
 function plan(overrides: Partial<PlanRecord> = {}): PlanRecord {
   return {
@@ -81,7 +79,7 @@ describe("Plan repository", () => {
       workout(),
       workout({ id: `${"0".repeat(25)}4`, dateKey: 20260711, name: "Tempo" }),
     ]);
-    await expect(repository.count()).resolves.toBe(1);
+    expect(await store.get("SELECT count(*) AS count FROM plan")).toEqual({ count: 1 });
   });
 
   it("rejects every persisted Plan invariant with a typed error", async () => {
@@ -153,7 +151,7 @@ describe("Plan repository", () => {
       ),
     ).rejects.toThrow();
     await repository.replace(plan(), [workout()]);
-    await repository.delete(PLAN_ID);
+    await store.run("DELETE FROM plan WHERE id = ?", [PLAN_ID]);
     await expect(repository.readWorkouts(PLAN_ID)).resolves.toEqual([]);
   });
 
@@ -165,61 +163,5 @@ describe("Plan repository", () => {
     await expect(repository.replace(plan(), [workout({ dateKey: 20260708 })])).rejects.toEqual(
       new PlanValidationError("workout-outside-plan"),
     );
-  });
-
-  it("keeps the athlete's intervals.icu changes when an old-Plan End closes the Plan", async () => {
-    const repository = createPlanRepository(store);
-    await repository.replace(plan({ status: "active" }), [workout()]);
-    await store.run(
-      `INSERT INTO plan_week_delivery (plan_id,state_kind,state_json,close_choice_json,updated_at_ms)
-      VALUES (?,'approved','{}',?,1)`,
-      [PLAN_ID, JSON.stringify({ kind: "remove-them", ticked: [], commandId: "end-that-failed" })],
-    );
-    await repository.endActive({
-      planId: PLAN_ID,
-      cleanupJobId: CLEANUP_JOB_ID,
-      windowStartDateKey: 20260710,
-      windowEndDateKey: 20260930,
-      updatedAtMs: 10,
-      deviceId: "device-1",
-      hlcPhysicalMs: 10,
-      hlcCounter: 0,
-    });
-    expect(await store.get("SELECT close_choice_json FROM plan_week_delivery")).toEqual({
-      close_choice_json: '{"kind":"keep-them"}',
-    });
-  });
-
-  it("ends locally and creates one durable cleanup job atomically", async () => {
-    const repository = createPlanRepository(store);
-    await repository.replace(plan({ status: "active" }), [workout()]);
-
-    const first = await repository.endActive({
-      planId: PLAN_ID,
-      cleanupJobId: CLEANUP_JOB_ID,
-      windowStartDateKey: 20260710,
-      windowEndDateKey: 20260930,
-      updatedAtMs: 10,
-      deviceId: "device-1",
-      hlcPhysicalMs: 10,
-      hlcCounter: 0,
-    });
-    const repeated = await repository.endActive({
-      planId: PLAN_ID,
-      cleanupJobId: `${"0".repeat(25)}5`,
-      windowStartDateKey: 20260710,
-      windowEndDateKey: 20260930,
-      updatedAtMs: 11,
-      deviceId: "device-1",
-      hlcPhysicalMs: 11,
-      hlcCounter: 0,
-    });
-
-    expect(first).toMatchObject({ plan: { status: "ended" }, cleanupJobId: CLEANUP_JOB_ID });
-    expect(repeated.cleanupJobId).toBe(CLEANUP_JOB_ID);
-    await expect(repository.readWorkouts(PLAN_ID)).resolves.toEqual([workout()]);
-    await expect(
-      createPlanReconciliationRepository(store).readLatestJob(PLAN_ID, "cleanup"),
-    ).resolves.toMatchObject({ id: CLEANUP_JOB_ID, status: "pending" });
   });
 });

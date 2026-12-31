@@ -2,9 +2,9 @@ import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { app, BrowserWindow, nativeImage } from "electron";
 import {
-  isCleanUnregisteredLoginItem,
   readLoginItemResidency,
   setLoginItemResidency,
+  type LoginItemResidencyState,
 } from "../../../src/main/login-item.js";
 import {
   createDesktopResidency,
@@ -19,6 +19,14 @@ let secondInstanceCount = 0;
 let mainWindow: BrowserWindow | null = null;
 let mainWindowCreation: Promise<BrowserWindow> | undefined;
 let residency: DesktopResidency | undefined;
+
+function isCleanUnregisteredLoginItem(state: LoginItemResidencyState): boolean {
+  return (
+    state.openAtLogin === false &&
+    state.executableWillLaunchAtLogin === false &&
+    (state.status === "not-found" || state.status === "not-registered")
+  );
+}
 
 function output(value: object): void {
   process.stdout.write(`${JSON.stringify(value)}\n`);

@@ -91,7 +91,6 @@ export function tapUsageEvents(
   const stepShown = new Map<string, (typeof PLAN_CREATION_STEPS)[number]>();
   const weekAcceptedIn = new Set<string>();
   const createdFrom = new Set<unknown>();
-  let openedCreationRead = false;
   let listedCreation = false;
 
   const stepOf = (planCreation: unknown) => {
@@ -198,12 +197,6 @@ export function tapUsageEvents(
     result: Fields | undefined,
   ): void => {
     switch (method) {
-      case "listPlanningRequests":
-        if (result === undefined) return;
-        if (openedCreationRead) reached(result.planCreation);
-        else alreadyReached(result.planCreation);
-        openedCreationRead = true;
-        return;
       case "plan_creation.start":
         if (result?.outcome === "created") reached(result.planCreation);
         else alreadyReached(result?.planCreation);

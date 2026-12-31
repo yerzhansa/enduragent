@@ -245,6 +245,7 @@ export {
   isRealDateKey,
   parseDateKeyMs,
 } from "./sport/date-keys.js";
+export { DATE_NOT_KNOWN } from "./sport/memory-parts.js";
 export { keepsEveryLine, wordsOfLine } from "./sport/shown-sections.js";
 export { DATE_KEY_RE, dateKeySchema, validateWorkoutCreationDate } from "./sport/date-schema.js";
 export { getEffectiveSections } from "./sport/effective-sections.js";

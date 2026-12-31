@@ -65,25 +65,13 @@ describe("the desktop Chat takes requests only through chat.watch and chat.act (
     ).resolves.toMatchObject({ status: "refused" });
   });
 
-  it("the old window's requests are refused for the desktop Chat, and no message is sent", async () => {
+  it("the old window's chat request is refused for the desktop Chat, and no message is sent", async () => {
     const newCoach = await start();
-    const decision = { chatId, decisionId: "decision-1" };
     const { client } = newCoach;
-    for (const request of [
-      () => client.call("chat", { chatId, message: "Shorten my ride" }),
-      () => client.call("stopChat", { chatId, turnId: "turn-1" }),
-      () => client.call("getCoachDecision", { chatId }),
-      () => client.call("skipCoachDecision", decision),
-      () => client.call("resumeCoachDecision", decision),
-      () =>
-        client.call("answerCoachDecision", {
-          ...decision,
-          answer: { kind: "option", optionId: "option-1" },
-        }),
-    ]) {
-      await expect(request()).rejects.toMatchObject(refused);
-    }
+    await expect(client.call("chat", { chatId, message: "Shorten my ride" })).rejects.toMatchObject(
+      refused,
+    );
     await newCoach.nothingWasSent();
-    await expect(client.call("getCoachDecision", { chatId: "cli" })).resolves.toBeDefined();
+    await expect(client.call("getUnitsPreference", {})).resolves.toBeDefined();
   });
 });

@@ -4,7 +4,7 @@ import type {
   ChatAttachmentTurnPort,
   ChatAttachmentTurnPreparation,
 } from "@enduragent/engine";
-import { readRepairFixerSettings, type ImportReport } from "@enduragent/kernel/ingest";
+import type { ImportReport } from "@enduragent/kernel/ingest";
 import type {
   ChatAttachmentObjectRow,
   ChatAttachmentRepository,
@@ -181,10 +181,7 @@ export function createActivityAttachmentOperations(
     if (attachment.kind !== "activity") return attachment;
     if (attachment.status !== "preprocessing") return attachment;
     try {
-      const result = await input.reader.read(
-        source(attachment, object),
-        await readRepairFixerSettings(input.store),
-      );
+      const result = await input.reader.read(source(attachment, object));
       if (result.outcome === "quarantined") {
         return input.repository.transitionAttachment({
           conversationId: attachment.conversation_id,
@@ -313,10 +310,7 @@ export function createActivityAttachmentOperations(
       if (object === undefined) throw new ActivityAttachmentTurnError("activity_source_missing");
       try {
         await input.hooks?.beforeImport?.(attachment.id);
-        const prepared = await input.reader.read(
-          source(attachment, object),
-          await readRepairFixerSettings(input.store),
-        );
+        const prepared = await input.reader.read(source(attachment, object));
         if (prepared.outcome === "quarantined") {
           throw new ActivityAttachmentTurnError(prepared.code);
         }
@@ -426,10 +420,7 @@ export function createActivityAttachmentOperations(
         if (object === undefined) {
           throw new ActivityAttachmentTurnError("activity_source_missing");
         }
-        const result = await input.reader.read(
-          source(attachment, object),
-          await readRepairFixerSettings(input.store),
-        );
+        const result = await input.reader.read(source(attachment, object));
         if (result.outcome !== "prepared") {
           throw new ActivityAttachmentTurnError("activity_not_ready");
         }

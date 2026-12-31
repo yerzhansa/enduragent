@@ -1215,11 +1215,7 @@ export async function createLocalCoachComposition(
           changesNothing ? "wait" : "refuse",
         ),
       );
-      if (replacement === "busy-replying") {
-        const endedTheRefresh = request.intervals?.clear_credential === true;
-        if (endedTheRefresh && initialRefreshStarted) scheduleInitialRefreshRetry();
-        return "busy-replying";
-      }
+      if (replacement === "busy-replying") return replacement;
       if (request.llm !== undefined) chatWiring.recheck();
       if (request.intervals !== undefined && candidate.intervals.apiKey.length > 0) {
         if (initialRefreshStarted && initialRefreshConfigCaptured && intervalsOwnerReady) {
@@ -1365,6 +1361,7 @@ export async function createLocalCoachComposition(
         historyNewestDate: () => referencePlan(approvedConfig()).window.newest,
         calendarTimeZone: () => resolveUserTimezone(approvedConfig().session.timezone),
         refuseWhileReplying,
+        closing: initialRefreshController.signal,
         applyRuntimeConfig,
         verifyIntervalsCredential,
         intervalsVerificationPending,

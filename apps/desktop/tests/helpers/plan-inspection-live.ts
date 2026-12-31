@@ -72,9 +72,6 @@ export function createPlanInspectionFixtureScript(
       if (request.method === "getChatAttachmentComposer") {
         return response(PLAN_INSPECTION_ATTACHMENT_COMPOSER);
       }
-      if (request.method === "listPlanningRequests") {
-        return response({ deliveries: [], planCreation: null });
-      }
       return base.onRequest(value);
     },
   };

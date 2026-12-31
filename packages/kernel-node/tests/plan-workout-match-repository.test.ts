@@ -484,7 +484,7 @@ VALUES (?,?,?,?,NULL,NULL,'heuristic',?,?,'cycling',5100,10,?,'device-1',10,0)`,
     ).toEqual([["7", "confirmed"]]);
   });
 
-  it("reads canonical activities and reports stale Intervals sync honestly", async () => {
+  it("reads canonical activities, and no sync time before the first capture", async () => {
     const repository = createPlanWorkoutMatchRepository(store);
     await store.run(
       "INSERT INTO workout(workout_key,start_utc,is_multisport,dedup_cluster_id) VALUES(?,?,?,?)",
@@ -506,13 +506,8 @@ session_key,workout_key,session_seq,sport,start_utc,local_date_key,elapsed_s,is_
         pairedEventId: null,
       },
     ]);
-    await store.run(
-      "INSERT INTO sync_failure(source,severity,detail,logical_ordinal) VALUES(?,?,?,?)",
-      ["intervals-icu", "warn", "source temporarily unavailable", 1],
-    );
     await expect(repository.readSyncStatus()).resolves.toEqual({
       lastSuccessfulSyncAtMs: null,
-      awaitingSync: true,
     });
   });
 
@@ -527,7 +522,6 @@ session_key,workout_key,session_seq,sport,start_utc,local_date_key,elapsed_s,is_
     );
     await expect(repository.readSyncStatus()).resolves.toEqual({
       lastSuccessfulSyncAtMs: null,
-      awaitingSync: false,
     });
 
     const coverage = createTrainingCoverageRepository();
@@ -564,7 +558,6 @@ session_key,workout_key,session_seq,sport,start_utc,local_date_key,elapsed_s,is_
     });
     await expect(repository.readSyncStatus()).resolves.toEqual({
       lastSuccessfulSyncAtMs: syncedAtS * 1_000,
-      awaitingSync: false,
     });
   });
 });

@@ -568,7 +568,19 @@
       "title": "Applicatie",
       "unavailable": "Updates niet beschikbaar",
       "version": "Versie {{version}}",
-      "versionUnknown": "onbekend"
+      "versionUnknown": "onbekend",
+      "available": "Er is een update beschikbaar",
+      "confirmDownload": "Windows vraagt je de download te bevestigen",
+      "downloadAction": "Update downloaden",
+      "downloadingUpdate": "Downloaden van de update",
+      "downloadingUpdateMilestone": "Downloaden van de update — {{percent}}%",
+      "downloadingUpdateProgress": "Downloaden van de update — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Downloaden van de update — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Dit kan een paar minuten duren en Windows vraagt je mogelijk om een bevestiging.",
+      "notInstalled": "De update is niet geïnstalleerd",
+      "notStarted": "De update is niet gestart. Probeer het opnieuw",
+      "ready": "Er staat een update klaar",
+      "restartingUpdate": "Opnieuw opstarten: de update wordt geïnstalleerd"
     },
     "athlete": {
       "futurePrefix": "Voor toekomstige ritten: ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Opnieuw opstarten om bij te werken naar versie {{version}}",
       "restarting": "Opnieuw opstarten…",
-      "restartingVersion": "Opnieuw opstarten om updateversie {{version}} te installeren"
+      "restartingVersion": "Opnieuw opstarten om updateversie {{version}} te installeren",
+      "availableVersion": "Updateversie {{version}} is beschikbaar",
+      "downloadVersion": "Update downloaden, versie {{version}}"
     },
     "views": {
       "activityReview": "Activiteitencontrole",
@@ -1887,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "Versleuteling in {{operatingSystem}} is niet beschikbaar. Zorg dat Sleutelhanger beschikbaar is en probeer het opnieuw.",
       "windowsIdentityFailed": "Het koppelen van de identiteit van de desktopapp in {{operatingSystem}} is mislukt",
-      "windowsUnavailable": "Versleuteling van toegangsgegevens (DPAPI) in {{operatingSystem}} is niet beschikbaar. Sluit {{product}} af, open het opnieuw en probeer het nogmaals.",
       "windowsUserDataFailed": "Het koppelen van gebruikersgegevens in {{operatingSystem}} is mislukt"
     },
     "filePicker": {
-      "activityFormat": "{{format}}-activiteit",
       "attach": "Bijvoegen",
       "attachTitle": "Bestanden bijvoegen in Chat",
-      "exportRideTitle": "Rit exporteren als {{format}}",
       "exportWorkoutsTitle": "Geplande trainingen exporteren als {{format}}",
       "pastedImage": "Geplakte afbeelding{{extension}}",
       "rideFiles": "Ritbestanden",
-      "rideImportDescription": "Voeg FIT-, TCX- of GPX-bestanden toe vanaf {{computer}}. Je kunt ze ook naar het venster slepen.",
       "supportedFiles": "Ondersteunde bestanden",
       "workoutArchive": "Trainingsarchief"
     },
@@ -2594,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Dit antwoord is niet volledig.",
-      "readingData": "Je trainingsgegevens controleren…",
       "stopFailed": "Kan het antwoord niet stoppen. Druk nogmaals op Stoppen.",
       "thinking": "De coach antwoordt…"
     },

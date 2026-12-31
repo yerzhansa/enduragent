@@ -563,7 +563,19 @@
       "title": "アプリケーション",
       "unavailable": "アップデートを利用できません",
       "version": "バージョン{{version}}",
-      "versionUnknown": "不明"
+      "versionUnknown": "不明",
+      "available": "アップデートがあります",
+      "confirmDownload": "Windowsがダウンロードの確認を求めています",
+      "downloadAction": "アップデートをダウンロード",
+      "downloadingUpdate": "ダウンロード中: アップデート",
+      "downloadingUpdateMilestone": "ダウンロード中: アップデート — {{percent}}%",
+      "downloadingUpdateProgress": "ダウンロード中: アップデート — {{percent}}%（{{transferred}} / {{total}} MB）",
+      "downloadingUpdateProgressWithSpeed": "ダウンロード中: アップデート — {{percent}}%（{{transferred}} / {{total}} MB・{{speed}} MB/s）",
+      "installWindowDetail": "数分かかることがあります。また、Windowsから確認を求められる場合があります。",
+      "notInstalled": "アップデートのインストールに失敗しました",
+      "notStarted": "アップデートを開始できませんでした。もう一度お試しください",
+      "ready": "アップデートの準備ができました",
+      "restartingUpdate": "再起動中、アップデートをインストールします"
     },
     "athlete": {
       "futurePrefix": "今後のライドについて — ",
@@ -1238,7 +1250,9 @@
     "update": {
       "installVersion": "再起動して更新、バージョン{{version}}",
       "restarting": "再起動中…",
-      "restartingVersion": "アップデートバージョン{{version}}をインストールするため再起動中"
+      "restartingVersion": "アップデートバージョン{{version}}をインストールするため再起動中",
+      "availableVersion": "バージョン{{version}}へのアップデートがあります",
+      "downloadVersion": "アップデートをダウンロード、バージョン{{version}}"
     },
     "views": {
       "activityReview": "アクティビティの確認",
@@ -1833,20 +1847,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "{{operatingSystem}}の暗号化を利用できません。キーチェーンを利用できることを確認してから、もう一度お試しください。",
       "windowsIdentityFailed": "{{operatingSystem}}のデスクトップアプリの識別情報を紐付けできませんでした",
-      "windowsUnavailable": "{{operatingSystem}}の資格情報の暗号化（DPAPI）を利用できません。{{product}}を終了して開き直し、もう一度お試しください。",
       "windowsUserDataFailed": "{{operatingSystem}}のユーザーデータを紐付けできませんでした"
     },
     "filePicker": {
-      "activityFormat": "{{format}}アクティビティ",
       "attach": "添付",
       "attachTitle": "チャットにファイルを添付",
-      "exportRideTitle": "ライドを{{format}}形式でエクスポート",
       "exportWorkoutsTitle": "予定のワークアウトを{{format}}形式でエクスポート",
       "pastedImage": "貼り付けた画像{{extension}}",
       "rideFiles": "ライドファイル",
-      "rideImportDescription": "{{computer}}からFIT、TCX、GPXファイルを追加できます。ウインドウにドラッグ＆ドロップすることもできます。",
       "supportedFiles": "対応ファイル",
       "workoutArchive": "ワークアウトのアーカイブ"
     },
@@ -2519,7 +2528,6 @@
     },
     "reply": {
       "notComplete": "この返信は途中までです。",
-      "readingData": "トレーニングデータを確認中…",
       "stopFailed": "返信を停止できませんでした。もう一度「停止」を押してください。",
       "thinking": "コーチが返信中…"
     },

@@ -2,12 +2,9 @@ import { z } from "zod";
 import {
   ActivePlanReadModelSchema,
   PLAN_UPCOMING_NOTES_MAX,
-  PlanDateKeySchema,
-  PlanNavigationTargetSchema,
   PlanUpcomingNoteSchema,
   PlanWorkoutReadModelSchema,
 } from "./planning-read.js";
-import { PlanWorkoutContentSchema } from "./plan-workout-content.js";
 
 const PlanEntityIdSchema = z.string().min(1).max(256);
 
@@ -76,79 +73,3 @@ export const PlanReferenceToolResultSchema = z.discriminatedUnion("status", [
     })
     .strict(),
 ]);
-export type PlanReferenceToolResult = z.infer<typeof PlanReferenceToolResultSchema>;
-
-const OpenPlanActionSchema = z
-  .object({
-    label: z.literal("Open Plan"),
-    target: PlanNavigationTargetSchema,
-  })
-  .strict();
-
-const PlanChatCardBaseShape = {
-  cardId: z.string().min(1).max(768),
-  title: z.string().min(1).max(500),
-  summary: z.string().min(1).max(2_000),
-  action: OpenPlanActionSchema,
-};
-
-export const PlanChatCardReadModelSchema = z
-  .discriminatedUnion("kind", [
-    z
-      .object({
-        ...PlanChatCardBaseShape,
-        kind: z.literal("active_plan_summary"),
-        planId: PlanEntityIdSchema,
-        lifecycle: z.enum(["draft", "active"]),
-        currentWeek: z.number().int().positive(),
-        totalWeeks: z.number().int().positive(),
-        phase: z.string().min(1).max(500).nullable(),
-      })
-      .strict(),
-    z
-      .object({
-        ...PlanChatCardBaseShape,
-        kind: z.literal("current_week"),
-        summary: z.string().min(1).max(2_000).nullable(),
-        planId: PlanEntityIdSchema,
-        weekNumber: z.number().int().positive(),
-        totalWeeks: z.number().int().positive(),
-        phase: z.string().min(1).max(500).nullable(),
-        workouts: z.array(PlanWorkoutReadModelSchema).max(31),
-      })
-      .strict(),
-    z
-      .object({
-        ...PlanChatCardBaseShape,
-        kind: z.literal("workout_detail"),
-        planId: PlanEntityIdSchema,
-        workoutId: PlanEntityIdSchema,
-        dateKey: PlanDateKeySchema,
-        durationMinutes: z.number().int().nonnegative().nullable(),
-        targets: z.string().min(1).max(2_000).nullable(),
-        purpose: z.string().min(1).max(2_000).nullable(),
-        safetyGuardrail: z.string().min(1).max(2_000).nullable(),
-        content: PlanWorkoutContentSchema.optional(),
-        applicationState: z.literal("current"),
-      })
-      .strict(),
-  ])
-  .superRefine((value, context) => {
-    const expected =
-      value.kind === "active_plan_summary"
-        ? { focus: "active-plan" as const, entityId: value.planId }
-        : value.kind === "current_week"
-          ? { focus: "current-week" as const, entityId: value.planId }
-          : { focus: "workout" as const, entityId: value.workoutId };
-    if (
-      value.action.target.focus !== expected.focus ||
-      value.action.target.entityId !== expected.entityId
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["action", "target"],
-        message: "Open Plan action must target the card's Planning entity",
-      });
-    }
-  });
-export type PlanChatCardReadModel = z.infer<typeof PlanChatCardReadModelSchema>;

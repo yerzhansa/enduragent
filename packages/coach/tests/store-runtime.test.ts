@@ -167,6 +167,20 @@ async function makeRuntime(
   };
 }
 
+async function expectPublished(runtime: StoreRuntime): Promise<void> {
+  const athlete = await runtime.athleteData.getAthlete();
+  if (!athlete.ok) throw new Error(athlete.message);
+  const { sportSettings } = athlete.value as { readonly sportSettings: unknown };
+  expect(sportSettings).toBe(produced.bundle.athlete?.sportSettings);
+}
+
+async function expectNothingPublished(runtime: StoreRuntime): Promise<void> {
+  await expect(runtime.athleteData.getAthlete()).resolves.toMatchObject({
+    ok: false,
+    error: "store_read_unavailable",
+  });
+}
+
 describe("StoreRuntime read-only store", () => {
   it("opens the read-only store on the first activity read, not at creation", async () => {
     const { runtime, openReadonlyStore } = await makeRuntime();
@@ -269,7 +283,7 @@ describe("StoreRuntime capture health", () => {
     );
 
     expect(window.published).toBe(true);
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
     expect(await logs()).toEqual([
       expect.objectContaining({
         level: "error",
@@ -393,7 +407,7 @@ describe("StoreRuntime capture health", () => {
 
     await expect(runtime.runWindow()).rejects.toThrow("synthetic produce failure");
 
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
     await expect(runtime.athleteData.listWellness({ start: "1998-07-01" })).resolves.toMatchObject({
       ok: true,
       value: [],
@@ -422,7 +436,7 @@ describe("StoreRuntime capture health", () => {
       }),
     ]);
     expect(JSON.stringify(records)).not.toContain("private detail");
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
   });
 
   it("logs nothing and reads wellness as before when every lane is ok", async () => {
@@ -502,7 +516,7 @@ describe("StoreRuntime", () => {
       produce.mock.invocationCallOrder[0]!,
     );
     expect(reference.runScheduledOnce).toHaveBeenCalledTimes(1);
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
     await runtime.close();
   });
 
@@ -597,7 +611,7 @@ describe("StoreRuntime", () => {
     expect(refreshCurves).not.toHaveBeenCalled();
     expect(produce).not.toHaveBeenCalled();
     expect(reference.runScheduledOnce).not.toHaveBeenCalled();
-    expect(runtime.currentSnapshot()).toBeUndefined();
+    await expectNothingPublished(runtime);
     await runtime.close();
   });
 
@@ -711,7 +725,7 @@ describe("StoreRuntime", () => {
     capture.mockRejectedValueOnce(new Error("capture failed"));
     await expect(runtime.runWindow()).rejects.toThrow("capture failed");
     expect(refreshCurves).not.toHaveBeenCalled();
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
     await runtime.close();
   });
 
@@ -730,7 +744,7 @@ describe("StoreRuntime", () => {
       counts: { storeRequests: 1, legacyRequests: 1, totalRequests: 2 },
     });
     expect(produce).toHaveBeenCalledTimes(1);
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
 
     const raw = await readFile(join(root, "logs", "log.jsonl"), "utf8");
     expect(JSON.parse(raw.trim())).toMatchObject({
@@ -830,7 +844,7 @@ describe("StoreRuntime", () => {
     expect(JSON.parse(lines[0]!).err).not.toHaveProperty("stack");
     expect(raw).not.toContain("SECRET-API-KEY");
     expect(raw).not.toContain("Bearer SECRET");
-    expect(runtime.currentSnapshot()).toBe(produced);
+    await expectPublished(runtime);
     expect(scheduled).toHaveLength(2);
     await runtime.close();
   });
@@ -1303,6 +1317,26 @@ describe("StoreRuntime", () => {
     );
   });
 
+  it("tells only the first of two stops that it stopped the window", async () => {
+    const { runtime } = await makeRuntime();
+    const window = runtime.runWindowAfter(
+      (signal) =>
+        new Promise<void>((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }),
+    );
+    const stoppedByTheFirst = vi.fn();
+    const stoppedByTheSecond = vi.fn();
+    const letInAfterTheFirst = runtime.abortActiveWindow(new Error("first"), stoppedByTheFirst);
+    const letInAfterTheSecond = runtime.abortActiveWindow(new Error("second"), stoppedByTheSecond);
+    await expect(window).rejects.toThrow("first");
+    expect(stoppedByTheFirst).toHaveBeenCalledOnce();
+    expect(stoppedByTheSecond).not.toHaveBeenCalled();
+    letInAfterTheFirst();
+    letInAfterTheSecond();
+    await runtime.close();
+  });
+
   it("aborts a completed activity write before publication attestation on close", async () => {
     const readonlyStore = emptyReadonlyStore();
     const { runtime } = await makeRuntime(config, undefined, readonlyStore);
@@ -1383,7 +1417,7 @@ describe("StoreRuntime", () => {
     expect(referenceSignal.aborted).toBe(true);
     await expect(close).resolves.toBeUndefined();
     await rejectedWindow;
-    expect(runtime.currentSnapshot()).toBeUndefined();
+    await expectNothingPublished(runtime);
     await expect(runtime.runWindow()).rejects.toThrow("Store runtime is closed.");
   });
 

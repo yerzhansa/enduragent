@@ -111,9 +111,9 @@ bills you. If you already pay for ChatGPT or Claude, sign in with it and add no 
 | ✨ | **ChatGPT subscription** *(experimental)* | OAuth sign-in, Plus or higher |
 | ✨ | **Claude subscription** *(experimental)* | Via the Claude Code CLI you signed into |
 
-Neither subscription lane brokers a login — you sign in yourself with the CLI, and the app never
-reads or stores your tokens. Both are macOS/Linux only.
-Details and kill switches: [docs/providers.md](./guides/providers.md).
+For ChatGPT, you sign in through your browser, and the app keeps the sign-in on your computer.
+For Claude, you sign in yourself with the Claude Code CLI, and the app never reads or stores your
+tokens. Details and kill switches: [guides/providers.md](./guides/providers.md).
 
 A spend meter with a daily cap you set shows what the day cost before the invoice does. When the
 day reaches the cap, the coach either warns you and keeps answering (Warn, the default) or stops
@@ -141,7 +141,8 @@ chose. Your intervals.icu sign-in goes to intervals.icu. Official Desktop releas
 `ping.enduragent.icu` at startup and on a daily timer, but at most once per installation in any 24
 hours. The request contains the product, version, platform, and a random installation UUID — no
 athlete data, messages, or credentials. Set `ENDURAGENT_NO_USAGE_PING=1` to switch it off. Update
-checks are separate and go to `https://updates.enduragent.icu/`.
+checks are separate: on a Mac they go to `https://updates.enduragent.icu/`, and on Windows the
+Microsoft Store updates the app.
 
 Official Desktop releases also send usage data to `events.enduragent.icu`: anonymous data about how
 you use the app, such as screens, buttons, settings and your AI model, with a random installation ID
@@ -201,10 +202,6 @@ not an instruction.
 The data substrate that grounds coaching in verified athlete numerics is a port of
 [section-11](https://github.com/CrankAddict/section-11) (CrankAddict, MIT). Full attribution in
 [`NOTICE.md`](./NOTICE.md).
-
-The project-local verification meta-skills adapt Lauren Tan's
-[Cursor pstack verification skills](https://github.com/cursor/plugins/tree/main/pstack/skills)
-(MIT). Full attribution is in [`NOTICE.md`](./NOTICE.md).
 
 Follow [@yerzhansa](https://x.com/yerzhansa) for updates.
 

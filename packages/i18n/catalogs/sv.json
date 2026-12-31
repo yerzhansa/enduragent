@@ -568,7 +568,19 @@
       "title": "App",
       "unavailable": "Uppdateringar är inte tillgängliga",
       "version": "Version {{version}}",
-      "versionUnknown": "okänd"
+      "versionUnknown": "okänd",
+      "available": "En uppdatering är tillgänglig",
+      "confirmDownload": "Windows ber dig att bekräfta hämtningen",
+      "downloadAction": "Hämta uppdatering",
+      "downloadingUpdate": "Hämtar uppdatering",
+      "downloadingUpdateMilestone": "Hämtar uppdatering — {{percent}}%",
+      "downloadingUpdateProgress": "Hämtar uppdatering — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingUpdateProgressWithSpeed": "Hämtar uppdatering — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
+      "installWindowDetail": "Det kan ta några minuter, och Windows kan be dig att bekräfta.",
+      "notInstalled": "Uppdateringen installerades inte",
+      "notStarted": "Uppdateringen startade inte. Försök igen",
+      "ready": "En uppdatering är redo att installeras",
+      "restartingUpdate": "Startar om för att installera uppdateringen"
     },
     "athlete": {
       "futurePrefix": "För framtida cykelturer: ",
@@ -1250,7 +1262,9 @@
     "update": {
       "installVersion": "Starta om och uppdatera till version {{version}}",
       "restarting": "Startar om…",
-      "restartingVersion": "Startar om för att installera uppdatering till version {{version}}"
+      "restartingVersion": "Startar om för att installera uppdatering till version {{version}}",
+      "availableVersion": "Uppdatering till version {{version}} är tillgänglig",
+      "downloadVersion": "Hämta uppdatering {{version}}"
     },
     "views": {
       "activityReview": "Aktivitetsgranskning",
@@ -1887,20 +1901,15 @@
   },
   "desktop": {
     "credentials": {
-      "macUnavailable": "Kryptering i {{operatingSystem}} är inte tillgänglig. Se till att Nyckelring är tillgänglig och försök igen.",
       "windowsIdentityFailed": "Det gick inte att koppla skrivbordsappens identitet i {{operatingSystem}}",
-      "windowsUnavailable": "Kryptering av inloggningsuppgifter (DPAPI) i {{operatingSystem}} är inte tillgänglig. Avsluta och öppna {{product}} igen och försök på nytt.",
       "windowsUserDataFailed": "Det gick inte att koppla användardata i {{operatingSystem}}"
     },
     "filePicker": {
-      "activityFormat": "{{format}}-aktivitet",
       "attach": "Bifoga",
       "attachTitle": "Bifoga filer i Chatt",
-      "exportRideTitle": "Exportera cykeltur som {{format}}",
       "exportWorkoutsTitle": "Exportera planerade träningspass som {{format}}",
       "pastedImage": "Inklistrad bild{{extension}}",
       "rideFiles": "Cykeltursfiler",
-      "rideImportDescription": "Lägg till FIT-, TCX- eller GPX-filer från {{computer}}. Du kan också dra dem till fönstret.",
       "supportedFiles": "Filer som stöds",
       "workoutArchive": "Träningsarkiv"
     },
@@ -2594,7 +2603,6 @@
     },
     "reply": {
       "notComplete": "Det här svaret är inte fullständigt.",
-      "readingData": "Kontrollerar dina träningsdata…",
       "stopFailed": "Det gick inte att stoppa svaret. Tryck på Stoppa igen.",
       "thinking": "Tränaren svarar…"
     },
