@@ -10,6 +10,7 @@ import type { GenerateOpts } from "../src/llm-types.js";
 import { LLM } from "../src/llm.js";
 import type { MemorySectionSpec } from "../src/sport.js";
 import { llmTestPorts } from "./helpers/base-agent-config.js";
+import { cutTheShownTextAt, FILLER } from "./helpers/long-memory.js";
 import { testModelProfiles } from "./helpers/model-profiles.js";
 import {
   claudeProgram,
@@ -17,6 +18,7 @@ import {
   type OfferedToolsProgram,
   type ProgramModel,
 } from "./helpers/offered-tools-programs.js";
+import { linesStoredIn } from "./helpers/repeating-ai.js";
 
 const SECTION = "medical-history";
 const FACT = "- Allergic to ibuprofen (athlete, 1998-03-02)";
@@ -30,6 +32,22 @@ const CHAT: ModelMessage[] = [
   { role: "assistant", content: "Then no ibuprofen. Rest the knee for two days." },
   { role: "user", content: "I cut the ride short." },
   { role: "assistant", content: "Good call. We look at it again on Friday." },
+];
+
+const GAP_LINE = "Some lines are left out here, so the name above may not fit the lines below.";
+const LAST_MEDICINE = "Omeprazole 20 mg when the stomach hurts (athlete, 1998-07-01)";
+const MEDICINES = [
+  "Must not take:",
+  "Aspirin (allergy)",
+  "Takes now",
+  "Salbutamol, two puffs before hard rides (athlete, 1998-03-02)",
+  "Vitamin D, 1000 units every morning (athlete, 1998-03-02)",
+  "Iron tablets, every second day with juice (athlete, 1998-04-11)",
+  "Magnesium in the evening after long rides (athlete, 1998-04-11)",
+  "Levothyroxine 50 mcg before breakfast (athlete, 1998-05-20)",
+  "Ramipril 2.5 mg in the morning (athlete, 1998-06-08)",
+  "Cetirizine in the pollen season (athlete, 1998-06-08)",
+  LAST_MEDICINE,
 ];
 
 const savesTheNewFacts: ProgramModel = () => ({
@@ -160,5 +178,56 @@ describe.each(PROGRAMS)("the memory save through $program", ({ provider, model, 
     expect(outcome).toMatchObject({ writes: 1, ledgerAppends: 1 });
     expect(memory.readSection(SECTION) ?? "").toContain(FACT);
     expect(memory.readEventsRaw()).toContain(EVENT);
+  });
+
+  describe("with notes that are too long to show in full", () => {
+    const savesOnlyTheAllergy: ProgramModel = () => ({
+      calls: [{ name: "memory_write", input: { section: SECTION, content: FACT } }],
+      text: "Saved.",
+    });
+
+    async function saveWithTheCutAt(text: string): Promise<string> {
+      cutTheShownTextAt(memory, text);
+      const program = start(savesOnlyTheAllergy);
+      await saveMemory(llmThrough(program, provider, model));
+      return program.runs[0]?.prompt ?? "";
+    }
+
+    beforeEach(() => {
+      memory.writeSection(FILLER, "");
+      memory.writeSection(SECTION, MEDICINES.join("\n"));
+    });
+
+    it("says in the notes where lines are left out, and tells the program what that line means", async () => {
+      await saveWithTheCutAt(LAST_MEDICINE);
+
+      expect(linesStoredIn(memory, SECTION)).toEqual([
+        FACT,
+        "### Earlier notes",
+        "Must not take:",
+        GAP_LINE,
+        ...MEDICINES.slice(-6),
+      ]);
+
+      const prompt = await saveWithTheCutAt(LAST_MEDICINE);
+
+      expect(prompt).toContain(`Must not take:\n${GAP_LINE}\n`);
+      expect(prompt).toContain(
+        `The line "${GAP_LINE}" means that the name above it may not belong to the notes below it`,
+      );
+    });
+
+    it("keeps a section that was not shown, and tells the program to send only what is new", async () => {
+      const prompt = await saveWithTheCutAt(`## ${SECTION}`);
+
+      expect(prompt).not.toContain(LAST_MEDICINE);
+      expect(prompt).toContain(`- Not shown at all: ${SECTION}. A save is added on top`);
+      expect(linesStoredIn(memory, SECTION)).toEqual([
+        expect.stringMatching(/^### Added \d{4}-\d{2}-\d{2}$/u),
+        FACT,
+        "### Earlier notes",
+        ...MEDICINES,
+      ]);
+    });
   });
 });
