@@ -100,12 +100,14 @@ const kindsOf = (feed: NewChatFeed): ChatAction["kind"][] =>
   feed.actions.filter(({ kind }) => kind !== "recheck-ai").map(({ kind }) => kind);
 
 async function readCompleted(chat: NewChatPage & { readonly page: Page }) {
+  const answered = chat.log.getByText(`Answered · ${QUESTION}: Protect recovery`);
   await chat.coachMessages.getByText(COMPLETED).waitFor();
+  await answered.waitFor();
   return {
     partialCount: await chat.coachMessages.filter({ hasText: PARTIAL }).count(),
     completedCount: await chat.coachMessages.filter({ hasText: COMPLETED }).count(),
     athlete: await chat.athleteMessages.allInnerTexts(),
-    choice: await chat.log.getByText(`Answered · ${QUESTION}: Protect recovery`).count(),
+    choice: await answered.count(),
     openOptions: await card(chat.page).getByRole("button", { name: OPTION }).count(),
     retryCount: await chat.retry.count(),
     noticeCount: await chat.notice.count(),
