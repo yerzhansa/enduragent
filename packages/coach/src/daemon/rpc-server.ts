@@ -1035,7 +1035,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 generic.data.params,
               );
               if (input.operations.getLanguagePreference === undefined) {
-                throw new TypeError("Units preference operation is unavailable.");
+                throw new TypeError("Language preference operation is unavailable.");
               }
               result = await input.operations.getLanguagePreference(request);
               break;
@@ -1045,7 +1045,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 generic.data.params,
               );
               if (input.operations.setLanguagePreference === undefined) {
-                throw new TypeError("Units preference operation is unavailable.");
+                throw new TypeError("Language preference operation is unavailable.");
               }
               result = await input.operations.setLanguagePreference(request);
               break;
