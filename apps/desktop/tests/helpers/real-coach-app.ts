@@ -1,17 +1,23 @@
+import type { ChildProcess } from "node:child_process";
 import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { type ElectronApplication, type Page } from "@playwright/test";
+import { type ElectronApplication, type Page, type TestInfo } from "@playwright/test";
 import { guardedLaunchOptions } from "./network-guard.js";
 import { test as base } from "./network-guarded-test.js";
+import { bounded } from "./bounded.js";
 import { connectApiKeyForNewChat, type ApiKeyEntry } from "./coach-setup.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
 import { recordScreencast } from "./screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 const desktopRoot = resolve(import.meta.dirname, "../..");
+const FAKE_END_CLOSE_LIMIT_MS = 20_000;
+const KILL_LIMIT_MS = 5_000;
+const CLEAN_UP_MS = 30_000;
+const NO_TEST_LIMIT_MS = 24 * 60 * 60_000;
 const DEEPSEEK_KEY = `sk-${"0".repeat(32)}`;
 
 export interface ModelRequest {
@@ -224,9 +230,11 @@ export interface RealCoachAppOptions {
   readonly reply: (body: string) => StubReply;
   readonly completion?: () => string;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
+  readonly appEndIsFake?: boolean;
   readonly launch?: () => {
     readonly environment: Record<string, string>;
     readonly nodeArguments: readonly string[];
+    readonly appRoot?: string;
   };
 }
 
@@ -237,6 +245,20 @@ export async function sendToCoach(page: Page, text: string): Promise<void> {
   await box.click();
   await box.pressSequentially(text, { delay: 20 });
   await box.press("Enter");
+}
+
+function killWithHelpers(app: ChildProcess): void {
+  if (app.pid === undefined) return;
+  try {
+    process.kill(process.platform === "win32" ? app.pid : -app.pid, "SIGKILL");
+  } catch {
+    app.kill("SIGKILL");
+  }
+}
+
+function teardownLimit({ project, timeout }: TestInfo): number {
+  if (project.timeout === 0 || timeout === 0) return NO_TEST_LIMIT_MS;
+  return Math.max(project.timeout, timeout);
 }
 
 export function realCoachAppTest(options: RealCoachAppOptions) {
@@ -272,13 +294,16 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       await options.prepareHome?.(athleteHome);
       const messages: string[] = [];
       let launches = 0;
+      let testIsOver = false;
       let page: Page | undefined;
       let application: ElectronApplication | undefined;
-      let applicationProcess: ReturnType<ElectronApplication["process"]> | undefined;
+      let applicationProcess: ChildProcess | undefined;
+      let ended: Promise<void> | undefined;
       let stopScreencast: ((path: string) => Promise<void>) | undefined;
       const videoPath = () =>
         testInfo.outputPath(launches === 1 ? "video.webm" : `video-${launches}.webm`);
       const launch = async (): Promise<Page> => {
+        if (testIsOver) throw new Error("the test is over, so the app does not start again");
         launches += 1;
         const extra = options.launch?.();
         application = await playwright._electron.launch(
@@ -286,7 +311,7 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
             executablePath: resolveElectronBinary(),
             args: [
               ...(extra?.nodeArguments ?? []),
-              desktopRoot,
+              extra?.appRoot ?? desktopRoot,
               ...desktopFixtureLaunchArgs(process.platform, process.env.CI),
             ],
             cwd: desktopRoot,
@@ -300,8 +325,10 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
             timeout: 45_000,
           }),
         );
-        applicationProcess = application.process();
-        applicationProcess.stderr?.on("data", (chunk: Buffer) => messages.push(chunk.toString()));
+        const child = application.process();
+        applicationProcess = child;
+        ended = new Promise((resolve) => child.once("close", () => resolve()));
+        child.stderr?.on("data", (chunk: Buffer) => messages.push(chunk.toString()));
         const window = await application.firstWindow({ timeout: 45_000 });
         window.on("console", (message) =>
           messages.push(`renderer ${message.type()}: ${message.text()}\n`),
@@ -313,15 +340,25 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
         page = window;
         return window;
       };
-      const close = async (): Promise<void> => {
+      const close = async (testLimitMs: number): Promise<void> => {
         await stopScreencast?.(videoPath()).catch(() => undefined);
         stopScreencast = undefined;
-        await application?.close().catch(() => undefined);
-        if (applicationProcess !== undefined && applicationProcess.exitCode === null) {
-          applicationProcess.kill("SIGKILL");
+        const quit = application?.close().catch(() => undefined);
+        const limitMs = options.appEndIsFake ? FAKE_END_CLOSE_LIMIT_MS : testLimitMs;
+        const closed = await bounded(Promise.all([quit, ended]), limitMs);
+        if (!closed && applicationProcess !== undefined && ended !== undefined) {
+          killWithHelpers(applicationProcess);
+          if (!(await bounded(ended, KILL_LIMIT_MS))) {
+            process.stderr.write("a program that the app started is still running\n");
+          }
         }
         application = undefined;
         applicationProcess = undefined;
+        ended = undefined;
+        if (closed) return;
+        const failure = `the app did not close in ${limitMs} ms and was killed`;
+        if (!options.appEndIsFake) throw new Error(failure);
+        process.stderr.write(`${failure}\n`);
       };
       try {
         const first = await launch();
@@ -338,13 +375,16 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
           provider,
           onboard: () => connectApiKeyForNewChat(first, DEEPSEEK),
           relaunch: async () => {
-            await close();
+            await close(teardownLimit(testInfo));
             const window = await launch();
             await connectApiKeyForNewChat(window, DEEPSEEK);
             return window;
           },
         });
       } finally {
+        testIsOver = true;
+        const testLimitMs = teardownLimit(testInfo);
+        testInfo.setTimeout(testLimitMs + CLEAN_UP_MS);
         if (testInfo.status !== testInfo.expectedStatus) {
           await writeFile(testInfo.outputPath("desktop.log"), messages.join("\n")).catch(
             () => undefined,
@@ -354,14 +394,17 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
             JSON.stringify(provider.requests, null, 2),
           ).catch(() => undefined);
         }
-        await close();
-        await provider.stop();
-        if (testInfo.status !== testInfo.expectedStatus) {
-          await cp(athleteHome, testInfo.outputPath("home"), { recursive: true }).catch(
-            () => undefined,
-          );
+        try {
+          await close(testLimitMs);
+        } finally {
+          await provider.stop();
+          if (testInfo.status !== testInfo.expectedStatus) {
+            await cp(athleteHome, testInfo.outputPath("home"), { recursive: true }).catch(
+              () => undefined,
+            );
+          }
+          await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
         }
-        await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       }
     },
   });

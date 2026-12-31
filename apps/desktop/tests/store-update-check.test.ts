@@ -71,7 +71,7 @@ describe("when the app asks the Store", () => {
     await downloading.controller.check();
     await downloading.advance(12 * HOUR);
     expect(downloading.fake.names()).toHaveLength(calls);
-    expect(downloading.controller.state()).toEqual({ status: "downloaded" });
+    expect(downloading.controller.state()).toEqual({ status: "downloaded", store: true });
   });
 
   it("registers for a restart at the start, and goes on when Windows refuses", async () => {
@@ -128,7 +128,7 @@ describe("what the Store answers", () => {
     const subject = openStoreApp({ disk: createFakeRecord({ downloaded: true }) });
     await subject.advance(MINUTE);
     await subject.fake.call("list").answer(LISTED);
-    expect(subject.controller.state()).toEqual({ status: "downloaded" });
+    expect(subject.controller.state()).toEqual({ status: "downloaded", store: true });
     expect(subject.fake.names()).toEqual(["list"]);
   });
 

@@ -1,12 +1,11 @@
 import { parentPort, workerData } from "node:worker_threads";
-import type { ImportArtifact, RepairFixerSettings } from "@enduragent/kernel/ingest";
+import type { ImportArtifact } from "@enduragent/kernel/ingest";
 import { prepareActivityArtifact } from "../ingest/import-files.js";
 
 interface ActivityWorkerInput {
   readonly inputPath: string;
   readonly extension: "fit" | "tcx" | "gpx";
   readonly bytes: Uint8Array;
-  readonly repairSettings: RepairFixerSettings;
 }
 
 async function run(input: ActivityWorkerInput): Promise<void> {
@@ -17,7 +16,7 @@ async function run(input: ActivityWorkerInput): Promise<void> {
   };
   parentPort?.postMessage({
     ok: true,
-    result: await prepareActivityArtifact(artifact, input.repairSettings),
+    result: await prepareActivityArtifact(artifact),
   });
 }
 

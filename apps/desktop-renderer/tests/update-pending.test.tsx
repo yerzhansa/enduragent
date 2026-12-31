@@ -65,7 +65,7 @@ describe.each([
   });
 
   it("Restart to update looks as if the app restarts, and a failed call brings the old text back", async () => {
-    const page = await showUpdatePage({ status: "downloaded" });
+    const page = await showUpdatePage({ status: "downloaded", store: true });
     const answer = holdAnswer(page, "restartToUpdate");
     await press(find());
     const waiting = { text: "Restarting…", name: "Restarting to install the update", off: true };
@@ -79,6 +79,26 @@ describe.each([
     expect(shownButton(sidebarButton())).toEqual(ready);
     expect(shownButton(settingsButton())).toEqual(ready);
     expect(settingsText().textContent).toBe("An update is ready");
+  });
+
+  it("Restart to update of a Store update with a version says so at once too", async () => {
+    const version = "0.18.0";
+    const page = await showUpdatePage({ status: "downloaded", version, store: true });
+    const answer = holdAnswer(page, "restartToUpdate");
+    await press(find());
+    expect(shownButton(settingsButton())).toEqual({
+      text: "Restarting…",
+      name: "Restarting to install version 0.18.0",
+      off: true,
+    });
+    expect(settingsText().textContent).toBe("Restarting to install version 0.18.0");
+
+    await answer.fail();
+    expect(shownButton(settingsButton())).toEqual({
+      text: "Restart to update",
+      name: "Restart to update to version 0.18.0",
+      off: false,
+    });
   });
 
   it("on a Mac, Settings keeps its text until the update installs", async () => {

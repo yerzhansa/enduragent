@@ -498,7 +498,8 @@ CoachDeadlinePasses ==
 \* call-timeouts.ts configureRuntime: 30 s -> client.ts timeOut() ->
 \* credential-runtime.ts clearCredential rejects -> credential-vault.ts
 \* deleteCredential catch: slot "failed", refused "runtime-state-diverged",
-\* before beforeRemove's revoke.
+\* before beforeRemove's revoke. clearCredential first asks the coach once if it
+\* still has a key. Here it has: after its limit the coach does not remove one.
 MainClientTimesOut ==
     /\ deadline = "coach-passed" /\ disc \in {"waiting", "applying"}
     /\ deadline' = "client-timed-out"

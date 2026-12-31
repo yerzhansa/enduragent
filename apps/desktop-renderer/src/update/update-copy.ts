@@ -90,9 +90,7 @@ export function settingsUpdateState({
   if (state.status === "available" && pendingAction === "requesting-download") {
     return { status: "asking-store", ...version };
   }
-  const canBeMac =
-    state.status === "downloaded" && state.version !== undefined && state.notice === undefined;
-  if (state.status === "downloaded" && pendingAction === "restarting" && !canBeMac) {
+  if (state.status === "downloaded" && state.store === true && pendingAction === "restarting") {
     return { status: "asking-restart", ...version };
   }
   return state;

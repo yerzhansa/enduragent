@@ -70,7 +70,7 @@ test("one text takes the whole window, over an open dialog, and keys and links d
   await page.screenshot({ path: testInfo.outputPath("one-line.png") });
   expect(await update.requests()).toEqual([]);
 
-  await update.publish({ status: "downloaded", notice: "not-started" });
+  await update.publish({ status: "downloaded", notice: "not-started", store: true });
   await expect(page.locator(".update-button")).toHaveText("Restart to update");
   await expect(page.locator("[data-shell]")).toHaveAttribute("data-view", "chat");
   await expect(dialog).toHaveCount(0);
@@ -115,7 +115,7 @@ test("a ride file dropped on the window starts no import during the install", as
     await expect(line(page)).toBeFocused();
     expect(await dropFile(page, during)).toBe(true);
     await expectOnlyTheInstall(page, [FIRST_LINE]);
-    await update.publish({ status: "downloaded", notice: "not-started" });
+    await update.publish({ status: "downloaded", notice: "not-started", store: true });
     await expect(page.locator(".update-button")).toHaveText("Restart to update");
 
     expect(await dropFile(page, after)).toBe(true);
