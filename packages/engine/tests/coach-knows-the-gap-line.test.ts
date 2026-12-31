@@ -22,7 +22,10 @@ let root: string;
 let memory: Memory;
 let gapLine: string;
 
-async function saveWithTheCutAt(text: string, flushRoute = FLUSH_ROUTES[0]): Promise<string> {
+async function saveWithTheCutAt(
+  text: string,
+  flushRoute: (typeof FLUSH_ROUTES)[number] = FLUSH_ROUTES[0],
+): Promise<string> {
   cutTheShownTextAt(memory, text);
   const { prompt } = await saveBeforeASummary(flushRoute.llmFor, memory, MEDICAL, [["Low iron"]]);
   return prompt;
