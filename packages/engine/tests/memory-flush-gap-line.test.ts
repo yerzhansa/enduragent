@@ -401,6 +401,51 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
     });
   });
 
+  describe("keeps a note of the athlete that has the words of the gap line", () => {
+    const NOTE_WITH_THESE_WORDS = `${GAP} Dr Lee wrote this on the list`;
+    const [first = "", second = "", third = "", ...others] = TAKES_NOW;
+    it.each([
+      {
+        note: "a longer note, not shown",
+        own: NOTE_WITH_THESE_WORDS,
+        cutAt: NOTE_WITH_THESE_WORDS,
+      },
+      { note: "a longer note, below the cut", own: NOTE_WITH_THESE_WORDS, cutAt: second },
+      { note: "exactly this line, not shown", own: GAP, cutAt: GAP },
+      { note: "exactly this line, below the cut", own: GAP, cutAt: second },
+      { note: "exactly this line, right above the cut", own: GAP, cutAt: third },
+    ])("$note", async ({ own, cutAt }) => {
+      const stored = ["Takes now", first, second, own, third, ...others];
+      store(stored);
+      cutTheShownTextAt(memory, cutAt);
+
+      await save("Low iron");
+
+      expect(linesKept()).toEqual(stored);
+    });
+
+    it("a longer note, between the name and the notes that stay, like each other note", async () => {
+      const stored = ["Takes now", NOTE_WITH_THESE_WORDS, third, ...others];
+      store(stored);
+      cutTheShownTextAt(memory, others[1] ?? "");
+
+      await save("Low iron");
+
+      expect(linesKept()).toEqual(stored);
+    });
+
+    it("exactly this line, further above the cut, as one line about left out lines", async () => {
+      store(["Takes now:", first, GAP, second, third, ...others]);
+      cutTheShownTextAt(memory, others.at(-1) ?? "");
+
+      await save("Low iron");
+
+      const kept = linesKept();
+      expect(kept.slice(0, 2)).toEqual(["Takes now:", GAP]);
+      expect(kept.slice(2)).toEqual(TAKES_NOW.slice(2 - kept.length));
+    });
+  });
+
   it.each([
     { place: "right before the gap line", cutAt: GAP },
     { place: "inside the gap line", cutAt: "left out here" },
