@@ -243,6 +243,12 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         write: paragraph,
         gapLines: [1, 1, 1, 1, 1],
       },
+      {
+        notes: "a plain name above an empty line",
+        stored: ["Current", ...KNEE_HURTS],
+        write: (line: string) => (line === "Current" ? paragraph(line) : line),
+        gapLines: [0, 0, 0, 1, 1],
+      },
       { notes: "an indented list", stored: NESTED_LIST, gapLines: [0, 0, 1, 2, 2] },
       {
         notes: "a label below a plain name",
