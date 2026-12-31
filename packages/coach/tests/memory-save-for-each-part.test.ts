@@ -201,6 +201,13 @@ describe("the summary of a day that catches up in two jobs", { timeout: 30_000 }
       meanwhile: theAthleteWrites,
     },
     {
+      stop: "another AI follows after an error in the first summary",
+      parts: [FIRST, [], SECOND],
+      callsLeft: 12,
+      firstJob: { summary: "fails" },
+      meanwhile: async (chat: ChatOnADailyLimit) => chat.coach.replaceEngine(),
+    },
+    {
       stop: "the AI fails for the second save and the first summary",
       parts: [FIRST, SECOND],
       callsLeft: 12,

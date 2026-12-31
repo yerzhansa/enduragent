@@ -123,6 +123,7 @@ export interface ContinuousCoach {
   readonly store: SqlStore & MigratorStore;
   readonly chatStore: EngineHostPorts["chatStore"];
   usage(): readonly UsageLedgerLine[];
+  replaceEngine(): void;
   close(): Promise<void>;
 }
 
@@ -173,34 +174,45 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
     trainingHistory: createTrainingHistoryReader(store),
     clockNow: now,
   });
-  const engine = createCoachEngine({
-    sport: cyclingSport,
-    ports: {
-      ...ports,
-      now,
-      config: { ...ports.config, session: { ...ports.config.session, timezone: "UTC" } },
-      chatStore,
-      conversationSearch: timeline.conversationSearch,
-      transcriptWriter: chatStore,
-      coachDecisions: chatStore,
-      usage: usageLedgerPort(input.root),
-      planningRead: coachPlanningRead(createPlanningReadService({ store, timezone: "UTC", now })),
-      platform: { ...ports.platform, athleteData: input.athleteData ?? storeReader },
-      modelTransportDecorator: () => ({ generate: (request) => input.provider.generate(request) }),
-      ...(input.chatAttachments === undefined ? {} : { chatAttachments: input.chatAttachments }),
-    },
-  });
+  const createEngine = () =>
+    createCoachEngine({
+      sport: cyclingSport,
+      ports: {
+        ...ports,
+        now,
+        config: { ...ports.config, session: { ...ports.config.session, timezone: "UTC" } },
+        chatStore,
+        conversationSearch: timeline.conversationSearch,
+        transcriptWriter: chatStore,
+        coachDecisions: chatStore,
+        usage: usageLedgerPort(input.root),
+        planningRead: coachPlanningRead(createPlanningReadService({ store, timezone: "UTC", now })),
+        platform: { ...ports.platform, athleteData: input.athleteData ?? storeReader },
+        modelTransportDecorator: () => ({
+          generate: (request) => input.provider.generate(request),
+        }),
+        ...(input.chatAttachments === undefined ? {} : { chatAttachments: input.chatAttachments }),
+      },
+    });
+  let engine = createEngine();
+  const replaced: (typeof engine)[] = [];
   await timeline.start();
   return {
-    engine,
+    get engine() {
+      return engine;
+    },
     timeline,
     repository,
     store,
     chatStore,
     usage: () => readUsageLedger(input.root).lines,
+    replaceEngine() {
+      replaced.push(engine);
+      engine = createEngine();
+    },
     async close() {
       await timeline.stop();
-      await engine.settle?.();
+      for (const each of [...replaced, engine]) await each.settle?.();
       await store.close();
     },
   };

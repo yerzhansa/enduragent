@@ -677,6 +677,17 @@ describe("a shortening that needs a second job", () => {
     expect(port.committed[2]).toMatchObject({ lastSeq: 30, kind: "summary" });
   });
 
+  it("keeps the calls of the summary after a change of the coach", async () => {
+    const port = await conversationWithTwoWaitingParts();
+    const { saves, coach } = await firstJobOf(port, 11);
+    scheduler.attach(coach);
+
+    await triesAgain();
+
+    expect(saves).toEqual([OLDEST]);
+    expect(port.committed[2]).toMatchObject({ lastSeq: 30, kind: "summary" });
+  });
+
   it("saves the rest with the calls of one save when no part had waited", async () => {
     const port = conversation(14);
     const { saves } = await firstJobOf(port, 11);
@@ -711,16 +722,6 @@ describe("a shortening that needs a second job", () => {
     const port = await conversationWithTwoWaitingParts();
     const { saves } = await firstJobOf(port, 11);
     today = { date: "1998-03-03", calls: 5 };
-
-    await triesAgain();
-
-    expect(saves).toEqual([OLDEST, MIDDLE]);
-  });
-
-  it("asks only for the calls of one save again after a change of the coach", async () => {
-    const port = await conversationWithTwoWaitingParts();
-    const { saves, coach } = await firstJobOf(port, 11);
-    scheduler.attach(coach);
 
     await triesAgain();
 
