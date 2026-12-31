@@ -42,6 +42,7 @@ export const colors = {
 
 const STEP: Record<string, string> = {
   NewDay: "a new day renews the daily budget",
+  CoachChanges: "you change the coach or the AI",
   Restart: "the daemon is killed and starts again",
   JobStarts: "compaction chooses its range",
   PartStarts: "compaction reads the next part to flush",
