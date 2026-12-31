@@ -350,13 +350,12 @@ describe("loginCodex", () => {
         ),
       );
       let authorizationInfo: Parameters<CodexLoginOptions["onAuth"]>[0] | undefined;
-      const onPrompt = vi.fn(async () => "unexpected-prompt-input");
+      const onPrompt = vi.fn(async () => "obviously-fake-port-collision-code");
 
       const credentials = await loginCodex({
         onAuth: (info) => {
           authorizationInfo = info;
         },
-        onManualCodeInput: async () => "obviously-fake-port-collision-code",
         onPrompt,
       });
 
@@ -364,7 +363,7 @@ describe("loginCodex", () => {
         url: expect.stringMatching(/^https:\/\/auth\.openai\.com\/oauth\/authorize\?/),
         callbackAvailable: false,
       });
-      expect(onPrompt).not.toHaveBeenCalled();
+      expect(onPrompt).toHaveBeenCalledOnce();
       expect(credentials).toMatchObject({
         access: TOKEN_WITH_ACCOUNT,
         refresh: "obviously-fake-port-collision-refresh",
@@ -388,7 +387,7 @@ describe("loginCodex", () => {
     }
   });
 
-  it("bounds stalled manual and fallback prompts when the callback port is unavailable", async () => {
+  it("bounds a stalled prompt when the callback port is unavailable", async () => {
     const foreignServer = createServer((_request, response) => {
       response.end("foreign listener");
     });
@@ -402,27 +401,11 @@ describe("loginCodex", () => {
 
     try {
       vi.spyOn(console, "error").mockImplementation(() => {});
-      let stalledManualSignal: AbortSignal | undefined;
       let stalledFallbackSignal: AbortSignal | undefined;
       const fallbackPrompt = vi.fn((prompt: { signal: AbortSignal }) => {
         stalledFallbackSignal = prompt.signal;
         return new Promise<string>(() => {});
       });
-      const stalledManual = loginCodex({
-        authorizationTimeoutMs: 5,
-        onAuth: () => {},
-        onManualCodeInput: (signal) => {
-          stalledManualSignal = signal;
-          return new Promise<string>(() => {});
-        },
-        onPrompt: fallbackPrompt,
-      });
-      await expect(stalledManual).rejects.toMatchObject({
-        reason: "authorization-timed-out",
-      });
-      expect(fallbackPrompt).not.toHaveBeenCalled();
-      expect(stalledManualSignal?.aborted).toBe(true);
-
       const stalledFallback = loginCodex({
         authorizationTimeoutMs: 5,
         onAuth: () => {},
@@ -768,7 +751,7 @@ describe("loginCodex", () => {
     });
     let callback: Promise<Response> | undefined;
     const phases: string[] = [];
-    let manualInputSignal: AbortSignal | undefined;
+    const onPrompt = vi.fn(async () => "");
     const credentials = await loginCodex({
       onAuth: ({ url, callbackAvailable }) => {
         expect(callbackAvailable).toBe(true);
@@ -777,20 +760,14 @@ describe("loginCodex", () => {
           `http://127.0.0.1:1455/auth/callback?code=obviously-fake-code&state=${state}`,
         );
       },
-      onPrompt: async () => "",
-      onManualCodeInput: (signal) => {
-        manualInputSignal = signal;
-        return new Promise<string>((_resolve, reject) => {
-          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-        });
-      },
+      onPrompt,
       onProgress: (phase) => phases.push(phase),
     });
     if (!callback) throw new Error("Expected the OAuth callback request to start");
     const callbackResponse = await callback;
     expect(callbackResponse.headers.get("connection")).toBe("close");
     expect(phases).toEqual(["waiting-for-browser", "completing-sign-in"]);
-    expect(manualInputSignal?.aborted).toBe(true);
+    expect(onPrompt).not.toHaveBeenCalled();
     expect(credentials).toMatchObject({
       access: TOKEN_WITH_ACCOUNT,
       refresh: "obviously-fake-refresh",
