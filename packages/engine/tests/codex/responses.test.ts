@@ -1,3 +1,4 @@
+import { jsonSchema } from "ai";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { codexResponses } from "../../src/agent/codex/responses.js";
 import { normalizeError } from "../../src/agent/codex-bridge.js";
@@ -109,6 +110,76 @@ describe("codexResponses request building", () => {
     expect(headers.get("OpenAI-Beta")).toBe("responses=experimental");
     expect(headers.get("accept")).toBe("text/event-stream");
     expect(headers.get("session_id")).toBe("sess-1");
+  });
+
+  it("sends exactly these bytes for a chat with a tool call and its result", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(okResp(TEXT_EVENTS));
+
+    await codexResponses(
+      baseParams({
+        sessionId: "sess-1",
+        messages: [
+          { role: "user", content: "How was my ride? 🚴" },
+          {
+            role: "assistant",
+            content: [
+              { type: "text", text: "Let me look." },
+              {
+                type: "tool-call",
+                toolCallId: "call_1|fc_1",
+                toolName: "get_ride",
+                input: { day: "2026-12-30" },
+              },
+            ],
+          },
+          {
+            role: "tool",
+            content: [
+              {
+                type: "tool-result",
+                toolCallId: "call_1|fc_1",
+                toolName: "get_ride",
+                output: { type: "json", value: { watts: 210 } },
+              },
+            ],
+          },
+        ],
+        tools: {
+          get_ride: {
+            description: "Reads one ride",
+            inputSchema: jsonSchema({
+              type: "object",
+              properties: { day: { type: "string" } },
+              required: ["day"],
+            }),
+          },
+        },
+      }),
+    );
+
+    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://chatgpt.com/backend-api/codex/responses");
+    expect(init.body).toBe(
+      '{"model":"gpt-5.4","store":false,"stream":true,"instructions":"you are a coach","input":[' +
+        '{"role":"user","content":[{"type":"input_text","text":"How was my ride? 🚴"}]},' +
+        '{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Let me look.","annotations":[]}],"status":"completed","id":"msg_1"},' +
+        '{"type":"function_call","id":"fc_1","call_id":"call_1","name":"get_ride","arguments":"{\\"day\\":\\"2026-12-30\\"}"},' +
+        '{"type":"function_call_output","call_id":"call_1","output":"{\\"watts\\":210}"}],' +
+        '"text":{"verbosity":"medium"},"include":["reasoning.encrypted_content"],"prompt_cache_key":"sess-1","tool_choice":"auto","parallel_tool_calls":true,' +
+        '"tools":[{"type":"function","name":"get_ride","description":"Reads one ride","parameters":{"type":"object","properties":{"day":{"type":"string"}},"required":["day"]},"strict":null}]}',
+    );
+  });
+
+  it("sends exactly these bytes without instructions, session and tools", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(okResp(TEXT_EVENTS));
+
+    await codexResponses(baseParams({ system: undefined }));
+
+    const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(init.body).toBe(
+      '{"model":"gpt-5.4","store":false,"stream":true,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}],' +
+        '"text":{"verbosity":"medium"},"include":["reasoning.encrypted_content"],"tool_choice":"auto","parallel_tool_calls":true,"tools":[]}',
+    );
   });
 });
 
