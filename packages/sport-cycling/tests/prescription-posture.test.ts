@@ -85,7 +85,6 @@ const memory: MemoryStorePort = {
   appendEvent: () => true,
   savePlan: () => undefined,
   loadPlan: () => null,
-  reload: () => undefined,
   getContext: () => "",
 };
 

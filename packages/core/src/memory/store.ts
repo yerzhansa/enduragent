@@ -402,11 +402,6 @@ export class Memory implements MemoryStore {
 
   // ── Full context for system prompt ─────────────────────────────────────
 
-  reload(): void {
-    // No-op — Memory reads from disk on every access.
-    // Explicit sync point for post-compaction and future caching.
-  }
-
   getContext(opts?: { excludeSections?: readonly string[] }): string {
     const parts: string[] = [];
 

@@ -363,7 +363,7 @@ describe("runMemoryFlush outcome detection", () => {
     expect(afterSecond).toBe(afterFirst);
   });
 
-  it("warns about an orphan section after the post-flush reload", async () => {
+  it("warns about an orphan section after the flush", async () => {
     writeFileSync(memoryFile, "## goals\nFTP 280W\n\n## random-legacy\nstale body\n", "utf-8");
     const memory = new Memory(dataDir);
     await runMemoryFlush({

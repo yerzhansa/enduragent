@@ -109,7 +109,6 @@ export interface MemoryStorePort {
     visibleResult?: unknown,
     opts?: { truncated?: boolean },
   ): SourceProvenance;
-  reload(): void;
   getContext(opts?: { excludeSections?: readonly string[] }): string;
   getContextWithProvenance?(opts?: { excludeSections?: readonly string[]; maxChars?: number }): {
     text: string;
