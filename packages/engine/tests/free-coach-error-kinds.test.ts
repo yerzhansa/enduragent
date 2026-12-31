@@ -28,7 +28,7 @@ describe("Free Coach turn failure kinds", () => {
   });
 });
 
-describe("the Telegram answers for Free Coach", () => {
+describe("the answers for Free Coach", () => {
   const say = (presented: ReturnType<typeof presentFreeCoachFailure>): string => {
     if (presented === undefined) throw new Error("no Free Coach answer");
     return book.say(presented.message.key, presented.message.vars);
