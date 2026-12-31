@@ -68,6 +68,13 @@ const LABEL_BELOW_A_PLAIN_NAME = [
   "Left knee:",
   ...KNEE_HURTS.map(item),
 ];
+const LABEL_BELOW_A_LIST = [
+  "### Healed",
+  "- Broken arm",
+  "- Current",
+  "Left knee:",
+  ...KNEE_HURTS.map(item),
+];
 const LABEL_BELOW_THE_NOTES_OF_A_LABEL = [
   "### Must not take",
   "Painkillers:",
@@ -162,6 +169,12 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         stored: LABEL_BELOW_A_PLAIN_NAME,
         cutAt: LABEL_BELOW_A_PLAIN_NAME.at(-1),
         kept: ["### Healed", GAP, "Left knee:", item(GAP), ...LABEL_BELOW_A_PLAIN_NAME.slice(-6)],
+      },
+      {
+        notes: "a label that can belong to a list item above it",
+        stored: LABEL_BELOW_A_LIST,
+        cutAt: LABEL_BELOW_A_LIST.at(-1),
+        kept: ["### Healed", GAP, "Left knee:", item(GAP), ...LABEL_BELOW_A_LIST.slice(-6)],
       },
       {
         notes: "a label that can belong to a plain name below another label",
