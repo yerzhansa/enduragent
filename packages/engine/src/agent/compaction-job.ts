@@ -9,11 +9,13 @@ import {
   type CompactionRange,
   type ContextEntry,
   type ConversationContextPort,
+  type ConversationContextSnapshot,
   type EpisodeDraft,
 } from "./conversation-context.js";
 import {
   buildDigest,
   EPISODE_PROMPT_VERSION,
+  EPISODE_SUMMARY_MAX_CALLS,
   MaintenanceBudgetExhaustedError,
 } from "./episode-summary.js";
 import { FLUSH_MAX_STEPS } from "./memory-flush.js";
@@ -69,16 +71,20 @@ async function chargedFlush(
   }
 }
 
-async function flushThrough(input: CompactionJobInput, flushedThroughSeq: number, cut: number) {
+async function flushThrough(
+  input: CompactionJobInput,
+  flushedThroughSeq: number,
+  cut: number,
+  callsToKeep: number,
+): Promise<"flushed" | "no-messages" | "stopped"> {
   const { port, run } = input;
-  if (flushedThroughSeq >= cut) return;
   let wrote = false;
   let advancing: Promise<void> | undefined;
   try {
     const messages = await port.readFlushWindow(flushedThroughSeq, cut);
     if (messages.length > 0) {
       const maxSteps = FLUSH_MAX_STEPS;
-      if (run.modelCallsLeft() < maxSteps) return;
+      if (run.modelCallsLeft() < maxSteps + callsToKeep) return "stopped";
       await chargedFlush(input, messages, maxSteps, () => {
         wrote = true;
         advancing ??= port.advanceFlushWatermark(cut).catch((error: unknown) => {
@@ -90,10 +96,27 @@ async function flushThrough(input: CompactionJobInput, flushedThroughSeq: number
       });
     }
     await port.advanceFlushWatermark(cut);
+    return messages.length > 0 ? "flushed" : "no-messages";
   } catch (error) {
     if (wrote) await port.advanceFlushWatermark(cut);
-    if (run.signal.aborted) return;
-    input.log.warn("conversation_flush_failed", error);
+    if (!run.signal.aborted) input.log.warn("conversation_flush_failed", error);
+    return "stopped";
+  }
+}
+
+async function flushEachPart(
+  input: CompactionJobInput,
+  { episodes, flushedThroughSeq }: ConversationContextSnapshot,
+  newestCut: number,
+): Promise<void> {
+  let from = flushedThroughSeq;
+  let callsToKeep = 0;
+  for (const cut of [...episodes.map(({ lastSeq }) => lastSeq), newestCut]) {
+    if (cut <= from) continue;
+    const result = await flushThrough(input, from, cut, callsToKeep);
+    if (result === "stopped" || input.run.signal.aborted) return;
+    if (result === "flushed") callsToKeep = EPISODE_SUMMARY_MAX_CALLS;
+    from = cut;
   }
 }
 
@@ -147,7 +170,7 @@ export async function runCompactionJob(input: CompactionJobInput): Promise<Compa
   if (!needsCompaction(snapshot, tailBudget)) return { status: "idle" };
   const range = chooseCompactionRange(snapshot, tailBudget);
   if (range === undefined) return { status: "idle" };
-  await flushThrough(input, snapshot.flushedThroughSeq, range.lastSeq);
+  await flushEachPart(input, snapshot, range.lastSeq);
   if (run.signal.aborted) return { status: "aborted" };
   const summary = await summarizeRange(input, range);
   if (summary === "aborted") return { status: "aborted" };
