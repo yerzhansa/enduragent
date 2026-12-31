@@ -87,7 +87,7 @@ export function homeAt(root: string): AthleteHome {
   };
 }
 
-function writeFirstFiles(home: AthleteHome): void {
+export function writeFirstFiles(home: AthleteHome): void {
   for (const directory of [home.storeDir, home.archiveDir, home.configDir, join(home.root, "data")])
     mkdirSync(directory, { recursive: true, mode: 0o700 });
   writeFileSync(join(home.configDir, "config.yaml"), CONFIG_YAML, { mode: 0o600 });

@@ -212,8 +212,17 @@ export interface SeedTurn {
   readonly planReference?: PlanReferenceSelection;
 }
 
+export interface SeededCoach {
+  readonly timeline: {
+    readonly conversation: Pick<
+      CoachTimelineWiring["conversation"],
+      "appendTurn" | "appendTurnRecord"
+    >;
+  };
+}
+
 export async function seedTurns(
-  coach: ContinuousCoach,
+  coach: SeededCoach,
   clock: Clock,
   turns: readonly SeedTurn[],
   label: string,

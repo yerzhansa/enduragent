@@ -3,7 +3,9 @@ import { Memory, usageLedgerPort } from "@enduragent/core";
 import type { ModelTransportRequest } from "@enduragent/engine";
 import type { GenerateResult } from "@enduragent/engine/sport";
 import { expect, vi } from "vitest";
+import type { ChatRoute } from "../../../engine/tests/helpers/coach-routes.js";
 import { FLUSH_ROUTES } from "../../../engine/tests/helpers/flush-routes.js";
+import { linesStoredIn } from "../../../engine/tests/helpers/repeating-ai.js";
 import type {
   ScriptedCall,
   ScriptedModel,
@@ -19,6 +21,7 @@ import {
   syntheticTurns,
   type Clock,
   type ContinuousCoach,
+  type SeedTurn,
 } from "./continuous-coach.js";
 
 const CALLS_A_DAY = 12;
@@ -73,30 +76,63 @@ class SavesOneFactInEachStep implements ScriptedModel {
   read(): void {}
 }
 
+class MakesOneCallInEachStep implements ScriptedModel {
+  shown = "";
+  readonly answers: string[] = [];
+  private readonly calls: ScriptedCall[];
+
+  constructor(calls: readonly ScriptedCall[]) {
+    this.calls = [...calls];
+  }
+
+  sessionIsShortened(): boolean {
+    return false;
+  }
+
+  write(context: string): readonly ScriptedCall[] {
+    if (this.shown === "") this.shown = context;
+    return this.calls.splice(0, 1);
+  }
+
+  read(_call: ScriptedCall, answer: string): void {
+    this.answers.push(answer);
+  }
+}
+
 class SavingProvider extends StubProvider {
+  answerInChat:
+    | ((options: ModelTransportRequest["options"]) => Promise<GenerateResult>)
+    | undefined;
+
   constructor(
-    private readonly route: SaveRoute,
+    public route: SaveRoute,
     private readonly facts: readonly NewFact[],
   ) {
     super();
   }
 
   override generate(request: ModelTransportRequest): Promise<GenerateResult> {
-    if (request.options.caller !== "flush") return super.generate(request);
+    const { options } = request;
+    if (options.caller === "chat" && this.answerInChat !== undefined) {
+      this.requests.push(request);
+      return this.answerInChat(options);
+    }
+    if (options.caller !== "flush") return super.generate(request);
     this.requests.push(request);
-    return this.route.llmFor(new SavesOneFactInEachStep(this.facts)).generate(request.options);
+    return this.route.llmFor(new SavesOneFactInEachStep(this.facts)).generate(options);
   }
 }
 
 export class ChatOnADailyLimit {
-  private readonly clock: Clock = { ms: FIRST_DAY_MS };
-  private readonly provider: SavingProvider;
+  readonly provider: SavingProvider;
+  readonly clock: Clock = { ms: FIRST_DAY_MS };
   private running: ContinuousCoach | undefined;
 
   constructor(
     private readonly root: string,
     private readonly facts: readonly NewFact[],
     route: SaveRoute = FLUSH_ROUTES[0],
+    private readonly storePath = join(root, "store.sqlite"),
   ) {
     this.provider = new SavingProvider(route, facts);
   }
@@ -109,7 +145,7 @@ export class ChatOnADailyLimit {
   async start(): Promise<void> {
     this.running = await openContinuousCoach({
       root: this.root,
-      storePath: join(this.root, "store.sqlite"),
+      storePath: this.storePath,
       clock: this.clock,
       provider: this.provider,
     });
@@ -121,8 +157,9 @@ export class ChatOnADailyLimit {
     await running?.close();
   }
 
-  async restart(): Promise<void> {
+  async restart(route: SaveRoute = this.provider.route): Promise<void> {
     await this.close();
+    this.provider.route = route;
     await this.start();
   }
 
@@ -140,21 +177,43 @@ export class ChatOnADailyLimit {
   }
 
   nextDay(): void {
-    const day = Math.floor((this.clock.ms - FIRST_DAY_MS) / DAY_MS) + 1;
+    this.daysLater(1);
+  }
+
+  daysLater(days: number): void {
+    const day = Math.floor((this.clock.ms - FIRST_DAY_MS) / DAY_MS) + days;
     this.clock.ms = FIRST_DAY_MS + day * DAY_MS;
   }
 
+  async say(turns: readonly SeedTurn[]): Promise<void> {
+    await seedTurns(this.coach, this.clock, turns, `said-${this.clock.ms}`);
+  }
+
   async athleteSays(facts: readonly NewFact[]): Promise<void> {
-    const turns = facts.map(({ said }) => ({ athlete: said, coach: "Good to know." }));
-    await seedTurns(this.coach, this.clock, turns, `facts-${this.clock.ms}`);
+    await this.say(facts.map(({ said }) => ({ athlete: said, coach: "Good to know." })));
   }
 
   async aLongChatStartsWith(facts: readonly NewFact[]): Promise<void> {
     await this.athleteSays(facts);
-    await this.goesOn(TURNS_OF_A_LONG_CHAT);
+    await this.goesOn();
   }
 
-  private async goesOn(turns: number): Promise<void> {
+  async athleteAsks(
+    message: string,
+    { answer }: ChatRoute,
+    calls: readonly ScriptedCall[] = [],
+  ): Promise<{ readonly shown: string; readonly answers: readonly string[] }> {
+    const ai = new MakesOneCallInEachStep(calls);
+    let instructions = "";
+    this.provider.answerInChat = (options) =>
+      answer(ai, options, (text) => {
+        instructions = text;
+      });
+    await this.coach.engine.chat({ chatId: "desktop", message });
+    return { shown: `${instructions}\n${ai.shown}`, answers: ai.answers };
+  }
+
+  async goesOn(turns = TURNS_OF_A_LONG_CHAT): Promise<void> {
     const label = `rides-${this.clock.ms}`;
     await seedTurns(this.coach, this.clock, syntheticTurns(turns, label), label);
   }
@@ -184,15 +243,33 @@ export class ChatOnADailyLimit {
     return this.provider.calls("flush").length;
   }
 
+  textsOfTheSaves(): string[] {
+    return this.provider
+      .calls("flush")
+      .map(({ options }) =>
+        (options.messages ?? []).map(({ content }) => messageText(content)).join("\n"),
+      );
+  }
+
   textOfTheLastSave(): string {
-    const messages = this.provider.calls("flush").at(-1)?.options.messages ?? [];
-    return messages.map(({ content }) => messageText(content)).join("\n");
+    return this.textsOfTheSaves().at(-1) ?? "";
   }
 
   notesKept(): string[] {
+    const stored = this.notesLineByLine().join("\n");
+    return notesOf(this.facts).filter((note) => stored.includes(note));
+  }
+
+  notesLineByLine(): string[] {
     const memory = new Memory(this.root);
-    const sections = this.facts.flatMap(({ call }) => call.input.section ?? []).map(String);
-    const stored = [memory.readEventsRaw(), ...sections.map((name) => memory.readSection(name))];
-    return notesOf(this.facts).filter((note) => stored.join("\n").includes(note));
+    const events = memory
+      .readEventsRaw()
+      .split("\n")
+      .filter((line) => line !== "");
+    const sections = new Set(this.facts.flatMap(({ call }) => call.input.section ?? []));
+    return [
+      ...events.map((line) => (JSON.parse(line) as { readonly text: string }).text),
+      ...[...sections].flatMap((section) => linesStoredIn(memory, String(section))),
+    ];
   }
 }
