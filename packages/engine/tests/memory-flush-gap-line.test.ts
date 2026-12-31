@@ -91,6 +91,29 @@ const LABEL_ITEM_BELOW_THE_ITEMS_OF_A_LABEL = [
   "- Left knee:",
   ...KNEE_HURTS.map(item),
 ];
+const LABEL_BELOW_THE_LIST_OF_A_LABEL = [
+  "### Must not take",
+  "Painkillers:",
+  "- Aspirin",
+  "- Takes now",
+  "Morning:",
+  ...TAKES_NOW,
+];
+const HEADING_BELOW_THE_NOTES_OF_A_HEADING = [
+  "### Must not take",
+  "#### Painkillers",
+  "Aspirin",
+  "Takes now",
+  "#### Morning",
+  ...TAKES_NOW,
+];
+const HEADINGS_OF_ONE_LEVEL = [
+  "### Medicines",
+  "### Must not take",
+  "- Aspirin",
+  "### Takes now",
+  ...TAKES_NOW.map(item),
+];
 const LABELS = ["### Knees", "Left:", "- swollen", "Right:", ...KNEE_HURTS.map(item)];
 
 let root: string;
@@ -194,6 +217,12 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
           ...LABEL_ITEM_BELOW_THE_ITEMS_OF_A_LABEL.slice(-6),
         ],
       },
+      {
+        notes: "a label below the list of another label",
+        stored: LABELS,
+        cutAt: LABELS.at(-1),
+        kept: ["### Knees", GAP, "Right:", item(GAP), ...LABELS.slice(-6)],
+      },
     ])("$notes", async ({ stored, cutAt, kept }) => {
       store(stored);
       cutTheShownTextAt(memory, cutAt ?? "");
@@ -245,15 +274,6 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         expect(rest).toEqual(medicines.slice(-rest.length));
       },
     );
-  });
-
-  it("writes no gap line when only other labels stood between a heading and a label", async () => {
-    store(LABELS);
-    cutTheShownTextAt(memory, LABELS.at(-1) ?? "");
-
-    await save("Low iron");
-
-    expect(linesKept()).toEqual(["### Knees", "Right:", item(GAP), ...LABELS.slice(-6)]);
   });
 
   it("keeps the label when the AI turned the lines below the gap line into a list", async () => {
@@ -311,6 +331,26 @@ describe.each(FLUSH_ROUTES)("the memory save before a summary, through $route", 
         notes: "a label in a list below the items of another label",
         stored: LABEL_ITEM_BELOW_THE_ITEMS_OF_A_LABEL,
         gapLines: [1, 1, 1, 2, 2],
+      },
+      {
+        notes: "a label below the list of another label",
+        stored: LABELS,
+        gapLines: [1, 1, 1, 2, 2],
+      },
+      {
+        notes: "a label below a list item that is a name",
+        stored: LABEL_BELOW_THE_LIST_OF_A_LABEL,
+        gapLines: [1, 1, 2, 2, 2],
+      },
+      {
+        notes: "a heading below a plain name under another heading",
+        stored: HEADING_BELOW_THE_NOTES_OF_A_HEADING,
+        gapLines: [1, 1, 2, 2, 2],
+      },
+      {
+        notes: "headings of one level below each other",
+        stored: HEADINGS_OF_ONE_LEVEL,
+        gapLines: [1, 1, 2, 2, 2],
       },
       {
         notes: "25 short plain lines",
