@@ -97,6 +97,25 @@ describe("a memory save with no AI call left today", () => {
   );
 });
 
+describe("a memory save with 1 to 4 AI calls left today", () => {
+  it.each([1, 2, 3, 4])(
+    "a save that cannot have all its steps today waits, and no fact is lost, with %i left",
+    async (callsLeft) => {
+      const chat = await chatThatStartsWithTheFacts(callsLeft);
+      const summaries = await chat.isShortened();
+      const today = { saves: chat.savesTried(), savedUpTo: await chat.savedUpTo() };
+
+      chat.nextDay();
+      await chat.isShortened();
+
+      expect(chat.notesKept()).toEqual(notesOf(FACTS));
+      expect(today).toEqual({ saves: 0, savedUpTo: 0 });
+      expect(summaries).toEqual(["summary"]);
+      expect(chat.savesTried()).toBe(1);
+    },
+  );
+});
+
 describe("a memory save that waits for a new day", () => {
   it.each([
     {
