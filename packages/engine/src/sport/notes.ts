@@ -21,7 +21,10 @@ const endsItsNote = (line: PlacedLine | undefined): boolean =>
 
 function namesTheNextLine(line: PlacedLine, before: PlacedLine | undefined): boolean {
   if (line.isHeadingOrLabel) return !line.isParent;
-  if (line.level >= LIST_LEVEL) return !isListLine(line);
+  if (line.level >= LIST_LEVEL) {
+    const isBelowPlainText = before !== undefined && !isListLine(before);
+    return !isListLine(line) || (isBelowPlainText && line.text.includes("\n"));
+  }
   return endsItsNote(before) && !END_OF_A_SENTENCE.test(line.words);
 }
 
