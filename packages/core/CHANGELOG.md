@@ -1,5 +1,11 @@
 # @enduragent/core
 
+## 0.4.7
+
+### Patch Changes
+
+- 47b29a7: Add the update logic for a Microsoft Store install. It is switched off.
+
 ## 0.4.6
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @enduragent/sport-cycling
 
+## 0.1.16
+
+### Patch Changes
+
+- 7f72784: Add a plan scorecard that checks a cycling plan against the promises the app makes, with random test athletes and hand-written example plans.
+- 20980a7: Add the scorecard rules that compare two plans of one athlete and the plans of many athletes.
+
 ## 0.1.15
 
 ### Patch Changes
