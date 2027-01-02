@@ -112,7 +112,6 @@ export { resolveSecretRef, _resolveSecretRefWithOverrides } from "./secrets/reso
 export type { IntervalsClient } from "./intervals.js";
 
 export { CoachAgent } from "./agent/coach-agent.js";
-export { createCoachEngine } from "./agent/coach-engine.js";
 export type { LegacyEngineOverrides, LocalCoachEngine } from "./agent/coach-engine.js";
 export { ChatStore } from "./agent/chat-store.js";
 export {

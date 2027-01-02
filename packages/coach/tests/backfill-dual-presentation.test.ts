@@ -11,10 +11,6 @@ import {
   validateReferenceCapturePlan,
   type RecordRef,
 } from "@enduragent/kernel/reference/capture";
-import {
-  projectCyclingReferenceBundle,
-  type ReferenceBundle,
-} from "@enduragent/kernel/reference/local-bundle";
 import { ActivitySchema } from "@enduragent/kernel/reference/schemas";
 import {
   H,
@@ -71,137 +67,7 @@ describe("dual-presentation audit", () => {
     return { store, node: createNodeImportRuntime({ archiveDir: join(root, "archive"), store }) };
   }
 
-  it("projects only normalized cycling tokens at the single seam", () => {
-    const tokens = [
-      "VirtualSki",
-      "Ride",
-      "Transition",
-      "NordicSki",
-      "Walk",
-      "VirtualRide",
-      "Hike",
-      "Run",
-      "MountainBikeRide",
-      "VirtualRun",
-      "TrailRun",
-      "Swim",
-      "GravelRide",
-      "Rowing",
-      "WeightTraining",
-      "EBikeRide",
-      "Yoga",
-      "Workout",
-      "EMountainBikeRide",
-      "TrackRide",
-      "Cyclocross",
-      "Handcycle",
-      "ride",
-      "",
-      "UnmappedSport",
-    ];
-    const activities = tokens.map((type, index) =>
-      ActivitySchema.parse({
-        id: type === "Ride" ? 42 : `activity-${index}`,
-        start_date_local: `1998-01-${String(index + 1).padStart(2, "0")}T08:00:00`,
-        type,
-        moving_time: 60,
-        elapsed_time: 61,
-      }),
-    );
-    const wellness = [
-      {
-        id: "1998-01-02",
-        weight: null,
-        restingHR: null,
-        hrv: null,
-        sleepSecs: null,
-        sleepQuality: null,
-        sportInfo: [
-          { type: "Run", eftp: 300 },
-          { type: "Ride", eftp: 245 },
-        ],
-      },
-    ];
-    const ftpHistory = [{ date: "1998-01-02", ftp: 245, source: "estimate" as const }];
-    const athlete = { sportSettings: [{ types: ["Ride"], ftp: 250 }] };
-    const ftpHistoryIndoor = { "1998-01-02": 240 },
-      ftpHistoryOutdoor = { "1998-01-02": 250 };
-    const powerCurves = { list: [] },
-      hrCurves = { list: [] };
-    const sustainabilityCurves = {
-      cycling: { power: { Ride: { list: [] } }, hr: { Ride: { list: [] } } },
-    };
-    const streams = {
-      "activity-7": { watts: [107] },
-      "42": { watts: [242] },
-      "042": { watts: [42] },
-      "activity-5": { watts: [105] },
-      "orphan-z": { watts: [999] },
-      "activity-8": { watts: [108] },
-      "activity-12": { watts: [112] },
-      "activity-15": { watts: [115] },
-    };
-    const bundle: ReferenceBundle = {
-      activities,
-      wellness,
-      ftpHistory,
-      streams,
-      powerCurves,
-      hrCurves,
-      sustainabilityCurves,
-      athlete,
-      currentFtpIndoor: null,
-      currentFtpOutdoor: 250,
-      ftpHistoryIndoor,
-      ftpHistoryOutdoor,
-      eftp: null,
-    };
-
-    const projected = projectCyclingReferenceBundle(bundle);
-    expect(projected.activities.map((activity) => activity.type)).toEqual([
-      "Ride",
-      "VirtualRide",
-      "MountainBikeRide",
-      "GravelRide",
-      "EBikeRide",
-    ]);
-    expect(projected.activities.map((activity) => activity.id)).toEqual([
-      42,
-      "activity-5",
-      "activity-8",
-      "activity-12",
-      "activity-15",
-    ]);
-    expect(Object.keys(projected.streams!)).toEqual([
-      "42",
-      "activity-5",
-      "activity-8",
-      "activity-12",
-      "activity-15",
-    ]);
-    expect(projected.streams!["42"]).toBe(streams["42"]);
-    expect(projected.streams).not.toHaveProperty("042");
-    expect(projected.wellness).toBe(wellness);
-    expect(projected.ftpHistory).toBe(ftpHistory);
-    expect(projected.athlete).toBe(athlete);
-    expect(projected.ftpHistoryIndoor).toBe(ftpHistoryIndoor);
-    expect(projected.ftpHistoryOutdoor).toBe(ftpHistoryOutdoor);
-    expect(projected.powerCurves).toBe(powerCurves);
-    expect(projected.hrCurves).toBe(hrCurves);
-    expect(projected.sustainabilityCurves).toBe(sustainabilityCurves);
-    expect(projected).toMatchObject({ currentFtpIndoor: null, currentFtpOutdoor: 250, eftp: null });
-    expect(Object.hasOwn(projected, "currentFtpIndoor")).toBe(true);
-    expect(Object.hasOwn(projected, "eftp")).toBe(true);
-
-    const omitted = projectCyclingReferenceBundle({ activities, wellness, ftpHistory });
-    expect(omitted).not.toHaveProperty("streams");
-    const presentEmpty = projectCyclingReferenceBundle({
-      activities: activities.filter((activity) => activity.type === "Run"),
-      wellness,
-      ftpHistory,
-      streams: { "activity-7": streams["activity-7"] },
-    });
-    expect(presentEmpty).toHaveProperty("streams", {});
+  it("refuses an activity without a type", () => {
     for (const candidate of [
       {
         id: "null-type",
@@ -224,7 +90,7 @@ describe("dual-presentation audit", () => {
     }
   });
 
-  it("keeps only source-lane cycling evidence after a triathlon FIT import", async () => {
+  it("keeps only source-lane evidence after a triathlon FIT import", async () => {
     const root = await mkdtemp(join(await realpath(tmpdir()), "cycling-source-floor-"));
     roots.push(root);
     await chmod(root, 0o700);
@@ -623,15 +489,17 @@ JOIN session AS s ON s.session_key = st.session_key WHERE s.start_utc < 10000000
       const produced = await createLocalBundleProducer({
         storePath,
         archiveRoot: archiveDir,
-        bundleProjection: projectCyclingReferenceBundle,
       }).produce(manifest);
       expect(produced.bundle.activities.map((activity) => activity.id)).toEqual([
+        "synthetic-run-a",
         "synthetic-cycle-z",
+        "synthetic-swim-m",
       ]);
       expect(produced.bundle.streams).toEqual({
+        "synthetic-run-a": { time: [0, 60], watts: [100, 110] },
         "synthetic-cycle-z": { time: [0, 60], watts: [101, 111] },
+        "synthetic-swim-m": { time: [0, 60], watts: [102, 112] },
       });
-      expect(Object.keys(produced.bundle.streams!)).toEqual(["synthetic-cycle-z"]);
       expect(produced.bundle.wellness).toEqual([{ ...wellness, subjectiveFatigue: null }]);
       expect(produced.bundle.ftpHistory).toEqual([
         { date: "2010-06-03", ftp: 245, source: "estimate" },
@@ -729,7 +597,6 @@ JOIN session AS s ON s.session_key = st.session_key WHERE s.start_utc < 10000000
         const fitOnly = await createLocalBundleProducer({
           storePath: fitOnlyStorePath,
           archiveRoot: fitOnlyArchive,
-          bundleProjection: projectCyclingReferenceBundle,
         }).produce(emptyManifest);
         expect(fitOnly.bundle.activities).toEqual([]);
         expect(fitOnly.bundle.streams).toEqual({});
