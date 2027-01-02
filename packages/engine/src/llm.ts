@@ -1,3 +1,4 @@
+import { isAstraModelId } from "@enduragent/coach-contract/model-catalog";
 import { markTurnToolFailure } from "./agent/turn-context.js";
 import { startModelCallSpan } from "./agent/turn-trace.js";
 import { buildAiSdkModel, fallbackAnswer, openRouterFallbackModels } from "./ai-sdk-model.js";
@@ -15,7 +16,6 @@ import { sendsCacheBreakpoints } from "./cache-breakpoints.js";
 import { ephemeral, markNewestMessage } from "./cache-markers.js";
 import { priceResolvedModelUsage, resolvedModelCacheReadSavingsUsd } from "./usage-cost.js";
 import {
-  ASTRA_MODEL,
   callerProviderOptions,
   codexAgentEffort,
   keylessBridgeCaller,
@@ -308,7 +308,7 @@ export class LLM {
           });
 
     const { provider, model } = this.profile;
-    const astra = provider === "openai" && model === ASTRA_MODEL;
+    const astra = provider === "openai" && isAstraModelId(model);
     const providerOptions = callerProviderOptions(provider, model, opts.caller);
     const base = {
       model: this.aiSdkModel,

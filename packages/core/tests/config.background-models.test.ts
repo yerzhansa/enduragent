@@ -184,3 +184,24 @@ describe("summary and memory models saved by this version", () => {
     });
   });
 });
+
+describe("a saved model its connection does not allow", () => {
+  it.each([
+    ["openai-codex", "gpt-6.3-astra"],
+    ["codex-agent", "gpt-6.3-astra"],
+    ["openai-codex", "gpt-6-astra"],
+    ["codex-agent", "gpt-6-astra"],
+  ])("starts %s on its default model when %s was saved", (provider, model) => {
+    expect(restartFromConfigYaml({ provider, model }).llm.model).toBe("gpt-6-luna");
+  });
+
+  it.each(["openai-codex", "codex-agent"] as const)(
+    "still refuses a new pick of an Astra model for %s",
+    (provider) => {
+      const started = loadConfigFromYaml({ llm: { provider, model: "gpt-6.3-astra" } });
+      expect(() => resolveRuntimeConfig({ llm: { model: "gpt-6.3-astra" } }, started)).toThrow(
+        "not enabled for this connection",
+      );
+    },
+  );
+});

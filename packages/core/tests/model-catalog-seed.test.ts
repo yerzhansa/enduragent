@@ -194,7 +194,7 @@ describe("bundled model catalog seed", () => {
     }
   });
 
-  it("keeps GPT-6.3 Astra out of the choices this app offers", () => {
+  it("offers GPT-6.3 Astra next to GPT-6 Astra", () => {
     expect(seedModel("openai", "gpt-6.3-astra")?.compatibilityProfile).toBe("openai-astra-v2");
     const openai = bundledAcceptedCatalog().effective.providers.find(
       (provider) => provider.provider === "openai",
@@ -202,7 +202,7 @@ describe("bundled model catalog seed", () => {
     if (openai?.kind !== "suggested") throw new Error("OpenAI is not suggested");
     const offered = openai.models.map((model) => model.modelId);
     expect(offered).toContain("gpt-6-astra");
-    expect(offered).not.toContain("gpt-6.3-astra");
+    expect(offered).toContain("gpt-6.3-astra");
   });
 
   it("contains metadata only", () => {

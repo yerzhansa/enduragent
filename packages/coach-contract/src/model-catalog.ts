@@ -40,6 +40,7 @@ export const InstalledCompatibilityProfileSchema = z.enum([
   "anthropic-ai-sdk-v1",
   "openai-ai-sdk-v1",
   "openai-astra-v1",
+  "openai-astra-v2",
   "google-ai-sdk-v1",
   "openai-codex-v1",
   "claude-cli-v1",
@@ -49,6 +50,12 @@ export const InstalledCompatibilityProfileSchema = z.enum([
   "openai-compatible-v1",
   "openrouter-ai-sdk-v1",
 ]);
+
+const ASTRA_MODEL_ID_PATTERN = /^gpt-\d+(?:\.\d+)?-astra$/;
+
+export function isAstraModelId(modelId: string): boolean {
+  return ASTRA_MODEL_ID_PATTERN.test(modelId);
+}
 
 export const CatalogContextWindowSchema = z.discriminatedUnion("kind", [
   z

@@ -311,6 +311,32 @@ describe("unverified Astra subscription transports", () => {
     expect(ensureReady).not.toHaveBeenCalled();
   });
 
+  it.each(["gpt-6.3-astra", "gpt-7-astra"])(
+    "refuses %s on both subscription routes",
+    async (modelId) => {
+      await expect(
+        codexGenerateText(
+          { caller: "chat", modelId, profileName: "test", prompt: "Hi" },
+          { ...llmTestPorts(), getAccessToken: vi.fn() },
+        ),
+      ).rejects.toThrow("not enabled for this connection");
+      await expect(
+        codexAgentGenerateText(
+          { caller: "chat", modelId, prompt: "Hi" },
+          { runtime: { enabled: true }, ensureReady: vi.fn() },
+        ),
+      ).rejects.toThrow("not enabled for this connection");
+      expect(
+        priceCodexAgentInclusiveUsage(modelId, {
+          inputTokens: 1,
+          outputTokens: 1,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+        }),
+      ).toBeUndefined();
+    },
+  );
+
   it("does not infer Sol dollars or cache savings for Astra", () => {
     expect(
       priceCodexAgentInclusiveUsage("gpt-6-astra", {

@@ -1,3 +1,4 @@
+import { isAstraModelId } from "@enduragent/coach-contract/model-catalog";
 import type { FinishReason, LanguageModelUsage, ModelMessage } from "ai";
 
 import { callerCanUseTools } from "../../caller-options.js";
@@ -697,7 +698,7 @@ export async function codexAgentGenerateText(
   opts: CodexAgentGenerateOpts,
   ports: CodexAgentBridgePorts,
 ): Promise<RouteResult> {
-  if (opts.modelId === "gpt-6-astra") {
+  if (isAstraModelId(opts.modelId)) {
     throw new Error("GPT-6 Astra is not enabled for this connection; use the public OpenAI API.");
   }
   if ((ports.platform ?? process.platform) === "win32") throw unsupportedPlatformError();

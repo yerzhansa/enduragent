@@ -1,3 +1,4 @@
+import { isAstraModelId } from "@enduragent/coach-contract/model-catalog";
 import { APICallError } from "@ai-sdk/provider";
 import { asSchema, safeValidateTypes } from "@ai-sdk/provider-utils";
 import type { FinishReason, LanguageModelUsage, ModelMessage, ToolSet } from "ai";
@@ -243,7 +244,7 @@ function mapUsage(u: CodexUsage): LanguageModelUsage {
 }
 
 function resolveCodexPriceId(modelId: string): string {
-  if (modelId === "gpt-6-astra") return modelId;
+  if (isAstraModelId(modelId)) return modelId;
   if (PRICE_TABLE["openai-codex"]?.[modelId]) return modelId;
   return modelId.includes("luna") ? "gpt-6-luna" : "gpt-6.2-sol";
 }
@@ -313,7 +314,6 @@ function errorResult(call: CodexToolCall, message: string): ToolResultPart {
 
 const RECOVERS_ONLY_WITHOUT_TEXT: ReadonlySet<FailureReason> = new Set(["overflow", "rate_limit"]);
 
-const DISABLED_MODEL = "gpt-6-astra";
 const replacementModels = new Map<string, string>();
 
 function replacementKey(accessToken: string, modelId: string): string {
@@ -326,7 +326,7 @@ async function modelOfferedInstead(
   signal: AbortSignal | undefined,
 ): Promise<string | undefined> {
   const offered = await offeredCodexModels({ accessToken, signal });
-  return offered.find((model) => model !== refused && model !== DISABLED_MODEL);
+  return offered.find((model) => model !== refused && !isAstraModelId(model));
 }
 
 export async function codexGenerateText(
@@ -345,7 +345,7 @@ export async function codexGenerateText(
     logger?: LoggerPort;
   },
 ): Promise<RouteResult> {
-  if (opts.modelId === DISABLED_MODEL) {
+  if (isAstraModelId(opts.modelId)) {
     throw new Error("GPT-6 Astra is not enabled for this connection; use the public OpenAI API.");
   }
   const {

@@ -1,5 +1,5 @@
+import { isAstraModelId } from "@enduragent/coach-contract/model-catalog";
 import {
-  ASTRA_MODEL_ID,
   DEFAULT_MODELS,
   currentModelId,
   inferBackgroundModelChoices,
@@ -32,7 +32,7 @@ export function persistedLlmBackgroundModels(
           ? config.llm.compactModel
           : undefined,
     beforeAstraModel:
-      config.llm.provider === "openai" && config.llm.model === ASTRA_MODEL_ID
+      config.llm.provider === "openai" && isAstraModelId(config.llm.model)
         ? choices.beforeAstra
         : undefined,
     explicitBackgroundModels: explicit.length === 0 ? undefined : explicit,
@@ -72,7 +72,7 @@ function explicitSlotsSavedByOlderVersion(
   const compactModel = saved(llm.compact_model);
   const flushModel = saved(llm.flush_model);
   const beforeAstraModel =
-    provider === "openai" && model === ASTRA_MODEL_ID ? (flushModel ?? compactModel) : undefined;
+    provider === "openai" && isAstraModelId(model) ? (flushModel ?? compactModel) : undefined;
   const choices = inferBackgroundModelChoices({ provider, model, compactModel, flushModel });
   const derived: Record<BackgroundModelSlot, boolean> =
     beforeAstraModel !== undefined

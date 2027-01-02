@@ -1,3 +1,4 @@
+import { isAstraModelId } from "@enduragent/coach-contract/model-catalog";
 import type { UsageCost } from "../../host-ports.js";
 import type { UsageTokenCounts } from "../../usage-cost.js";
 
@@ -18,7 +19,7 @@ export const CODEX_AGENT_PRICE_TABLE: Record<string, CodexAgentModelCost> = {
 };
 
 export function resolveCodexAgentPriceId(modelId: string): string {
-  if (modelId === "gpt-6-astra") return modelId;
+  if (isAstraModelId(modelId)) return modelId;
   if (CODEX_AGENT_PRICE_TABLE[modelId] !== undefined) return modelId;
   const family = modelId.toLowerCase();
   if (family.includes("terra")) return "gpt-5.6-terra";
@@ -27,7 +28,7 @@ export function resolveCodexAgentPriceId(modelId: string): string {
 }
 
 export function codexAgentRates(modelId: string): CodexAgentModelCost | undefined {
-  if (modelId === "gpt-6-astra") return undefined;
+  if (isAstraModelId(modelId)) return undefined;
   return (
     CODEX_AGENT_PRICE_TABLE[resolveCodexAgentPriceId(modelId)] ??
     CODEX_AGENT_PRICE_TABLE[CODEX_AGENT_FALLBACK_PRICE_ID]

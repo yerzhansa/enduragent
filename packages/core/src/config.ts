@@ -329,6 +329,7 @@ export function loadConfigFromYaml(
     },
     undefined,
     {
+      savedSelection: true,
       ...(Number.isFinite(contextWindowTokens) && contextWindowTokens > 0
         ? { contextWindowTokens }
         : {}),

@@ -8,7 +8,7 @@ export type VisibleModelCatalogProvider = (typeof LLM_MODEL_CATALOGUE)[number]["
 
 export const INSTALLED_MODEL_CATALOG_PROFILES = {
   anthropic: ["anthropic-ai-sdk-v1"],
-  openai: ["openai-ai-sdk-v1", "openai-astra-v1"],
+  openai: ["openai-ai-sdk-v1", "openai-astra-v1", "openai-astra-v2"],
   google: ["google-ai-sdk-v1"],
   "openai-codex": ["openai-codex-v1"],
   "claude-cli": ["claude-cli-v1"],
