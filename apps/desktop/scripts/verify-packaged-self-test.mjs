@@ -1,13 +1,18 @@
 import { spawn } from "node:child_process";
 import { connect } from "node:net";
-import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   DEVELOPMENT_PRODUCT_NAME,
   createDevelopmentPackagePlan,
 } from "./development-package-plan.mjs";
-import { KEYCHAIN_BINDING_ASAR_PATH } from "./package-inventory.mjs";
+import {
+  assertNoModelEnvironment,
+  scriptedModelConfig,
+  selfTestFailureCode,
+  startScriptedModel,
+} from "./support/scripted-model.ts";
 
 const APP_READY_TIMEOUT_MS = 30_000;
 const SELF_TEST_TIMEOUT_MS = 120_000;
@@ -96,29 +101,17 @@ function applicationEnvironment(athleteHome) {
   }
   environment.ENDURAGENT_HOME = athleteHome;
   environment.ENDURAGENT_ACCEPTANCE_HIDDEN = "1";
+  assertNoModelEnvironment(environment);
   return environment;
 }
 
-async function createAthleteHome(root, name) {
+async function createAthleteHome(root, name, modelBaseUrl) {
   const athleteHome = join(root, name);
   const configDirectory = join(athleteHome, "config");
   await mkdir(configDirectory, { recursive: true, mode: 0o700 });
   await writeFile(
     join(configDirectory, "config.yaml"),
-    [
-      "data_source: store",
-      `data_dir: ${JSON.stringify(athleteHome)}`,
-      "llm:",
-      "  provider: anthropic",
-      "  model: synthetic",
-      "  api_key: synthetic",
-      "intervals:",
-      "  api_key: ''",
-      "  athlete_id: '0'",
-      "session:",
-      "  timezone: UTC",
-      "",
-    ].join("\n"),
+    scriptedModelConfig(athleteHome, modelBaseUrl),
     { mode: 0o600 },
   );
   return athleteHome;
@@ -242,7 +235,10 @@ async function invokeCli(athleteHome, schema, expectedExit) {
     ["--disable-warning=ExperimentalWarning", cliEntry, "self-test"],
     { cwd: repositoryRoot, env: environment },
   );
-  checked(result.code === expectedExit && result.signal === null, "self-test exit was unexpected");
+  checked(
+    result.code === expectedExit && result.signal === null,
+    `self-test exit was unexpected; error=${selfTestFailureCode(result.stdout)}`,
+  );
   checked(result.stderr === "", "self-test wrote an error stream");
   const lines = result.stdout.split(/\r?\n/u).filter((line) => line.length > 0);
   checked(lines.length === 1 && result.stdout.endsWith("\n"), "self-test output was not one line");
@@ -279,84 +275,46 @@ async function runApplicationCase(input) {
   }
 }
 
+export async function runPackagedSelfTest(input = {}) {
+  checked(process.platform === "darwin", "packaged self-test verification requires macOS");
+  const { SelfTestCommandTerminalSchema } = await import("@enduragent/coach-contract");
+  const model = await startScriptedModel(input.reply);
+  const base = await realpath("/tmp");
+  const scratch = await mkdtemp(join(base, "ea7-"));
+  try {
+    const terminal = await runApplicationCase({
+      name: "reply",
+      scratch,
+      application: packagedApplication(),
+      athleteHome: await createAthleteHome(scratch, "h1", model.baseUrl),
+      schema: SelfTestCommandTerminalSchema,
+      expectedExit: 0,
+    });
+    checked(terminal.ok, "packaged self-test did not succeed");
+    checked(
+      terminal.suites.reply.cases === 1 && terminal.suites.reply.passed === 1,
+      "packaged self-test reply suite was unexpected",
+    );
+    checked(terminal.runtime.electron === "44.9.1", "packaged Electron version was unexpected");
+    checked(
+      Number(terminal.runtime.node.split(".")[0]) >= 24,
+      "packaged Node version was unexpected",
+    );
+    model.assertOneQuestion();
+    return { successExit: 0, suites: terminal.suites, modelRequests: model.requestCount() };
+  } finally {
+    await model.close();
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   checked(process.platform === "darwin", "packaged self-test verification requires macOS");
   if (shouldPrepareDevelopmentPackage(process.argv.slice(2))) {
     await runChecked("pnpm", ["--filter", "@enduragent/desktop...", "build"]);
     await runChecked("pnpm", ["--filter", "@enduragent/desktop", "package:dir"]);
   }
-  const { SelfTestCommandTerminalSchema } = await import("@enduragent/coach-contract");
-  const base = await realpath("/tmp");
-  const scratch = await mkdtemp(join(base, "ea7-"));
-  try {
-    const originalApplication = packagedApplication();
-    const firstHome = await createAthleteHome(scratch, "h1");
-    const success = await runApplicationCase({
-      name: "success",
-      scratch,
-      application: originalApplication,
-      athleteHome: firstHome,
-      schema: SelfTestCommandTerminalSchema,
-      expectedExit: 0,
-    });
-    checked(success.ok, "packaged self-test did not succeed");
-    checked(success.runtime.electron === "44.9.1", "packaged Electron version was unexpected");
-    checked(
-      Number(success.runtime.node.split(".")[0]) >= 24,
-      "packaged Node version was unexpected",
-    );
-
-    const copiedApplication = join(scratch, `c/${DEVELOPMENT_PRODUCT_NAME}.app`);
-    await mkdir(dirname(copiedApplication), { recursive: true });
-    await cp(originalApplication, copiedApplication, {
-      recursive: true,
-      preserveTimestamps: true,
-      verbatimSymlinks: true,
-    });
-    const matrixPath = join(copiedApplication, "Contents/Resources/self-test/matrix.json");
-    const matrix = await readFile(matrixPath);
-    matrix[0] = matrix[0] === 97 ? 98 : 97;
-    await writeFile(matrixPath, matrix);
-    await runChecked("codesign", [
-      "--force",
-      "--sign",
-      "-",
-      join(
-        copiedApplication,
-        "Contents/Resources/app.asar.unpacked",
-        KEYCHAIN_BINDING_ASAR_PATH,
-      ),
-    ]);
-    const frameworksDirectory = join(copiedApplication, "Contents/Frameworks");
-    for (const entry of (await readdir(frameworksDirectory)).sort()) {
-      const componentPath = entry.endsWith(".framework")
-        ? join(frameworksDirectory, entry, "Versions/A")
-        : join(frameworksDirectory, entry);
-      await runChecked("codesign", ["--force", "--sign", "-", componentPath]);
-    }
-    await runChecked("codesign", ["--force", "--sign", "-", copiedApplication]);
-    await runChecked("codesign", ["--verify", "--strict", copiedApplication]);
-    const secondHome = await createAthleteHome(scratch, "h2");
-    const failure = await runApplicationCase({
-      name: "corruption",
-      scratch,
-      application: copiedApplication,
-      athleteHome: secondHome,
-      schema: SelfTestCommandTerminalSchema,
-      expectedExit: 7,
-    });
-    checked(
-      !failure.ok &&
-        failure.error.code === "CHECKSUM_MISMATCH" &&
-        failure.error.location === "extraResources",
-      "corruption result was unexpected",
-    );
-    process.stdout.write(
-      `${JSON.stringify({ successExit: 0, corruptionExit: 7, suites: success.suites })}\n`,
-    );
-  } finally {
-    await rm(scratch, { recursive: true, force: true });
-  }
+  process.stdout.write(`${JSON.stringify(await runPackagedSelfTest())}\n`);
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

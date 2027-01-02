@@ -971,7 +971,7 @@ describe("RPC receive and observers", () => {
           routes: [],
         },
         selfTest: {
-          schemaVersion: 1,
+          schemaVersion: 2,
           type: "self-test-terminal",
           ok: false,
           error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
@@ -1356,7 +1356,7 @@ describe("RPC receive and observers", () => {
       );
     }
     const result = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       type: "self-test-terminal",
       ok: false,
       error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },

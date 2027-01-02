@@ -1,6 +1,5 @@
 import {
   EXIT_AGENT_ERROR,
-  EXIT_CHECKSUM_MISMATCH,
   EXIT_DAEMON_UNAVAILABLE,
   EXIT_SUCCESS,
   EXIT_VERSION_MISMATCH,
@@ -99,8 +98,6 @@ function errorTerminal(error: unknown): SelfTestCommandTerminal {
 function exitCode(terminal: SelfTestCommandTerminal): ExitCode {
   if (terminal.ok) return EXIT_SUCCESS;
   switch (terminal.error.code) {
-    case "CHECKSUM_MISMATCH":
-      return EXIT_CHECKSUM_MISMATCH;
     case "DAEMON_UNAVAILABLE":
       return EXIT_DAEMON_UNAVAILABLE;
     case "VERSION_MISMATCH":
@@ -125,7 +122,7 @@ export async function connectCoachSelfTestClient(
 
 export async function runCoachSelfTest(input: RunCoachSelfTestInput): Promise<ExitCode> {
   let client: CoachClient | undefined;
-  let terminal: SelfTestCommandTerminal;
+  let terminal = fixedError("RUNNER_ERROR");
   try {
     client = await input.connect();
     const events: unknown[] = [];
@@ -150,13 +147,16 @@ export async function runCoachSelfTest(input: RunCoachSelfTestInput): Promise<Ex
     const parsedNotifications = notifications.map((value) =>
       CoachOperationProgressNotificationEnvelopeSchema.parse(value),
     );
+    const [first, second] = parsedNotifications;
     if (
+      first === undefined ||
+      second === undefined ||
       parsedNotifications.some((value) => value.params.requestMethod !== "selfTest") ||
       !same(
         parsedNotifications.map((value) => value.params.event),
         expectedEvents,
       ) ||
-      !Object.is(parsedNotifications[0]!.params.requestId, parsedNotifications[1]!.params.requestId)
+      !Object.is(first.params.requestId, second.params.requestId)
     ) {
       throw new CoachClientProtocolError();
     }
@@ -180,11 +180,11 @@ export async function runCoachSelfTest(input: RunCoachSelfTestInput): Promise<Ex
       try {
         await client.close();
       } catch {
-        if (terminal!.ok) terminal = fixedError("RUNNER_ERROR");
+        if (terminal.ok) terminal = fixedError("RUNNER_ERROR");
       }
     }
   }
-  const parsed = SelfTestCommandTerminalSchema.parse(terminal!);
+  const parsed = SelfTestCommandTerminalSchema.parse(terminal);
   input.terminal.stdout.write(`${JSON.stringify(parsed)}\n`);
   return exitCode(parsed);
 }

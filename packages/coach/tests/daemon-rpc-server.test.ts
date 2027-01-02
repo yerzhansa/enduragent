@@ -269,7 +269,7 @@ function createCoachRpcServer(
     spend: input.spend ?? spend,
     selfTestOperations: input.selfTestOperations ?? {
       selfTest: async () => ({
-        schemaVersion: 1,
+        schemaVersion: 2,
         type: "self-test-terminal",
         ok: false,
         error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
@@ -1644,7 +1644,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       onEvent?.({ phase: "started", completed: 0, total: 1 });
       onEvent?.({ phase: "completed", completed: 1, total: 1 });
       return {
-        schemaVersion: 1,
+        schemaVersion: 2,
         type: "self-test-terminal",
         ok: false,
         error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
@@ -1696,6 +1696,34 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       error: { code: -32602, message: "Invalid params" },
     });
     expect(selfTest).toHaveBeenCalledOnce();
+    await client.close();
+  });
+
+  it("does not let the window start the self-test", async () => {
+    const selfTest = vi.fn(async (): Promise<never> => {
+      throw new Error("the self-test ran");
+    });
+    const rpc = createCoachRpcServer({
+      engine: engine(),
+      selfTestOperations: { selfTest },
+      token: "x".repeat(43),
+      owner: "app-supervised",
+    });
+    const client = await openSocket(rpc);
+    client.ws.send(
+      JSON.stringify(
+        createClientHandshakeFrame(TEST_RENDERER_CAPABILITY_BYTES.toString("base64url")),
+      ),
+    );
+    await client.frames.next();
+    client.ws.send(
+      JSON.stringify({ jsonrpc: "2.0", id: "window", method: "selfTest", params: {} }),
+    );
+    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
+      id: "window",
+      error: { code: -32601, message: "Method not found" },
+    });
+    expect(selfTest).not.toHaveBeenCalled();
     await client.close();
   });
 

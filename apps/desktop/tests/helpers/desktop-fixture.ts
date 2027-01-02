@@ -629,7 +629,7 @@ export async function launchDesktopFixture(input: {
     spend,
     selfTestOperations: {
       selfTest: async () => ({
-        schemaVersion: 1,
+        schemaVersion: 2,
         type: "self-test-terminal",
         ok: false,
         error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },

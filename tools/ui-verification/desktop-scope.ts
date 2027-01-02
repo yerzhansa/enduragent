@@ -43,7 +43,6 @@ const macDirectories = [
   "apps/desktop/scripts/",
   "apps/desktop/smoke/",
   "apps/desktop/src/main/",
-  "apps/desktop/src/self-test/",
   "apps/desktop/src/utility/",
   "packages/core/src/secrets/",
   "packages/core/tests/secrets/",
@@ -65,6 +64,7 @@ const macFiles = new Set([
   "apps/desktop/electron.vite.config.ts",
   "apps/desktop/package.json",
   "apps/desktop/playwright.e2e.config.ts",
+  "packages/coach/src/packaged-self-test.ts",
   "pnpm-workspace.yaml",
   "tools/ui-verification/desktop-scope.ts",
 ]);

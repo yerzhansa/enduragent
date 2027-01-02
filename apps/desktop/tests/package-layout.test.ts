@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { cp, mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { finished } from "node:stream/promises";
@@ -74,10 +73,6 @@ async function createSymlinkOrReturnWindowsCapabilityReason(
   }
 }
 
-function checksum(bytes: Buffer): Buffer {
-  return Buffer.from(`${createHash("sha256").update(bytes).digest("hex")}  matrix.json\n`);
-}
-
 const stagedBindingUuid = "00112233445566778899aabbccddeeff";
 
 function machoBundle(uuid: string, signatureBytes = 512, payload = "synthetic binding"): Buffer {
@@ -107,10 +102,7 @@ function machoBundle(uuid: string, signatureBytes = 512, payload = "synthetic bi
   return bytes;
 }
 
-function builderYaml(
-  asarSource = "dist/self-test-asar",
-  externalSource = "dist/extra-resources",
-): string {
+function builderYaml(asarSource = "dist/self-test-asar"): string {
   return [
     "appId: icu.enduragent.desktop",
     "productName: Enduragent",
@@ -156,9 +148,6 @@ function builderYaml(
     "      - trayTemplate@2x.png",
     `  - from: ${asarSource}`,
     "    to: .",
-    "extraResources:",
-    `  - from: ${externalSource}`,
-    "    to: .",
     "mac:",
     "  icon: resources/app-icon.png",
     "",
@@ -171,8 +160,6 @@ type SyntheticPackage = {
   bindingPackaged: string;
   bindingSource: string;
   desktop: string;
-  externalPackaged: string;
-  externalSource: string;
   resources: string;
   rebuild: () => Promise<void>;
   writeArchive: (path: string, bytes?: string | Buffer) => Promise<void>;
@@ -186,12 +173,8 @@ async function syntheticPackage(): Promise<SyntheticPackage> {
   const resources = join(app, "Contents/Resources");
   const archiveSource = join(root, "archive-source");
   const asarSource = join(desktop, "dist/self-test-asar");
-  const externalSource = join(desktop, "dist/extra-resources");
-  const externalPackaged = join(resources, "self-test");
   const bindingSource = join(asarSource, KEYCHAIN_BINDING_ASAR_PATH);
   const bindingPackaged = join(resources, "app.asar.unpacked", KEYCHAIN_BINDING_ASAR_PATH);
-  const matrix = Buffer.from('{"schemaVersion":1}\n');
-  const matrixChecksum = checksum(matrix);
 
   await Promise.all([
     mkdir(resources, { recursive: true }),
@@ -199,8 +182,6 @@ async function syntheticPackage(): Promise<SyntheticPackage> {
       mkdir(join(resources, locale), { recursive: true }),
     ),
     mkdir(archiveSource, { recursive: true }),
-    mkdir(join(asarSource, "resources/self-test"), { recursive: true }),
-    mkdir(join(externalSource, "self-test"), { recursive: true }),
     mkdir(dirname(bindingSource), { recursive: true }),
     mkdir(desktop, { recursive: true }),
   ]);
@@ -209,14 +190,6 @@ async function syntheticPackage(): Promise<SyntheticPackage> {
     writeFile(join(desktop, "electron-builder.yml"), builderYaml()),
     writeFile(join(desktop, "package.json"), sourceManifestBytes),
     writeFile(join(resources, "icon.icns"), "synthetic icon"),
-    writeFile(join(asarSource, "resources/self-test/matrix.json"), matrix),
-    writeFile(join(asarSource, "resources/self-test/matrix.sha256"), matrixChecksum),
-    writeFile(join(externalSource, "self-test/matrix.json"), matrix),
-    writeFile(join(externalSource, "self-test/matrix.sha256"), matrixChecksum),
-    writeFile(
-      join(externalSource, "self-test/self-test-runner.cjs"),
-      "module.exports = { runSelfTest() { return { ok: true }; } };\n",
-    ),
   ]);
 
   const writeArchive = async (
@@ -234,8 +207,6 @@ async function syntheticPackage(): Promise<SyntheticPackage> {
     writeArchive("out/renderer/index.html", "<!doctype html>\n"),
     writeArchive("package.json", sourceManifestBytes),
     writeArchive(KEYCHAIN_BINDING_ASAR_PATH, machoBundle(stagedBindingUuid)),
-    writeArchive("resources/self-test/matrix.json", matrix),
-    writeArchive("resources/self-test/matrix.sha256", matrixChecksum),
     writeArchive("node_modules/@enduragent/coach/dist/ride-file-worker.js"),
   ]);
 
@@ -248,15 +219,12 @@ async function syntheticPackage(): Promise<SyntheticPackage> {
     await finished(archive);
   };
   await rebuild();
-  await cp(join(externalSource, "self-test"), externalPackaged, { recursive: true });
   return {
     app,
     archiveSource,
     bindingPackaged,
     bindingSource,
     desktop,
-    externalPackaged,
-    externalSource,
     resources,
     rebuild,
     writeArchive,
@@ -515,37 +483,24 @@ describe("desktop package layout", () => {
     ).rejects.toThrow("undeclared package resource");
   });
 
-  it("uses the YAML-declared disjoint staging roots as authority", async () => {
+  it("uses the YAML-declared staging root as authority", async () => {
     const fixture = await syntheticPackage();
-    const alternateAsar = join(fixture.desktop, "dist/inside-authority");
-    const alternateExternal = join(fixture.desktop, "dist/outside-authority");
-    await Promise.all([
-      rename(join(fixture.desktop, "dist/self-test-asar"), alternateAsar),
-      rename(fixture.externalSource, alternateExternal),
-    ]);
+    await rename(
+      join(fixture.desktop, "dist/self-test-asar"),
+      join(fixture.desktop, "dist/inside-authority"),
+    );
     await writeFile(
       join(fixture.desktop, "electron-builder.yml"),
-      builderYaml("dist/inside-authority", "dist/outside-authority"),
+      builderYaml("dist/inside-authority"),
     );
     await expect(
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
     ).resolves.toBeUndefined();
   });
 
-  it("rejects overlapping or escaping YAML staging roots", async () => {
+  it("rejects an escaping YAML staging root", async () => {
     const fixture = await syntheticPackage();
-    await writeFile(
-      join(fixture.desktop, "electron-builder.yml"),
-      builderYaml("dist/self-test-asar", "dist/self-test-asar/nested"),
-    );
-    await expect(
-      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-    ).rejects.toThrow("builder staging roots must be disjoint");
-
-    await writeFile(
-      join(fixture.desktop, "electron-builder.yml"),
-      builderYaml("dist/self-test-asar", "../outside"),
-    );
+    await writeFile(join(fixture.desktop, "electron-builder.yml"), builderYaml("../outside"));
     await expect(
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
     ).rejects.toThrow("builder source must be inside its output directory");
@@ -566,6 +521,10 @@ describe("desktop package layout", () => {
       ["extraFiles:", "  - from: dist/extra-files", "    to: leaked.test.js", ""].join("\n"),
     ],
     [
+      "top-level extraResources",
+      ["extraResources:", "  - from: dist/extra-resources", "    to: .", ""].join("\n"),
+    ],
+    [
       "mac.extraFiles",
       ["  extraFiles:", "    - from: dist/extra-files", "      to: leaked.test.js", ""].join("\n"),
     ],
@@ -578,9 +537,8 @@ describe("desktop package layout", () => {
   });
 
   it("validates the checked-in builder authority", async () => {
-    await expect(readBuilderAuthority(desktopRoot)).resolves.toMatchObject({
+    await expect(readBuilderAuthority(desktopRoot)).resolves.toEqual({
       asarSourceRoot: join(desktopRoot, "dist/self-test-asar"),
-      externalSourceRoot: join(desktopRoot, "dist/extra-resources"),
     });
   });
 
@@ -714,13 +672,17 @@ describe("desktop package layout", () => {
     ).rejects.toThrow("forbidden test snapshot artifact");
   });
 
-  it("rejects a snapshot artifact staged as an external resource", async () => {
-    const fixture = await syntheticPackage();
-    await writeFile(join(fixture.externalPackaged, "matrix.test.js.snap"), "exports[`a`] = `b`;\n");
-    await expect(
-      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-    ).rejects.toThrow("forbidden test snapshot artifact");
-  });
+  it.each(["self-test", "node_modules"])(
+    "rejects a %s folder beside the archive as an undeclared resource",
+    async (folder) => {
+      const fixture = await syntheticPackage();
+      await mkdir(join(fixture.resources, folder), { recursive: true });
+      await writeFile(join(fixture.resources, folder, "staged.json"), "{}\n");
+      await expect(
+        verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
+      ).rejects.toThrow("undeclared package resource");
+    },
+  );
 
   it.each([
     "node_modules/@modelcontextprotocol/sdk/dist/cjs/spec.types.js",
@@ -763,32 +725,7 @@ describe("desktop package layout", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("rejects a vendored agent CLI staged as an external resource", async () => {
-    const fixture = await syntheticPackage();
-    await mkdir(
-      join(fixture.externalPackaged, "node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64"),
-      { recursive: true },
-    );
-    await writeFile(
-      join(
-        fixture.externalPackaged,
-        "node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude",
-      ),
-      "synthetic runtime\n",
-    );
-    await expect(
-      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-    ).rejects.toThrow("forbidden vendored agent CLI");
-  });
-
-  it("rejects forbidden paths in external and unpacked resources", async () => {
-    const externalFixture = await syntheticPackage();
-    await mkdir(join(externalFixture.externalPackaged, "fixture"), { recursive: true });
-    await writeFile(join(externalFixture.externalPackaged, "fixture/private.json"), "{}\n");
-    await expect(
-      verifyPackageLayout(externalFixture.app, { desktopRoot: externalFixture.desktop }),
-    ).rejects.toThrow("forbidden test or fixture directory");
-
+  it("rejects forbidden paths in unpacked resources", async () => {
     const unpackedFixture = await syntheticPackage();
     const unpackedTest = join(
       unpackedFixture.resources,
@@ -844,16 +781,7 @@ describe("desktop package layout", () => {
     },
   );
 
-  it("scans external and unpacked files for synthetic secret markers", async () => {
-    const externalFixture = await syntheticPackage();
-    await writeFile(
-      join(externalFixture.externalPackaged, "matrix.json"),
-      "sentinel-openai-api-key",
-    );
-    await expect(
-      verifyPackageLayout(externalFixture.app, { desktopRoot: externalFixture.desktop }),
-    ).rejects.toThrow("known plaintext secret marker");
-
+  it("scans unpacked files for synthetic secret markers", async () => {
     const unpackedFixture = await syntheticPackage();
     const nativeFile = join(unpackedFixture.resources, "app.asar.unpacked/native/addon.node");
     await mkdir(dirname(nativeFile), { recursive: true });
@@ -900,8 +828,6 @@ describe("desktop package layout", () => {
     "out/preload/index.cjs",
     "out/renderer/index.html",
     "package.json",
-    "resources/self-test/matrix.json",
-    "resources/self-test/matrix.sha256",
     "node_modules/@enduragent/coach/dist/ride-file-worker.js",
   ])("rejects missing required ASAR runtime %s", async (path) => {
     const fixture = await syntheticPackage();
@@ -927,33 +853,13 @@ describe("desktop package layout", () => {
 
   it("rejects stale ASAR staging bytes", async () => {
     const fixture = await syntheticPackage();
-    const changedMatrix = Buffer.from('{"schemaVersion":2}\n');
-    await fixture.writeArchive("resources/self-test/matrix.json", changedMatrix);
-    await fixture.writeArchive("resources/self-test/matrix.sha256", checksum(changedMatrix));
+    const staged = join(fixture.desktop, "dist/self-test-asar/native/notice.txt");
+    await writeFile(staged, "staged notice\n");
+    await fixture.writeArchive("native/notice.txt", "stale notice\n");
     await fixture.rebuild();
     await expect(
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
     ).rejects.toThrow("ASAR staging bytes differ from source");
-  });
-
-  it("rejects missing, stale, and unexpected external staging", async () => {
-    const missing = await syntheticPackage();
-    await rm(join(missing.externalPackaged, "matrix.sha256"));
-    await expect(
-      verifyPackageLayout(missing.app, { desktopRoot: missing.desktop }),
-    ).rejects.toThrow("packaged external resource tree differs from staging");
-
-    const stale = await syntheticPackage();
-    await writeFile(join(stale.externalPackaged, "self-test-runner.cjs"), "module.exports = {};\n");
-    await expect(verifyPackageLayout(stale.app, { desktopRoot: stale.desktop })).rejects.toThrow(
-      "packaged external resource bytes differ from staging",
-    );
-
-    const unexpected = await syntheticPackage();
-    await writeFile(join(unexpected.externalPackaged, "unexpected.bin"), "unexpected\n");
-    await expect(
-      verifyPackageLayout(unexpected.app, { desktopRoot: unexpected.desktop }),
-    ).rejects.toThrow("packaged external resource tree differs from staging");
   });
 
   it("rejects undeclared top-level resources", async () => {
@@ -1006,17 +912,7 @@ describe("desktop package layout", () => {
     ).rejects.toThrow("symbolic links are forbidden");
   });
 
-  it("recursively rejects external and unpacked symlinks", async ({ skip }) => {
-    const external = await syntheticPackage();
-    const externalSymlinkCapabilityReason = await createSymlinkOrReturnWindowsCapabilityReason(
-      join(external.externalPackaged, "matrix.json"),
-      join(external.externalPackaged, "matrix-link.json"),
-    );
-    if (externalSymlinkCapabilityReason) return skip(externalSymlinkCapabilityReason);
-    await expect(
-      verifyPackageLayout(external.app, { desktopRoot: external.desktop }),
-    ).rejects.toThrow("symbolic links are forbidden");
-
+  it("recursively rejects unpacked symlinks", async ({ skip }) => {
     const unpacked = await syntheticPackage();
     const unpackedRoot = join(unpacked.resources, "app.asar.unpacked");
     await mkdir(unpackedRoot, { recursive: true });
@@ -1096,33 +992,13 @@ describe("desktop package layout", () => {
     },
   );
 
-  it("rejects the retired external keychain helper", async () => {
+  it("rejects the retired keychain helper inside the archive", async () => {
     const fixture = await syntheticPackage();
-    const retiredSource = join(fixture.externalSource, "keychain/keychain-helper");
-    const retiredPackaged = join(fixture.resources, "keychain/keychain-helper");
-    await Promise.all([
-      mkdir(dirname(retiredSource), { recursive: true }),
-      mkdir(dirname(retiredPackaged), { recursive: true }),
-    ]);
-    await Promise.all([
-      writeFile(retiredSource, "retired helper\n"),
-      writeFile(retiredPackaged, "retired helper\n"),
-    ]);
-    await expect(
-      verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-    ).rejects.toThrow("forbidden retired keychain helper");
-  });
-
-  it("keeps the external runner out of app.asar", async () => {
-    const fixture = await syntheticPackage();
-    await fixture.writeArchive(
-      "resources/self-test/self-test-runner.cjs",
-      "module.exports = {};\n",
-    );
+    await fixture.writeArchive("keychain/keychain-helper", "retired helper\n");
     await fixture.rebuild();
     await expect(
       verifyPackageLayout(fixture.app, { desktopRoot: fixture.desktop }),
-    ).rejects.toThrow("self-test runner must remain external");
+    ).rejects.toThrow("forbidden retired keychain helper");
   });
 
   it("redacts absolute roots and secret contents from bounded errors", async () => {

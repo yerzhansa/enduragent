@@ -277,7 +277,7 @@ afterEach(async () => {
 
 describe("enduragent executable composition", () => {
   it("starts initial refresh through one authenticated control socket and closes it", async () => {
-    expect(PROTOCOL_VERSION).toBe(44);
+    expect(PROTOCOL_VERSION).toBe(45);
     const startInitialRefresh = vi.fn(async () => ({ status: "accepted" as const }));
     const close = vi.fn(async () => {});
     const openControl = vi.fn(async () => ({ startInitialRefresh, close }));
@@ -369,23 +369,12 @@ describe("enduragent executable composition", () => {
   it("runs self-test through the remote client before local composition", async () => {
     const preparedHome = Object.freeze({ ...home });
     const prepareAthleteHome = vi.fn(async () => preparedHome);
-    const digest = "a".repeat(64);
     const selfTestResult = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       type: "self-test-terminal",
       ok: true,
-      runtime: { node: "24.18.0", electron: "43.1.1", v8: "15.0" },
-      resources: {
-        algorithm: "sha256",
-        matrixSha256: digest,
-        insideAsarSha256: digest,
-        extraResourcesSha256: digest,
-        byteIdentical: true,
-      },
-      suites: {
-        parity: { cases: 2, passed: 2 },
-        differential: { cases: 3, passed: 3 },
-      },
+      runtime: { node: "24.18.0", electron: "44.9.1", v8: "15.0" },
+      suites: { reply: { cases: 1, passed: 1 } },
     } as const;
     const call = vi.fn(
       async (_method: string, _params: unknown, options?: CoachClientCallOptions<"selfTest">) => {

@@ -61,6 +61,7 @@ describe("engine scaffold", () => {
       "createClaudeWorkingArea",
       "createCoachEngine",
       "createConnectionCheck",
+      "createReplyCheck",
       "dateKeySchema",
       "decisionConsequence",
       "decisionRequestInput",

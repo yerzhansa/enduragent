@@ -6,6 +6,14 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkInstalledStoreBinding } from "./support/installed-store-binding.ts";
 import {
+  assertNoModelEnvironment,
+  scriptedModelConfig,
+  selfTestFailureCode,
+  startScriptedModel,
+} from "./support/scripted-model.ts";
+
+export { selfTestFailureCode };
+import {
   createSecuritySmokeEnvironment,
   createSecuritySmokeLaunchEnvironment,
 } from "../smoke/security-smoke-environment.mjs";
@@ -582,15 +590,6 @@ function launchApplication(executable, args, environment) {
   };
 }
 
-export function selfTestFailureCode(stdout) {
-  try {
-    const code = JSON.parse(stdout).error.code;
-    return /^[A-Z_]{1,64}$/u.test(code) ? code : "unknown";
-  } catch {
-    return "unknown";
-  }
-}
-
 function parseSingleJsonLine(result, label) {
   checked(
     result.code === 0 && result.signal === null,
@@ -657,22 +656,13 @@ export function validateSelfTestTerminal(value) {
     suites !== null &&
       typeof suites === "object" &&
       !Array.isArray(suites) &&
-      JSON.stringify(Object.keys(suites).sort()) === JSON.stringify(["differential", "parity"]),
+      JSON.stringify(Object.keys(suites)) === JSON.stringify(["reply"]),
     "packaged self-test suites were invalid",
   );
-  for (const name of ["parity", "differential"]) {
-    const suite = suites[name];
-    checked(
-      suite !== null &&
-        typeof suite === "object" &&
-        !Array.isArray(suite) &&
-        JSON.stringify(Object.keys(suite).sort()) === JSON.stringify(["cases", "passed"]) &&
-        Number.isSafeInteger(suite.cases) &&
-        suite.cases > 0,
-      "packaged self-test suite counts were invalid",
-    );
-    checked(suite.passed === suite.cases, "packaged self-test suites did not pass");
-  }
+  checked(
+    JSON.stringify(suites.reply) === JSON.stringify({ cases: 1, passed: 1 }),
+    "packaged self-test reply suite did not pass",
+  );
   return value;
 }
 
@@ -799,12 +789,14 @@ export async function runWindowsPackagedSelfTest(input = {}) {
     LOCALAPPDATA: localAppData,
     USERPROFILE: security.operatorHome,
   };
+  let model;
   let running;
   let controlPipe;
   let storePipe;
   let bodyFailure;
   let result;
   try {
+    assertNoModelEnvironment(launchEnvironment);
     await Promise.all([
       mkdir(security.configDirectory, { recursive: true }),
       mkdir(security.operatorHome, { recursive: true }),
@@ -812,22 +804,10 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       mkdir(localAppData, { recursive: true }),
       mkdir(windowsUserData, { recursive: true }),
     ]);
+    model = await startScriptedModel(input.reply);
     await writeFile(
       join(security.configDirectory, "config.yaml"),
-      [
-        "data_source: store",
-        `data_dir: ${JSON.stringify(security.athleteHome)}`,
-        "llm:",
-        "  provider: anthropic",
-        "  model: synthetic",
-        "  api_key: synthetic",
-        "intervals:",
-        "  api_key: ''",
-        "  athlete_id: '0'",
-        "session:",
-        "  timezone: UTC",
-        "",
-      ].join("\n"),
+      scriptedModelConfig(security.athleteHome, model.baseUrl),
     );
     const controlPipeName = createWindowsSecurityControlPipeName(basename(scratch));
     controlPipe = await createWindowsSecurityControlPipe(controlPipeName);
@@ -879,6 +859,7 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       !command.stdout.includes(token) && !command.stdout.includes(security.athleteHome),
       "self-test output exposed private data",
     );
+    model.assertOneQuestion();
     await waitForCleanExit(running, ready.rpcUrl);
     const storePipeName = createWindowsSecurityControlPipeName(`${basename(scratch)}-store`);
     storePipe = await createWindowsSecurityControlPipe(storePipeName);
@@ -892,6 +873,7 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       successExit: 0,
       secondLaunchExit: 0,
       suites: terminal.suites,
+      modelRequests: model.requestCount(),
       storeBinding,
     });
   } catch (error) {
@@ -914,6 +896,13 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       }
     } catch {
       cleanupFailures.push("process");
+    }
+  }
+  if (model !== undefined) {
+    try {
+      await model.close();
+    } catch {
+      cleanupFailures.push("scripted-model");
     }
   }
   if (controlPipe !== undefined) {

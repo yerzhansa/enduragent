@@ -1,6 +1,5 @@
 export interface BuilderAuthority {
   readonly asarSourceRoot: string;
-  readonly externalSourceRoot: string;
 }
 
 export interface PackageLayoutOptions {

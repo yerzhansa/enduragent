@@ -33,8 +33,6 @@ const requiredAsarFiles = [
   "out/preload/index.cjs",
   "out/renderer/index.html",
   "package.json",
-  "resources/self-test/matrix.json",
-  "resources/self-test/matrix.sha256",
   "node_modules/@enduragent/coach/dist/ride-file-worker.js",
 ];
 const requiredFilePatterns = [
@@ -159,10 +157,6 @@ export function fail(message, path) {
 
 export function exactObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function nested(left, right) {
-  return left !== right && contained(left, right);
 }
 
 export async function safeLstat(path, label) {
@@ -401,7 +395,6 @@ export function validateBuilderInventoryAuthority(config, desktopRoot, options =
     !exactObject(config.directories) ||
     config.directories.output !== "dist" ||
     !Array.isArray(config.files) ||
-    !Array.isArray(config.extraResources) ||
     !Array.isArray(config.asarUnpack) ||
     config.asarUnpack.length !== REQUIRED_ASAR_UNPACK_PATTERNS.length ||
     new Set(config.asarUnpack).size !== config.asarUnpack.length ||
@@ -411,7 +404,11 @@ export function validateBuilderInventoryAuthority(config, desktopRoot, options =
   ) {
     fail("invalid builder packaging authority", "electron-builder.yml");
   }
-  if (config.extraFiles !== undefined || hasEnvelopeExtraFiles(config)) {
+  if (
+    config.extraFiles !== undefined ||
+    config.extraResources !== undefined ||
+    hasEnvelopeExtraFiles(config)
+  ) {
     fail("alternate builder copy surfaces are forbidden", "electron-builder.yml");
   }
 
@@ -444,17 +441,6 @@ export function validateBuilderInventoryAuthority(config, desktopRoot, options =
   if (Object.keys(asarSets[0]).some((key) => !["from", "to"].includes(key))) {
     fail("builder ASAR staging authority is filtered", "electron-builder.yml");
   }
-  if (config.extraResources.length !== 1) {
-    fail("builder external staging authority is ambiguous", "electron-builder.yml");
-  }
-  const externalSet = fileSet(config.extraResources[0]);
-  if (
-    externalSet.to !== "." ||
-    Object.keys(externalSet).some((key) => !["from", "to"].includes(key))
-  ) {
-    fail("builder external staging authority is filtered", "electron-builder.yml");
-  }
-
   const outputRoot = resolve(desktopRoot, "dist");
   const asarSourceRoot = outputChild(
     desktopRoot,
@@ -462,20 +448,7 @@ export function validateBuilderInventoryAuthority(config, desktopRoot, options =
     asarSets[0].from,
     "electron-builder.yml/files",
   );
-  const externalSourceRoot = outputChild(
-    desktopRoot,
-    outputRoot,
-    externalSet.from,
-    "electron-builder.yml/extraResources",
-  );
-  if (
-    asarSourceRoot === externalSourceRoot ||
-    nested(asarSourceRoot, externalSourceRoot) ||
-    nested(externalSourceRoot, asarSourceRoot)
-  ) {
-    fail("builder staging roots must be disjoint", "electron-builder.yml");
-  }
-  return { asarSourceRoot, externalSourceRoot };
+  return { asarSourceRoot };
 }
 
 export async function collectTree(root, labelRoot, scan) {
@@ -593,43 +566,6 @@ export async function validateUnpackedTree(unpackedRoot, asar, present, labels) 
   }
 }
 
-export function compareStagedTree(expected, actual, actualRoot, options = {}) {
-  const signedExecutables = new Set(options.signedExecutables ?? []);
-  const expectedPaths = [...expected.keys()].sort();
-  const actualPaths = [...actual.keys()].sort();
-  if (
-    expectedPaths.length !== actualPaths.length ||
-    expectedPaths.some((path, index) => path !== actualPaths[index])
-  ) {
-    fail("packaged external resource tree differs from staging", actualRoot);
-  }
-  for (const path of expectedPaths) {
-    const expectedEntry = expected.get(path);
-    const actualEntry = actual.get(path);
-    if (expectedEntry.type !== actualEntry.type) {
-      fail("packaged external resource type differs from staging", `${actualRoot}/${path}`);
-    }
-    if (expectedEntry.type !== "file") continue;
-    if (signedExecutables.has(path)) {
-      const staged = machoExecutableIdentity(expectedEntry.bytes, `${actualRoot}/${path}`);
-      const packaged = machoExecutableIdentity(actualEntry.bytes, `${actualRoot}/${path}`);
-      if (
-        staged.uuid !== packaged.uuid ||
-        staged.contentSha256 !== packaged.contentSha256 ||
-        staged.cpuType !== packaged.cpuType ||
-        staged.cpuSubtype !== packaged.cpuSubtype ||
-        staged.fileType !== packaged.fileType
-      ) {
-        fail("packaged external executable differs from staging", `${actualRoot}/${path}`);
-      }
-      continue;
-    }
-    if (!expectedEntry.bytes.equals(actualEntry.bytes)) {
-      fail("packaged external resource bytes differ from staging", `${actualRoot}/${path}`);
-    }
-  }
-}
-
 export function compareAsarStaging(expected, asar) {
   for (const [path, expectedEntry] of expected) {
     const actualEntry = asar.get(path);
@@ -733,9 +669,6 @@ export function validateRequiredAsarFiles(asar, sourceManifest, options = {}) {
     }
   }
   for (const path of asar.keys()) {
-    if (path.split("/").at(-1) === "self-test-runner.cjs") {
-      fail("self-test runner must remain external", `app.asar/${path}`);
-    }
     if (
       (path.startsWith("out/renderer/") &&
         path.endsWith(".html") &&
@@ -783,23 +716,6 @@ export function validateRequiredAsarFiles(asar, sourceManifest, options = {}) {
 
   validateManifest(asar, sourceManifest, options);
   validateSandboxedPreloads(asar);
-
-  const matrix = asar.get("resources/self-test/matrix.json").bytes;
-  const checksum = asar.get("resources/self-test/matrix.sha256").bytes;
-  const expectedChecksum = `${createHash("sha256").update(matrix).digest("hex")}  matrix.json\n`;
-  if (checksum.toString("utf8") !== expectedChecksum) {
-    fail("self-test checksum does not match its matrix", "app.asar/resources/self-test");
-  }
-}
-
-export function assertNoReservedResourceNames(tree, reservedNames, label) {
-  const topLevelNames = new Set([...tree.keys()].map((path) => path.split("/")[0]));
-  for (const name of topLevelNames) {
-    if (reservedNames.has(name)) {
-      fail("external resources collide with reserved package entries", label);
-    }
-  }
-  return topLevelNames;
 }
 
 export function assertExactResourceNames(names, expected, label) {

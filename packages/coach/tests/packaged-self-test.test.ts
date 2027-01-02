@@ -1,68 +1,88 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SelfTestRpcResultSchema, type SelfTestRpcResult } from "@enduragent/coach-contract";
-import { createPackagedSelfTestOperation } from "../src/packaged-self-test.js";
+import {
+  SELF_TEST_QUESTION,
+  SELF_TEST_SCRIPTED_ANSWER,
+  SelfTestRpcResultSchema,
+} from "@enduragent/coach-contract";
+import { loadConfigFromYaml } from "@enduragent/core";
+import {
+  createPackagedSelfTestOperation,
+  sendsOnlyToLoopback,
+  type SelfTestModel,
+} from "../src/packaged-self-test.js";
 
-const roots: string[] = [];
+const LOOPBACK = "http://127.0.0.1:43123";
+const runtime = () => ({ node: "24.18.0", electron: "44.9.1", v8: "15.0" });
+const replyFailed = {
+  schemaVersion: 2,
+  type: "self-test-terminal",
+  ok: false,
+  error: { code: "REPLY_FAILED", message: "packaged self-test did not get the scripted answer" },
+} as const;
 
-function validResult(): SelfTestRpcResult {
-  const digest = "a".repeat(64);
-  return {
-    schemaVersion: 1,
-    type: "self-test-terminal",
-    ok: true,
-    runtime: { node: "24.18.0", electron: "43.1.1", v8: "15.0" },
-    resources: {
-      algorithm: "sha256",
-      matrixSha256: digest,
-      insideAsarSha256: digest,
-      extraResourcesSha256: digest,
-      byteIdentical: true,
-    },
-    suites: {
-      parity: { cases: 1, passed: 1 },
-      differential: { cases: 2, passed: 2 },
-    },
-  };
+function scriptedModel(
+  answer: () => Promise<string> = async () => SELF_TEST_SCRIPTED_ANSWER,
+  route: Partial<Pick<SelfTestModel, "provider" | "baseUrl">> = {},
+) {
+  const ask = vi.fn(async (_question: string) => answer());
+  const model: SelfTestModel = { provider: "deepseek", baseUrl: LOOPBACK, ask, ...route };
+  return { model, ask };
 }
 
-async function resourceRoot(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "packaged-operation-"));
-  roots.push(root);
-  await mkdir(join(root, "self-test"), { recursive: true });
-  await writeFile(join(root, "self-test/self-test-runner.cjs"), "module.exports = {};");
-  return root;
-}
-
-afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("packaged self-test operation", () => {
-  it("validates the module and emits progress around a schema-valid result", async () => {
-    const root = await resourceRoot();
-    const runSelfTest = vi.fn(() => validResult());
+  it("asks the scripted model one question and reports the reply suite", async () => {
+    const { model, ask } = scriptedModel();
+    const checkWorkoutStore = vi.fn(async () => {});
     const operation = createPackagedSelfTestOperation({
-      resourcesPath: () => root,
-      loadCommonJsModule: () => ({ runSelfTest }),
+      model: () => model,
+      checkWorkoutStore,
+      runtime,
     });
     const events: unknown[] = [];
-    await expect(operation((event) => events.push(event))).resolves.toEqual(validResult());
-    expect(runSelfTest).toHaveBeenCalledWith({ resourcesPath: root });
+    const result = await operation((event) => events.push(event));
+    expect(SelfTestRpcResultSchema.parse(result)).toEqual({
+      schemaVersion: 2,
+      type: "self-test-terminal",
+      ok: true,
+      runtime: runtime(),
+      suites: { reply: { cases: 1, passed: 1 } },
+    });
+    expect(ask).toHaveBeenCalledOnce();
+    expect(ask).toHaveBeenCalledWith(SELF_TEST_QUESTION);
+    expect(checkWorkoutStore).toHaveBeenCalledOnce();
     expect(events).toEqual([
       { phase: "started", completed: 0, total: 1 },
       { phase: "completed", completed: 1, total: 1 },
     ]);
   });
 
-  it("shares one execution between concurrent callers and clears after settlement", async () => {
-    const root = await resourceRoot();
-    const runSelfTest = vi.fn(() => validResult());
+  it("checks the workout store only after the answer arrived", async () => {
+    const order: string[] = [];
+    const { model } = scriptedModel(async () => {
+      order.push("ask");
+      return SELF_TEST_SCRIPTED_ANSWER;
+    });
     const operation = createPackagedSelfTestOperation({
-      resourcesPath: () => root,
-      loadCommonJsModule: () => ({ runSelfTest }),
+      model: () => model,
+      checkWorkoutStore: async () => {
+        order.push("store");
+      },
+      runtime,
+    });
+    await operation();
+    expect(order).toEqual(["ask", "store"]);
+  });
+
+  it("shares one execution between concurrent callers and clears after settlement", async () => {
+    const { model, ask } = scriptedModel();
+    const operation = createPackagedSelfTestOperation({
+      model: () => model,
+      checkWorkoutStore: async () => {},
+      runtime,
     });
     const firstEvents: unknown[] = [];
     const secondEvents: unknown[] = [];
@@ -70,59 +90,101 @@ describe("packaged self-test operation", () => {
       operation((event) => firstEvents.push(event)),
       operation((event) => secondEvents.push(event)),
     ]);
-    expect(runSelfTest).toHaveBeenCalledTimes(1);
+    expect(ask).toHaveBeenCalledTimes(1);
     expect(firstEvents).toHaveLength(2);
     expect(secondEvents).toHaveLength(2);
     await operation();
-    expect(runSelfTest).toHaveBeenCalledTimes(2);
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 
   it.each([
-    ["relative resources", () => "relative", () => ({ runSelfTest: () => validResult() })],
-    ["missing export", (root: string) => root, () => ({})],
+    ["another text", async () => "a different answer"],
+    ["an empty answer", async () => ""],
     [
-      "extra export",
-      (root: string) => root,
-      () => ({ runSelfTest: () => validResult(), extra: true }),
+      "a failed request",
+      async () => {
+        throw new Error("synthetic-private-value");
+      },
     ],
-    ["malformed result", (root: string) => root, () => ({ runSelfTest: () => ({ ok: true }) })],
-    [
-      "raw failure",
-      (root: string) => root,
-      () => ({
-        runSelfTest: () => {
-          throw new Error("synthetic-private-value");
-        },
-      }),
-    ],
-  ])("returns a fixed failure for %s", async (_name, resourcesPath, loadCommonJsModule) => {
-    const root = await resourceRoot();
+  ])("fails with REPLY_FAILED on %s", async (_name, answer) => {
+    const { model, ask } = scriptedModel(answer);
+    const checkWorkoutStore = vi.fn(async () => {});
     const operation = createPackagedSelfTestOperation({
-      resourcesPath: () => resourcesPath(root),
-      loadCommonJsModule,
+      model: () => model,
+      checkWorkoutStore,
+      runtime,
     });
     const result = await operation();
-    expect(result).toEqual({
-      schemaVersion: 1,
-      type: "self-test-terminal",
-      ok: false,
-      error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
-    });
+    expect(result).toEqual(replyFailed);
+    expect(ask).toHaveBeenCalledOnce();
+    expect(checkWorkoutStore).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toContain("synthetic-private-value");
   });
 
-  it("fails with its own code when the workout store cannot be used", async () => {
-    const root = await resourceRoot();
+  it("fails with REPLY_FAILED when the app has no model", async () => {
     const operation = createPackagedSelfTestOperation({
-      resourcesPath: () => root,
-      loadCommonJsModule: () => ({ runSelfTest: () => validResult() }),
+      model: () => undefined,
+      checkWorkoutStore: async () => {},
+      runtime,
+    });
+    await expect(operation()).resolves.toEqual(replyFailed);
+  });
+
+  it.each([
+    ["an endpoint that is not a loopback address", { baseUrl: "https://api.deepseek.com" }],
+    ["a host name that only starts like loopback", { baseUrl: "http://127.0.0.1.example.com" }],
+    ["localhost, which can resolve elsewhere", { baseUrl: "http://localhost:43123" }],
+    ["no base address, so the provider default", { baseUrl: undefined }],
+    ["an address that does not parse", { baseUrl: "not a url" }],
+    ["a file address", { baseUrl: "file://127.0.0.1/model" }],
+    ["claude-cli with a loopback base_url", { provider: "claude-cli" }],
+    ["codex-agent with a loopback base_url", { provider: "codex-agent" }],
+    ["openai-codex with a loopback base_url", { provider: "openai-codex" }],
+    ["anthropic, which ignores base_url", { provider: "anthropic" }],
+    ["openai, which ignores base_url", { provider: "openai" }],
+    ["google, which ignores base_url", { provider: "google" }],
+  ])("sends nothing and fails at once for %s", async (_name, route) => {
+    const { model, ask } = scriptedModel(undefined, route);
+    const operation = createPackagedSelfTestOperation({
+      model: () => model,
+      checkWorkoutStore: async () => {},
+      runtime,
+    });
+    await expect(operation()).resolves.toEqual(replyFailed);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it.each(["deepseek", "qwen", "minimax", "kimi", "zai", "openrouter", "enduragent-free"])(
+    "lets %s reach a loopback scripted model",
+    (provider) => {
+      expect(sendsOnlyToLoopback({ provider, baseUrl: LOOPBACK })).toBe(true);
+    },
+  );
+
+  it("reads an LLM_BASE_URL override from the resolved config and refuses it", () => {
+    vi.stubEnv("LLM_BASE_URL", "https://api.deepseek.com");
+    const config = loadConfigFromYaml({
+      data_source: "store",
+      llm: { provider: "deepseek", model: "deepseek-v4-flash", base_url: LOOPBACK },
+    });
+    expect(config.llm.baseUrl).toBe("https://api.deepseek.com");
+    expect(
+      sendsOnlyToLoopback({ provider: config.llm.provider, baseUrl: config.llm.baseUrl }),
+    ).toBe(false);
+  });
+
+  it("fails with its own code when the workout store cannot be used", async () => {
+    const { model } = scriptedModel();
+    const operation = createPackagedSelfTestOperation({
+      model: () => model,
       checkWorkoutStore: async () => {
         throw new Error("synthetic-private-value");
       },
+      runtime,
     });
     const result = await operation();
     expect(SelfTestRpcResultSchema.parse(result)).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       type: "self-test-terminal",
       ok: false,
       error: {
@@ -133,20 +195,18 @@ describe("packaged self-test operation", () => {
     expect(JSON.stringify(result)).not.toContain("synthetic-private-value");
   });
 
-  it("rejects a symbolic runner before module loading", async () => {
-    const root = await resourceRoot();
-    const runner = join(root, "self-test/self-test-runner.cjs");
-    await rm(runner);
-    await symlink(join(root, "outside.cjs"), runner);
-    const loadCommonJsModule = vi.fn();
+  it("returns a fixed runner error when the check itself breaks", async () => {
+    const { model } = scriptedModel();
     const operation = createPackagedSelfTestOperation({
-      resourcesPath: () => root,
-      loadCommonJsModule,
+      model: () => model,
+      checkWorkoutStore: async () => {},
+      runtime: () => ({ node: "", electron: "44.9.1", v8: "15.0" }),
     });
-    await expect(operation()).resolves.toMatchObject({
+    await expect(operation()).resolves.toEqual({
+      schemaVersion: 2,
+      type: "self-test-terminal",
       ok: false,
-      error: { code: "RUNNER_ERROR" },
+      error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
     });
-    expect(loadCommonJsModule).not.toHaveBeenCalled();
   });
 });

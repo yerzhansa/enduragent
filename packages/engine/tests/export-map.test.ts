@@ -74,6 +74,7 @@ describe("engine public export surface", () => {
       "createClaudeWorkingArea",
       "createCoachEngine",
       "createConnectionCheck",
+      "createReplyCheck",
       "dateKeySchema",
       "decisionConsequence",
       "decisionRequestInput",
