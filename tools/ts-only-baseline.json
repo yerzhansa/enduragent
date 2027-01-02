@@ -12,7 +12,6 @@
   "apps/desktop/scripts/package-inventory.mjs",
   "apps/desktop/scripts/package-locales.mjs",
   "apps/desktop/scripts/package-plan.mjs",
-  "apps/desktop/scripts/stage-extra-resources.mjs",
   "apps/desktop/scripts/verify-differential-blockmap.mjs",
   "apps/desktop/scripts/verify-electron-fuses.mjs",
   "apps/desktop/scripts/verify-macos-backend-selection.mjs",

@@ -14,12 +14,10 @@ import {
   PackageLayoutError,
   assertDirectory,
   assertExactResourceNames,
-  assertNoReservedResourceNames,
   assertRegularFile,
   collectAsar,
   collectTree,
   compareAsarStaging,
-  compareStagedTree,
   exactObject,
   fail,
   inspectContents,
@@ -39,13 +37,6 @@ const canonicalDesktopRoot = resolve(scriptDirectory, "..");
 const canonicalApplication = createDevelopmentPackagePlan({
   desktopRoot: canonicalDesktopRoot,
 }).applicationPath;
-const reservedResourceNames = new Set([
-  "app.asar",
-  "app.asar.unpacked",
-  "app-update.yml",
-  "icon.icns",
-  ...MACOS_LOCALE_LPROJ_NAMES,
-]);
 export async function readBuilderAuthority(desktopRoot = canonicalDesktopRoot) {
   const config = await readBuilderConfiguration(desktopRoot);
   return validateBuilderInventoryAuthority(config, desktopRoot, {
@@ -67,14 +58,9 @@ function validateAppUpdate(bytes, release) {
   }
 }
 
-async function validateResourceEnvelope(resourcesRoot, externalSource, release) {
+async function validateResourceEnvelope(resourcesRoot, release) {
   const names = (await safeReadDirectory(resourcesRoot, "Contents/Resources")).sort();
-  const sourceTopLevel = assertNoReservedResourceNames(
-    externalSource,
-    reservedResourceNames,
-    "dist/extra-resources",
-  );
-  const expected = new Set(["app.asar", "icon.icns", ...MACOS_LOCALE_LPROJ_NAMES, ...sourceTopLevel]);
+  const expected = new Set(["app.asar", "icon.icns", ...MACOS_LOCALE_LPROJ_NAMES]);
   if (release !== undefined) expected.add("app-update.yml");
   if (names.includes("app.asar.unpacked")) expected.add("app.asar.unpacked");
   assertExactResourceNames(names, expected, "Contents/Resources");
@@ -140,12 +126,11 @@ export async function verifyPackageLayout(application, options = {}) {
     assertDirectory(resourcesStat, "Contents/Resources");
 
     const authority = await readBuilderAuthority(desktopRoot);
-    const [asarStaging, externalSource, sourceManifest] = await Promise.all([
+    const [asarStaging, sourceManifest] = await Promise.all([
       collectTree(authority.asarSourceRoot, "dist/ASAR-staging", false),
-      collectTree(authority.externalSourceRoot, "dist/extra-resources", false),
       safeReadFile(join(desktopRoot, "package.json"), "package.json"),
     ]);
-    await validateResourceEnvelope(resourcesRoot, externalSource, release);
+    await validateResourceEnvelope(resourcesRoot, release);
 
     const archivePath = join(resourcesRoot, "app.asar");
     const archiveStat = await safeLstat(archivePath, "Contents/Resources/app.asar");
@@ -161,27 +146,6 @@ export async function verifyPackageLayout(application, options = {}) {
       developmentPackageName: DEVELOPMENT_PACKAGE_NAME,
     });
     compareAsarStaging(asarStaging, asar);
-
-    const externalPackaged = new Map();
-    for (const topLevel of new Set([...externalSource.keys()].map((path) => path.split("/")[0]))) {
-      const subtree = await collectTree(
-        join(resourcesRoot, topLevel),
-        `Contents/Resources/${topLevel}`,
-        true,
-      );
-      externalPackaged.set(topLevel, { type: "directory" });
-      for (const [path, entry] of subtree) {
-        externalPackaged.set(`${topLevel}/${path}`, entry);
-      }
-    }
-    compareStagedTree(externalSource, externalPackaged, "Contents/Resources");
-    const runner = externalPackaged.get("self-test/self-test-runner.cjs");
-    if (runner === undefined || runner.type !== "file") {
-      fail(
-        "external self-test runner is missing",
-        "Contents/Resources/self-test/self-test-runner.cjs",
-      );
-    }
     const unpackedPresent = (await safeReadDirectory(resourcesRoot, "Contents/Resources")).includes(
       "app.asar.unpacked",
     );

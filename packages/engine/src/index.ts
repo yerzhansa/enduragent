@@ -306,8 +306,10 @@ export {
 export { turnFailureKind } from "./turn-failure-kind.js";
 export {
   createConnectionCheck,
+  createReplyCheck,
   type ConnectionCheck,
   type ConnectionCheckResult,
+  type ReplyCheck,
 } from "./connection-check.js";
 export { FREE_COACH_MAX_OUTPUT_TOKENS } from "./caller-options.js";
 export {

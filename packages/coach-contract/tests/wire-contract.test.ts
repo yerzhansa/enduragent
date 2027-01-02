@@ -1036,7 +1036,7 @@ describe("coach request and event projection", () => {
       getSpendSummary: async () => spendSummary,
       setDailySpendCap: async () => spendSummary,
       selfTest: async () => ({
-        schemaVersion: 1,
+        schemaVersion: 2,
         type: "self-test-terminal",
         ok: false,
         error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
@@ -1186,37 +1186,48 @@ describe("coach request and event projection", () => {
     });
   });
 
-  it("validates strict self-test terminals and rejects contradictory resource results", () => {
-    const digest = "a".repeat(64);
+  it("validates the one reply check and rejects the retired suites and codes", () => {
     const success = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       type: "self-test-terminal",
       ok: true,
-      runtime: { node: "24.18.0", electron: "43.1.1", v8: "15.0" },
-      resources: {
-        algorithm: "sha256",
-        matrixSha256: digest,
-        insideAsarSha256: digest,
-        extraResourcesSha256: digest,
-        byteIdentical: true,
-      },
-      suites: {
-        parity: { cases: 2, passed: 2 },
-        differential: { cases: 3, passed: 3 },
-      },
+      runtime: { node: "24.18.0", electron: "44.9.1", v8: "15.0" },
+      suites: { reply: { cases: 1, passed: 1 } },
     } as const;
     expect(SelfTestRpcResultSchema.parse(success)).toEqual(success);
+    const replyFailed = {
+      schemaVersion: 2,
+      type: "self-test-terminal",
+      ok: false,
+      error: {
+        code: "REPLY_FAILED",
+        message: "packaged self-test did not get the scripted answer",
+      },
+    } as const;
+    expect(SelfTestRpcResultSchema.parse(replyFailed)).toEqual(replyFailed);
     for (const invalid of [
       { ...success, extra: true },
-      { ...success, resources: { ...success.resources, matrixSha256: digest.toUpperCase() } },
-      { ...success, resources: { ...success.resources, extraResourcesSha256: "b".repeat(64) } },
-      { ...success, suites: { ...success.suites, parity: { cases: 2, passed: 1 } } },
-      { ...success, suites: { ...success.suites, differential: { cases: 0, passed: 0 } } },
+      { ...success, schemaVersion: 1 },
+      { ...success, suites: { reply: { cases: 1, passed: 0 } } },
+      { ...success, suites: { reply: { cases: 2, passed: 2 } } },
+      { ...success, suites: { ...success.suites, parity: { cases: 1, passed: 1 } } },
+      { ...success, resources: { byteIdentical: true } },
+      {
+        ...replyFailed,
+        error: {
+          code: "CHECKSUM_MISMATCH",
+          message: "packaged self-test resource checksum mismatch",
+        },
+      },
+      {
+        ...replyFailed,
+        error: { code: "PARITY_MISMATCH", message: "packaged self-test comparison failed" },
+      },
     ]) {
       expect(SelfTestRpcResultSchema.safeParse(invalid).success).toBe(false);
     }
     const unavailable = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       type: "self-test-terminal",
       ok: false,
       error: {
@@ -1287,7 +1298,7 @@ describe("coach request and event projection", () => {
 });
 
 describe("handshake", () => {
-  it("round trips a protocol-44 accepted frame with its authenticated home and renderer capability", () => {
+  it("round trips a protocol-45 accepted frame with its authenticated home and renderer capability", () => {
     const accepted = createAcceptedServerHandshakeFrame("service-managed", PROTOCOL_VERSION, {
       ...acceptedHandshakeBinding,
     });
@@ -1295,8 +1306,8 @@ describe("handshake", () => {
     expect(ServerHandshakeFrameSchema.parse(JSON.parse(JSON.stringify(accepted)))).toEqual({
       type: "handshake",
       status: "accepted",
-      clientProtocolVersion: 44,
-      serverProtocolVersion: 44,
+      clientProtocolVersion: 45,
+      serverProtocolVersion: 45,
       owner: "service-managed",
       athleteHome: "/synthetic/athlete",
       rendererCapability: "A".repeat(43),
@@ -1305,7 +1316,7 @@ describe("handshake", () => {
 
   it("refuses a previous-protocol client with a version-mismatch frame instead of a parse error", () => {
     const previous = PROTOCOL_VERSION - 1;
-    expect(previous).toBe(43);
+    expect(previous).toBe(44);
     expect(() =>
       createAcceptedServerHandshakeFrame("service-managed", previous, {
         ...acceptedHandshakeBinding,
@@ -1378,9 +1389,9 @@ describe("handshake", () => {
     }
   });
 
-  it("accepts aligned protocol 44 peers and classifies mismatches in both directions", () => {
+  it("accepts aligned protocol 45 peers and classifies mismatches in both directions", () => {
     const client = createClientHandshakeFrame("synthetic-test-token");
-    expect(client.clientProtocolVersion).toBe(44);
+    expect(client.clientProtocolVersion).toBe(45);
     expect(ClientHandshakeFrameSchema.parse(JSON.parse(JSON.stringify(client)))).toEqual(client);
     const accepted = createAcceptedServerHandshakeFrame(
       "service-managed",
@@ -1518,8 +1529,8 @@ describe("additive protocol signals", () => {
     expect(AgentErrorKindSchema.safeParse("aborted").success).toBe(false);
   });
 
-  it("uses protocol version 44", () => {
-    expect(PROTOCOL_VERSION).toBe(44);
+  it("uses protocol version 45", () => {
+    expect(PROTOCOL_VERSION).toBe(45);
   });
 });
 

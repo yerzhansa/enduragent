@@ -7,7 +7,6 @@ import {
   EXIT_DAEMON_UNAVAILABLE,
   EXIT_NOT_CONFIGURED,
   EXIT_VERSION_MISMATCH,
-  EXIT_CHECKSUM_MISMATCH,
   TurnEventSchema,
   AthleteStateSchema,
   AdherencePanelSchema,
@@ -218,14 +217,13 @@ function cloneState(): Record<string, unknown> {
 }
 
 describe("exit codes", () => {
-  it("keeps 0 through 5 and assigns only checksum mismatch to 7", () => {
+  it("keeps 0 through 5 and no other code", () => {
     expect(EXIT_SUCCESS).toBe(0);
     expect(EXIT_AGENT_ERROR).toBe(1);
     expect(EXIT_USAGE).toBe(2);
     expect(EXIT_DAEMON_UNAVAILABLE).toBe(3);
     expect(EXIT_NOT_CONFIGURED).toBe(4);
     expect(EXIT_VERSION_MISMATCH).toBe(5);
-    expect(EXIT_CHECKSUM_MISMATCH).toBe(7);
   });
 });
 

@@ -7,11 +7,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   KEYCHAIN_BINDING_ASAR_PATH,
   assertExactResourceNames,
-  assertNoReservedResourceNames,
   collectAsar,
   collectTree,
   compareAsarStaging,
-  compareStagedTree,
   contained,
   forbiddenPathReason,
   inspectContents,
@@ -334,71 +332,6 @@ describe("shared package trees", () => {
     await symlink("target.bin", join(linkRoot, "link.bin"));
     await expect(collectTree(linkRoot, "link-tree", false)).rejects.toThrow(
       "symbolic links are forbidden: link-tree/link.bin",
-    );
-  });
-
-  it("compares exact staged paths, types, and bytes", () => {
-    const expected = new Map<string, PackageTreeEntry>([
-      ["assets", { type: "directory" }],
-      ["assets/runtime.bin", packageFile("expected")],
-    ]);
-    const exact = new Map<string, PackageTreeEntry>([
-      ["assets", { type: "directory" }],
-      ["assets/runtime.bin", packageFile("expected")],
-    ]);
-    expect(() => compareStagedTree(expected, exact, "packaged-tree")).not.toThrow();
-
-    const unexpected = new Map(exact);
-    unexpected.set("extra.bin", packageFile("extra"));
-    expect(() => compareStagedTree(expected, unexpected, "packaged-tree")).toThrow(
-      "packaged external resource tree differs from staging: packaged-tree",
-    );
-
-    const wrongType = new Map(exact);
-    wrongType.set("assets/runtime.bin", { type: "directory" });
-    expect(() => compareStagedTree(expected, wrongType, "packaged-tree")).toThrow(
-      "packaged external resource type differs from staging: packaged-tree/assets/runtime.bin",
-    );
-
-    const wrongBytes = new Map(exact);
-    wrongBytes.set("assets/runtime.bin", packageFile("different"));
-    expect(() => compareStagedTree(expected, wrongBytes, "packaged-tree")).toThrow(
-      "packaged external resource bytes differ from staging: packaged-tree/assets/runtime.bin",
-    );
-  });
-
-  it("compares a declared signed executable by image identifier instead of bytes", () => {
-    const staged = new Map<string, PackageTreeEntry>([
-      ["signed", { type: "directory" }],
-      ["signed/signed-tool", { type: "file", bytes: machoExecutable() }],
-    ]);
-    const options = { signedExecutables: ["signed/signed-tool"] };
-    const resigned = new Map<string, PackageTreeEntry>([
-      ["signed", { type: "directory" }],
-      ["signed/signed-tool", { type: "file", bytes: machoExecutable({ signatureBytes: 4_096 }) }],
-    ]);
-    expect(() => compareStagedTree(staged, resigned, "packaged-tree", options)).not.toThrow();
-    expect(() => compareStagedTree(staged, resigned, "packaged-tree")).toThrow(
-      "packaged external resource bytes differ from staging: packaged-tree/signed/signed-tool",
-    );
-
-    const rebuilt = new Map<string, PackageTreeEntry>([
-      ["signed", { type: "directory" }],
-      [
-        "signed/signed-tool",
-        { type: "file", bytes: machoExecutable({ uuid: "ffffffffffffffffffffffffffffffff" }) },
-      ],
-    ]);
-    expect(() => compareStagedTree(staged, rebuilt, "packaged-tree", options)).toThrow(
-      "packaged external executable differs from staging: packaged-tree/signed/signed-tool",
-    );
-
-    const foreign = new Map<string, PackageTreeEntry>([
-      ["signed", { type: "directory" }],
-      ["signed/signed-tool", { type: "file", bytes: Buffer.alloc(8_192, 0x61) }],
-    ]);
-    expect(() => compareStagedTree(staged, foreign, "packaged-tree", options)).toThrow(
-      "expected a 64-bit little-endian Mach-O executable: packaged-tree/signed/signed-tool",
     );
   });
 });
@@ -782,20 +715,6 @@ describe("shared manifest validation", () => {
 });
 
 describe("shared package resource inventory", () => {
-  it("derives top-level names and rejects reserved collisions", () => {
-    const tree = new Map<string, PackageTreeEntry>([
-      ["assets", { type: "directory" }],
-      ["assets/runtime.bin", packageFile("runtime")],
-      ["data/config.json", packageFile("{}")],
-    ]);
-    expect(assertNoReservedResourceNames(tree, new Set(["reserved"]), "external-tree")).toEqual(
-      new Set(["assets", "data"]),
-    );
-    expect(() => assertNoReservedResourceNames(tree, new Set(["assets"]), "external-tree")).toThrow(
-      "external resources collide with reserved package entries: external-tree",
-    );
-  });
-
   it("requires the exact declared resource names", () => {
     const expected = new Set(["alpha", "beta"]);
     expect(() =>

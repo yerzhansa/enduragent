@@ -2,7 +2,6 @@ import { Writable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import {
   EXIT_AGENT_ERROR,
-  EXIT_CHECKSUM_MISMATCH,
   EXIT_DAEMON_UNAVAILABLE,
   EXIT_SUCCESS,
   EXIT_VERSION_MISMATCH,
@@ -34,23 +33,12 @@ function capture() {
 
 function result(error?: SelfTestRpcResult extends infer T ? T : never): SelfTestRpcResult {
   if (error !== undefined) return error;
-  const digest = "b".repeat(64);
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     type: "self-test-terminal",
     ok: true,
-    runtime: { node: "24.18.0", electron: "43.1.1", v8: "15.0" },
-    resources: {
-      algorithm: "sha256",
-      matrixSha256: digest,
-      insideAsarSha256: digest,
-      extraResourcesSha256: digest,
-      byteIdentical: true,
-    },
-    suites: {
-      parity: { cases: 2, passed: 2 },
-      differential: { cases: 3, passed: 3 },
-    },
+    runtime: { node: "24.18.0", electron: "44.9.1", v8: "15.0" },
+    suites: { reply: { cases: 1, passed: 1 } },
   };
 }
 
@@ -110,46 +98,17 @@ describe("self-test command", () => {
   });
 
   it.each([
-    ["CHECKSUM_MISMATCH", EXIT_CHECKSUM_MISMATCH],
-    ["PARITY_MISMATCH", EXIT_AGENT_ERROR],
-    ["DIFFERENTIAL_MISMATCH", EXIT_AGENT_ERROR],
-    ["RUNNER_ERROR", EXIT_AGENT_ERROR],
-  ] as const)("maps %s without changing its terminal", async (code, expectedExit) => {
-    const failure: SelfTestRpcResult =
-      code === "CHECKSUM_MISMATCH"
-        ? {
-            schemaVersion: 1,
-            type: "self-test-terminal",
-            ok: false,
-            error: {
-              code,
-              message: "packaged self-test resource checksum mismatch",
-              location: "extraResources",
-              resource: "matrix.json",
-              expectedSha256: "a".repeat(64),
-              actualSha256: "b".repeat(64),
-            },
-          }
-        : code === "RUNNER_ERROR"
-          ? {
-              schemaVersion: 1,
-              type: "self-test-terminal",
-              ok: false,
-              error: { code, message: "packaged self-test failed" },
-            }
-          : {
-              schemaVersion: 1,
-              type: "self-test-terminal",
-              ok: false,
-              error: {
-                code,
-                message: "packaged self-test comparison failed",
-                caseId: "case",
-                fixture: "fixture",
-                metric: "metric",
-                path: "$",
-              },
-            };
+    ["REPLY_FAILED", "packaged self-test did not get the scripted answer"],
+    ["RUNNER_ERROR", "packaged self-test failed"],
+    ["WORKOUT_STORE_FAILED", "packaged self-test could not use the workout store"],
+  ] as const)("maps %s to the agent error without changing its terminal", async (code, message) => {
+    const expectedExit = EXIT_AGENT_ERROR;
+    const failure = {
+      schemaVersion: 2,
+      type: "self-test-terminal",
+      ok: false,
+      error: { code, message },
+    } as SelfTestRpcResult;
     const fake = client(failure);
     const outcome = await invoke(async () => fake.value);
     expect(outcome.exit).toBe(expectedExit);

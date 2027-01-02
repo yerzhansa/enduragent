@@ -140,8 +140,7 @@ export interface PackagedSelfTestTerminal {
     readonly electron: "44.9.1";
   };
   readonly suites: {
-    readonly parity: { readonly cases: number; readonly passed: number };
-    readonly differential: { readonly cases: number; readonly passed: number };
+    readonly reply: { readonly cases: 1; readonly passed: 1 };
   };
 }
 

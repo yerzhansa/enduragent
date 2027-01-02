@@ -22,7 +22,6 @@ export const KEYCHAIN_BINDING_FUSE_CONFIGURATION: Readonly<{
 
 export interface BuilderAuthority {
   readonly asarSourceRoot: string;
-  readonly externalSourceRoot: string;
 }
 
 export interface BuilderInventoryAuthorityOptions {
@@ -83,10 +82,6 @@ export interface MachoExecutableIdentity {
   readonly contentSha256: string;
 }
 
-export interface StagedTreeComparisonOptions {
-  readonly signedExecutables?: readonly string[];
-}
-
 export class PackageLayoutError extends Error {}
 
 export function fail(message: string, path?: string): never;
@@ -144,13 +139,6 @@ export function validateUnpackedTree(
 export function machoExecutableIdentity(bytes: Buffer, label: string): MachoExecutableIdentity;
 export function machoBundleIdentity(bytes: Buffer, label: string): MachoExecutableIdentity;
 
-export function compareStagedTree(
-  expected: ReadonlyMap<string, PackageTreeEntry>,
-  actual: ReadonlyMap<string, PackageTreeEntry>,
-  actualRoot: string,
-  options?: StagedTreeComparisonOptions,
-): void;
-
 export function compareAsarStaging(
   expected: ReadonlyMap<string, PackageTreeEntry>,
   asar: ReadonlyMap<string, AsarTreeEntry>,
@@ -169,12 +157,6 @@ export function validateRequiredAsarFiles(
   sourceManifest: Buffer,
   options?: ManifestValidationOptions,
 ): void;
-
-export function assertNoReservedResourceNames(
-  tree: ReadonlyMap<string, PackageTreeEntry>,
-  reservedNames: ReadonlySet<string>,
-  label: string,
-): Set<string>;
 
 export function assertExactResourceNames(
   names: readonly string[],

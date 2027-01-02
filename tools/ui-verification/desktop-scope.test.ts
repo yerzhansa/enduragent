@@ -463,7 +463,7 @@ describe("native desktop CI scope", () => {
 describe("Mac desktop CI scope", () => {
   it.each([
     "apps/desktop/src/main/index.ts",
-    "apps/desktop/src/self-test/runner.ts",
+    "packages/coach/src/packaged-self-test.ts",
     "apps/desktop/src/utility/daemon.ts",
     "apps/desktop/native/keychain-binding/keychain-binding.mm",
     "apps/desktop/resources/app-icon.png",

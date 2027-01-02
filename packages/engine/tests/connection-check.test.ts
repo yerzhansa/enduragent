@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { classifyFailure } from "../../core/src/agent/token-utils.js";
-import { createConnectionCheck } from "../src/connection-check.js";
+import { createConnectionCheck, createReplyCheck } from "../src/connection-check.js";
 import type { EngineHostPorts } from "../src/host-ports.js";
 import { llmTestPorts } from "./helpers/base-agent-config.js";
 import {
@@ -11,11 +11,11 @@ import {
 
 const MODEL = "vendor/coach-model";
 
-function answered(): Response {
+function answered(content = "OK"): Response {
   return Response.json({
     id: "check",
     model: MODEL,
-    choices: [{ index: 0, message: { role: "assistant", content: "OK" }, finish_reason: "stop" }],
+    choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
     usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 },
   });
 }
@@ -42,14 +42,14 @@ function check(answer: (signal?: AbortSignal) => Response | Promise<Response>) {
     classifyFailure,
     config: openRouterTestConfig(MODEL),
   } as unknown as EngineHostPorts;
-  return { run: createConnectionCheck(ports), requests };
+  return { run: createConnectionCheck(ports), reply: createReplyCheck(ports), requests };
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the connection check", () => {
   it("sends one tiny request to the chosen model, with nothing about the athlete", async () => {
-    const { run, requests } = check(answered);
+    const { run, requests } = check(() => answered());
     await expect(run()).resolves.toBe("works");
     expect(requests).toHaveLength(1);
     const [{ url, body }] = requests;
@@ -95,5 +95,22 @@ describe("the connection check", () => {
         }),
     );
     await expect(run(stop.signal)).rejects.toThrow();
+  });
+});
+
+describe("the reply check", () => {
+  it("sends one question with no tools and returns the answer text", async () => {
+    const { reply, requests } = check(() => answered("the scripted word"));
+    await expect(reply("Say the word.")).resolves.toBe("the scripted word");
+    expect(requests).toHaveLength(1);
+    const [{ url, body }] = requests;
+    expect(url).toBe(`${OPENROUTER_TEST_BASE_URL}/chat/completions`);
+    expect(body.messages).toEqual([{ role: "user", content: "Say the word." }]);
+    expect(body.tools).toBeUndefined();
+  });
+
+  it("passes a refused request to the caller", async () => {
+    const { reply } = check(() => refused(503, { code: 503, message: "Overloaded" }));
+    await expect(reply("Say the word.")).rejects.toThrow();
   });
 });

@@ -1,26 +1,11 @@
 import { z } from "zod";
 
 export const SELF_TEST_TERMINAL_TYPE = "self-test-terminal" as const;
-export const SELF_TEST_SCHEMA_VERSION = 1 as const;
-export const SELF_TEST_CHECKSUM_ALGORITHM = "sha256" as const;
-export const SELF_TEST_MATRIX_FILE = "matrix.json" as const;
-export const SELF_TEST_MATRIX_CHECKSUM_FILE = "matrix.sha256" as const;
-export const SELF_TEST_RUNNER_FILE = "self-test-runner.cjs" as const;
+export const SELF_TEST_SCHEMA_VERSION = 2 as const;
+export const SELF_TEST_QUESTION = "Reply with the self-test word." as const;
+export const SELF_TEST_SCRIPTED_ANSWER = "enduragent-self-test-reply" as const;
 
-export const Sha256HexSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const SelfTestRpcParamsSchema = z.object({}).strict();
-
-const SuiteResultSchema = z
-  .object({
-    cases: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    passed: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-  })
-  .strict()
-  .superRefine((value, context) => {
-    if (value.passed !== value.cases) {
-      context.addIssue({ code: "custom", path: ["passed"], message: "all cases must pass" });
-    }
-  });
 
 const SelfTestSuccessSchema = z
   .object({
@@ -34,53 +19,18 @@ const SelfTestSuccessSchema = z
         v8: z.string().min(1),
       })
       .strict(),
-    resources: z
-      .object({
-        algorithm: z.literal(SELF_TEST_CHECKSUM_ALGORITHM),
-        matrixSha256: Sha256HexSchema,
-        insideAsarSha256: Sha256HexSchema,
-        extraResourcesSha256: Sha256HexSchema,
-        byteIdentical: z.literal(true),
-      })
-      .strict(),
     suites: z
       .object({
-        parity: SuiteResultSchema,
-        differential: SuiteResultSchema,
+        reply: z.object({ cases: z.literal(1), passed: z.literal(1) }).strict(),
       })
       .strict(),
-  })
-  .strict()
-  .superRefine((value, context) => {
-    const hashes = [
-      value.resources.matrixSha256,
-      value.resources.insideAsarSha256,
-      value.resources.extraResourcesSha256,
-    ];
-    if (new Set(hashes).size !== 1) {
-      context.addIssue({ code: "custom", path: ["resources"], message: "resource hashes differ" });
-    }
-  });
-
-const ChecksumMismatchSchema = z
-  .object({
-    code: z.literal("CHECKSUM_MISMATCH"),
-    message: z.literal("packaged self-test resource checksum mismatch"),
-    location: z.enum(["asar", "extraResources"]),
-    resource: z.enum([SELF_TEST_MATRIX_FILE, SELF_TEST_MATRIX_CHECKSUM_FILE]),
-    expectedSha256: Sha256HexSchema,
-    actualSha256: Sha256HexSchema,
   })
   .strict();
 
-const ComparisonMismatchSchema = z
+const ReplyFailedSchema = z
   .object({
-    code: z.enum(["PARITY_MISMATCH", "DIFFERENTIAL_MISMATCH"]),
-    message: z.literal("packaged self-test comparison failed"),
-    caseId: z.string().min(1).max(256),
-    fixture: z.string().min(1).max(128),
-    metric: z.string().min(1).max(128),
-    path: z.string().min(1).max(512),
+    code: z.literal("REPLY_FAILED"),
+    message: z.literal("packaged self-test did not get the scripted answer"),
   })
   .strict();
 
@@ -125,8 +75,7 @@ function failureSchema<T extends z.ZodType>(error: T) {
 
 export const SelfTestRpcResultSchema = z.union([
   SelfTestSuccessSchema,
-  failureSchema(ChecksumMismatchSchema),
-  failureSchema(ComparisonMismatchSchema),
+  failureSchema(ReplyFailedSchema),
   failureSchema(RunnerErrorSchema),
   failureSchema(WorkoutStoreFailedSchema),
 ]);

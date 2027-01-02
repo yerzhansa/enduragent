@@ -1,7 +1,6 @@
 {
   "comment": {
     "packages/coach-contract/src/athlete-state.ts": 5,
-    "packages/coach-contract/src/exit-codes.ts": 7,
     "packages/coach/src/abortable-operation.ts": 1,
     "packages/coach/src/attachment-observability.ts": 1,
     "packages/coach/src/document-media-attachment-operations.ts": 1,
@@ -273,7 +272,7 @@
     "apps/desktop/src/preload/index.ts": 977,
     "packages/coach-contract/src/athlete-state.ts": 1031,
     "packages/coach-contract/src/rpc.ts": 1383,
-    "packages/coach/src/composition.ts": 1557,
+    "packages/coach/src/composition.ts": 1556,
     "packages/coach/src/daemon/handshake.ts": 845,
     "packages/coach/src/daemon/rpc-server.ts": 1373,
     "packages/coach/src/enduragent.ts": 2574,
@@ -379,15 +378,11 @@
     "apps/desktop/tests/startup-catch.test.ts": 2
   },
   "typescript/no-non-null-assertion": {
-    "apps/desktop/scripts/self-test-deviations.ts": 1,
     "apps/desktop/src/main/daemon-lifecycle.ts": 1,
     "apps/desktop/src/main/desktop-usage-ping-state.ts": 1,
     "apps/desktop/src/main/durable-atomic-replace.ts": 14,
     "apps/desktop/src/main/update-version-floor.ts": 1,
-    "apps/desktop/src/self-test/differential.ts": 4,
-    "apps/desktop/src/self-test/runner.ts": 2,
     "packages/coach-cli/src/args.ts": 4,
-    "packages/coach-cli/src/self-test.ts": 4,
     "packages/coach-contract/src/athlete-state.ts": 4,
     "packages/coach-contract/src/training-export.ts": 1,
     "packages/coach/src/backfill-command.ts": 8,

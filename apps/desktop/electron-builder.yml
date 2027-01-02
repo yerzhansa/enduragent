@@ -63,9 +63,6 @@ files:
       - trayTemplate@2x.png
   - from: dist/self-test-asar
     to: .
-extraResources:
-  - from: dist/extra-resources
-    to: .
 mac:
   icon: resources/app-icon.png
   # Squirrel.Mac otherwise accepts older builds that remain validly signed.

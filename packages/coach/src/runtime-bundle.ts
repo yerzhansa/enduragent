@@ -8,11 +8,13 @@ import type {
 import type { CoachEngine } from "@enduragent/coach-contract";
 import type { RideVerdictModel } from "./plan-calendar-review.js";
 import type { SpendMeterService } from "./spend-meter.js";
+import type { SelfTestModel } from "./packaged-self-test.js";
 
 export interface RuntimeBundle {
   readonly intentTranslator?: IntentTranslationPort;
   readonly coachText?: CoachWritersPort;
   readonly connectionCheck?: ConnectionCheck;
+  readonly selfTestModel?: SelfTestModel;
   readonly engine: CoachEngine;
   readonly memory: Memory;
   readonly chatStore: ConversationStorePort;

@@ -26,7 +26,6 @@ export const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "setUnitsPreference",
   "getSpendSummary",
   "setDailySpendCap",
-  "selfTest",
   "plan_creation.start",
   "plan_creation.set",
   "plan_creation.quick_change",

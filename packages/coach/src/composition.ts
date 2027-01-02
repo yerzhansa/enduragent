@@ -185,6 +185,7 @@ export interface LocalCoachComposition {
   readonly operations: LocalCoachOperations;
   readonly spendMeter: SpendMeterService;
   readonly desktopChat?: ((host: DesktopChatHost) => DesktopChat) | undefined;
+  readonly selfTestModel: () => RuntimeBundle["selfTestModel"];
   startInitialRefresh(): Promise<void>;
   close(): Promise<void>;
 }
@@ -265,10 +266,7 @@ function routedRuntimeConfig(config: Config, openRouterFreeRoute: boolean): Conf
 
 function approvedRuntimeConfig(config: Config, intervalsOwnerReady: boolean): Config {
   if (intervalsOwnerReady || config.intervals.apiKey.length === 0) return config;
-  return {
-    ...config,
-    intervals: { ...config.intervals, apiKey: "" },
-  };
+  return { ...config, intervals: { ...config.intervals, apiKey: "" } };
 }
 
 const SESSION_FIELDS = [
@@ -1492,6 +1490,7 @@ export async function createLocalCoachComposition(
       engine: reconfigurable.engine,
       operations,
       spendMeter: reconfigurable.spendMeter,
+      selfTestModel: () => reconfigurable.current().selfTestModel,
       desktopChat: (host) =>
         chatWiring.open(
           {

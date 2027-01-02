@@ -1,5 +1,6 @@
 import {
   createConnectionCheck,
+  createReplyCheck,
   type EngineHostPorts,
   type IntentTranslationPort,
 } from "@enduragent/engine";
@@ -10,7 +11,7 @@ export function modelWriters(
   backend: Partial<IntentTranslationPort>,
   ports: EngineHostPorts,
   configured: boolean,
-): Pick<RuntimeBundle, "intentTranslator" | "coachText" | "connectionCheck"> {
+): Pick<RuntimeBundle, "intentTranslator" | "coachText" | "connectionCheck" | "selfTestModel"> {
   if (!configured) return {};
   return {
     ...(backend.translateIntent === undefined
@@ -18,5 +19,10 @@ export function modelWriters(
       : { intentTranslator: { translateIntent: backend.translateIntent.bind(backend) } }),
     coachText: createCoachTextModelWriter(ports),
     connectionCheck: createConnectionCheck(ports),
+    selfTestModel: {
+      provider: ports.config.models.chat.provider,
+      baseUrl: ports.config.llm.baseUrl,
+      ask: createReplyCheck(ports),
+    },
   };
 }

@@ -86,7 +86,11 @@ export async function runCoachServe(
         getSpendSummary: () => spendMeter.getSpendSummary(),
         setDailySpendCap: ({ dailyCapUsd, mode }) => spendMeter.setDailySpendCap(dailyCapUsd, mode),
       },
-      selfTestOperations: { selfTest: createPackagedSelfTestOperation() },
+      selfTestOperations: {
+        selfTest: createPackagedSelfTestOperation({
+          model: input.lifecycle.selfTestModel ?? (() => undefined),
+        }),
+      },
       token: token.value,
       owner,
       athleteHome: input.lifecycle.home.root,

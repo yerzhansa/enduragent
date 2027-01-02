@@ -154,8 +154,8 @@ describe("coach decision wire contract", () => {
     expect(GetTimelinePageRpcResultSchema.parse(page)).toEqual(page);
   });
 
-  it("projects resume completion explicitly at protocol 44", () => {
-    expect(PROTOCOL_VERSION).toBe(44);
+  it("projects resume completion explicitly at protocol 45", () => {
+    expect(PROTOCOL_VERSION).toBe(45);
     expect(
       ResumeCoachDecisionRpcResultSchema.parse({
         resumed: true,
