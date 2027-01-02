@@ -191,17 +191,16 @@ describe("local bundle producer composition", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it("merges current curve evidence before the configured bundle projection", async () => {
+  it("merges current curve evidence into the bundle", async () => {
     const store = readStore();
     const curveProjection = {
       powerCurves: { list: [] },
       hrCurves: { list: [] },
       sustainabilityCurves: { cycling: { power: {}, hr: {} } },
     };
-    const bundleProjection = vi.fn((bundle: ReferenceBundle) => bundle);
     const projectCurves = vi.fn(async () => curveProjection);
     const producer = createLocalBundleProducer(
-      { storePath: "synthetic.sqlite", archiveRoot: "synthetic-archive", bundleProjection },
+      { storePath: "synthetic.sqlite", archiveRoot: "synthetic-archive" },
       dependencies(store, { projectCurves }),
     );
 
@@ -213,7 +212,6 @@ describe("local bundle producer composition", () => {
         frozenOn: "1998-06-10",
       }),
     );
-    expect(bundleProjection).toHaveBeenCalledWith({ ...emptyBundle, ...curveProjection });
     expect(value.bundle).toEqual({ ...emptyBundle, ...curveProjection });
   });
 

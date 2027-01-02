@@ -9,12 +9,10 @@ import {
   type ReferenceCaptureManifest,
 } from "@enduragent/kernel/reference/capture";
 import {
-  IDENTITY_REFERENCE_BUNDLE_PROJECTION,
   KEEP_ALL_ACTIVITIES,
   type ActivityProjectionFilter,
   type LocalBundleProducer,
   type ProducedLocalBundle,
-  type ReferenceBundleProjection,
   type VerifiedSnapshotReader,
 } from "@enduragent/kernel/reference/local-bundle";
 import { H, createAnalyticsCurveStateReader, type SqlReadStore } from "@enduragent/kernel/store";
@@ -34,9 +32,10 @@ export class LocalBundleProducerError extends Error {
   readonly code = "LOCAL_BUNDLE_PRODUCER_FAILED";
   readonly stages: readonly ("projection" | "close")[];
   constructor(stages: readonly ("projection" | "close")[]) {
-    const message = stages.length === 2
-      ? "local bundle projection failed; close also failed"
-      : `local bundle ${stages[0]} failed`;
+    const message =
+      stages.length === 2
+        ? "local bundle projection failed; close also failed"
+        : `local bundle ${stages[0]} failed`;
     super(message);
     this.name = "LocalBundleProducerError";
     this.stages = Object.freeze([...stages]);
@@ -49,7 +48,6 @@ export interface LocalBundleProducerOptions {
   readonly storePath: string;
   readonly archiveRoot: string;
   readonly activityFilter?: ActivityProjectionFilter;
-  readonly bundleProjection?: ReferenceBundleProjection;
 }
 
 export interface LocalBundleProducerDependencies {
@@ -72,9 +70,11 @@ export interface LocalBundleProducerDependencies {
     readonly snapshots: VerifiedSnapshotReader;
     readonly crypto: CryptoPort;
     readonly frozenOn: string;
-  }) => Promise<Partial<
-    Pick<ProducedLocalBundle["bundle"], "powerCurves" | "hrCurves" | "sustainabilityCurves">
-  >>;
+  }) => Promise<
+    Partial<
+      Pick<ProducedLocalBundle["bundle"], "powerCurves" | "hrCurves" | "sustainabilityCurves">
+    >
+  >;
 }
 
 async function projectCurrentCurves(input: {
@@ -82,13 +82,16 @@ async function projectCurrentCurves(input: {
   readonly snapshots: VerifiedSnapshotReader;
   readonly crypto: CryptoPort;
   readonly frozenOn: string;
-}): Promise<Partial<
-  Pick<ProducedLocalBundle["bundle"], "powerCurves" | "hrCurves" | "sustainabilityCurves">
->> {
-  const state = await createAnalyticsCurveStateReader(input.store, (fields: readonly (string | number)[]) => {
-    if (fields.length === 0) throw new TypeError("empty key tuple");
-    return H(input.crypto, ...(fields as [string | number, ...(string | number)[]]));
-  }).readState();
+}): Promise<
+  Partial<Pick<ProducedLocalBundle["bundle"], "powerCurves" | "hrCurves" | "sustainabilityCurves">>
+> {
+  const state = await createAnalyticsCurveStateReader(
+    input.store,
+    (fields: readonly (string | number)[]) => {
+      if (fields.length === 0) throw new TypeError("empty key tuple");
+      return H(input.crypto, ...(fields as [string | number, ...(string | number)[]]));
+    },
+  ).readState();
   if (state.current === null || state.current.generation.frozenOn !== input.frozenOn) return {};
   return projectAnalyticsCurveEvidence(state.current, input.snapshots);
 }
@@ -104,17 +107,19 @@ export function createLocalBundleProducer(
   const decode = dependencies.decode ?? decodeLocalBundleProjection;
   const projectCurves = dependencies.projectCurves ?? projectCurrentCurves;
   const activityFilter = options.activityFilter ?? KEEP_ALL_ACTIVITIES;
-  const bundleProjection = options.bundleProjection ?? IDENTITY_REFERENCE_BUNDLE_PROJECTION;
 
   return Object.freeze({
     async produce(manifest: ReferenceCaptureManifest): Promise<ProducedLocalBundle> {
       let store: SqlReadStore | undefined;
       let produced: ProducedLocalBundle | undefined;
-      let projectionFailed = false;
       try {
         store = openStore(options.storePath);
         const crypto = makeCrypto();
-        const snapshots = makeSnapshots({ archiveRoot: options.archiveRoot, fs: makeFileSystem(), crypto });
+        const snapshots = makeSnapshots({
+          archiveRoot: options.archiveRoot,
+          fs: makeFileSystem(),
+          crypto,
+        });
         const selected: LocalBundleSelectedEvidence = {
           activities: await readSelectedSourceRows(store, { source: SOURCE, lane: "activities" }),
           settings: await readSelectedGenericRows(store, { source: SOURCE, lane: "settings" }),
@@ -135,23 +140,30 @@ export function createLocalBundleProducer(
         } catch {
           curveProjection = {};
         }
-        produced = { captureId: manifest.capture_id, captureClock: referenceCaptureClock(manifest.plan),
-          bundle: bundleProjection({ ...bundle, ...curveProjection }) };
+        produced = {
+          captureId: manifest.capture_id,
+          captureClock: referenceCaptureClock(manifest.plan),
+          bundle: { ...bundle, ...curveProjection },
+        };
       } catch {
-        projectionFailed = true;
+        produced = undefined;
       }
 
       let closeFailed = false;
       if (store !== undefined) {
-        try { await store.close(); } catch { closeFailed = true; }
+        try {
+          await store.close();
+        } catch {
+          closeFailed = true;
+        }
       }
-      if (projectionFailed || closeFailed) {
+      if (produced === undefined || closeFailed) {
         const stages: ("projection" | "close")[] = [];
-        if (projectionFailed) stages.push("projection");
+        if (produced === undefined) stages.push("projection");
         if (closeFailed) stages.push("close");
         throw new LocalBundleProducerError(stages);
       }
-      return produced!;
+      return produced;
     },
   });
 }

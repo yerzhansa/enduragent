@@ -20,7 +20,6 @@ export default defineConfig({
     "reference/errors": "src/reference/errors.ts",
     "reference/trademark-policy": "src/reference/trademark-policy.ts",
     "reference/capture": "src/reference/capture.ts",
-    "reference/capture-once": "src/reference/capture-once.ts",
     "reference/local-bundle": "src/reference/entry/local-bundle.ts",
     concurrency: "src/reference/entry/concurrency.ts",
     "trainer/index": "src/trainer/index.ts",

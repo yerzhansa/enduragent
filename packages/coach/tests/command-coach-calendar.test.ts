@@ -2,12 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  CoachAgent,
-  bundledAcceptedCatalog,
-  createCoachEngine,
-  type Config,
-} from "@enduragent/core";
+import { CoachAgent, bundledAcceptedCatalog, type Config } from "@enduragent/core";
 import { cyclingSport } from "@enduragent/sport-cycling";
 
 const CALENDAR_WRITES = [
@@ -49,33 +44,12 @@ function config(dataSource: Config["dataSource"], apiKey: string): Config {
   };
 }
 
-const unusedReader = async () => {
-  throw new Error("This test reads no training data.");
-};
-
 describe("a Coach that a command starts", () => {
   it.each([
     {
       command: "tools/seed-usage-ledger.ts, with a real intervals.icu key",
       start: (onToolsAssembled: (names: readonly string[]) => void) =>
         new CoachAgent(cyclingSport, config("platform", "made-up-key"), {
-          catalog: bundledAcceptedCatalog(),
-          onToolsAssembled,
-        }),
-    },
-    {
-      command: "the season review, with stored data",
-      start: (onToolsAssembled: (names: readonly string[]) => void) =>
-        createCoachEngine(cyclingSport, config("store", ""), {
-          athleteData: {
-            getAthlete: unusedReader,
-            listWellness: unusedReader,
-            listActivities: unusedReader,
-            getActivity: unusedReader,
-            getStreams: unusedReader,
-            listCalendar: unusedReader,
-            freshness: () => undefined,
-          },
           catalog: bundledAcceptedCatalog(),
           onToolsAssembled,
         }),
