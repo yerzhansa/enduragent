@@ -1,5 +1,11 @@
 # @enduragent/desktop
 
+## 0.18.1
+
+### Patch Changes
+
+- 7676312: Delete three commands that only a developer could run, the season review and the two capture commands, and three old files that only tests called. The app syncs and coaches as before.
+
 ## 0.18.0
 
 ### Minor Changes
